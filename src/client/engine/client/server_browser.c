@@ -1248,7 +1248,7 @@ void CL_ServerStatusResponse(netadr_t address, msg_t *message)
 
     const char *settings = MSG_ReadStringLine(message);
     Com_sprintf(serverStatus->responseText, CL_SERVER_STATUS_TEXT_SIZE,
-                "\x15%s", settings);
+                "%s", settings);
 
     if (serverStatus->printResponse != qfalse) {
         Com_Printf("Server settings:\n");
@@ -1308,7 +1308,7 @@ void CL_ServerStatusResponse(netadr_t address, msg_t *message)
             if (name == NULL)
                 name = "unknown";
 
-            Com_Printf("%-2d    %-3d    %-3d    %s\n",
+            Com_Printf("%-2d   %-3d    %-3d   %s\n",
                        playerNumber, score, ping, name);
         }
 

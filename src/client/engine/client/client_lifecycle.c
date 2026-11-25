@@ -1013,7 +1013,7 @@ void CL_Vid_Restart_f(void)
     }
 
     Cvar_Set("com_expectedhunkusage", "-1");
-    MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
+    MSS_StopSounds(MSS_STOP_PRESERVE_ROOM_EFFECTS);
     CL_ShutdownCGame();
     CL_ShutdownUI();
     CL_ShutdownRef();
@@ -1026,8 +1026,9 @@ void CL_Vid_Restart_f(void)
         CVAR_ARCHIVE | CVAR_LATCH);
     (void)Cvar_Get(
         "cl_languagetranslate", "1", CVAR_LATCH);
+    /* The shipped name is misspelt; this registers that cvar as shipped. */
     (void)Cvar_Get(
-        "fs_ignoreLocalized", "0",
+        "fs_ignoreLozalized", "0",
         CVAR_LATCH | CVAR_CHEAT);
 
     if (sv_running->integer == 0)

@@ -156,6 +156,21 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 {
     rendererExports.BeginFrame(stereoFrame);
 
+    /* Outside an active game, a drawable wider than 4:3 is first filled
+     * with black. */
+    if (cls.state != CA_ACTIVE &&
+        cls.rendererConfig.vidWidth * 480 >
+            cls.rendererConfig.vidHeight * 640) {
+        vec4_t black;
+        CL_LookupColor('0', black);
+        rendererExports.SetColor(black);
+        rendererExports.StretchPic(
+            0.0f, 0.0f,
+            (float)cls.rendererConfig.vidWidth,
+            (float)cls.rendererConfig.vidHeight,
+            0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
+        rendererExports.SetColor(NULL);
+    }
 
     if (coduo_uiVm == NULL) {
         Com_DPrintf("draw screen without UI loaded\n");
@@ -218,7 +233,7 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         default:
             Com_Error(
                 ERR_FATAL,
-                "SCR_DrawScreenField: bad cls.state");
+                "\x15SCR_DrawScreenField: bad cls.state");
         }
     } else if (cls.state == CA_LOADING ||
                cls.state == CA_PRIMED ||

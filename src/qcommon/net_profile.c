@@ -209,15 +209,21 @@ void NetProf_UpdateStatistics(netProfileStream_t *profile)
             }
         }
 
-        if (elapsedMilliseconds < 1 || sampleCount == 0 || totalBytes == 0) {
+        /* Too short a window or no remaining sample clears the rate without
+         * restamping the calculation time. */
+        if (elapsedMilliseconds < 1 || sampleCount == 0) {
             profile->bytesPerSecond = 0;
         } else {
-            profile->bytesPerSecond = coduo_fp_to_i32_extended(
-                (long double)totalBytes /
-                ((long double)elapsedMilliseconds *
-                 (long double)net_profileMillisecondsToSeconds));
+            if (totalBytes == 0) {
+                profile->bytesPerSecond = 0;
+            } else {
+                profile->bytesPerSecond = coduo_fp_to_i32_extended(
+                    (long double)totalBytes /
+                    ((long double)elapsedMilliseconds *
+                     (long double)net_profileMillisecondsToSeconds));
+            }
+            profile->lastRateCalcTime = (int32_t)Sys_Milliseconds();
         }
-        profile->lastRateCalcTime = (int32_t)Sys_Milliseconds();
     }
 
     profile->sampleCount = sampleCount;
