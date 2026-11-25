@@ -166,7 +166,7 @@ _Static_assert(sizeof(renderer_texture_filter_mode_t) == 12,
  * The fixed-width labels are used verbatim by R_FindExistingImage's reuse
  * diagnostic. PE_RELOCATION_VALUES_VERIFIED: all eleven labels match. */
 static const char *const rendererImageTrackNames[R_IMAGE_TRACK_COUNT] = {
-    "misc ", "debug ", "ui    ", "lmap  ", "effect", "hud   ",
+    "misc  ", "debug ", "ui    ", "lmap  ", "effect", "hud   ",
     "vmodel", "model ", "world ", "f/x ", "$tex+?"
 };
 
@@ -1365,7 +1365,7 @@ uint8_t *R_MipMap(char *name, uint8_t *pixels,
         uint32_t loadedFormat;
         qboolean mipMapsAvailable;
 
-        while (coduo_crt_isalnum((unsigned char)*suffix))
+        while (coduo_crt_isdigit((unsigned char)*suffix))
             ++suffix;
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
