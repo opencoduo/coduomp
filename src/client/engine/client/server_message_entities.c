@@ -931,8 +931,8 @@ void CL_ParseDownload(msg_t *message)
         "cl_downloadName", "", qtrue);
     cls.staticDownload.downloadName[0] = '\0';
     cls.staticDownload.downloadTempName[0] = '\0';
-    SCR_UpdateScreen();
-    SCR_UpdateScreen();
+    CL_WritePacket();
+    CL_WritePacket();
     CL_NextDownload();
 }
 

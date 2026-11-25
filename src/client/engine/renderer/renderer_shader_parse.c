@@ -3360,7 +3360,7 @@ qboolean ParseImage(
         }
 
         imageName = Com_ParseOnLine(text);
-        if (Q_stricmp(imageName, ",") == 0)
+        if (Q_stricmp(imageName, "+") == 0)
             imageName = Com_ParseOnLine(text);
         else
             imageName = "";
@@ -7108,7 +7108,7 @@ qboolean ParseStage(
                     return qfalse;
                 }
                 imageName = Com_ParseOnLine(text);
-                if (Q_stricmp(imageName, ",") == 0)
+                if (Q_stricmp(imageName, "+") == 0)
                     imageName = Com_ParseOnLine(text);
                 else
                     imageName = "";
@@ -8581,16 +8581,18 @@ qboolean CollapseMultitexture(void)
         &rendererParsedShaderStages[1];
     int32_t bundleCounts[2];
     const shader_multitexture_collapse_rule_t *rule = NULL;
-    const uint32_t ignoredStageFlags =
-        (SHADER_STAGE_TEXCOORD_ARRAY0 << 1) - 1;
+    /* Stages collapse only when their state bits agree apart from the
+     * blend functions and depth mask. */
+    const uint32_t ignoredStateBits =
+        GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS | GLS_DEPTHMASK_TRUE;
 
     if (qglActiveTextureARB == NULL ||
         (firstStage->flags & SHADER_STAGE_ACTIVE) == 0 ||
         (secondStage->flags & SHADER_STAGE_ACTIVE) == 0) {
         return qfalse;
     }
-    if (((firstStage->flags ^ secondStage->flags) &
-         ~ignoredStageFlags) != 0) {
+    if (((firstStage->stateBits ^ secondStage->stateBits) &
+         ~ignoredStateBits) != 0) {
         return qfalse;
     }
 

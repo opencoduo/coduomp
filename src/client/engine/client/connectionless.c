@@ -297,7 +297,7 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         const char *localizedError =
             SEH_LocalizeTextMessage(
                 errorText, "server error", LOCMSG_SAFE);
-        Com_Error(ERR_DROP, "\x15%s", localizedError);
+        Com_Error(ERR_DROP, "%s", localizedError);
         return;
     }
     if (Q_stricmp(command, "updateResponse") == 0) {

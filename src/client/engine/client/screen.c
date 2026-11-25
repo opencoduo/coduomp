@@ -295,7 +295,7 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         default:
             Com_Error(
                 ERR_FATAL,
-                "SCR_DrawScreenField: bad cls.state");
+                "\x15SCR_DrawScreenField: bad cls.state");
         }
     } else if (cls.state == CA_LOADING ||
                cls.state == CA_PRIMED ||

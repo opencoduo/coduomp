@@ -986,7 +986,7 @@ void CL_WritePacket(void)
 
     if (commandCount >= 1) {
         if (cl_showSend->integer != 0)
-            Com_Printf("(%i) ", commandCount);
+            Com_Printf("(%i)", commandCount);
 
         const qboolean useDelta =
             cl_nodelta->integer == 0 &&
