@@ -478,7 +478,7 @@ void RB_SurfaceXModelRigidATI(renderer_surface_t *surfaceData)
             (uint32_t)offsetof(XSurfaceARBVert, rigidVertex.position));
 
     if (glConfig.elementArrayATIAvailable != qfalse) {
-        qglEnable(GL_ELEMENT_ARRAY_ATI);
+        qglEnableClientState(GL_ELEMENT_ARRAY_ATI);
         for (int32_t passIndex = 0;
              passIndex < tess.shader->numUnfoggedPasses;
              ++passIndex) {
@@ -519,7 +519,7 @@ void RB_SurfaceXModelRigidATI(renderer_surface_t *surfaceData)
     }
 
     if (glConfig.elementArrayATIAvailable != qfalse)
-        qglDisable(GL_ELEMENT_ARRAY_ATI);
+        qglDisableClientState(GL_ELEMENT_ARRAY_ATI);
 
     qglLoadMatrixf(backEnd.orientation.modelMatrix);
     GLimp_LogComment("----------\n");

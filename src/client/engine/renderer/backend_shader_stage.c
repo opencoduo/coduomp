@@ -3571,7 +3571,7 @@ void RB_SingleStageGenericATI(shaderStage_t *stage, int32_t indexCount,
     int32_t currentOffset = backEnd.dynamicBuffer.currentOffset;
     uint32_t texCoordOffsets[R_MAX_TEXTURE_UNITS] = {0};
 
-    qglEnable(GL_ELEMENT_ARRAY_ATI);
+    qglEnableClientState(GL_ELEMENT_ARRAY_ATI);
     RB_ComputeTexCoords(stage);
 
     for (int32_t textureUnit = 0;
@@ -3664,7 +3664,7 @@ void RB_SingleStageGenericATI(shaderStage_t *stage, int32_t indexCount,
     GL_State(stage->stateBits);
     backEnd.dynamicBuffer.currentOffset = currentOffset;
     qglDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, indexes);
-    qglDisable(GL_ELEMENT_ARRAY_ATI);
+    qglDisableClientState(GL_ELEMENT_ARRAY_ATI);
 }
 
 /* Source: CoDUOMP.exe 0x0051d810..0x0051e182.

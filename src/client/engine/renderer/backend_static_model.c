@@ -386,9 +386,10 @@ void RB_SurfaceStaticModelATI(renderer_surface_t *surfaceData)
 
     RB_SetIteratorFog();
     GL_Cull(tess.shader->cullType);
-    GL_ClientState(GLS_CLIENT_TEXCOORD0_ARRAY |
-                   (hasNormals ? GLS_CLIENT_NORMAL_ARRAY : 0) |
-                   GLS_CLIENT_VERTEX_ARRAY);
+    /* The shipped ATI path enables only the texcoord and vertex arrays, even
+     * for surfaces whose normal array object is bound below. This appears to
+     * be an original-game defect; it is retained here. */
+    GL_ClientState(GLS_CLIENT_TEXCOORD0_ARRAY | GLS_CLIENT_VERTEX_ARRAY);
 
     if (hasNormals) {
         qglArrayObjectATI(
@@ -413,7 +414,7 @@ void RB_SurfaceStaticModelATI(renderer_surface_t *surfaceData)
     }
 
     if (glConfig.elementArrayATIAvailable != qfalse) {
-        qglEnable(GL_ELEMENT_ARRAY_ATI);
+        qglEnableClientState(GL_ELEMENT_ARRAY_ATI);
         qglArrayObjectATI(
             GL_ELEMENT_ARRAY_ATI, 1, GL_UNSIGNED_SHORT, 0,
             objectBuffer, surface->backend.ati.indexOffset);
@@ -461,7 +462,7 @@ void RB_SurfaceStaticModelATI(renderer_surface_t *surfaceData)
     }
 
     if (glConfig.elementArrayATIAvailable != qfalse)
-        qglDisable(GL_ELEMENT_ARRAY_ATI);
+        qglDisableClientState(GL_ELEMENT_ARRAY_ATI);
 
     GLimp_LogComment("----------\n");
     backEnd.pc.indexCount = (int32_t)(
