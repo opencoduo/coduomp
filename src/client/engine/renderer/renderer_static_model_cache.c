@@ -384,7 +384,9 @@ static void R_EvaluateLightingAtPoint(trRefEntity_t *entity,
                     (int32_t)lrint((double)tableCoordinate + roundingBias) &
                     1023;
 
-                if (tr.sinTable[tableIndex] < spotFactor) {
+                /* Only an ordered spotFactor <= table entry zeroes the
+                 * light; an unordered compare runs the exponent loop. */
+                if (!(spotFactor <= tr.sinTable[tableIndex])) {
                     int32_t exponent;
 
                     /* The point-light denominator is rounded to the stack

@@ -267,7 +267,7 @@ void CL_DisconnectPacket(netadr_t address)
         return;
     if (NET_CompareAdrSigned(&address, &clc.netchan.remoteAddress) != 0)
         return;
-    if (cls.realtime - clc.lastPacketTime <
+    if (cls.realTime - clc.lastPacketTime <
             CL_DISCONNECT_PACKET_GRACE_MSEC) {
         return;
     }
