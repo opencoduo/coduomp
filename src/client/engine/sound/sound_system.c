@@ -1751,14 +1751,16 @@ int32_t MSS_Save3DChannel(uint8_t *buffer, int32_t offset,
         &mss_channelInfo[channelIndex];
     audio_3d_sample_handle_t const sample =
         mss_3dSampleHandles[channelIndex];
-    const uint16_t primaryAliasIndex = (uint16_t)
+    const int32_t primaryAliasResult =
         Com_SoundAliasIndex(channel->alias, SND_ALIAS_BANK_CGAME);
-    if (primaryAliasIndex == 0)
+    if (primaryAliasResult == 0)
         return offset;
-    const uint16_t secondaryAliasIndex = (uint16_t)
+    const uint16_t primaryAliasIndex = (uint16_t)primaryAliasResult;
+    const int32_t secondaryAliasResult =
         Com_SoundAliasIndex(channel->secondaryAlias, SND_ALIAS_BANK_CGAME);
-    if (secondaryAliasIndex == 0)
+    if (secondaryAliasResult == 0)
         return offset;
+    const uint16_t secondaryAliasIndex = (uint16_t)secondaryAliasResult;
 
     const uint32_t sampleOffset = audio_3D_sample_offset(sample);
     const uint32_t sampleLength = audio_3D_sample_length(sample);
@@ -1860,14 +1862,16 @@ int32_t MSS_Save2DChannel(uint8_t *buffer, int32_t offset,
         &mss_channelInfo[channelIndex];
     audio_sample_handle_t const sample =
         mss_2dSampleHandles[channelIndex - MSS_2D_CHANNEL_FIRST];
-    const uint16_t primaryAliasIndex = (uint16_t)
+    const int32_t primaryAliasResult =
         Com_SoundAliasIndex(channel->alias, SND_ALIAS_BANK_CGAME);
-    if (primaryAliasIndex == 0)
+    if (primaryAliasResult == 0)
         return offset;
-    const uint16_t secondaryAliasIndex = (uint16_t)
+    const uint16_t primaryAliasIndex = (uint16_t)primaryAliasResult;
+    const int32_t secondaryAliasResult =
         Com_SoundAliasIndex(channel->secondaryAlias, SND_ALIAS_BANK_CGAME);
-    if (secondaryAliasIndex == 0)
+    if (secondaryAliasResult == 0)
         return offset;
+    const uint16_t secondaryAliasIndex = (uint16_t)secondaryAliasResult;
 
     int32_t totalMsec;
     int32_t currentMsec;
@@ -1989,14 +1993,16 @@ int32_t MSS_SaveStreamChannel(uint8_t *buffer, int32_t offset,
         mss_streamHandles[streamIndex];
     mss_channel_info_t *const channel =
         &mss_channelInfo[channelIndex];
-    const uint16_t primaryAliasIndex = (uint16_t)
+    const int32_t primaryAliasResult =
         Com_SoundAliasIndex(channel->alias, SND_ALIAS_BANK_CGAME);
-    if (primaryAliasIndex == 0)
+    if (primaryAliasResult == 0)
         return offset;
-    const uint16_t secondaryAliasIndex = (uint16_t)
+    const uint16_t primaryAliasIndex = (uint16_t)primaryAliasResult;
+    const int32_t secondaryAliasResult =
         Com_SoundAliasIndex(channel->secondaryAlias, SND_ALIAS_BANK_CGAME);
-    if (secondaryAliasIndex == 0)
+    if (secondaryAliasResult == 0)
         return offset;
+    const uint16_t secondaryAliasIndex = (uint16_t)secondaryAliasResult;
 
     int32_t totalMsec;
     int32_t currentMsec;
