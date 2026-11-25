@@ -621,8 +621,13 @@ LRESULT CALLBACK InputLineWndProc(HWND window, UINT message,
                 --sysConsoleHistoryLine;
             }
         } else if (wParam == VK_DOWN) {
-            if (sysConsoleHistoryLine < sysConsoleHistoryHead)
-                ++sysConsoleHistoryLine;
+            /* Retail 0x0046f244..0x0046f24a: at the newest line the field is
+             * left as typed; only the completion prefix is cleared. */
+            if (sysConsoleHistoryLine >= sysConsoleHistoryHead) {
+                sysConsoleCompletionPrefixLength = 0;
+                return 0;
+            }
+            ++sysConsoleHistoryLine;
         } else {
             break;
         }
