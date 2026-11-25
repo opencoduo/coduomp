@@ -114,23 +114,25 @@ void FFT(renderer_water_complex_t *data, int32_t log2Count,
         renderer_water_complex_t *outB = &data[(index + 1) * stride];
         renderer_water_complex_t *outC = &data[(index + 2) * stride];
         renderer_water_complex_t *outD = &data[(index + 3) * stride];
-        const float realAB = a.real + b.real;
-        const float realCD = c.real + d.real;
-        const float imaginaryAB = a.imaginary + b.imaginary;
-        const float imaginaryCD = c.imaginary + d.imaginary;
-        const float realDifferenceAB = a.real - b.real;
-        const float realDifferenceCD = c.real - d.real;
-        const float imaginaryDifferenceAB = a.imaginary - b.imaginary;
-        const float imaginaryDifferenceCD = c.imaginary - d.imaginary;
+        /* Retail 0x0051bfed..0x0051c071 keeps every sum and difference on the
+         * x87 stack and forms the B/D differences as b - a and d - c. */
+        const WIDE_FLOAT realAB = (WIDE_FLOAT)a.real + b.real;
+        const WIDE_FLOAT realCD = (WIDE_FLOAT)c.real + d.real;
+        const WIDE_FLOAT imaginaryAB = (WIDE_FLOAT)a.imaginary + b.imaginary;
+        const WIDE_FLOAT imaginaryCD = (WIDE_FLOAT)c.imaginary + d.imaginary;
+        const WIDE_FLOAT realDifferenceBA = (WIDE_FLOAT)b.real - a.real;
+        const WIDE_FLOAT realDifferenceDC = (WIDE_FLOAT)d.real - c.real;
+        const WIDE_FLOAT imaginaryDifferenceBA = (WIDE_FLOAT)b.imaginary - a.imaginary;
+        const WIDE_FLOAT imaginaryDifferenceDC = (WIDE_FLOAT)d.imaginary - c.imaginary;
 
-        outA->real = realAB + realCD;
-        outC->real = realAB - realCD;
-        outA->imaginary = imaginaryAB + imaginaryCD;
-        outC->imaginary = imaginaryAB - imaginaryCD;
-        outB->real = realDifferenceAB - imaginaryDifferenceCD;
-        outD->real = realDifferenceAB + imaginaryDifferenceCD;
-        outB->imaginary = imaginaryDifferenceAB + realDifferenceCD;
-        outD->imaginary = imaginaryDifferenceAB - realDifferenceCD;
+        outA->real = (float)(realAB + realCD);
+        outC->real = (float)(realAB - realCD);
+        outA->imaginary = (float)(imaginaryAB + imaginaryCD);
+        outC->imaginary = (float)(imaginaryAB - imaginaryCD);
+        outB->real = (float)(realDifferenceBA - imaginaryDifferenceDC);
+        outD->real = (float)(realDifferenceBA + imaginaryDifferenceDC);
+        outB->imaginary = (float)(realDifferenceDC + imaginaryDifferenceBA);
+        outD->imaginary = (float)(imaginaryDifferenceBA - realDifferenceDC);
     }
 
     int32_t span = 4;

@@ -2186,9 +2186,9 @@ void ParseDeform(char **text)
             return;
         }
 
+        /* Retail 0x00500846 converts the spread token with no empty check: a
+         * missing value takes the illegal-div warning and the default spread. */
         token = Com_ParseOnLine(text);
-        if (token[0] == '\0')
-            goto missing_deform_parameter;
         if (coduo_compat_atof(token) != 0.0) {
             deform->deformationSpread = (float)(1.0f / coduo_compat_atof(token));
         } else {
@@ -3714,7 +3714,7 @@ qboolean ParseNVTextureInput(
         }
     }
 
-    if (strncmp(token, "tex", 3) == 0 &&
+    if (coduo_crt_strnicmp(token, "tex", 3) == 0 &&
         isdigit((unsigned char)token[3]) != 0 &&
         token[3] - '0' < bundleIndex &&
         token[4] == '\0') {
