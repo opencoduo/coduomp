@@ -16,8 +16,9 @@ enum {
 #define SOUND_ALIAS_SUBTITLE_READ_WARNING_FORMAT \
     "WARNING: Could not read local copy of StringEd file %s\n"
 #define SOUND_ALIAS_SUBTITLE_REFERENCE_TOKEN "REFERENCE"
+/* Retail 0x00597504 carries the \x15 localization marker. */
 #define SOUND_ALIAS_SUBTITLE_BAD_SYNTAX_FORMAT \
-    "StringEd file %s has bad syntax"
+    "\x15StringEd file %s has bad syntax"
 #define SOUND_ALIAS_SUBTITLE_LANG_ENGLISH_TOKEN "LANG_ENGLISH"
 
 /* CoDUOMP.exe 0x00436610..0x00436645 and coduo_lnxded
