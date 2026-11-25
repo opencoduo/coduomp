@@ -108,13 +108,15 @@ qboolean isEntVisible(const entityState_t *entity)
     CrossProductUp(direction, nearSideOffset);
     VectorNormalizeFast(nearSideOffset);
 
+    /* The +8 and +16/36 side traces use 18 units of the side vector; the
+     * +28/52 and +2 traces use 10. */
     vec3_t farSideOffset = {
-        nearSideOffset[0] * 18.0f,
-        nearSideOffset[1] * 18.0f,
-        nearSideOffset[2] * 18.0f
+        nearSideOffset[0] * 10.0f,
+        nearSideOffset[1] * 10.0f,
+        nearSideOffset[2] * 10.0f
     };
     for (int32_t component = 0; component < 3; ++component)
-        nearSideOffset[component] *= 10.0f;
+        nearSideOffset[component] *= 18.0f;
 
     const float centerHeight =
         entity->animMovetype != 0 ? 16.0f : 40.0f;

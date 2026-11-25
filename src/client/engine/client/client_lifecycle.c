@@ -1365,7 +1365,7 @@ void CL_RequestAuthorization(void)
     }
 
     const cvar_t *const anonymous =
-        Cvar_Get("cl_anonymous", "", CVAR_SYSTEMINFO | CVAR_INIT);
+        Cvar_Get("cl_anonymous", "0", CVAR_SYSTEMINFO | CVAR_INIT);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     NET_OutOfBandPrint(
         NS_CLIENT, cls.cdAuthorizeAddress,
