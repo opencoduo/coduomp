@@ -35,7 +35,7 @@ int32_t FX_GetBoneIndex(int32_t entityNum, const char *tagName)
     if (partName == 0) {
         return FX_BONE_INDEX_NOT_FOUND;
     }
-    return DObjFindPartIndex(obj, partName);
+    return DObjGetBoneIndexInternal(obj, partName);
 }
 
 /* Source: CoDUOMP.exe 0x004a04f0..0x004a05a4.

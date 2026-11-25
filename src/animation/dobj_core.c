@@ -444,7 +444,7 @@ void DObjCreateDuplicateParts(DObj *state)
                 int32_t remapTarget;
 
                 remapSource = localPart + partBase;
-                remapTarget = DObjFindPartIndex(state, partNames[localPart]);
+                remapTarget = DObjGetBoneIndexInternal(state, partNames[localPart]);
                 if (remapTarget != remapSource) {
                     if (localPart == 0) {
                         remappedRootPart = 1;

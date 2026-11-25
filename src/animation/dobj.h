@@ -32,7 +32,7 @@ qboolean DObjSetRotTransIndex(DObj *obj, const uint8_t *partBits,
 qboolean DObjSetControlRotTransIndex(DObj *obj,
                                      const uint8_t *partBits,
                                      int32_t boneIndex);
-int32_t DObjFindPartIndex(const DObj *obj, uint16_t partName);
+int32_t DObjGetBoneIndexInternal(const DObj *obj, uint16_t partName);
 int32_t DObjGetBoneIndex(const DObj *obj, const char *tagName);
 const char *DObjGetBoneName(const DObj *obj, int32_t boneIndex);
 qboolean DObjHasContents(const DObj *obj, int32_t contentsMask);
@@ -53,7 +53,7 @@ void DObjGetBoneInfo(const DObj *obj, XModelPartColl **partCollisions);
 qboolean DObjBad(const DObj *obj);
 void DObjDumpInfo(const DObj *obj);
 void DObjDisplayAnim(const DObj *obj);
-qboolean DObjChildSkipped(const DObj *obj, uint8_t modelIndex);
+qboolean DObjIgnoreCollision(const DObj *obj, uint8_t modelIndex);
 void DObjInit(void);
 void DObjShutdown(void);
 void DObjCreate(const DObjModel *models, uint16_t modelCount,

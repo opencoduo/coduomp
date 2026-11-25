@@ -34,8 +34,8 @@ const char *XAnimGetAnimName(XAnim *tree, int32_t animIndex)
 }
 
 /* Sources: CoDUOMP.exe 0x00496df0 and coduo_lnxded 0x080bf0de.
- * Name: exact same-version Mac symbol XAnimRuntimeTreeSourceTree. */
-XAnim *XAnimRuntimeTreeSourceTree(XAnimTree *runtimeTree)
+ * Name: exact same-version Mac symbol XAnimGetAnims. */
+XAnim *XAnimGetAnims(XAnimTree *runtimeTree)
 {
     return runtimeTree->sourceTree;
 }

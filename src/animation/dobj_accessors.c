@@ -31,7 +31,7 @@ qboolean DObjSkelIsBoneUpToDate(const DObj *obj, int32_t boneIndex)
 }
 
 /* Sources: CoDUOMP.exe 0x00493b50 and coduo_lnxded 0x080c5562. */
-qboolean DObjChildSkipped(const DObj *obj, uint8_t modelIndex)
+qboolean DObjIgnoreCollision(const DObj *obj, uint8_t modelIndex)
 {
     return (obj->collisionSkipModelMask &
             (1U << (modelIndex & 31))) != 0
@@ -194,7 +194,7 @@ qboolean DObjSetControlRotTransIndex(DObj *obj,
 }
 
 /* Sources: CoDUOMP.exe 0x00493cf0 and coduo_lnxded 0x080c557a. */
-int32_t DObjFindPartIndex(const DObj *obj, uint16_t partName)
+int32_t DObjGetBoneIndexInternal(const DObj *obj, uint16_t partName)
 {
     int32_t modelBoneBase = 0;
 
@@ -225,7 +225,7 @@ int32_t DObjGetBoneIndex(const DObj *obj, const char *tagName)
     if (partName == 0) {
         return DOBJ_PART_INDEX_NOT_FOUND;
     }
-    return DObjFindPartIndex(obj, partName);
+    return DObjGetBoneIndexInternal(obj, partName);
 }
 
 /* Sources: CoDUOMP.exe 0x004950f0 and coduo_lnxded 0x080c7136.

@@ -804,7 +804,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
                          (uint16_t)CG_ARG(2), CG_STRING(3));
         return 0;
     case CG_XANIM_CREATE_TREE:
-        return (intptr_t)XAnimAllocRuntimeTree(
+        return (intptr_t)XAnimCreateTree(
             CG_PTR(XAnim, 1),
             Hunk_AllocXAnimClientCreateTree);
     case CG_XANIM_BLEND:
@@ -994,7 +994,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         Com_SafeClientDObjFree(CG_INT(1), (qboolean)CG_ARG(2));
         return 0;
     case CG_XANIM_GET_ANIMS:
-        return (intptr_t)XAnimRuntimeTreeSourceTree(
+        return (intptr_t)XAnimGetAnims(
             CG_PTR(XAnimTree, 1));
     case CG_DOBJ_GET_ALLOC_SKEL_SIZE:
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */

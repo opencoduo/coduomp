@@ -20,7 +20,7 @@ int32_t XAnimGetNumChildren(XAnim *tree, int32_t animIndex);
 int32_t XAnimGetChildAt(XAnim *tree, int32_t animIndex,
                         int32_t childIndex);
 const char *XAnimGetAnimName(XAnim *tree, int32_t animIndex);
-XAnim *XAnimRuntimeTreeSourceTree(XAnimTree *runtimeTree);
+XAnim *XAnimGetAnims(XAnimTree *runtimeTree);
 int32_t XAnimGetAnimTreeSize(XAnim *tree);
 qboolean XAnimHasTime(XAnim *tree, int32_t animIndex);
 qboolean XAnimIsPrimitive(XAnim *tree, int32_t animIndex);
@@ -80,10 +80,10 @@ void XAnimSetParentNode(XAnim *tree, uint16_t nodeIndex,
                         uint16_t childCount, uint16_t flags);
 XAnim *XAnimAllocTree(const char *name, uint32_t nodeCount,
                       script_anim_tree_alloc_t alloc);
-XAnimTree *XAnimAllocRuntimeTree(
+XAnimTree *XAnimCreateTree(
     XAnim *sourceTree, script_anim_tree_alloc_t alloc);
-void XAnimCopyRuntimeTree(XAnimTree *runtimeTree,
-                          void (*copy)(void *data, size_t size));
+void XAnimFreeTree(XAnimTree *runtimeTree,
+                   void (*copy)(void *data, size_t size));
 void *MT_AllocAnimTree(size_t size);
 XAnimTree *Com_XAnimCreateTree(XAnim *sourceTree);
 XAnimTree *Com_XAnimCreateSmallTree(XAnim *sourceTree);
@@ -100,9 +100,9 @@ void XAnimCloneAnimInfo(const XAnimInfo *source, XAnimInfo *dest);
 void XAnimLoadAnimTree(XAnimTree *tree);
 void XAnimSaveAnimTree(XAnimTree *tree);
 void XAnimCloneAnimTree(XAnimTree *sourceTree, XAnimTree *destTree);
-int32_t XAnimFindByteKey(float frameFrac, const uint8_t *keys,
-                         int32_t keyCount, int32_t targetKey);
-int32_t XAnimFindShortKey(float frameFrac, const uint16_t *keys,
+int32_t GetTimeIndexSmall(float frameFrac, const uint8_t *keys,
+                          int32_t keyCount, int32_t targetKey);
+int32_t GetTimeIndexLarge(float frameFrac, const uint16_t *keys,
                           int32_t keyCount, int32_t targetKey);
 void XAnimClearData(DObjAnimMat *part);
 void XAnimDisplay(XAnimTree *tree, uint32_t animIndex, int32_t depth);

@@ -150,9 +150,9 @@ extern "C" void SEH_InitLanguage(void)
 /* Source: CoDUOMP.exe 0x004703e0..0x0047041e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004703e0_0047041f.mcode.
  * Name and return role: exact same-module Mac symbol
- * SEH_UpdateCurrentLanguage. The first available language at or after the
+ * SEH_VerifyLanguageSelection. The first available language at or after the
  * requested index is selected with wraparound. */
-extern "C" int32_t SEH_UpdateCurrentLanguage(int32_t languageIndex)
+extern "C" int32_t SEH_VerifyLanguageSelection(int32_t languageIndex)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (languageIndex < 0 || languageIndex >= SEH_LANGUAGE_COUNT)
@@ -189,8 +189,8 @@ void SE_Init()
 /* Source: CoDUOMP.exe 0x00470450..0x0047055d.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00470450_0047055e.mcode.
  * Name and boolean result: exact same-module Mac symbol
- * SEH_VerifyLanguageSelection. */
-extern "C" qboolean SEH_VerifyLanguageSelection(int32_t languageIndex)
+ * SEH_StringEd_SetLanguageStrings. */
+extern "C" qboolean SEH_StringEd_SetLanguageStrings(int32_t languageIndex)
 {
     SE_NewLanguage();
     if (SE_GetNumLanguages() == 0) {
@@ -277,7 +277,7 @@ extern "C" void SEH_UpdateLanguageInfo(void)
         "cl_languagesavailable", va("%i", availableCount), qtrue);
 
     int32_t languageIndex = cl_language->integer;
-    if (SEH_VerifyLanguageSelection(languageIndex) != qfalse)
+    if (SEH_StringEd_SetLanguageStrings(languageIndex) != qfalse)
         return;
 
     for (languageIndex = 0;
@@ -296,7 +296,7 @@ extern "C" void SEH_UpdateLanguageInfo(void)
             cl_language->integer <= SEH_MULTIBYTE_LANGUAGE_LAST
                 ? qtrue
                 : qfalse;
-        if (SEH_VerifyLanguageSelection(languageIndex) != qfalse)
+        if (SEH_StringEd_SetLanguageStrings(languageIndex) != qfalse)
             return;
     }
 
