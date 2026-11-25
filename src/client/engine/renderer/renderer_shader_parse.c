@@ -6562,7 +6562,7 @@ qboolean ParseStageRequirementsOperand(
         cvar_t *cvar;
 
         token = Com_ParseOnLine(text);
-        if (coduo_crt_isalnum((unsigned char)token[0]) == 0 &&
+        if (coduo_crt_isalpha((unsigned char)token[0]) == 0 &&
             token[0] != '_') {
             return qfalse;
         }
