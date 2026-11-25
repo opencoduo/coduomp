@@ -1720,9 +1720,8 @@ void GLimp_Extensions(void)
             glConfig.maxActiveTextures > r_maxActiveTextures->integer) {
             glConfig.maxActiveTextures = r_maxActiveTextures->integer;
         }
-        ri.Printf(R_PRINT_ALL,
-                  "...using OpenGL 1.3 multitexture with %i max textures\n",
-                  glConfig.maxActiveTextures);
+        /* The shipped message prints no texture count. */
+        ri.Printf(R_PRINT_ALL, "...using OpenGL 1.3 multitexture\n");
     } else if (GLW_HasExtension(glConfig.extensionsString,
                                 "GL_ARB_multitexture") != qfalse) {
         GLIMP_LOAD_GL(renderer_gl_active_texture_arb_func_t,
@@ -1890,7 +1889,7 @@ void GLimp_Extensions(void)
     } else if (r_nv_vertex_array_range->integer == 0 ||
                glConfig.vertexBufferObjectAvailable != qfalse) {
         ri.Printf(R_PRINT_ALL,
-                  "...ignoring GL_NV_vertex_array_range\n");
+                  "...ignoring GL_NV_vertex_array_range");
     } else {
         GLIMP_LOAD_GL(renderer_gl_void_func_t,
                       FlushVertexArrayRangeNV,

@@ -7803,7 +7803,7 @@ qboolean ParseStage(
                     ri.Printf(
                         R_PRINT_WARNING,
                         "WARNING: shader '%s' has %i or more "
-                        "bundle without suitable 'requires "
+                        "bundles without suitable 'requires "
                         "GL_MAX_TEXTURE_UNITS_ARB\n",
                         rendererParsedShader.name,
                         bundleIndex + 1);
