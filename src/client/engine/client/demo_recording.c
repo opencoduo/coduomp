@@ -1609,7 +1609,7 @@ void CL_ReadDemoMessage(void)
     }
 
     clc.lastPacketTime = cls.realTime;
-    message.bit = 0;
+    message.readcount = 0;
     clc.reliableAcknowledge = MSG_ReadLong(&message);
     if (clc.reliableAcknowledge <
         clc.reliableSequence - CODUO_RELIABLE_COMMAND_COUNT) {
