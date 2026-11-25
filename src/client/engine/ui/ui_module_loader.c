@@ -109,14 +109,14 @@ void CL_InitUI(void)
     Com_LoadSoundAliases("menu", SND_ALIAS_BANK_COMMON);
     coduo_uiVm = VM_Create("ui", CL_UISystemCalls);
     if (coduo_uiVm == NULL) {
-        Com_Error(ERR_FATAL, "VM_Create on UI failed");
+        Com_Error(ERR_FATAL, "\x15VM_Create on UI failed");
     }
 
     apiVersion = VM_Call(coduo_uiVm, UIVM_GET_API_VERSION,
                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (apiVersion != UIVM_API_VERSION) {
         Com_Error(ERR_FATAL,
-                  "User Interface is version %d, expected %d",
+                  "\x15User Interface is version %d, expected %d",
                   (int32_t)apiVersion, UIVM_API_VERSION);
     }
 

@@ -64,6 +64,7 @@ void RE_StretchRaw(int32_t x, int32_t y, int32_t width, int32_t height,
         return;
 
     R_SyncRenderThread();
+    qglFinish();
     if (r_speeds->integer != 0)
         uploadStart = ri.Milliseconds();
 

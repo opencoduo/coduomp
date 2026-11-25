@@ -1447,6 +1447,7 @@ void CL_GlobalServers_f(void)
     cls.pingUpdateSource = LAN_SERVER_SOURCE_GLOBAL;
     cls.numGlobalServerAddresses = 0;
     masterAddress.port = (uint16_t)BigShort(LAN_MASTER_PORT);
+    masterAddress.type = NA_IP;
 
     char query[LAN_MASTER_QUERY_SIZE];
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
