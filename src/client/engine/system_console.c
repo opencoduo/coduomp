@@ -1341,7 +1341,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message,
                 Cvar_SetValue(
                     "r_fullscreen",
                     r_fullscreen->integer == 0 ? 1.0f : 0.0f);
-                Cbuf_AddText("vid_restart");
+                Cbuf_AddText("vid_restart\n");
             }
             return 0;
         }
