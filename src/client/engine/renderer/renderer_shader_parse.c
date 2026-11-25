@@ -3250,7 +3250,9 @@ qboolean ParseImage(
         if (Q_stricmp(imageName, "heightToNormal") == 0) {
             imageFlags |= IMAGE_FLAG_HEIGHT_TO_NORMAL;
             heightScale = (float)coduo_compat_atof(Com_ParseOnLine(text));
-            if (heightScale == 1.0f) {
+            /* Retail 0x004f9b59 compares with 0.0f: a missing or zero scale
+             * returns the token and defaults to 1.0. */
+            if (heightScale == 0.0f) {
                 Com_UngetToken();
                 heightScale = 1.0f;
             }
@@ -8995,7 +8997,7 @@ next_stage:
     if (rendererParsedShader.lightmapIndex >= 0 &&
         hasLightmapStage == qfalse) {
         ri.Printf(
-            R_PRINT_ALL,
+            R_PRINT_DEVELOPER,
             "WARNING: shader '%s' has lightmap but no lightmap stage!\n",
             rendererParsedShader.name);
         rendererParsedShader.lightmapIndex = -1;

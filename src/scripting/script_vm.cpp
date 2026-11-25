@@ -1761,8 +1761,10 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                 uint16_t object =
                     ScriptInterpreter_RequireObject(stackTop, 1);
                 if ((stackTop - 1)->type != SCRIPT_VAR_STRING) {
+                    /* Retail 0x0048c4e1 uses this text; "endof" is the
+                     * shipped game's own spelling. */
                     Scr_Error(
-                        "first parameter of notify must evaluate to a string");
+                        "first parameter of endof must evaluate to a string");
                 }
 
                 uint16_t notifyName =
