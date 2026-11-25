@@ -300,7 +300,7 @@ void CL_InitCGame(void)
         coduo_cgameVm, CGVM_GET_API_VERSION,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (apiVersion != CGVM_API_VERSION) {
-        Com_Error(ERR_DROP,
+        Com_Error(ERR_FATAL,
                   "\x15" "cgame is version %d, expected %d",
                   (int32_t)apiVersion, CGVM_API_VERSION);
     }

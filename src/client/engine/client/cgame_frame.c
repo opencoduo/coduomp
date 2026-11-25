@@ -1137,14 +1137,16 @@ void CL_Frame(int32_t msec, int32_t realMsec)
             } else {
                 Cmd_ExecuteString("screenshotjpeg silent\n");
             }
-
-            msec = (int32_t)(
-                (CL_AVIDEMO_MSEC_PER_SECOND /
-                 fabsf((float)cl_avidemo->integer)) *
-                com_timescale->value);
-            if (msec == 0)
-                msec = CL_AVIDEMO_MIN_FRAME_MSEC;
         }
+
+        /* The fixed frame time applies whenever avidemo is on, including
+         * frames that take no screenshot. */
+        msec = (int32_t)(
+            (CL_AVIDEMO_MSEC_PER_SECOND /
+             fabsf((float)cl_avidemo->integer)) *
+            com_timescale->value);
+        if (msec == 0)
+            msec = CL_AVIDEMO_MIN_FRAME_MSEC;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: demo speed control scales only playback; it

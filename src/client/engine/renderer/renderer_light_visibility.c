@@ -1038,7 +1038,9 @@ void R_PrecalcLightVisCachePoint(
     diskEntry->diffuseSunVisibility[0] = sampled.diffuseSunVisibility;
     diskEntry->visibleLightBits = sampled.visibleLightBits;
 
-    if (sampledLeaf->data.leaf.hasSunLight != qfalse) {
+    /* The sun test uses the trace target's leaf; the diffuse-sun samples
+     * below still use the sampled leaf. */
+    if (leaf->data.leaf.hasSunLight != qfalse) {
         for (tr.diffuseSunSteps = 2;
              tr.diffuseSunSteps <= 5;
              ++tr.diffuseSunSteps) {
