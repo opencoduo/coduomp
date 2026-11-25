@@ -345,7 +345,7 @@ intptr_t SV_GameSystemCalls(intptr_t *arguments)
         Com_SafeServerDObjFree(SV_INT(1), (qboolean)SV_ARG(2));
         return 0;
     case SYSCALL_XANIM_GET_ANIMS:
-        return (intptr_t)XAnimRuntimeTreeSourceTree(
+        return (intptr_t)XAnimGetAnims(
             SV_PTR(XAnimTree, 1));
     case SYSCALL_XANIM_CLEAR_TREE_GOAL_WEIGHTS:
         XAnimClearTreeGoalWeights(

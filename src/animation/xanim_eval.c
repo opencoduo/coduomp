@@ -153,7 +153,7 @@ static xanim_eval_fraction_t xanim_eval_byte_key_frame_fraction(
     float time, float frameTime, const uint8_t *keys,
     int32_t keyCount, int32_t targetKey, int32_t *frameIndex)
 {
-    *frameIndex = XAnimFindByteKey(
+    *frameIndex = GetTimeIndexSmall(
         time, keys, keyCount, targetKey);
     return ((long double)frameTime -
             (long double)keys[*frameIndex]) /
@@ -167,7 +167,7 @@ static xanim_eval_fraction_t xanim_eval_short_key_frame_fraction(
     float time, float frameTime, const uint16_t *keys,
     int32_t keyCount, int32_t targetKey, int32_t *frameIndex)
 {
-    *frameIndex = XAnimFindShortKey(
+    *frameIndex = GetTimeIndexLarge(
         time, keys, keyCount, targetKey);
     return ((long double)frameTime -
             (long double)keys[*frameIndex]) /

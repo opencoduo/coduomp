@@ -65,7 +65,7 @@ XAnim *XAnimAllocTree(const char *name, uint32_t nodeCount,
 /* Sources: CoDUOMP.exe 0x00496da0 and coduo_lnxded 0x080b969a.
  * Both authoritative bodies allocate exactly 8 * nodeCount + 14 bytes on
  * i386, clear that complete range, then store the source-tree pointer. */
-XAnimTree *XAnimAllocRuntimeTree(
+XAnimTree *XAnimCreateTree(
     XAnim *sourceTree, script_anim_tree_alloc_t alloc)
 {
     size_t size = coduo_xanim_runtime_tree_size(sourceTree->nodeCount);
@@ -78,8 +78,8 @@ XAnimTree *XAnimAllocRuntimeTree(
 
 /* Sources: CoDUOMP.exe 0x00496dd0 and coduo_lnxded 0x080b9700.
  * Both bodies pass the same packed runtime-tree size to the callback. */
-void XAnimCopyRuntimeTree(XAnimTree *runtimeTree,
-                          void (*copy)(void *data, size_t size))
+void XAnimFreeTree(XAnimTree *runtimeTree,
+                   void (*copy)(void *data, size_t size))
 {
     copy(runtimeTree,
          coduo_xanim_runtime_tree_size(runtimeTree->sourceTree->nodeCount));
@@ -95,11 +95,11 @@ void *MT_AllocAnimTree(size_t size)
 }
 
 /* Sources: CoDUOMP.exe 0x0043d380 and coduo_lnxded 0x08072a9f.
- * The Windows compiler inlines XAnimAllocRuntimeTree and the hunk allocator;
+ * The Windows compiler inlines XAnimCreateTree and the hunk allocator;
  * Linux retains this source-level call graph. */
 XAnimTree *Com_XAnimCreateTree(XAnim *sourceTree)
 {
-    return XAnimAllocRuntimeTree(sourceTree, Hunk_AllocXAnimCreateTree);
+    return XAnimCreateTree(sourceTree, Hunk_AllocXAnimCreateTree);
 }
 
 /* Sources: CoDUOMP.exe 0x0043d3e0 and coduo_lnxded 0x08072ad5.
@@ -107,16 +107,16 @@ XAnimTree *Com_XAnimCreateTree(XAnim *sourceTree)
  * Linux calls the same operations through MT_AllocAnimTree. */
 XAnimTree *Com_XAnimCreateSmallTree(XAnim *sourceTree)
 {
-    return XAnimAllocRuntimeTree(sourceTree, MT_AllocAnimTree);
+    return XAnimCreateTree(sourceTree, MT_AllocAnimTree);
 }
 
 /* Sources: CoDUOMP.exe 0x0043d420 and coduo_lnxded 0x08072af0.
  * Both free the runtime header, node-handle array, and two remap tables as one
  * allocation.  Windows computes the size inline; Linux retains the call to
- * XAnimCopyRuntimeTree. */
+ * XAnimFreeTree. */
 void Com_XAnimFreeSmallTree(XAnimTree *runtimeTree)
 {
-    XAnimCopyRuntimeTree(runtimeTree, MT_Free);
+    XAnimFreeTree(runtimeTree, MT_Free);
 }
 
 /* Sources: CoDUOMP.exe 0x0049bf70 and coduo_lnxded 0x080c0850.

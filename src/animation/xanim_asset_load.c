@@ -307,7 +307,7 @@ static uint16_t xanim_load_key_value(const uint8_t *keys, size_t index,
     return value;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: XAnimFindByteKey/XAnimFindShortKey require sparse
+/* NOT_FROM_ORIGINAL_SOURCE: GetTimeIndexSmall/GetTimeIndexLarge require sparse
  * keys to start at zero, increase strictly, and cover the last animation
  * frame. All 4,263 stock XAnim files satisfy this serialized invariant. */
 static void xanim_load_validate_keys(xanim_load_cursor_t *cursor,

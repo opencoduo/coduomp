@@ -262,8 +262,8 @@ void FS_Restart(int32_t checksumFeed);
 void FS_RefreshLookupCache(void);
 void SEH_UpdateLanguageInfo(void);
 void SEH_InitLanguage(void);
-int32_t SEH_UpdateCurrentLanguage(int32_t languageIndex);
-qboolean SEH_VerifyLanguageSelection(int32_t languageIndex);
+int32_t SEH_VerifyLanguageSelection(int32_t languageIndex);
+qboolean SEH_StringEd_SetLanguageStrings(int32_t languageIndex);
 char *FS_ShortOSFilePath(const char *filename);
 int32_t FS_FOpenFileByMode(const char *filename, int32_t *handle,
                            fsMode_t mode);

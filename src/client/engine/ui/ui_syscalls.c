@@ -71,7 +71,7 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
     case UI_GET_LANGUAGE_NAME:
         return (intptr_t)SEH_GetLanguageName(UI_INT(1));
     case UI_VERIFY_LANGUAGE_SELECTION:
-        return SEH_UpdateCurrentLanguage(UI_INT(1));
+        return SEH_VerifyLanguageSelection(UI_INT(1));
     case UI_MILLISECONDS:
         return (intptr_t)Sys_Milliseconds();
     case UI_CVAR_REGISTER:

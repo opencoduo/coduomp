@@ -7,10 +7,10 @@
  * The Windows client and Linux dedicated server retain the same key-search
  * graph for both key widths:
  *
- *   CoDUOMP.exe  XAnimFindByteKey   0x00496f00..0x00496f76
- *   CoDUOMP.exe  XAnimFindShortKey  0x00496f80..0x00496ff6
- *   coduo_lnxded XAnimFindByteKey   0x080b9914..0x080b9a30
- *   coduo_lnxded XAnimFindShortKey  0x080b9a32..0x080b9b71
+ *   CoDUOMP.exe  GetTimeIndexSmall  0x00496f00..0x00496f76
+ *   CoDUOMP.exe  GetTimeIndexLarge  0x00496f80..0x00496ff6
+ *   coduo_lnxded GetTimeIndexSmall  0x080b9914..0x080b9a30
+ *   coduo_lnxded GetTimeIndexLarge  0x080b9a32..0x080b9b71
  *
  * Each body seeds the search by multiplying the binary32 frame fraction by
  * the signed key count in x87 and truncating the retained product to int32.
@@ -19,8 +19,8 @@
  * word inline.  The source operation is common, while the existing x87
  * adapters preserve those target/compiler lowering requirements.
  */
-int32_t XAnimFindByteKey(float frameFrac, const uint8_t *keys,
-                         int32_t keyCount, int32_t targetKey)
+int32_t GetTimeIndexSmall(float frameFrac, const uint8_t *keys,
+                          int32_t keyCount, int32_t targetKey)
 {
     int32_t low = 0;
     int32_t index;
@@ -65,7 +65,7 @@ int32_t XAnimFindByteKey(float frameFrac, const uint8_t *keys,
     return index;
 }
 
-int32_t XAnimFindShortKey(float frameFrac, const uint16_t *keys,
+int32_t GetTimeIndexLarge(float frameFrac, const uint16_t *keys,
                           int32_t keyCount, int32_t targetKey)
 {
     int32_t low = 0;

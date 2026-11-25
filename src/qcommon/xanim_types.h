@@ -209,7 +209,7 @@ struct XAnim_s {
 };
 
 /* Live evaluator wrapper, named XAnimTree_s by the Mac symbols.  Windows
- * XAnimAllocRuntimeTree at CoDUOMP.exe 0x00496da0 and Linux at coduo_lnxded
+ * XAnimCreateTree at CoDUOMP.exe 0x00496da0 and Linux at coduo_lnxded
  * 0x080b969a both use a 12-byte prefix, a nodeCount-entry uint16_t handle
  * table, and the same trailing storage, for a total of 8 * nodeCount + 14
  * bytes on i386.  The first three fields are independently consumed at
