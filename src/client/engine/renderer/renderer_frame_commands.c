@@ -261,10 +261,11 @@ void R_PerformanceCounters(void)
             backEnd.pc.vertexCount,
             backEnd.pc.indexCount / 3,
             backEnd.pc.drawnIndexCount / 3,
-            (double)((float)imageMemory * rendererBytesToMebibytes),
+            /* The shipped order is texture, image - lightmap, image. */
+            (double)((float)textureMemory * rendererBytesToMebibytes),
             (double)((float)(imageMemory - lightmapMemory) *
                      rendererBytesToMebibytes),
-            (double)((float)textureMemory * rendererBytesToMebibytes),
+            (double)((float)imageMemory * rendererBytesToMebibytes),
             (double)(backEnd.pc.overdrawSum /
                      (float)(glConfig.vidWidth * glConfig.vidHeight)));
         break;
