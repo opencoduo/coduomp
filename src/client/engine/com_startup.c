@@ -1,5 +1,6 @@
 #include "q_shared.h"
 #include "compat/crt/atof_compat.h"
+#include "compat/crt/msvc_compat.h"
 
 #include "client/common/client_branding.h"
 #include "client/common/client_legacy_crt.h"
@@ -266,7 +267,9 @@ void Com_SetRecommended(qboolean restartSound)
         Com_SkipRestOfLine(&parseCursor);
     }
 
-    if (strcmp(token, "cpu mhz") != 0) {
+    /* Retail 0x0043b4a3/0x0043b502/0x0043b561 compare the column headers
+     * with _stricmp. */
+    if (coduo_crt_stricmp(token, "cpu mhz") != 0) {
         Com_Error(
             ERR_FATAL,
             "\x15"
@@ -274,7 +277,7 @@ void Com_SetRecommended(qboolean restartSound)
     }
 
     token = Com_ParseOnLine(&parseCursor);
-    if (strcmp(token, "sys mb") != 0) {
+    if (coduo_crt_stricmp(token, "sys mb") != 0) {
         Com_Error(
             ERR_FATAL,
             "\x15"
@@ -282,7 +285,7 @@ void Com_SetRecommended(qboolean restartSound)
     }
 
     token = Com_ParseOnLine(&parseCursor);
-    if (strcmp(token, "vid mb") != 0) {
+    if (coduo_crt_stricmp(token, "vid mb") != 0) {
         Com_Error(
             ERR_FATAL,
             "\x15"

@@ -185,8 +185,9 @@ void SV_XModelDebugBoxes(int32_t entityNum)
                         rotatedPoint[2] + gentity->currentOrigin[2];
                 }
 
+                /* Retail 0x0045d6b6/0x0045d76f: no depth test, server line. */
                 CL_AddDebugLine(worldPoints[0], worldPoints[1], boxColor,
-                                qtrue, 0, qfalse);
+                                qfalse, 0, qtrue);
             }
             ++boneMatrix;
         }
