@@ -5,7 +5,7 @@
 #include "renderer_gpu_profile.h"
 
 /* NOT_FROM_ORIGINAL_SOURCE: two complete model replays keep visible front
- * surfaces purple even when another surface of the same body is behind them. */
+ * surfaces in their visible color even when another surface of the same body is behind them. */
 static qboolean coduompXrayOccludedPass;
 enum {
     CODUOMP_XRAY_OCCLUDED_PASS,
@@ -28,10 +28,17 @@ static void coduomp_xray_stage_iterator(qboolean optimizedSurfaceEnded)
      * actual greater-depth test here and restore the cached LEQUAL state. */
     GL_State(0);
     qglDepthFunc(coduompXrayOccludedPass ? GL_GREATER : GL_LEQUAL);
-    if (coduompXrayOccludedPass)
-        qglColor4f(1.0f, 0.25f, 0.65f, 1.0f);
-    else
-        qglColor4f(0.65f, 0.25f, 1.0f, 1.0f);
+    if ((backEnd.currentEntity->e.renderfx & RF_CODUOMP_XRAY_FRIENDLY) != 0) {
+        if (coduompXrayOccludedPass)
+            qglColor4f(0.0f, 0.85f, 1.0f, 1.0f);
+        else
+            qglColor4f(0.1f, 0.35f, 1.0f, 1.0f);
+    } else {
+        if (coduompXrayOccludedPass)
+            qglColor4f(1.0f, 0.25f, 0.65f, 1.0f);
+        else
+            qglColor4f(0.65f, 0.25f, 1.0f, 1.0f);
+    }
     qglVertexPointer(3, GL_FLOAT, 0, tess.xyz);
     GL_DrawElements(GL_TRIANGLES, tess.indexCount, GL_UNSIGNED_SHORT, tess.indexes);
     qglDepthFunc(GL_LEQUAL);

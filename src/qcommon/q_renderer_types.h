@@ -52,6 +52,8 @@ enum refEntityRenderFlags_e {
     RF_DOBJ_MODEL = 0x2000,
     /* NOT_FROM_ORIGINAL_SOURCE: local spectator player-silhouette submission. */
     RF_CODUOMP_SPECTATOR_XRAY = 0x4000,
+    /* NOT_FROM_ORIGINAL_SOURCE: teammate of the currently followed player. */
+    RF_CODUOMP_XRAY_FRIENDLY = 0x8000,
     RF_DEPTH_RANGE_FLAGS = RF_DEPTHHACK | RF_CROSSHAIR
 };
 

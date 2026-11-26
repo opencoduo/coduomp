@@ -750,5 +750,5 @@ void coduomp_draw_spectator_xray(void)
     enum { CODUOMP_XRAY_TEXT_STYLE = 3 };
     trap_R_Text_Paint(CG_FloatBits(x), CG_FloatBits(y), 0,
         CG_FloatBits(scale), (intptr_t)color,
-        (intptr_t)"Spectator X-ray: pink hidden / purple visible", 0, 0, CODUOMP_XRAY_TEXT_STYLE);
+        (intptr_t)"X-ray hidden/visible: enemy pink/purple; friendly neon blue/blue", 0, 0, CODUOMP_XRAY_TEXT_STYLE);
 }
