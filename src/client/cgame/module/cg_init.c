@@ -29,11 +29,8 @@ enum {
 void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
              int32_t clientNum)
 {
-    /* NOT_FROM_ORIGINAL_SOURCE: do not retain a previous server lock. */
+    /* NOT_FROM_ORIGINAL_SOURCE: do not retain a lock from a previous connection. */
     coduomp_reset_spectator_lock();
-    vmCvar_t spectatorLockCapability;
-    trap_Cvar_Register(&spectatorLockCapability, "coduomp_speclock", "1", CVAR_USERINFO);
-    trap_Cvar_Set("coduomp_speclock", "1");
     memset(&cgs, 0, sizeof(cgs));
     memset(&cg, 0, sizeof(cg));
     memset(cg_entities, 0, sizeof(cg_entities));

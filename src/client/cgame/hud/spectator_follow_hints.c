@@ -63,6 +63,7 @@
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
 #include "client/common/client_format_validation.h"
+#include <string.h>
 
 // Text style/flags constant passed as trap_R_Text_Paint's final word for every line.
 #define FOLLOW_HINT_TEXT_STYLE 3
@@ -158,27 +159,63 @@ void CG_DrawSpectatorFollowHints(void)
     }
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: server-authoritative lock state; unsupported servers
- * leave the HUD disabled. This state never changes snapshot or player ABI. */
-enum { CODUOMP_SPEC_LOCK_DISABLED = -2, CODUOMP_SPEC_LOCK_NONE = -1 };
+/* NOT_FROM_ORIGINAL_SOURCE: all tracking is local. The only network requests
+ * are the original spectator cycle commands; snapshots remain authoritative. */
+enum {
+    CODUOMP_SPEC_LOCK_NONE = -1,
+    CODUOMP_SPEC_COMMAND_BACKUP = 128,
+    CODUOMP_SPEC_CAN_CYCLE = 0x100000,
+    CODUOMP_SPEC_POLL_MS = 300,
+    CODUOMP_SPEC_RETRY_MIN_MS = 1000,
+    CODUOMP_SPEC_RETRY_MAX_MS = 3000,
+    CODUOMP_SPEC_REPLY_MARGIN_MS = 100,
+    CODUOMP_SPEC_BATCH_LIMIT = MAX_CLIENTS / 2,
+    CODUOMP_SPEC_CYCLE_NEXT = 1,
+    CODUOMP_SPEC_CYCLE_PREVIOUS = -1
+};
 #define CODUOMP_SPEC_LOCK_SCALE 0.20833333f
 #define CODUOMP_SPEC_LOCK_HINT_X 240.0f
 #define CODUOMP_SPEC_LOCK_HINT_Y 448.0f
 #define CODUOMP_SPEC_LOCK_STATUS_Y 390.0f
 #define CODUOMP_SPEC_LOCK_SCREEN_WIDTH 640.0f
-static int coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_DISABLED;
+static int coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_NONE;
+static qboolean coduomp_lock_input_initialized;
+static int coduomp_lock_last_command;
+static usercmd_t coduomp_lock_previous_input;
+static qboolean coduomp_lock_request_pending;
+static int coduomp_lock_request_snapshot;
+static int coduomp_lock_request_view;
+static int coduomp_lock_last_poll;
+static int coduomp_lock_request_time;
+static int coduomp_lock_request_timeout;
+static int coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
+static int coduomp_lock_last_batch;
 
-/* NOT_FROM_ORIGINAL_SOURCE: validate the optional server extension. */
-void coduomp_set_spectator_lock(int target)
+/* NOT_FROM_ORIGINAL_SOURCE: explicit navigation cancels tracking without
+ * discarding input edges already consumed by the current frame. */
+void coduomp_clear_spectator_lock(void)
 {
-    coduomp_spectator_lock_target = target >= CODUOMP_SPEC_LOCK_DISABLED && target < MAX_CLIENTS
-        ? target : CODUOMP_SPEC_LOCK_DISABLED;
+    coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_NONE;
+    coduomp_lock_request_pending = qfalse;
+    coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: reset when loading a map or changing connections. */
 void coduomp_reset_spectator_lock(void)
 {
-    coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_DISABLED;
+    coduomp_clear_spectator_lock();
+    coduomp_lock_input_initialized = qfalse;
+    memset(&coduomp_lock_previous_input, 0, sizeof(coduomp_lock_previous_input));
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: a departed slot must never transfer its lock to
+ * a replacement player, even if several snapshots are processed in one frame. */
+void coduomp_spectator_lock_departed(int clientNum)
+{
+    if (coduomp_spectator_lock_target == clientNum) {
+        coduomp_clear_spectator_lock();
+        CG_GameMessage("Spectator lock cleared: player disconnected.");
+    }
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: allow wheel navigation while the target is dead. */
@@ -187,11 +224,140 @@ qboolean coduomp_has_spectator_lock(void)
     return coduomp_spectator_lock_target >= 0;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: manual controls take priority over reacquisition.
+ * Consume buffered input so short presses are not lost between render frames. */
+static void coduomp_spectator_lock_input(qboolean canCycle)
+{
+    int latest = trap_GetCurrentCmdNumber();
+    if (!coduomp_lock_input_initialized) {
+        coduomp_lock_last_command = latest;
+        trap_GetUserCmd(latest, &coduomp_lock_previous_input);
+        coduomp_lock_input_initialized = qtrue;
+        return;
+    }
+    int count = coduo_wrap_sub_i32(latest, coduomp_lock_last_command);
+    if (count < 0 || count > CODUOMP_SPEC_COMMAND_BACKUP) count = CODUOMP_SPEC_COMMAND_BACKUP;
+    for (int offset = count - 1; offset >= 0; --offset) {
+        usercmd_t cmd;
+        int number = coduo_wrap_sub_i32(latest, offset);
+        if (!trap_GetUserCmd(number, &cmd)) continue;
+        uint8_t pressed = cmd.buttons & (uint8_t)~coduomp_lock_previous_input.buttons;
+        qboolean manualCycle = (pressed & (PM_BUTTON_FIRE | PM_BUTTON_MELEE)) != 0;
+        qboolean stop = ((cmd.buttons ^ coduomp_lock_previous_input.buttons) & PM_BUTTON_ADS) != 0;
+        if (manualCycle || stop) {
+            coduomp_clear_spectator_lock();
+        } else if (canCycle && !(cmd.buttons & PM_BUTTON_UI_CAPTURE) &&
+                   cmd.upmove > 0 && coduomp_lock_previous_input.upmove <= 0) {
+            if (coduomp_has_spectator_lock()) {
+                coduomp_clear_spectator_lock();
+            } else if ((cg.snap->ps.playerStateFlags & PSF_FOLLOWING) &&
+                       (uint32_t)cg.snap->ps.psClientNum < MAX_CLIENTS) {
+                coduomp_spectator_lock_target = cg.snap->ps.psClientNum;
+            }
+        }
+        coduomp_lock_previous_input = cmd;
+    }
+    coduomp_lock_last_command = latest;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: estimate the shortest cycle from the current
+ * roster. Dead players and server spectating restrictions are not fully known
+ * to the client, so this is only a batch estimate, never a predicted result. */
+static int coduomp_spectator_cycle_distance(int start, int target, int direction)
+{
+    qboolean candidates[MAX_CLIENTS] = {qfalse};
+    for (int index = 0; index < cg.snap->numClients; ++index) {
+        const clientState_t *client = &cg.snap->clients[index];
+        if ((uint32_t)client->clientNum < MAX_CLIENTS && client->clientNum != cg.clientNum &&
+            client->team != TEAM_SPECTATOR) candidates[client->clientNum] = qtrue;
+    }
+    candidates[target] = qtrue;
+    int count = 0;
+    int slot = start;
+    do {
+        slot = (slot + direction + MAX_CLIENTS) % MAX_CLIENTS;
+        if (candidates[slot]) ++count;
+    } while (slot != target);
+    return count;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: batch ordinary cycle requests, then poll the
+ * received view. Misses shrink the next batch limit down to one, preventing
+ * a stale roster from causing repeated overshoot. Poll every 300 ms while
+ * reacquiring, but allow command flood protection to recover before retrying
+ * an unchanged view. Stale snapshots never cause more requests. No server
+ * extension or new network command is required. */
+void coduomp_update_spectator_lock(void)
+{
+    if (!cg.snap || cg.demoPlayback || (cg.snap->snapFlags & SNAPFLAG_NOT_ACTIVE)) {
+        coduomp_reset_spectator_lock();
+        return;
+    }
+    qboolean canCycle = !(cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) &&
+        (cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE) &&
+        cg.snap->ps.pmType != PM_TYPE_INTERMISSION;
+    coduomp_spectator_lock_input(canCycle);
+    if (!canCycle) {
+        coduomp_clear_spectator_lock();
+        return;
+    }
+    int target = coduomp_spectator_lock_target;
+    if (target < 0) return;
+    if (!bgs.clientinfo[target].infoValid || bgs.clientinfo[target].team == TEAM_SPECTATOR) {
+        coduomp_clear_spectator_lock();
+        CG_GameMessage("Spectator lock cleared: player unavailable.");
+        return;
+    }
+    int now = (int)cgame_syscall(CG_MILLISECONDS);
+    if (coduomp_lock_request_pending) {
+        if (coduo_wrap_sub_i32(now, coduomp_lock_last_poll) < CODUOMP_SPEC_POLL_MS) return;
+        coduomp_lock_last_poll = now;
+        if (cg.snap->serverTime == coduomp_lock_request_snapshot) return;
+    }
+
+    int view = (cg.snap->ps.playerStateFlags & PSF_FOLLOWING)
+        ? cg.snap->ps.psClientNum : CODUOMP_SPEC_LOCK_NONE;
+    if (view == target) {
+        coduomp_lock_request_pending = qfalse;
+        coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
+        return;
+    }
+    if (coduomp_lock_request_pending && view == coduomp_lock_request_view &&
+        coduo_wrap_sub_i32(now, coduomp_lock_request_time) < coduomp_lock_request_timeout) return;
+    if (coduomp_lock_request_pending && coduomp_lock_last_batch > 1) {
+        coduomp_lock_batch_limit = coduomp_lock_last_batch / 2;
+    }
+    /* Stop-follow resets the archive slot; the existing cycle command starts
+     * its scan at zero when there is no followed player. */
+    int start = (uint32_t)view < MAX_CLIENTS ? view : 0;
+    int next = coduomp_spectator_cycle_distance(start, target, CODUOMP_SPEC_CYCLE_NEXT);
+    int previous = coduomp_spectator_cycle_distance(start, target, CODUOMP_SPEC_CYCLE_PREVIOUS);
+    const char *command = next <= previous ? "follownext" : "followprev";
+    int count = next <= previous ? next : previous;
+    if (count > coduomp_lock_batch_limit) count = coduomp_lock_batch_limit;
+
+    int ping = cg.snap->ping;
+    if (ping < 0) ping = 0;
+    if (ping > CODUOMP_SPEC_RETRY_MAX_MS) ping = CODUOMP_SPEC_RETRY_MAX_MS;
+    int timeout = ping * 2 + CODUOMP_SPEC_REPLY_MARGIN_MS;
+    if (timeout < CODUOMP_SPEC_RETRY_MIN_MS) timeout = CODUOMP_SPEC_RETRY_MIN_MS;
+    if (timeout > CODUOMP_SPEC_RETRY_MAX_MS) timeout = CODUOMP_SPEC_RETRY_MAX_MS;
+    /* Leave ample room in the reliable-command ring for unrelated commands. */
+    for (int index = 0; index < count; ++index) trap_SendClientCommand(command);
+    coduomp_lock_request_pending = qtrue;
+    coduomp_lock_last_batch = count;
+    coduomp_lock_request_snapshot = cg.snap->serverTime;
+    coduomp_lock_request_view = view;
+    coduomp_lock_last_poll = now;
+    coduomp_lock_request_time = now;
+    coduomp_lock_request_timeout = timeout;
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: persistent lock status and the current jump binding. */
 void coduomp_draw_spectator_lock(void)
 {
     const int target = coduomp_spectator_lock_target;
-    if (!cg.snap || target == CODUOMP_SPEC_LOCK_DISABLED ||
+    if (!cg.snap || cg.demoPlayback || !(cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE) ||
         (cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER)) return;
     if (target == CODUOMP_SPEC_LOCK_NONE && !(cg.snap->ps.playerStateFlags & PSF_FOLLOWING)) return;
 
@@ -207,7 +373,14 @@ void coduomp_draw_spectator_lock(void)
     if (target >= 0) {
         const char *name = bgs.clientinfo[target].infoValid ? bgs.clientinfo[target].name : "player";
         qboolean following = (cg.snap->ps.playerStateFlags & PSF_FOLLOWING) && cg.snap->ps.psClientNum == target;
-        const char *status = following ? va("Locked to %s", name) : va("Waiting for %s^7 to respawn...", name);
+        const char *status;
+        if (following && cg.snap->ps.pmType < PM_TYPE_DEAD) {
+            status = va("Locked to %s", name);
+        } else if ((cg.snap->ps.playerStateFlags & PSF_FOLLOWING) && !following) {
+            status = va("Reacquiring %s...", name);
+        } else {
+            status = va("Waiting for %s^7 to respawn...", name);
+        }
         int width = (int)cgame_syscall(CG_R_TEXT_WIDTH, (intptr_t)status, 0, CG_FloatBits(scale), 0);
         trap_R_Text_Paint(CG_FloatBits((CODUOMP_SPEC_LOCK_SCREEN_WIDTH - width) * 0.5f), CG_FloatBits(CODUOMP_SPEC_LOCK_STATUS_Y), 0, CG_FloatBits(scale),
                           (intptr_t)color, (intptr_t)status, 0, 0, FOLLOW_HINT_TEXT_STYLE);

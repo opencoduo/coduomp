@@ -17,12 +17,6 @@
 #include "recovered_game.h"
 #include "scr_vm.h"
 
-/* NOT_FROM_ORIGINAL_SOURCE: improved spectator tracking, separate from client ABI. */
-void coduomp_init_spectator_locks(void);
-void coduomp_spectator_lock_support(int clientNum, qboolean supported);
-void coduomp_clear_spectator_lock(gentity_t *ent);
-void coduomp_reset_spectator_locks(int clientNum);
-
 /*
  * Game function prototypes.
  * Non-Scr_, non-trap_ functions used throughout the codebase.

@@ -111,6 +111,8 @@ void CG_TransitionSnapshot(void)
             anim->moduleState.active = 0;
         } else {
             /* Gone: wipe the record but preserve its runtime animation tree. */
+            /* NOT_FROM_ORIGINAL_SOURCE: retire any lock before this slot can be reused. */
+            coduomp_spectator_lock_departed(clientNum);
             XAnimTree *savedAnimTree = anim->animTree;
             memset(anim, 0, sizeof(clientInfo_t));
             anim->animTree = savedAnimTree;

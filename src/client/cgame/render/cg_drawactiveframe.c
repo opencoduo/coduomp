@@ -82,6 +82,8 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
 
     cgame_syscall(CG_R_CLEAR_SCENE);
     CG_ProcessSnapshots();
+    /* NOT_FROM_ORIGINAL_SOURCE: tracking runs independently of HUD visibility. */
+    coduomp_update_spectator_lock();
 
     if (drawFrame == qfalse) {
         return;

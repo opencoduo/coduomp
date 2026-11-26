@@ -21,11 +21,6 @@ void CG_ServerCommand(void)
      * above 'v' (and, sign-extended, >= 0x80) to the unknown-command default;
      * the index byte table at 0x3003b3f0 maps byte 0x00 to the silent shared
      * epilogue (0x3003b367) and every other unlisted byte to the default. */
-    /* NOT_FROM_ORIGINAL_SOURCE: exact-name extension precedes compact commands. */
-    if (Q_stricmp(g_textScratchBuffer, "x_coduomp_speclock") == 0) {
-        coduomp_set_spectator_lock(coduo_crt_atoi(CG_Argv(1)));
-        return;
-    }
     switch ((unsigned char)g_textScratchBuffer[0]) {
     case '\0':  /* 0x3003b367: silent return, no unknown-command print */
         return;

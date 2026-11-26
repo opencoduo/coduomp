@@ -54,6 +54,15 @@ qboolean CG_ConsoleCommand(void)
      * 1KB text scratch buffer. Length is the raw 0x400 = 1024 pushed at 0x300178c1. */
     trap_Argv(0, g_textScratchBuffer, (int32_t)sizeof(g_textScratchBuffer));
 
+    /* NOT_FROM_ORIGINAL_SOURCE: explicit console/bind navigation overrides a
+     * lock. Automatic cycle requests bypass console dispatch entirely. */
+    if (Q_stricmp(g_textScratchBuffer, "follownext") == 0 ||
+        Q_stricmp(g_textScratchBuffer, "followprev") == 0 ||
+        Q_stricmp(g_textScratchBuffer, "follow") == 0 ||
+        Q_stricmp(g_textScratchBuffer, "team") == 0) {
+        coduomp_clear_spectator_lock();
+    }
+
     for (i = 0; cg_consoleCommands[i].name != NULL; i++) {
         /* EAX=99999 limit, ECX=name (s1), EDX=buffer (s2); 0 => equal. */
         if (Q_stricmpn(cg_consoleCommands[i].name, g_textScratchBuffer, 99999) == 0) {

@@ -104,8 +104,6 @@ char *ClientConnect(int clientNum, uint16_t persistentValue)
     XAnimTree *preservedAnimTree = clientInfo->animTree;
     char userinfo[USERINFO_BUFFER_SIZE];
 
-    /* NOT_FROM_ORIGINAL_SOURCE: connection slots must not inherit tracking. */
-    coduomp_reset_spectator_locks(clientNum);
     memset(client, 0, sizeof(*client));
     memset(clientInfo, 0, sizeof(*clientInfo));
     clientInfo->animTree = preservedAnimTree;
@@ -281,8 +279,6 @@ void ClientDisconnect(int clientNum)
     gclient_t *client = &level.clients[clientNum];
     gentity_t *ent = &g_entities[clientNum];
 
-    /* NOT_FROM_ORIGINAL_SOURCE: clear references before this slot is reused. */
-    coduomp_reset_spectator_locks(clientNum);
     Scr_AddString(DISCONNECT_REASON);
     Scr_AddString(DISCONNECT_MENU_RESPONSE_VALUE);
     Scr_Notify(ent, scr_const_menuresponse, 2);
