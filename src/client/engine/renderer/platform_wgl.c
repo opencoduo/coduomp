@@ -2137,7 +2137,7 @@ qboolean GLW_CheckOSVersion(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004f65d0_004f66ba.mcode.
  * Role name: initializes the named QGL driver, then applies the current
  * fullscreen, mode, and color-depth cvars. */
-qboolean GLW_StartDriverAndSetMode(const char *driverName)
+qboolean GLW_LoadOpenGL(const char *driverName)
 {
     char normalizedDriver[MAX_STRING_CHARS];
 
@@ -2209,7 +2209,7 @@ qboolean GLW_TryFallbackMode(int32_t mode,
         resolutionName);
     ri.Cvar_Set("r_mode", modeText);
     (void)ri.Cvar_Get("r_mode", "3", CVAR_LATCH);
-    return GLW_StartDriverAndSetMode("opengl32");
+    return GLW_LoadOpenGL("opengl32");
 }
 
 /* Source: CoDUOMP.exe 0x004f6850..0x004f6912.
@@ -2217,9 +2217,9 @@ qboolean GLW_TryFallbackMode(int32_t mode,
  * Role name: tries the configured display settings, then removes an explicit
  * refresh constraint and walks the original descending resolution fallback
  * list before issuing the fatal load error. */
-qboolean GLW_LoadOpenGL(void)
+qboolean GLW_StartOpenGL(void)
 {
-    if (GLW_StartDriverAndSetMode("opengl32") != qfalse)
+    if (GLW_LoadOpenGL("opengl32") != qfalse)
         return qtrue;
 
     if (r_displayRefresh->integer != 0) {
@@ -2229,7 +2229,7 @@ qboolean GLW_LoadOpenGL(void)
         ri.Cvar_Set("r_displayRefresh", "0");
         (void)ri.Cvar_Get(
             "r_displayRefresh", "0", CVAR_LATCH);
-        if (GLW_StartDriverAndSetMode("opengl32") != qfalse)
+        if (GLW_LoadOpenGL("opengl32") != qfalse)
             return qtrue;
     }
 
@@ -2373,7 +2373,7 @@ void GLimp_Init(void)
 
     r_allowSoftwareGL = ri.Cvar_Get(
         "r_allowSoftwareGL", "0", CVAR_LATCH);
-    (void)GLW_LoadOpenGL();
+    (void)GLW_StartOpenGL();
 
     glConfig.vendorString =
         (const char *)qglGetString(GL_VENDOR);

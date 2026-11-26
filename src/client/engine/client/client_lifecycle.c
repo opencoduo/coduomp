@@ -1388,13 +1388,14 @@ void CL_CheckForResend(void)
         return;
     }
 
-    if ((int32_t)((uint32_t)cls.realtime -
+    /* Retail 0x00411e9b reads cls.realTime (+0x124), not cls.realtime. */
+    if ((int32_t)((uint32_t)cls.realTime -
                   (uint32_t)clc.connectTime) <
         CL_CONNECT_RESEND_MSEC) {
         return;
     }
 
-    clc.connectTime = cls.realtime;
+    clc.connectTime = cls.realTime;
     clc.connectPacketCount = (int32_t)(
         (uint32_t)clc.connectPacketCount + 1u);
 
