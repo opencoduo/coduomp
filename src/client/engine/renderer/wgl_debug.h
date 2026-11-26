@@ -179,10 +179,10 @@ qboolean GLW_HasExtension(const char *extensionString,
 void GLW_MissingFeatureError(void);
 void QGL_LoadARBVertexProgramFunctions(void);
 qboolean GLW_CheckOSVersion(void);
-qboolean GLW_StartDriverAndSetMode(const char *driverName);
+qboolean GLW_LoadOpenGL(const char *driverName);
 qboolean GLW_TryFallbackMode(int32_t mode,
                              const char *resolutionName);
-qboolean GLW_LoadOpenGL(void);
+qboolean GLW_StartOpenGL(void);
 void GLW_ApplyRendererAutoConfig(void);
 
 #if defined(_WIN32)
