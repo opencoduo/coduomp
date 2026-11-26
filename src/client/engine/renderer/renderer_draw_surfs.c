@@ -616,7 +616,10 @@ void R_AddXModelSurfaces(trRefEntity_t *entity)
         (entity->e.renderfx & RF_THIRD_PERSON) != 0 &&
         tr.viewParms.isPortal == qfalse;
 
-    if (R_CullModel(entity) == CULL_OUT) {
+    /* NOT_FROM_ORIGINAL_SOURCE: observer silhouettes also need models in
+     * cells rejected by world visibility. The normal renderer still clips them. */
+    if ((entity->e.renderfx & RF_CODUOMP_SPECTATOR_XRAY) == 0 &&
+        R_CullModel(entity) == CULL_OUT) {
         return;
     }
 

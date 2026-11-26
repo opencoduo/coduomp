@@ -2143,6 +2143,8 @@ void coduomp_update_spectator_lock(void);
 void coduomp_spectator_lock_departed(int clientNum);
 void coduomp_reset_spectator_lock(void);
 void coduomp_draw_spectator_lock(void);
+qboolean coduomp_spectator_xray_active(void);
+void coduomp_draw_spectator_xray(void);
 qboolean coduomp_has_spectator_lock(void);
 
 /*

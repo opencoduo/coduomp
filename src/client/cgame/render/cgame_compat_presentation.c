@@ -13,6 +13,9 @@
  * retail cvar table. */
 static vmCvar_t cgameCompatAspectMode;
 
+/* NOT_FROM_ORIGINAL_SOURCE: local-only observer presentation control. */
+static vmCvar_t coduompSpectatorXray;
+
 /* NOT_FROM_ORIGINAL_SOURCE_STORAGE_FILE: opt-out for the server/mod HUD
  * element edge snap.  Zero pins every hudElem to the centered 640 canvas,
  * which renders exactly like the letterboxed 4:3 composition. */
@@ -91,6 +94,7 @@ void cgame_compat_reset_presentation_state(void)
  * the recovered retail cvar-table shape or its original objects. */
 void cgame_compat_register_presentation_cvars(void)
 {
+    trap_Cvar_Register(&coduompSpectatorXray, "cg_spectatorXray", "0", CVAR_NONE);
     trap_Cvar_Register(&cgameCompatAspectMode, "r_aspectMode", "0",
                        CVAR_ARCHIVE | CVAR_LATCH);
     trap_Cvar_Register(&cgameCompatWideHudElems, "cg_wideHudElems", "1",
@@ -105,6 +109,7 @@ void cgame_compat_register_presentation_cvars(void)
  * original table-driven cvar update. */
 void cgame_compat_update_presentation_cvars(void)
 {
+    cgame_syscall(CG_CVAR_UPDATE, (intptr_t)&coduompSpectatorXray);
     cgame_syscall(CG_CVAR_UPDATE, (intptr_t)&cgameCompatAspectMode);
     cgame_syscall(CG_CVAR_UPDATE, (intptr_t)&cgameCompatWideHudElems);
     cgame_syscall(CG_CVAR_UPDATE, (intptr_t)&cgameCompatDrawFpsMode);
@@ -716,4 +721,34 @@ long double cgame_compat_spread_fov_x(void)
     return coduo_x87_atan2l(
                tangent * classicAspect / aspect, 1.0L) *
            (long double)HALF_RAD_TO_DEG;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: the connection's own client identity decides
+ * eligibility; a followed player's team or death state must never grant it. */
+qboolean coduomp_spectator_xray_active(void)
+{
+    if (coduompSpectatorXray.integer == 0 || cg.snap == NULL ||
+        (cg.snap->snapFlags & SNAPFLAG_NOT_ACTIVE) != 0 ||
+        (uint32_t)cg.clientNum >= MAX_CLIENTS ||
+        (cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) != 0 ||
+        cg.snap->ps.pmType == PM_TYPE_INTERMISSION) {
+        return qfalse;
+    }
+    const clientInfo_t *local = &bgs.clientinfo[cg.clientNum];
+    return local->infoValid && local->team == TEAM_SPECTATOR &&
+        (cg.snap->ps.pmType == PM_TYPE_SPECTATOR ||
+         (cg.snap->ps.playerStateFlags & PSF_FOLLOWING) != 0);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: identify the active observer overlay on the HUD. */
+void coduomp_draw_spectator_xray(void)
+{
+    if (!coduomp_spectator_xray_active())
+        return;
+    const float color[4] = {1.0f, 0.25f, 0.65f, 1.0f};
+    const float x = 16.0f, y = 375.0f, scale = 0.20833333f;
+    enum { CODUOMP_XRAY_TEXT_STYLE = 3 };
+    trap_R_Text_Paint(CG_FloatBits(x), CG_FloatBits(y), 0,
+        CG_FloatBits(scale), (intptr_t)color,
+        (intptr_t)"Spectator X-ray: pink hidden / purple visible", 0, 0, CODUOMP_XRAY_TEXT_STYLE);
 }

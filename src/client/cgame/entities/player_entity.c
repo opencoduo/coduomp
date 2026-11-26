@@ -218,6 +218,9 @@ void CG_Player(centity_t *cent)
     /* 0x3003454c/0x300345a0 renderfx |= RF_LIGHTING_ORIGIN | RF_DOBJ_MODEL. */
     renderfx |= (int32_t)RF_LIGHTING_ORIGIN;
     renderfx |= (int32_t)RF_DOBJ_MODEL;
+    /* NOT_FROM_ORIGINAL_SOURCE: mark only player bodies for the observer overlay. */
+    if (coduomp_spectator_xray_active())
+        renderfx |= RF_CODUOMP_SPECTATOR_XRAY;
     re.renderfx = renderfx;
 
     /* 0x300345ac..0x300345ce fill the remaining refEntity fields. */

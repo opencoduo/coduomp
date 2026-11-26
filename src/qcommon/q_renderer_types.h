@@ -50,6 +50,8 @@ enum refEntityRenderFlags_e {
     RF_NOSHADOW = 0x0040,
     RF_LIGHTING_ORIGIN = 0x0080,
     RF_DOBJ_MODEL = 0x2000,
+    /* NOT_FROM_ORIGINAL_SOURCE: local spectator player-silhouette submission. */
+    RF_CODUOMP_SPECTATOR_XRAY = 0x4000,
     RF_DEPTH_RANGE_FLAGS = RF_DEPTHHACK | RF_CROSSHAIR
 };
 

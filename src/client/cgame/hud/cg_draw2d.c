@@ -163,6 +163,9 @@ void CG_Draw2D(void)
         }
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: label the local observer overlay. */
+    coduomp_draw_spectator_xray();
+
     /* Scoreboard block (0x3001c091). */
     if (!CG_DrawScoreboard()) {
         CG_DrawSpectatorFollowHints();

@@ -4,6 +4,111 @@
 #include "gl_state.h"
 #include "renderer_gpu_profile.h"
 
+/* NOT_FROM_ORIGINAL_SOURCE: two complete model replays keep visible front
+ * surfaces purple even when another surface of the same body is behind them. */
+static qboolean coduompXrayOccludedPass;
+enum {
+    CODUOMP_XRAY_OCCLUDED_PASS,
+    CODUOMP_XRAY_VISIBLE_PASS,
+    CODUOMP_XRAY_PASS_COUNT
+};
+
+/* NOT_FROM_ORIGINAL_SOURCE: flat player silhouettes against the completed
+ * scene depth. Neither pass writes depth or changes the normal scene lighting. */
+static void coduomp_xray_stage_iterator(qboolean optimizedSurfaceEnded)
+{
+    (void)optimizedSurfaceEnded;
+    RB_SelectStorage(R_STATIC_VERTEX_MEMORY_HUNK);
+    RB_EndMultitexture();
+    GL_ClientState(GLS_CLIENT_VERTEX_ARRAY);
+    GL_Bind(tr.whiteImage);
+    GL_TexEnv(GL_MODULATE);
+    GL_Cull(CT_TWO_SIDED);
+    /* The legacy GLS_DEPTHFUNC_GREATER spelling selects GL_ALWAYS. Use an
+     * actual greater-depth test here and restore the cached LEQUAL state. */
+    GL_State(0);
+    qglDepthFunc(coduompXrayOccludedPass ? GL_GREATER : GL_LEQUAL);
+    if (coduompXrayOccludedPass)
+        qglColor4f(1.0f, 0.25f, 0.65f, 1.0f);
+    else
+        qglColor4f(0.65f, 0.25f, 1.0f, 1.0f);
+    qglVertexPointer(3, GL_FLOAT, 0, tess.xyz);
+    GL_DrawElements(GL_TRIANGLES, tess.indexCount, GL_UNSIGNED_SHORT, tess.indexes);
+    qglDepthFunc(GL_LEQUAL);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: replay only marked player model surfaces after
+ * world depth is complete. CPU tessellation also supports optimized GPU model
+ * submissions without depending on their material programs or vertex stores. */
+static void coduomp_draw_spectator_xray(const drawSurf_t *drawSurfs, int32_t count)
+{
+    qboolean any = qfalse;
+    for (int32_t i = 0; i < backEnd.refdef.num_entities; ++i) {
+        if (backEnd.refdef.entities[i].e.renderfx & RF_CODUOMP_SPECTATOR_XRAY) {
+            any = qtrue;
+            break;
+        }
+    }
+    if (!any || backEnd.viewParms.isPortal)
+        return;
+
+    const uint32_t savedState = glState.glStateBits;
+    const renderer_static_vertex_memory_source_t savedStorage = glState.currentStorageMode;
+    shader_t overlay = *tr.defaultShader;
+    overlay.optimalStageIteratorFunc = coduomp_xray_stage_iterator;
+    overlay.surfaceFlags = 0;
+    overlay.flags = 0;
+    overlay.lightingFlags = 0;
+    qglMatrixMode(GL_PROJECTION);
+    qglLoadMatrixf(backEnd.viewParms.projectionMatrix);
+    qglMatrixMode(GL_MODELVIEW);
+    qglDepthRange(0.0, 1.0);
+    GL_Normalize(0);
+
+    for (int32_t pass = 0; pass < CODUOMP_XRAY_PASS_COUNT; ++pass) {
+        coduompXrayOccludedPass = pass == CODUOMP_XRAY_OCCLUDED_PASS;
+        for (int32_t i = 0; i < count; ++i) {
+            const drawSurf_t *draw = &drawSurfs[i];
+            const int32_t type = draw->surface->surfaceType;
+            if ((draw->sort & R_SORT_WORLD_ENTITY) != 0 ||
+                type < R_SURFACE_XMODEL_RIGID || type > R_SURFACE_XMODEL_WEIGHT_SSE)
+                continue;
+            shader_t *material = tr.sortedShaders[(draw->sort >> R_SORT_SHADER_SHIFT) & R_SORT_SHADER_MASK];
+            if (material == tr.stencilShadowShader)
+                continue;
+            const uint32_t entityIndex = (draw->sort >> R_SORT_ENTITY_SHIFT) & R_SORT_ENTITY_MASK;
+            if (entityIndex >= (uint32_t)backEnd.refdef.num_entities)
+                continue;
+            trRefEntity_t *entity = &backEnd.refdef.entities[entityIndex];
+            if ((entity->e.renderfx & RF_CODUOMP_SPECTATOR_XRAY) == 0 ||
+                (entity->e.renderfx & RF_DEPTH_RANGE_FLAGS) != 0)
+                continue;
+            backEnd.currentEntity = entity;
+            R_RotateForEntity(entity, &backEnd.viewParms, &backEnd.orientation);
+            qglLoadMatrixf(backEnd.orientation.modelMatrix);
+            RB_BeginSurface(&overlay, R_DYNAMIC_TESS_STORAGE);
+            renderer_surface_t *surface = draw->surface;
+            if (type == R_SURFACE_XMODEL_WEIGHT || type == R_SURFACE_XMODEL_WEIGHT_SSE ||
+                type == R_SURFACE_XMODEL_RIGID || type == R_SURFACE_XMODEL_RIGID_SSE) {
+                rb_surfaceTable[type](surface);
+            } else {
+                RB_SurfaceXModelRigid(surface);
+            }
+            if (tess.indexCount != 0)
+                coduomp_xray_stage_iterator(qfalse);
+            tess.indexCount = 0;
+            tess.vertexCount = 0;
+        }
+    }
+    RB_BeginSurface(tr.defaultShader, R_DYNAMIC_TESS_STORAGE);
+    RB_SelectStorage(savedStorage);
+    GL_State(savedState);
+    qglColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+    backEnd.currentEntity = &tr.worldEntity;
+    backEnd.orientation = backEnd.viewParms.world;
+    qglLoadMatrixf(backEnd.viewParms.world.modelMatrix);
+}
+
 /* Source: CoDUOMP.exe 0x004bec70..0x004bf1f0.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004bec70_004bf1f1.mcode.
  * Name: same-module Mac symbol RB_RenderDrawSurfList.
@@ -303,4 +408,7 @@ void RB_RenderDrawSurfList(const drawSurf_t *drawSurfs,
 #if defined(CODUOMP_RENDERER_GPU_PROFILE)
     coduomp_gpu_profile_end(gpuProfileStarted);
 #endif
+    /* NOT_FROM_ORIGINAL_SOURCE: color only after the scene depth is complete. */
+    coduomp_draw_spectator_xray(drawSurfs, drawSurfCount);
+
 }
