@@ -88,20 +88,6 @@ _Static_assert(offsetof(snapshot_t, ps.psClientNum) == 0xe0, "cg.snap.clientNum 
 #define CG_PLAYER_LIGHTOFS_FLAG40 ((uint32_t)0x40)
 #define CG_PLAYER_LIGHTOFS_FLAG20 ((uint32_t)0x20)
 
-/* NOT_FROM_ORIGINAL_SOURCE: friendliness is relative to the current followed
- * player, never the spectator's own team. Free spectators, FFA players and
- * unavailable roster entries have no friendly team to publish to the renderer. */
-static qboolean coduomp_xray_player_is_friendly(const clientInfo_t *player)
-{
-    if (cg.snap == NULL || (cg.snap->ps.playerStateFlags & PSF_FOLLOWING) == 0 ||
-        (uint32_t)cg.snap->ps.psClientNum >= MAX_CLIENTS || !player->infoValid)
-        return qfalse;
-    const clientInfo_t *followed = &bgs.clientinfo[cg.snap->ps.psClientNum];
-    return followed->infoValid &&
-        (followed->team == TEAM_AXIS || followed->team == TEAM_ALLIES) &&
-        player->team == followed->team;
-}
-
 void CG_Player(centity_t *cent)
 {
     entityState_t *modelInfo = &cent->corpseModelInfo; /* cent+0xf4 */

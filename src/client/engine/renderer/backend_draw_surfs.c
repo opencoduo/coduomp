@@ -13,7 +13,7 @@ enum {
     CODUOMP_XRAY_PASS_COUNT
 };
 
-/* NOT_FROM_ORIGINAL_SOURCE: flat player silhouettes against the completed
+/* NOT_FROM_ORIGINAL_SOURCE: flat observer silhouettes against the completed
  * scene depth. Neither pass writes depth or changes the normal scene lighting. */
 static void coduomp_xray_stage_iterator(qboolean optimizedSurfaceEnded)
 {
@@ -28,6 +28,14 @@ static void coduomp_xray_stage_iterator(qboolean optimizedSurfaceEnded)
      * actual greater-depth test here and restore the cached LEQUAL state. */
     GL_State(0);
     qglDepthFunc(coduompXrayOccludedPass ? GL_GREATER : GL_LEQUAL);
+    /* NOT_FROM_ORIGINAL_SOURCE: the replay can differ by depth-buffer rounding
+     * from the material pass, particularly when optimized model drawing used
+     * another transform path. Bias both complementary tests toward the viewer
+     * so exposed surfaces do not fail against their own depth. Keep depth writes
+     * disabled and use only a rasterization-scale offset, not a world-distance
+     * allowance that could classify bodies behind walls as visible. */
+    qglEnable(GL_POLYGON_OFFSET_FILL);
+    qglPolygonOffset(-1.0f, -1.0f);
     if ((backEnd.currentEntity->e.renderfx & RF_CODUOMP_XRAY_FRIENDLY) != 0) {
         if (coduompXrayOccludedPass)
             qglColor4f(0.0f, 0.85f, 1.0f, 1.0f);
@@ -41,10 +49,11 @@ static void coduomp_xray_stage_iterator(qboolean optimizedSurfaceEnded)
     }
     qglVertexPointer(3, GL_FLOAT, 0, tess.xyz);
     GL_DrawElements(GL_TRIANGLES, tess.indexCount, GL_UNSIGNED_SHORT, tess.indexes);
+    qglDisable(GL_POLYGON_OFFSET_FILL);
     qglDepthFunc(GL_LEQUAL);
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: replay only marked player model surfaces after
+/* NOT_FROM_ORIGINAL_SOURCE: replay only marked model surfaces after
  * world depth is complete. CPU tessellation also supports optimized GPU model
  * submissions without depending on their material programs or vertex stores. */
 static void coduomp_draw_spectator_xray(const drawSurf_t *drawSurfs, int32_t count)

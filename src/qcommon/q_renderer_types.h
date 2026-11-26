@@ -50,7 +50,7 @@ enum refEntityRenderFlags_e {
     RF_NOSHADOW = 0x0040,
     RF_LIGHTING_ORIGIN = 0x0080,
     RF_DOBJ_MODEL = 0x2000,
-    /* NOT_FROM_ORIGINAL_SOURCE: local spectator player-silhouette submission. */
+    /* NOT_FROM_ORIGINAL_SOURCE: local spectator player/occupied-tank silhouettes. */
     RF_CODUOMP_SPECTATOR_XRAY = 0x4000,
     /* NOT_FROM_ORIGINAL_SOURCE: teammate of the currently followed player. */
     RF_CODUOMP_XRAY_FRIENDLY = 0x8000,

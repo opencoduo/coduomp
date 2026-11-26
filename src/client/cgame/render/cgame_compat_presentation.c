@@ -740,6 +740,20 @@ qboolean coduomp_spectator_xray_active(void)
          (cg.snap->ps.playerStateFlags & PSF_FOLLOWING) != 0);
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: friendliness is relative to the current followed
+ * player, never the spectator's own team. Free spectators, FFA players and
+ * unavailable roster entries have no friendly team to publish to the renderer. */
+qboolean coduomp_xray_player_is_friendly(const clientInfo_t *player)
+{
+    if (cg.snap == NULL || (cg.snap->ps.playerStateFlags & PSF_FOLLOWING) == 0 ||
+        (uint32_t)cg.snap->ps.psClientNum >= MAX_CLIENTS || !player->infoValid)
+        return qfalse;
+    const clientInfo_t *followed = &bgs.clientinfo[cg.snap->ps.psClientNum];
+    return followed->infoValid &&
+        (followed->team == TEAM_AXIS || followed->team == TEAM_ALLIES) &&
+        player->team == followed->team;
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: identify the active observer overlay on the HUD. */
 void coduomp_draw_spectator_xray(void)
 {

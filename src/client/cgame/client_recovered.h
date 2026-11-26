@@ -2144,6 +2144,8 @@ void coduomp_spectator_lock_departed(int clientNum);
 void coduomp_reset_spectator_lock(void);
 void coduomp_draw_spectator_lock(void);
 qboolean coduomp_spectator_xray_active(void);
+/* NOT_FROM_ORIGINAL_SOURCE: shared player/occupied-vehicle observer team colors. */
+qboolean coduomp_xray_player_is_friendly(const clientInfo_t *player);
 void coduomp_draw_spectator_xray(void);
 qboolean coduomp_has_spectator_lock(void);
 

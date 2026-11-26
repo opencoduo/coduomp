@@ -60,6 +60,39 @@ enum { CG_VEHICLE_HEADICON_YAW = 100 };
 static qboolean cgame_compat_reported_invalid_vehicle_occupant;
 static qboolean cgame_compat_reported_invalid_vehicle_driver;
 
+/* NOT_FROM_ORIGINAL_SOURCE: replace hidden tank occupants with an occupied-tank
+ * silhouette. The driver reference works even when its body is not submitted;
+ * current player entities also cover a gunner remaining after the driver exits.
+ * Empty tanks and the tank containing the followed camera are not highlighted. */
+static int32_t coduomp_tank_xray_flags(const centity_t *tank)
+{
+    if (!coduomp_spectator_xray_active() || tank->currentState.vehicleType != VEHICLE_TYPE_TANK)
+        return 0;
+    if ((cg.snap->ps.entityStateFlags & EF_IN_VEHICLE) != 0 &&
+        cg.snap->ps.viewLockedEntityNum == tank->currentState.number)
+        return 0;
+
+    const clientInfo_t *occupant = NULL;
+    const int32_t driver = tank->currentState.vehicleEntityNum;
+    if ((uint32_t)driver < MAX_CLIENTS && bgs.clientinfo[driver].infoValid &&
+        bgs.clientinfo[driver].team != TEAM_SPECTATOR)
+        occupant = &bgs.clientinfo[driver];
+    for (int32_t client = 0; occupant == NULL && client < MAX_CLIENTS; ++client) {
+        const centity_t *rider = &cg_entities[client];
+        const int32_t rosterIndex = rider->currentState.clientNum;
+        if (rider->currentValid && rider->currentState.eType == ET_PLAYER &&
+            (rider->currentState.eFlags & EF_IN_VEHICLE) != 0 &&
+            rider->currentState.vehicleEntityNum == tank->currentState.number &&
+            (uint32_t)rosterIndex < MAX_CLIENTS && bgs.clientinfo[rosterIndex].infoValid &&
+            bgs.clientinfo[rosterIndex].team != TEAM_SPECTATOR)
+            occupant = &bgs.clientinfo[rosterIndex];
+    }
+    if (occupant == NULL)
+        return 0;
+    return RF_CODUOMP_SPECTATOR_XRAY |
+        (coduomp_xray_player_is_friendly(occupant) ? RF_CODUOMP_XRAY_FRIENDLY : 0);
+}
+
 void CG_AddCEntity_Vehicle(centity_t *cent /* EBX */)
 {
     /* 0x30021678: MOV AL,[EBX+8]; TEST AL,AL; JS -> low byte's sign bit = eFlags bit 7. */
@@ -130,6 +163,8 @@ void CG_AddCEntity_Vehicle(centity_t *cent /* EBX */)
 
     /* DObj handle, owning centity, render kind, and flags (0x30021746..0x30021763). */
     re.renderfx    = (int32_t)(RF_DOBJ_MODEL | RF_LIGHTING_ORIGIN); /* 0x2080 */
+    /* NOT_FROM_ORIGINAL_SOURCE: observer-only occupied tank silhouette. */
+    re.renderfx |= coduomp_tank_xray_flags(cent);
     re.dobj = dobj;                                                   /* re+0x90 = ESI */
     re.owner       = cent;                                           /* re+0x94 = EBX */
     re.reType      = RT_MODEL;                                       /* re+0x00 = 1 */
