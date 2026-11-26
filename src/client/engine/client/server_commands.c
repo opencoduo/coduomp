@@ -251,7 +251,8 @@ process_command:
         Con_ClearNotify();
         Con_ClearSubtitles();
         memset(cl.cmds, 0, sizeof(cl.cmds));
-        rendererExports.ClearScene();
+        /* Retail 0x00401937 calls renderer export slot 28 (ClearFlares). */
+        rendererExports.ClearFlares();
         return qtrue;
 
     default:
