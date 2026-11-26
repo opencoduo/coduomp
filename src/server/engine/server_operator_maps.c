@@ -177,11 +177,11 @@ void SV_MapRestart_f(void)
     (void)Cvar_Get("g_gametype", "dm", CVAR_SERVERINFO | CVAR_LATCH);
     /* The Linux instruction at 0x0808838a passes command 18.  The former
      * recovered GAME_CONSOLE_COMMAND spelling was a transcription error. */
-    const qboolean restartGate =
+    /* Retail 0x00457958/0x00457ab2 keeps the raw match-state result and
+     * passes it unchanged to SV_RestartGameProgs. */
+    const qboolean restartGate = (qboolean)
         VM_Call(sv_gameVM, GAME_GET_MATCH_STATE,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) != 0
-            ? qtrue
-            : qfalse;
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     if (restartGate == qfalse) {
         if (Q_stricmp(sv_gametypeNormalizeBuffer,
