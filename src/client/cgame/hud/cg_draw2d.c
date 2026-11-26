@@ -167,6 +167,8 @@ void CG_Draw2D(void)
     if (!CG_DrawScoreboard()) {
         CG_DrawSpectatorFollowHints();
         CG_DrawFollowingMessage();
+        /* NOT_FROM_ORIGINAL_SOURCE: lock status remains visible while waiting. */
+        coduomp_draw_spectator_lock();
     }
     CG_DrawVote();
     CG_DrawMatchTimeout();  /* 0x3001bbd0, reconstructed: match-timeout/paused overlay */

@@ -768,6 +768,9 @@ qboolean Cmd_FollowCycle_f(gentity_t *ent, int direction)
         return 0;
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: manual target cycling releases the lock. */
+    coduomp_clear_spectator_lock(ent);
+
     clientNum = ent->client->archiveClient;
     if (clientNum < 0) {
         clientNum = 0;

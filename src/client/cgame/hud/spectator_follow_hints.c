@@ -157,3 +157,59 @@ void CG_DrawSpectatorFollowHints(void)
                           0, 0, FOLLOW_HINT_TEXT_STYLE);
     }
 }
+
+/* NOT_FROM_ORIGINAL_SOURCE: server-authoritative lock state; unsupported servers
+ * leave the HUD disabled. This state never changes snapshot or player ABI. */
+enum { CODUOMP_SPEC_LOCK_DISABLED = -2, CODUOMP_SPEC_LOCK_NONE = -1 };
+#define CODUOMP_SPEC_LOCK_SCALE 0.20833333f
+#define CODUOMP_SPEC_LOCK_HINT_X 240.0f
+#define CODUOMP_SPEC_LOCK_HINT_Y 448.0f
+#define CODUOMP_SPEC_LOCK_STATUS_Y 390.0f
+#define CODUOMP_SPEC_LOCK_SCREEN_WIDTH 640.0f
+static int coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_DISABLED;
+
+/* NOT_FROM_ORIGINAL_SOURCE: validate the optional server extension. */
+void coduomp_set_spectator_lock(int target)
+{
+    coduomp_spectator_lock_target = target >= CODUOMP_SPEC_LOCK_DISABLED && target < MAX_CLIENTS
+        ? target : CODUOMP_SPEC_LOCK_DISABLED;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: reset when loading a map or changing connections. */
+void coduomp_reset_spectator_lock(void)
+{
+    coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_DISABLED;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: allow wheel navigation while the target is dead. */
+qboolean coduomp_has_spectator_lock(void)
+{
+    return coduomp_spectator_lock_target >= 0;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: persistent lock status and the current jump binding. */
+void coduomp_draw_spectator_lock(void)
+{
+    const int target = coduomp_spectator_lock_target;
+    if (!cg.snap || target == CODUOMP_SPEC_LOCK_DISABLED ||
+        (cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER)) return;
+    if (target == CODUOMP_SPEC_LOCK_NONE && !(cg.snap->ps.playerStateFlags & PSF_FOLLOWING)) return;
+
+    const float color[4] = {1.0f, 0.85f, 0.35f, 1.0f};
+    const float scale = CODUOMP_SPEC_LOCK_SCALE;
+    char *key;
+    Controls_GetConfig();
+    if (!GetKeyBindingLocalizedString("+gostand", &key) &&
+        !GetKeyBindingLocalizedString("+moveup", &key)) key = "Jump";
+    const char *hint = va("%s: %s player", key, target >= 0 ? "Unlock" : "Lock");
+    trap_R_Text_Paint(CG_FloatBits(CODUOMP_SPEC_LOCK_HINT_X), CG_FloatBits(CODUOMP_SPEC_LOCK_HINT_Y), 0, CG_FloatBits(scale),
+                      (intptr_t)color, (intptr_t)hint, 0, 0, FOLLOW_HINT_TEXT_STYLE);
+    if (target >= 0) {
+        const char *name = bgs.clientinfo[target].infoValid ? bgs.clientinfo[target].name : "player";
+        qboolean following = (cg.snap->ps.playerStateFlags & PSF_FOLLOWING) && cg.snap->ps.psClientNum == target;
+        const char *status = following ? va("Locked to %s", name) : va("Waiting for %s^7 to respawn...", name);
+        int width = (int)cgame_syscall(CG_R_TEXT_WIDTH, (intptr_t)status, 0, CG_FloatBits(scale), 0);
+        trap_R_Text_Paint(CG_FloatBits((CODUOMP_SPEC_LOCK_SCREEN_WIDTH - width) * 0.5f), CG_FloatBits(CODUOMP_SPEC_LOCK_STATUS_Y), 0, CG_FloatBits(scale),
+                          (intptr_t)color, (intptr_t)status, 0, 0, FOLLOW_HINT_TEXT_STYLE);
+    }
+}

@@ -900,6 +900,104 @@ void IntermissionClientEndFrame(gentity_t *ent)
     ent->s.eType = ET_INVISIBLE;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: spectator locks live outside the recovered client ABI.
+ * Zero denotes no target; retaining only a slot is safe because disconnect and
+ * connect clear every reference before that slot can be reused. */
+typedef struct {
+    int targetPlusOne;
+    qboolean supported;
+    qboolean jumpHeld;
+    qboolean statusSent;
+    int lastStatus;
+} coduomp_spectator_lock_t;
+static coduomp_spectator_lock_t coduomp_spectator_locks[MAX_CLIENTS];
+
+enum { CODUOMP_SPEC_LOCK_DISABLED = -2, CODUOMP_SPEC_LOCK_RELIABLE = 1 };
+
+/* NOT_FROM_ORIGINAL_SOURCE: reset optional state with the game, including restarts. */
+void coduomp_init_spectator_locks(void)
+{
+    memset(coduomp_spectator_locks, 0, sizeof(coduomp_spectator_locks));
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: only opted-in clients receive the extension or controls. */
+void coduomp_spectator_lock_support(int clientNum, qboolean supported)
+{
+    coduomp_spectator_lock_t *lock = &coduomp_spectator_locks[clientNum];
+    if (lock->supported && !supported) {
+        trap_SendServerCommand(clientNum, CODUOMP_SPEC_LOCK_RELIABLE,
+                               va("x_coduomp_speclock %i", CODUOMP_SPEC_LOCK_DISABLED));
+    }
+    if (lock->supported != supported) lock->statusSent = qfalse;
+    lock->supported = supported;
+    if (!supported) lock->targetPlusOne = 0;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: explicit navigation cancels persistent tracking. */
+void coduomp_clear_spectator_lock(gentity_t *ent)
+{
+    coduomp_spectator_locks[ent->s.number].targetPlusOne = 0;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: prevent a reconnect from inheriting a slot lock. */
+void coduomp_reset_spectator_locks(int clientNum)
+{
+    memset(&coduomp_spectator_locks[clientNum], 0, sizeof(coduomp_spectator_locks[clientNum]));
+    for (int index = 0; index < level.maxclients; ++index) {
+        if (coduomp_spectator_locks[index].targetPlusOne == clientNum + 1) {
+            coduomp_spectator_locks[index].targetPlusOne = 0;
+            trap_SendServerCommand(index, CODUOMP_SPEC_LOCK_RELIABLE, "e \"Spectator lock cleared: player disconnected.\"");
+        }
+    }
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: publish transitions, never a per-frame command stream. */
+static void coduomp_update_spectator_lock(gentity_t *ent)
+{
+    gclient_t *client = ent->client;
+    coduomp_spectator_lock_t *lock = &coduomp_spectator_locks[ent->s.number];
+    if (!lock->supported) return;
+    qboolean available = client->sessionState == SESS_STATE_SPECTATOR && client->followClient < 0;
+    int target = lock->targetPlusOne - 1;
+    if (!available) {
+        lock->targetPlusOne = 0;
+        lock->jumpHeld = qfalse;
+    } else if (target >= 0 &&
+               (target >= level.maxclients || level.clients[target].connectedState != CON_CONNECTED ||
+                level.clients[target].clientState.team == TEAM_SPECTATOR ||
+                !G_ClientCanSpectateTeam(client, level.clients[target].clientState.team))) {
+        lock->targetPlusOne = 0;
+        trap_SendServerCommand(ent->s.number, CODUOMP_SPEC_LOCK_RELIABLE, "e \"Spectator lock cleared: player unavailable.\"");
+    }
+    int status = available ? lock->targetPlusOne - 1 : CODUOMP_SPEC_LOCK_DISABLED;
+    if (!lock->statusSent || status != lock->lastStatus) {
+        trap_SendServerCommand(ent->s.number, CODUOMP_SPEC_LOCK_RELIABLE, va("x_coduomp_speclock %i", status));
+        lock->lastStatus = status;
+        lock->statusSent = qtrue;
+    }
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: jump toggles once per press, using the user's existing binding. */
+static void coduomp_spectator_lock_input(gentity_t *ent, const usercmd_t *command)
+{
+    coduomp_spectator_lock_t *lock = &coduomp_spectator_locks[ent->s.number];
+    if (!lock->supported) return;
+    qboolean jump = command->upmove > 0;
+    if (jump && !lock->jumpHeld && ent->client->followClient < 0) {
+        if (lock->targetPlusOne) {
+            lock->targetPlusOne = 0;
+        } else if ((ent->client->ps.playerStateFlags & PSF_FOLLOWING) &&
+                   ent->client->archiveClient >= 0 && ent->client->archiveClient < level.maxclients) {
+            lock->targetPlusOne = ent->client->archiveClient + 1;
+        }
+    }
+    lock->jumpHeld = jump;
+    if ((ent->client->currentButtons & SPECTATOR_BUTTON_STOP_FOLLOW_MASK) !=
+        (ent->client->oldButtons & SPECTATOR_BUTTON_STOP_FOLLOW_MASK)) {
+        lock->targetPlusOne = 0;
+    }
+}
+
 /* 0x42020 SpectatorClientEndFrame */
 /* VERIFIED_DECOMPILER(0x42020, 52020_SpectatorClientEndFrame.c, VERIFY-WAVE2-CLIENT-FRAME-STATE-2026-06-17): DATAFLOW_VERIFIED - spectator presentation reset, archive rewind/fallback, team gates, follow flag updates, archived prefix copy, and preserved entityStateFlags match generated output. */
 void SpectatorClientEndFrame(gentity_t *ent)
@@ -955,7 +1053,12 @@ void SpectatorClientEndFrame(gentity_t *ent)
         }
     }
 
-    if (client->archiveClient < 0 &&
+    /* NOT_FROM_ORIGINAL_SOURCE: retry only the locked slot through the normal
+     * archive/team permission gates; death must not cycle to another player. */
+    int lockedTarget = coduomp_spectator_locks[ent->s.number].targetPlusOne - 1;
+    if (lockedTarget >= 0) client->archiveClient = lockedTarget;
+
+    if (lockedTarget < 0 && client->archiveClient < 0 &&
         G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM) == 0) {
         Cmd_FollowCycle_f(ent, 1);
     }
@@ -1282,6 +1385,9 @@ void ClientEndFrame(gentity_t *ent)
         return;
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: validate lock lifetime before selecting a view. */
+    coduomp_update_spectator_lock(ent);
+
     if (client->sessionState == SESS_STATE_INTERMISSION) {
         IntermissionClientEndFrame(ent);
         return;
@@ -1473,6 +1579,9 @@ void SpectatorThink(gentity_t *ent, const usercmd_t *command)
     client->currentButtons = client->command.buttons;
     client->oldWbuttons = client->spectatorWbuttons;
     client->spectatorWbuttons = client->command.wbuttons;
+
+    /* NOT_FROM_ORIGINAL_SOURCE: spectator jump controls the persistent lock. */
+    coduomp_spectator_lock_input(ent, command);
 
     if (client->followClient < 0 &&
         G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM) != 0 &&

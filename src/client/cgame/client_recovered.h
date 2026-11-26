@@ -2137,6 +2137,11 @@ int32_t trap_R_Text_PaintWithCursor(
  * src/client/cgame/hud/spectator_follow_hints.c.
  */
 void CG_DrawSpectatorFollowHints(void);
+/* NOT_FROM_ORIGINAL_SOURCE: optional improved-server spectator lock HUD. */
+void coduomp_set_spectator_lock(int target);
+void coduomp_reset_spectator_lock(void);
+void coduomp_draw_spectator_lock(void);
+qboolean coduomp_has_spectator_lock(void);
 
 /*
  * trap_R_Text_Width (0x3003dde0) — thin 4-argument cdecl wrapper that forwards its four

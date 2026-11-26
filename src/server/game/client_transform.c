@@ -234,6 +234,9 @@ void ClientUserinfoChanged(int clientNum)
         strcpy(userinfo, CLIENT_BADINFO);
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: optional client capability, independent of gameplay ABI. */
+    coduomp_spectator_lock_support(clientNum, strcmp(Info_ValueForKey(userinfo, "coduomp_speclock"), "1") == 0);
+
     client->complaintDisabled = trap_IsLocalClient(clientNum);
 
     client->predictItems =

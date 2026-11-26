@@ -40,6 +40,9 @@
 
 void CG_ShutdownEffectsAndHud(void)
 {
+    /* NOT_FROM_ORIGINAL_SOURCE: a subsequently loaded mod may lack this extension. */
+    trap_Cvar_Set("coduomp_speclock", "0");
+    coduomp_reset_spectator_lock();
     /* trap(0x6d, 0). */
     trap_R_TrackStatistics(NULL);
 

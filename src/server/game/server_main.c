@@ -450,6 +450,8 @@ void G_InitGame(int levelTimeIn, int randomSeed, int restart,
 
     /* Clear all game state */
     memset(&level, 0, sizeof(level));
+    /* NOT_FROM_ORIGINAL_SOURCE: no tracking references survive a map reset. */
+    coduomp_init_spectator_locks();
     lvl->cachedTagMatrixObject = MAX_GENTITIES - 1;
     memset(&bg, 0, sizeof(bg_t));
     memset(&bgs, 0, sizeof(bgs));
