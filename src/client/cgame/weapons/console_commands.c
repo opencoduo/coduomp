@@ -58,8 +58,7 @@ void CG_NextWeapon_f(void) /* 0x300474c0 */
     /* IMPROVED (NOT_FROM_ORIGINAL_SOURCE): the default mouse-wheel-up binding
      * selects the next spectator target while following a player. */
     if ((cg.snap->ps.playerStateFlags & PSF_FOLLOWING) != 0 || coduomp_has_spectator_lock()) {
-        coduomp_clear_spectator_lock();
-        trap_SendClientCommand("follownext");
+        coduomp_manual_spectator_cycle(qtrue);
         return;
     }
     if ((cg.predictedPlayerState.playerStateFlags & PMF_FOLLOW) != 0) return;
@@ -96,8 +95,7 @@ void CG_PrevWeapon_f(void) /* 0x30047550 */
     /* IMPROVED (NOT_FROM_ORIGINAL_SOURCE): the default mouse-wheel-down binding
      * selects the previous spectator target while following a player. */
     if ((cg.snap->ps.playerStateFlags & PSF_FOLLOWING) != 0 || coduomp_has_spectator_lock()) {
-        coduomp_clear_spectator_lock();
-        trap_SendClientCommand("followprev");
+        coduomp_manual_spectator_cycle(qfalse);
         return;
     }
     if ((cg.predictedPlayerState.playerStateFlags & PMF_FOLLOW) != 0) return;

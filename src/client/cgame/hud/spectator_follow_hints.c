@@ -166,6 +166,7 @@ enum {
     CODUOMP_SPEC_COMMAND_BACKUP = 128,
     CODUOMP_SPEC_CAN_CYCLE = 0x100000,
     CODUOMP_SPEC_POLL_MS = 300,
+    CODUOMP_SPEC_MANUAL_INTERVAL_MS = 900,
     CODUOMP_SPEC_RETRY_MIN_MS = 1000,
     CODUOMP_SPEC_RETRY_MAX_MS = 3000,
     CODUOMP_SPEC_REPLY_MARGIN_MS = 100,
@@ -190,6 +191,9 @@ static int coduomp_lock_request_time;
 static int coduomp_lock_request_timeout;
 static int coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
 static int coduomp_lock_last_batch;
+static qboolean coduomp_cycle_send_time_valid;
+static int coduomp_cycle_last_send_time;
+static int coduomp_manual_cycle_direction;
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit navigation cancels tracking without
  * discarding input edges already consumed by the current frame. */
@@ -198,6 +202,7 @@ void coduomp_clear_spectator_lock(void)
     coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_NONE;
     coduomp_lock_request_pending = qfalse;
     coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
+    coduomp_manual_cycle_direction = 0;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: reset when loading a map or changing connections. */
@@ -205,7 +210,33 @@ void coduomp_reset_spectator_lock(void)
 {
     coduomp_clear_spectator_lock();
     coduomp_lock_input_initialized = qfalse;
+    coduomp_cycle_send_time_valid = qfalse;
     memset(&coduomp_lock_previous_input, 0, sizeof(coduomp_lock_previous_input));
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: original servers extend an 800 ms command-ignore
+ * window even for ignored requests (CoDUOMP.exe RVA 0x5bf42..0x5bf58). Keep
+ * wheel bursts local instead of continually extending that window. The latest
+ * direction wins; do not replay a long scroll after the user stops scrolling. */
+static void coduomp_flush_manual_spectator_cycle(void)
+{
+    if (coduomp_manual_cycle_direction == 0) return;
+    int now = (int)cgame_syscall(CG_MILLISECONDS);
+    if (coduomp_cycle_send_time_valid &&
+        coduo_wrap_sub_i32(now, coduomp_cycle_last_send_time) < CODUOMP_SPEC_MANUAL_INTERVAL_MS) return;
+    trap_SendClientCommand(coduomp_manual_cycle_direction == CODUOMP_SPEC_CYCLE_NEXT ? "follownext" : "followprev");
+    coduomp_manual_cycle_direction = 0;
+    coduomp_cycle_last_send_time = now;
+    coduomp_cycle_send_time_valid = qtrue;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: wheel navigation preempts reacquisition, then
+ * shares its send clock so a preceding automatic batch cannot swallow it. */
+void coduomp_manual_spectator_cycle(qboolean next)
+{
+    coduomp_clear_spectator_lock();
+    coduomp_manual_cycle_direction = next ? CODUOMP_SPEC_CYCLE_NEXT : CODUOMP_SPEC_CYCLE_PREVIOUS;
+    coduomp_flush_manual_spectator_cycle();
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: a departed slot must never transfer its lock to
@@ -252,6 +283,7 @@ static void coduomp_spectator_lock_input(qboolean canCycle)
                 coduomp_clear_spectator_lock();
             } else if ((cg.snap->ps.playerStateFlags & PSF_FOLLOWING) &&
                        (uint32_t)cg.snap->ps.psClientNum < MAX_CLIENTS) {
+                coduomp_clear_spectator_lock();
                 coduomp_spectator_lock_target = cg.snap->ps.psClientNum;
             }
         }
@@ -301,6 +333,7 @@ void coduomp_update_spectator_lock(void)
         coduomp_clear_spectator_lock();
         return;
     }
+    coduomp_flush_manual_spectator_cycle();
     int target = coduomp_spectator_lock_target;
     if (target < 0) return;
     if (!bgs.clientinfo[target].infoValid || bgs.clientinfo[target].team == TEAM_SPECTATOR) {
@@ -344,6 +377,8 @@ void coduomp_update_spectator_lock(void)
     if (timeout > CODUOMP_SPEC_RETRY_MAX_MS) timeout = CODUOMP_SPEC_RETRY_MAX_MS;
     /* Leave ample room in the reliable-command ring for unrelated commands. */
     for (int index = 0; index < count; ++index) trap_SendClientCommand(command);
+    coduomp_cycle_last_send_time = now;
+    coduomp_cycle_send_time_valid = qtrue;
     coduomp_lock_request_pending = qtrue;
     coduomp_lock_last_batch = count;
     coduomp_lock_request_snapshot = cg.snap->serverTime;
