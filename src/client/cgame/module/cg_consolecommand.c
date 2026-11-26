@@ -61,6 +61,8 @@ qboolean CG_ConsoleCommand(void)
         Q_stricmp(g_textScratchBuffer, "follow") == 0 ||
         Q_stricmp(g_textScratchBuffer, "team") == 0) {
         coduomp_clear_spectator_lock();
+        /* NOT_FROM_ORIGINAL_SOURCE: explicit navigation also cancels queued wheel input. */
+        cgame_syscall(CG_SEND_CONSOLE_COMMAND, (intptr_t)"coduomp_speccancel\n");
     }
 
     for (i = 0; cg_consoleCommands[i].name != NULL; i++) {

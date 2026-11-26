@@ -581,6 +581,100 @@ void CL_FinishMove(usercmd_t *command)
     }
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: wheel pulses are client-owned input, never part
+ * of the recovered clientActive_t ABI. Original uo_game_mp_x86.dll RVA
+ * 0x1a906..0x1a931 cycles on rising attack/melee edges, independently of text
+ * command flood protection. Keep an intervening release command per pulse. */
+enum { CODUOMP_SPEC_WHEEL_QUEUE = 32, CODUOMP_SPEC_CAN_CYCLE = 0x100000 };
+static uint8_t coduomp_spectator_wheel_buttons[CODUOMP_SPEC_WHEEL_QUEUE];
+static unsigned coduomp_spectator_wheel_head;
+static unsigned coduomp_spectator_wheel_count;
+static qboolean coduomp_spectator_wheel_release;
+static uint8_t coduomp_spectator_wheel_previous_buttons;
+static uint8_t coduomp_spectator_wheel_previous_controls;
+
+/* NOT_FROM_ORIGINAL_SOURCE: discard transient wheel input at connection,
+ * focus and game-state boundaries; it must never become a gameplay attack. */
+void coduomp_reset_spectator_wheel(void)
+{
+    coduomp_spectator_wheel_head = 0;
+    coduomp_spectator_wheel_count = 0;
+    coduomp_spectator_wheel_release = qfalse;
+    coduomp_spectator_wheel_previous_buttons = 0;
+    coduomp_spectator_wheel_previous_controls = 0;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: accept local wheel commands only in a live,
+ * controllable spectator view, not demos, menus, killcams or player mode. */
+static qboolean coduomp_spectator_wheel_allowed(void)
+{
+    return cls.state == CA_ACTIVE && cl.snap.valid && !clc.demoPlayback && cls.keyCatchers == 0 &&
+           (cl.snap.snapFlags & SNAPFLAG_NOT_ACTIVE) == 0 &&
+           (cl.snap.ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE) != 0 &&
+           (cl.snap.ps.playerStateFlags & PSF_ACTIVE_PLAYER) == 0 &&
+           cl.snap.ps.pmType != PM_TYPE_INTERMISSION;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: preserve wheel directions in order, bounded to
+ * the input ring's short burst capacity rather than an unbounded backlog. */
+static void coduomp_queue_spectator_wheel(uint8_t button)
+{
+    if (!coduomp_spectator_wheel_allowed()) {
+        coduomp_reset_spectator_wheel();
+        return;
+    }
+    if (coduomp_spectator_wheel_count == CODUOMP_SPEC_WHEEL_QUEUE) return;
+    unsigned tail = (coduomp_spectator_wheel_head + coduomp_spectator_wheel_count) % CODUOMP_SPEC_WHEEL_QUEUE;
+    coduomp_spectator_wheel_buttons[tail] = button;
+    ++coduomp_spectator_wheel_count;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: local-only command for a forward wheel step. */
+void coduomp_spectator_wheel_next_f(void)
+{
+    coduomp_queue_spectator_wheel(PM_BUTTON_FIRE);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: local-only command for a backward wheel step. */
+void coduomp_spectator_wheel_previous_f(void)
+{
+    coduomp_queue_spectator_wheel(PM_BUTTON_MELEE);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: emit ordinary spectator button edges without
+ * changing real held-key state. Physical attack/melee and stop-follow input
+ * take priority, so a pending wheel pulse cannot immediately undo a stop. */
+static void coduomp_apply_spectator_wheel(usercmd_t *command)
+{
+    if (!coduomp_spectator_wheel_allowed()) {
+        coduomp_reset_spectator_wheel();
+        return;
+    }
+    qboolean stopFollowing = ((command->buttons ^ coduomp_spectator_wheel_previous_controls) & PM_BUTTON_ADS) != 0;
+    coduomp_spectator_wheel_previous_controls = command->buttons;
+    if (stopFollowing || (command->buttons & (PM_BUTTON_FIRE | PM_BUTTON_MELEE | PM_BUTTON_UI_CAPTURE))) {
+        coduomp_reset_spectator_wheel();
+        coduomp_spectator_wheel_previous_controls = command->buttons;
+        coduomp_spectator_wheel_previous_buttons = command->buttons & (PM_BUTTON_FIRE | PM_BUTTON_MELEE);
+        return;
+    }
+    if (coduomp_spectator_wheel_release || coduomp_spectator_wheel_count == 0) {
+        coduomp_spectator_wheel_release = qfalse;
+        coduomp_spectator_wheel_previous_buttons = 0;
+        return;
+    }
+    uint8_t button = coduomp_spectator_wheel_buttons[coduomp_spectator_wheel_head];
+    if (coduomp_spectator_wheel_previous_buttons & button) {
+        coduomp_spectator_wheel_previous_buttons = 0;
+        return;
+    }
+    command->buttons |= button;
+    coduomp_spectator_wheel_previous_buttons = button;
+    coduomp_spectator_wheel_head = (coduomp_spectator_wheel_head + 1) % CODUOMP_SPEC_WHEEL_QUEUE;
+    --coduomp_spectator_wheel_count;
+    coduomp_spectator_wheel_release = qtrue;
+}
+
 /* Source: CoDUOMP.exe 0x0040c900..0x0040cac2.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040c900_0040cac3.mcode.
  * Name and command-building order: exact same-module Mac symbol
@@ -627,6 +721,8 @@ usercmd_t CL_CreateCmd(void)
     }
 
     CL_FinishMove(&command);
+    /* NOT_FROM_ORIGINAL_SOURCE: wheel steps share the existing usercmd input path. */
+    coduomp_apply_spectator_wheel(&command);
 
     if (cl_debugMove->integer == 1) {
         SCR_DebugGraph(

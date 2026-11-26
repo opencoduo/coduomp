@@ -623,6 +623,10 @@ void CL_MouseMove(usercmd_t *command);
 void CL_JoystickMove(usercmd_t *command);
 void CL_FinishMove(usercmd_t *command);
 usercmd_t CL_CreateCmd(void);
+/* NOT_FROM_ORIGINAL_SOURCE: local spectator-wheel input adaptation. */
+void coduomp_reset_spectator_wheel(void);
+void coduomp_spectator_wheel_next_f(void);
+void coduomp_spectator_wheel_previous_f(void);
 void CL_CreateNewCommands(void);
 qboolean CL_ReadyToSendPacket(void);
 void CL_WritePacket(void);

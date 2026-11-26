@@ -273,6 +273,8 @@ void CL_PlayVoiceChat(void)
  * proves the complete 0x17bb34-byte clientActive_t extent. */
 void CL_ClearState(void)
 {
+    /* NOT_FROM_ORIGINAL_SOURCE: queued spectator input cannot cross connections. */
+    coduomp_reset_spectator_wheel();
     memset(&cl, 0, sizeof(cl));
 }
 

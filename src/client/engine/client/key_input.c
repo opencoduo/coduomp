@@ -1555,6 +1555,8 @@ void CL_CharEvent(int32_t character)
  * state is cleared. Bindings remain owned until Key_Shutdown. */
 void Key_ClearStates(void)
 {
+    /* NOT_FROM_ORIGINAL_SOURCE: focus loss also clears queued wheel pulses. */
+    coduomp_reset_spectator_wheel();
     keyDownCount = 0;
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
         if (keyStates[key].down != qfalse)
@@ -1571,6 +1573,10 @@ void Key_ClearStates(void)
  * below are present in the original registration order. */
 void CL_InitKeyCommands(void)
 {
+    /* NOT_FROM_ORIGINAL_SOURCE: private client commands, never server requests. */
+    Cmd_AddCommand("coduomp_specnext", coduomp_spectator_wheel_next_f);
+    Cmd_AddCommand("coduomp_specprev", coduomp_spectator_wheel_previous_f);
+    Cmd_AddCommand("coduomp_speccancel", coduomp_reset_spectator_wheel);
     Cmd_AddCommand("centerview", IN_CenterView);
     Cmd_AddCommand("+moveup", IN_UpDown);
     Cmd_AddCommand("-moveup", IN_UpUp);
@@ -1637,6 +1643,11 @@ void CL_InitKeyCommands(void)
 void CL_ShutdownKeyCommands(void)
 {
     Cmd_RemoveCommand("centerview");
+    /* NOT_FROM_ORIGINAL_SOURCE: remove local wheel commands with input handlers. */
+    Cmd_RemoveCommand("coduomp_specnext");
+    Cmd_RemoveCommand("coduomp_specprev");
+    Cmd_RemoveCommand("coduomp_speccancel");
+    coduomp_reset_spectator_wheel();
     Cmd_RemoveCommand("+moveup");
     Cmd_RemoveCommand("-moveup");
     Cmd_RemoveCommand("+movedown");
