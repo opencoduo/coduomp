@@ -1,5 +1,6 @@
 #include "compat/crt/sqrt_compat.h"
 #include "cgame.h"
+#include "qcommon/cgame_syscall_types.h"
 #include "../renderer/renderer_gpu_profile.h"
 #include "widescreen_2d_compat.h"
 
@@ -592,16 +593,31 @@ static unsigned coduomp_spectator_wheel_count;
 static qboolean coduomp_spectator_wheel_release;
 static uint8_t coduomp_spectator_wheel_previous_buttons;
 static uint8_t coduomp_spectator_wheel_previous_controls;
+static int coduomp_spectator_auto_count;
+static int coduomp_spectator_auto_target;
+static uint8_t coduomp_spectator_auto_button;
+static struct {
+    int number;
+    uint8_t buttons;
+} coduomp_spectator_auto_history[CODUO_USERCMD_BACKUP_COUNT];
 
 /* NOT_FROM_ORIGINAL_SOURCE: discard transient wheel input at connection,
  * focus and game-state boundaries; it must never become a gameplay attack. */
 void coduomp_reset_spectator_wheel(void)
 {
+    coduomp_spectator_auto_count = 0;
     coduomp_spectator_wheel_head = 0;
     coduomp_spectator_wheel_count = 0;
     coduomp_spectator_wheel_release = qfalse;
     coduomp_spectator_wheel_previous_buttons = 0;
     coduomp_spectator_wheel_previous_controls = 0;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: command numbers restart with the connection. */
+void coduomp_reset_spectator_input_history(void)
+{
+    coduomp_reset_spectator_wheel();
+    memset(coduomp_spectator_auto_history, 0, sizeof(coduomp_spectator_auto_history));
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: accept local wheel commands only in a live,
@@ -615,6 +631,35 @@ static qboolean coduomp_spectator_wheel_allowed(void)
            cl.snap.ps.pmType != PM_TYPE_INTERMISSION;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: keep automatic pulses distinguishable from manual
+ * controls without changing usercmd layout or any server-visible protocol. */
+intptr_t coduomp_spectator_input(int operation, int value, int count, int target)
+{
+    switch (operation) {
+    case CODUOMP_SPEC_INPUT_CANCEL:
+        coduomp_spectator_auto_count = 0;
+        return 0;
+    case CODUOMP_SPEC_INPUT_PENDING:
+        return coduomp_spectator_auto_count;
+    case CODUOMP_SPEC_INPUT_BUTTONS: {
+        unsigned slot = (uint32_t)value & (CODUO_USERCMD_BACKUP_COUNT - 1);
+        return coduomp_spectator_auto_history[slot].number == value
+            ? coduomp_spectator_auto_history[slot].buttons : 0;
+    }
+    case CODUOMP_SPEC_INPUT_QUEUE:
+        if (!coduomp_spectator_wheel_allowed() || coduomp_spectator_wheel_count ||
+            coduomp_spectator_auto_count || count <= 0 || count > CODUOMP_SPEC_WHEEL_QUEUE ||
+            (uint32_t)target >= MAX_CLIENTS) return 0;
+        if ((cl.snap.ps.playerStateFlags & PSF_FOLLOWING) && cl.snap.ps.psClientNum == target) return 0;
+        coduomp_spectator_auto_count = count;
+        coduomp_spectator_auto_target = target;
+        coduomp_spectator_auto_button = value ? PM_BUTTON_FIRE : PM_BUTTON_MELEE;
+        return count;
+    default:
+        return 0;
+    }
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: preserve wheel directions in order, bounded to
  * the input ring's short burst capacity rather than an unbounded backlog. */
 static void coduomp_queue_spectator_wheel(uint8_t button)
@@ -623,6 +668,7 @@ static void coduomp_queue_spectator_wheel(uint8_t button)
         coduomp_reset_spectator_wheel();
         return;
     }
+    coduomp_spectator_auto_count = 0;
     if (coduomp_spectator_wheel_count == CODUOMP_SPEC_WHEEL_QUEUE) return;
     unsigned tail = (coduomp_spectator_wheel_head + coduomp_spectator_wheel_count) % CODUOMP_SPEC_WHEEL_QUEUE;
     coduomp_spectator_wheel_buttons[tail] = button;
@@ -646,6 +692,11 @@ void coduomp_spectator_wheel_previous_f(void)
  * take priority, so a pending wheel pulse cannot immediately undo a stop. */
 static void coduomp_apply_spectator_wheel(usercmd_t *command)
 {
+    unsigned slot = (uint32_t)cl.cmdNumber & (CODUO_USERCMD_BACKUP_COUNT - 1);
+    coduomp_spectator_auto_history[slot].number = cl.cmdNumber;
+    coduomp_spectator_auto_history[slot].buttons = 0;
+    if ((cl.snap.ps.playerStateFlags & PSF_FOLLOWING) && cl.snap.ps.psClientNum == coduomp_spectator_auto_target)
+        coduomp_spectator_auto_count = 0;
     if (!coduomp_spectator_wheel_allowed()) {
         coduomp_reset_spectator_wheel();
         return;
@@ -658,20 +709,26 @@ static void coduomp_apply_spectator_wheel(usercmd_t *command)
         coduomp_spectator_wheel_previous_buttons = command->buttons & (PM_BUTTON_FIRE | PM_BUTTON_MELEE);
         return;
     }
-    if (coduomp_spectator_wheel_release || coduomp_spectator_wheel_count == 0) {
+    if (coduomp_spectator_wheel_release || (coduomp_spectator_wheel_count == 0 && coduomp_spectator_auto_count == 0)) {
         coduomp_spectator_wheel_release = qfalse;
         coduomp_spectator_wheel_previous_buttons = 0;
         return;
     }
-    uint8_t button = coduomp_spectator_wheel_buttons[coduomp_spectator_wheel_head];
+    qboolean automatic = coduomp_spectator_wheel_count == 0;
+    uint8_t button = automatic ? coduomp_spectator_auto_button : coduomp_spectator_wheel_buttons[coduomp_spectator_wheel_head];
     if (coduomp_spectator_wheel_previous_buttons & button) {
         coduomp_spectator_wheel_previous_buttons = 0;
         return;
     }
     command->buttons |= button;
     coduomp_spectator_wheel_previous_buttons = button;
-    coduomp_spectator_wheel_head = (coduomp_spectator_wheel_head + 1) % CODUOMP_SPEC_WHEEL_QUEUE;
-    --coduomp_spectator_wheel_count;
+    if (automatic) {
+        coduomp_spectator_auto_history[slot].buttons = button;
+        --coduomp_spectator_auto_count;
+    } else {
+        coduomp_spectator_wheel_head = (coduomp_spectator_wheel_head + 1) % CODUOMP_SPEC_WHEEL_QUEUE;
+        --coduomp_spectator_wheel_count;
+    }
     coduomp_spectator_wheel_release = qtrue;
 }
 

@@ -160,13 +160,13 @@ void CG_DrawSpectatorFollowHints(void)
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: all tracking is local. The only network requests
- * are the original spectator cycle commands; snapshots remain authoritative. */
+ * are ordinary spectator button edges; snapshots remain authoritative. */
 enum {
     CODUOMP_SPEC_LOCK_NONE = -1,
     CODUOMP_SPEC_COMMAND_BACKUP = 128,
     CODUOMP_SPEC_CAN_CYCLE = 0x100000,
     CODUOMP_SPEC_POLL_MS = 300,
-    CODUOMP_SPEC_RETRY_MIN_MS = 1000,
+    CODUOMP_SPEC_RETRY_MIN_MS = CODUOMP_SPEC_POLL_MS,
     CODUOMP_SPEC_RETRY_MAX_MS = 3000,
     CODUOMP_SPEC_REPLY_MARGIN_MS = 100,
     CODUOMP_SPEC_BATCH_LIMIT = MAX_CLIENTS / 2,
@@ -183,6 +183,7 @@ static qboolean coduomp_lock_input_initialized;
 static int coduomp_lock_last_command;
 static usercmd_t coduomp_lock_previous_input;
 static qboolean coduomp_lock_request_pending;
+static qboolean coduomp_lock_batch_draining;
 static int coduomp_lock_request_snapshot;
 static int coduomp_lock_request_view;
 static int coduomp_lock_last_poll;
@@ -195,6 +196,8 @@ static int coduomp_lock_last_batch;
  * discarding input edges already consumed by the current frame. */
 void coduomp_clear_spectator_lock(void)
 {
+    cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_CANCEL, 0, 0, 0);
+    coduomp_lock_batch_draining = qfalse;
     coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_NONE;
     coduomp_lock_request_pending = qfalse;
     coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
@@ -242,6 +245,7 @@ static void coduomp_spectator_lock_input(qboolean canCycle)
     if (!coduomp_lock_input_initialized) {
         coduomp_lock_last_command = latest;
         trap_GetUserCmd(latest, &coduomp_lock_previous_input);
+        coduomp_lock_previous_input.buttons &= (uint8_t)~cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_BUTTONS, latest, 0, 0);
         coduomp_lock_input_initialized = qtrue;
         return;
     }
@@ -251,6 +255,7 @@ static void coduomp_spectator_lock_input(qboolean canCycle)
         usercmd_t cmd;
         int number = coduo_wrap_sub_i32(latest, offset);
         if (!trap_GetUserCmd(number, &cmd)) continue;
+        cmd.buttons &= (uint8_t)~cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_BUTTONS, number, 0, 0);
         uint8_t pressed = cmd.buttons & (uint8_t)~coduomp_lock_previous_input.buttons;
         qboolean manualCycle = (pressed & (PM_BUTTON_FIRE | PM_BUTTON_MELEE)) != 0;
         qboolean stop = ((cmd.buttons ^ coduomp_lock_previous_input.buttons) & PM_BUTTON_ADS) != 0;
@@ -294,8 +299,8 @@ static int coduomp_spectator_cycle_distance(int start, int target, int direction
 /* NOT_FROM_ORIGINAL_SOURCE: batch ordinary cycle requests, then poll the
  * received view. Misses shrink the next batch limit down to one, preventing
  * a stale roster from causing repeated overshoot. Poll every 300 ms while
- * reacquiring, but allow command flood protection to recover before retrying
- * an unchanged view. Stale snapshots never cause more requests. No server
+ * reacquiring, allowing each button batch to drain and its snapshots to arrive
+ * before retrying. Stale snapshots never cause more requests. No server
  * extension or new network command is required. */
 void coduomp_update_spectator_lock(void)
 {
@@ -319,19 +324,28 @@ void coduomp_update_spectator_lock(void)
         return;
     }
     int now = (int)cgame_syscall(CG_MILLISECONDS);
+    int view = (cg.snap->ps.playerStateFlags & PSF_FOLLOWING)
+        ? cg.snap->ps.psClientNum : CODUOMP_SPEC_LOCK_NONE;
+    if (view == target) {
+        cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_CANCEL, 0, 0, 0);
+        coduomp_lock_request_pending = qfalse;
+        coduomp_lock_batch_draining = qfalse;
+        coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
+        return;
+    }
     if (coduomp_lock_request_pending) {
+        if (cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_PENDING, 0, 0, 0)) return;
+        if (coduomp_lock_batch_draining) {
+            coduomp_lock_batch_draining = qfalse;
+            coduomp_lock_request_time = now;
+            coduomp_lock_last_poll = now;
+            coduomp_lock_request_snapshot = cg.snap->serverTime;
+        }
         if (coduo_wrap_sub_i32(now, coduomp_lock_last_poll) < CODUOMP_SPEC_POLL_MS) return;
         coduomp_lock_last_poll = now;
         if (cg.snap->serverTime == coduomp_lock_request_snapshot) return;
     }
 
-    int view = (cg.snap->ps.playerStateFlags & PSF_FOLLOWING)
-        ? cg.snap->ps.psClientNum : CODUOMP_SPEC_LOCK_NONE;
-    if (view == target) {
-        coduomp_lock_request_pending = qfalse;
-        coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
-        return;
-    }
     if (coduomp_lock_request_pending && view == coduomp_lock_request_view &&
         coduo_wrap_sub_i32(now, coduomp_lock_request_time) < coduomp_lock_request_timeout) return;
     if (coduomp_lock_request_pending && coduomp_lock_last_batch > 1) {
@@ -342,7 +356,7 @@ void coduomp_update_spectator_lock(void)
     int start = (uint32_t)view < MAX_CLIENTS ? view : 0;
     int next = coduomp_spectator_cycle_distance(start, target, CODUOMP_SPEC_CYCLE_NEXT);
     int previous = coduomp_spectator_cycle_distance(start, target, CODUOMP_SPEC_CYCLE_PREVIOUS);
-    const char *command = next <= previous ? "follownext" : "followprev";
+    qboolean forward = next <= previous;
     int count = next <= previous ? next : previous;
     if (count > coduomp_lock_batch_limit) count = coduomp_lock_batch_limit;
 
@@ -352,8 +366,9 @@ void coduomp_update_spectator_lock(void)
     int timeout = ping * 2 + CODUOMP_SPEC_REPLY_MARGIN_MS;
     if (timeout < CODUOMP_SPEC_RETRY_MIN_MS) timeout = CODUOMP_SPEC_RETRY_MIN_MS;
     if (timeout > CODUOMP_SPEC_RETRY_MAX_MS) timeout = CODUOMP_SPEC_RETRY_MAX_MS;
-    /* Leave ample room in the reliable-command ring for unrelated commands. */
-    for (int index = 0; index < count; ++index) trap_SendClientCommand(command);
+    /* Keep batches in the local button queue, outside reliable text commands. */
+    if (!cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_QUEUE, forward, count, target)) return;
+    coduomp_lock_batch_draining = qtrue;
     coduomp_lock_request_pending = qtrue;
     coduomp_lock_last_batch = count;
     coduomp_lock_request_snapshot = cg.snap->serverTime;

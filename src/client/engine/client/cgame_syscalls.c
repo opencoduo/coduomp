@@ -261,6 +261,9 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     const cgameSyscallId_t syscall = (cgameSyscallId_t)CG_ARG(0);
 
     switch (syscall) {
+    /* NOT_FROM_ORIGINAL_SOURCE: engine-local lock reacquisition input. */
+    case CG_CODUOMP_SPECTATOR_INPUT:
+        return coduomp_spectator_input(CG_INT(1), CG_INT(2), CG_INT(3), CG_INT(4));
     case CG_PRINT:
         Com_Printf("%s", CG_STRING(1));
         return 0;

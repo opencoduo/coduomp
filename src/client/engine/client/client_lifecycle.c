@@ -274,7 +274,7 @@ void CL_PlayVoiceChat(void)
 void CL_ClearState(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: queued spectator input cannot cross connections. */
-    coduomp_reset_spectator_wheel();
+    coduomp_reset_spectator_input_history();
     memset(&cl, 0, sizeof(cl));
 }
 

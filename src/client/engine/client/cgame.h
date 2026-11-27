@@ -625,6 +625,8 @@ void CL_FinishMove(usercmd_t *command);
 usercmd_t CL_CreateCmd(void);
 /* NOT_FROM_ORIGINAL_SOURCE: local spectator-wheel input adaptation. */
 void coduomp_reset_spectator_wheel(void);
+void coduomp_reset_spectator_input_history(void);
+intptr_t coduomp_spectator_input(int operation, int value, int count, int target);
 void coduomp_spectator_wheel_next_f(void);
 void coduomp_spectator_wheel_previous_f(void);
 void CL_CreateNewCommands(void);

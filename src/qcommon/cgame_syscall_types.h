@@ -265,7 +265,12 @@ typedef enum cgameSyscallId_e {
     CG_VEH_VIEW_ANGLE_DELTA = 247,
     CG_SYNC_TIMES = 248,
     CG_DATE_TIME_STAMP = 249,
-    CG_EXECUTE_COMMAND = 250
+    CG_EXECUTE_COMMAND = 250,
+    /* NOT_FROM_ORIGINAL_SOURCE: local spectator input; never a network command. */
+    CG_CODUOMP_SPECTATOR_INPUT = 1024
 } cgameSyscallId_t;
+
+/* NOT_FROM_ORIGINAL_SOURCE: client-owned spectator pulse operations. */
+enum { CODUOMP_SPEC_INPUT_QUEUE, CODUOMP_SPEC_INPUT_CANCEL, CODUOMP_SPEC_INPUT_PENDING, CODUOMP_SPEC_INPUT_BUTTONS };
 
 #endif
