@@ -261,7 +261,7 @@ static void coduomp_spectator_lock_input(qboolean canCycle)
         qboolean stop = ((cmd.buttons ^ coduomp_lock_previous_input.buttons) & PM_BUTTON_ADS) != 0;
         if (manualCycle || stop) {
             coduomp_clear_spectator_lock();
-        } else if (canCycle && !(cmd.buttons & PM_BUTTON_UI_CAPTURE) &&
+        } else if ((canCycle || coduomp_has_spectator_lock()) && !(cmd.buttons & PM_BUTTON_UI_CAPTURE) &&
                    cmd.upmove > 0 && coduomp_lock_previous_input.upmove <= 0) {
             if (coduomp_has_spectator_lock()) {
                 coduomp_clear_spectator_lock();
@@ -312,8 +312,17 @@ void coduomp_update_spectator_lock(void)
         (cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE) &&
         cg.snap->ps.pmType != PM_TYPE_INTERMISSION;
     coduomp_spectator_lock_input(canCycle);
-    if (!canCycle) {
+    if ((cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) || cg.snap->ps.pmType == PM_TYPE_INTERMISSION) {
         coduomp_clear_spectator_lock();
+        return;
+    }
+    if (!canCycle) {
+        /* NOT_FROM_ORIGINAL_SOURCE: scripted following clears cycle permission
+         * (original Windows game RVA 0x1c065..0x1c077). This suspends input,
+         * not the user's target; resume reacquisition when cycling returns. */
+        cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_CANCEL, 0, 0, 0);
+        coduomp_lock_request_pending = qfalse;
+        coduomp_lock_batch_draining = qfalse;
         return;
     }
     int target = coduomp_spectator_lock_target;
@@ -382,8 +391,9 @@ void coduomp_update_spectator_lock(void)
 void coduomp_draw_spectator_lock(void)
 {
     const int target = coduomp_spectator_lock_target;
-    if (!cg.snap || cg.demoPlayback || !(cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE) ||
-        (cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER)) return;
+    if (!cg.snap || cg.demoPlayback || (cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) ||
+        cg.snap->ps.pmType == PM_TYPE_INTERMISSION) return;
+    if (target == CODUOMP_SPEC_LOCK_NONE && !(cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE)) return;
     if (target == CODUOMP_SPEC_LOCK_NONE && !(cg.snap->ps.playerStateFlags & PSF_FOLLOWING)) return;
 
     const float color[4] = {1.0f, 0.85f, 0.35f, 1.0f};
