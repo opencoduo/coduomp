@@ -831,11 +831,11 @@ void R_InitSkyTexCoords(float cloudHeight)
                 float xSquared;
                 float ySquared;
                 float zSquared;
-                float lengthSquared;
+                WIDE_FLOAT lengthSquared;
                 WIDE_FLOAT radicand;
                 float root;
-                float numerator;
-                float inverseDenominator;
+                WIDE_FLOAT numerator;
+                WIDE_FLOAT inverseDenominator;
                 float rayScale;
                 vec3_t cloudDirection;
                 float angle;
@@ -845,25 +845,26 @@ void R_InitSkyTexCoords(float cloudHeight)
                 xSquared = vertex->position[0] * vertex->position[0];
                 ySquared = vertex->position[1] * vertex->position[1];
                 zSquared = vertex->position[2] * vertex->position[2];
-                lengthSquared = (xSquared + ySquared) + zSquared;
                 radicand =
                     (((WIDE_FLOAT)xSquared + ySquared) + zSquared) * cloudHeight * r_skyCloudWorldDiameter +
                     ((WIDE_FLOAT)xSquared + ySquared) * cloudHeightSquared +
                     (WIDE_FLOAT)cloudHeightSquaredPlusRadiusSquared * zSquared;
                 root = (float)coduomp_crt_sqrtl(radicand);
-                numerator = (root + root) -
-                            vertex->position[2] *
-                                r_skyCloudWorldDiameter;
-                inverseDenominator =
-                    1.0f / (lengthSquared + lengthSquared);
-                rayScale = numerator * inverseDenominator;
+                /* Retail 0x00515305..0x00515335 keeps the numerator, the
+                 * length sum and its reciprocal on the x87 stack; only the
+                 * product is stored as float. */
+                numerator = ((WIDE_FLOAT)root + root) - (WIDE_FLOAT)vertex->position[2] * r_skyCloudWorldDiameter;
+                lengthSquared = ((WIDE_FLOAT)xSquared + ySquared) + zSquared;
+                inverseDenominator = (WIDE_FLOAT)1.0f / (lengthSquared + lengthSquared);
+                rayScale = (float)(numerator * inverseDenominator);
                 rendererSkyCloudTexP[side][t][s] = rayScale;
 
                 cloudDirection[0] = vertex->position[0] * rayScale;
                 cloudDirection[1] = vertex->position[1] * rayScale;
-                cloudDirection[2] =
-                    vertex->position[2] * rayScale +
-                    r_skyCloudWorldRadius;
+                /* Retail stores the scaled Z (0x0051535f) before adding the
+                 * radius. */
+                cloudDirection[2] = vertex->position[2] * rayScale;
+                cloudDirection[2] += r_skyCloudWorldRadius;
                 (void)VectorNormalize(cloudDirection);
 
                 angle = (float)acos((double)cloudDirection[0]);

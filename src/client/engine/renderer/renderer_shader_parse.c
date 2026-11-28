@@ -5821,7 +5821,9 @@ qboolean ParseATIFS_FunctionArgs(
                 argument->modifier =
                     GL_2X_BIT_ATI | GL_COMP_BIT_ATI;
             } else {
-                Com_UngetToken();
+                /* Retail 0x004fd87f..0x004fd894 does not push this token
+                 * back: an original-source defect that consumes the
+                 * argument separator after a bare "2". */
                 argument->source = GL_ONE;
                 argument->modifier = GL_2X_BIT_ATI;
             }
@@ -5841,7 +5843,10 @@ qboolean ParseATIFS_FunctionArgs(
                         GL_2X_BIT_ATI | GL_COMP_BIT_ATI |
                         GL_NEGATE_BIT_ATI;
                 } else {
-                    Com_UngetToken();
+                    /* Retail 0x004fd93b..0x004fd996 calls ParseATIFS_ArgReg
+                     * without pushing this token back (unlike "2 - arg"):
+                     * an original-source defect that consumes the register
+                     * token of "1 - arg". */
                     if (ParseATIFS_ArgReg(text, argument) == qfalse)
                         return qfalse;
 
