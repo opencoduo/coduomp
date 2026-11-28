@@ -203,7 +203,7 @@ void coduomp_suspend_spectator_lock(void)
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: release the selection only on explicit unlock,
- * target departure/spectator team, or a new cgame session. */
+ * manual cycling, target departure/spectator team, or a new cgame session. */
 void coduomp_clear_spectator_lock(void)
 {
     coduomp_suspend_spectator_lock();
@@ -223,7 +223,7 @@ void coduomp_reset_spectator_lock(void)
  * send throttled client text commands or change the user's bindings. */
 void coduomp_manual_spectator_cycle(qboolean next)
 {
-    coduomp_suspend_spectator_lock();
+    coduomp_clear_spectator_lock();
     cgame_syscall(CG_SEND_CONSOLE_COMMAND,
                   (intptr_t)(next ? "coduomp_specnext\n" : "coduomp_specprev\n"));
 }
@@ -244,9 +244,9 @@ qboolean coduomp_has_spectator_lock(void)
     return coduomp_spectator_lock_target >= 0;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: jump explicitly toggles the selected lock.
- * Cycling or changing views never discards it. Consume buffered input so
- * short presses are not lost between render frames. */
+/* NOT_FROM_ORIGINAL_SOURCE: jump toggles the lock; manual cycle presses
+ * release it. Mask engine-generated acquisition buttons before detecting
+ * edges so automatic cycling never unlocks. View-state changes are not input. */
 static void coduomp_spectator_lock_input(qboolean canCycle)
 {
     int latest = trap_GetCurrentCmdNumber();
@@ -264,8 +264,11 @@ static void coduomp_spectator_lock_input(qboolean canCycle)
         int number = coduo_wrap_sub_i32(latest, offset);
         if (!trap_GetUserCmd(number, &cmd)) continue;
         cmd.buttons &= (uint8_t)~cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_BUTTONS, number, 0, 0);
-        if ((canCycle || coduomp_has_spectator_lock()) && !(cmd.buttons & PM_BUTTON_UI_CAPTURE) &&
-            cmd.upmove > 0 && coduomp_lock_previous_input.upmove <= 0) {
+        uint8_t pressed = cmd.buttons & (uint8_t)~coduomp_lock_previous_input.buttons;
+        if (!(cmd.buttons & PM_BUTTON_UI_CAPTURE) && (pressed & (PM_BUTTON_FIRE | PM_BUTTON_MELEE))) {
+            coduomp_clear_spectator_lock();
+        } else if ((canCycle || coduomp_has_spectator_lock()) && !(cmd.buttons & PM_BUTTON_UI_CAPTURE) &&
+                   cmd.upmove > 0 && coduomp_lock_previous_input.upmove <= 0) {
             if (coduomp_has_spectator_lock()) {
                 coduomp_clear_spectator_lock();
             } else if ((cg.snap->ps.playerStateFlags & PSF_FOLLOWING) &&
