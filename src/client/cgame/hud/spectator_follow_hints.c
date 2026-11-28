@@ -192,18 +192,25 @@ static int coduomp_lock_request_timeout;
 static int coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
 static int coduomp_lock_last_batch;
 
-/* NOT_FROM_ORIGINAL_SOURCE: explicit navigation cancels tracking without
- * discarding input edges already consumed by the current frame. */
-void coduomp_clear_spectator_lock(void)
+/* NOT_FROM_ORIGINAL_SOURCE: temporary view/input changes pause acquisition
+ * without changing the player's explicit lock selection. */
+void coduomp_suspend_spectator_lock(void)
 {
     cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_CANCEL, 0, 0, 0);
     coduomp_lock_batch_draining = qfalse;
-    coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_NONE;
     coduomp_lock_request_pending = qfalse;
     coduomp_lock_batch_limit = CODUOMP_SPEC_BATCH_LIMIT;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: reset when loading a map or changing connections. */
+/* NOT_FROM_ORIGINAL_SOURCE: release the selection only on explicit unlock,
+ * target departure/spectator team, or a new cgame session. */
+void coduomp_clear_spectator_lock(void)
+{
+    coduomp_suspend_spectator_lock();
+    coduomp_spectator_lock_target = CODUOMP_SPEC_LOCK_NONE;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: reset when initializing or shutting down cgame. */
 void coduomp_reset_spectator_lock(void)
 {
     coduomp_clear_spectator_lock();
@@ -216,7 +223,7 @@ void coduomp_reset_spectator_lock(void)
  * send throttled client text commands or change the user's bindings. */
 void coduomp_manual_spectator_cycle(qboolean next)
 {
-    coduomp_clear_spectator_lock();
+    coduomp_suspend_spectator_lock();
     cgame_syscall(CG_SEND_CONSOLE_COMMAND,
                   (intptr_t)(next ? "coduomp_specnext\n" : "coduomp_specprev\n"));
 }
@@ -237,8 +244,9 @@ qboolean coduomp_has_spectator_lock(void)
     return coduomp_spectator_lock_target >= 0;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: manual controls take priority over reacquisition.
- * Consume buffered input so short presses are not lost between render frames. */
+/* NOT_FROM_ORIGINAL_SOURCE: jump explicitly toggles the selected lock.
+ * Cycling or changing views never discards it. Consume buffered input so
+ * short presses are not lost between render frames. */
 static void coduomp_spectator_lock_input(qboolean canCycle)
 {
     int latest = trap_GetCurrentCmdNumber();
@@ -256,13 +264,8 @@ static void coduomp_spectator_lock_input(qboolean canCycle)
         int number = coduo_wrap_sub_i32(latest, offset);
         if (!trap_GetUserCmd(number, &cmd)) continue;
         cmd.buttons &= (uint8_t)~cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_BUTTONS, number, 0, 0);
-        uint8_t pressed = cmd.buttons & (uint8_t)~coduomp_lock_previous_input.buttons;
-        qboolean manualCycle = (pressed & (PM_BUTTON_FIRE | PM_BUTTON_MELEE)) != 0;
-        qboolean stop = ((cmd.buttons ^ coduomp_lock_previous_input.buttons) & PM_BUTTON_ADS) != 0;
-        if (manualCycle || stop) {
-            coduomp_clear_spectator_lock();
-        } else if ((canCycle || coduomp_has_spectator_lock()) && !(cmd.buttons & PM_BUTTON_UI_CAPTURE) &&
-                   cmd.upmove > 0 && coduomp_lock_previous_input.upmove <= 0) {
+        if ((canCycle || coduomp_has_spectator_lock()) && !(cmd.buttons & PM_BUTTON_UI_CAPTURE) &&
+            cmd.upmove > 0 && coduomp_lock_previous_input.upmove <= 0) {
             if (coduomp_has_spectator_lock()) {
                 coduomp_clear_spectator_lock();
             } else if ((cg.snap->ps.playerStateFlags & PSF_FOLLOWING) &&
@@ -305,31 +308,26 @@ static int coduomp_spectator_cycle_distance(int start, int target, int direction
 void coduomp_update_spectator_lock(void)
 {
     if (!cg.snap || cg.demoPlayback || (cg.snap->snapFlags & SNAPFLAG_NOT_ACTIVE)) {
-        coduomp_reset_spectator_lock();
+        coduomp_suspend_spectator_lock();
+        coduomp_lock_input_initialized = qfalse;
         return;
     }
     qboolean canCycle = !(cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) &&
         (cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE) &&
         cg.snap->ps.pmType != PM_TYPE_INTERMISSION;
     coduomp_spectator_lock_input(canCycle);
-    if ((cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) || cg.snap->ps.pmType == PM_TYPE_INTERMISSION) {
-        coduomp_clear_spectator_lock();
-        return;
-    }
-    if (!canCycle) {
-        /* NOT_FROM_ORIGINAL_SOURCE: scripted following clears cycle permission
-         * (original Windows game RVA 0x1c065..0x1c077). This suspends input,
-         * not the user's target; resume reacquisition when cycling returns. */
-        cgame_syscall(CG_CODUOMP_SPECTATOR_INPUT, CODUOMP_SPEC_INPUT_CANCEL, 0, 0, 0);
-        coduomp_lock_request_pending = qfalse;
-        coduomp_lock_batch_draining = qfalse;
-        return;
-    }
     int target = coduomp_spectator_lock_target;
     if (target < 0) return;
-    if (!bgs.clientinfo[target].infoValid || bgs.clientinfo[target].team == TEAM_SPECTATOR) {
+    if (bgs.clientinfo[target].infoValid && bgs.clientinfo[target].team == TEAM_SPECTATOR) {
         coduomp_clear_spectator_lock();
-        CG_GameMessage("Spectator lock cleared: player unavailable.");
+        CG_GameMessage("Spectator lock cleared: player switched to spectator.");
+        return;
+    }
+    if (!canCycle || !bgs.clientinfo[target].infoValid) {
+        /* NOT_FROM_ORIGINAL_SOURCE: scripted following clears cycle permission
+         * (original Windows game RVA 0x1c065..0x1c077). View flags, missing
+         * presentation data and intermissions suspend input, not selection. */
+        coduomp_suspend_spectator_lock();
         return;
     }
     int now = (int)cgame_syscall(CG_MILLISECONDS);
@@ -391,9 +389,10 @@ void coduomp_update_spectator_lock(void)
 void coduomp_draw_spectator_lock(void)
 {
     const int target = coduomp_spectator_lock_target;
-    if (!cg.snap || cg.demoPlayback || (cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) ||
-        cg.snap->ps.pmType == PM_TYPE_INTERMISSION) return;
-    if (target == CODUOMP_SPEC_LOCK_NONE && !(cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE)) return;
+    if (!cg.snap || cg.demoPlayback) return;
+    if (target == CODUOMP_SPEC_LOCK_NONE &&
+        ((cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) || cg.snap->ps.pmType == PM_TYPE_INTERMISSION ||
+         !(cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE))) return;
     if (target == CODUOMP_SPEC_LOCK_NONE && !(cg.snap->ps.playerStateFlags & PSF_FOLLOWING)) return;
 
     const float color[4] = {1.0f, 0.85f, 0.35f, 1.0f};

@@ -34,8 +34,8 @@
 
 void CG_MapRestart(qboolean restart)
 {
-    /* NOT_FROM_ORIGINAL_SOURCE: map restarts release the server tracking state. */
-    coduomp_reset_spectator_lock();
+    /* NOT_FROM_ORIGINAL_SOURCE: round restarts pause acquisition but preserve the selected player. */
+    coduomp_suspend_spectator_lock();
     /* if (cg_showmiss_vmCvar.integer) Com_PrintMessage("CG_MapRestart\n");
      *   MOV EAX,[cg_showmiss_vmCvar.integer]; CMP EAX,0(ESI); JZ; PUSH str; CALL Com_PrintMessage; ADD ESP,4. */
     if (cg_showmiss_vmCvar.integer != 0) {

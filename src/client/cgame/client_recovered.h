@@ -2139,6 +2139,7 @@ int32_t trap_R_Text_PaintWithCursor(
 void CG_DrawSpectatorFollowHints(void);
 /* NOT_FROM_ORIGINAL_SOURCE: local spectator lock and stock-command reacquisition. */
 void coduomp_clear_spectator_lock(void);
+void coduomp_suspend_spectator_lock(void);
 void coduomp_manual_spectator_cycle(qboolean next);
 void coduomp_update_spectator_lock(void);
 void coduomp_spectator_lock_departed(int clientNum);

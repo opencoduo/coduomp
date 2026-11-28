@@ -125,6 +125,8 @@ void CG_Draw2D(void)
 
     if (pmType == PM_TYPE_INTERMISSION) {
         CG_DrawIntermission();
+        /* NOT_FROM_ORIGINAL_SOURCE: retain the lock indication between rounds. */
+        if (coduomp_has_spectator_lock()) coduomp_draw_spectator_lock();
         return; /* direct RET at 0x3001c037 — skips the fade-overlay tail */
     }
 
@@ -170,8 +172,8 @@ void CG_Draw2D(void)
     if (!CG_DrawScoreboard()) {
         CG_DrawSpectatorFollowHints();
         CG_DrawFollowingMessage();
-        /* NOT_FROM_ORIGINAL_SOURCE: lock status remains visible while waiting. */
-        coduomp_draw_spectator_lock();
+        /* NOT_FROM_ORIGINAL_SOURCE: offer the lock hint when the scoreboard is closed. */
+        if (!coduomp_has_spectator_lock()) coduomp_draw_spectator_lock();
     }
     CG_DrawVote();
     CG_DrawMatchTimeout();  /* 0x3001bbd0, reconstructed: match-timeout/paused overlay */
@@ -189,5 +191,7 @@ void CG_Draw2D(void)
         CG_DrawSay(); /* inlined: trap(0x1e, 100) at 0x3001c0e4 */
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: an active lock remains visible over the scoreboard. */
+    if (coduomp_has_spectator_lock()) coduomp_draw_spectator_lock();
     CG_ScreenFade(); /* fade-overlay tail at 0x3001c0f1 */
 }
