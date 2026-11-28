@@ -2,6 +2,7 @@
 
 #include "fx_classes.hpp"
 #include "fx_runtime.h"
+#include "compat/coduo_x87_eval.h"
 
 static void coduomp_fx_draw_depth_hack_entity(CEffect &effect)
 {
@@ -73,13 +74,14 @@ void CQuad::Draw()
             const fx_quad_vertex_t &source =
                 vertices[vertexIndex];
             for (int component = 0; component < 3; ++component) {
+                const WIDE_FLOAT scaled = static_cast<WIDE_FLOAT>(source.color[component]) * source.alpha;
+
                 triangle[corner].xyz[component] = source.position[component];
-                triangle[corner].modulate[component] =
-                    static_cast<uint8_t>(
-                        coduo_fp_to_i32_extended(
-                            static_cast<long double>(
-                                source.color[component]) *
-                            static_cast<long double>(source.alpha)));
+                /* Retail converts red straight from the x87 stack but stores
+                 * green and blue as float before _ftol (0x004a41e3,
+                 * 0x004a4211 and the matching stores for each corner). */
+                triangle[corner].modulate[component] = static_cast<uint8_t>(
+                    coduo_fp_to_i32_extended(component == 0 ? scaled : coduo_round_f32(scaled)));
             }
             for (int component = 0; component < 2; ++component) {
                 triangle[corner].st[component] =

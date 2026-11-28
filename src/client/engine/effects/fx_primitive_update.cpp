@@ -3,6 +3,8 @@
 #include "fx_classes.hpp"
 
 #include "compat/coduo_native_x87.h"
+#include "compat/coduo_x87_eval.h"
+#include "compat/libm/coduo_wide_math.h"
 #include "fx_runtime.h"
 
 #include "../math/vector_math.h"
@@ -10,71 +12,73 @@
 
 #include <cmath>
 
-/* NOT_FROM_ORIGINAL_SOURCE: source-level factoring of the seven equivalent
+/* NOT_FROM_ORIGINAL_SOURCE: source-level factoring of the seven
  * particle, tail, and light channel-interpolation instruction sequences. The
  * delayed and early modes average their independent channel weight with the
  * lifetime weight when lifetime interpolation is enabled; cosine mode instead
  * multiplies by the lifetime weight. Before a delayed transition begins, its
- * channel weight is 1.0 rather than the lifetime weight. */
-static float coduomp_fx_evaluate_channel_start_weight(
+ * channel weight is 1.0 rather than the lifetime weight.
+ *
+ * Times enter the x87 stack exactly through FILD and every quotient, cosine
+ * and blend stays wide unless a float store is listed below. Six channels
+ * (0x004a18c0, 0x004a1a80, 0x004a1c40, 0x004a2b90, 0x004a3e00, 0x004a3f40)
+ * store the lifetime weight, the delayed-mode current time and the final
+ * weight as float. UpdateAlpha (0x004a1e50) instead keeps the lifetime and
+ * final weights on the stack and stores only the delayed/early weight; the
+ * caller rounds or keeps the returned wide weight accordingly. */
+static WIDE_FLOAT coduomp_fx_evaluate_channel_start_weight(
     int32_t flags, float channelTime,
     int32_t lifetimeBit, int32_t randomBit,
     int32_t modeMask, int32_t delayedMode,
     int32_t cosineMode, int32_t earlyMode,
     int32_t timeStart, int32_t timeEnd,
-    bool channelTimeIsLifetimePeak)
+    bool channelTimeIsLifetimePeak, bool lifetimeWeightInRegister)
 {
-    float lifetimeWeight = 1.0f;
+    WIDE_FLOAT lifetimeWeight = 1.0f;
     const bool lifetimeEnabled = (flags & lifetimeBit) != 0;
     if (lifetimeEnabled) {
         const int32_t lifetime = timeEnd - timeStart;
         const int32_t elapsed = fxCurrentTime - timeStart;
         if (channelTimeIsLifetimePeak && channelTime > 0.0f &&
             channelTime < 0.9990000128746033f) {
-            const int32_t peakTime = static_cast<int32_t>(
-                static_cast<float>(lifetime) * channelTime);
+            const int32_t peakTime = coduo_fp_to_i32_extended((WIDE_FLOAT)lifetime * channelTime);
             if (elapsed < peakTime) {
-                lifetimeWeight =
-                    static_cast<float>(elapsed) /
-                    static_cast<float>(peakTime);
+                lifetimeWeight = (WIDE_FLOAT)elapsed / peakTime;
             } else {
-                lifetimeWeight = 1.0f -
-                    static_cast<float>(elapsed - peakTime) /
-                    static_cast<float>(lifetime - peakTime);
+                lifetimeWeight = 1.0f - (WIDE_FLOAT)(elapsed - peakTime) / (lifetime - peakTime);
             }
         } else {
-            lifetimeWeight = 1.0f -
-                static_cast<float>(elapsed) /
-                static_cast<float>(lifetime);
+            lifetimeWeight = 1.0f - (WIDE_FLOAT)elapsed / lifetime;
         }
+        if (!lifetimeWeightInRegister)
+            lifetimeWeight = coduo_round_f32(lifetimeWeight);
     }
 
-    float startWeight = lifetimeWeight;
+    WIDE_FLOAT startWeight = lifetimeWeight;
     const int32_t mode = flags & modeMask;
     if (mode == delayedMode) {
         startWeight = 1.0f;
         /* The repeated x87 compare branches on C0 or C3, so the transition
          * expression is entered only when current time is strictly greater
          * than the channel time (0x004a19a4..0x004a19af and peers). */
-        if (static_cast<float>(fxCurrentTime) > channelTime) {
-            startWeight = 1.0f -
-                (static_cast<float>(fxCurrentTime) - channelTime) /
-                (static_cast<float>(timeEnd) - channelTime);
+        if ((WIDE_FLOAT)fxCurrentTime > channelTime) {
+            const WIDE_FLOAT currentTime = lifetimeWeightInRegister ? (WIDE_FLOAT)fxCurrentTime : coduo_round_f32(fxCurrentTime);
+            startWeight = 1.0f - (currentTime - channelTime) / ((WIDE_FLOAT)timeEnd - channelTime);
+            if (lifetimeWeightInRegister)
+                startWeight = coduo_round_f32(startWeight);
         }
         if (lifetimeEnabled) {
             startWeight = (startWeight + lifetimeWeight) * 0.5f;
         }
     } else if (mode == cosineMode) {
-        startWeight = std::cos(
-            static_cast<float>(fxCurrentTime - timeStart) * channelTime) *
-            lifetimeWeight;
+        startWeight = coduomp_math_cosl((WIDE_FLOAT)(fxCurrentTime - timeStart) * channelTime) * lifetimeWeight;
     } else if (mode == earlyMode) {
         /* 0x004a19ff..0x004a1a21 and the corresponding channel copies retain
          * the quotient only for a strict current-time-less-than comparison. */
-        if (static_cast<float>(fxCurrentTime) < channelTime) {
-            startWeight =
-                (channelTime - static_cast<float>(fxCurrentTime)) /
-                (channelTime - static_cast<float>(timeStart));
+        if ((WIDE_FLOAT)fxCurrentTime < channelTime) {
+            startWeight = (channelTime - (WIDE_FLOAT)fxCurrentTime) / (channelTime - (WIDE_FLOAT)timeStart);
+            if (lifetimeWeightInRegister)
+                startWeight = coduo_round_f32(startWeight);
         } else {
             startWeight = 0.0f;
         }
@@ -83,9 +87,12 @@ static float coduomp_fx_evaluate_channel_start_weight(
         }
     }
 
+    if (lifetimeWeightInRegister)
+        return startWeight;
+
+    startWeight = coduo_round_f32(startWeight);
     if ((flags & randomBit) != 0) {
-        startWeight *=
-            static_cast<float>(coduo_crt_rand()) * 3.0517578125e-05f;
+        startWeight = coduo_round_f32((WIDE_FLOAT)coduo_crt_rand() * 3.0517578125e-05f * startWeight);
     }
     return startWeight;
 }
@@ -267,10 +274,9 @@ void CTail::UpdateLength()
         FX_TAIL_LENGTH_LERP, FX_TAIL_LENGTH_RANDOM,
         FX_TAIL_LENGTH_MODE_MASK, FX_TAIL_LENGTH_MODE_DELAYED,
         FX_TAIL_LENGTH_MODE_COSINE, FX_TAIL_LENGTH_MODE_EARLY,
-        timeStart, timeEnd, false);
+        timeStart, timeEnd, false, false);
 
-    float endWeight = 1.0f - startWeight;
-    currentLength = lengthEnd * endWeight + lengthStart * startWeight;
+    currentLength = (float)(((WIDE_FLOAT)1.0f - startWeight) * lengthEnd + (WIDE_FLOAT)startWeight * lengthStart);
 }
 
 /* Source: CoDUOMP.exe 0x004a2fa0..0x004a309b.
@@ -388,9 +394,8 @@ void CParticle::UpdateSize()
         FX_PARTICLE_SIZE_LERP, FX_PARTICLE_SIZE_RANDOM,
         FX_PARTICLE_SIZE_MODE_MASK, FX_PARTICLE_SIZE_MODE_DELAYED,
         FX_PARTICLE_SIZE_MODE_COSINE, FX_PARTICLE_SIZE_MODE_EARLY,
-        timeStart, timeEnd, true);
-    renderEntity.radius =
-        sizeEnd * (1.0f - startWeight) + sizeStart * startWeight;
+        timeStart, timeEnd, true, false);
+    renderEntity.radius = (float)(((WIDE_FLOAT)1.0f - startWeight) * sizeEnd + (WIDE_FLOAT)startWeight * sizeStart);
 }
 
 /* Source: CoDUOMP.exe 0x004a1a80..0x004a1c3e.
@@ -411,9 +416,8 @@ void CParticle::UpdateSize2()
         FX_PARTICLE_SIZE2_LERP, FX_PARTICLE_SIZE2_RANDOM,
         FX_PARTICLE_SIZE2_MODE_MASK, FX_PARTICLE_SIZE2_MODE_DELAYED,
         FX_PARTICLE_SIZE2_MODE_COSINE, FX_PARTICLE_SIZE2_MODE_EARLY,
-        timeStart, timeEnd, true);
-    renderEntity.radius2 =
-        size2End * (1.0f - startWeight) + size2Start * startWeight;
+        timeStart, timeEnd, true, false);
+    renderEntity.radius2 = (float)(((WIDE_FLOAT)1.0f - startWeight) * size2End + (WIDE_FLOAT)startWeight * size2Start);
 }
 
 /* Source: CoDUOMP.exe 0x004a1c40..0x004a1e49.
@@ -434,13 +438,15 @@ void CParticle::UpdateRGB()
         FX_PARTICLE_COLOR_LERP, FX_PARTICLE_COLOR_RANDOM,
         FX_PARTICLE_COLOR_MODE_MASK, FX_PARTICLE_COLOR_MODE_DELAYED,
         FX_PARTICLE_COLOR_MODE_COSINE, FX_PARTICLE_COLOR_MODE_EARLY,
-        timeStart, timeEnd, true);
-    const float endWeight = 1.0f - startWeight;
+        timeStart, timeEnd, true, false);
+    /* Retail 0x004a1dd3..0x004a1e3b: red uses the live 1 - weight, green and
+     * blue its stored float copy; blue's start product is stored first. */
+    const WIDE_FLOAT endWeight = (WIDE_FLOAT)1.0f - startWeight;
+    const WIDE_FLOAT storedEndWeight = coduo_round_f32(endWeight);
     vec3_t color;
-    for (int component = 0; component < 3; ++component) {
-        color[component] = colorStart[component] * startWeight +
-                           colorEnd[component] * endWeight;
-    }
+    color[0] = (float)(endWeight * colorEnd[0] + (WIDE_FLOAT)startWeight * colorStart[0]);
+    color[1] = (float)(storedEndWeight * colorEnd[1] + (WIDE_FLOAT)startWeight * colorStart[1]);
+    color[2] = (float)(storedEndWeight * colorEnd[2] + coduo_round_f32((WIDE_FLOAT)startWeight * colorStart[2]));
     ClampVec(color, renderEntity.shaderRGBA);
 }
 
@@ -457,14 +463,15 @@ void CParticle::UpdateAlpha()
         FX_PARTICLE_ALPHA_MODE_EARLY = 0xc
     };
 
-    const float startWeight = coduomp_fx_evaluate_channel_start_weight(
+    /* Retail keeps this weight on the x87 stack into the blend
+     * (0x004a1fc7..0x004a1fe2). */
+    const WIDE_FLOAT startWeight = coduomp_fx_evaluate_channel_start_weight(
         lerpFlags, alphaTime,
         FX_PARTICLE_ALPHA_LERP, 0,
         FX_PARTICLE_ALPHA_MODE_MASK, FX_PARTICLE_ALPHA_MODE_DELAYED,
         FX_PARTICLE_ALPHA_MODE_COSINE, FX_PARTICLE_ALPHA_MODE_EARLY,
-        timeStart, timeEnd, true);
-    float alpha = alphaStart * startWeight +
-                  alphaEnd * (1.0f - startWeight);
+        timeStart, timeEnd, true, true);
+    float alpha = (float)((1.0f - startWeight) * alphaEnd + startWeight * alphaStart);
     if (alpha < 0.0f) {
         alpha = 0.0f;
     } else if (alpha > 1.0f) {
@@ -1008,10 +1015,8 @@ void CLight::UpdateSize()
         FX_LIGHT_SIZE_LERP, FX_LIGHT_SIZE_RANDOM,
         FX_LIGHT_SIZE_MODE_MASK, FX_LIGHT_SIZE_MODE_DELAYED,
         FX_LIGHT_SIZE_MODE_COSINE, FX_LIGHT_SIZE_MODE_EARLY,
-        timeStart, timeEnd, false);
-    const float endWeight = 1.0f - startWeight;
-    renderEntity.radius =
-        sizeEnd * endWeight + sizeStart * startWeight;
+        timeStart, timeEnd, false, false);
+    renderEntity.radius = (float)(((WIDE_FLOAT)1.0f - startWeight) * sizeEnd + (WIDE_FLOAT)startWeight * sizeStart);
 }
 
 /* Source: CoDUOMP.exe 0x004a3f40..0x004a40af.
@@ -1033,11 +1038,11 @@ void CLight::UpdateRGB()
         FX_LIGHT_COLOR_LERP, FX_LIGHT_COLOR_RANDOM,
         FX_LIGHT_COLOR_MODE_MASK, FX_LIGHT_COLOR_MODE_DELAYED,
         FX_LIGHT_COLOR_MODE_COSINE, FX_LIGHT_COLOR_MODE_EARLY,
-        timeStart, timeEnd, false);
-    const float endWeight = 1.0f - startWeight;
-    for (int component = 0; component < 3; ++component) {
-        renderEntity.lightingOrigin[component] =
-            colorStart[component] * startWeight +
-            colorEnd[component] * endWeight;
-    }
+        timeStart, timeEnd, false, false);
+    /* Retail 0x004a4054..0x004a40a9 has the particle-color width pattern. */
+    const WIDE_FLOAT endWeight = (WIDE_FLOAT)1.0f - startWeight;
+    const WIDE_FLOAT storedEndWeight = coduo_round_f32(endWeight);
+    renderEntity.lightingOrigin[0] = (float)(endWeight * colorEnd[0] + (WIDE_FLOAT)startWeight * colorStart[0]);
+    renderEntity.lightingOrigin[1] = (float)(storedEndWeight * colorEnd[1] + (WIDE_FLOAT)startWeight * colorStart[1]);
+    renderEntity.lightingOrigin[2] = (float)(storedEndWeight * colorEnd[2] + coduo_round_f32((WIDE_FLOAT)startWeight * colorStart[2]));
 }
