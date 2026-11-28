@@ -926,36 +926,35 @@ qboolean CQuad::Update()
         return qfalse;
     }
 
-    const double startWeight =
-        static_cast<double>(timeEnd - fxCurrentTime) /
-        static_cast<double>(timeEnd - timeStart);
-    const double endWeight = 1.0 - startWeight;
+    /* Retail 0x004a4514..0x004a4545 keeps the FILD/FIDIV weight and its
+     * complement on the x87 stack for the whole loop. */
+    const WIDE_FLOAT startWeight = (WIDE_FLOAT)(timeEnd - fxCurrentTime) / (WIDE_FLOAT)(timeEnd - timeStart);
+    const WIDE_FLOAT endWeight = 1.0f - startWeight;
 
     for (int vertexIndex = 0; vertexIndex < 4; ++vertexIndex) {
         fx_quad_vertex_t &vertex = vertices[vertexIndex];
 
-        vertex.alpha = static_cast<float>(
-            endWeight * vertex.alphaEnd +
-            startWeight * vertex.alphaStart);
-        if (vertex.alpha < 0.0f) {
+        /* 0x004a4553/0x004a45a1 store each clamped channel, then compare
+         * the unrounded sum rather than the stored float. */
+        const WIDE_FLOAT alpha = endWeight * vertex.alphaEnd + startWeight * vertex.alphaStart;
+        vertex.alpha = static_cast<float>(alpha);
+        if (alpha < 0.0f) {
             vertex.alpha = 0.0f;
         }
 
         for (int component = 0; component < 3; ++component) {
             vertex.color[component] = static_cast<float>(
-                startWeight * vertex.colorStart[component] +
-                endWeight * vertex.colorEnd[component]);
+                startWeight * vertex.colorStart[component] + endWeight * vertex.colorEnd[component]);
         }
 
-        vertex.textureCoordinates[0] = static_cast<float>(
-            startWeight * vertex.textureCoordinatesStart[0] +
-            endWeight * vertex.textureCoordinatesEnd[0]);
-        if (vertex.textureCoordinates[0] > 1.0f) {
+        const WIDE_FLOAT textureCoordinate =
+            startWeight * vertex.textureCoordinatesStart[0] + endWeight * vertex.textureCoordinatesEnd[0];
+        vertex.textureCoordinates[0] = static_cast<float>(textureCoordinate);
+        if (textureCoordinate > 1.0f) {
             vertex.textureCoordinates[0] = 1.0f;
         }
         vertex.textureCoordinates[1] = static_cast<float>(
-            startWeight * vertex.textureCoordinatesStart[1] +
-            endWeight * vertex.textureCoordinatesEnd[1]);
+            startWeight * vertex.textureCoordinatesStart[1] + endWeight * vertex.textureCoordinatesEnd[1]);
     }
     return qtrue;
 }
