@@ -2,6 +2,7 @@
 
 #include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
+#include "compat/coduo_x87_eval.h"
 #include "../math/vector_math.h"
 
 #include <math.h>
@@ -530,11 +531,22 @@ void RB_SurfaceCylinder(void)
     float angleStep;
     int32_t sideCount;
 
-    for (int32_t component = 0; component < 3; ++component) {
-        midpointFromView[component] =
-            (entity->origin[component] + entity->oldorigin[component]) *
-                0.5f -
-            backEnd.viewParms.orientation.origin[component];
+    /* 0x004f261e..0x004f2676: the X midpoint is stored as a float before the
+     * view origin is subtracted, the Z sum is stored before it is halved, and
+     * Y stays at x87 width until its final store. */
+    {
+        const float midpointX = (float)coduo_round_f32(
+            ((WIDE_FLOAT)entity->origin[0] + (WIDE_FLOAT)entity->oldorigin[0]) * 0.5L);
+        const float sumZ = (float)coduo_round_f32(
+            (WIDE_FLOAT)entity->oldorigin[2] + (WIDE_FLOAT)entity->origin[2]);
+
+        midpointFromView[0] = (float)coduo_round_f32(
+            (WIDE_FLOAT)midpointX - (WIDE_FLOAT)backEnd.viewParms.orientation.origin[0]);
+        midpointFromView[1] = (float)coduo_round_f32(
+            ((WIDE_FLOAT)entity->oldorigin[1] + (WIDE_FLOAT)entity->origin[1]) * 0.5L -
+            (WIDE_FLOAT)backEnd.viewParms.orientation.origin[1]);
+        midpointFromView[2] = (float)coduo_round_f32(
+            (WIDE_FLOAT)sumZ * 0.5L - (WIDE_FLOAT)backEnd.viewParms.orientation.origin[2]);
     }
     distance = VectorNormalize(midpointFromView);
 
@@ -564,14 +576,13 @@ void RB_SurfaceCylinder(void)
     (void)VectorNormalize(direction);
     MakeNormalVectors(direction, right, up);
 
-    /* 0x004f2752..0x004f2772 stores the reciprocal as sideFraction but
+    /* 0x004f2752..0x004f2772 stores the reciprocal as sideFraction and
      * multiplies the retained x87 quotient by 2*pi for angleStep. */
     const long double sideFractionRaw =
         1.0L / (long double)sideCount;
     sideFraction = (float)sideFractionRaw;
     angleStep = (float)(
         sideFractionRaw * (long double)RB_CYLINDER_TWO_PI);
-    (void)sideFraction;
     for (int32_t sideIndex = 0; sideIndex < sideCount; ++sideIndex) {
         const float angle = (float)sideIndex * angleStep;
         float sine;
@@ -579,15 +590,22 @@ void RB_SurfaceCylinder(void)
 
         coduo_x87_sincosf(angle, &sine, &cosine);
 
+        /* 0x004f27b2..0x004f2854: the scaled sine and cosine stay on the x87
+         * stack, and the endpoint is added after the up/right sum. */
+        const WIDE_FLOAT cosineRadius2 = (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius2;
+        const WIDE_FLOAT sineRadius2 = (WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius2;
+        const WIDE_FLOAT cosineRadius = (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius;
+        const WIDE_FLOAT sineRadius = (WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius;
+
         for (int32_t component = 0; component < 3; ++component) {
-            originRing[sideIndex][component] =
-                entity->origin[component] +
-                up[component] * (cosine * entity->radius2) +
-                right[component] * (sine * entity->radius2);
-            oldOriginRing[sideIndex][component] =
-                entity->oldorigin[component] +
-                up[component] * (cosine * entity->radius) +
-                right[component] * (sine * entity->radius);
+            originRing[sideIndex][component] = (float)coduo_round_f32(
+                ((WIDE_FLOAT)up[component] * cosineRadius2 + sineRadius2 * (WIDE_FLOAT)right[component]) +
+                (WIDE_FLOAT)entity->origin[component]);
+        }
+        for (int32_t component = 0; component < 3; ++component) {
+            oldOriginRing[sideIndex][component] = (float)coduo_round_f32(
+                ((WIDE_FLOAT)up[component] * cosineRadius + sineRadius * (WIDE_FLOAT)right[component]) +
+                (WIDE_FLOAT)entity->oldorigin[component]);
         }
     }
     for (int32_t component = 0; component < 3; ++component) {
@@ -611,9 +629,10 @@ void RB_SurfaceCylinder(void)
     for (int32_t sideIndex = 0; sideIndex <= sideCount; ++sideIndex) {
         const int32_t originVertex = baseVertex + sideIndex * 2;
         const int32_t oldOriginVertex = originVertex + 1;
-        /* 0x004f29c4..0x004f2c3c multiplies every emitted S coordinate by
-         * the stored angular step at stack slot +0x14, not sideFraction. */
-        const float textureS = (float)sideIndex * angleStep;
+        /* 0x004f28a9..0x004f28ad copies sideFraction (+0x1c) over the angular
+         * step (+0x14) before 0x004f29c4..0x004f2c3c multiplies every emitted
+         * S coordinate by it, so S runs from 0 to 1 around the cylinder. */
+        const float textureS = (float)sideIndex * sideFraction;
         int32_t xyzOffset =
             originVertex * tess.vertexComponentCount;
 
