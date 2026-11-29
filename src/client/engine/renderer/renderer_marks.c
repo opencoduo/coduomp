@@ -1,3 +1,4 @@
+#include "compat/coduo_x87_eval.h"
 #include "backend.h"
 
 #include "math/q_math.h"
@@ -15,6 +16,10 @@ enum renderer_box_plane_side_e {
     R_BOX_SIDE_FRONT = 1,
     R_BOX_SIDE_BACK = 2
 };
+
+/* Original float constant 0x005b9f40: the far projection extends twenty
+ * radii behind each source point. */
+#define R_MARK_FAR_PROJECTION_SCALE (-20.0f)
 
 enum renderer_mark_limits_e {
     R_MARK_MAX_WORLD_SURFACES = 4096,
@@ -387,23 +392,35 @@ int32_t RE_MarkFragments(int32_t pointCount, const vec3_t *points,
             -projectionAxis[0][component];
     rendererMarkProjectionPlane.components.distance = 0.0f;
 
+    /* 0x00516954..0x005169af stores both projection offsets as floats before
+     * the point loop; the far scale radius * -20.0f is stored first. */
+    vec3_t projectedOffset;
+    vec3_t extendedOffset;
+    const float extendedScale =
+        (float)coduo_round_f32((WIDE_FLOAT)projectionRadius * R_MARK_FAR_PROJECTION_SCALE);
+    for (component = 0; component < 3; ++component) {
+        projectedOffset[component] =
+            (float)coduo_round_f32((WIDE_FLOAT)projectionRadius * projectionAxis[0][component]);
+        extendedOffset[component] =
+            (float)coduo_round_f32((WIDE_FLOAT)extendedScale * projectionAxis[0][component]);
+    }
+
     for (index = 0; index < pointCount; ++index) {
         vec3_t projectedPoint;
         vec3_t extendedPoint;
 
         for (component = 0; component < 3; ++component) {
             const float pointComponent = points[index][component];
-            const float directionComponent = projectionAxis[0][component];
 
             if (pointComponent < boundsMin[component])
                 boundsMin[component] = pointComponent;
             if (pointComponent > boundsMax[component])
                 boundsMax[component] = pointComponent;
 
-            projectedPoint[component] = pointComponent +
-                projectionRadius * directionComponent;
-            extendedPoint[component] = pointComponent +
-                (projectionRadius * -20.0f) * directionComponent;
+            projectedPoint[component] = (float)coduo_round_f32(
+                (WIDE_FLOAT)projectedOffset[component] + pointComponent);
+            extendedPoint[component] = (float)coduo_round_f32(
+                (WIDE_FLOAT)extendedOffset[component] + pointComponent);
         }
 
         for (component = 0; component < 3; ++component) {

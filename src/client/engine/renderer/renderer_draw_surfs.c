@@ -1,3 +1,4 @@
+#include "compat/coduo_x87_eval.h"
 #include "compat/crt/sqrt_compat.h"
 #include "backend.h"
 
@@ -62,48 +63,53 @@ float R_GetLodDist(const trRefEntity_t *entity)
     return lodDistance;
 }
 
+/* Term orders of the inlined three-term sums in the two XModel debug bodies. */
+#define CODUOMP_XMODEL_DEBUG_SUM_ZYX 0 /* (z + y) + x */
+#define CODUOMP_XMODEL_DEBUG_SUM_XZY 1 /* (x + z) + y */
+
+/* NOT_FROM_ORIGINAL_SOURCE: one column of an inlined three-term transform,
+ * kept on the x87 stack in the order the original body chose for it. */
+static WIDE_FLOAT coduomp_xmodel_debug_sum(const vec3_t point,
+                                           float axis0, float axis1,
+                                           float axis2, int32_t order)
+{
+    if (order == CODUOMP_XMODEL_DEBUG_SUM_XZY) {
+        return ((WIDE_FLOAT)point[0] * axis0 + (WIDE_FLOAT)point[2] * axis2) +
+               (WIDE_FLOAT)point[1] * axis1;
+    }
+    return ((WIDE_FLOAT)point[2] * axis2 + (WIDE_FLOAT)point[1] * axis1) +
+           (WIDE_FLOAT)point[0] * axis0;
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: typed source factoring shared by the two original
- * XModel debug routines. It composes the evaluated DObj matrix with the
- * refEntity axis/origin in the exact order used by both PE bodies. */
-static void R_XModelDebugPointToWorld(
+ * XModel debug routines. Both bodies store the bone-space point, then store
+ * the entity-axis rotation before adding the entity origin as a separate
+ * float step (0x0051f947/0x0051f97f, 0x0051fbe7/0x0051fc29). The term order
+ * of each column differs per call site, so the caller passes it. */
+static void coduomp_xmodel_debug_point_to_world(
     const trRefEntity_t *entity,
     const DObjSkelMat *boneMatrix,
-    const vec3_t localPoint, vec3_t worldPoint)
+    const vec3_t localPoint, int32_t modelOrder,
+    const int32_t worldOrder[3], vec3_t worldPoint)
 {
     vec3_t modelPoint;
 
-    /* Both PE bodies accumulate Z, then Y, then X for each component. This
-     * matters for exact float rounding when drawing a box corner. */
-    modelPoint[0] =
-        (localPoint[2] * boneMatrix->axis[2][0] +
-         localPoint[1] * boneMatrix->axis[1][0]) +
-        localPoint[0] * boneMatrix->axis[0][0] +
-        boneMatrix->origin[0];
-    modelPoint[1] =
-        (localPoint[2] * boneMatrix->axis[2][1] +
-         localPoint[1] * boneMatrix->axis[1][1]) +
-        localPoint[0] * boneMatrix->axis[0][1] +
-        boneMatrix->origin[1];
-    modelPoint[2] =
-        (localPoint[2] * boneMatrix->axis[2][2] +
-         localPoint[1] * boneMatrix->axis[1][2]) +
-        localPoint[0] * boneMatrix->axis[0][2] +
-        boneMatrix->origin[2];
-    worldPoint[0] =
-        (modelPoint[2] * entity->e.axis[2][0] +
-         modelPoint[1] * entity->e.axis[1][0]) +
-        modelPoint[0] * entity->e.axis[0][0] +
-        entity->e.origin[0];
-    worldPoint[1] =
-        (modelPoint[2] * entity->e.axis[2][1] +
-         modelPoint[1] * entity->e.axis[1][1]) +
-        modelPoint[0] * entity->e.axis[0][1] +
-        entity->e.origin[1];
-    worldPoint[2] =
-        (modelPoint[2] * entity->e.axis[2][2] +
-         modelPoint[1] * entity->e.axis[1][2]) +
-        modelPoint[0] * entity->e.axis[0][2] +
-        entity->e.origin[2];
+    for (int32_t lane = 0; lane < 3; ++lane) {
+        modelPoint[lane] = (float)coduo_round_f32(
+            coduomp_xmodel_debug_sum(localPoint, boneMatrix->axis[0][lane],
+                                     boneMatrix->axis[1][lane],
+                                     boneMatrix->axis[2][lane], modelOrder) +
+            boneMatrix->origin[lane]);
+    }
+    for (int32_t lane = 0; lane < 3; ++lane) {
+        const WIDE_FLOAT rotated = coduo_round_f32(
+            coduomp_xmodel_debug_sum(modelPoint, entity->e.axis[0][lane],
+                                     entity->e.axis[1][lane],
+                                     entity->e.axis[2][lane],
+                                     worldOrder[lane]));
+        worldPoint[lane] =
+            (float)coduo_round_f32(rotated + entity->e.origin[lane]);
+    }
 }
 
 /* Source: CoDUOMP.exe 0x0051f800..0x0051faca.
@@ -151,9 +157,15 @@ void R_XModelDebugBoxes(trRefEntity_t *entity,
                         rendererBoxCornerSelectors[edgeIndex][endpoint][axis]
                         ? collision->maxs[axis] : collision->mins[axis];
                 }
-                R_XModelDebugPointToWorld(
-                    entity, &boneMatrices[boneIndex], localPoint,
-                    worldPoints[endpoint]);
+                /* 0x0051f8d5 sums the first endpoint Z, Y, X in both
+                 * transforms; 0x0051f99d sums the second X, Z, Y. */
+                const int32_t order = endpoint == 0
+                    ? CODUOMP_XMODEL_DEBUG_SUM_ZYX
+                    : CODUOMP_XMODEL_DEBUG_SUM_XZY;
+                const int32_t worldOrder[3] = {order, order, order};
+                coduomp_xmodel_debug_point_to_world(
+                    entity, &boneMatrices[boneIndex], localPoint, order,
+                    worldOrder, worldPoints[endpoint]);
             }
 
             CL_AddDebugLine(worldPoints[0], worldPoints[1], boxColor,
@@ -189,10 +201,23 @@ void R_XModelDebugAxes(trRefEntity_t *entity,
 
             localEnd[axisIndex] = 6.0f;
             color[axisIndex] = 1.0f;
-            R_XModelDebugPointToWorld(
-                entity, &boneMatrices[boneIndex], localStart, worldStart);
-            R_XModelDebugPointToWorld(
-                entity, &boneMatrices[boneIndex], localEnd, worldEnd);
+            /* 0x0051fbce rotates the start Z, Y, X; 0x0051fca9 rotates the
+             * end Z, Y, X for X and X, Z, Y for Y and Z. Each bone-space
+             * lane has one non-zero term, so its order cannot matter. */
+            static const int32_t startOrder[3] = {
+                CODUOMP_XMODEL_DEBUG_SUM_ZYX, CODUOMP_XMODEL_DEBUG_SUM_ZYX,
+                CODUOMP_XMODEL_DEBUG_SUM_ZYX
+            };
+            static const int32_t endOrder[3] = {
+                CODUOMP_XMODEL_DEBUG_SUM_ZYX, CODUOMP_XMODEL_DEBUG_SUM_XZY,
+                CODUOMP_XMODEL_DEBUG_SUM_XZY
+            };
+            coduomp_xmodel_debug_point_to_world(
+                entity, &boneMatrices[boneIndex], localStart,
+                CODUOMP_XMODEL_DEBUG_SUM_ZYX, startOrder, worldStart);
+            coduomp_xmodel_debug_point_to_world(
+                entity, &boneMatrices[boneIndex], localEnd,
+                CODUOMP_XMODEL_DEBUG_SUM_ZYX, endOrder, worldEnd);
             CL_AddDebugLine(worldStart, worldEnd, color,
                             qfalse, 0, qfalse);
         }
