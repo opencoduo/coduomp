@@ -118,6 +118,10 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
             (long double)tanX * (long double)depth;
         *outX = (float)((sx / denominatorX) *
                         (long double)-(float)CG_PROJ_SCREEN_HALF_W);
+        /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): keep the projected
+         * aim point on the weapon direction when the picture canvas is
+         * narrower than the native widescreen world view. */
+        *outX = cgame_compat_projected_canvas_x(*outX);
 
         /* 0x300194bf..0x30019506: screen Y. Same (z+y)+x FADDP grouping as depth
          * (FADDP at 0x300194d3 then 0x300194df). */

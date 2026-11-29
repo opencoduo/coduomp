@@ -723,6 +723,27 @@ long double cgame_compat_spread_fov_x(void)
            (long double)HALF_RAD_TO_DEG;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: convert a CG_CalcCrosshairPosition horizontal
+ * offset to the active picture canvas. The recovered projection normalizes
+ * tan(fov_x / 2) to 320 virtual units and every consumer multiplies the result
+ * by cgs.screenXScale, which lands on the world view only while that scale
+ * spans refdef.width across 640 units. The native widescreen canvas uses the
+ * height-derived scale, which would draw the ADS overlay and reticles short of
+ * the weapon's aim direction by 4:3 / aspect; rescale by
+ * refdef.width / (640 * screenXScale) instead. The vertical axis already spans
+ * refdef.height across 480 units. Other presentations return the offset
+ * unchanged. */
+float cgame_compat_projected_canvas_x(float projectedX)
+{
+    if (cgame_compat_virtual_side_width() <= 0.0f || cg.refdef.width <= 0 ||
+        !(cgs.screenXScale > 0.0f)) {
+        return projectedX;
+    }
+
+    return (float)((long double)projectedX * (long double)cg.refdef.width /
+                   (640.0L * (long double)cgs.screenXScale));
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: the connection's own client identity decides
  * eligibility; a followed player's team or death state must never grant it. */
 qboolean coduomp_spectator_xray_active(void)
