@@ -534,7 +534,7 @@ int32_t RE_MarkFragments(int32_t pointCount, const vec3_t *points,
             vec3_t edge0;
             vec3_t edge1;
             vec3_t triangleNormal;
-            float facing;
+            WIDE_FLOAT facing;
             int32_t corner;
             markFragment_t *fragment;
 
@@ -561,10 +561,12 @@ int32_t RE_MarkFragments(int32_t pointCount, const vec3_t *points,
                 edge0[0] * edge1[1] - edge0[1] * edge1[0];
             (void)VectorNormalize(triangleNormal);
 
-            facing = triangleNormal[0] * projectionAxis[0][0] +
-                     triangleNormal[1] * projectionAxis[0][1] +
-                     triangleNormal[2] * projectionAxis[0][2];
-            if (!(facing > 0.5f))
+            /* 0x00516ff2..0x00517015 sums X, Z, then Y and compares the
+             * unstored x87 result against 0.5f. */
+            facing = ((WIDE_FLOAT)triangleNormal[0] * projectionAxis[0][0] +
+                      (WIDE_FLOAT)triangleNormal[2] * projectionAxis[0][2]) +
+                     (WIDE_FLOAT)triangleNormal[1] * projectionAxis[0][1];
+            if (!(facing > 0.5L))
                 continue;
 
             for (corner = 0; corner < 3; ++corner) {
