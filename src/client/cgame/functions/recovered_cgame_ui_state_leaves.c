@@ -2,6 +2,7 @@
 
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
+#include "compat/crt/floor_compat.h"
 
 #include <math.h>
 
@@ -44,9 +45,10 @@ const char *CG_GetKillerText(void)
 void CG_UpdateFlameTime(void)
 {
     /* FILD signed cg.time; FADD ST0,ST0; floor; _ftol2. The helper preserves
-     * the target's signed-64 conversion and low-dword return for every input. */
+     * the target's signed-64 conversion and low-dword return for every input.
+     * 0x30023afe calls the module CRT floor (0x3005bcd0). */
     cg_flameTime = coduo_fp_to_i32_extended(
-        floor((double)cg.time * 2.0));
+        coduomp_crt_floor((double)cg.time * 2.0));
 }
 
 void CG_AddLagometerFrameInfo(void) /* 0x30018a10 */
