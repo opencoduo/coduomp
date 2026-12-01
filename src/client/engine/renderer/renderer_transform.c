@@ -1,3 +1,4 @@
+#include "compat/crt/floor_compat.h"
 #include "backend.h"
 
 #include <math.h>
@@ -161,9 +162,9 @@ void R_TransformClipToWindow(const vec4_t clip,
         ((long double)normalized[1] + 1.0L) * 0.5L);
     window[2] = normalized[2];
 
-    window[0] = (float)floor(
+    window[0] = (float)coduomp_crt_floor(
         (double)((long double)window[0] + 0.5L));
-    window[1] = (float)floor(
+    window[1] = (float)coduomp_crt_floor(
         (double)((long double)window[1] + 0.5L));
 }
 
