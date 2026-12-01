@@ -18,14 +18,18 @@ void gunrandom(float *x, float *y)
         ((float)coduo_crt_rand() / 32768.0f) * 360.0f;
     const float radius =
         (float)coduo_crt_rand() / 32768.0f;
+    /* CoDUOMP.exe 0x00431166..0x00431176 keeps theta * pi / 180 wide and
+     * stores the radian angle to float once. */
     const float radians =
-        degrees * 3.1415927410125732f / 180.0f;
+        (float)((long double)degrees * 3.1415927410125732f / 180.0f);
     float sine;
     float cosine;
     coduo_x87_sincosf(radians, &sine, &cosine);
 
-    *x = (float)((long double)radius * sine);
-    *y = (float)((long double)radius * cosine);
+    /* CoDUOMP.exe 0x00431180..0x004311a9: FSINCOS cosine times radius is
+     * stored to x, sine times radius to y. */
+    *x = (float)((long double)cosine * radius);
+    *y = (float)((long double)sine * radius);
 }
 
 /* Source: CoDUOMP.exe 0x004c5560..0x004c5580.
