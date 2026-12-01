@@ -495,10 +495,12 @@ void GlobalPositionToLocal(const vec3_t world, vec3_t local)
 void GlobalVectorToLocal(const vec3_t world, vec3_t local)
 {
     for (int32_t component = 0; component < 3; ++component) {
+        /* One float store per lane; products and sums stay on the x87
+         * stack (0x00522040..0x0052209f). */
         local[component] =
-            (backEnd.orientation.axis[component][0] * world[0] +
-             backEnd.orientation.axis[component][2] * world[2]) +
-            backEnd.orientation.axis[component][1] * world[1];
+            ((WIDE_FLOAT)backEnd.orientation.axis[component][0] * world[0] +
+             (WIDE_FLOAT)backEnd.orientation.axis[component][2] * world[2]) +
+            (WIDE_FLOAT)backEnd.orientation.axis[component][1] * world[1];
     }
 }
 
