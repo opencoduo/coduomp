@@ -121,30 +121,33 @@ qboolean FX_GetBoneOrientation(const sfx_bolt_info_t *boltInfo,
     const DObjSkelMat *boneMatrix =
         &obj->evaluationStorage->matrices[matrixIndex];
 
-    /* 0x004af624..0x004af72e: the x87 schedule accumulates each axis result
-     * in 2,1,0 term order. Each float product is exact in double and the sum
-     * needs at most 50 significand bits, preserving the final float store. */
-    for (int row = 0; row < 3; ++row) {
+    /* 0x004af624..0x004af686 sums axis row 0 in 2,1,0 term order, and
+     * 0x004af689..0x004af72e sums rows 1 and 2 in 0,2,1 term order. Each sum
+     * stays on the x87 stack until its float store. */
+    for (int component = 0; component < 3; ++component) {
+        orientation->axis[0][component] = (float)(
+            ((long double)entityOrientation.axis[2][component] * boneMatrix->axis[0][2] +
+             (long double)entityOrientation.axis[1][component] * boneMatrix->axis[0][1]) +
+            (long double)entityOrientation.axis[0][component] * boneMatrix->axis[0][0]);
+    }
+    for (int row = 1; row < 3; ++row) {
         for (int component = 0; component < 3; ++component) {
             orientation->axis[row][component] = (float)(
-                (double)entityOrientation.axis[2][component] *
-                    boneMatrix->axis[row][2] +
-                (double)entityOrientation.axis[1][component] *
-                    boneMatrix->axis[row][1] +
-                (double)entityOrientation.axis[0][component] *
-                    boneMatrix->axis[row][0]);
+                ((long double)entityOrientation.axis[0][component] * boneMatrix->axis[row][0] +
+                 (long double)entityOrientation.axis[2][component] * boneMatrix->axis[row][2]) +
+                (long double)entityOrientation.axis[1][component] * boneMatrix->axis[row][1]);
         }
     }
 
     /* 0x004af731..0x004af79a uses the observed 0,2,1 product order, then adds
-     * the entity origin, before the float store. */
+     * the entity origin, on the x87 stack before the float store. */
     for (int component = 0; component < 3; ++component) {
         orientation->origin[component] = (float)(
-            ((double)entityOrientation.axis[0][component] *
+            ((long double)entityOrientation.axis[0][component] *
                  boneMatrix->origin[0] +
-             (double)entityOrientation.axis[2][component] *
+             (long double)entityOrientation.axis[2][component] *
                  boneMatrix->origin[2]) +
-            (double)entityOrientation.axis[1][component] *
+            (long double)entityOrientation.axis[1][component] *
                 boneMatrix->origin[1] +
             entityOrientation.origin[component]);
     }
@@ -159,10 +162,11 @@ qboolean FX_GetBoneOrientation(const sfx_bolt_info_t *boltInfo,
              * cvar integer separately for the three submitted axes. */
             const float axisLength = (float)fx_debugBolt->integer;
             vec3_t end;
+            /* Each endpoint product stays wide through its origin sum. */
             for (int component = 0; component < 3; ++component) {
-                end[component] =
-                    orientation->origin[component] +
-                    axisLength * orientation->axis[axisIndex][component];
+                end[component] = (float)(
+                    (long double)axisLength * orientation->axis[axisIndex][component] +
+                    orientation->origin[component]);
             }
             CL_AddDebugLine(orientation->origin, end,
                             *axisColors[axisIndex], qtrue, 0, qfalse);
