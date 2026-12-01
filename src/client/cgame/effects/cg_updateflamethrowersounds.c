@@ -299,8 +299,8 @@ void CG_UpdateFlamethrowerSounds(void)
                         scratch[1] = cg_entities[idx].lerpOrigin[1]; /* +0x20c */
                         /* scratch[2] = (1.0f - envB) * 4000.0f + origin[2]:
                          *   FLD 1.0f; FSUB envB; FMUL 4000.0f; FADD origin[2]; FSTP. */
-                        scratch[2] = (FLAME_ONEF - cg_flameSoundLoops[idx].envB)
-                                   * FLAME_STREAM_FADE + cg_entities[idx].lerpOrigin[2];
+                        scratch[2] = (float)(((long double)FLAME_ONEF - cg_flameSoundLoops[idx].envB)
+                                   * FLAME_STREAM_FADE + cg_entities[idx].lerpOrigin[2]);
                         /* 0x30029538: CG_PlaySoundAliasByName(channelObj=scratch (ECX),
                          * soundName=cgs.media.flameStreamSound (EAX=EDX, an alias-name pointer),
                          * entityNum=idx (ECX pushed at 0x3002951a)). */

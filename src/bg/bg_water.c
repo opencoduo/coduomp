@@ -54,9 +54,11 @@ void PM_SetWaterLevel(void)
     pm->watertype = (uint8_t)contents;
     pm->waterlevel = 1;
 
-    point[2] = (float)((long double)pm->ps->psOrigin[2] +
-                       (long double)pm->ps->playerMins[2] +
-                       (long double)(height / 2));
+    /* Windows adds height / 2, then the origin, then the mins
+     * (0x3000a82a..0x3000a844). */
+    point[2] = (float)((long double)(height / 2) +
+                       (long double)pm->ps->psOrigin[2] +
+                       (long double)pm->ps->playerMins[2]);
     contents = pm->pointContents(point, pm->ps->psClientNum,
                                  CONTENTS_WATER);
     if (contents == 0) {

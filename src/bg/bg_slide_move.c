@@ -821,8 +821,9 @@ void PM_StepSlideMove(int32_t gravity)
         vec3_t stepUpDest;
         memcpy(&stepUpDest[0], &startOrigin[0], sizeof(float));
         memcpy(&stepUpDest[1], &startOrigin[1], sizeof(float));
-        stepUpDest[2] = (float)((long double)startOrigin[2]
-            + ((long double)stepUpReach + (long double)1.0f));
+        // Windows forms (stepUpReach + start Z) + 1 (0x3000f3d9..0x3000f3ff).
+        stepUpDest[2] = (float)(((long double)stepUpReach
+            + (long double)startOrigin[2]) + (long double)1.0f);
 
         ps = move->ps;
         PM_trace(&trace, startOrigin, move->mins, move->maxs, stepUpDest,

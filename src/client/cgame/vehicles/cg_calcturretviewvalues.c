@@ -161,20 +161,24 @@ void CG_CalcTurretViewValues(void)
     if ((cg.snap->ps.entityStateFlags & CG_TURRET_SWAY_FLAG) != 0 &&
         cent->currentState.hudTagMask == 0) {
         float kick = phaseScale * CG_TURRET_FORWARD_KICK_SCALE;
-        displacement[0] = kick * tagPlayerMatrix.axis[0][0];
-        displacement[1] = kick * tagPlayerMatrix.axis[0][1];
-        displacement[2] = kick * tagPlayerMatrix.axis[0][2];
+        /* 0x30041871..0x300418a3: the kick lane adds the cleared delta (FADD 0.0f)
+         * before its store. */
+        displacement[0] = (float)((long double)kick * tagPlayerMatrix.axis[0][0] + 0.0f);
+        displacement[1] = (float)((long double)kick * tagPlayerMatrix.axis[0][1] + 0.0f);
+        displacement[2] = (float)((long double)kick * tagPlayerMatrix.axis[0][2] + 0.0f);
     }
 
-    displacement[0] += tagPlayerMatrix.axis[0][0] * cg_turretViewSwayOffset[0];
-    displacement[1] += tagPlayerMatrix.axis[0][1] * cg_turretViewSwayOffset[0];
-    displacement[2] += tagPlayerMatrix.axis[0][2] * cg_turretViewSwayOffset[0];
-    displacement[0] += tagPlayerMatrix.axis[1][0] * cg_turretViewSwayOffset[1];
-    displacement[1] += tagPlayerMatrix.axis[1][1] * cg_turretViewSwayOffset[1];
-    displacement[2] += tagPlayerMatrix.axis[1][2] * cg_turretViewSwayOffset[1];
-    displacement[0] += tagPlayerMatrix.axis[2][0] * -cg_turretViewSwayOffset[2];
-    displacement[1] += tagPlayerMatrix.axis[2][1] * -cg_turretViewSwayOffset[2];
-    displacement[2] += tagPlayerMatrix.axis[2][2] * -cg_turretViewSwayOffset[2];
+    /* 0x300418a7..0x3004194b: each sway product stays on the x87 stack into
+     * its FADD; only the accumulated lane is stored. */
+    displacement[0] = (float)((long double)tagPlayerMatrix.axis[0][0] * cg_turretViewSwayOffset[0] + displacement[0]);
+    displacement[1] = (float)((long double)tagPlayerMatrix.axis[0][1] * cg_turretViewSwayOffset[0] + displacement[1]);
+    displacement[2] = (float)((long double)tagPlayerMatrix.axis[0][2] * cg_turretViewSwayOffset[0] + displacement[2]);
+    displacement[0] = (float)((long double)tagPlayerMatrix.axis[1][0] * cg_turretViewSwayOffset[1] + displacement[0]);
+    displacement[1] = (float)((long double)tagPlayerMatrix.axis[1][1] * cg_turretViewSwayOffset[1] + displacement[1]);
+    displacement[2] = (float)((long double)tagPlayerMatrix.axis[1][2] * cg_turretViewSwayOffset[1] + displacement[2]);
+    displacement[0] = (float)((long double)tagPlayerMatrix.axis[2][0] * -cg_turretViewSwayOffset[2] + displacement[0]);
+    displacement[1] = (float)((long double)tagPlayerMatrix.axis[2][1] * -cg_turretViewSwayOffset[2] + displacement[1]);
+    displacement[2] = (float)((long double)tagPlayerMatrix.axis[2][2] * -cg_turretViewSwayOffset[2] + displacement[2]);
 
     cg.refdef.vieworg[0] += displacement[0];
     cg.refdef.vieworg[1] += displacement[1];

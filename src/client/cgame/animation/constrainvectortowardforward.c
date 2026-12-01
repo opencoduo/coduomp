@@ -109,8 +109,8 @@ void ConstrainVectorTowardForward(const vec3_t forwardDir,
      * consumes the unrounded 80-bit dot (no float store), so the local is
      * long double and the C term order mirrors the instruction stream.
      */
-    long double dot = (long double)v[2] * forward[2] + v[1] * forward[1] +
-                      v[0] * forward[0];
+    long double dot = (long double)v[2] * forward[2] + (long double)v[1] * forward[1] +
+                      (long double)v[0] * forward[0];
     if (dot < threshold) {
         /* Fixed step increment = 0.5f * forward. 0x300064ae..0x300064d4. */
         vec3_t step;
@@ -127,8 +127,8 @@ void ConstrainVectorTowardForward(const vec3_t forwardDir,
             VectorNormalize(v);
             /* 0x3000650f..0x3000652b: same z,y,x FADDP order and unrounded
              * 80-bit FCOMP as the pre-loop dot. */
-            dot = (long double)v[2] * forward[2] + v[1] * forward[1] +
-                  v[0] * forward[0];
+            dot = (long double)v[2] * forward[2] + (long double)v[1] * forward[1] +
+                  (long double)v[0] * forward[0];
         } while (dot < threshold);
     }
 

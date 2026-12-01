@@ -66,9 +66,11 @@ qboolean CG_CalcViewValues(void)
 
         AngleVectors(cg.refdefViewAngles, cg.refdef.viewaxis[0], right,
                      cg.refdef.viewaxis[2]);
-        cg.refdef.viewaxis[1][0] = -right[0];
-        cg.refdef.viewaxis[1][1] = -right[1];
-        cg.refdef.viewaxis[1][2] = -right[2];
+        /* Retail computes row 1 as 0.0f - right (FLD 0.0 / FSUB, 0x30041ae0..0x30041b0a),
+         * so a +0.0 right component yields +0.0, not -0.0. */
+        cg.refdef.viewaxis[1][0] = 0.0f - right[0];
+        cg.refdef.viewaxis[1][1] = 0.0f - right[1];
+        cg.refdef.viewaxis[1][2] = 0.0f - right[2];
 
         return CG_CalcViewProjection();
     }
@@ -184,14 +186,15 @@ qboolean CG_CalcViewValues(void)
     }
 
     /* Build viewaxis from the final angles. AngleVectors returns `right`; the
-     * renderer axis convention stores its negation as row 1. */
+     * renderer axis convention stores 0.0f - right as row 1 (FLD 0.0 / FSUB,
+     * 0x30041dca..0x30041df4), so a +0.0 right component yields +0.0. */
     {
         vec3_t right;
         AngleVectors(cg.refdefViewAngles, cg.refdef.viewaxis[0], right,
                      cg.refdef.viewaxis[2]);
-        cg.refdef.viewaxis[1][0] = -right[0];
-        cg.refdef.viewaxis[1][1] = -right[1];
-        cg.refdef.viewaxis[1][2] = -right[2];
+        cg.refdef.viewaxis[1][0] = 0.0f - right[0];
+        cg.refdef.viewaxis[1][1] = 0.0f - right[1];
+        cg.refdef.viewaxis[1][2] = 0.0f - right[2];
     }
 
     if (CG_CalcViewProjection() != qfalse || cameraClipped != qfalse) {

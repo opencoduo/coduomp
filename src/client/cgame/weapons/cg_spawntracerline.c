@@ -94,9 +94,9 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
      * then newEnd[i] = (-tracerLength)*dir[i] + end[i]). This is the tail endpoint the
      * tracer will reach at end-of-life. */
     float negLength = -tracerLength;
-    newEnd[0] = negLength * dir[0] + newEnd[0];
-    newEnd[1] = negLength * dir[1] + newEnd[1];
-    newEnd[2] = negLength * dir[2] + newEnd[2];
+    newEnd[0] = (float)((long double)negLength * dir[0] + newEnd[0]);
+    newEnd[1] = (float)((long double)negLength * dir[1] + newEnd[1]);
+    newEnd[2] = (float)((long double)negLength * dir[2] + newEnd[2]);
 
     /* 30048348..30048396: span = length(newEnd - startOrigin) — the distance the tracer
      * travels from its spawn point to the pulled-back endpoint. */

@@ -60,14 +60,25 @@ void CG_DrawMovingTracerPoly(const vec3_t tailPoint, const vec3_t headPoint,
                         (long double)cg_tracernightscale_vmCvar.value);
     }
 
-    for (i = 0; i < 3; ++i) {
-        /* Each side*width product remains live across all four vertex stores;
-         * the scratch FSTs at 0x3004861d/672/6b8 do not round its consumers. */
+    for (i = 0; i < 2; ++i) {
+        /* The x/y side*width products remain live on the x87 stack across all
+         * four vertex stores. */
         long double offset = (long double)side[i] * (long double)width;
         verts[0].xyz[i] = (float)((long double)headPoint[i] + offset);
         verts[1].xyz[i] = (float)((long double)headPoint[i] - offset);
         verts[2].xyz[i] = (float)((long double)tailPoint[i] - offset);
         verts[3].xyz[i] = (float)((long double)tailPoint[i] + offset);
+    }
+    {
+        /* The z products feed the head corners wide, but the tail corners
+         * reload the binary32 scratch copies stored at 0x3004861d and
+         * 0x300486b8 (consumed at 0x300486f8 and 0x300486d5). */
+        long double offset = (long double)side[2] * (long double)width;
+        float offsetRounded = (float)offset;
+        verts[0].xyz[2] = (float)((long double)headPoint[2] + offset);
+        verts[1].xyz[2] = (float)((long double)headPoint[2] - offset);
+        verts[2].xyz[2] = (float)((long double)tailPoint[2] - (long double)offsetRounded);
+        verts[3].xyz[2] = (float)((long double)tailPoint[2] + (long double)offsetRounded);
     }
     /* Each vertex also copies st into lightmapCoords (+0x14/+0x18): 0x30048572/
      * 0x3004857c store v0.lightmapCoords = v0.st, and likewise for v1..v3. A prior
