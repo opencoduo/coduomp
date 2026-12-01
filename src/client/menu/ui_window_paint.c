@@ -61,8 +61,10 @@ void Window_Paint(windowDef_t *window, float fadeAmount, float fadeInAmount,
     if (window->border != WINDOW_BORDER_NONE) {
         rect.x += window->borderSize;
         rect.y += window->borderSize;
-        rect.w -= window->borderSize + 1.0f;
-        rect.h -= window->borderSize + 1.0f;
+        /* 0x30050b78..0x30050b95: borderSize + 1 stays on the x87 stack for
+         * both subtractions. */
+        rect.w -= (long double)window->borderSize + 1.0f;
+        rect.h -= (long double)window->borderSize + 1.0f;
     }
 
     switch ((windowStyle_t)window->style) {
@@ -199,7 +201,8 @@ void Window_Paint(windowDef_t *window, float fadeAmount, float fadeInAmount,
         rect = window->rect;
         rect.h = window->borderSize;
         GradientBar_Paint(&rect, window->borderColor);
-        rect.y = window->rect.y + window->rect.h - 1.0f;
+        /* 0x30050f10..0x30050f1e: the sum stays wide through the subtraction. */
+        rect.y = (float)((long double)window->rect.h + window->rect.y - 1.0f);
         GradientBar_Paint(&rect, window->borderColor);
         return;
 
