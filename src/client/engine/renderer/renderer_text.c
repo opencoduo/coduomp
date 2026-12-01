@@ -138,7 +138,8 @@ int32_t RE_Text_Width(const char *text, int32_t fontHandle, float scale,
         ++glyphCount;
     }
 
-    return (int32_t)(maximumWidth * finalScale);
+    /* 0x004e9724..0x004e9731 passes the unrounded float product to _ftol2. */
+    return coduo_fp_to_i32_extended((WIDE_FLOAT)maximumWidth * finalScale);
 }
 
 /* Source: CoDUOMP.exe 0x004e9760..0x004e9781.
@@ -150,7 +151,8 @@ int32_t RE_Text_Height(int32_t fontHandle, float scale)
 {
     fontInfo_t *font = R_GetFontInfo(fontHandle, scale);
 
-    return (int32_t)(scale * font->lineHeight);
+    /* 0x004e9770..0x004e977d passes the unrounded float product to _ftol2. */
+    return coduo_fp_to_i32_extended((WIDE_FLOAT)scale * font->lineHeight);
 }
 
 /* Source: CoDUOMP.exe 0x004e9790..0x004e97c9.
