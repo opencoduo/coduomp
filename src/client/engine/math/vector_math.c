@@ -63,10 +63,9 @@ int32_t FastFloor(float value)
 void AxisTransformVector(const axis_t axis, float x, float y, float z,
                          vec3_t transformed)
 {
-    transformed[0] =
-        (y * axis[1][0] + z * axis[2][0]) + x * axis[0][0];
-    transformed[1] =
-        (x * axis[0][1] + y * axis[1][1]) + z * axis[2][1];
-    transformed[2] =
-        (x * axis[0][2] + y * axis[1][2]) + z * axis[2][2];
+    /* 0x004a6170..0x004a61bf: each lane's products and sums stay on the x87
+     * stack until the binary32 store. */
+    transformed[0] = (float)(((long double)y * axis[1][0] + (long double)z * axis[2][0]) + (long double)x * axis[0][0]);
+    transformed[1] = (float)(((long double)x * axis[0][1] + (long double)y * axis[1][1]) + (long double)z * axis[2][1]);
+    transformed[2] = (float)(((long double)x * axis[0][2] + (long double)y * axis[1][2]) + (long double)z * axis[2][2]);
 }
