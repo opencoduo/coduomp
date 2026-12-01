@@ -1,4 +1,6 @@
 #include "compat/crt/sqrt_compat.h"
+#include "compat/crt/asin_compat.h"
+#include "compat/crt/floor_compat.h"
 #include "backend.h"
 
 #include "gl_api.h"
@@ -694,11 +696,11 @@ static void FillCloudBox(shader_t *shader, int32_t stageIndex)
             continue;
 
         rendererSkyMins[0][side] =
-            (float)((long double)floor((double)(
+            (float)((long double)coduomp_crt_floor((double)(
                         (long double)rendererSkyMins[0][side] * 4.0L)) *
                     0.25L);
         rendererSkyMins[1][side] =
-            (float)((long double)floor((double)(
+            (float)((long double)coduomp_crt_floor((double)(
                         (long double)rendererSkyMins[1][side] * 4.0L)) *
                     0.25L);
         rendererSkyMaxs[0][side] =
@@ -870,14 +872,14 @@ void R_InitSkyTexCoords(float cloudHeight)
                 cloudDirection[2] += r_skyCloudWorldRadius;
                 (void)VectorNormalize(cloudDirection);
 
-                angle = (float)acos((double)cloudDirection[0]);
+                angle = (float)coduomp_crt_acosl((double)cloudDirection[0]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
                     angle = r_negativePi;
                 rendererSkyCloudTexCoords[side][t][s][0] = angle;
 
-                angle = (float)acos((double)cloudDirection[1]);
+                angle = (float)coduomp_crt_acosl((double)cloudDirection[1]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
@@ -1533,10 +1535,10 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
         /* Exact original constants are 4.0f and 0.25f: snap each bound to
          * the 9-point grid before deciding whether this side is visible. */
         rendererSkyMins[0][side] =
-            (float)(floor((double)rendererSkyMins[0][side] * 4.0) *
+            (float)(coduomp_crt_floor((double)rendererSkyMins[0][side] * 4.0) *
                     0.25);
         rendererSkyMins[1][side] =
-            (float)(floor((double)rendererSkyMins[1][side] * 4.0) *
+            (float)(coduomp_crt_floor((double)rendererSkyMins[1][side] * 4.0) *
                     0.25);
         rendererSkyMaxs[0][side] =
             (float)(ceil((double)rendererSkyMaxs[0][side] * 4.0) *
