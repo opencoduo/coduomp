@@ -1,6 +1,7 @@
 #include "q_math.h"
 
 #include "compat/coduo_fp_conversion.h"
+#include "compat/crt/asin_compat.h"
 #include "compat/crt/atan2_compat.h"
 
 #include <math.h>
@@ -29,8 +30,10 @@ void NormalToLatLong(const vec3_t normal, uint8_t encoded[2])
     const long double longitude =
         coduomp_crt_atan2l((WIDE_FLOAT)normal[1], (WIDE_FLOAT)normal[0]) *
         (long double)degrees / (long double)pi * (long double)byteScale;
+    /* Retail calls the CRT acos entry and scales its live result
+     * (0x434b06..0x434b17). */
     const long double latitude =
-        (long double)acos((double)normal[2]) *
+        coduomp_crt_acosl((double)normal[2]) *
         (long double)degrees / (long double)pi * (long double)byteScale;
     encoded[1] = coduo_fp_to_u8_extended(longitude);
     encoded[0] = coduo_fp_to_u8_extended(latitude);
