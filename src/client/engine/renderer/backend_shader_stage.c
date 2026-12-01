@@ -2786,14 +2786,16 @@ void RB_ComputeTexCoords(shaderStage_t *stage)
                     (uint32_t)tess.vertexComponentCount;
                 const float *position = &tess.xyz[componentOffset];
 
-                textureCoords[vertexIndex][0] =
-                    position[0] * bundle->tcGenVectors[0][0] +
-                    position[1] * bundle->tcGenVectors[0][1] +
-                    position[2] * bundle->tcGenVectors[0][2];
-                textureCoords[vertexIndex][1] =
-                    position[0] * bundle->tcGenVectors[1][0] +
-                    position[1] * bundle->tcGenVectors[1][1] +
-                    position[2] * bundle->tcGenVectors[1][2];
+                /* 0x004ec830..0x004ec864: products and sums stay on the x87
+                 * stack until each coordinate store. */
+                textureCoords[vertexIndex][0] = (float)(
+                    (long double)position[0] * bundle->tcGenVectors[0][0] +
+                    (long double)position[1] * bundle->tcGenVectors[0][1] +
+                    (long double)position[2] * bundle->tcGenVectors[0][2]);
+                textureCoords[vertexIndex][1] = (float)(
+                    (long double)position[0] * bundle->tcGenVectors[1][0] +
+                    (long double)position[1] * bundle->tcGenVectors[1][1] +
+                    (long double)position[2] * bundle->tcGenVectors[1][2]);
             }
             break;
         }
