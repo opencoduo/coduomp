@@ -104,8 +104,15 @@ qboolean isEntVisible(const entityState_t *entity)
     };
     VectorNormalizeFast(direction);
 
-    vec3_t nearSideOffset;
-    CrossProductUp(direction, nearSideOffset);
+    /* 0x00417c69..0x00417ca6 inlines CrossProduct(direction, {0, 0, 1}):
+     * the stored direction[2] * 0.0f feeds the first two lanes and the third
+     * lane subtracts the two zero products. */
+    const float directionZTimesZero = direction[2] * 0.0f;
+    vec3_t nearSideOffset = {
+        direction[1] - directionZTimesZero,
+        directionZTimesZero - direction[0],
+        direction[0] * 0.0f - direction[1] * 0.0f
+    };
     VectorNormalizeFast(nearSideOffset);
 
     /* The +8 and +16/36 side traces use 18 units of the side vector; the
