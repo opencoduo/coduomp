@@ -4528,23 +4528,25 @@ void MSS_PlayAmbientAlias(snd_alias_t *alias, int32_t fadeTimeMsec)
             const long double volumeRandom =
                 (long double)coduo_crt_rand() *
                 (long double)MSS_RANDOM_UNIT;
-            const float targetVolume = (float)(
+            /* 0x00452fc1..0x00452ff7: the target volume stays on the x87
+             * stack through the rate subtraction and divide; it is stored only
+             * as fade->targetVolume. */
+            const long double targetVolume =
                 ((long double)alias->volumeMin +
                  volumeRandom *
                      ((long double)alias->volumeMax -
                       (long double)alias->volumeMin)) *
-                (long double)MSS_ALIAS_VOLUME_SCALE);
+                (long double)MSS_ALIAS_VOLUME_SCALE;
             mss_background_fade_t *const fade =
                 &mss_backgroundFades[currentIndex];
             if (fadeTimeMsec != 0) {
                 fade->ratePerMsec = (float)(
-                    ((long double)targetVolume -
-                     (long double)fade->targetVolume) /
+                    (targetVolume - (long double)fade->targetVolume) /
                     (long double)fadeTimeMsec);
             } else {
                 fade->ratePerMsec = 0.0f;
             }
-            fade->targetVolume = targetVolume;
+            fade->targetVolume = (float)targetVolume;
             return;
         }
     }
