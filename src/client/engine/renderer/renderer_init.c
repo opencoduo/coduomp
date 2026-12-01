@@ -210,8 +210,9 @@ qboolean R_GetModeInfo(int32_t *width, int32_t *height,
     videoMode = &rendererVideoModes[mode];
     *width = videoMode->width;
     *height = videoMode->height;
-    *windowAspect = (float)videoMode->width /
-                    ((float)videoMode->height * videoMode->pixelAspect);
+    /* 0x004c178a..0x004c179c divides by the unstored height product. */
+    *windowAspect = (float)((long double)videoMode->width /
+                            ((long double)videoMode->height * videoMode->pixelAspect));
     return qtrue;
 }
 
