@@ -3595,7 +3595,8 @@ static int game_compat_script_shellshock_index(const char *name)
          index++) {
         trap_GetConfigstring(SCRIPT_SHELLSHOCK_CONFIGSTRING_BASE + index,
                              config, sizeof(config));
-        if (strcasecmp(config, name) == 0) {
+        /* Windows game 0x3c7ff: module CRT _stricmp (0x670f5). */
+        if (coduo_crt_stricmp(config, name) == 0) {
             return index;
         }
     }
