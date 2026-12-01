@@ -1,8 +1,7 @@
 #include "q_string.h"
 
-#include "compat/coduo_ctype_compat.h"
+#include "compat/crt/msvc_compat.h"
 
-#include <ctype.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -24,7 +23,9 @@ static int coduo_filter_toupper(int value)
     if (signedValue < EOF) {
         return signedValue;
     }
-    return toupper(coduo_ctype_signed_byte_arg(signedValue));
+    /* CoDUOMP.exe toupper 0x0056d2f0: C-locale ASCII folding, independent
+     * of any host locale. */
+    return coduo_crt_toupper(signedValue);
 }
 
 /*
