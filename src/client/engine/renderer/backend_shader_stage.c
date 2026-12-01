@@ -2633,20 +2633,22 @@ void RB_CalcTangentSpace(void)
         if (vertexTriangleCounts[vertexIndex] > 1)
             (void)VectorNormalize(tess.stageTangents[vertexIndex]);
 
+        /* Products stay on the x87 stack until each lane store
+         * (0x00523872..0x005238ba). */
         tess.stageBitangents[vertexIndex][0] =
-            tess.stageNormals[vertexIndex][1] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][1] *
                 tess.stageTangents[vertexIndex][2] -
-            tess.stageNormals[vertexIndex][2] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][2] *
                 tess.stageTangents[vertexIndex][1];
         tess.stageBitangents[vertexIndex][1] =
-            tess.stageNormals[vertexIndex][2] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][2] *
                 tess.stageTangents[vertexIndex][0] -
-            tess.stageNormals[vertexIndex][0] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][0] *
                 tess.stageTangents[vertexIndex][2];
         tess.stageBitangents[vertexIndex][2] =
-            tess.stageNormals[vertexIndex][0] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][0] *
                 tess.stageTangents[vertexIndex][1] -
-            tess.stageNormals[vertexIndex][1] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][1] *
                 tess.stageTangents[vertexIndex][0];
         (void)VectorNormalize(tess.stageBitangents[vertexIndex]);
     }
