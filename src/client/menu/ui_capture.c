@@ -92,7 +92,9 @@ void Scroll_ListBox_ThumbFunc(void *captureDataValue)
             return;
         }
         trackOrigin = item->window.rect.x + CAPTURE_SCROLL_TRACK_INSET;
-        trackExtent = item->window.rect.w - CAPTURE_SCROLL_DOUBLE_THUMB - 2.0f;
+        /* 0x300544ec..0x300544fb: both subtractions stay on the x87 stack
+         * until the binary32 store. */
+        trackExtent = (float)((double)item->window.rect.w - CAPTURE_SCROLL_DOUBLE_THUMB - 2.0f);
         maximum = Item_ListBox_MaxScroll(item);
         context = DC;
         position = coduo_fp_to_i32_extended(
@@ -113,8 +115,8 @@ void Scroll_ListBox_ThumbFunc(void *captureDataValue)
         context = DC;
         if ((double)context->cursory != (double)info->yStart) {
             trackOrigin = item->window.rect.y + CAPTURE_SCROLL_TRACK_INSET;
-            trackExtent = item->window.rect.h - CAPTURE_SCROLL_DOUBLE_THUMB -
-                          2.0f;
+            /* 0x3005459a..0x300545a9: as for the horizontal extent. */
+            trackExtent = (float)((double)item->window.rect.h - CAPTURE_SCROLL_DOUBLE_THUMB - 2.0f);
             maximum = Item_ListBox_MaxScroll(item);
             context = DC;
             position = coduo_fp_to_i32_extended(
