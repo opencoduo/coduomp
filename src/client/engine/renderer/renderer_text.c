@@ -388,7 +388,8 @@ int32_t RE_Text_ConsoleWidth(const uint16_t *encoded, int32_t fontHandle,
                 width += (float)RE_Text_Width(text, fontHandle, scale,
                                              fixedAdvance, encodedCount);
             } else {
-                width += (float)R_DrawStrlen(text) * fixedAdvance;
+                /* 0x004e9b9a..0x004e9bc5 adds the unstored product. */
+                width = (float)((long double)R_DrawStrlen(text) * fixedAdvance + width);
             }
         }
 
