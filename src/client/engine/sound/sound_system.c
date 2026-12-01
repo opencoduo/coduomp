@@ -4660,8 +4660,12 @@ void MSS_UpdateRawSamples(void)
     if (backendBufferIndex == -1)
         return;
 
-    raw->sampleTimeBaseMsec +=
-        (double)raw->segmentSize * raw->sampleTimePerByteMsec;
+    /* Retail keeps the segment-time product on the x87 stack and rounds
+     * only at the double store (0x453267..0x453287). */
+    raw->sampleTimeBaseMsec = (double)(
+        (long double)raw->segmentSize *
+            (long double)raw->sampleTimePerByteMsec +
+        (long double)raw->sampleTimeBaseMsec);
     audio_load_sample_buffer(
         raw->sample, backendBufferIndex,
         raw->ringBuffer +
