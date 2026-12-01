@@ -4659,7 +4659,7 @@ uint32_t NameToSrcBlendMode(const char *name);
 uint32_t NameToDstBlendMode(const char *name);
 shader_wave_func_t NameToGenFunc(const char *name);
 void ParseWaveForm(char **text, waveForm_t *waveform);
-float MaxWaveFormDeformation(const waveForm_t *waveform);
+WIDE_FLOAT MaxWaveFormDeformation(const waveForm_t *waveform);
 void ParseDeform(char **text);
 void ParseSkyParms(char **text, renderer_image_track_t imageTrack);
 qboolean ParseSort(char **text);

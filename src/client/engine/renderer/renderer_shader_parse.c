@@ -2054,13 +2054,16 @@ missing_parameter:
 
 /* Source: CoDUOMP.exe 0x004f8070..0x004f8099.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004f8070_004f8099.mcode.
- * Name: exact same-module Mac symbol MaxWaveFormDeformation. */
-float MaxWaveFormDeformation(const waveForm_t *waveform)
+ * Name: exact same-module Mac symbol MaxWaveFormDeformation. Retail keeps
+ * |base - amplitude| on the x87 stack, stores |amplitude + base| as a double
+ * for the comparison, and returns the selected value unrounded
+ * (0x004f8073..0x004f8092). */
+WIDE_FLOAT MaxWaveFormDeformation(const waveForm_t *waveform)
 {
-    const float negativePeak =
-        fabsf(waveform->base - waveform->amplitude);
-    const float positivePeak =
-        fabsf(waveform->base + waveform->amplitude);
+    const WIDE_FLOAT negativePeak =
+        fabsl((WIDE_FLOAT)waveform->base - waveform->amplitude);
+    const double positivePeak =
+        (double)fabsl((WIDE_FLOAT)waveform->amplitude + waveform->base);
     return negativePeak > positivePeak ? negativePeak : positivePeak;
 }
 
@@ -2259,7 +2262,7 @@ void ParseDeform(char **text)
         }
 
         ParseWaveForm(text, &deform->deformationWave);
-        const float maximumDeformation =
+        const WIDE_FLOAT maximumDeformation =
             MaxWaveFormDeformation(&deform->deformationWave);
         const long double moveLengthRaw = sqrtl(
             ((long double)deform->moveVector[0] *
