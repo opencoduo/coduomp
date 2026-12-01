@@ -4558,8 +4558,8 @@ uint32_t reverse_bits(uint32_t value);
 qboolean R_SkyTracePassed(const trace_t *trace);
 uint8_t R_LightCacheSkyTrace(const vec3_t start, const vec3_t end);
 qboolean R_LightCacheTrace(const vec3_t start, const vec3_t end);
-float R_MaxLightIntensity(const vec3_t point,
-                          const renderer_light_t *light);
+WIDE_FLOAT R_MaxLightIntensity(const vec3_t point,
+                               const renderer_light_t *light);
 void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
                    float *intensities,
                    const int32_t *sortedIndices);
@@ -4667,7 +4667,7 @@ image_t *R_CreateImage(const char *name, uint8_t *pixels,
                        const float *colorScale);
 int32_t SmallestTextureSizeFitting(int32_t dimension);
 int32_t generateHashValue(const char *name);
-image_t *R_GetImageByIndex(int32_t imageIndex);
+image_t *R_GetImageByIndex(int32_t texnum);
 uint32_t R_GenerateShaderHashValue(const char *name);
 void BuildShaderChecksumLookup(void);
 void ScanAndLoadShaderFiles(void);
@@ -4708,7 +4708,7 @@ uint32_t NameToSrcBlendMode(const char *name);
 uint32_t NameToDstBlendMode(const char *name);
 shader_wave_func_t NameToGenFunc(const char *name);
 void ParseWaveForm(char **text, waveForm_t *waveform);
-float MaxWaveFormDeformation(const waveForm_t *waveform);
+WIDE_FLOAT MaxWaveFormDeformation(const waveForm_t *waveform);
 void ParseDeform(char **text);
 void ParseSkyParms(char **text, renderer_image_track_t imageTrack);
 qboolean ParseSort(char **text);

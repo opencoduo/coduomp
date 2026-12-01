@@ -20,7 +20,10 @@ static libvar_t *libvarList;
 float LibVarStringValue(const char *string)
 {
     int32_t decimalDivisor = 0;
-    float value = 0.0f;
+    /* CoDUOMP.exe 0x004421d5..0x0044223e keeps the accumulator in x87 st(0)
+     * for the whole scan; only the caller stores the result to float
+     * (0x00442472). */
+    long double value = 0.0L;
 
     while (*string != '\0') {
         const int32_t character = (int8_t)*string;
@@ -34,15 +37,15 @@ float LibVarStringValue(const char *string)
 
         const int32_t digit = (int8_t)*string - '0';
         if (decimalDivisor != 0) {
-            value += (float)digit / (float)decimalDivisor;
+            value += (long double)digit / (long double)decimalDivisor;
             decimalDivisor *= LIBVAR_DECIMAL_RADIX;
         } else {
-            value = value * (float)LIBVAR_DECIMAL_RADIX + (float)digit;
+            value = value * (long double)LIBVAR_DECIMAL_RADIX + (long double)digit;
         }
         ++string;
     }
 
-    return value;
+    return (float)value;
 }
 
 /* Source: CoDUOMP.exe 0x00442250..0x004422ca.

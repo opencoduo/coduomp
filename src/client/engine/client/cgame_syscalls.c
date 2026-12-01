@@ -1,3 +1,4 @@
+#include "compat/crt/floor_compat.h"
 #include "cgame.h"
 
 #include "cinematic.h"
@@ -755,7 +756,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         return FloatAsInt((float)coduo_x87_sqrtl(
             (long double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_FLOOR:
-        return FloatAsInt((float)floor(
+        return FloatAsInt((float)coduomp_crt_floor(
             (double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_CEIL:
         return FloatAsInt((float)ceil(

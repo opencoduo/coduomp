@@ -3,6 +3,7 @@
 #include "renderer_gpu_profile.h"
 
 #include "gl_debug.h"
+#include "compat/coduo_native_x87.h"
 #include "../math/vector_math.h"
 
 #include <math.h>
@@ -265,7 +266,7 @@ void RE_RenderScene(const refdef_t *refdef)
     float lodScale;
     float lodBias;
     float minimumFov;
-    double lodRatio;
+    long double lodRatio;
 
     if (tr.registered == qfalse)
         return;
@@ -357,11 +358,15 @@ void RE_RenderScene(const refdef_t *refdef)
     minimumFov = refdef->fov_x;
     if (!(refdef->fov_x <= refdef->fov_y))
         minimumFov = refdef->fov_y;
+    /* 0x004e66a7 and 0x004e671f evaluate both tangents with FPTAN; the
+     * quotient and both products stay on the x87 stack until the binary32
+     * stores at 0x004e6729 and 0x004e6732. */
     lodRatio =
-        tan((double)minimumFov * (double)rendererHalfDegreesToRadians) /
-        tan(rendererLodReferenceHalfFovRadians);
-    viewParms.lodScale = (float)(lodRatio * (double)lodScale);
-    viewParms.lodBias = (float)(lodRatio * (double)lodBias);
+        coduo_x87_tanl((long double)minimumFov *
+                       (long double)rendererHalfDegreesToRadians) /
+        coduo_x87_tanl((long double)rendererLodReferenceHalfFovRadians);
+    viewParms.lodScale = (float)(lodRatio * (long double)lodScale);
+    viewParms.lodBias = (float)(lodRatio * (long double)lodBias);
 
     memcpy(viewParms.orientation.origin, refdef->vieworg,
            sizeof(viewParms.orientation.origin));

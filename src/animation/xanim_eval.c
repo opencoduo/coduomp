@@ -1362,12 +1362,16 @@ void XAnimCalcAbsDeltaParts(XAnimParts *record, float weight,
     vec3_t move;
 
     XAnimCalcDeltaParts(record, rotation, move, time);
-    float scaledWeight =
-        xanim_eval_mul_store(weight, packedShortScale);
-    delta[XANIM_DELTA_ROTATION_0] = xanim_eval_madd_store(
-        delta[XANIM_DELTA_ROTATION_0], scaledWeight, rotation[0]);
-    delta[XANIM_DELTA_ROTATION_1] = xanim_eval_madd_store(
-        delta[XANIM_DELTA_ROTATION_1], scaledWeight, rotation[1]);
+    /* Retail keeps weight * scale on the x87 stack for both rotation lanes
+     * (0x004980cb..0x004980e8). */
+    const long double scaledWeight =
+        (long double)weight * (long double)packedShortScale;
+    delta[XANIM_DELTA_ROTATION_0] = (float)(
+        (long double)rotation[0] * scaledWeight +
+        (long double)delta[XANIM_DELTA_ROTATION_0]);
+    delta[XANIM_DELTA_ROTATION_1] = (float)(
+        (long double)rotation[1] * scaledWeight +
+        (long double)delta[XANIM_DELTA_ROTATION_1]);
     delta[XANIM_DELTA_TRANSLATION_WEIGHT] += weight;
     delta[XANIM_DELTA_TRANSLATION_0] = xanim_eval_madd_store(
         delta[XANIM_DELTA_TRANSLATION_0], weight, move[0]);
@@ -1419,22 +1423,24 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
         }
     }
 
-    float scaledWeight =
-        xanim_eval_mul_store(weight, packedShortScaleSquared);
+    /* Retail keeps weight * scale on the x87 stack for both rotation lanes
+     * (0x00498001..0x0049803f). */
+    const long double scaledWeight =
+        (long double)weight * (long double)packedShortScaleSquared;
     delta[XANIM_DELTA_ROTATION_0] = (float)(
         (long double)delta[XANIM_DELTA_ROTATION_0] +
         (((long double)endRotation[0] *
               (long double)startRotation[1] -
           (long double)endRotation[1] *
               (long double)startRotation[0]) *
-         (long double)scaledWeight));
+         scaledWeight));
     delta[XANIM_DELTA_ROTATION_1] = (float)(
         (long double)delta[XANIM_DELTA_ROTATION_1] +
         (((long double)endRotation[1] *
               (long double)startRotation[1] +
           (long double)endRotation[0] *
               (long double)startRotation[0]) *
-         (long double)scaledWeight));
+         scaledWeight));
 
     moveDelta[0] = xanim_eval_sub_store(endMove[0], startMove[0]);
     moveDelta[1] = xanim_eval_sub_store(endMove[1], startMove[1]);

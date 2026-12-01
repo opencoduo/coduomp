@@ -823,14 +823,24 @@ void CM_AddFacetBevels(facet_t *facet)
                 for (checkPoint = 0;
                      checkPoint < winding->numpoints;
                      ++checkPoint) {
-                    const float dist = (float)(
-                        (long double)winding->p[checkPoint][0] *
-                            (long double)bevel[0] +
-                        ((long double)winding->p[checkPoint][1] *
-                             (long double)bevel[1] +
-                         (long double)winding->p[checkPoint][2] *
-                             (long double)bevel[2]) -
-                         (long double)bevel[3]);
+                    /* Windows unrolls this scan by four
+                     * (0x0041f300..0x0041f45a).  The second through fourth
+                     * points of each full group sum (Z+Y)+X; the first point
+                     * of each group and every remainder point
+                     * (0x0041f470..0x0041f486) sum (Z+X)+Y. */
+                    const float *const point = winding->p[checkPoint];
+                    long double dot;
+                    if (checkPoint < (winding->numpoints & ~3) &&
+                        (checkPoint & 3) != 0) {
+                        dot = ((long double)point[2] * (long double)bevel[2] +
+                               (long double)point[1] * (long double)bevel[1]) +
+                              (long double)point[0] * (long double)bevel[0];
+                    } else {
+                        dot = ((long double)point[2] * (long double)bevel[2] +
+                               (long double)point[0] * (long double)bevel[0]) +
+                              (long double)point[1] * (long double)bevel[1];
+                    }
+                    const float dist = (float)(dot - (long double)bevel[3]);
 
                     if ((double)dist >
                         CM_PATCH_BEVEL_PLANE_EPSILON) {

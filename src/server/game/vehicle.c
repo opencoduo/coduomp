@@ -5962,9 +5962,14 @@ void VEH_UpdateClient(gentity_t *ent)
         if (vehGroundTraceWalkable) {
             vec3_t worldAccel;
 
-            MatrixTransformVector(linearAccel,
-                                  (const vec_t (*)[3])axis.axis,
-                                  worldAccel);
+            /* Windows 0x46b87..0x46be8 folds Z/Y/X for every lane, keeping
+             * each dot wide until its binary32 local store. */
+            for (int column = 0; column < 3; column++) {
+                worldAccel[column] =
+                    ((WIDE_FLOAT)axis.axis[2][column] * linearAccel[2] +
+                     (WIDE_FLOAT)axis.axis[1][column] * linearAccel[1]) +
+                    (WIDE_FLOAT)axis.axis[0][column] * linearAccel[0];
+            }
             for (int axisIndex = 0; axisIndex < 3; axisIndex++) {
                 vehicleState->velocity[axisIndex] +=
                     (WIDE_FLOAT)worldAccel[axisIndex] * VEH_PHYSICS_FRAME_SECONDS;

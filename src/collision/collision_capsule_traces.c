@@ -299,10 +299,12 @@ qboolean CM_TraceCylinderThroughCylinder(
         combinedRadiusRaw * combinedRadiusRaw);
 
     if (radialStartDistance <= 0.0f) {
-        const float expandedHalfHeight =
-            traceWork->sphere.halfheight -
-            traceWork->sphere.radius +
-            cylinderHalfHeight;
+        /* Windows 0x00427540..0x00427550 rounds only the complete
+         * (halfheight - radius) + cylinderHalfHeight sum. */
+        const float expandedHalfHeight = (float)(
+            ((long double)traceWork->sphere.halfheight -
+             (long double)traceWork->sphere.radius) +
+            (long double)cylinderHalfHeight);
         if ((long double)expandedHalfHeight <
                 startDeltaZRaw ||
             startDeltaZRaw <
@@ -348,11 +350,13 @@ qboolean CM_TraceCylinderThroughCylinder(
     if (radialDeltaDotRaw >= (long double)0.0f)
         return qtrue;
 
-    const float radialDeltaLengthSquared =
-        traceWork->delta[0] *
-            traceWork->delta[0] +
-        traceWork->delta[1] *
-            traceWork->delta[1];
+    /* Windows 0x00427611..0x00427621 keeps both squares live and rounds
+     * only their sum. */
+    const float radialDeltaLengthSquared = (float)(
+        (long double)traceWork->delta[0] *
+            (long double)traceWork->delta[0] +
+        (long double)traceWork->delta[1] *
+            (long double)traceWork->delta[1]);
     const long double discriminantRaw =
         (long double)radialDeltaDot *
             (long double)radialDeltaDot -
@@ -422,15 +426,17 @@ qboolean CM_TraceCylinderThroughCylinder(
 void CM_TraceCapsuleThroughCapsule(
     traceWork_t *traceWork)
 {
+    /* Windows 0x00427740..0x004277eb compares the unrounded padded
+     * capsule bounds. */
     for (int32_t axis = 0; axis < 3; ++axis) {
-        if (traceWork->bounds[0][axis] >
-            cm_boxModel.maxs[axis] + 1.0f) {
+        if ((long double)traceWork->bounds[0][axis] >
+            (long double)cm_boxModel.maxs[axis] + 1.0L) {
             return;
         }
     }
     for (int32_t axis = 0; axis < 3; ++axis) {
-        if (cm_boxModel.mins[axis] - 1.0f >
-            traceWork->bounds[1][axis]) {
+        if ((long double)cm_boxModel.mins[axis] - 1.0L >
+            (long double)traceWork->bounds[1][axis]) {
             return;
         }
     }
@@ -800,17 +806,19 @@ qboolean CM_SightTraceCylinderThroughCylinder(
 int32_t CM_SightTraceCapsuleThroughCapsule(
     const traceWork_t *traceWork)
 {
+    /* Windows 0x004293d0..0x0042947e compares the unrounded padded
+     * capsule bounds. */
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        if (traceWork->bounds[0][axis] >
-            cm_boxModel.maxs[axis] + 1.0f) {
+        if ((long double)traceWork->bounds[0][axis] >
+            (long double)cm_boxModel.maxs[axis] + 1.0L) {
             return 0;
         }
     }
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        if (traceWork->bounds[1][axis] <
-            cm_boxModel.mins[axis] - 1.0f) {
+        if ((long double)traceWork->bounds[1][axis] <
+            (long double)cm_boxModel.mins[axis] - 1.0L) {
             return 0;
         }
     }

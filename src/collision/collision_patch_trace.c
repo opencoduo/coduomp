@@ -140,14 +140,16 @@ qboolean CM_PositionTestInPatchCollide(
                          traceWork->sphere.offset[2]) +
                     (long double)plane[1] *
                         traceWork->sphere.offset[1];
-                vec3_t supportPoint;
+                /* Windows 0x004215a7..0x004215da and 0x004216c2..0x004216f5
+                 * keep the start +/- sphere-offset point on the x87 stack. */
+                long double supportPoint[3];
                 for (int32_t axis = 0; axis < 3;
                      ++axis) {
                     supportPoint[axis] =
                         offsetDistance > 0.0L
-                            ? traceWork->start[axis] -
+                            ? (long double)traceWork->start[axis] -
                                   traceWork->sphere.offset[axis]
-                            : traceWork->start[axis] +
+                            : (long double)traceWork->start[axis] +
                                   traceWork->sphere.offset[axis];
                 }
                 distance =
@@ -292,8 +294,9 @@ void CM_TracePointThroughPatchCollide(
 
         const float surfaceIntersection =
             planeIntersections[surfacePlaneIndex];
-        if (!(surfaceIntersection > 0.0f ||
-              isunordered(surfaceIntersection, 0.0f)) ||
+        /* Windows 0x004204d4..0x004204fc skips only a negative stored
+         * intersection; an underflowed +0 proceeds to the border tests. */
+        if (surfaceIntersection < 0.0f ||
             surfaceIntersection >
                 traceWork->trace.fraction) {
             continue;
@@ -465,8 +468,9 @@ qboolean CM_SightTracePointThroughPatchCollide(
 
         const float surfaceIntersection =
             planeIntersections[surfacePlaneIndex];
-        if (!(surfaceIntersection > 0.0f ||
-              isunordered(surfaceIntersection, 0.0f)))
+        /* Windows 0x00420851..0x00420864 skips only a negative stored
+         * intersection; an underflowed +0 proceeds to the border tests. */
+        if (surfaceIntersection < 0.0f)
             continue;
 
         qboolean inside = qtrue;

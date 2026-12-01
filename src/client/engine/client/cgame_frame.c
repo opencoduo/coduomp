@@ -1,3 +1,4 @@
+#include "compat/crt/scan_compat.h"
 #include "compat/crt/sqrt_compat.h"
 #include "cgame.h"
 #include "qcommon/cgame_syscall_types.h"
@@ -895,8 +896,10 @@ void CL_CheckTimeout(void)
     const int32_t elapsed = (int32_t)(
         (uint32_t)cls.realTime -
         (uint32_t)clc.lastPacketTime);
-    if ((float)elapsed >
-        cl_timeout->value *
+    /* Retail compares the exact elapsed time with the unstored x87 product
+     * (0x004133d3..0x004133df). */
+    if ((WIDE_FLOAT)elapsed >
+        (WIDE_FLOAT)cl_timeout->value *
             (float)CL_MILLISECONDS_PER_SECOND) {
         cl.timeoutCount = (int32_t)(
             (uint32_t)cl.timeoutCount + 1u);
@@ -1294,9 +1297,11 @@ void CL_Frame(int32_t msec, int32_t realMsec)
 
         /* The fixed frame time applies whenever avidemo is on, including
          * frames that take no screenshot. */
-        msec = (int32_t)(
-            (CL_AVIDEMO_MSEC_PER_SECOND /
-             fabsf((float)cl_avidemo->integer)) *
+        /* The quotient and timescale product stay on the x87 stack until
+         * the _ftol truncation (0x00413963..0x00413976). */
+        msec = coduo_fp_to_i32_extended(
+            ((WIDE_FLOAT)CL_AVIDEMO_MSEC_PER_SECOND /
+             fabsl((WIDE_FLOAT)cl_avidemo->integer)) *
             com_timescale->value);
         if (msec == 0)
             msec = CL_AVIDEMO_MIN_FRAME_MSEC;
@@ -1414,7 +1419,7 @@ void CL_UpdateColorInternal(const char *cvarName, vec4_t color)
     }
 
     if (value[0] != '\0') {
-        (void)sscanf(value, "%f %f %f", &color[0], &color[1], &color[2]);
+        (void)coduo_compat_scan_vec3(value, color);
     } else {
         color[0] = 1.0f;
         color[1] = 1.0f;

@@ -340,14 +340,15 @@ static void R_EvaluateLightingAtPoint(trRefEntity_t *entity,
         return;
     }
 
+    /* Each ambient lane adds the unstored sun product (0x00512e22..0x00512e86). */
     accumulated[0] = tr.world->entityAmbientBase[0] +
-        entity->diffuseSunContribution * tr.world->entityAmbientScale[0];
+        (WIDE_FLOAT)entity->diffuseSunContribution * tr.world->entityAmbientScale[0];
     accumulated[1] = tr.world->entityAmbientBase[1] +
-        entity->diffuseSunContribution * tr.world->entityAmbientScale[1];
+        (WIDE_FLOAT)entity->diffuseSunContribution * tr.world->entityAmbientScale[1];
     accumulated[2] = tr.world->entityAmbientBase[2] +
-        entity->diffuseSunContribution * tr.world->entityAmbientScale[2];
+        (WIDE_FLOAT)entity->diffuseSunContribution * tr.world->entityAmbientScale[2];
     accumulated[3] = tr.world->entityAmbientBase[3] +
-        entity->diffuseSunContribution * tr.world->entityAmbientScale[3];
+        (WIDE_FLOAT)entity->diffuseSunContribution * tr.world->entityAmbientScale[3];
 
     for (lightIndex = 0; lightIndex < entity->lightCount; ++lightIndex) {
         const renderer_light_t *light = entity->lights[lightIndex].light;
@@ -395,8 +396,10 @@ static void R_EvaluateLightingAtPoint(trRefEntity_t *entity,
                     ((long double)direction[2] * light->spotDirection[2] +
                      (long double)direction[1] * light->spotDirection[1]) +
                     (long double)direction[0] * light->spotDirection[0]);
+                /* The sum stays on the x87 stack into the product; only the
+                 * product is stored (0x00512f93..0x00512fa2). */
                 const float tableCoordinate =
-                    (light->spotCutoff + 90.0f) *
+                    ((WIDE_FLOAT)light->spotCutoff + 90.0f) *
                     2.8444445133209228515625f;
                 const int32_t tableIndex =
                     (int32_t)lrint((double)tableCoordinate + roundingBias) &

@@ -1,4 +1,5 @@
 #include "compat/coduo_compiler.h"
+#include "compat/crt/floor_compat.h"
 #include "xanim_asset_load.h"
 #include "animation_private.h"
 #include "qcommon/com_sprintf.h"
@@ -156,7 +157,7 @@ void ReadQuat(const int16_t packed[3],
     int32_t remaining;
     memcpy(&remaining, &remainingBits, sizeof(remaining));
     out->components[3] = remaining > 0
-        ? (int16_t)(int32_t)floor(sqrt((double)remaining) + 0.5)
+        ? (int16_t)(int32_t)coduomp_crt_floor(sqrt((double)remaining) + 0.5)
         : 0;
 }
 
@@ -173,7 +174,7 @@ void ReadQuat2(const int16_t packed[1],
     int32_t remaining;
     memcpy(&remaining, &remainingBits, sizeof(remaining));
     out->components[1] = remaining > 0
-        ? (int16_t)(int32_t)floor(sqrt((double)remaining) + 0.5)
+        ? (int16_t)(int32_t)coduomp_crt_floor(sqrt((double)remaining) + 0.5)
         : 0;
 }
 

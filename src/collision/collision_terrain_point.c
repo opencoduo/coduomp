@@ -100,13 +100,15 @@ void CM_TracePointThroughTerrainCollide(
             planeFraction * traceWork->delta[2];
         hitPoint[2] = (float)hitPointZRaw;
 
+        /* Windows 0x00424879..0x0042488e and 0x004248b3..0x004248cc sum
+         * both coordinates as (Z+Y)+X. */
         const long double sCoordinateRaw =
-            hitPointZRaw *
-                triangle->svec[2] +
-            ((long double)hitPoint[1] *
-                 triangle->svec[1] +
-             (long double)hitPoint[0] *
-                 triangle->svec[0]) -
+            (hitPointZRaw *
+                 triangle->svec[2] +
+             (long double)hitPoint[1] *
+                 triangle->svec[1]) +
+            (long double)hitPoint[0] *
+                triangle->svec[0] -
             triangle->svec[3];
         const float sCoordinate =
             (float)sCoordinateRaw;
@@ -126,12 +128,12 @@ void CM_TracePointThroughTerrainCollide(
         }
 
         const long double tCoordinate =
-            (long double)hitPoint[2] *
-                triangle->tvec[2] +
-            ((long double)hitPoint[1] *
-                 triangle->tvec[1] +
-             (long double)hitPoint[0] *
-                 triangle->tvec[0]) -
+            ((long double)hitPoint[2] *
+                 triangle->tvec[2] +
+             (long double)hitPoint[1] *
+                 triangle->tvec[1]) +
+            (long double)hitPoint[0] *
+                triangle->tvec[0] -
             triangle->tvec[3];
         if ((!isunordered(
                  tCoordinate,

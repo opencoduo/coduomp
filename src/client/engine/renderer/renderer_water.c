@@ -150,18 +150,21 @@ void FFT(renderer_water_complex_t *data, int32_t log2Count,
                 renderer_water_complex_t *lower = &data[index * stride];
                 renderer_water_complex_t *upper =
                     &data[(index + span) * stride];
-                const float productReal =
-                    twiddle.real * upper->real -
-                    twiddle.imaginary * upper->imaginary;
-                const float productImaginary =
-                    twiddle.imaginary * upper->real +
-                    twiddle.real * upper->imaginary;
+                /* 0x0051c100..0x0051c138 keeps both twiddle products and
+                 * their sum/difference on the x87 stack; only the four
+                 * butterfly outputs are stored as binary32. */
+                const WIDE_FLOAT productReal =
+                    (WIDE_FLOAT)twiddle.real * upper->real -
+                    (WIDE_FLOAT)twiddle.imaginary * upper->imaginary;
+                const WIDE_FLOAT productImaginary =
+                    (WIDE_FLOAT)twiddle.imaginary * upper->real +
+                    (WIDE_FLOAT)twiddle.real * upper->imaginary;
                 const renderer_water_complex_t lowerValue = *lower;
 
-                upper->real = lowerValue.real - productReal;
-                upper->imaginary = lowerValue.imaginary - productImaginary;
-                lower->real = lowerValue.real + productReal;
-                lower->imaginary = lowerValue.imaginary + productImaginary;
+                upper->real = (float)(lowerValue.real - productReal);
+                upper->imaginary = (float)(lowerValue.imaginary - productImaginary);
+                lower->real = (float)(productReal + lowerValue.real);
+                lower->imaginary = (float)(productImaginary + lowerValue.imaginary);
             }
         }
 
@@ -476,8 +479,10 @@ qboolean WatersEquivalent(const shader_water_map_t *first,
         (sqrtl(firstLengthSquared * secondLengthSquared) +
          R_WATER_EQ_DIRECTION_EPSILON);
 
-    return fabsl(directionCosine - 1.0L) <= R_WATER_EQ_FINE_EPSILON
-        ? qtrue : qfalse;
+    /* 0x0051c767..0x0051c77a rejects only an ordered difference above the
+     * epsilon; an unordered comparison returns qtrue. */
+    return fabsl(directionCosine - 1.0L) > R_WATER_EQ_FINE_EPSILON
+        ? qfalse : qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x0051c7a0..0x0051c8fd.
@@ -558,8 +563,10 @@ void RB_UploadWaterTexture(shader_water_map_t *waterMap,
         return;
 
     waterMap->uploadFrame = tr.frameCount;
+    /* 0x0051c931..0x0051c94a scales the exact FILD integer and rounds only
+     * the product to binary32. */
     WaterFrequenciesAtTime(amplitudes, waterMap,
-                           (float)time * R_WATER_TIME_SCALE_F);
+                           (float)((WIDE_FLOAT)time * R_WATER_TIME_SCALE_F));
     WaterAmplitudesFromFrequencies(amplitudes, waterMap);
     WaterNormalsFromAmplitudes(normalPixels, amplitudes, waterMap);
     GL_SelectTexture(textureUnit);

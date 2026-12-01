@@ -1,5 +1,6 @@
 #include "server_packet.h"
 
+#include "compat/crt/atoi_compat.h"
 #include "qcommon/com_event_queue.h"
 #include "qcommon/com_redirect.h"
 #include "qcommon/com_sprintf.h"
@@ -287,27 +288,27 @@ void SVC_Info(netadr_t from)
     cvar = Cvar_FindVar("scr_friendlyfire");
     const char *value =
         cvar != NULL && cvar->string != NULL ? cvar->string : "";
-    if (atoi(value) != 0)
+    if (coduo_compat_atoi(value) != 0)
         Info_SetValueForKey(info, "ff", value);
 
     cvar = Cvar_FindVar("scr_killcam");
     value = cvar != NULL && cvar->string != NULL ? cvar->string : "";
-    if (atoi(value) != 0)
+    if (coduo_compat_atoi(value) != 0)
         Info_SetValueForKey(info, "kc", value);
 
     cvar = Cvar_FindVar("g_timeoutsallowed");
     value = cvar != NULL && cvar->string != NULL ? cvar->string : "";
-    if (atoi(value) != 0)
+    if (coduo_compat_atoi(value) != 0)
         Info_SetValueForKey(info, "timeoutsAllowed", value);
 
     cvar = Cvar_FindVar("scr_allow_jeeps");
     value = cvar != NULL && cvar->string != NULL ? cvar->string : "";
-    if (atoi(value) != 0)
+    if (coduo_compat_atoi(value) != 0)
         Info_SetValueForKey(info, "jps", value);
 
     cvar = Cvar_FindVar("scr_allow_tanks");
     value = cvar != NULL && cvar->string != NULL ? cvar->string : "";
-    if (atoi(value) != 0)
+    if (coduo_compat_atoi(value) != 0)
         Info_SetValueForKey(info, "tnk", value);
 
     const int32_t hardware = server_compat_info_hardware();

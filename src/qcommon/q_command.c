@@ -1,5 +1,7 @@
 #include "q_command.h"
 
+#include "compat/crt/atoi_compat.h"
+
 #include "q_checksum.h"
 #include "q_memory.h"
 #include "q_path.h"
@@ -45,7 +47,8 @@ void Cmd_Wait_f(void)
 {
     if (Cmd_Argc() == 2) {
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        cmd_wait = atoi(Cmd_Argv(1));
+        /* Retail parses the count with the CRT atoi entry (0x0042bbcf). */
+        cmd_wait = coduo_compat_atoi(Cmd_Argv(1));
     } else {
         cmd_wait = 1;
     }

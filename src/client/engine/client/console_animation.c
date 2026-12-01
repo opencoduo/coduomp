@@ -13,18 +13,20 @@ void Con_RunConsole(void)
 {
     con.finalFrac = (cls.keyCatchers & KEYCATCH_CONSOLE) != 0 ? 0.5f : 0.0f;
 
+    /* The frame step stays on the x87 stack until the displayFrac store
+     * (0x0040b370..0x0040b38a, 0x0040b3c3..0x0040b3de). */
     if (con.finalFrac < con.displayFrac) {
-        const float animationStep =
-            (float)cls.realFrametime * scr_conspeed->value *
+        const WIDE_FLOAT animationStep =
+            (WIDE_FLOAT)cls.realFrametime * scr_conspeed->value *
             CON_MSEC_TO_SECONDS;
-        con.displayFrac -= animationStep;
+        con.displayFrac = (float)(con.displayFrac - animationStep);
         if (con.displayFrac < con.finalFrac)
             con.displayFrac = con.finalFrac;
     } else if (con.finalFrac > con.displayFrac) {
-        const float animationStep =
-            (float)cls.realFrametime * scr_conspeed->value *
+        const WIDE_FLOAT animationStep =
+            (WIDE_FLOAT)cls.realFrametime * scr_conspeed->value *
             CON_MSEC_TO_SECONDS;
-        con.displayFrac += animationStep;
+        con.displayFrac = (float)(con.displayFrac + animationStep);
         if (con.displayFrac > con.finalFrac)
             con.displayFrac = con.finalFrac;
     }

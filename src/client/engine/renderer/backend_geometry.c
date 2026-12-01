@@ -1174,6 +1174,8 @@ void RB_SurfaceOptimized(renderer_surface_t *surfaceData)
     }
 }
 
+#define R_QUAD_STAMP_CORNER_STRIDE 3u
+
 /* Source: CoDUOMP.exe 0x004f0d00..0x004f10e4.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004f0d00_004f10e5.mcode.
  * Exact source name unresolved: the role-proven provisional name describes
@@ -1220,28 +1222,32 @@ void RB_AddQuadStampExtFade(const vec3_t origin, const vec3_t left,
     tess.indexes[tess.indexCount + 10] = (uint16_t)(baseVertex + 0);
     tess.indexes[tess.indexCount + 11] = (uint16_t)centerVertex;
 
+    /* 0x004f0d66..0x004f0d6f scales only the base by
+     * tess.vertexComponentCount; 0x004f0e59..0x004f0f12 then writes all five
+     * positions at a fixed three-float stride. The first corner sums X as
+     * left + up + origin but Y and Z as origin + up + left. */
     uint32_t xyzOffset =
         firstVertexArrayIndex * (uint32_t)tess.vertexComponentCount;
     tess.xyz[xyzOffset + 0] = (left[0] + up[0]) + origin[0];
-    tess.xyz[xyzOffset + 1] = (left[1] + up[1]) + origin[1];
-    tess.xyz[xyzOffset + 2] = (left[2] + up[2]) + origin[2];
+    tess.xyz[xyzOffset + 1] = (origin[1] + up[1]) + left[1];
+    tess.xyz[xyzOffset + 2] = (origin[2] + up[2]) + left[2];
 
-    xyzOffset += tess.vertexComponentCount;
+    xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
     tess.xyz[xyzOffset + 0] = (origin[0] - left[0]) + up[0];
     tess.xyz[xyzOffset + 1] = (origin[1] - left[1]) + up[1];
     tess.xyz[xyzOffset + 2] = (origin[2] - left[2]) + up[2];
 
-    xyzOffset += tess.vertexComponentCount;
+    xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
     tess.xyz[xyzOffset + 0] = (origin[0] - left[0]) - up[0];
     tess.xyz[xyzOffset + 1] = (origin[1] - left[1]) - up[1];
     tess.xyz[xyzOffset + 2] = (origin[2] - left[2]) - up[2];
 
-    xyzOffset += tess.vertexComponentCount;
+    xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
     tess.xyz[xyzOffset + 0] = (left[0] + origin[0]) - up[0];
     tess.xyz[xyzOffset + 1] = (left[1] + origin[1]) - up[1];
     tess.xyz[xyzOffset + 2] = (left[2] + origin[2]) - up[2];
 
-    xyzOffset += tess.vertexComponentCount;
+    xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
     tess.xyz[xyzOffset + 0] = origin[0];
     tess.xyz[xyzOffset + 1] = origin[1];
     tess.xyz[xyzOffset + 2] = origin[2];
@@ -1300,8 +1306,6 @@ void RB_AddQuadStampExtFade(const vec3_t origin, const vec3_t left,
     tess.indexCount = (int32_t)(
         (uint32_t)tess.indexCount + 12u);
 }
-
-#define R_QUAD_STAMP_CORNER_STRIDE 3u
 
 /* Source: CoDUOMP.exe 0x004f10f0..0x004f13d8.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004f10f0_004f13d9.mcode.

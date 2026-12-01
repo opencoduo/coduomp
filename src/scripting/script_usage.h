@@ -13,7 +13,7 @@ extern "C" {
 extern uint16_t script_pauseArrayHandle;
 
 int32_t ThreadInfoCompare(const void *left, const void *right);
-float Scr_GetEntryUsage(script_variable_type_t type, VariableUnion value);
+long double Scr_GetEntryUsage(script_variable_type_t type, VariableUnion value);
 float Scr_GetEndonUsage(uint16_t localVars);
 float Scr_GetObjectUsage(uint16_t object);
 float Scr_GetThreadUsage(const VariableStackBuffer *frame,

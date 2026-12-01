@@ -842,11 +842,13 @@ void CMod_LoadSubmodels(const lump_t *lump)
                     sizeof(inlineLeafBrushes[0]),
                 CM_LOAD_HUNK_ALIGNMENT);
             /* Both pointers are cursors into the same hunk arena. The
-             * original stores their signed element-index difference. */
+             * original stores their signed element-index difference
+             * (0x0041c59b sub, 0x0041c59f sar); the high hunk grows down, so
+             * the difference is negative. */
             model->leaf.firstLeafBrush = (int32_t)(
-                ((uintptr_t)inlineLeafBrushes -
-                 (uintptr_t)cm_leafbrushes) /
-                sizeof(inlineLeafBrushes[0]));
+                (intptr_t)((uintptr_t)inlineLeafBrushes -
+                           (uintptr_t)cm_leafbrushes) /
+                (intptr_t)sizeof(inlineLeafBrushes[0]));
             for (uint32_t brushIndex = 0;
                  brushIndex < leafBrushCount;
                  ++brushIndex) {

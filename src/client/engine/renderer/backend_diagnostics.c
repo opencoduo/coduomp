@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/coduo_fp_conversion.h"
 
 #include "gl_api.h"
 #include "gl_state.h"
@@ -175,12 +176,16 @@ void DrawColoredNormals(shaderCommands_t *tessellation)
         vec3_t endpoint;
 
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        RB_glColor3f(
-            (tessellation->stageNormals[vertexIndex][0] + 1.0f) * 0.5f,
-            (tessellation->stageNormals[greenNormalIndex][0] + 1.0f) *
-                0.5f,
-            (tessellation->stageNormals[blueNormalIndex][0] + 1.0f) *
-                0.5f);
+        /* Retail inlines RB_glColor3f: each (n + 1) * 0.5 * 255 stays on the
+         * x87 stack into _ftol2 (0x004eb6f1..0x004eb74d), so the colour is not
+         * rounded to a float argument first. */
+        rendererDebugState.immediateColor[0] = coduo_fp_to_u8_extended(
+            ((WIDE_FLOAT)tessellation->stageNormals[vertexIndex][0] + 1.0f) * 0.5f * 255.0f);
+        rendererDebugState.immediateColor[1] = coduo_fp_to_u8_extended(
+            ((WIDE_FLOAT)tessellation->stageNormals[greenNormalIndex][0] + 1.0f) * 0.5f * 255.0f);
+        rendererDebugState.immediateColor[2] = coduo_fp_to_u8_extended(
+            ((WIDE_FLOAT)tessellation->stageNormals[blueNormalIndex][0] + 1.0f) * 0.5f * 255.0f);
+        rendererDebugState.immediateColor[3] = UINT8_MAX;
         RB_glVertex3fv(xyz);
         endpoint[0] =
             (tessellation->stageNormals[vertexIndex][0] +

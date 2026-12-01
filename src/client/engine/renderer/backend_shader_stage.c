@@ -1,4 +1,5 @@
 #include "compat/crt/sqrt_compat.h"
+#include "compat/crt/floor_compat.h"
 #include "backend.h"
 
 #include "compat/coduo_native_x87.h"
@@ -433,9 +434,11 @@ void DeformText(const char *text)
     const int32_t textLength = (int32_t)strlen(text);
     const float centerOffset = (float)(textLength - 1);
 
-    center[0] += centerOffset * left[0];
-    center[1] += centerOffset * left[1];
-    center[2] += centerOffset * left[2];
+    /* Products stay unstored until each center add
+     * (0x00521e87..0x00521ec9). */
+    center[0] += (WIDE_FLOAT)centerOffset * left[0];
+    center[1] += (WIDE_FLOAT)centerOffset * left[1];
+    center[2] += (WIDE_FLOAT)centerOffset * left[2];
     advance[0] = left[0] + left[0];
     advance[1] = left[1] + left[1];
     advance[2] = left[2] + left[2];
@@ -495,10 +498,12 @@ void GlobalPositionToLocal(const vec3_t world, vec3_t local)
 void GlobalVectorToLocal(const vec3_t world, vec3_t local)
 {
     for (int32_t component = 0; component < 3; ++component) {
+        /* One float store per lane; products and sums stay on the x87
+         * stack (0x00522040..0x0052209f). */
         local[component] =
-            (backEnd.orientation.axis[component][0] * world[0] +
-             backEnd.orientation.axis[component][2] * world[2]) +
-            backEnd.orientation.axis[component][1] * world[1];
+            ((WIDE_FLOAT)backEnd.orientation.axis[component][0] * world[0] +
+             (WIDE_FLOAT)backEnd.orientation.axis[component][2] * world[2]) +
+            (WIDE_FLOAT)backEnd.orientation.axis[component][1] * world[1];
     }
 }
 
@@ -564,15 +569,18 @@ void AutospriteDeform(void)
         vec3_t left;
         vec3_t up;
 
+        /* Each lane sums on the x87 stack and stores once; X adds the first
+         * vertex third, Y and Z add the fourth vertex third
+         * (0x005221a2..0x005221ef). */
         center[0] =
-            (((vertices[stride * 2] + vertices[stride]) + vertices[0]) +
+            ((((WIDE_FLOAT)vertices[stride * 2] + vertices[stride]) + vertices[0]) +
              vertices[stride * 3]) * 0.25f;
         center[1] =
-            (((vertices[stride * 2 + 1] + vertices[stride + 1]) +
-              vertices[1]) + vertices[stride * 3 + 1]) * 0.25f;
+            ((((WIDE_FLOAT)vertices[stride + 1] + vertices[stride * 2 + 1]) +
+              vertices[stride * 3 + 1]) + vertices[1]) * 0.25f;
         center[2] =
-            (((vertices[stride * 2 + 2] + vertices[stride + 2]) +
-              vertices[2]) + vertices[stride * 3 + 2]) * 0.25f;
+            ((((WIDE_FLOAT)vertices[stride + 2] + vertices[stride * 2 + 2]) +
+              vertices[stride * 3 + 2]) + vertices[2]) * 0.25f;
 
         /* 0x005221f3..0x0052225b retains all three center deltas, the square
          * root, and the 0.707 scale in x87 registers until each left/up
@@ -1189,8 +1197,10 @@ void RB_MakeNormalVectors(const vec3_t normal, vec3_t tangent,
         tangent[2] = shared;
         bitangent[0] = normal[2];
         bitangent[1] = shared;
+        /* Retail spills normal[2]^2 * inverse to a float slot before the
+         * subtraction (0x004ea1d7..0x004ea1e3, 0x004ea1fe..0x004ea207). */
         bitangent[2] = (float)(
-            (long double)normal[2] * normal[2] * inverse - 1.0f);
+            coduo_round_f32((long double)normal[2] * normal[2] * inverse) - 1.0f);
         return;
     }
 
@@ -2120,8 +2130,8 @@ void RB_CalcScrollTexCoords(const vec2_t scroll, vec2_t textureCoords[])
     float sOffset = tess.shaderTime * scroll[0];
     float tOffset = tess.shaderTime * scroll[1];
 
-    sOffset = (float)((double)sOffset - floor((double)sOffset));
-    tOffset = (float)((double)tOffset - floor((double)tOffset));
+    sOffset = (float)((double)sOffset - coduomp_crt_floor((double)sOffset));
+    tOffset = (float)((double)tOffset - coduomp_crt_floor((double)tOffset));
 
     for (int32_t vertexIndex = 0;
          vertexIndex < tess.vertexCount; ++vertexIndex) {
@@ -2631,20 +2641,22 @@ void RB_CalcTangentSpace(void)
         if (vertexTriangleCounts[vertexIndex] > 1)
             (void)VectorNormalize(tess.stageTangents[vertexIndex]);
 
+        /* Products stay on the x87 stack until each lane store
+         * (0x00523872..0x005238ba). */
         tess.stageBitangents[vertexIndex][0] =
-            tess.stageNormals[vertexIndex][1] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][1] *
                 tess.stageTangents[vertexIndex][2] -
-            tess.stageNormals[vertexIndex][2] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][2] *
                 tess.stageTangents[vertexIndex][1];
         tess.stageBitangents[vertexIndex][1] =
-            tess.stageNormals[vertexIndex][2] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][2] *
                 tess.stageTangents[vertexIndex][0] -
-            tess.stageNormals[vertexIndex][0] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][0] *
                 tess.stageTangents[vertexIndex][2];
         tess.stageBitangents[vertexIndex][2] =
-            tess.stageNormals[vertexIndex][0] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][0] *
                 tess.stageTangents[vertexIndex][1] -
-            tess.stageNormals[vertexIndex][1] *
+            (WIDE_FLOAT)tess.stageNormals[vertexIndex][1] *
                 tess.stageTangents[vertexIndex][0];
         (void)VectorNormalize(tess.stageBitangents[vertexIndex]);
     }
@@ -3048,7 +3060,9 @@ int32_t RB_BuildDlightArrays(
             if (absoluteDepth < light->radius * 0.5f) {
                 intensity = 1.0f;
             } else {
-                intensity = (light->radius - absoluteDepth) *
+                /* One float store of the unstored difference and product
+                 * (0x004ebc9f..0x004ebcad). */
+                intensity = ((WIDE_FLOAT)light->radius - absoluteDepth) *
                             inverseRadius * 2.0f;
             }
         }

@@ -1,4 +1,6 @@
 #include "compat/crt/sqrt_compat.h"
+#include "compat/crt/asin_compat.h"
+#include "compat/crt/floor_compat.h"
 #include "backend.h"
 
 #include "gl_api.h"
@@ -393,15 +395,17 @@ void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices,
     }
 
     for (vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex) {
-        const float distance =
-            vertices[vertexIndex][0] *
-                rendererSkyClipNormals[clipStage][0] +
-            vertices[vertexIndex][1] *
-                rendererSkyClipNormals[clipStage][1] +
-            vertices[vertexIndex][2] *
-                rendererSkyClipNormals[clipStage][2];
+        /* 0x00513f50..0x00513fa7 sums z, x, then y, classifies the unstored
+         * x87 distance, and only then stores it. */
+        const WIDE_FLOAT distance =
+            ((WIDE_FLOAT)vertices[vertexIndex][2] *
+                 rendererSkyClipNormals[clipStage][2] +
+             (WIDE_FLOAT)vertices[vertexIndex][0] *
+                 rendererSkyClipNormals[clipStage][0]) +
+            (WIDE_FLOAT)vertices[vertexIndex][1] *
+                rendererSkyClipNormals[clipStage][1];
 
-        distances[vertexIndex] = distance;
+        distances[vertexIndex] = (float)distance;
         if (distance > rendererSkyClipEpsilon) {
             sides[vertexIndex] = R_SKY_CLIP_FRONT;
             hasFront = qtrue;
@@ -462,9 +466,10 @@ void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices,
         }
 
         {
-            const float fraction =
+            /* 0x00514101..0x0051416b keeps the fraction on the x87 stack. */
+            const WIDE_FLOAT fraction =
                 distances[vertexIndex] /
-                (distances[vertexIndex] - distances[vertexIndex + 1]);
+                ((WIDE_FLOAT)distances[vertexIndex] - distances[vertexIndex + 1]);
             vec3_t intersection;
             int32_t component;
 
@@ -474,7 +479,7 @@ void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices,
                 intersection[component] =
                     vertices[vertexIndex][component] +
                     fraction *
-                        (vertices[vertexIndex + 1][component] -
+                        ((WIDE_FLOAT)vertices[vertexIndex + 1][component] -
                          vertices[vertexIndex][component]);
                 clipped[0][clippedCount[0]][component] =
                     intersection[component];
@@ -555,7 +560,7 @@ void MakeSkyVec(float s, float t, int32_t axis,
                 vec2_t texCoord, vec4_t position)
 {
     const float source[R_SKY_TRIANGLE_VERTEX_COUNT] = {s, t, 1.0f};
-    float skyS;
+    WIDE_FLOAT skyS;
     float skyT;
     int32_t component;
 
@@ -573,7 +578,9 @@ void MakeSkyVec(float s, float t, int32_t axis,
     }
     position[3] = 0.0f;
 
-    skyS = (s + 1.0f) * 0.5f;
+    /* Retail stores skyT but keeps skyS on the x87 stack through its clamp
+     * compares and the texCoord[0] store (0x005144a2..0x00514535). */
+    skyS = ((WIDE_FLOAT)s + 1.0f) * 0.5f;
     skyT = (t + 1.0f) * 0.5f;
     if (skyS < rendererSkyTexCoordMin)
         skyS = rendererSkyTexCoordMin;
@@ -691,11 +698,11 @@ static void FillCloudBox(shader_t *shader, int32_t stageIndex)
             continue;
 
         rendererSkyMins[0][side] =
-            (float)((long double)floor((double)(
+            (float)((long double)coduomp_crt_floor((double)(
                         (long double)rendererSkyMins[0][side] * 4.0L)) *
                     0.25L);
         rendererSkyMins[1][side] =
-            (float)((long double)floor((double)(
+            (float)((long double)coduomp_crt_floor((double)(
                         (long double)rendererSkyMins[1][side] * 4.0L)) *
                     0.25L);
         rendererSkyMaxs[0][side] =
@@ -867,14 +874,14 @@ void R_InitSkyTexCoords(float cloudHeight)
                 cloudDirection[2] += r_skyCloudWorldRadius;
                 (void)VectorNormalize(cloudDirection);
 
-                angle = (float)acos((double)cloudDirection[0]);
+                angle = (float)coduomp_crt_acosl((double)cloudDirection[0]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
                     angle = r_negativePi;
                 rendererSkyCloudTexCoords[side][t][s][0] = angle;
 
-                angle = (float)acos((double)cloudDirection[1]);
+                angle = (float)coduomp_crt_acosl((double)cloudDirection[1]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
@@ -925,7 +932,11 @@ void R_SetSunSpriteSize(float spriteSize)
     const float scale = spriteSize * r_sunSpriteAngularScale;
     int32_t component;
 
-    if (tr.sunDirection[2] * tr.sunDirection[2] <=
+    /* The square is compared unstored and both cross products keep their
+     * products on the x87 stack until each lane store
+     * (0x005154be..0x005154c6, 0x005154f7..0x00515549,
+     * 0x00515578..0x005155c2). */
+    if ((WIDE_FLOAT)tr.sunDirection[2] * tr.sunDirection[2] <=
         r_sunSpriteReferenceThreshold) {
         reference[0] = tr.sunDirection[1];
         reference[1] = -tr.sunDirection[0];
@@ -936,23 +947,23 @@ void R_SetSunSpriteSize(float spriteSize)
         reference[2] = 0.0f;
     }
 
-    right[0] = tr.sunDirection[1] * reference[2] -
-               tr.sunDirection[2] * reference[1];
-    right[1] = tr.sunDirection[2] * reference[0] -
-               tr.sunDirection[0] * reference[2];
-    right[2] = tr.sunDirection[0] * reference[1] -
-               tr.sunDirection[1] * reference[0];
+    right[0] = (WIDE_FLOAT)tr.sunDirection[1] * reference[2] -
+               (WIDE_FLOAT)tr.sunDirection[2] * reference[1];
+    right[1] = (WIDE_FLOAT)tr.sunDirection[2] * reference[0] -
+               (WIDE_FLOAT)tr.sunDirection[0] * reference[2];
+    right[2] = (WIDE_FLOAT)tr.sunDirection[0] * reference[1] -
+               (WIDE_FLOAT)tr.sunDirection[1] * reference[0];
     (void)VectorNormalize(right);
     right[0] *= scale;
     right[1] *= scale;
     right[2] *= scale;
 
-    up[0] = right[1] * tr.sunDirection[2] -
-            right[2] * tr.sunDirection[1];
-    up[1] = right[2] * tr.sunDirection[0] -
-            right[0] * tr.sunDirection[2];
-    up[2] = right[0] * tr.sunDirection[1] -
-            right[1] * tr.sunDirection[0];
+    up[0] = (WIDE_FLOAT)right[1] * tr.sunDirection[2] -
+            (WIDE_FLOAT)right[2] * tr.sunDirection[1];
+    up[1] = (WIDE_FLOAT)right[2] * tr.sunDirection[0] -
+            (WIDE_FLOAT)right[0] * tr.sunDirection[2];
+    up[2] = (WIDE_FLOAT)right[0] * tr.sunDirection[1] -
+            (WIDE_FLOAT)right[1] * tr.sunDirection[0];
 
     for (component = 0; component < 3; ++component) {
         rightPlusUp[component] = right[component] + up[component];
@@ -1530,10 +1541,10 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
         /* Exact original constants are 4.0f and 0.25f: snap each bound to
          * the 9-point grid before deciding whether this side is visible. */
         rendererSkyMins[0][side] =
-            (float)(floor((double)rendererSkyMins[0][side] * 4.0) *
+            (float)(coduomp_crt_floor((double)rendererSkyMins[0][side] * 4.0) *
                     0.25);
         rendererSkyMins[1][side] =
-            (float)(floor((double)rendererSkyMins[1][side] * 4.0) *
+            (float)(coduomp_crt_floor((double)rendererSkyMins[1][side] * 4.0) *
                     0.25);
         rendererSkyMaxs[0][side] =
             (float)(ceil((double)rendererSkyMaxs[0][side] * 4.0) *

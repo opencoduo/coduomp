@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/coduo_fp_conversion.h"
 
 #include "gl_state.h"
 #include "../client/widescreen_2d_compat.h"
@@ -511,14 +512,16 @@ void RE_Text_PaintWithCursor(float x, float y, int32_t fontHandle,
     command->y = y;
     command->fontHandle = fontHandle;
     command->scale = scale;
+    /* Retail truncates each unstored product with _ftol2 and keeps AL
+     * (0x004e9e89..0x004e9ec4). */
     command->color.components[0] =
-        (uint8_t)(color[0] * r_textColorByteScale);
+        coduo_fp_to_u8_extended((WIDE_FLOAT)color[0] * r_textColorByteScale);
     command->color.components[1] =
-        (uint8_t)(color[1] * r_textColorByteScale);
+        coduo_fp_to_u8_extended((WIDE_FLOAT)color[1] * r_textColorByteScale);
     command->color.components[2] =
-        (uint8_t)(color[2] * r_textColorByteScale);
+        coduo_fp_to_u8_extended((WIDE_FLOAT)color[2] * r_textColorByteScale);
     command->color.components[3] =
-        (uint8_t)(color[3] * r_textColorByteScale);
+        coduo_fp_to_u8_extended((WIDE_FLOAT)color[3] * r_textColorByteScale);
     command->fixedAdvance = fixedAdvance;
     command->textStyle = textStyle;
     command->cursorPosition = cursorPosition;

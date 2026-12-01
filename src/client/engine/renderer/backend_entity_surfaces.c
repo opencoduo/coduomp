@@ -198,11 +198,14 @@ void RB_SurfaceOrientedQuad(void)
             (long double)sine * (long double)entity->radius2;
         const float upSine = (float)upSineRaw;
 
-        /* 0x004f1732..0x004f178a mirrors the sprite precision chain against
-         * the generated local basis. */
+        /* 0x004f1732..0x004f178a follows the sprite chain against the
+         * generated local basis, except that the X cosine product is also
+         * stored as a float (0x004f1746) before the wide negative-sine term
+         * is added to it (0x004f176e). */
         left[0] = (float)(
             leftNegativeSineRaw * (long double)basisUp[0] +
-            leftCosineRaw * (long double)basisRight[0]);
+            (long double)(float)(leftCosineRaw *
+                                 (long double)basisRight[0]));
         left[1] = (float)(
             (long double)leftNegativeSine * (long double)basisUp[1] +
             (long double)(float)(leftCosineRaw *
@@ -356,18 +359,24 @@ void RB_SurfacePolychain(renderer_surface_t *surfaceData)
                  vertexIndex < vertexCount; ++vertexIndex) {
                 const vec3_t *const position =
                     &surface->verts[vertexIndex].xyz;
-                const float differenceX =
-                    (*position)[0] - light->transformedPosition[0];
-                const float differenceY =
-                    (*position)[1] - light->transformedPosition[1];
-                const float differenceZ =
-                    (*position)[2] - light->transformedPosition[2];
-                const float distanceSquared =
+                /* 0x004f19b0..0x004f19d1 keeps the three differences and
+                 * the squared distance on the x87 stack through the compare
+                 * with the stored float radius squared. */
+                const WIDE_FLOAT differenceX =
+                    (WIDE_FLOAT)(*position)[0] -
+                    (WIDE_FLOAT)light->transformedPosition[0];
+                const WIDE_FLOAT differenceY =
+                    (WIDE_FLOAT)(*position)[1] -
+                    (WIDE_FLOAT)light->transformedPosition[1];
+                const WIDE_FLOAT differenceZ =
+                    (WIDE_FLOAT)(*position)[2] -
+                    (WIDE_FLOAT)light->transformedPosition[2];
+                const WIDE_FLOAT distanceSquared =
                     (differenceZ * differenceZ +
                      differenceY * differenceY) +
                     differenceX * differenceX;
 
-                if (distanceSquared < radiusSquared) {
+                if (distanceSquared < (WIDE_FLOAT)radiusSquared) {
                     tess.dlightBits |= lightBit;
                     break;
                 }
@@ -432,24 +441,26 @@ static void DoLine(const vec3_t start, const vec3_t end,
     baseVertex = tess.vertexCount;
     xyzOffset = baseVertex * tess.vertexComponentCount;
 
+    /* Retail adds each unstored radius*side product (negated with fchs
+     * for the minus edges) to the endpoint (0x004f233b..0x004f244e). */
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] + radius * side[component];
+            start[component] + (WIDE_FLOAT)radius * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] - radius * side[component];
+            start[component] - (WIDE_FLOAT)radius * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] + radius * side[component];
+            end[component] + (WIDE_FLOAT)radius * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] - radius * side[component];
+            end[component] - (WIDE_FLOAT)radius * side[component];
     }
 
     tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 0][0] = 0.0f;
@@ -672,24 +683,26 @@ static void DoRailCore(const vec3_t start, const vec3_t end,
     int32_t baseVertex = tess.vertexCount;
     int32_t xyzOffset = baseVertex * tess.vertexComponentCount;
 
+    /* Retail adds each unstored width*side product (negated with fchs
+     * for the minus edges) to the endpoint (0x004f2cb1..0x004f2dd4). */
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] + width * side[component];
+            start[component] + (WIDE_FLOAT)width * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] - width * side[component];
+            start[component] - (WIDE_FLOAT)width * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] + width * side[component];
+            end[component] + (WIDE_FLOAT)width * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] - width * side[component];
+            end[component] - (WIDE_FLOAT)width * side[component];
     }
 
     tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 0][0] = 0.0f;

@@ -211,9 +211,11 @@ void R_DlightBmodel(bmodel_t *bmodel)
         qboolean separated = qfalse;
 
         for (int32_t axis = 0; axis < 3; ++axis) {
-            if (light->transformedPosition[axis] - bmodel->bounds[1][axis] >
+            /* Both differences are compared unstored against the float
+             * radius (0x004c6026..0x004c603b). */
+            if ((WIDE_FLOAT)light->transformedPosition[axis] - bmodel->bounds[1][axis] >
                     light->radius ||
-                bmodel->bounds[0][axis] - light->transformedPosition[axis] >
+                (WIDE_FLOAT)bmodel->bounds[0][axis] - light->transformedPosition[axis] >
                     light->radius) {
                 separated = qtrue;
                 break;

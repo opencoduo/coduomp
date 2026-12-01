@@ -1,3 +1,4 @@
+#include "compat/crt/floor_compat.h"
 #include "qcommon/precompiler.h"
 #include "ui_module_loader.h"
 
@@ -432,7 +433,7 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
         return CL_UISyscallFloatResult((float)coduo_x87_sqrtl(
             (long double)CL_UISyscallFloatArgument(UI_ARG(1))));
     case UI_FLOOR:
-        return CL_UISyscallFloatResult((float)floor(
+        return CL_UISyscallFloatResult((float)coduomp_crt_floor(
             (double)CL_UISyscallFloatArgument(UI_ARG(1))));
     case UI_CEIL:
         return CL_UISyscallFloatResult((float)ceil(

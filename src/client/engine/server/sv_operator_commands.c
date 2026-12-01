@@ -117,8 +117,10 @@ void SV_XModelDebugBoxes(int32_t entityNum)
     DObjGetBoneInfo(obj, partCollisions);
     AngleVectors(gentity->currentAngles, entityAxis[0], right,
                  entityAxis[2]);
+    /* Retail stores 0.0f - right per lane (0x0045d501..0x0045d52d), so a
+     * zero right component yields +0.0f rather than -0.0f. */
     for (int32_t component = 0; component < 3; ++component) {
-        entityAxis[1][component] = -right[component];
+        entityAxis[1][component] = 0.0f - right[component];
     }
 
     for (int32_t modelIndex = 0; modelIndex < obj->modelCount;

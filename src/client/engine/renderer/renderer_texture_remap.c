@@ -77,9 +77,11 @@ void R_RemapTextureCoordinatesForSheet(shader_t *shader,
         const float sourceV =
             texCoords[vertexIndex][sourceVIndex];
 
+        /* Products stay unstored until the offset add
+         * (0x00503c64..0x00503d33). */
         texCoords[vertexIndex][0] =
-            sourceU * scale[0] + offset[0];
+            (WIDE_FLOAT)sourceU * scale[0] + offset[0];
         texCoords[vertexIndex][1] =
-            sourceV * scale[1] + offset[1];
+            (WIDE_FLOAT)sourceV * scale[1] + offset[1];
     }
 }

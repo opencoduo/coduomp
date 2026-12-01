@@ -59,33 +59,37 @@ static const vec4_t lightGridColorWhite =
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004c63d0_004c6475.mcode.
  * Name and parameter roles: same-module Mac symbol R_MaxLightIntensity.
  * Windows proves the overbright scale, directional-light shortcut, squared
- * point distance, and constant/linear/quadratic attenuation denominator. */
-float R_MaxLightIntensity(const vec3_t point,
-                          const renderer_light_t *light)
+ * point distance, and constant/linear/quadratic attenuation denominator.
+ * 0x004c63d0..0x004c6474 keeps every intermediate and the returned quotient
+ * on the x87 stack; the caller multiplies that live result (0x004c7650). */
+WIDE_FLOAT R_MaxLightIntensity(const vec3_t point,
+                               const renderer_light_t *light)
 {
-    float maximumIntensity = light->intensity;
+    WIDE_FLOAT maximumIntensity = light->intensity;
 
     if (tr.overbrightBits != 0)
-        maximumIntensity *= (float)(1 << tr.overbrightBits);
+        maximumIntensity *= (WIDE_FLOAT)(1 << tr.overbrightBits);
 
     if (light->position[3] == 0.0f)
         return maximumIntensity;
 
     if (light->linearAttenuation != 0.0f ||
         light->quadraticAttenuation != 0.0f) {
-        const float differenceX = light->position[0] - point[0];
-        const float differenceY = light->position[1] - point[1];
-        const float differenceZ = light->position[2] - point[2];
-        const float distanceSquared =
-            differenceZ * differenceZ +
-            differenceY * differenceY +
+        const WIDE_FLOAT differenceX =
+            (WIDE_FLOAT)light->position[0] - point[0];
+        const WIDE_FLOAT differenceY =
+            (WIDE_FLOAT)light->position[1] - point[1];
+        const WIDE_FLOAT differenceZ =
+            (WIDE_FLOAT)light->position[2] - point[2];
+        const WIDE_FLOAT distanceSquared =
+            (differenceZ * differenceZ + differenceY * differenceY) +
             differenceX * differenceX;
-        float attenuation = light->constantAttenuation +
+        WIDE_FLOAT attenuation = light->constantAttenuation +
             distanceSquared * light->quadraticAttenuation;
 
         if (light->linearAttenuation != 0.0f) {
             attenuation +=
-                sqrtf(distanceSquared) * light->linearAttenuation;
+                sqrtl(distanceSquared) * light->linearAttenuation;
         }
         return maximumIntensity / attenuation;
     }
@@ -182,16 +186,19 @@ void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
         const vec3_t *direction = &lightDirections[lightIndex];
         const float contribution =
             intensities[sortedIndices[lightIndex]];
-        float directionDot =
-            mergedDirection[0] * (*direction)[0] +
-            mergedDirection[2] * (*direction)[2] +
-            mergedDirection[1] * (*direction)[1];
-        float ambientFactor;
+        /* 0x004c6700..0x004c67d1 keeps the dot product, both light factors
+         * and both contributions on the x87 stack; each contribution is the
+         * identity light times the intensity, then times its factor. */
+        WIDE_FLOAT directionDot =
+            ((WIDE_FLOAT)mergedDirection[0] * (*direction)[0] +
+             (WIDE_FLOAT)mergedDirection[2] * (*direction)[2]) +
+            (WIDE_FLOAT)mergedDirection[1] * (*direction)[1];
+        WIDE_FLOAT ambientFactor;
 
         if (directionDot <= 0.0f) {
             ambientFactor = R_MERGE_LIGHT_AMBIENT_SPLIT;
         } else {
-            float diffuseContribution;
+            WIDE_FLOAT diffuseContribution;
 
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (light->type != R_LIGHT_TYPE_SUN &&
@@ -199,7 +206,7 @@ void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
                 directionDot *= R_MERGE_LIGHT_DIRECTIONAL_DIFFUSE_SCALE;
             }
             diffuseContribution =
-                tr.identityLight * directionDot * contribution;
+                (WIDE_FLOAT)tr.identityLight * contribution * directionDot;
             mergedLight->diffuse[0] +=
                 diffuseContribution * light->color[0];
             mergedLight->diffuse[1] +=
@@ -211,8 +218,8 @@ void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
         }
 
         {
-            const float ambientContribution =
-                tr.identityLight * ambientFactor * contribution;
+            const WIDE_FLOAT ambientContribution =
+                (WIDE_FLOAT)tr.identityLight * contribution * ambientFactor;
 
             mergedLight->ambient[0] +=
                 ambientContribution * light->color[0];
@@ -318,15 +325,16 @@ int32_t R_GetStaticLightContributions(
 
         if (showMode == R_SHOW_LEAF_LIGHTS_VIEW_CONE) {
             vec3_t viewDirection;
-            float viewDot;
+            WIDE_FLOAT viewDot;
 
             viewDirection[0] = point[0] - tr.refdef.vieworg[0];
             viewDirection[1] = point[1] - tr.refdef.vieworg[1];
             viewDirection[2] = point[2] - tr.refdef.vieworg[2];
             VectorNormalizeFast(viewDirection);
-            viewDot = tr.refdef.viewaxis[0][2] * viewDirection[2] +
-                      tr.refdef.viewaxis[0][1] * viewDirection[1] +
-                      tr.refdef.viewaxis[0][0] * viewDirection[0];
+            /* 0x004c6a98..0x004c6aba compares the unstored x87 sum. */
+            viewDot = ((WIDE_FLOAT)tr.refdef.viewaxis[0][2] * viewDirection[2] +
+                       (WIDE_FLOAT)tr.refdef.viewaxis[0][1] * viewDirection[1]) +
+                      (WIDE_FLOAT)tr.refdef.viewaxis[0][0] * viewDirection[0];
             if (viewDot < R_SHOW_LEAF_LIGHT_VIEW_DOT_MINIMUM)
                 drawGridCell = qfalse;
         }
@@ -796,18 +804,20 @@ void R_SetupEntityLighting(const trRefdef_t *refdef,
             inverseAxis[0][1] * tr.sunDirection[0];
         entity->lightDir[2] =
             inverseAxis[0][2] * tr.sunDirection[0];
+        /* Each accumulation adds the unstored product to the stored lane
+         * (0x004c7a23..0x004c7aa1). */
         entity->lightDir[0] +=
-            inverseAxis[1][0] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
         entity->lightDir[1] +=
-            inverseAxis[1][1] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
         entity->lightDir[2] +=
-            inverseAxis[1][2] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
         entity->lightDir[0] +=
-            inverseAxis[2][0] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
         entity->lightDir[1] +=
-            inverseAxis[2][1] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
         entity->lightDir[2] +=
-            inverseAxis[2][2] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
     }
 }
 
@@ -845,17 +855,19 @@ void R_SetupStaticModelLighting(const trRefdef_t *refdef,
             inverseAxis[0][1] * tr.sunDirection[0];
         entity->lightDir[2] =
             inverseAxis[0][2] * tr.sunDirection[0];
+        /* Each accumulation adds the unstored product to the stored lane
+         * (0x004c7b64..0x004c7be2). */
         entity->lightDir[0] +=
-            inverseAxis[1][0] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
         entity->lightDir[1] +=
-            inverseAxis[1][1] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
         entity->lightDir[2] +=
-            inverseAxis[1][2] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
         entity->lightDir[0] +=
-            inverseAxis[2][0] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
         entity->lightDir[1] +=
-            inverseAxis[2][1] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
         entity->lightDir[2] +=
-            inverseAxis[2][2] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
     }
 }

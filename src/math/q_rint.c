@@ -1,3 +1,4 @@
+#include "compat/crt/floor_compat.h"
 #include "q_math.h"
 
 #include <math.h>
@@ -19,5 +20,5 @@
  */
 float Q_rint(float value)
 {
-    return (float)floor((double)value + 0.5);
+    return (float)coduomp_crt_floor((double)value + 0.5);
 }

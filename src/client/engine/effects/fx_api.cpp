@@ -411,19 +411,19 @@ void SFxHelper_CameraShake(const vec3_t origin, float amplitude,
 }
 
 /* Source: CoDUOMP.exe 0x004aa8e0..0x004aa927.
- * Name: same-module Mac symbol SFxHelper::CullSphere.  Double intermediates
- * retain every bit of the original x87 products and accumulated comparison
- * for float inputs. */
+ * Name: same-module Mac symbol SFxHelper::CullSphere.  The retail x87 graph
+ * accumulates x, z, y and the radius on the stack and compares the unstored
+ * sum (0x004aa8f2..0x004aa90a). */
 qboolean SFxHelper_CullSphere(const vec3_t origin, float radius)
 {
     for (int32_t planeIndex = 0;
          planeIndex < fxCullPlaneCount;
          ++planeIndex) {
         const fx_cull_plane_t *plane = &fxCullPlanes[planeIndex];
-        double distance =
-            static_cast<double>(plane->normal[0]) * origin[0] +
-            static_cast<double>(plane->normal[2]) * origin[2] +
-            static_cast<double>(plane->normal[1]) * origin[1] +
+        long double distance =
+            static_cast<long double>(plane->normal[0]) * origin[0] +
+            static_cast<long double>(plane->normal[2]) * origin[2] +
+            static_cast<long double>(plane->normal[1]) * origin[1] +
             radius;
         if (distance < plane->distance) {
             return qtrue;
@@ -443,20 +443,21 @@ qboolean SFxHelper_CullCylinder(const vec3_t start, const vec3_t end,
          ++planeIndex) {
         const fx_cull_plane_t *plane = &fxCullPlanes[planeIndex];
         /* The retail x87 graph accumulates z, y, then x. Its status-word
-         * parity branch also treats an unordered result as not behind. */
-        double startDistance =
-            static_cast<double>(plane->normal[2]) * start[2] +
-            static_cast<double>(plane->normal[1]) * start[1] +
-            static_cast<double>(plane->normal[0]) * start[0] +
+         * parity branch also treats an unordered result as not behind.
+         * Both sums stay on the x87 stack (0x004aa942..0x004aa978). */
+        long double startDistance =
+            static_cast<long double>(plane->normal[2]) * start[2] +
+            static_cast<long double>(plane->normal[1]) * start[1] +
+            static_cast<long double>(plane->normal[0]) * start[0] +
             startRadius;
         if (!(startDistance < plane->distance)) {
             continue;
         }
 
-        double endDistance =
-            static_cast<double>(plane->normal[2]) * end[2] +
-            static_cast<double>(plane->normal[1]) * end[1] +
-            static_cast<double>(plane->normal[0]) * end[0] +
+        long double endDistance =
+            static_cast<long double>(plane->normal[2]) * end[2] +
+            static_cast<long double>(plane->normal[1]) * end[1] +
+            static_cast<long double>(plane->normal[0]) * end[0] +
             endRadius;
         if (endDistance < plane->distance) {
             return qtrue;
@@ -498,6 +499,9 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
 {
     constexpr float degreesToHalfRadians =
         0.0087266461923718452f;
+    /* Retail keeps each cosine-axis product and the plane-distance sums on
+     * the x87 stack, rounding only at the float stores
+     * (0x004aa72e..0x004aa84a, 0x004aa890..0x004aa8aa). */
 
     for (int component = 0; component < 3; ++component) {
         fxViewOrigin[component] = refdef->vieworg[component];
@@ -514,13 +518,17 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
     for (int component = 0; component < 3; ++component) {
         fxCullPlanes[1].normal[component] =
             horizontalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[1].normal[component] +=
-            horizontalCos * refdef->viewaxis[1][component];
+        fxCullPlanes[1].normal[component] = static_cast<float>(
+            static_cast<long double>(horizontalCos) *
+                refdef->viewaxis[1][component] +
+            fxCullPlanes[1].normal[component]);
 
         fxCullPlanes[2].normal[component] =
             horizontalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[2].normal[component] +=
-            -horizontalCos * refdef->viewaxis[1][component];
+        fxCullPlanes[2].normal[component] = static_cast<float>(
+            static_cast<long double>(-horizontalCos) *
+                refdef->viewaxis[1][component] +
+            fxCullPlanes[2].normal[component]);
     }
 
     const float verticalHalfAngle =
@@ -532,13 +540,17 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
     for (int component = 0; component < 3; ++component) {
         fxCullPlanes[3].normal[component] =
             verticalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[3].normal[component] +=
-            verticalCos * refdef->viewaxis[2][component];
+        fxCullPlanes[3].normal[component] = static_cast<float>(
+            static_cast<long double>(verticalCos) *
+                refdef->viewaxis[2][component] +
+            fxCullPlanes[3].normal[component]);
 
         fxCullPlanes[4].normal[component] =
             verticalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[4].normal[component] +=
-            -verticalCos * refdef->viewaxis[2][component];
+        fxCullPlanes[4].normal[component] = static_cast<float>(
+            static_cast<long double>(-verticalCos) *
+                refdef->viewaxis[2][component] +
+            fxCullPlanes[4].normal[component]);
     }
 
     fxCullPlaneCount = 5;
@@ -554,10 +566,10 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
          planeIndex < fxCullPlaneCount;
          ++planeIndex) {
         const fx_cull_plane_t *plane = &fxCullPlanes[planeIndex];
-        const double distance =
-            static_cast<double>(plane->normal[1]) * fxViewOrigin[1] +
-            static_cast<double>(plane->normal[0]) * fxViewOrigin[0] +
-            static_cast<double>(plane->normal[2]) * fxViewOrigin[2];
+        const long double distance =
+            static_cast<long double>(plane->normal[1]) * fxViewOrigin[1] +
+            static_cast<long double>(plane->normal[0]) * fxViewOrigin[0] +
+            static_cast<long double>(plane->normal[2]) * fxViewOrigin[2];
         fxCullPlanes[planeIndex].distance = static_cast<float>(distance);
     }
 

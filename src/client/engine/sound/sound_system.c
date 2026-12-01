@@ -1,4 +1,5 @@
 #include "compat/crt/sqrt_compat.h"
+#include "compat/crt/floor_compat.h"
 #include "sound_system.h"
 #include "audio_backend_api.h"
 
@@ -4415,10 +4416,10 @@ int32_t MSS_PlayBlendedSoundAliases(
     if (aliasBlend < 0.0f) {
         const float absoluteBlend = fabsf(aliasBlend);
         pitchScale = (float)(
-            floor((double)absoluteBlend) *
+            coduomp_crt_floor((double)absoluteBlend) *
             (double)MSS_ENCODED_PITCH_PERCENT_SCALE);
         aliasBlend = (float)(
-            (double)absoluteBlend - floor((double)absoluteBlend));
+            (double)absoluteBlend - coduomp_crt_floor((double)absoluteBlend));
     } else {
         pitchScale = 1.0f;
     }
@@ -4679,8 +4680,11 @@ void MSS_BeginRawSamples(int32_t sampleRate, int32_t sampleWidthBytes,
     raw->readSegmentIndex = 0;
     raw->writeSegmentIndex = 0;
     raw->sampleTimeBaseMsec = 0.0;
-    raw->sampleTimePerByteMsec =
-        1000.0 / (double)(sampleRate * sampleWidthBytes * channelCount);
+    /* Retail divides 1000.0f by the integer byte rate on the x87 stack and
+     * rounds only at the double store (0x453147..0x45318f). */
+    raw->sampleTimePerByteMsec = (double)(
+        (long double)1000.0f /
+        (long double)(sampleRate * sampleWidthBytes * channelCount));
 }
 
 /* Source: CoDUOMP.exe 0x004531a0..0x004531d3.
@@ -4734,8 +4738,12 @@ void MSS_UpdateRawSamples(void)
     if (backendBufferIndex == -1)
         return;
 
-    raw->sampleTimeBaseMsec +=
-        (double)raw->segmentSize * raw->sampleTimePerByteMsec;
+    /* Retail keeps the segment-time product on the x87 stack and rounds
+     * only at the double store (0x453267..0x453287). */
+    raw->sampleTimeBaseMsec = (double)(
+        (long double)raw->segmentSize *
+            (long double)raw->sampleTimePerByteMsec +
+        (long double)raw->sampleTimeBaseMsec);
     audio_load_sample_buffer(
         raw->sample, backendBufferIndex,
         raw->ringBuffer +

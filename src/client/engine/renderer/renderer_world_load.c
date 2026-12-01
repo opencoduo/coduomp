@@ -1,5 +1,7 @@
 #include "backend.h"
+#include "compat/crt/asin_compat.h"
 #include "compat/crt/atof_compat.h"
+#include "compat/crt/scan_compat.h"
 
 #include "gl_api.h"
 #include "gl_state.h"
@@ -808,7 +810,7 @@ void R_LoadLights(const lump_t *lightLump)
                     -diskLight->direction[component];
             }
             light->spotCutoff = (float)(
-                acos((double)diskLight->parameters.spot.cutoffCos) *
+                coduomp_crt_acosl((double)diskLight->parameters.spot.cutoffCos) *
                 radiansToDegrees);
             light->spotExponent =
                 (float)diskLight->parameters.spot.exponent;
@@ -827,7 +829,7 @@ void R_LoadLights(const lump_t *lightLump)
                     -diskLight->direction[component];
             }
             light->spotCutoff = (float)(
-                acos((double)diskLight->parameters.customSpot.cutoffCos) *
+                coduomp_crt_acosl((double)diskLight->parameters.customSpot.cutoffCos) *
                 radiansToDegrees);
             light->spotExponent =
                 (float)diskLight->parameters.customSpot.exponent;
@@ -931,7 +933,7 @@ qboolean R_VectorForKey(int32_t pairCount,
     if (value == NULL)
         value = defaultValue;
 
-    (void)sscanf(value, "%f %f %f", &vector[0], &vector[1], &vector[2]);
+    (void)coduo_compat_scan_vec3(value, vector);
     return found;
 }
 
@@ -1113,25 +1115,21 @@ void R_LoadEntities(const lump_t *entityLump)
                 ambient *= legacyAmbientScale;
             }
         } else if (Q_stricmp(key, "_color") == 0) {
-            (void)sscanf(value, "%f %f %f", &entityAmbientColor[0],
-                         &entityAmbientColor[1], &entityAmbientColor[2]);
+            (void)coduo_compat_scan_vec3(value, entityAmbientColor);
         } else if (Q_stricmp(key, "diffuseFraction") == 0) {
             diffuseFraction = (float)coduo_compat_atof(value);
         } else if (Q_stricmp(key, "suncolor") == 0) {
-            (void)sscanf(value, "%f %f %f", &sunColor[0],
-                         &sunColor[1], &sunColor[2]);
+            (void)coduo_compat_scan_vec3(value, sunColor);
             (void)ColorNormalize(sunColor, sunColor);
         } else if (Q_stricmp(key, "sundiffusecolor") == 0) {
-            (void)sscanf(value, "%f %f %f", &sunDiffuseColor[0],
-                         &sunDiffuseColor[1], &sunDiffuseColor[2]);
+            (void)coduo_compat_scan_vec3(value, sunDiffuseColor);
             (void)ColorNormalize(sunDiffuseColor, sunDiffuseColor);
             hasSunDiffuseColor = qtrue;
         } else if (Q_stricmp(key, "sunlight") == 0) {
             sunlight = (float)coduo_compat_atof(value);
         } else if (Q_stricmp(key, "sundirection") == 0) {
             vec3_t sunDirectionAngles;
-            (void)sscanf(value, "%f %f %f", &sunDirectionAngles[0],
-                         &sunDirectionAngles[1], &sunDirectionAngles[2]);
+            (void)coduo_compat_scan_vec3(value, sunDirectionAngles);
             AngleVectors(sunDirectionAngles, tr.sunDirection, NULL, NULL);
         }
     }

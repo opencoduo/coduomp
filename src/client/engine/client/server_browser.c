@@ -1246,18 +1246,23 @@ void CL_ServerStatusResponse(netadr_t address, msg_t *message)
         Com_Printf("Server settings:\n");
         const char *cursor = settings;
         while (*cursor != '\0') {
-            for (int32_t column = 0; column < 2; ++column) {
+            /* Retail stops the pair at the end of the text and copies the
+             * first character before testing for a separator
+             * (0x00416097..0x004160c7). */
+            for (int32_t column = 0; column < 2 && *cursor != '\0';
+                 ++column) {
                 char token[MAX_TOKEN_CHARS];
                 int32_t length = 0;
 
                 if (*cursor == '\\')
                     ++cursor;
-                while (*cursor != '\0' && *cursor != '\\' &&
-                       length < (int32_t)sizeof(token) - 1) {
+                while (*cursor != '\0') {
                     token[length++] = *cursor;
                     if (length >= (int32_t)sizeof(token) - 1)
                         break;
                     ++cursor;
+                    if (*cursor == '\\')
+                        break;
                 }
                 token[length] = '\0';
 

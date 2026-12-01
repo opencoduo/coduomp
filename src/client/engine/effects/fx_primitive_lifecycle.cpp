@@ -60,8 +60,9 @@ void CElectricity::Initialize()
     constexpr float kRandomUnit = 3.0517578125e-05f;
     constexpr float kRandomFrameScale = 1265536.0f;
 
+    /* Retail truncates the unrounded x87 product (0x004a2859..0x004a2868). */
     renderEntity.frame = static_cast<int32_t>(
-        static_cast<float>(coduo_crt_rand()) *
+        static_cast<long double>(coduo_crt_rand()) *
         kRandomUnit * kRandomFrameScale);
     renderEntity.electricityEndTime =
         static_cast<float>(timeEnd - timeStart + fxLastTime);
@@ -215,13 +216,15 @@ void CEmitter::SetLastEmitTime(int32_t value)
  * expression is inlined in FX_AddEmitter and CEmitter::Update. */
 void CEmitter::RandomizeDensity()
 {
-    constexpr double randomUnit = 3.0517578125e-05;
-    const double randomSigned =
-        static_cast<double>(coduo_crt_rand()) *
-            randomUnit * 2.0 - 1.0;
+    /* Retail keeps the signed random, variance product and density sum on the
+     * x87 stack and rounds once at the float store (0x004a0909..0x004a0926). */
+    constexpr long double randomUnit = 3.0517578125e-05L;
+    const long double randomSigned =
+        static_cast<long double>(coduo_crt_rand()) *
+            randomUnit * 2.0L - 1.0L;
     currentDensity = static_cast<float>(
-        randomSigned * static_cast<double>(variance) +
-        static_cast<double>(density));
+        randomSigned * static_cast<long double>(variance) +
+        static_cast<long double>(density));
 }
 
 /* Source: CoDUOMP.exe 0x004af320..0x004af353.

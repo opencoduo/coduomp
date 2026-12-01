@@ -305,31 +305,39 @@ void R_SetFrameFog(void)
             to->finishTime - to->startTime;
         const int32_t transitionElapsed =
             currentTime - to->startTime;
-        float transitionFraction;
+        WIDE_FLOAT transitionFraction;
 
         if (transitionDuration <= 0)
             transitionDuration = 1;
 
+        /* 0x004e42cf..0x004e439b keeps the FIDIV quotient on the x87 stack
+         * for its clamp and for every interpolated component. */
         transitionFraction =
-            (float)transitionElapsed / (float)transitionDuration;
+            (WIDE_FLOAT)transitionElapsed / transitionDuration;
         if (transitionFraction > 1.0f)
             transitionFraction = 1.0f;
 
         current->mode = to->mode;
         current->registered = qtrue;
 
-        current->start = from->start +
-            (to->start - from->start) * transitionFraction;
-        current->end = from->end +
-            (to->end - from->end) * transitionFraction;
-        current->density = from->density +
-            (to->density - from->density) * transitionFraction;
-        current->color[0] = from->color[0] +
-            (to->color[0] - from->color[0]) * transitionFraction;
-        current->color[1] = from->color[1] +
-            (to->color[1] - from->color[1]) * transitionFraction;
-        current->color[2] = from->color[2] +
-            (to->color[2] - from->color[2]) * transitionFraction;
+        current->start = (float)(
+            ((WIDE_FLOAT)to->start - from->start) * transitionFraction +
+            from->start);
+        current->end = (float)(
+            ((WIDE_FLOAT)to->end - from->end) * transitionFraction +
+            from->end);
+        current->density = (float)(
+            ((WIDE_FLOAT)to->density - from->density) * transitionFraction +
+            from->density);
+        current->color[0] = (float)(
+            ((WIDE_FLOAT)to->color[0] - from->color[0]) * transitionFraction +
+            from->color[0]);
+        current->color[1] = (float)(
+            ((WIDE_FLOAT)to->color[1] - from->color[1]) * transitionFraction +
+            from->color[1]);
+        current->color[2] = (float)(
+            ((WIDE_FLOAT)to->color[2] - from->color[2]) * transitionFraction +
+            from->color[2]);
 
         current->clearScreen =
             (to->clearScreen != qfalse || from->clearScreen != qfalse);
