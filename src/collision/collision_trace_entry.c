@@ -182,25 +182,15 @@ void CM_Trace(trace_t *trace,
         for (int32_t axis = 0; axis < 3; ++axis) {
             const float sphereOffset =
                 fabsf(traceWork.sphere.offset[axis]);
+            /* 0x428194..0x428289: each bound keeps the offset sum or
+             * difference in x87 precision until its single binary32 store. */
             if (traceWork.start[axis] <
                 traceWork.end[axis]) {
-                traceWork.bounds[0][axis] =
-                    traceWork.start[axis] -
-                    sphereOffset -
-                    traceWork.sphere.radius;
-                traceWork.bounds[1][axis] =
-                    traceWork.end[axis] +
-                    sphereOffset +
-                    traceWork.sphere.radius;
+                traceWork.bounds[0][axis] = (float)(((long double)traceWork.start[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((long double)traceWork.end[axis] + sphereOffset) + traceWork.sphere.radius);
             } else {
-                traceWork.bounds[0][axis] =
-                    traceWork.end[axis] -
-                    sphereOffset -
-                    traceWork.sphere.radius;
-                traceWork.bounds[1][axis] =
-                    traceWork.start[axis] +
-                    sphereOffset +
-                    traceWork.sphere.radius;
+                traceWork.bounds[0][axis] = (float)(((long double)traceWork.end[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((long double)traceWork.start[axis] + sphereOffset) + traceWork.sphere.radius);
             }
         }
     } else {
@@ -288,11 +278,10 @@ void CM_Trace(trace_t *trace,
         }
     }
 
+    /* 0x428505..0x428556: the delta-fraction product stays in x87
+     * precision through the start addition and endpoint store. */
     for (int32_t axis = 0; axis < 3; ++axis) {
-        traceWork.trace.endpos[axis] =
-            start[axis] +
-            traceWork.delta[axis] *
-                traceWork.trace.fraction;
+        traceWork.trace.endpos[axis] = (float)((long double)traceWork.delta[axis] * traceWork.trace.fraction + start[axis]);
     }
     *trace = traceWork.trace;
 }
