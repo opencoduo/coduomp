@@ -566,15 +566,18 @@ void AutospriteDeform(void)
         vec3_t left;
         vec3_t up;
 
+        /* Each lane sums on the x87 stack and stores once; X adds the first
+         * vertex third, Y and Z add the fourth vertex third
+         * (0x005221a2..0x005221ef). */
         center[0] =
-            (((vertices[stride * 2] + vertices[stride]) + vertices[0]) +
+            ((((WIDE_FLOAT)vertices[stride * 2] + vertices[stride]) + vertices[0]) +
              vertices[stride * 3]) * 0.25f;
         center[1] =
-            (((vertices[stride * 2 + 1] + vertices[stride + 1]) +
-              vertices[1]) + vertices[stride * 3 + 1]) * 0.25f;
+            ((((WIDE_FLOAT)vertices[stride + 1] + vertices[stride * 2 + 1]) +
+              vertices[stride * 3 + 1]) + vertices[1]) * 0.25f;
         center[2] =
-            (((vertices[stride * 2 + 2] + vertices[stride + 2]) +
-              vertices[2]) + vertices[stride * 3 + 2]) * 0.25f;
+            ((((WIDE_FLOAT)vertices[stride + 2] + vertices[stride * 2 + 2]) +
+              vertices[stride * 3 + 2]) + vertices[2]) * 0.25f;
 
         /* 0x005221f3..0x0052225b retains all three center deltas, the square
          * root, and the 0.707 scale in x87 registers until each left/up
