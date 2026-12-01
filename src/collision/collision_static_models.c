@@ -3,6 +3,7 @@
 
 #include "compat/crt/atof_compat.h"
 #include "compat/crt/msvc_compat.h"
+#include "compat/crt/scan_compat.h"
 #include "collision_world_sector.h"
 #include "qcommon/com_parse.h"
 #include "math/q_math.h"
@@ -284,20 +285,11 @@ void CM_LoadStaticModels(void)
                 }
                 strcpy(modelName, token);
             } else if (field == CM_STATIC_MODEL_FIELD_ORIGIN) {
-                (void)sscanf(
-                    token, "%f %f %f",
-                    &origin[0], &origin[1],
-                    &origin[2]);
+                (void)coduo_compat_scan_vec3(token, origin);
             } else if (field == CM_STATIC_MODEL_FIELD_ANGLES) {
-                (void)sscanf(
-                    token, "%f %f %f",
-                    &angles[0], &angles[1],
-                    &angles[2]);
+                (void)coduo_compat_scan_vec3(token, angles);
             } else if (field == CM_STATIC_MODEL_FIELD_SCALE_VECTOR) {
-                (void)sscanf(
-                    token, "%f %f %f",
-                    &scale[0], &scale[1],
-                    &scale[2]);
+                (void)coduo_compat_scan_vec3(token, scale);
             } else if (field == CM_STATIC_MODEL_FIELD_SCALE) {
                 scale[0] =
                     (float)coduo_compat_atof(token);
