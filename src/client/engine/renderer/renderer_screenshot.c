@@ -3,6 +3,8 @@
 #include "gl_api.h"
 #include "gl_state.h"
 #include "platform_gamma.h"
+#include "compat/coduo_native_x87.h"
+#include "compat/crt/asin_compat.h"
 #include "../math/vector_math.h"
 #include "qcommon/com_sprintf.h"
 
@@ -618,12 +620,12 @@ void RE_CubemapShot(const char *fileName, int32_t faceSize,
                                  R_CUBEMAP_BYTES_PER_SOURCE_PIXEL;
             vec3_t direction;
             double incidentAngle;
-            double refractedAngle;
-            double angleDifference;
+            long double refractedAngle;
+            long double angleDifference;
             double angleSum;
-            double sPolarized;
-            double pPolarized;
-            float reflectionFactor;
+            long double sPolarized;
+            long double pPolarized;
+            long double reflectionFactor;
             float scaledAlpha;
             int32_t component;
 
@@ -644,30 +646,37 @@ void RE_CubemapShot(const char *fileName, int32_t faceSize,
 
             if (direction[2] > 0.0f) {
                 /* 0x4c24a2..0x4c24cc stores the acos result as double but
-                 * feeds the retained x87 value directly to FSIN. */
+                 * feeds the retained x87 value directly to FSIN. Both acos
+                 * calls and the asin call at 0x4c24ce enter the CRT. */
                 const long double incidentAngleRaw =
-                    acosl((long double)direction[2]);
+                    coduomp_crt_acosl((double)direction[2]);
                 incidentAngle = (double)incidentAngleRaw;
-                refractedAngle = (double)asinl(
+                refractedAngle = coduomp_crt_asinl((double)(
                     ((long double)fresnelN0 /
                      (long double)fresnelN1) *
-                    sinl(incidentAngleRaw));
+                    coduo_x87_sinl(incidentAngleRaw)));
             } else {
                 const long double incidentAngleRaw =
-                    acosl(-(long double)direction[2]);
+                    coduomp_crt_acosl(-(double)direction[2]);
                 incidentAngle = (double)incidentAngleRaw;
-                refractedAngle = (double)asinl(
+                refractedAngle = coduomp_crt_asinl((double)(
                     ((long double)fresnelN1 /
                      (long double)fresnelN0) *
-                    sinl(incidentAngleRaw));
+                    coduo_x87_sinl(incidentAngleRaw)));
             }
 
-            angleDifference = incidentAngle - refractedAngle;
-            angleSum = incidentAngle + refractedAngle;
-            sPolarized = sin(angleDifference) / sin(angleSum);
-            pPolarized = tan(angleDifference) / tan(angleSum);
-            reflectionFactor = (float)(
-                0.5 * (sPolarized * sPolarized + pPolarized * pPolarized));
+            /* 0x4c24d3..0x4c2516 stores only the angle sum as double; the
+             * asin result, angle difference, inline FSIN/FPTAN quotients and
+             * reflection factor stay on the x87 stack through the clamp and
+             * the 255.0f scale stored at 0x4c255c. */
+            angleSum = (double)((long double)incidentAngle + refractedAngle);
+            angleDifference = (long double)incidentAngle - refractedAngle;
+            sPolarized = coduo_x87_sinl(angleDifference) /
+                         coduo_x87_sinl((long double)angleSum);
+            pPolarized = coduo_x87_tanl(angleDifference) /
+                         coduo_x87_tanl((long double)angleSum);
+            reflectionFactor =
+                (pPolarized * pPolarized + sPolarized * sPolarized) * 0.5;
             if (reflectionFactor < 0.0f)
                 reflectionFactor = 0.0f;
             else if (reflectionFactor > 1.0f)
@@ -676,7 +685,7 @@ void RE_CubemapShot(const char *fileName, int32_t faceSize,
             destination[0] = sourcePixel[2];
             destination[1] = sourcePixel[1];
             destination[2] = sourcePixel[0];
-            scaledAlpha = reflectionFactor * 255.0f;
+            scaledAlpha = (float)(reflectionFactor * 255.0f);
             destination[3] = (uint8_t)lrint(
                 (double)scaledAlpha + 9.31322574615478515625e-10);
             destination += R_CUBEMAP_BYTES_PER_OUTPUT_PIXEL;
