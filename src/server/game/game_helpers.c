@@ -204,9 +204,12 @@ void Com_Error(errorParm_t code, const char *format, ...)
 
     va_start(args, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted diagnostic to its fixed
-     * destination. */
-    (void)vsnprintf(buffer, sizeof(buffer), format, args);
+     * destination. The retail body (game RVA 0x2c570) formats with the module
+     * CRT vsprintf (0x595aa); the shared adapter keeps its floating
+     * conversions. */
+    (void)coduo_crt_vsnprintf(buffer, sizeof(buffer) - 1, format, args);
     va_end(args);
+    buffer[sizeof(buffer) - 1] = '\0';
 
     G_Error("%s", buffer);
 }
@@ -219,9 +222,12 @@ void Com_Printf(const char *format, ...)
 
     va_start(args, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted diagnostic to its fixed
-     * destination. */
-    (void)vsnprintf(buffer, sizeof(buffer), format, args);
+     * destination. The retail body (game RVA 0x2c5c0) formats with the module
+     * CRT vsprintf (0x595aa); the shared adapter keeps its floating
+     * conversions. */
+    (void)coduo_crt_vsnprintf(buffer, sizeof(buffer) - 1, format, args);
     va_end(args);
+    buffer[sizeof(buffer) - 1] = '\0';
 
     G_Printf("%s", buffer);
 }
