@@ -1214,8 +1214,24 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
 
             vec3_t center;
             vec3_t startToCenter;
-            DObjMatrixTransformVector43(part->center, basePose, center);
-            startToCenter[0] = start[0] - center[0];
+            /* Retail inlines this transform (0x00495462..0x004954ba): lane 0
+             * sums X, Y, Z plus origin and stays on the x87 stack for both
+             * start and end subtractions, lane 1 sums X, Y, Z and lane 2 sums
+             * Z, X, Y before their float stores. */
+            const long double centerXRaw =
+                (((long double)part->center[0] * basePose->axis[0][0] +
+                  (long double)part->center[1] * basePose->axis[1][0]) +
+                 (long double)part->center[2] * basePose->axis[2][0]) +
+                basePose->origin[0];
+            center[1] = (float)((((long double)part->center[0] * basePose->axis[0][1] +
+                                  (long double)part->center[1] * basePose->axis[1][1]) +
+                                 (long double)part->center[2] * basePose->axis[2][1]) +
+                                basePose->origin[1]);
+            center[2] = (float)((((long double)part->center[2] * basePose->axis[2][2] +
+                                  (long double)part->center[0] * basePose->axis[0][2]) +
+                                 (long double)part->center[1] * basePose->axis[1][2]) +
+                                basePose->origin[2]);
+            startToCenter[0] = (float)((long double)start[0] - centerXRaw);
             startToCenter[1] = start[1] - center[1];
             /* 0x004954e1 retains the unrounded Z subtraction through the dot;
              * its float copy is reloaded only by the later nearest-point path. */
@@ -1230,37 +1246,38 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
                       (long double)delta[0]) *
                 (long double)invLenSq;
             float projection = (float)projectionRaw;
-            float distanceSq;
+            long double distanceSqRaw;
 
-            /* 0x00495503 FST stores projection, while both bounds compare the
-             * retained x87 result. */
+            /* 0x00495503 FST stores projection; the upper bound compares the
+             * retained x87 result and the lower bound reloads the stored
+             * float (0x00495516). Each squared distance and its lanes stay
+             * on the x87 stack until the radius subtraction is stored
+             * (0x00495527..0x004955a3). */
             if (projectionRaw < (long double)1.0f) {
-                if (projectionRaw > (long double)0.0f) {
-                    vec3_t nearest = {
-                        startToCenter[0] + delta[0] * projection,
-                        startToCenter[1] + delta[1] * projection,
-                        startToCenter[2] + delta[2] * projection
-                    };
-                    distanceSq = nearest[2] * nearest[2] +
-                                 nearest[1] * nearest[1] +
-                                 nearest[0] * nearest[0];
+                if (projection > 0.0f) {
+                    const long double nearestX =
+                        (long double)projection * delta[0] + startToCenter[0];
+                    const long double nearestY =
+                        (long double)projection * delta[1] + startToCenter[1];
+                    const long double nearestZ =
+                        (long double)projection * delta[2] + startToCenter[2];
+                    distanceSqRaw = (nearestZ * nearestZ + nearestY * nearestY) +
+                                    nearestX * nearestX;
                 } else {
-                    distanceSq =
-                        startToCenter[2] * startToCenter[2] +
-                        startToCenter[1] * startToCenter[1] +
-                        startToCenter[0] * startToCenter[0];
+                    distanceSqRaw =
+                        ((long double)startToCenter[2] * startToCenter[2] +
+                         (long double)startToCenter[1] * startToCenter[1]) +
+                        (long double)startToCenter[0] * startToCenter[0];
                 }
             } else {
-                vec3_t endToCenter = {
-                    end[0] - center[0], end[1] - center[1],
-                    end[2] - center[2]
-                };
-                distanceSq = endToCenter[2] * endToCenter[2] +
-                             endToCenter[1] * endToCenter[1] +
-                             endToCenter[0] * endToCenter[0];
+                const long double endToCenterX = (long double)end[0] - centerXRaw;
+                const long double endToCenterY = (long double)end[1] - center[1];
+                const long double endToCenterZ = (long double)end[2] - center[2];
+                distanceSqRaw = (endToCenterZ * endToCenterZ + endToCenterY * endToCenterY) +
+                                endToCenterX * endToCenterX;
             }
 
-            float radiusDelta = part->radiusSq - distanceSq;
+            float radiusDelta = (float)((long double)part->radiusSq - distanceSqRaw);
             if (radiusDelta <= 0.0f) {
                 continue;
             }
