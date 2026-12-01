@@ -502,15 +502,16 @@ void R_ShowLeafLights(const vec3_t point, const trRefEntity_t *entity)
     showMode = r_showLeafLights->integer;
     if (showMode == R_SHOW_LEAF_LIGHTS_VIEW_CONE) {
         vec3_t viewDirection;
-        float viewDot;
+        WIDE_FLOAT viewDot;
 
         viewDirection[0] = point[0] - tr.refdef.vieworg[0];
         viewDirection[1] = point[1] - tr.refdef.vieworg[1];
         viewDirection[2] = point[2] - tr.refdef.vieworg[2];
         VectorNormalizeFast(viewDirection);
-        viewDot = tr.refdef.viewaxis[0][2] * viewDirection[2] +
-                  tr.refdef.viewaxis[0][1] * viewDirection[1] +
-                  tr.refdef.viewaxis[0][0] * viewDirection[0];
+        /* The dot is compared unstored (0x004c6121..0x004c6143). */
+        viewDot = (WIDE_FLOAT)tr.refdef.viewaxis[0][2] * viewDirection[2] +
+                  (WIDE_FLOAT)tr.refdef.viewaxis[0][1] * viewDirection[1] +
+                  (WIDE_FLOAT)tr.refdef.viewaxis[0][0] * viewDirection[0];
         if (viewDot < SHOW_LEAF_LIGHT_VIEW_DOT_MINIMUM)
             return;
     }
@@ -583,16 +584,18 @@ void R_ShowLeafLights(const vec3_t point, const trRefEntity_t *entity)
 
         float yOffset = -sampleRadius;
         while (yOffset <= sampleRadius) {
+            /* 0x004c6300..0x004c6315: product unstored until the add. */
             traceStart[1] = point[1] +
-                yOffset * DIFFUSE_SUN_TRACE_START_SCALE;
+                (WIDE_FLOAT)yOffset * DIFFUSE_SUN_TRACE_START_SCALE;
             traceEnd[1] = point[1] + yOffset;
 
             float xOffset = -sampleRadius;
             while (xOffset <= sampleRadius) {
                 qboolean skyVisible;
 
+                /* 0x004c6340..0x004c6355: product unstored until the add. */
                 traceStart[0] = point[0] +
-                    xOffset * DIFFUSE_SUN_TRACE_START_SCALE;
+                    (WIDE_FLOAT)xOffset * DIFFUSE_SUN_TRACE_START_SCALE;
                 traceEnd[0] = point[0] + xOffset;
                 skyVisible = R_LightCacheSkyTrace(traceStart, traceEnd) != 0
                                  ? qtrue
