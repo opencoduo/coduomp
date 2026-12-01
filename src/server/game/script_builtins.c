@@ -4767,7 +4767,9 @@ char *Script_LowercaseString(char *value)
 
     if (value != NULL) {
         while (*value != '\0') {
-            *value = (char)tolower(coduo_ctype_signed_byte_arg(*value));
+            /* Windows game 0x3d5cd calls the module CRT _strlwr (0x69b36):
+             * C-locale 'A'..'Z' folding in place. */
+            *value = (char)coduo_crt_tolower(*value);
             value++;
         }
         result = value;
