@@ -479,8 +479,10 @@ qboolean WatersEquivalent(const shader_water_map_t *first,
         (sqrtl(firstLengthSquared * secondLengthSquared) +
          R_WATER_EQ_DIRECTION_EPSILON);
 
-    return fabsl(directionCosine - 1.0L) <= R_WATER_EQ_FINE_EPSILON
-        ? qtrue : qfalse;
+    /* 0x0051c767..0x0051c77a rejects only an ordered difference above the
+     * epsilon; an unordered comparison returns qtrue. */
+    return fabsl(directionCosine - 1.0L) > R_WATER_EQ_FINE_EPSILON
+        ? qfalse : qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x0051c7a0..0x0051c8fd.
