@@ -151,8 +151,10 @@ void CG_FakeTrajectoryEffects(int32_t entityNum, int32_t weaponIndex,
     };
 
     for (int32_t i = 0; i < FAKE_TRAJECTORY_COUNT; i++) {
-        float spread = (float)coduo_crt_rand() * FAKE_TRAJECTORY_RAND_SCALE *
-                       weapon->maxSpread + weapon->hipSpreadStandMin;
+        /* 0x30045953..0x30045969: the scaled product stays on the x87 stack into
+         * the FADD; only the spread store rounds. */
+        float spread = (float)((long double)((float)coduo_crt_rand() * FAKE_TRAJECTORY_RAND_SCALE) *
+                       weapon->maxSpread + weapon->hipSpreadStandMin);
         vec3_t end;
         trace_t trace;
         trace_t refined;
