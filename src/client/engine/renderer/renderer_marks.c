@@ -448,39 +448,48 @@ int32_t RE_MarkFragments(int32_t pointCount, const vec3_t *points,
             edge[component] = points[nextIndex][component] -
                               points[index][component];
 
-        clipPlaneNormals[index][0] =
-            edge[1] * projectionAxis[0][2] -
-            edge[2] * projectionAxis[0][1];
-        clipPlaneNormals[index][1] =
-            edge[2] * projectionAxis[0][0] -
-            edge[0] * projectionAxis[0][2];
-        clipPlaneNormals[index][2] =
-            edge[0] * projectionAxis[0][1] -
-            edge[1] * projectionAxis[0][0];
+        /* 0x00516bf5..0x00516c29: both products stay on the x87 stack
+         * until each normal component is stored. */
+        clipPlaneNormals[index][0] = (float)(
+            (WIDE_FLOAT)edge[1] * projectionAxis[0][2] -
+            (WIDE_FLOAT)edge[2] * projectionAxis[0][1]);
+        clipPlaneNormals[index][1] = (float)(
+            (WIDE_FLOAT)edge[2] * projectionAxis[0][0] -
+            (WIDE_FLOAT)edge[0] * projectionAxis[0][2]);
+        clipPlaneNormals[index][2] = (float)(
+            (WIDE_FLOAT)edge[0] * projectionAxis[0][1] -
+            (WIDE_FLOAT)edge[1] * projectionAxis[0][0]);
         (void)VectorNormalize(clipPlaneNormals[index]);
 
-        clipPlaneDistances[index] =
-            points[index][0] * clipPlaneNormals[index][0] +
-            points[index][1] * clipPlaneNormals[index][1] +
-            points[index][2] * clipPlaneNormals[index][2];
+        /* 0x00516c37..0x00516c67 sums Y, Z, then X without intermediate
+         * stores. */
+        clipPlaneDistances[index] = (float)(
+            ((WIDE_FLOAT)clipPlaneNormals[index][1] * points[index][1] +
+             (WIDE_FLOAT)points[index][2] * clipPlaneNormals[index][2]) +
+            (WIDE_FLOAT)clipPlaneNormals[index][0] * points[index][0]);
     }
 
     memcpy(clipPlaneNormals[clippedSourcePointCount], projectionAxis[0],
            sizeof(vec3_t));
-    clipPlaneDistances[clippedSourcePointCount] =
-        points[0][0] * projectionAxis[0][0] +
-        points[0][1] * projectionAxis[0][1] +
-        points[0][2] * projectionAxis[0][2] - projectionRadius;
+    /* 0x00516ca4..0x00516d06 sums Y, Z, then X and subtracts the radius
+     * before the only store. */
+    clipPlaneDistances[clippedSourcePointCount] = (float)(
+        (((WIDE_FLOAT)projectionAxis[0][1] * points[0][1] +
+          (WIDE_FLOAT)projectionAxis[0][2] * points[0][2]) +
+         (WIDE_FLOAT)projectionAxis[0][0] * points[0][0]) -
+        projectionRadius);
 
     for (component = 0; component < 3; ++component) {
         clipPlaneNormals[clippedSourcePointCount + 1][component] =
             -projectionAxis[0][component];
     }
-    clipPlaneDistances[clippedSourcePointCount + 1] =
-        points[0][0] * clipPlaneNormals[clippedSourcePointCount + 1][0] +
-        points[0][1] * clipPlaneNormals[clippedSourcePointCount + 1][1] +
-        points[0][2] * clipPlaneNormals[clippedSourcePointCount + 1][2] -
-        projectionRadius;
+    /* 0x00516d23..0x00516d4d keeps the products and sums live until the
+     * final store. */
+    clipPlaneDistances[clippedSourcePointCount + 1] = (float)(
+        (((WIDE_FLOAT)points[0][0] * clipPlaneNormals[clippedSourcePointCount + 1][0] +
+          (WIDE_FLOAT)points[0][1] * clipPlaneNormals[clippedSourcePointCount + 1][1]) +
+         (WIDE_FLOAT)points[0][2] * clipPlaneNormals[clippedSourcePointCount + 1][2]) -
+        projectionRadius);
     clipPlaneCount = clippedSourcePointCount + R_MARK_EXTRA_CLIP_PLANES;
 
     R_BoxSurfaces_r(tr.world->nodes, boundsMin, boundsMax, surfaceBuffer,
@@ -553,12 +562,14 @@ int32_t RE_MarkFragments(int32_t pointCount, const vec3_t *points,
                 edge1[component] = (*trianglePoints[2])[component] -
                                    (*trianglePoints[1])[component];
             }
-            triangleNormal[0] =
-                edge0[1] * edge1[2] - edge0[2] * edge1[1];
-            triangleNormal[1] =
-                edge0[2] * edge1[0] - edge0[0] * edge1[2];
-            triangleNormal[2] =
-                edge0[0] * edge1[1] - edge0[1] * edge1[0];
+            /* 0x00516fa9..0x00516fe7: both products stay live until each
+             * normal component is stored. */
+            triangleNormal[0] = (float)(
+                (WIDE_FLOAT)edge0[1] * edge1[2] - (WIDE_FLOAT)edge0[2] * edge1[1]);
+            triangleNormal[1] = (float)(
+                (WIDE_FLOAT)edge0[2] * edge1[0] - (WIDE_FLOAT)edge0[0] * edge1[2]);
+            triangleNormal[2] = (float)(
+                (WIDE_FLOAT)edge0[0] * edge1[1] - (WIDE_FLOAT)edge0[1] * edge1[0]);
             (void)VectorNormalize(triangleNormal);
 
             /* 0x00516ff2..0x00517015 sums X, Z, then Y and compares the
@@ -597,14 +608,16 @@ int32_t RE_MarkFragments(int32_t pointCount, const vec3_t *points,
                             outputPoint->xyz[component] -
                             projectionOrigin[component];
                     }
-                    outputPoint->st[0] = 0.5f + textureScale *
-                        ((relativePoint[2] * projectionAxis[1][2] +
-                          relativePoint[1] * projectionAxis[1][1]) +
-                         relativePoint[0] * projectionAxis[1][0]);
-                    outputPoint->st[1] = 0.5f + textureScale *
-                        ((relativePoint[0] * projectionAxis[2][0] +
-                          relativePoint[2] * projectionAxis[2][2]) +
-                         relativePoint[1] * projectionAxis[2][1]);
+                    /* 0x00517109..0x00517152: each dot product, scale and
+                     * 0.5 bias stay on the x87 stack until the store. */
+                    outputPoint->st[0] = (float)(0.5L + textureScale *
+                        (((WIDE_FLOAT)relativePoint[2] * projectionAxis[1][2] +
+                          (WIDE_FLOAT)relativePoint[1] * projectionAxis[1][1]) +
+                         (WIDE_FLOAT)relativePoint[0] * projectionAxis[1][0]));
+                    outputPoint->st[1] = (float)(0.5L + textureScale *
+                        (((WIDE_FLOAT)relativePoint[0] * projectionAxis[2][0] +
+                          (WIDE_FLOAT)relativePoint[2] * projectionAxis[2][2]) +
+                         (WIDE_FLOAT)relativePoint[1] * projectionAxis[2][1]));
                 }
             }
 
