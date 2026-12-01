@@ -1,5 +1,6 @@
 #include "server_operator_runtime.h"
 
+#include "compat/crt/atoi_compat.h"
 #include "qcommon/info.h"
 #include "qcommon/net_text.h"
 #include "qcommon/q_command.h"
@@ -157,7 +158,7 @@ void SV_ConTell_f(void)
         return;
     }
 
-    const int32_t clientNum = atoi(Cmd_Argv(1));
+    const int32_t clientNum = coduo_compat_atoi(Cmd_Argv(1));
     if (clientNum < 0 || clientNum >= sv_maxclients->integer) {
         return;
     }
