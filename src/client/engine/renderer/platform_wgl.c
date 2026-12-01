@@ -1863,10 +1863,18 @@ void GLW_ApplyRendererAutoConfig(void)
     }
 
     while ((token = Com_Parse(&parseCursor))[0] != '\0') {
-        const size_t rendererPrefixLength = strlen(token);
-        if (rendererPrefixLength > bestRendererPrefixLength &&
-            Q_stricmpn(glConfig.rendererString, token,
-                       (int32_t)rendererPrefixLength) == 0) {
+        /* 0x004f6aa1..0x004f6ad4 folds the renderer byte zero-extended and
+         * the table byte sign-extended through C-locale tolower, so bytes
+         * 0x80..0xff never match. */
+        size_t rendererPrefixLength = 0;
+        while (glConfig.rendererString != NULL &&
+               token[rendererPrefixLength] != '\0' &&
+               coduo_crt_tolower((int8_t)token[rendererPrefixLength]) ==
+                   coduo_crt_tolower((uint8_t)glConfig.rendererString[rendererPrefixLength])) {
+            ++rendererPrefixLength;
+        }
+        if (token[rendererPrefixLength] == '\0' &&
+            rendererPrefixLength > bestRendererPrefixLength) {
             bestRendererPrefixLength = rendererPrefixLength;
 
             for (int32_t cvarIndex = 0; cvarIndex < cvarCount; ++cvarIndex) {
