@@ -1,3 +1,4 @@
+#include "compat/crt/ceil_compat.h"
 #include "compat/crt/floor_compat.h"
 #include "qcommon/precompiler.h"
 #include "ui_module_loader.h"
@@ -436,7 +437,7 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
         return CL_UISyscallFloatResult((float)coduomp_crt_floor(
             (double)CL_UISyscallFloatArgument(UI_ARG(1))));
     case UI_CEIL:
-        return CL_UISyscallFloatResult((float)ceil(
+        return CL_UISyscallFloatResult((float)coduomp_crt_ceil(
             (double)CL_UISyscallFloatArgument(UI_ARG(1))));
     case UI_MALLOC:
         return (intptr_t)Z_MallocInternal(UI_SIZE(1));

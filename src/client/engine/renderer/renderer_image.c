@@ -9,6 +9,7 @@
 #include "qcommon/com_sprintf.h"
 #include "compat/crt/qsort_compat.h"
 #include "reticle_upscale_compat.h"
+#include "compat/crt/scan_compat.h"
 
 #include <math.h>
 #include <setjmp.h>
@@ -3211,6 +3212,7 @@ void R_UnmangleTextureName(const char *originalName,
                            uint32_t *textureTarget, uint32_t *flags,
                            float colorScale[4], float *heightScale)
 {
+    enum { R_MANGLED_HEIGHT_FIELDS = 1, R_MANGLED_COLOR_FIELDS = 4 };
     const char *mangledTextureName = mangledName + 5;
     const char *separator = strchr(mangledTextureName, ':');
     const size_t textureNameLength = (size_t)(separator - mangledTextureName);
@@ -3231,17 +3233,14 @@ void R_UnmangleTextureName(const char *originalName,
     }
 
     if (strncmp(mangledName, "$h2n", 4) == 0) {
-        (void)sscanf(separator + 1, "%x/%x/%g", textureTarget, flags,
-                     heightScale);
+        (void)coduo_crt_scan_hex_pair_floats(separator + 1, textureTarget, flags, heightScale, R_MANGLED_HEIGHT_FIELDS);
         colorScale[0] = 1.0f;
         colorScale[1] = 1.0f;
         colorScale[2] = 1.0f;
         colorScale[3] = 1.0f;
     } else {
         const int32_t fieldCount =
-            sscanf(separator + 1, "%x/%x/%g/%g/%g/%g", textureTarget,
-                   flags, &colorScale[0], &colorScale[1], &colorScale[2],
-                   &colorScale[3]);
+            coduo_crt_scan_hex_pair_floats(separator + 1, textureTarget, flags, colorScale, R_MANGLED_COLOR_FIELDS);
         if (fieldCount < 3)
             colorScale[0] = 1.0f;
         if (fieldCount < 5) {

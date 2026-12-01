@@ -1397,25 +1397,33 @@ static void R_XModelWorldBounds(const trRefEntity_t *entity,
                                 vec3_t mins, vec3_t maxs)
 {
     float axisLengthSquared[3];
+    long double firstAxisLengthSquaredRaw = 0.0L;
 
     for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
         const vec3_t *axis = &entity->e.axis[axisIndex];
-        axisLengthSquared[axisIndex] = (float)(
+        const long double lengthSquaredRaw =
             ((long double)(*axis)[0] * (*axis)[0] +
              (long double)(*axis)[1] * (*axis)[1]) +
-            (long double)(*axis)[2] * (*axis)[2]);
+            (long double)(*axis)[2] * (*axis)[2];
+
+        if (axisIndex == 0)
+            firstAxisLengthSquaredRaw = lengthSquaredRaw;
+        axisLengthSquared[axisIndex] = (float)lengthSquaredRaw;
     }
 
-    float maximumAxisLengthSquared = axisLengthSquared[0];
-    if (maximumAxisLengthSquared < axisLengthSquared[1])
-        maximumAxisLengthSquared = axisLengthSquared[1];
-    if (maximumAxisLengthSquared < axisLengthSquared[2])
-        maximumAxisLengthSquared = axisLengthSquared[2];
+    /* 0x0051129c..0x005112a3 stores the first square and also keeps it
+     * unrounded in x87 as the running maximum. 0x005112eb compares the
+     * stored float with the second square; 0x005112ff compares the running
+     * value (still unrounded when the first axis wins) with the third. */
+    long double maximumAxisLengthSquaredRaw = firstAxisLengthSquaredRaw;
+    if (axisLengthSquared[0] < axisLengthSquared[1])
+        maximumAxisLengthSquaredRaw = axisLengthSquared[1];
+    if (maximumAxisLengthSquaredRaw < (long double)axisLengthSquared[2])
+        maximumAxisLengthSquaredRaw = axisLengthSquared[2];
 
     /* 0x00511310 keeps the x87 square root live through all six bound
      * products; there is no intervening single-precision spill. */
-    const long double boundsScaleRaw =
-        sqrtl((long double)maximumAxisLengthSquared);
+    const long double boundsScaleRaw = sqrtl(maximumAxisLengthSquaredRaw);
     const XModelInfo *model =
         entity->e.dobj->models[0]->info;
 

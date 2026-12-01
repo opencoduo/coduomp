@@ -496,6 +496,332 @@ double coduo_crt_atof(const char *string)
 }
 
 enum {
+    CODUO_CRT_OUTPUT_DIGITS = 17,
+    CODUO_CRT_OUTPUT_BUFFER = 24,
+    CODUO_CRT_OUTPUT_WORD_BITS = 32,
+    CODUO_CRT_OUTPUT_ALIGN_SHIFT = 8,
+    CODUO_CRT_OUTPUT_DIGIT_SHIFT = 24,
+    CODUO_CRT_OUTPUT_FRACTION_EXPONENT = 16382,
+    CODUO_CRT_OUTPUT_BINARY64_BIAS_ADJUST = 15360,
+    CODUO_CRT_OUTPUT_ESTIMATE_EXPONENT_FACTOR = 19728,
+    CODUO_CRT_OUTPUT_ESTIMATE_BYTE_FACTOR = 77,
+    CODUO_CRT_OUTPUT_ESTIMATE_BYTE_SHIFT = 8,
+    CODUO_CRT_OUTPUT_ESTIMATE_SHIFT = 16,
+    CODUO_CRT_OUTPUT_SPECIAL_POSITION = 1,
+    CODUO_CRT_FORMAT_G_PRECISION = 6,
+    CODUO_CRT_FORMAT_G_MIN_EXPONENT = -4,
+    CODUO_CRT_FORMAT_BUFFER = 32,
+    CODUO_CRT_FORMAT_EXPONENT_HUNDREDS = 100,
+    CODUO_CRT_FORMAT_EXPONENT_TENS = 10
+};
+
+#define CODUO_CRT_OUTPUT_ESTIMATE_OFFSET UINT32_C(0x134312f4)
+#define CODUO_CRT_OUTPUT_INTEGER_BIT UINT32_C(0x80000000)
+#define CODUO_CRT_OUTPUT_QUIET_BIT UINT32_C(0x40000000)
+#define CODUO_CRT_OUTPUT_INDEFINITE_HIGH UINT32_C(0xc0000000)
+#define CODUO_CRT_OUTPUT_DIGIT_MASK UINT32_C(0x00ffffff)
+
+/* Decimal coefficient produced by the CRT's 17-digit converter. */
+typedef struct {
+    int position;
+    char sign;
+    char digits[CODUO_CRT_OUTPUT_BUFFER];
+} coduo_crt_output_decimal_t;
+
+/* NOT_FROM_ORIGINAL_SOURCE: one-bit left shift of the 96-bit fixed-point
+ * word, least significant word first (engine RVA 17e696). */
+static void coduo_crt_output_shift_left96(uint32_t words[3])
+{
+    words[2] = words[2] << 1 | words[1] >> (CODUO_CRT_OUTPUT_WORD_BITS - 1);
+    words[1] = words[1] << 1 | words[0] >> (CODUO_CRT_OUTPUT_WORD_BITS - 1);
+    words[0] <<= 1;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: one-bit logical right shift (engine RVA 17e6c4). */
+static void coduo_crt_output_shift_right96(uint32_t words[3])
+{
+    words[0] = words[0] >> 1 | words[1] << (CODUO_CRT_OUTPUT_WORD_BITS - 1);
+    words[1] = words[1] >> 1 | words[2] << (CODUO_CRT_OUTPUT_WORD_BITS - 1);
+    words[2] >>= 1;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: 96-bit addition modulo 2^96 (engine RVA 17e638). */
+static void coduo_crt_output_add96(uint32_t words[3], const uint32_t addend[3])
+{
+    uint32_t carry = 0;
+    for (int i = 0; i < 3; ++i) {
+        const uint32_t sum = words[i] + addend[i];
+        const uint32_t next = sum < words[i];
+        words[i] = sum + carry;
+        carry = next | (words[i] < sum);
+    }
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: the converter's zero coefficient, " 0" at
+ * position 0, shared by zero input and an all-zero 17-digit expansion. */
+static void coduo_crt_output_zero(coduo_crt_output_decimal_t *output)
+{
+    output->position = 0;
+    output->sign = ' ';
+    output->digits[0] = '0';
+    output->digits[1] = '\0';
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: engine RVAs 17df14 (binary64 to the 80-bit
+ * integer significand) and 17eced (mode zero, 17 digits, as requested by
+ * 17dfce). Zero of either sign becomes " 0" with position 0. Infinity and
+ * NaN produce position 1 and the tokens 1#INF, 1#SNAN, 1#IND (negative
+ * quiet NaN with an empty payload) or 1#QNAN. A finite value is scaled by
+ * an integer estimate of its decimal exponent through the shared power
+ * multiplication, corrected by the stored 1/10 constant when it reaches
+ * one, then expanded to 18 digits in 96-bit fixed point. The 18th digit
+ * rounds half up; otherwise trailing zeros are removed. Pure integer code. */
+static void coduo_crt_output_decimal(uint64_t bits, coduo_crt_output_decimal_t *output)
+{
+    static const coduo_crt_decimal80_t tenth = {{0xcccc, 0xcccc, 0xcccc, 0xcccc, 0xcccc}, 0x3ffb};
+    const unsigned binaryExponent = (unsigned)(bits >> 52) & 0x7ffu;
+    uint64_t significand = (bits & UINT64_C(0x000fffffffffffff)) << 11;
+    unsigned exponent;
+
+    output->sign = (bits >> 63) != 0 ? '-' : ' ';
+    if (binaryExponent == 0) {
+        if (significand == 0) {
+            coduo_crt_output_zero(output);
+            return;
+        }
+        exponent = CODUO_CRT_OUTPUT_BINARY64_BIAS_ADJUST + 1;
+        while ((significand >> 63) == 0) {
+            significand <<= 1;
+            --exponent;
+        }
+    } else {
+        significand |= UINT64_C(1) << 63;
+        exponent = binaryExponent == 0x7ffu ? (unsigned)CODUO_CRT_EXTENDED_INFINITY
+                                            : binaryExponent + CODUO_CRT_OUTPUT_BINARY64_BIAS_ADJUST;
+    }
+
+    const uint32_t high = (uint32_t)(significand >> 32);
+    const uint32_t low = (uint32_t)significand;
+    if (exponent == CODUO_CRT_EXTENDED_INFINITY) {
+        const char *token;
+        if ((high != CODUO_CRT_OUTPUT_INTEGER_BIT || low != 0) && (high & CODUO_CRT_OUTPUT_QUIET_BIT) == 0)
+            token = "1#SNAN";
+        else if (output->sign == '-' && high == CODUO_CRT_OUTPUT_INDEFINITE_HIGH && low == 0)
+            token = "1#IND";
+        else if (high == CODUO_CRT_OUTPUT_INTEGER_BIT && low == 0)
+            token = "1#INF";
+        else
+            token = "1#QNAN";
+        output->position = CODUO_CRT_OUTPUT_SPECIAL_POSITION;
+        strcpy(output->digits, token);
+        return;
+    }
+
+    /* 17edf0..17ee1b: the low 16 bits of the arithmetic shift, sign-extended. */
+    const uint32_t estimate = exponent * (uint32_t)CODUO_CRT_OUTPUT_ESTIMATE_EXPONENT_FACTOR +
+        ((exponent >> CODUO_CRT_OUTPUT_ESTIMATE_BYTE_SHIFT) + 2u * (high >> CODUO_CRT_OUTPUT_DIGIT_SHIFT)) *
+            (uint32_t)CODUO_CRT_OUTPUT_ESTIMATE_BYTE_FACTOR -
+        CODUO_CRT_OUTPUT_ESTIMATE_OFFSET;
+    const uint32_t estimateHigh = (estimate >> CODUO_CRT_OUTPUT_ESTIMATE_SHIFT) & 0xffffu;
+    int position = (int)(estimateHigh & 0x7fffu) - (int)(estimateHigh & 0x8000u);
+
+    /* The constructed extension word is zero, so the scale helper's clearing
+     * of it matches the output caller's preserve-extension mode. */
+    coduo_crt_decimal80_t scaled = {
+        {0, (uint16_t)low, (uint16_t)(low >> 16), (uint16_t)high, (uint16_t)(high >> 16)},
+        (uint16_t)exponent
+    };
+    coduo_crt_scale_decimal80(&scaled, -position);
+    if (scaled.exponent >= CODUO_CRT_EXTENDED_BIAS) {
+        ++position;
+        coduo_crt_multiply_decimal80(&scaled, &tenth);
+    }
+
+    uint32_t fraction[3] = {
+        (uint32_t)scaled.significand[0] | (uint32_t)scaled.significand[1] << 16,
+        (uint32_t)scaled.significand[2] | (uint32_t)scaled.significand[3] << 16,
+        (uint32_t)scaled.significand[4]
+    };
+    const int alignment = (int)scaled.exponent - CODUO_CRT_OUTPUT_FRACTION_EXPONENT;
+    for (int i = 0; i < CODUO_CRT_OUTPUT_ALIGN_SHIFT; ++i)
+        coduo_crt_output_shift_left96(fraction);
+    if (alignment < 0) {
+        for (unsigned count = (unsigned)-alignment & 0xffu; count != 0; --count)
+            coduo_crt_output_shift_right96(fraction);
+    }
+
+    char digits[CODUO_CRT_OUTPUT_DIGITS + 1];
+    for (int i = 0; i <= CODUO_CRT_OUTPUT_DIGITS; ++i) {
+        const uint32_t saved[3] = {fraction[0], fraction[1], fraction[2]};
+        coduo_crt_output_shift_left96(fraction);
+        coduo_crt_output_shift_left96(fraction);
+        coduo_crt_output_add96(fraction, saved);
+        coduo_crt_output_shift_left96(fraction);
+        digits[i] = (char)('0' + (fraction[2] >> CODUO_CRT_OUTPUT_DIGIT_SHIFT));
+        fraction[2] &= CODUO_CRT_OUTPUT_DIGIT_MASK;
+    }
+
+    int last = CODUO_CRT_OUTPUT_DIGITS - 1;
+    if (digits[CODUO_CRT_OUTPUT_DIGITS] >= '5') {
+        while (last >= 0 && digits[last] == '9')
+            digits[last--] = '0';
+        if (last < 0) {
+            last = 0;
+            ++position;
+        }
+        ++digits[last];
+    } else {
+        while (last >= 0 && digits[last] == '0')
+            --last;
+        if (last < 0) {
+            coduo_crt_output_zero(output);
+            return;
+        }
+    }
+    memcpy(output->digits, digits, (size_t)last + 1);
+    output->digits[last + 1] = '\0';
+    output->position = position;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: engine RVA 17de9d. Copy count coefficient bytes
+ * after a leading zero, padding with zeros, then round half up on the next
+ * coefficient byte. A carry into the leading zero keeps it and advances the
+ * decimal position; otherwise the leading zero is removed. */
+static void coduo_crt_format_round_digits(char *output, int count, const char *digits, int *position)
+{
+    char *cursor = output;
+    *cursor++ = '0';
+    for (int i = 0; i < count; ++i)
+        *cursor++ = *digits != '\0' ? *digits++ : '0';
+    *cursor = '\0';
+    if (count >= 0 && (signed char)*digits >= '5') {
+        --cursor;
+        while (*cursor == '9')
+            *cursor-- = '0';
+        ++*cursor;
+    }
+    if (*output == '1')
+        ++*position;
+    else
+        memmove(output, output + 1, strlen(output + 1) + 1);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: engine RVA 1780dc moves a terminated string. */
+static void coduo_crt_format_insert(char *cursor, size_t count)
+{
+    if (count != 0)
+        memmove(cursor + count, cursor, strlen(cursor) + 1);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: %g, precision 6, without flags or width: the
+ * _output path at engine RVAs 171738..1718fc and its converter 1783ab.
+ * _cftog (178311) selects exponent form when the rounded exponent is below
+ * -4 or at least the precision; _cftoe2 (1780f9) always writes a signed
+ * three-digit exponent; _cftof2 (178213) writes fixed form, dropping the
+ * carried extra digit first. _cropzeros (178039) then removes trailing
+ * fractional zeros and a bare decimal point. The C-locale radix is '.'. */
+static void coduo_crt_format_g_text(char *buffer, uint64_t bits)
+{
+    const int precision = CODUO_CRT_FORMAT_G_PRECISION;
+    coduo_crt_output_decimal_t decimal;
+    coduo_crt_output_decimal(bits, &decimal);
+
+    const int negative = decimal.sign == '-';
+    int position = decimal.position;
+    const int magnitude = position - 1;
+    char *digits = buffer + negative;
+    coduo_crt_format_round_digits(digits, precision, decimal.digits, &position);
+    const int carried = magnitude < position - 1;
+
+    char *cursor = buffer;
+    if (position - 1 < CODUO_CRT_FORMAT_G_MIN_EXPONENT || position - 1 >= precision) {
+        coduo_crt_format_insert(digits, precision > 0);
+        if (negative)
+            *cursor++ = '-';
+        if (precision > 0) {
+            cursor[0] = cursor[1];
+            *++cursor = '.';
+        }
+        char *exponentText = strcpy(cursor + precision, "e+000");
+        ++exponentText;
+        if (decimal.digits[0] != '0') {
+            int exponent = position - 1;
+            if (exponent < 0) {
+                exponent = -exponent;
+                *exponentText = '-';
+            }
+            ++exponentText;
+            if (exponent >= CODUO_CRT_FORMAT_EXPONENT_HUNDREDS) {
+                *exponentText = (char)(*exponentText + exponent / CODUO_CRT_FORMAT_EXPONENT_HUNDREDS);
+                exponent %= CODUO_CRT_FORMAT_EXPONENT_HUNDREDS;
+            }
+            ++exponentText;
+            if (exponent >= CODUO_CRT_FORMAT_EXPONENT_TENS) {
+                *exponentText = (char)(*exponentText + exponent / CODUO_CRT_FORMAT_EXPONENT_TENS);
+                exponent %= CODUO_CRT_FORMAT_EXPONENT_TENS;
+            }
+            exponentText[1] = (char)(exponentText[1] + exponent);
+        }
+    } else {
+        if (carried)
+            digits[strlen(digits) - 1] = '\0';
+        if (negative)
+            *cursor++ = '-';
+        if (position <= 0) {
+            coduo_crt_format_insert(cursor, 1);
+            *cursor++ = '0';
+        } else {
+            cursor += position;
+        }
+        if (precision > 0) {
+            coduo_crt_format_insert(cursor, 1);
+            *cursor++ = '.';
+            if (position < 0) {
+                coduo_crt_format_insert(cursor, (size_t)-position);
+                memset(cursor, '0', (size_t)-position);
+            }
+        }
+    }
+
+    cursor = buffer;
+    while (*cursor != '\0' && *cursor != '.')
+        ++cursor;
+    if (*cursor++ == '\0')
+        return;
+    while (*cursor != '\0' && *cursor != 'e' && *cursor != 'E')
+        ++cursor;
+    const char *tail = cursor;
+    char *last = cursor - 1;
+    while (*last == '0')
+        --last;
+    if (*last == '.')
+        --last;
+    do {
+        *++last = *tail;
+    } while (*tail++ != '\0');
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: sprintf(destination, "%g", value) through the
+ * Windows CRT conversion above, independently of the host formatter. The
+ * caller-sized copy is a bounded adaptation; it returns the full length. */
+int coduo_crt_format_g(char *destination, size_t size, double value)
+{
+    char text[CODUO_CRT_FORMAT_BUFFER];
+    uint64_t bits;
+    size_t length;
+
+    memcpy(&bits, &value, sizeof(bits));
+    coduo_crt_format_g_text(text, bits);
+    length = strlen(text);
+    if (size != 0) {
+        const size_t copied = length < size ? length : size - 1;
+        memcpy(destination, text, copied);
+        destination[copied] = '\0';
+    }
+    return (int)length;
+}
+
+enum {
     CODUO_CRT_BINARY32_WORD_BITS = 32,
     CODUO_CRT_BINARY32_PRECISION = 24,
     CODUO_CRT_BINARY32_EXPONENT_BITS = 8,
@@ -670,27 +996,119 @@ int coduo_crt_scan_floats(const char *text, float *output, int valueCount)
     return count;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: the unqualified %d path of scanner RVA 5ce00.
- * Decimal accumulation wraps at 32 bits before the optional negation; a
- * failed conversion leaves the destination unchanged. */
-int coduo_crt_scan_int(const char *text, int32_t *output)
+enum {
+    CODUO_CRT_SCAN_DECIMAL = 10,
+    CODUO_CRT_SCAN_HEXADECIMAL = 16,
+    CODUO_CRT_SCAN_HEX_LETTER_VALUE = 10,
+    CODUO_CRT_SCAN_HEX_FIELDS = 2
+};
+
+/* NOT_FROM_ORIGINAL_SOURCE: the unqualified %d and %x paths of engine
+ * scanner RVA 171c91, whose graph the game copy at RVA 5ce00 shares. After C-locale whitespace and one
+ * optional sign, %x consumes a 0x/0X prefix without counting it as a digit
+ * (engine 1724d3..1725aa); a lone 0 is pushed back and scanned as a digit.
+ * Digits accumulate in a dword (engine 1727df..17285e: shift by four for
+ * hexadecimal, times ten for decimal), the optional negation wraps
+ * (1728bf), and only a converted field stores a dword (17291e). Without a
+ * digit, end of input is an input failure and any other byte a match failure. */
+static int coduo_crt_scan_integer_cursor(const char **text, int radix, uint32_t *output)
 {
-    const char *cursor = coduo_crt_scan_skip_space(text);
+    const char *cursor = coduo_crt_scan_skip_space(*text);
     uint32_t bits = 0;
     int negative = 0;
+    int haveDigits = 0;
 
     if (*cursor == '-' || *cursor == '+') {
         negative = *cursor == '-';
         ++cursor;
     }
-    if (*cursor < '0' || *cursor > '9')
-        return *cursor == '\0' ? CODUO_CRT_SCAN_INPUT_FAILURE : CODUO_CRT_SCAN_MATCH_FAILURE;
-    do {
-        bits = bits * 10u + (uint32_t)(*cursor - '0');
+    if (radix == CODUO_CRT_SCAN_HEXADECIMAL && cursor[0] == '0' && (cursor[1] == 'x' || cursor[1] == 'X'))
+        cursor += 2;
+    for (;;) {
+        const char character = *cursor;
+        uint32_t digit;
+
+        if (character >= '0' && character <= '9')
+            digit = (uint32_t)(character - '0');
+        else if (radix == CODUO_CRT_SCAN_HEXADECIMAL && character >= 'a' && character <= 'f')
+            digit = (uint32_t)(character - 'a') + CODUO_CRT_SCAN_HEX_LETTER_VALUE;
+        else if (radix == CODUO_CRT_SCAN_HEXADECIMAL && character >= 'A' && character <= 'F')
+            digit = (uint32_t)(character - 'A') + CODUO_CRT_SCAN_HEX_LETTER_VALUE;
+        else
+            break;
+        bits = bits * (uint32_t)radix + digit;
+        haveDigits = 1;
         ++cursor;
-    } while (*cursor >= '0' && *cursor <= '9');
+    }
+    *text = cursor;
+    if (!haveDigits)
+        return *cursor == '\0' ? CODUO_CRT_SCAN_INPUT_FAILURE : CODUO_CRT_SCAN_MATCH_FAILURE;
     if (negative)
         bits = 0u - bits;
-    *output = coduo_int32_from_bits(bits);
+    *output = bits;
     return CODUO_CRT_SCAN_CONVERTED;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: the unqualified %d path of scanner RVA 5ce00.
+ * Decimal accumulation wraps at 32 bits before the optional negation; a
+ * failed conversion leaves the destination unchanged. */
+int coduo_crt_scan_int(const char *text, int32_t *output)
+{
+    uint32_t bits;
+    const int result = coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_DECIMAL, &bits);
+
+    if (result == CODUO_CRT_SCAN_CONVERTED)
+        *output = coduo_int32_from_bits(bits);
+    return result;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: a fixed sequence of unqualified %d values
+ * separated by format whitespace, such as "%d %d". Format whitespace and each
+ * %d skip the same input whitespace; earlier values survive a later failure. */
+int coduo_crt_scan_ints(const char *text, int32_t *output, int valueCount)
+{
+    int count = 0;
+    while (count < valueCount) {
+        uint32_t bits;
+        const int result = coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_DECIMAL, &bits);
+        if (result != CODUO_CRT_SCAN_CONVERTED)
+            return count == 0 ? result : count;
+        output[count++] = coduo_int32_from_bits(bits);
+    }
+    return count;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: typed entry point for the original %x format. */
+int coduo_crt_scan_hex(const char *text, uint32_t *output)
+{
+    return coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_HEXADECIMAL, output);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: the "%x/%x" format followed by valueCount
+ * "/%g" fields. A literal format byte reads the next input byte without
+ * skipping whitespace (engine 172930..17298d); a mismatch or end of input
+ * ends the scan with the current count. %g selects the same conversion as
+ * %f (engine dispatch 171f69..171f6c), so it reuses the binary32 cursor. */
+int coduo_crt_scan_hex_pair_floats(const char *text, uint32_t *first, uint32_t *second, float *values, int valueCount)
+{
+    uint32_t *const hexFields[CODUO_CRT_SCAN_HEX_FIELDS] = {first, second};
+    int count = 0;
+
+    for (int field = 0; field < CODUO_CRT_SCAN_HEX_FIELDS + valueCount; ++field) {
+        int result;
+
+        if (field != 0) {
+            if (*text != '/')
+                return count;
+            ++text;
+        }
+        if (field < CODUO_CRT_SCAN_HEX_FIELDS)
+            result = coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_HEXADECIMAL, hexFields[field]);
+        else
+            result = coduo_crt_scan_float_cursor(&text, &values[field - CODUO_CRT_SCAN_HEX_FIELDS]);
+        if (result != CODUO_CRT_SCAN_CONVERTED)
+            return count == 0 ? result : count;
+        ++count;
+    }
+    return count;
 }

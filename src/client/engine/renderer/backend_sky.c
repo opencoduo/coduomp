@@ -1,5 +1,6 @@
 #include "compat/crt/sqrt_compat.h"
 #include "compat/crt/asin_compat.h"
+#include "compat/crt/ceil_compat.h"
 #include "compat/crt/floor_compat.h"
 #include "backend.h"
 
@@ -110,7 +111,7 @@ static const float r_skyTexCoordMax = 0.99609375f;
 static const float r_skyCloudWorldRadius = 4096.0f;
 static const float r_skyCloudWorldDiameter = 8192.0f;
 static const float r_skyCloudWorldRadiusSquared = 16777216.0f;
-/* Exact +/-pi floats at 0x005b9ca4/0x005b9ca8. */
+/* Exact pi float at 0x005b9ca8; the -pi clamp bound is read from 0x005b9ca4. */
 static const float r_negativePi = -3.1415927410125732f;
 static const float r_pi = 3.1415927410125732f;
 /* Exact 0x005b9da8 float; semantically 1.0f / 180.0f. */
@@ -706,11 +707,11 @@ static void FillCloudBox(shader_t *shader, int32_t stageIndex)
                         (long double)rendererSkyMins[1][side] * 4.0L)) *
                     0.25L);
         rendererSkyMaxs[0][side] =
-            (float)((long double)ceil((double)(
+            (float)((long double)coduomp_crt_ceil((double)(
                         (long double)rendererSkyMaxs[0][side] * 4.0L)) *
                     0.25L);
         const long double maxTRaw =
-            (long double)ceil((double)(
+            (long double)coduomp_crt_ceil((double)(
                 (long double)rendererSkyMaxs[1][side] * 4.0L)) * 0.25L;
         rendererSkyMaxs[1][side] = (float)maxTRaw;
 
@@ -878,14 +879,14 @@ void R_InitSkyTexCoords(float cloudHeight)
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
-                    angle = r_negativePi;
+                    angle = r_pi; /* 0x00515389..0x005153aa keeps the preloaded +pi. */
                 rendererSkyCloudTexCoords[side][t][s][0] = angle;
 
                 angle = (float)coduomp_crt_acosl((double)cloudDirection[1]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
-                    angle = r_negativePi;
+                    angle = r_pi; /* 0x005153ce..0x005153e4 keeps the preloaded +pi. */
                 rendererSkyCloudTexCoords[side][t][s][1] = angle;
             }
         }
@@ -1547,10 +1548,10 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
             (float)(coduomp_crt_floor((double)rendererSkyMins[1][side] * 4.0) *
                     0.25);
         rendererSkyMaxs[0][side] =
-            (float)(ceil((double)rendererSkyMaxs[0][side] * 4.0) *
+            (float)(coduomp_crt_ceil((double)rendererSkyMaxs[0][side] * 4.0) *
                     0.25);
         rendererSkyMaxs[1][side] =
-            (float)(ceil((double)rendererSkyMaxs[1][side] * 4.0) *
+            (float)(coduomp_crt_ceil((double)rendererSkyMaxs[1][side] * 4.0) *
                     0.25);
 
         if (rendererSkyMins[0][side] >= rendererSkyMaxs[0][side] ||

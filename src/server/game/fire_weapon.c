@@ -5,6 +5,8 @@
  * 4d2391c10e234559ace294fb69d96741cad522653c361f13f626f4dc1891acb7
  */
 
+#include "compat/crt/ceil_compat.h"
+#include "compat/crt/floor_compat.h"
 #include "compat/crt/sqrt_compat.h"
 #include <stdint.h>
 #include <stddef.h>
@@ -207,9 +209,9 @@ void SnapVectorTowards(float *point, const float *towards)
 {
     for (int axis = 0; axis < 3; axis++) {
         if (towards[axis] <= point[axis]) {
-            point[axis] = (float)floor((double)point[axis]);
+            point[axis] = (float)coduomp_crt_floor((double)point[axis]);
         } else {
-            point[axis] = (float)ceil((double)point[axis]);
+            point[axis] = (float)coduomp_crt_ceil((double)point[axis]);
         }
     }
 }

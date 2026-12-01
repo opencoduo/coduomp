@@ -4,6 +4,7 @@
 #include "script_string.h"
 
 #include "compat/coduo_ctype_compat.h"
+#include "compat/crt/msvc_compat.h"
 #include "qcommon/com_sprintf.h"
 
 #include <ctype.h>
@@ -760,7 +761,9 @@ uint16_t SL_GetStringForFloat(float value)
 {
     char text[SCRIPT_STRING_FORMAT_BUFFER_SIZE];
 
-    sprintf(text, "%g", (double)value);
+    /* 0x00482c39 calls the CRT sprintf with "%g": three-digit exponents and
+     * 1.#INF/1.#IND/1.#QNAN spellings come from that runtime's converter. */
+    coduo_crt_format_g(text, sizeof(text), (double)value);
     return SL_GetString_(text, 0, SCRIPT_STRING_RUNTIME_TYPE);
 }
 

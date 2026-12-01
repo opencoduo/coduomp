@@ -1,6 +1,7 @@
 #include "ui_runtime.h"
 
 #include "compat/coduo_fp_conversion.h"
+#include "compat/crt/ceil_compat.h"
 #include "compat/coduo_int32_bits.h"
 
 #include <math.h>
@@ -43,7 +44,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *text,
     }
     float fullWidthFloat = (float)fullWidth; /* FST [esp+0xc], FILD value retained */
     if ((long double)fullWidth > item->window.rect.w) {
-        int32_t columns = coduo_fp_to_i32_extended((long double)ceil((double)(
+        int32_t columns = coduo_fp_to_i32_extended((long double)coduomp_crt_ceil((double)(
             (long double)fullWidthFloat / item->window.rect.w)));
 
         /* 0x400176bd FILD keeps columns exact in the division; fullWidthFloat
