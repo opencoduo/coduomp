@@ -1,5 +1,6 @@
 #include "compat/crt/sqrt_compat.h"
 #include "compat/crt/asin_compat.h"
+#include "compat/crt/ceil_compat.h"
 #include "compat/crt/floor_compat.h"
 #include "backend.h"
 
@@ -706,11 +707,11 @@ static void FillCloudBox(shader_t *shader, int32_t stageIndex)
                         (long double)rendererSkyMins[1][side] * 4.0L)) *
                     0.25L);
         rendererSkyMaxs[0][side] =
-            (float)((long double)ceil((double)(
+            (float)((long double)coduomp_crt_ceil((double)(
                         (long double)rendererSkyMaxs[0][side] * 4.0L)) *
                     0.25L);
         const long double maxTRaw =
-            (long double)ceil((double)(
+            (long double)coduomp_crt_ceil((double)(
                 (long double)rendererSkyMaxs[1][side] * 4.0L)) * 0.25L;
         rendererSkyMaxs[1][side] = (float)maxTRaw;
 
@@ -1547,10 +1548,10 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
             (float)(coduomp_crt_floor((double)rendererSkyMins[1][side] * 4.0) *
                     0.25);
         rendererSkyMaxs[0][side] =
-            (float)(ceil((double)rendererSkyMaxs[0][side] * 4.0) *
+            (float)(coduomp_crt_ceil((double)rendererSkyMaxs[0][side] * 4.0) *
                     0.25);
         rendererSkyMaxs[1][side] =
-            (float)(ceil((double)rendererSkyMaxs[1][side] * 4.0) *
+            (float)(coduomp_crt_ceil((double)rendererSkyMaxs[1][side] * 4.0) *
                     0.25);
 
         if (rendererSkyMins[0][side] >= rendererSkyMaxs[0][side] ||

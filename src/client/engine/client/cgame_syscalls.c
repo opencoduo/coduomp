@@ -1,3 +1,4 @@
+#include "compat/crt/ceil_compat.h"
 #include "compat/crt/floor_compat.h"
 #include "cgame.h"
 
@@ -697,7 +698,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         return FloatAsInt((float)coduomp_crt_floor(
             (double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_CEIL:
-        return FloatAsInt((float)ceil(
+        return FloatAsInt((float)coduomp_crt_ceil(
             (double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_TEST_PRINT_INT:
         Com_Printf("%s%i\n", CG_STRING(1), CG_INT(2));

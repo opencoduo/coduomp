@@ -1,5 +1,6 @@
 #include "server_game_syscalls.h"
 
+#include "compat/crt/ceil_compat.h"
 #include "compat/crt/floor_compat.h"
 #include "collision/collision_area.h"
 #include "compat/coduo_native_x87.h"
@@ -621,7 +622,7 @@ intptr_t SV_GameSystemCalls(intptr_t *arguments)
         return FloatAsInt((float)coduomp_crt_floor(
             (double)server_compat_game_syscall_float_argument(SV_ARG(1))));
     case SYSCALL_CEIL:
-        return FloatAsInt((float)ceil(
+        return FloatAsInt((float)coduomp_crt_ceil(
             (double)server_compat_game_syscall_float_argument(SV_ARG(1))));
     default:
         Com_Error(ERR_DROP,

@@ -1,5 +1,6 @@
 #include "console.h"
 
+#include "compat/crt/ceil_compat.h"
 #include "../math/vector_math.h"
 #include "../platform/crt_boundary.h"
 #include "../platform/punkbuster_boundary.h"
@@ -145,7 +146,7 @@ int32_t CL_ConsolePrint_AddLine(
         const int32_t visibleLength = SEH_PrintStrlen(text);
         if (visibleLength > lineWidth) {
             const float visibleLengthFloat = (float)visibleLength;
-            const int32_t lineCount = (int32_t)ceil(
+            const int32_t lineCount = (int32_t)coduomp_crt_ceil(
                 (double)visibleLengthFloat / (double)lineWidth);
             /* The balanced width truncates toward zero. */
             balancedLineWidth = (int32_t)(
