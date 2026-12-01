@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/crt/pow_compat.h"
 
 #include "gl_api.h"
 #include "gl_state.h"
@@ -115,9 +116,9 @@ const void *RB_BlendSavedScreen(
          * is 0.01^(elapsed/duration), fading toward 0.01 as the level ramps
          * down. 0x004c0d55..0x004c0d7a retains the pow result through the
          * clamp and multiplication, then performs the sole binary32 spill. */
-        long double blendRaw = (long double)pow(
-            blendBase,
-            (double)elapsed / (double)command->duration);
+        long double blendRaw = coduomp_math_powl(
+            (long double)blendBase,
+            (long double)elapsed / (long double)command->duration);
         renderer_rgba8_t color = {
             .components = {255, 255, 255, 0}
         };
