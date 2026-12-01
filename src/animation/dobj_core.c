@@ -1126,13 +1126,14 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
     vec3_t delta;
     delta[0] = end[0] - start[0];
     delta[1] = end[1] - start[1];
-    /* 0x00495297 FST keeps the Z subtraction live for its square; X and Y
-     * have already been rounded to their float stack slots. */
+    /* 0x00495297 FST keeps the Z subtraction live and 0x0049529d multiplies
+     * it by its stored float copy; X and Y have already been rounded to their
+     * float stack slots. */
     const long double deltaZRaw =
         (long double)end[2] - (long double)start[2];
     delta[2] = (float)deltaZRaw;
     const long double lengthSquared =
-        deltaZRaw * deltaZRaw +
+        deltaZRaw * (long double)delta[2] +
         (long double)delta[1] * (long double)delta[1] +
         (long double)delta[0] * (long double)delta[0];
     float invLenSq = (float)((long double)1.0f / lengthSquared);
@@ -1155,6 +1156,11 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
         (const uint8_t *)SL_ConvertToString(
             obj->tracePartRemapHandle) + DOBJ_PART_REMAP_PREFIX_SIZE;
     int32_t globalPart = 0;
+    /* The hit axis (0x00495309) and hit sign (0x004952f3) are initialised
+     * once per call and carry across parts until an entry update replaces
+     * them (0x00495755..0x0049575b). */
+    float hitSign = 0.0f;
+    int32_t hitAxis = -1;
 
     for (int32_t modelIndex = 0; modelIndex < obj->modelCount;
          ++modelIndex) {
@@ -1292,16 +1298,31 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
                 }
             }
 
+            /* Retail inlines both inverse transforms (0x004955df..0x004956bd):
+             * the origin differences stay on the x87 stack, lane 0 sums X, Z,
+             * Y and lanes 1 and 2 sum Y, X, Z before their float stores. */
             vec3_t localStart;
             vec3_t localEnd;
-            DObjMatrixInverseTransformVector43(start, basePose, localStart);
-            DObjMatrixInverseTransformVector43(end, basePose, localEnd);
+            {
+                const long double x = (long double)start[0] - basePose->origin[0];
+                const long double y = (long double)start[1] - basePose->origin[1];
+                const long double z = (long double)start[2] - basePose->origin[2];
+                localStart[0] = (float)((x * basePose->axis[0][0] + z * basePose->axis[0][2]) + y * basePose->axis[0][1]);
+                localStart[1] = (float)((y * basePose->axis[1][1] + x * basePose->axis[1][0]) + z * basePose->axis[1][2]);
+                localStart[2] = (float)((y * basePose->axis[2][1] + x * basePose->axis[2][0]) + z * basePose->axis[2][2]);
+            }
+            {
+                const long double x = (long double)end[0] - basePose->origin[0];
+                const long double y = (long double)end[1] - basePose->origin[1];
+                const long double z = (long double)end[2] - basePose->origin[2];
+                localEnd[0] = (float)((x * basePose->axis[0][0] + z * basePose->axis[0][2]) + y * basePose->axis[0][1]);
+                localEnd[1] = (float)((y * basePose->axis[1][1] + x * basePose->axis[1][0]) + z * basePose->axis[1][2]);
+                localEnd[2] = (float)((y * basePose->axis[2][1] + x * basePose->axis[2][0]) + z * basePose->axis[2][2]);
+            }
             float enter = 0.0f;
             float exit = trace->fraction;
             qboolean startInside = qtrue;
             qboolean endInside = qtrue;
-            float hitSign = -1.0f;
-            int32_t hitAxis = -1;
             float sign = -1.0f;
             const float *bounds = part->mins;
 
