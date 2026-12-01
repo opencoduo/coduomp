@@ -1,6 +1,7 @@
 #include "filesystem.h"
 #include "filesystem_services.h"
 
+#include "compat/crt/atoi_compat.h"
 #include "qcommon/com_sprintf.h"
 #include "qcommon/q_command.h"
 #include "qcommon/q_string.h"
@@ -543,7 +544,7 @@ void FS_PureServerSetLoadedPaks(const char *checksumText,
     for (int32_t pakIndex = 0;
          pakIndex < checksumCount;
          ++pakIndex) {
-        checksums[pakIndex] = atoi(Cmd_Argv(pakIndex));
+        checksums[pakIndex] = coduo_compat_atoi(Cmd_Argv(pakIndex));
     }
 
     Cmd_TokenizeString(nameText);
@@ -642,7 +643,7 @@ void FS_PureServerSetReferencedPaks(const char *checksumText,
     for (int32_t pakIndex = 0;
          pakIndex < checksumCount;
          ++pakIndex) {
-        fs_serverReferencedPaks[pakIndex] = atoi(Cmd_Argv(pakIndex));
+        fs_serverReferencedPaks[pakIndex] = coduo_compat_atoi(Cmd_Argv(pakIndex));
     }
 
     if (nameText == NULL || nameText[0] == '\0') {
