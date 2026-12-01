@@ -561,12 +561,14 @@ void RB_SurfaceCylinder(void)
     }
     distance = VectorNormalize(midpointFromView);
 
-    sideCount = FastRound(
-        (1.0f -
-         distance *
-             (backEnd.viewParms.fovX * RB_CYLINDER_INV_90) *
+    /* 0x004f267f..0x004f269f keeps the products and difference on the x87
+     * stack; only the FastRound argument is stored as float. */
+    sideCount = FastRound((float)(
+        (1.0L -
+         (WIDE_FLOAT)distance *
+             ((WIDE_FLOAT)backEnd.viewParms.fovX * RB_CYLINDER_INV_90) *
              RB_CYLINDER_INV_1024) *
-        (float)RB_CYLINDER_MAX_SIDE_COUNT);
+        (WIDE_FLOAT)RB_CYLINDER_MAX_SIDE_COUNT));
     if (sideCount < RB_CYLINDER_MIN_SIDE_COUNT)
         sideCount = RB_CYLINDER_MIN_SIDE_COUNT;
     else if (sideCount > RB_CYLINDER_MAX_SIDE_COUNT)
