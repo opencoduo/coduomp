@@ -12,13 +12,15 @@ typedef enum {
 // Role name: Text_GetFont.
 fontInfo_t *Text_GetFont(int32_t font, float scale)
 {
-    float scaledSize;
+    WIDE_FLOAT scaledSize;
 
     if (font == UI_FONT_BIG) return &ui_displayContextStorage.context.bigFont;
     if (font == UI_FONT_SMALL) return &ui_displayContextStorage.context.smallFont;
     if (font == UI_FONT_CONSOLE) return &ui_displayContextStorage.context.consoleFont;
 
-    scaledSize = ui_displayContextStorage.context.yscale * scale;
+    /* The scaled size is never stored to a float slot: every threshold compare
+     * reads the unrounded x87 product (0x4000894b..0x400089a2). */
+    scaledSize = (WIDE_FLOAT)ui_displayContextStorage.context.yscale * scale;
     if (font == UI_FONT_BOLD) {
         if (scaledSize <= ui_smallFontThreshold) {
             return &ui_displayContextStorage.context.smallFont;
