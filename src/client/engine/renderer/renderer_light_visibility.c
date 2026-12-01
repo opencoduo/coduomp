@@ -408,12 +408,14 @@ mnode_t *R_SampleLightVisibility(
         traceStart[1] = traceTarget[1] - origin[1];
         traceStart[2] = traceTarget[2] - origin[2];
         VectorNormalizeFast(traceStart);
+        /* Retail keeps each scaled lane unstored until origin is added
+         * (0x004c5ac1..0x004c5b08). */
         traceStart[0] = origin[0] +
-                        traceStart[0] * LIGHT_CACHE_TRACE_START_OFFSET;
+                        (WIDE_FLOAT)traceStart[0] * LIGHT_CACHE_TRACE_START_OFFSET;
         traceStart[1] = origin[1] +
-                        traceStart[1] * LIGHT_CACHE_TRACE_START_OFFSET;
+                        (WIDE_FLOAT)traceStart[1] * LIGHT_CACHE_TRACE_START_OFFSET;
         traceStart[2] = origin[2] +
-                        traceStart[2] * LIGHT_CACHE_TRACE_START_OFFSET;
+                        (WIDE_FLOAT)traceStart[2] * LIGHT_CACHE_TRACE_START_OFFSET;
 
         if (CM_BoxSightTrace(0, traceTarget, traceStart,
                              vec3_origin, vec3_origin,
@@ -433,12 +435,15 @@ mnode_t *R_SampleLightVisibility(
             if (light->position[3] == 0.0f) {
                 vec3_t traceEnd;
 
+                /* Retail adds origin to each unstored 0.1f product
+                 * (0x004c5b4c..0x004c5b7d); the 32768.0f products are
+                 * exact. */
                 traceStart[0] = origin[0] +
-                    light->position[0] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
+                    (WIDE_FLOAT)light->position[0] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
                 traceStart[1] = origin[1] +
-                    light->position[1] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
+                    (WIDE_FLOAT)light->position[1] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
                 traceStart[2] = origin[2] +
-                    light->position[2] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
+                    (WIDE_FLOAT)light->position[2] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
                 traceEnd[0] = origin[0] +
                     light->position[0] * LIGHT_CACHE_DIRECTIONAL_END_SCALE;
                 traceEnd[1] = origin[1] +
@@ -455,12 +460,13 @@ mnode_t *R_SampleLightVisibility(
                 traceStart[1] = light->position[1] - origin[1];
                 traceStart[2] = light->position[2] - origin[2];
                 VectorNormalizeFast(traceStart);
+                /* 0x004c5be9..0x004c5c3d: product unstored until the add. */
                 traceStart[0] = origin[0] +
-                    traceStart[0] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
+                    (WIDE_FLOAT)traceStart[0] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
                 traceStart[1] = origin[1] +
-                    traceStart[1] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
+                    (WIDE_FLOAT)traceStart[1] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
                 traceStart[2] = origin[2] +
-                    traceStart[2] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
+                    (WIDE_FLOAT)traceStart[2] * LIGHT_CACHE_DIRECTIONAL_START_SCALE;
 
                 if (R_LightCacheTrace(traceStart, light->position) == qfalse)
                     continue;
