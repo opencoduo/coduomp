@@ -508,9 +508,9 @@ enum {
     CODUO_CRT_OUTPUT_ESTIMATE_BYTE_SHIFT = 8,
     CODUO_CRT_OUTPUT_ESTIMATE_SHIFT = 16,
     CODUO_CRT_OUTPUT_SPECIAL_POSITION = 1,
-    CODUO_CRT_FORMAT_G_PRECISION = 6,
+    CODUO_CRT_FORMAT_DEFAULT_PRECISION = 6,
+    CODUO_CRT_FORMAT_MAX_PRECISION = 512,
     CODUO_CRT_FORMAT_G_MIN_EXPONENT = -4,
-    CODUO_CRT_FORMAT_BUFFER = 32,
     CODUO_CRT_FORMAT_EXPONENT_HUNDREDS = 100,
     CODUO_CRT_FORMAT_EXPONENT_TENS = 10
 };
@@ -683,12 +683,14 @@ static void coduo_crt_output_decimal(uint64_t bits, coduo_crt_output_decimal_t *
     output->position = position;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: engine RVA 17de9d. Copy count coefficient bytes
- * after a leading zero, padding with zeros, then round half up on the next
- * coefficient byte. A carry into the leading zero keeps it and advances the
- * decimal position; otherwise the leading zero is removed. */
-static void coduo_crt_format_round_digits(char *output, int count, const char *digits, int *position)
+/* NOT_FROM_ORIGINAL_SOURCE: _fptostr (game RVA 67f5d, engine 17de9d). Copy
+ * count coefficient bytes after a leading zero, padding with zeros, then round
+ * half up on the next coefficient byte unless count is negative. A carry into
+ * the leading zero keeps it and advances the decimal position; otherwise the
+ * leading zero is removed. */
+static void coduo_crt_fptostr(char *output, int count, coduo_crt_output_decimal_t *decimal)
 {
+    const char *digits = decimal->digits;
     char *cursor = output;
     *cursor++ = '0';
     for (int i = 0; i < count; ++i)
@@ -701,89 +703,158 @@ static void coduo_crt_format_round_digits(char *output, int count, const char *d
         ++*cursor;
     }
     if (*output == '1')
-        ++*position;
+        ++decimal->position;
     else
         memmove(output, output + 1, strlen(output + 1) + 1);
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: engine RVA 1780dc moves a terminated string. */
+/* NOT_FROM_ORIGINAL_SOURCE: game RVA 6470c (engine 1780dc) opens count bytes
+ * at cursor by moving its terminated tail. */
 static void coduo_crt_format_insert(char *cursor, size_t count)
 {
     if (count != 0)
         memmove(cursor + count, cursor, strlen(cursor) + 1);
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: %g, precision 6, without flags or width: the
- * _output path at engine RVAs 171738..1718fc and its converter 1783ab.
- * _cftog (178311) selects exponent form when the rounded exponent is below
- * -4 or at least the precision; _cftoe2 (1780f9) always writes a signed
- * three-digit exponent; _cftof2 (178213) writes fixed form, dropping the
- * carried extra digit first. _cropzeros (178039) then removes trailing
- * fractional zeros and a bare decimal point. The C-locale radix is '.'. */
-static void coduo_crt_format_g_text(char *buffer, uint64_t bits)
+/* NOT_FROM_ORIGINAL_SOURCE: _cftoe2 (game RVA 64729, engine 1780f9). The
+ * general form first opens room for the radix. The first digit moves before
+ * the radix, then "e+000" (or "E+000") is written after precision digits and
+ * receives the signed decimal exponent unless the 17-digit coefficient is
+ * zero. The C-locale radix is '.'. */
+static void coduo_crt_cftoe2(char *buffer, int precision, int caps, const coduo_crt_output_decimal_t *decimal, int generalFormat)
 {
-    const int precision = CODUO_CRT_FORMAT_G_PRECISION;
-    coduo_crt_output_decimal_t decimal;
-    coduo_crt_output_decimal(bits, &decimal);
-
-    const int negative = decimal.sign == '-';
-    int position = decimal.position;
-    const int magnitude = position - 1;
-    char *digits = buffer + negative;
-    coduo_crt_format_round_digits(digits, precision, decimal.digits, &position);
-    const int carried = magnitude < position - 1;
-
+    const int negative = decimal->sign == '-';
     char *cursor = buffer;
-    if (position - 1 < CODUO_CRT_FORMAT_G_MIN_EXPONENT || position - 1 >= precision) {
-        coduo_crt_format_insert(digits, precision > 0);
-        if (negative)
-            *cursor++ = '-';
-        if (precision > 0) {
-            cursor[0] = cursor[1];
-            *++cursor = '.';
+
+    if (generalFormat)
+        coduo_crt_format_insert(buffer + negative, precision > 0);
+    if (negative)
+        *cursor++ = '-';
+    if (precision > 0) {
+        cursor[0] = cursor[1];
+        *++cursor = '.';
+    }
+    char *exponentText = strcpy(cursor + !generalFormat + precision, "e+000");
+    if (caps)
+        *exponentText = 'E';
+    ++exponentText;
+    if (decimal->digits[0] != '0') {
+        int exponent = decimal->position - 1;
+        if (exponent < 0) {
+            exponent = -exponent;
+            *exponentText = '-';
         }
-        char *exponentText = strcpy(cursor + precision, "e+000");
         ++exponentText;
-        if (decimal.digits[0] != '0') {
-            int exponent = position - 1;
-            if (exponent < 0) {
-                exponent = -exponent;
-                *exponentText = '-';
-            }
-            ++exponentText;
-            if (exponent >= CODUO_CRT_FORMAT_EXPONENT_HUNDREDS) {
-                *exponentText = (char)(*exponentText + exponent / CODUO_CRT_FORMAT_EXPONENT_HUNDREDS);
-                exponent %= CODUO_CRT_FORMAT_EXPONENT_HUNDREDS;
-            }
-            ++exponentText;
-            if (exponent >= CODUO_CRT_FORMAT_EXPONENT_TENS) {
-                *exponentText = (char)(*exponentText + exponent / CODUO_CRT_FORMAT_EXPONENT_TENS);
-                exponent %= CODUO_CRT_FORMAT_EXPONENT_TENS;
-            }
-            exponentText[1] = (char)(exponentText[1] + exponent);
+        if (exponent >= CODUO_CRT_FORMAT_EXPONENT_HUNDREDS) {
+            *exponentText = (char)(*exponentText + exponent / CODUO_CRT_FORMAT_EXPONENT_HUNDREDS);
+            exponent %= CODUO_CRT_FORMAT_EXPONENT_HUNDREDS;
         }
+        ++exponentText;
+        if (exponent >= CODUO_CRT_FORMAT_EXPONENT_TENS) {
+            *exponentText = (char)(*exponentText + exponent / CODUO_CRT_FORMAT_EXPONENT_TENS);
+            exponent %= CODUO_CRT_FORMAT_EXPONENT_TENS;
+        }
+        exponentText[1] = (char)(exponentText[1] + exponent);
+    }
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: _cftof2 (game RVA 64843, engine 178213). The
+ * digits before the decimal position stay in place (a lone '0' is opened when
+ * the position is not positive); a nonzero precision opens the radix and, for
+ * a negative position, leading fractional zeros: all of them in general form,
+ * otherwise at most precision. The general-form clamp for a magnitude equal to
+ * precision is unreachable from _cftog but kept with the body. */
+static void coduo_crt_cftof2(char *buffer, int precision, const coduo_crt_output_decimal_t *decimal, int generalFormat)
+{
+    const int negative = decimal->sign == '-';
+    const int position = decimal->position;
+    char *cursor = buffer;
+
+    if (generalFormat && position - 1 == precision) {
+        char *last = buffer + negative + position - 1;
+        last[0] = '0';
+        last[1] = '\0';
+    }
+    if (negative)
+        *cursor++ = '-';
+    if (position <= 0) {
+        coduo_crt_format_insert(cursor, 1);
+        *cursor++ = '0';
     } else {
-        if (carried)
-            digits[strlen(digits) - 1] = '\0';
-        if (negative)
-            *cursor++ = '-';
-        if (position <= 0) {
-            coduo_crt_format_insert(cursor, 1);
-            *cursor++ = '0';
-        } else {
-            cursor += position;
-        }
-        if (precision > 0) {
-            coduo_crt_format_insert(cursor, 1);
-            *cursor++ = '.';
-            if (position < 0) {
-                coduo_crt_format_insert(cursor, (size_t)-position);
-                memset(cursor, '0', (size_t)-position);
-            }
+        cursor += position;
+    }
+    if (precision > 0) {
+        coduo_crt_format_insert(cursor, 1);
+        *cursor++ = '.';
+        if (position < 0) {
+            int zeros = -position;
+            if (!generalFormat && precision < zeros)
+                zeros = precision;
+            coduo_crt_format_insert(cursor, (size_t)zeros);
+            memset(cursor, '0', (size_t)zeros);
         }
     }
+}
 
-    cursor = buffer;
+/* NOT_FROM_ORIGINAL_SOURCE: _cfltcvt (game RVA 649db) and its _cftoe (647d7),
+ * _cftof (648df) and _cftog (64941) cases. Each converts the binary64 value
+ * with the 17-digit converter above (_fltout2, 6808e). Exponent form rounds
+ * precision + 1 digits; fixed form rounds through precision fractional digits.
+ * General form rounds precision significant digits, selects exponent form when
+ * the rounded exponent is below -4 or at least the precision, and otherwise
+ * drops the digit added by a rounding carry before fixed formatting. */
+static void coduo_crt_cfltcvt(char *buffer, uint64_t bits, int conversion, int precision, int caps)
+{
+    coduo_crt_output_decimal_t decimal;
+    coduo_crt_output_decimal(bits, &decimal);
+    const int negative = decimal.sign == '-';
+
+    if (conversion == 'e' || conversion == 'E') {
+        coduo_crt_fptostr(buffer + negative + (precision > 0), precision + 1, &decimal);
+        coduo_crt_cftoe2(buffer, precision, caps, &decimal, 0);
+    } else if (conversion == 'f') {
+        coduo_crt_fptostr(buffer + negative, decimal.position + precision, &decimal);
+        coduo_crt_cftof2(buffer, precision, &decimal, 0);
+    } else {
+        const int magnitude = decimal.position - 1;
+        char *digits = buffer + negative;
+        coduo_crt_fptostr(digits, precision, &decimal);
+        const int roundedMagnitude = decimal.position - 1;
+        if (roundedMagnitude < CODUO_CRT_FORMAT_G_MIN_EXPONENT || roundedMagnitude >= precision) {
+            coduo_crt_cftoe2(buffer, precision, caps, &decimal, 1);
+        } else {
+            if (magnitude < roundedMagnitude)
+                digits[strlen(digits) - 1] = '\0';
+            coduo_crt_cftof2(buffer, precision, &decimal, 1);
+        }
+    }
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: _forcdecpt (game RVA 6462d). Unless the text
+ * starts with an exponent marker, skip its first byte and following digits,
+ * then insert the radix there. */
+static void coduo_crt_forcdecpt(char *buffer)
+{
+    if (coduo_crt_tolower((signed char)*buffer) != 'e') {
+        do
+            ++buffer;
+        while (coduo_crt_isdigit((signed char)*buffer) != 0);
+    }
+    char held = *buffer;
+    *buffer++ = '.';
+    do {
+        const char next = *buffer;
+        *buffer = held;
+        held = next;
+    } while (*buffer++ != '\0');
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: _cropzeros (game RVA 64669, engine 178039)
+ * removes trailing fractional zeros and then a bare radix, keeping any
+ * exponent suffix. */
+static void coduo_crt_cropzeros(char *buffer)
+{
+    char *cursor = buffer;
     while (*cursor != '\0' && *cursor != '.')
         ++cursor;
     if (*cursor++ == '\0')
@@ -801,17 +872,49 @@ static void coduo_crt_format_g_text(char *buffer, uint64_t bits)
     } while (*tail++ != '\0');
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: the floating-point case of _output, game RVAs
+ * 5b02a..5b1f8 (the engine, cgame and UI bodies are instruction-identical).
+ * E and G select a capital exponent marker and fold to e and g. A missing
+ * precision becomes 6, zero becomes 1 for g and G, and larger values are capped
+ * at 512. Retail converts a precision above 163 in a heap buffer of precision
+ * plus 349 bytes, falling back to 163 only if that allocation fails; text here
+ * always has that capacity. '#' with zero precision forces a radix; g and G
+ * without '#' crop trailing zeros. The text keeps any leading '-' for the
+ * caller's sign and padding logic. */
+void coduo_crt_format_float(char *text, double value, int conversion, int precision, int alternate)
+{
+    uint64_t bits;
+    int caps = 0;
+
+    memcpy(&bits, &value, sizeof(bits));
+    if (conversion == 'E' || conversion == 'G') {
+        caps = 1;
+        conversion += 'a' - 'A';
+    }
+    if (precision < 0) {
+        precision = CODUO_CRT_FORMAT_DEFAULT_PRECISION;
+    } else if (precision == 0) {
+        if (conversion == 'g')
+            precision = 1;
+    } else if (precision > CODUO_CRT_FORMAT_MAX_PRECISION) {
+        precision = CODUO_CRT_FORMAT_MAX_PRECISION;
+    }
+    coduo_crt_cfltcvt(text, bits, conversion, precision, caps);
+    if (alternate && precision == 0)
+        coduo_crt_forcdecpt(text);
+    if (conversion == 'g' && !alternate)
+        coduo_crt_cropzeros(text);
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: sprintf(destination, "%g", value) through the
  * Windows CRT conversion above, independently of the host formatter. The
  * caller-sized copy is a bounded adaptation; it returns the full length. */
 int coduo_crt_format_g(char *destination, size_t size, double value)
 {
-    char text[CODUO_CRT_FORMAT_BUFFER];
-    uint64_t bits;
+    char text[CODUO_CRT_FLOAT_TEXT_SIZE];
     size_t length;
 
-    memcpy(&bits, &value, sizeof(bits));
-    coduo_crt_format_g_text(text, bits);
+    coduo_crt_format_float(text, value, 'g', -1, 0);
     length = strlen(text);
     if (size != 0) {
         const size_t copied = length < size ? length : size - 1;

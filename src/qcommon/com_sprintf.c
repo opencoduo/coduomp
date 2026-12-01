@@ -1,5 +1,7 @@
 #include "com_sprintf.h"
 
+#include "compat/crt/format_compat.h"
+
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -28,11 +30,9 @@ int32_t Com_sprintf(char *destination, size_t destinationSize,
     }
 
     va_start(arguments, format);
-#if defined(_WIN32)
-    result = _vsnprintf(destination, destinationSize, format, arguments);
-#else
-    result = vsnprintf(destination, destinationSize, format, arguments);
-#endif
+    /* The Windows wrappers call the module CRT _vsnprintf; the shared adapter
+     * keeps its count result and floating conversions on every host. */
+    result = coduo_crt_vsnprintf(destination, destinationSize, format, arguments);
     va_end(arguments);
 
 #if !defined(_WIN32)
