@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "compat/coduo_native_x87.h"
 #include "core_runtime_private.h"
 
 #define SYS_BYTE_SWAP_32(value) \
@@ -95,9 +96,13 @@ void Sys_SnapVector(vec3_t vector)
                          : "m"(sys_snapVectorSavedFpuControlWord)
                          : "memory");
 #elif defined(CODUO_ENGINE_ALLOW_NON_X87_FLOAT)
-    vector[0] = (float)(int32_t)rintf(vector[0]);
-    vector[1] = (float)(int32_t)rintf(vector[1]);
-    vector[2] = (float)(int32_t)rintf(vector[2]);
+    /* Retail CoDUOMP.exe 0x0046e078..0x0046e0af: FLD m32; FISTP m32 under the
+     * active round-to-nearest mode, then FILD/FSTP. A NaN or out-of-range lane
+     * stores the masked integer indefinite (INT32_MIN), so it snaps to
+     * -2147483648.0f rather than a host-defined conversion result. */
+    vector[0] = (float)coduo_x87_fistp_f32_i32(vector[0]);
+    vector[1] = (float)coduo_x87_fistp_f32_i32(vector[1]);
+    vector[2] = (float)coduo_x87_fistp_f32_i32(vector[2]);
 #else
 #error "Sys_SnapVector requires x87 inline assembly for original behavior"
 #endif
