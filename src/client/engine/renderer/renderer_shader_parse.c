@@ -7443,11 +7443,13 @@ qboolean ParseStage(
                     color[1] *= tr.identityLight;
                     color[2] *= tr.identityLight;
                 }
+                /* Each unrounded product reaches _ftol2; its low byte is
+                 * stored (0x004ff626..0x004ff666). */
                 for (int32_t component = 0;
                      component < 3; ++component) {
                     stage->constantColor[component] =
-                        (uint8_t)(int32_t)(255.0f *
-                                          color[component]);
+                        (uint8_t)coduo_fp_to_i32_extended(
+                            255.0f * (WIDE_FLOAT)color[component]);
                 }
                 stage->rgbGen = CGEN_CONSTANT;
             } else if (Q_stricmp(token, "identity") == 0) {
@@ -7518,13 +7520,16 @@ qboolean ParseStage(
                 ParseWaveForm(text, &stage->alphaWave);
                 stage->alphaGen = AGEN_WAVEFORM;
             } else if (Q_stricmp(token, "const") == 0) {
+                /* Both constant alphas share one binary64 product and
+                 * _ftol2 low byte (0x004ff720..0x004ff733,
+                 * 0x004ff760..0x004ff76b). */
                 stage->constantColor[3] =
-                    (uint8_t)(int32_t)(
+                    (uint8_t)coduo_fp_to_i32_f64(
                         255.0 * coduo_compat_atof(Com_ParseOnLine(text)));
                 stage->alphaGen = AGEN_CONSTANT;
             } else if (Q_stricmp(token, "constLighting") == 0) {
                 stage->constantColor[3] =
-                    (uint8_t)(int32_t)(
+                    (uint8_t)coduo_fp_to_i32_f64(
                         255.0 * tr.identityLight *
                         coduo_compat_atof(Com_ParseOnLine(text)));
                 stage->alphaGen = AGEN_CONSTANT;
