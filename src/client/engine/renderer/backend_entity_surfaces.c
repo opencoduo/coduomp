@@ -441,24 +441,26 @@ static void DoLine(const vec3_t start, const vec3_t end,
     baseVertex = tess.vertexCount;
     xyzOffset = baseVertex * tess.vertexComponentCount;
 
+    /* Retail adds each unstored radius*side product (negated with fchs
+     * for the minus edges) to the endpoint (0x004f233b..0x004f244e). */
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] + radius * side[component];
+            start[component] + (WIDE_FLOAT)radius * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] - radius * side[component];
+            start[component] - (WIDE_FLOAT)radius * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] + radius * side[component];
+            end[component] + (WIDE_FLOAT)radius * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] - radius * side[component];
+            end[component] - (WIDE_FLOAT)radius * side[component];
     }
 
     tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 0][0] = 0.0f;
@@ -681,24 +683,26 @@ static void DoRailCore(const vec3_t start, const vec3_t end,
     int32_t baseVertex = tess.vertexCount;
     int32_t xyzOffset = baseVertex * tess.vertexComponentCount;
 
+    /* Retail adds each unstored width*side product (negated with fchs
+     * for the minus edges) to the endpoint (0x004f2cb1..0x004f2dd4). */
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] + width * side[component];
+            start[component] + (WIDE_FLOAT)width * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            start[component] - width * side[component];
+            start[component] - (WIDE_FLOAT)width * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] + width * side[component];
+            end[component] + (WIDE_FLOAT)width * side[component];
     }
     xyzOffset += tess.vertexComponentCount;
     for (int32_t component = 0; component < 3; ++component) {
         tess.xyz[xyzOffset + component] =
-            end[component] - width * side[component];
+            end[component] - (WIDE_FLOAT)width * side[component];
     }
 
     tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 0][0] = 0.0f;
