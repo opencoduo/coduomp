@@ -1,4 +1,5 @@
 #include "compat/crt/sqrt_compat.h"
+#include "compat/crt/floor_compat.h"
 #include "sound_system.h"
 #include "audio_backend_api.h"
 
@@ -4342,10 +4343,10 @@ int32_t MSS_PlayBlendedSoundAliases(
     if (aliasBlend < 0.0f) {
         const float absoluteBlend = fabsf(aliasBlend);
         pitchScale = (float)(
-            floor((double)absoluteBlend) *
+            coduomp_crt_floor((double)absoluteBlend) *
             (double)MSS_ENCODED_PITCH_PERCENT_SCALE);
         aliasBlend = (float)(
-            (double)absoluteBlend - floor((double)absoluteBlend));
+            (double)absoluteBlend - coduomp_crt_floor((double)absoluteBlend));
     } else {
         pitchScale = 1.0f;
     }
