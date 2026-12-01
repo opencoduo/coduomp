@@ -4,6 +4,7 @@
 #include "fx_memory.h"
 #include "fx_scheduler.hpp"
 #include "../platform/crt_boundary.h"
+#include "compat/crt/scan_compat.h"
 #include "qcommon/q_shared_types.h"
 #include "qcommon/q_string.h"
 
@@ -192,7 +193,17 @@ qboolean CPrimitiveTemplate::ParseFloat(const char *text,
         return qfalse;
     }
 
-    const int32_t parsed = sscanf(text, "%f %f", start, end);
+    enum { FX_PARSE_FLOAT_VALUE_COUNT = 2 };
+    float values[FX_PARSE_FLOAT_VALUE_COUNT];
+    /* 0x004abca0 uses the CRT "%f %f" scanner; publish each assigned value
+     * in conversion order, as the direct destinations did. */
+    const int32_t parsed = coduo_crt_scan_floats(text, values, FX_PARSE_FLOAT_VALUE_COUNT);
+    if (parsed >= 1) {
+        *start = values[0];
+    }
+    if (parsed >= FX_PARSE_FLOAT_VALUE_COUNT) {
+        *end = values[1];
+    }
     /* The Windows code tests only for zero. EOF therefore reports success
      * without modifying either direct destination. The scalar member wrappers
      * below deliberately stage through locals before publishing the result. */
@@ -232,9 +243,18 @@ qboolean CPrimitiveTemplate::ParseVector(const char *text,
         return qfalse;
     }
 
-    const int32_t parsed = sscanf(text, "%f %f %f   %f %f %f",
-                                  &start[0], &start[1], &start[2],
-                                  &end[0], &end[1], &end[2]);
+    enum { FX_PARSE_VECTOR_LANES = 3, FX_PARSE_VECTOR_VALUE_COUNT = 6 };
+    float values[FX_PARSE_VECTOR_VALUE_COUNT];
+    /* 0x004abcf1 uses the CRT "%f %f %f   %f %f %f" scanner; publish each
+     * assigned value in conversion order, as the direct destinations did. */
+    const int32_t parsed = coduo_crt_scan_floats(text, values, FX_PARSE_VECTOR_VALUE_COUNT);
+    for (int32_t lane = 0; lane < parsed; ++lane) {
+        if (lane < FX_PARSE_VECTOR_LANES) {
+            start[lane] = values[lane];
+        } else {
+            end[lane - FX_PARSE_VECTOR_LANES] = values[lane];
+        }
+    }
     if (parsed < 3 || parsed == 4 || parsed == 5) {
         return qfalse;
     }
