@@ -89,12 +89,16 @@ int32_t Item_Slider_OverSlider(itemDef_t *item, float x, float y)
     const float top =
         item->window.rect.y - UI_SLIDER_THUMB_TOP_OFFSET;
 
-    if ((long double)x < left ||
-        (long double)x > left + UI_SLIDER_THUMB_WIDTH ||
-        y < top || y > top + UI_SLIDER_THUMB_HEIGHT) {
-        return 0;
+    /* ui 0x400149bd..0x40014a03, cgame 0x30052e6d..0x30052eb3: each bound accepts only on an ordered compare
+     * (x >= left, x <= left + 10, y >= top, top + 20 >= y), so an unordered
+     * coordinate misses the thumb; the bottom edge is the unrounded top + 20. */
+    if ((long double)x >= left &&
+        (long double)x <= left + UI_SLIDER_THUMB_WIDTH &&
+        y >= top &&
+        (long double)y <= (long double)top + UI_SLIDER_THUMB_HEIGHT) {
+        return UI_SLIDER_THUMB_REGION;
     }
-    return UI_SLIDER_THUMB_REGION;
+    return 0;
 }
 
 qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key)
