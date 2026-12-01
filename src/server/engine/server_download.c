@@ -389,15 +389,11 @@ void SV_WriteDownloadToClient(client_t *client, msg_t *message)
     if (rate == 0) {
         blockBudget = 1;
     } else {
+        /* Both signed divisions truncate toward zero; the second adds the
+         * block size once before dividing (0x45b659..0x45b681). */
         const int32_t bytesPerSnapshot =
             (rate * client->snapshotMsec) / 1000;
-        int32_t roundedBytes =
-            bytesPerSnapshot + SERVER_DOWNLOAD_BLOCK_SIZE;
-        if (roundedBytes < 0) {
-            roundedBytes = bytesPerSnapshot +
-                           SERVER_DOWNLOAD_BLOCK_SIZE * 2 - 1;
-        }
-        blockBudget = roundedBytes / SERVER_DOWNLOAD_BLOCK_SIZE;
+        blockBudget = (bytesPerSnapshot + SERVER_DOWNLOAD_BLOCK_SIZE) / SERVER_DOWNLOAD_BLOCK_SIZE;
     }
     if (blockBudget < 0) {
         blockBudget = 1;
