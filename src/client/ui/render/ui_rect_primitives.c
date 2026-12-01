@@ -42,14 +42,18 @@ void UI_DrawSides(float x, float y, float width, float height)
 // Role name: UI_DrawTopBottom.
 void UI_DrawTopBottom(float x, float y, float width, float height)
 {
+    WIDE_FLOAT scaledHeight;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
     width *= ui_displayContextStorage.context.xscale;
-    height *= ui_displayContextStorage.context.yscale;
+    /* The scaled height is never stored to a float slot: it stays live on the
+     * x87 stack and the bottom edge consumes it unrounded (0x40007c8b..0x40007cc2). */
+    scaledHeight = (WIDE_FLOAT)height * ui_displayContextStorage.context.yscale;
     trap_R_DrawStretchPic(x, y, width, 1.0f,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x, y + height - 1.0f, width, 1.0f,
+    trap_R_DrawStretchPic(x, (float)((WIDE_FLOAT)y + scaledHeight - 1.0f), width, 1.0f,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
