@@ -433,9 +433,11 @@ void DeformText(const char *text)
     const int32_t textLength = (int32_t)strlen(text);
     const float centerOffset = (float)(textLength - 1);
 
-    center[0] += centerOffset * left[0];
-    center[1] += centerOffset * left[1];
-    center[2] += centerOffset * left[2];
+    /* Products stay unstored until each center add
+     * (0x00521e87..0x00521ec9). */
+    center[0] += (WIDE_FLOAT)centerOffset * left[0];
+    center[1] += (WIDE_FLOAT)centerOffset * left[1];
+    center[2] += (WIDE_FLOAT)centerOffset * left[2];
     advance[0] = left[0] + left[0];
     advance[1] = left[1] + left[1];
     advance[2] = left[2] + left[2];
