@@ -182,16 +182,19 @@ void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
         const vec3_t *direction = &lightDirections[lightIndex];
         const float contribution =
             intensities[sortedIndices[lightIndex]];
-        float directionDot =
-            mergedDirection[0] * (*direction)[0] +
-            mergedDirection[2] * (*direction)[2] +
-            mergedDirection[1] * (*direction)[1];
-        float ambientFactor;
+        /* 0x004c6700..0x004c67d1 keeps the dot product, both light factors
+         * and both contributions on the x87 stack; each contribution is the
+         * identity light times the intensity, then times its factor. */
+        WIDE_FLOAT directionDot =
+            ((WIDE_FLOAT)mergedDirection[0] * (*direction)[0] +
+             (WIDE_FLOAT)mergedDirection[2] * (*direction)[2]) +
+            (WIDE_FLOAT)mergedDirection[1] * (*direction)[1];
+        WIDE_FLOAT ambientFactor;
 
         if (directionDot <= 0.0f) {
             ambientFactor = R_MERGE_LIGHT_AMBIENT_SPLIT;
         } else {
-            float diffuseContribution;
+            WIDE_FLOAT diffuseContribution;
 
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (light->type != R_LIGHT_TYPE_SUN &&
@@ -199,7 +202,7 @@ void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
                 directionDot *= R_MERGE_LIGHT_DIRECTIONAL_DIFFUSE_SCALE;
             }
             diffuseContribution =
-                tr.identityLight * directionDot * contribution;
+                (WIDE_FLOAT)tr.identityLight * contribution * directionDot;
             mergedLight->diffuse[0] +=
                 diffuseContribution * light->color[0];
             mergedLight->diffuse[1] +=
@@ -211,8 +214,8 @@ void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
         }
 
         {
-            const float ambientContribution =
-                tr.identityLight * ambientFactor * contribution;
+            const WIDE_FLOAT ambientContribution =
+                (WIDE_FLOAT)tr.identityLight * contribution * ambientFactor;
 
             mergedLight->ambient[0] +=
                 ambientContribution * light->color[0];
