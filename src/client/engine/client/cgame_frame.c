@@ -717,8 +717,10 @@ void CL_CheckTimeout(void)
     const int32_t elapsed = (int32_t)(
         (uint32_t)cls.realTime -
         (uint32_t)clc.lastPacketTime);
-    if ((float)elapsed >
-        cl_timeout->value *
+    /* Retail compares the exact elapsed time with the unstored x87 product
+     * (0x004133d3..0x004133df). */
+    if ((WIDE_FLOAT)elapsed >
+        (WIDE_FLOAT)cl_timeout->value *
             (float)CL_MILLISECONDS_PER_SECOND) {
         cl.timeoutCount = (int32_t)(
             (uint32_t)cl.timeoutCount + 1u);
