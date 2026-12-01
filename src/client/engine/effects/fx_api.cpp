@@ -499,6 +499,9 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
 {
     constexpr float degreesToHalfRadians =
         0.0087266461923718452f;
+    /* Retail keeps each cosine-axis product and the plane-distance sums on
+     * the x87 stack, rounding only at the float stores
+     * (0x004aa72e..0x004aa84a, 0x004aa890..0x004aa8aa). */
 
     for (int component = 0; component < 3; ++component) {
         fxViewOrigin[component] = refdef->vieworg[component];
@@ -515,13 +518,17 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
     for (int component = 0; component < 3; ++component) {
         fxCullPlanes[1].normal[component] =
             horizontalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[1].normal[component] +=
-            horizontalCos * refdef->viewaxis[1][component];
+        fxCullPlanes[1].normal[component] = static_cast<float>(
+            static_cast<long double>(horizontalCos) *
+                refdef->viewaxis[1][component] +
+            fxCullPlanes[1].normal[component]);
 
         fxCullPlanes[2].normal[component] =
             horizontalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[2].normal[component] +=
-            -horizontalCos * refdef->viewaxis[1][component];
+        fxCullPlanes[2].normal[component] = static_cast<float>(
+            static_cast<long double>(-horizontalCos) *
+                refdef->viewaxis[1][component] +
+            fxCullPlanes[2].normal[component]);
     }
 
     const float verticalHalfAngle =
@@ -533,13 +540,17 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
     for (int component = 0; component < 3; ++component) {
         fxCullPlanes[3].normal[component] =
             verticalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[3].normal[component] +=
-            verticalCos * refdef->viewaxis[2][component];
+        fxCullPlanes[3].normal[component] = static_cast<float>(
+            static_cast<long double>(verticalCos) *
+                refdef->viewaxis[2][component] +
+            fxCullPlanes[3].normal[component]);
 
         fxCullPlanes[4].normal[component] =
             verticalSin * refdef->viewaxis[0][component];
-        fxCullPlanes[4].normal[component] +=
-            -verticalCos * refdef->viewaxis[2][component];
+        fxCullPlanes[4].normal[component] = static_cast<float>(
+            static_cast<long double>(-verticalCos) *
+                refdef->viewaxis[2][component] +
+            fxCullPlanes[4].normal[component]);
     }
 
     fxCullPlaneCount = 5;
@@ -555,10 +566,10 @@ void SFxHelper_AdjustCamera(refdef_t *refdef, float farPlaneDistance)
          planeIndex < fxCullPlaneCount;
          ++planeIndex) {
         const fx_cull_plane_t *plane = &fxCullPlanes[planeIndex];
-        const double distance =
-            static_cast<double>(plane->normal[1]) * fxViewOrigin[1] +
-            static_cast<double>(plane->normal[0]) * fxViewOrigin[0] +
-            static_cast<double>(plane->normal[2]) * fxViewOrigin[2];
+        const long double distance =
+            static_cast<long double>(plane->normal[1]) * fxViewOrigin[1] +
+            static_cast<long double>(plane->normal[0]) * fxViewOrigin[0] +
+            static_cast<long double>(plane->normal[2]) * fxViewOrigin[2];
         fxCullPlanes[planeIndex].distance = static_cast<float>(distance);
     }
 
