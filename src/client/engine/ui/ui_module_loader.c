@@ -29,18 +29,20 @@ void vm_compat_before_create(void)
 {
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: retains the client executable's exact fatal text
- * at the target-owned error boundary. */
+/* NOT_FROM_ORIGINAL_SOURCE: retains the client executable's exact fatal text,
+ * including its leading \x15 marker (CoDUOMP.exe 0x00468654, string
+ * 0x0059e868), at the target-owned error boundary. */
 void vm_compat_bad_create_parameters(void)
 {
-    Com_Error(ERR_FATAL, "VM_Create: bad parms");
+    Com_Error(ERR_FATAL, "\x15" "VM_Create: bad parms");
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: retains the client executable's exact fatal text
- * at the target-owned error boundary. */
+/* NOT_FROM_ORIGINAL_SOURCE: retains the client executable's exact fatal text,
+ * including its leading \x15 marker (CoDUOMP.exe 0x004686bb, string
+ * 0x0059e84c), at the target-owned error boundary. */
 void vm_compat_no_free_slot(void)
 {
-    Com_Error(ERR_FATAL, "VM_Create: no free vm_t");
+    Com_Error(ERR_FATAL, "\x15" "VM_Create: no free vm_t");
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: adapts the shared VM lifecycle to the client
