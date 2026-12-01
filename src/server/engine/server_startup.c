@@ -353,10 +353,10 @@ void SV_SpawnServer(const char *serverName)
     (void)Cvar_Get("g_gametype", "dm", SERVER_GAMETYPE_FLAGS);
 
     if (Cvar_VariableValue("sv_running") != 0.0f) {
-        restarting = VM_Call(sv_gameVM, GAME_GET_MATCH_STATE,
-                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) != 0
-                         ? qtrue
-                         : qfalse;
+        /* The raw match-state value is kept and passed on to
+         * SV_InitGameProgs (0x0045fabe store, 0x0046002f push). */
+        restarting = (qboolean)(int32_t)VM_Call(sv_gameVM, GAME_GET_MATCH_STATE,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         if (restarting != qfalse) {
             Cvar_Set("g_gametype", sv_gametypeNormalizeBuffer);
         }
