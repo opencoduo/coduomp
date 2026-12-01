@@ -6,6 +6,7 @@
 #include "../client/debug_lines.h"
 #include "../math/vector_math.h"
 #include "../system_fatal.h"
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
 
 #include <math.h>
@@ -490,8 +491,10 @@ void RB_DrawDebugStrings(const renderer_debug_string_t *strings,
                 component = 0.0f;
             else if (component > 1.0f)
                 component = 1.0f;
+            /* Retail truncates the unstored product with _ftol2
+             * (0x004e6d88..0x004e6d93). */
             color[colorIndex] =
-                (uint8_t)(int32_t)(component * 255.0f);
+                coduo_fp_to_u8_extended((WIDE_FLOAT)component * 255.0f);
         }
 
         halfScale = debugString->scale * 0.5f;
@@ -536,21 +539,25 @@ void RB_DrawDebugStrings(const renderer_debug_string_t *strings,
             heightOffset[1] = (float)glyph->imageHeight * up[1];
             heightOffset[2] = (float)glyph->imageHeight * up[2];
 
+            /* Retail keeps each product unstored until its add/subtract;
+             * the Z lane also keeps the top-offset sum on the x87 stack
+             * through the diagonal add (0x004e6f51..0x004e6fd2). */
             glyphOrigin[0] =
-                stringOrigin[0] - (float)glyph->imageWidth * right[0];
+                stringOrigin[0] - (WIDE_FLOAT)glyph->imageWidth * right[0];
             glyphOrigin[1] =
-                stringOrigin[1] - (float)glyph->imageWidth * right[1];
+                stringOrigin[1] - (WIDE_FLOAT)glyph->imageWidth * right[1];
             glyphOrigin[2] =
-                stringOrigin[2] - (float)glyph->imageWidth * right[2];
+                stringOrigin[2] - (WIDE_FLOAT)glyph->imageWidth * right[2];
             glyphOrigin[0] +=
-                (glyph->top + glyph->top - (float)glyph->imageHeight) * up[0];
+                ((WIDE_FLOAT)glyph->top + glyph->top - glyph->imageHeight) * up[0];
             glyphOrigin[1] +=
-                (glyph->top + glyph->top - (float)glyph->imageHeight) * up[1];
-            glyphOrigin[2] +=
-                (glyph->top + glyph->top - (float)glyph->imageHeight) * up[2];
+                ((WIDE_FLOAT)glyph->top + glyph->top - glyph->imageHeight) * up[1];
             glyphOrigin[0] += diagonalOffset[0];
             glyphOrigin[1] += diagonalOffset[1];
-            glyphOrigin[2] += diagonalOffset[2];
+            glyphOrigin[2] =
+                (((WIDE_FLOAT)glyph->top + glyph->top - glyph->imageHeight) * up[2] +
+                 glyphOrigin[2]) +
+                diagonalOffset[2];
 
             RB_AddQuadStampExt(glyphOrigin, widthOffset, heightOffset,
                                shadowColor,
@@ -562,9 +569,11 @@ void RB_DrawDebugStrings(const renderer_debug_string_t *strings,
                                glyph->s, glyph->t, glyph->s2, glyph->t2);
 
             advance = glyph->xSkip * -2.0f;
-            stringOrigin[0] += right[0] * advance;
-            stringOrigin[1] += right[1] * advance;
-            stringOrigin[2] += right[2] * advance;
+            /* Products stay unstored until each add
+             * (0x004e7055..0x004e708b). */
+            stringOrigin[0] += (WIDE_FLOAT)right[0] * advance;
+            stringOrigin[1] += (WIDE_FLOAT)right[1] * advance;
+            stringOrigin[2] += (WIDE_FLOAT)right[2] * advance;
             ++text;
         }
     }
