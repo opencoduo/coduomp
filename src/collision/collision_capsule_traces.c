@@ -806,17 +806,19 @@ qboolean CM_SightTraceCylinderThroughCylinder(
 int32_t CM_SightTraceCapsuleThroughCapsule(
     const traceWork_t *traceWork)
 {
+    /* Windows 0x004293d0..0x0042947e compares the unrounded padded
+     * capsule bounds. */
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        if (traceWork->bounds[0][axis] >
-            cm_boxModel.maxs[axis] + 1.0f) {
+        if ((long double)traceWork->bounds[0][axis] >
+            (long double)cm_boxModel.maxs[axis] + 1.0L) {
             return 0;
         }
     }
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        if (traceWork->bounds[1][axis] <
-            cm_boxModel.mins[axis] - 1.0f) {
+        if ((long double)traceWork->bounds[1][axis] <
+            (long double)cm_boxModel.mins[axis] - 1.0L) {
             return 0;
         }
     }
