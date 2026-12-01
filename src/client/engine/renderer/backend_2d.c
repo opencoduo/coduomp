@@ -679,7 +679,9 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
                 RB_LookupColor(colorCode, &currentColor);
                 currentColor.components[3] = originalColor.components[3];
             }
-            ++characterIndex;
+            /* 0x004c05c6, 0x004c05e0, 0x004c0606..0x004c061a and 0x004c062c
+             * continue at the loop test (0x004c083e): colour codes and line
+             * controls do not advance the character index (0x004c0839). */
             continue;
         }
 
@@ -688,13 +690,11 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
             currentY += scale * font->lineHeight;
             if (rendererMultibyteTextEnabled != qfalse)
                 currentY += 4.0f;
-            ++characterIndex;
             continue;
         }
 
         if (character == '\r') {
             currentX = x;
-            ++characterIndex;
             continue;
         }
 
