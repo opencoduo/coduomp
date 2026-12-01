@@ -3,6 +3,8 @@
 #include "gl_api.h"
 #include "gl_state.h"
 
+#include "compat/coduo_fp_conversion.h"
+
 #include <string.h>
 
 enum {
@@ -66,7 +68,9 @@ _Static_assert(sizeof(renderer_video_mode_t) == 0x10,
 void AssertCvarRange(cvar_t *cvar, float minimum, float maximum,
                      qboolean integral)
 {
-    if (integral != qfalse && (int32_t)cvar->value != cvar->integer) {
+    /* _ftol2 low dword of the cvar value (0x004c12a4..0x004c12ac). */
+    if (integral != qfalse &&
+        coduo_fp_to_i32_extended(cvar->value) != cvar->integer) {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: cvar '%s' must be integral (%f)\n",
                   cvar->name, cvar->value);
