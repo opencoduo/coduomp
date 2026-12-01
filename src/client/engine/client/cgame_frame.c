@@ -1,3 +1,4 @@
+#include "compat/crt/scan_compat.h"
 #include "compat/crt/sqrt_compat.h"
 #include "cgame.h"
 
@@ -1213,7 +1214,7 @@ void CL_UpdateColorInternal(const char *cvarName, vec4_t color)
     }
 
     if (value[0] != '\0') {
-        (void)sscanf(value, "%f %f %f", &color[0], &color[1], &color[2]);
+        (void)coduo_compat_scan_vec3(value, color);
     } else {
         color[0] = 1.0f;
         color[1] = 1.0f;
