@@ -775,7 +775,10 @@ void CG_DObjCalcPose(void *owner, struct DObj_s *obj,
  * scale to the integer hundredths consumed by UIVM_GET_FONT. */
 fontInfo_t *CL_GetFontInfo(int32_t fontHandle, float scale)
 {
-    const int32_t scaleHundredths = (int32_t)(scale * 100.0f);
+    /* Retail truncates the unstored x87 product with _ftol
+     * (0x00413f80..0x00413f8a). */
+    const int32_t scaleHundredths =
+        coduo_fp_to_i32_extended((WIDE_FLOAT)scale * 100.0f);
 
     return (fontInfo_t *)VM_Call(
         coduo_uiVm, UIVM_GET_FONT, fontHandle, scaleHundredths,
