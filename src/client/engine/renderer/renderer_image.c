@@ -2228,9 +2228,11 @@ void CopyImageTileLevel_DXT1(uint16_t destinationWidth,
                              uint16_t sourceWidth, uint16_t sourceHeight)
 {
     enum { DXT1_BLOCK_BYTES = 8, DXT_BLOCK_DIMENSION = 4 };
+    /* Retail halves the whole row product before adding the column bytes
+     * (0x00508e04..0x00508e25). */
     uint8_t *destination = destinationPixels +
-        ((size_t)destinationY * destinationWidth / DXT_BLOCK_DIMENSION +
-         destinationX) * (DXT1_BLOCK_BYTES / DXT_BLOCK_DIMENSION);
+        (size_t)destinationY * destinationWidth * DXT1_BLOCK_BYTES / (DXT_BLOCK_DIMENSION * DXT_BLOCK_DIMENSION) +
+        (size_t)destinationX * (DXT1_BLOCK_BYTES / DXT_BLOCK_DIMENSION);
 
     if (sourceWidth >= sourceHeight) {
         const size_t sourceRowBytes =
