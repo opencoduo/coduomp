@@ -299,10 +299,12 @@ qboolean CM_TraceCylinderThroughCylinder(
         combinedRadiusRaw * combinedRadiusRaw);
 
     if (radialStartDistance <= 0.0f) {
-        const float expandedHalfHeight =
-            traceWork->sphere.halfheight -
-            traceWork->sphere.radius +
-            cylinderHalfHeight;
+        /* Windows 0x00427540..0x00427550 rounds only the complete
+         * (halfheight - radius) + cylinderHalfHeight sum. */
+        const float expandedHalfHeight = (float)(
+            ((long double)traceWork->sphere.halfheight -
+             (long double)traceWork->sphere.radius) +
+            (long double)cylinderHalfHeight);
         if ((long double)expandedHalfHeight <
                 startDeltaZRaw ||
             startDeltaZRaw <
@@ -348,11 +350,13 @@ qboolean CM_TraceCylinderThroughCylinder(
     if (radialDeltaDotRaw >= (long double)0.0f)
         return qtrue;
 
-    const float radialDeltaLengthSquared =
-        traceWork->delta[0] *
-            traceWork->delta[0] +
-        traceWork->delta[1] *
-            traceWork->delta[1];
+    /* Windows 0x00427611..0x00427621 keeps both squares live and rounds
+     * only their sum. */
+    const float radialDeltaLengthSquared = (float)(
+        (long double)traceWork->delta[0] *
+            (long double)traceWork->delta[0] +
+        (long double)traceWork->delta[1] *
+            (long double)traceWork->delta[1]);
     const long double discriminantRaw =
         (long double)radialDeltaDot *
             (long double)radialDeltaDot -
