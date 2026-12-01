@@ -4602,8 +4602,11 @@ void MSS_BeginRawSamples(int32_t sampleRate, int32_t sampleWidthBytes,
     raw->readSegmentIndex = 0;
     raw->writeSegmentIndex = 0;
     raw->sampleTimeBaseMsec = 0.0;
-    raw->sampleTimePerByteMsec =
-        1000.0 / (double)(sampleRate * sampleWidthBytes * channelCount);
+    /* Retail divides 1000.0f by the integer byte rate on the x87 stack and
+     * rounds only at the double store (0x453147..0x45318f). */
+    raw->sampleTimePerByteMsec = (double)(
+        (long double)1000.0f /
+        (long double)(sampleRate * sampleWidthBytes * channelCount));
 }
 
 /* Source: CoDUOMP.exe 0x004531a0..0x004531d3.
