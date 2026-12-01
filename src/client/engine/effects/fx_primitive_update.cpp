@@ -290,6 +290,9 @@ qboolean CCylinder::Update()
     UpdateSize();
     UpdateSize2();
     UpdateLength();
+    /* Retail keeps each axis-length product on the x87 stack and rounds the
+     * endpoint only at its float store (0x004a2ffd..0x004a3032,
+     * 0x004a3043..0x004a3091). */
     UpdateRGB();
     UpdateAlpha();
 
@@ -303,16 +306,20 @@ qboolean CCylinder::Update()
                                  renderEntity.origin);
         vec3_t endpoint;
         for (int component = 0; component < 3; ++component) {
-            endpoint[component] = origin[component] +
-                renderEntity.axis[0][component] * currentLength;
+            endpoint[component] = static_cast<float>(
+                static_cast<long double>(renderEntity.axis[0][component]) *
+                    currentLength +
+                origin[component]);
         }
         OrientationPosToWorldPos(boltOrientation, endpoint,
                                  renderEntity.oldorigin);
     } else {
         for (int component = 0; component < 3; ++component) {
             renderEntity.origin[component] = origin[component];
-            renderEntity.oldorigin[component] = origin[component] +
-                renderEntity.axis[0][component] * currentLength;
+            renderEntity.oldorigin[component] = static_cast<float>(
+                static_cast<long double>(renderEntity.axis[0][component]) *
+                    currentLength +
+                origin[component]);
         }
     }
     return qtrue;
