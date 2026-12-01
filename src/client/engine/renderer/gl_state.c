@@ -316,7 +316,6 @@ void GL_State(uint32_t stateBits)
         return;
     }
 
-    qglEnable(GL_BLEND);
     switch (stateBits & GLS_SRCBLEND_BITS) {
     case GLS_SRCBLEND_ZERO: sourceFactor = GL_ZERO; break;
     case GLS_SRCBLEND_ONE: sourceFactor = GL_ONE; break;
@@ -364,6 +363,8 @@ void GL_State(uint32_t stateBits)
         break;
     }
 
+    /* 0x004be0c5 enables blending after both factor switches. */
+    qglEnable(GL_BLEND);
     qglBlendFunc(sourceFactor, destinationFactor);
     R_SetFogColor();
 }
