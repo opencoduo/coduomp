@@ -35,10 +35,13 @@ void UI_DisplayDownloadInfo(int32_t font, const char *downloadName,
     char timeLeft[64];
     char transferRate[64];
     const char *copiedText;
-    int32_t downloadSize = (int32_t)trap_Cvar_VariableValue("cl_downloadSize");
+    /* Each cvar value is the low dword of _ftol2 (0x40010729..0x4001076d). */
+    int32_t downloadSize =
+        coduo_fp_to_i32_extended(trap_Cvar_VariableValue("cl_downloadSize"));
     int32_t downloadCount =
-        (int32_t)trap_Cvar_VariableValue("cl_downloadCount");
-    int32_t downloadTime = (int32_t)trap_Cvar_VariableValue("cl_downloadTime");
+        coduo_fp_to_i32_extended(trap_Cvar_VariableValue("cl_downloadCount"));
+    int32_t downloadTime =
+        coduo_fp_to_i32_extended(trap_Cvar_VariableValue("cl_downloadTime"));
     int32_t downloadPercentage = 0;
     int32_t progressWidth;
     int32_t index;
@@ -54,9 +57,10 @@ void UI_DisplayDownloadInfo(int32_t font, const char *downloadName,
     if (downloadSize > 0) {
         /* The DLL divides the integers exactly (FILD 0x40010828, FIDIV
          * 0x40010844); (float) casts on both operands would round them,
-         * losing precision once a download passes 2^24 bytes. */
-        progressWidth =
-            (int32_t)(((long double)downloadCount / downloadSize) * 640.0f);
+         * losing precision once a download passes 2^24 bytes. The scaled
+         * quotient keeps the low dword of _ftol2 (0x40010856). */
+        progressWidth = coduo_fp_to_i32_extended(
+            ((long double)downloadCount / downloadSize) * 640.0f);
         fillColor[0] = 1.0f;
         fillColor[1] = 0.0f;
         fillColor[2] = 0.0f;
