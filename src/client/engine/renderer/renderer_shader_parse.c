@@ -3585,11 +3585,12 @@ qboolean ParseNVCullParm(
     shader_texture_shader_t *textureShader =
         stage->bundle[bundleIndex].textureShader;
 
-    if (strcmp(token, "LESS_THAN_ZERO") == 0) {
+    /* 0x004fa2f3 and 0x004fa323 match both keywords with _stricmp. */
+    if (coduo_crt_stricmp(token, "LESS_THAN_ZERO") == 0) {
         textureShader->parameters.cullModes[parameterIndex] = GL_LESS;
         return qtrue;
     }
-    if (strcmp(token, "GEQUAL_TO_ZERO") == 0) {
+    if (coduo_crt_stricmp(token, "GEQUAL_TO_ZERO") == 0) {
         textureShader->parameters.cullModes[parameterIndex] = GL_GEQUAL;
         return qtrue;
     }
@@ -3704,7 +3705,8 @@ qboolean ParseNVTextureInput(
     token = Com_ParseOnLine(text);
     if (allowExpandMapping != qfalse) {
         textureShader->dotProductMapping = GL_UNSIGNED_IDENTITY_NV;
-        if (strcmp(token, "expand") == 0) {
+        /* 0x004fa504 matches "expand" with _stricmp. */
+        if (coduo_crt_stricmp(token, "expand") == 0) {
             textureShader->dotProductMapping = GL_EXPAND_NORMAL_NV;
             token = Com_ParseOnLine(text);
         }
@@ -3829,20 +3831,21 @@ qboolean ParseNVTexShader(
     }
 
     /* The original is this ordered, unrolled comparison/argument-dispatch
-     * chain; it has no operation-definition table. */
+     * chain; it has no operation-definition table. Every operation name is
+     * matched with _stricmp (24 calls in 0x004fa6f0..0x004fab4d). */
 #define NV_MATCH_0(name_, operation_) \
-    if (strcmp(operationName, (name_)) == 0) { \
+    if (coduo_crt_stricmp(operationName, (name_)) == 0) { \
         textureShader->operation = (operation_); \
         return ParseNVTexShaderArgs(stage, text, bundleIndex, 0, NULL); \
     }
 #define NV_MATCH_1(name_, operation_, argument_) \
-    if (strcmp(operationName, (name_)) == 0) { \
+    if (coduo_crt_stricmp(operationName, (name_)) == 0) { \
         const nv_texture_shader_argument_type_t argumentTypes[] = { argument_ }; \
         textureShader->operation = (operation_); \
         return ParseNVTexShaderArgs(stage, text, bundleIndex, 1, argumentTypes); \
     }
 #define NV_MATCH_4(name_, operation_, a_, b_, c_, d_) \
-    if (strcmp(operationName, (name_)) == 0) { \
+    if (coduo_crt_stricmp(operationName, (name_)) == 0) { \
         const nv_texture_shader_argument_type_t argumentTypes[] = { a_, b_, c_, d_ }; \
         textureShader->operation = (operation_); \
         return ParseNVTexShaderArgs(stage, text, bundleIndex, 4, argumentTypes); \
