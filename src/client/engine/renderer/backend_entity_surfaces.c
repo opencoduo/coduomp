@@ -198,11 +198,14 @@ void RB_SurfaceOrientedQuad(void)
             (long double)sine * (long double)entity->radius2;
         const float upSine = (float)upSineRaw;
 
-        /* 0x004f1732..0x004f178a mirrors the sprite precision chain against
-         * the generated local basis. */
+        /* 0x004f1732..0x004f178a follows the sprite chain against the
+         * generated local basis, except that the X cosine product is also
+         * stored as a float (0x004f1746) before the wide negative-sine term
+         * is added to it (0x004f176e). */
         left[0] = (float)(
             leftNegativeSineRaw * (long double)basisUp[0] +
-            leftCosineRaw * (long double)basisRight[0]);
+            (long double)(float)(leftCosineRaw *
+                                 (long double)basisRight[0]));
         left[1] = (float)(
             (long double)leftNegativeSine * (long double)basisUp[1] +
             (long double)(float)(leftCosineRaw *
