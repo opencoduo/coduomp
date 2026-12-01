@@ -1,5 +1,6 @@
 #include "server_operator_clients.h"
 
+#include "compat/crt/atoi_compat.h"
 #include "qcommon/q_command.h"
 #include "qcommon/q_string.h"
 #include "server_authorize.h"
@@ -97,7 +98,7 @@ client_t *SV_GetPlayerByNum(void)
         }
     }
 
-    const int32_t clientNum = atoi(slotText);
+    const int32_t clientNum = coduo_compat_atoi(slotText);
     if (clientNum < 0 || clientNum >= sv_maxclients->integer) {
         Com_Printf("Bad client slot: %i\n", clientNum);
         return NULL;
