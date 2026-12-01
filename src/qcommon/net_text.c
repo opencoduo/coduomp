@@ -1,5 +1,7 @@
 #include "net_text.h"
 
+#include "compat/crt/atoi_compat.h"
+
 #include "com_sprintf.h"
 #include "q_endian.h"
 #include "q_string.h"
@@ -79,7 +81,8 @@ qboolean NET_StringToAdr(const char *text, netadr_t *address)
         return qfalse;
     }
 
+    /* Retail parses the port with the CRT atoi entry (0x0044e4ec). */
     address->port = (uint16_t)BigShort(
-        (int16_t)(portText != NULL ? atoi(portText) : NET_DEFAULT_PORT));
+        (int16_t)(portText != NULL ? coduo_compat_atoi(portText) : NET_DEFAULT_PORT));
     return qtrue;
 }
