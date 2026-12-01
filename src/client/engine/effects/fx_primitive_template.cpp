@@ -281,9 +281,15 @@ qboolean CPrimitiveTemplate::ParseGroupFlags(const char *text,
                                   tokens[2], tokens[3]);
     *flags = 0;
 
-    for (int32_t tokenIndex = 0;
-         tokenIndex < parsed && tokenIndex < 4;
-         ++tokenIndex) {
+    /* Windows 0x004abe60..0x004abf24: running out of scanned tokens returns
+     * success; an unknown token only clears the result while later tokens are
+     * still applied, and the result is returned after all four tokens. */
+    qboolean ok = qtrue;
+    for (int32_t tokenIndex = 0; tokenIndex < 4; ++tokenIndex) {
+        if (tokenIndex + 1 > parsed) {
+            return qtrue;
+        }
+
         const char *token = tokens[tokenIndex];
         if (coduo_crt_stricmp(token, "linear") == 0) {
             *flags |= FX_PARAMETER_LINEAR;
@@ -296,10 +302,10 @@ qboolean CPrimitiveTemplate::ParseGroupFlags(const char *text,
         } else if (coduo_crt_stricmp(token, "clamp") == 0) {
             *flags |= FX_PARAMETER_CLAMP;
         } else {
-            return qfalse;
+            ok = qfalse;
         }
     }
-    return qtrue;
+    return ok;
 }
 
 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
@@ -1078,7 +1084,14 @@ qboolean CPrimitiveTemplate::ParseSpawnFlags(const char *text)
         words[4], words[5], words[6]);
     qboolean valid = qtrue;
 
-    for (int32_t index = 0; index < 7 && index < wordCount; ++index) {
+    /* Windows 0x004acbd0..0x004acbd7 and 0x004ace1b..0x004ace24: running out
+     * of scanned words returns success; the accumulated result is returned
+     * only after all seven words were examined. */
+    for (int32_t index = 0; index < 7; ++index) {
+        if (index + 1 > wordCount) {
+            return qtrue;
+        }
+
         const char *word = words[index];
         if (coduo_crt_stricmp(word, "org2fromTrace") == 0) {
             spawnFlags |= FX_SPAWNFLAG_ORIGIN2_FROM_TRACE;

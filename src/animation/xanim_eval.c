@@ -1394,9 +1394,14 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
     vec3_t startMove;
     vec3_t endMove;
     vec3_t moveDelta;
+    long double endMoveZ;
 
     XAnimCalcDeltaParts(record, startRotation, startMove, startTime);
     XAnimCalcDeltaParts(record, endRotation, endMove, endTime);
+    /* Retail keeps the looped Z sum on the x87 stack until the Z move-delta
+     * subtraction; only X and Y are stored (0x00497fb5..0x00497ffb,
+     * 0x0049805c..0x00498060). */
+    endMoveZ = endMove[2];
 
     if (record->looped != 0 && endTime < startTime) {
         xanim_translation_stream_t *translation =
@@ -1408,8 +1413,8 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
                     endMove[0], translation->data.inlineLane0);
                 endMove[1] = xanim_eval_add_store(
                     endMove[1], translation->inlineLanes.lane1);
-                endMove[2] = xanim_eval_add_store(
-                    endMove[2], translation->inlineLanes.lane2);
+                endMoveZ = (long double)endMove[2] +
+                           (long double)translation->inlineLanes.lane2;
             } else {
                 const float *lastFrame =
                     translation->data.frames[translation->frameIndex];
@@ -1417,8 +1422,8 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
                     endMove[0], lastFrame[0]);
                 endMove[1] = xanim_eval_add_store(
                     endMove[1], lastFrame[1]);
-                endMove[2] = xanim_eval_add_store(
-                    endMove[2], lastFrame[2]);
+                endMoveZ = (long double)endMove[2] +
+                           (long double)lastFrame[2];
             }
         }
     }
@@ -1444,7 +1449,7 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
 
     moveDelta[0] = xanim_eval_sub_store(endMove[0], startMove[0]);
     moveDelta[1] = xanim_eval_sub_store(endMove[1], startMove[1]);
-    moveDelta[2] = xanim_eval_sub_store(endMove[2], startMove[2]);
+    moveDelta[2] = (float)(endMoveZ - (long double)startMove[2]);
     TransformToQuatRefFrame(endRotation, moveDelta);
 
     delta[XANIM_DELTA_TRANSLATION_WEIGHT] += weight;

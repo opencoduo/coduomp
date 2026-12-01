@@ -323,11 +323,10 @@ int32_t CM_SightTraceThroughTree(
     if (secondFractionRaw > 1.0f)
         secondFractionRaw = 1.0f;
 
-    const float secondMidFraction = (float)(
-        (long double)startFraction +
-        ((long double)endFraction -
-         startFraction) *
-            secondFractionRaw);
+    /* 0x429a52..0x429a68: the fraction span is stored once and reloaded for
+     * both child fractions; each product and start sum stays wide. */
+    const float fractionSpan = (float)((long double)endFraction - startFraction);
+    const float secondMidFraction = (float)((long double)fractionSpan * secondFractionRaw + startFraction);
     vec3_t mid;
     for (int32_t axis = 0; axis < 3;
          ++axis) {
@@ -351,16 +350,12 @@ int32_t CM_SightTraceThroughTree(
     if (firstFraction > 1.0f)
         firstFraction = 1.0f;
 
-    const float firstMidFraction =
-        startFraction +
-        (endFraction - startFraction) *
-            firstFraction;
+    /* 0x429ab0..0x429afc: the clamped fraction stays live through the
+     * three endpoint lanes and the stored-span child fraction. */
+    const float firstMidFraction = (float)((long double)fractionSpan * firstFraction + startFraction);
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        mid[axis] =
-            start[axis] +
-            (end[axis] - start[axis]) *
-                firstFraction;
+        mid[axis] = (float)(((long double)end[axis] - start[axis]) * firstFraction + start[axis]);
     }
 
     return CM_SightTraceThroughTree(

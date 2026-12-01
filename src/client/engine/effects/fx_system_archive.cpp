@@ -195,6 +195,7 @@ extern "C" int32_t FX_Save(uint8_t *buffer, int32_t capacity)
  * occupied slots: TypeID, expiration time, then the class virtual archive.
  * Type IDs absent from the Windows restore switch remain unsupported rather
  * than being inferred from the template parser's separate type numbering. */
+/* Both exits return the archive cursor (0x004aff6f, 0x004aff81). */
 extern "C" int32_t FX_Load(uint8_t *buffer, int32_t capacity)
 {
     FX_Free(qfalse);
@@ -214,7 +215,7 @@ extern "C" int32_t FX_Load(uint8_t *buffer, int32_t capacity)
         CFxArchive_ArchiveData(&archive, &type, sizeof(type));
         if (type == FX_EFFECT_TYPE_BASE) {
             fxEffectFreeList = &fxEffectSlots[slotIndex];
-            return archive.capacity;
+            return archive.cursor;
         }
 
         fx_effect_slot_t *slot = &fxEffectSlots[slotIndex];
@@ -266,5 +267,5 @@ extern "C" int32_t FX_Load(uint8_t *buffer, int32_t capacity)
         slot->effect->Archive(archive);
     }
 
-    return archive.capacity;
+    return archive.cursor;
 }

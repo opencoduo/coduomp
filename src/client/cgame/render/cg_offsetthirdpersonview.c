@@ -91,9 +91,16 @@ void CG_OffsetThirdPersonView(void)
     cg.refdefViewAngles[1] -= cg_thirdPersonAngle_vmCvar.value;
     AngleVectors(cg.refdefViewAngles, forward, right, up);
 
-    camera[0] -= cg_thirdPersonRange_vmCvar.value * forward[0];
-    camera[1] -= cg_thirdPersonRange_vmCvar.value * forward[1];
-    camera[2] -= cg_thirdPersonRange_vmCvar.value * forward[2];
+    /* 0x3003f7a9..0x3003f804: the negated range is stored as a float, then
+     * each range*forward product stays wide into its FADD; only the camera
+     * lane is rounded. */
+    {
+        const float negativeRange = -cg_thirdPersonRange_vmCvar.value;
+
+        camera[0] = (float)((long double)negativeRange * forward[0] + camera[0]);
+        camera[1] = (float)((long double)negativeRange * forward[1] + camera[1]);
+        camera[2] = (float)((long double)negativeRange * forward[2] + camera[2]);
+    }
 
     CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, camera,
                        traceMaxs, &trace,
@@ -104,8 +111,9 @@ void CG_OffsetThirdPersonView(void)
     if (trace.fraction != 1.0f) {
         camera[0] = trace.endpos[0];
         camera[1] = trace.endpos[1];
-        camera[2] = trace.endpos[2] +
-                    (1.0f - trace.fraction) * CG_THIRD_PERSON_COLLISION_LIFT;
+        /* 0x3003f827..0x3003f861: 1 - fraction, the lift multiply and the
+         * endpos add form one x87 chain with a single binary32 store. */
+        camera[2] = (float)((1.0L - (long double)trace.fraction) * CG_THIRD_PERSON_COLLISION_LIFT + trace.endpos[2]);
 
         CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, camera,
                            traceMaxs, &trace,

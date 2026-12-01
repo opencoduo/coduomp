@@ -427,12 +427,19 @@ void NumberValue(const char *string, int32_t subtype,
                 ++string;
             }
 
+            /* 0x00447851..0x0044788f: the scaled digit stays on the x87
+             * stack through the add, and each step is stored as binary64. */
+            volatile double storedValue;
             if (divisor == 0) {
-                numberValue = numberValue * 10.0 + (*string - '0');
+                storedValue = (double)((long double)numberValue * 10.0L +
+                                       (long double)(*string - '0'));
             } else {
-                numberValue += (double)(*string - '0') / (double)divisor;
+                storedValue = (double)((long double)(*string - '0') /
+                                           (long double)divisor +
+                                       (long double)numberValue);
                 divisor *= 10;
             }
+            numberValue = storedValue;
         }
 
         *intValue = coduo_fp_to_i32_f64(numberValue);

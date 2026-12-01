@@ -159,9 +159,14 @@ qboolean isEntVisible(const entityState_t *entity)
     if (trace.fraction == 1.0f)
         return qtrue;
 
+    /* The side traces add their offsets to the end point's z after the
+     * +z, +16, -16, -z float round trip above, not to the entity's z
+     * (0x00417e1c..0x00417e22 and 0x00417e76 read the stored slot). */
+    const float settledZ = target[2];
+
     target[0] = entityOrigin[0] + nearSideOffset[0];
     target[1] = entityOrigin[1] + nearSideOffset[1];
-    target[2] = entityOrigin[2] + nearSideOffset[2];
+    target[2] = settledZ + nearSideOffset[2];
     target[2] += 8.0f;
     trace.fraction = 1.0f;
     CM_BoxTrace(
@@ -172,7 +177,7 @@ qboolean isEntVisible(const entityState_t *entity)
 
     target[0] = entityOrigin[0] + farSideOffset[0];
     target[1] = entityOrigin[1] + farSideOffset[1];
-    target[2] = entityOrigin[2] + farSideOffset[2];
+    target[2] = settledZ + farSideOffset[2];
     target[2] += entity->animMovetype != 0 ? 28.0f : 52.0f;
     trace.fraction = 1.0f;
     CM_BoxTrace(
@@ -188,7 +193,7 @@ qboolean isEntVisible(const entityState_t *entity)
 
     target[0] = entityOrigin[0] + farSideOffset[0];
     target[1] = entityOrigin[1] + farSideOffset[1];
-    target[2] = entityOrigin[2] + farSideOffset[2];
+    target[2] = settledZ + farSideOffset[2];
     target[2] += 2.0f;
     trace.fraction = 1.0f;
     CM_BoxTrace(
@@ -199,7 +204,7 @@ qboolean isEntVisible(const entityState_t *entity)
 
     target[0] = entityOrigin[0] + nearSideOffset[0];
     target[1] = entityOrigin[1] + nearSideOffset[1];
-    target[2] = entityOrigin[2] + nearSideOffset[2];
+    target[2] = settledZ + nearSideOffset[2];
     target[2] += entity->animMovetype != 0 ? 16.0f : 36.0f;
     trace.fraction = 1.0f;
     CM_BoxTrace(

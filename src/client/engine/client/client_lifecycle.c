@@ -208,7 +208,9 @@ void CL_Vsay_f(void)
  * Name and source-level token-pair selection: exact same-module Mac symbol
  * CL_PlayVoiceChat. The request text contains alternating voice-command token
  * pairs. Repeated identical vsay requests rotate among those pairs after the
- * original 250-millisecond coalescing delay. */
+ * original 250-millisecond coalescing delay. Every token read uses the
+ * inlined Com_ParseOnLine unget check (0x00410762, 0x004107f0, 0x00410830,
+ * 0x0041087e, 0x004108e9) before calling Com_ParseExt. */
 void CL_PlayVoiceChat(void)
 {
     char selectedCommand[sizeof(clc.voiceChatText)];
@@ -221,7 +223,7 @@ void CL_PlayVoiceChat(void)
     }
 
     cursor = clc.voiceChatText;
-    while (Com_ParseExt(&cursor, qfalse)[0] != '\0')
+    while (Com_ParseOnLine(&cursor)[0] != '\0')
         ++tokenCount;
 
     if ((tokenCount & 1) != 0)
@@ -234,12 +236,12 @@ void CL_PlayVoiceChat(void)
         for (int32_t pair = 0;
              pair < clc.voiceChatRepeatCount;
              ++pair) {
-            (void)Com_ParseExt(&cursor, qfalse);
-            (void)Com_ParseExt(&cursor, qfalse);
+            (void)Com_ParseOnLine(&cursor);
+            (void)Com_ParseOnLine(&cursor);
         }
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-        const char *token = Com_ParseExt(&cursor, qfalse);
+        const char *token = Com_ParseOnLine(&cursor);
         size_t selectedLength = strlen(token);
 
         if (selectedLength > sizeof(selectedCommand) - 2u) {
@@ -247,7 +249,7 @@ void CL_PlayVoiceChat(void)
         } else {
             memcpy(selectedCommand, token, selectedLength);
             selectedCommand[selectedLength++] = ' ';
-            token = Com_ParseExt(&cursor, qfalse);
+            token = Com_ParseOnLine(&cursor);
             const size_t tokenLength = strlen(token);
 
             if (tokenLength > sizeof(selectedCommand) - selectedLength - 1u) {

@@ -46,11 +46,13 @@ void CM_TraceThroughBrush(
                 traceWork->sphere.use != qfalse
                     ? traceWork->sphereExtents[axis]
                     : traceWork->maxs[axis];
-            const float startDistance =
-                (traceWork->start[axis] -
+            /* 0x426af0..0x426aff and 0x426e80..0x426e8c keep the bound
+             * difference and signed product wide until this binary32 store. */
+            const float startDistance = (float)(
+                ((long double)traceWork->start[axis] -
                  brushBounds[axis]) *
                     sign -
-                workOffset;
+                workOffset);
             const long double endDistanceRaw =
                 ((long double)traceWork->end[axis] -
                  brushBounds[axis]) *

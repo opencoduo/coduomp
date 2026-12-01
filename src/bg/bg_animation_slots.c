@@ -131,10 +131,12 @@ static float bg_compat_initial_loop_time(const clientInfo_t *ci, int duration)
 {
     /* 0x1d15e..0x1d17a: one 80-bit x87 chain with a single float rounding at
      * the phase store; separate framePhase/cyclePhase temporaries would round
-     * three times. All operands feed the chain via fild (int->80, exact). */
-    const double phase =
-        (double)(bg_compat_animation_time() % duration) / duration +
-        (double)ci->clientNum * 0.36f;
+     * three times. All operands feed the chain via fild (int->80, exact).
+     * Windows game 0x20003d15..0x20003d3b keeps the quotient, sum and
+     * fractional difference live until the float store. */
+    const WIDE_FLOAT phase =
+        (WIDE_FLOAT)(bg_compat_animation_time() % duration) / duration +
+        (WIDE_FLOAT)ci->clientNum * 0.36f;
     const int32_t phaseInteger = coduo_fp_to_i32_extended((long double)phase);
     return (float)(phase - phaseInteger);
 }
