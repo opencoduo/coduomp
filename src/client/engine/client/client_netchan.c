@@ -228,9 +228,11 @@ void CL_Netchan_PrintProfileStats(qboolean printHeader)
             netchanProfile->send.minBytes,
             netchanProfile->send.fragmentPercent);
     } else {
+        /* Retail formats "...    0%" (0x00594b68); the formatter drops the
+         * trailing lone '%', so the visible row ends in "0". */
         Com_sprintf(
             line, sizeof(line),
-            "        Sent:     0     0     0    0%%");
+            "        Sent:     0     0     0    0");
     }
     if (printHeader != qfalse) {
         Com_Printf("%s\n", line);
@@ -248,9 +250,10 @@ void CL_Netchan_PrintProfileStats(qboolean printHeader)
             netchanProfile->receive.minBytes,
             netchanProfile->receive.fragmentPercent);
     } else {
+        /* Same retail lone-'%' format (0x00594b40). */
         Com_sprintf(
             line, sizeof(line),
-            "    Recieved:     0     0     0    0%%");
+            "    Recieved:     0     0     0    0");
     }
     if (printHeader != qfalse) {
         Com_Printf("%s\n", line);
