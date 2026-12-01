@@ -3052,7 +3052,9 @@ int32_t RB_BuildDlightArrays(
             if (absoluteDepth < light->radius * 0.5f) {
                 intensity = 1.0f;
             } else {
-                intensity = (light->radius - absoluteDepth) *
+                /* One float store of the unstored difference and product
+                 * (0x004ebc9f..0x004ebcad). */
+                intensity = ((WIDE_FLOAT)light->radius - absoluteDepth) *
                             inverseRadius * 2.0f;
             }
         }
