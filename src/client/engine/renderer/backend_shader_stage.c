@@ -1,4 +1,5 @@
 #include "compat/crt/sqrt_compat.h"
+#include "compat/crt/floor_compat.h"
 #include "backend.h"
 
 #include "compat/coduo_native_x87.h"
@@ -2119,8 +2120,8 @@ void RB_CalcScrollTexCoords(const vec2_t scroll, vec2_t textureCoords[])
     float sOffset = tess.shaderTime * scroll[0];
     float tOffset = tess.shaderTime * scroll[1];
 
-    sOffset = (float)((double)sOffset - floor((double)sOffset));
-    tOffset = (float)((double)tOffset - floor((double)tOffset));
+    sOffset = (float)((double)sOffset - coduomp_crt_floor((double)sOffset));
+    tOffset = (float)((double)tOffset - coduomp_crt_floor((double)tOffset));
 
     for (int32_t vertexIndex = 0;
          vertexIndex < tess.vertexCount; ++vertexIndex) {
