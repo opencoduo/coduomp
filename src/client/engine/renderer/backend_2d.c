@@ -737,8 +737,10 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
                           glyph->s, glyph->t, glyph->s2, glyph->t2,
                           &currentColor);
 
+        /* The blink phase is a signed millisecond count divided toward zero
+         * (0x004c07a0..0x004c07b2, 0x004c0879..0x004c088b). */
         if (characterIndex == cursorPosition &&
-            ((Sys_Milliseconds() / R_CURSOR_BLINK_INTERVAL_MSEC) & 1u) != 0) {
+            (((int32_t)Sys_Milliseconds() / R_CURSOR_BLINK_INTERVAL_MSEC) & 1) != 0) {
             glyphInfo_t *cursorGlyph = &font->glyphs[cursorCharacter];
 
             RB_Text_PaintChar(cursorGlyph->glyph,
@@ -759,7 +761,7 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
     }
 
     if (cursorPosition == textLength &&
-        ((Sys_Milliseconds() / R_CURSOR_BLINK_INTERVAL_MSEC) & 1u) != 0) {
+        (((int32_t)Sys_Milliseconds() / R_CURSOR_BLINK_INTERVAL_MSEC) & 1) != 0) {
         glyphInfo_t *cursorGlyph = &font->glyphs[cursorCharacter];
 
         RB_Text_PaintChar(cursorGlyph->glyph,
