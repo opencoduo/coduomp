@@ -2,6 +2,7 @@
 #include "bg_weapon.h"
 
 #include "bg_weapon_binding.h"
+#include "compat/crt/msvc_compat.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -50,11 +51,9 @@ static int32_t bg_compat_find_weapon_enum_value(
     int32_t index;
 
     for (index = 0; index < count; ++index) {
-#if defined(_WIN32)
-        if (_stricmp(value, names[index]) == 0) {
-#else
-        if (strcasecmp(value, names[index]) == 0) {
-#endif
+        /* Windows game 0xf8a9..0xfaa9 and cgame 0xfaf9..0xfd09: module CRT
+         * _stricmp (game 0x670f5, cgame 0x69275). */
+        if (coduo_crt_stricmp(value, names[index]) == 0) {
             return index;
         }
     }
