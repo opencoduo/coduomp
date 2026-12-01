@@ -33,10 +33,11 @@ qboolean Item_YesNo_HandleKey(itemDef_t *item, int32_t key)
 
     cursorX = (float)DC->cursorx;
     cursorY = (float)DC->cursory;
+    /* 0x30053a0b..0x30053a36: the far edges stay wide into FCOM. */
     if (!(cursorX >= item->window.rect.x &&
-          cursorX <= item->window.rect.x + item->window.rect.w &&
+          (long double)cursorX <= (long double)item->window.rect.x + item->window.rect.w &&
           cursorY >= item->window.rect.y &&
-          cursorY <= item->window.rect.y + item->window.rect.h) ||
+          (long double)cursorY <= (long double)item->window.rect.y + item->window.rect.h) ||
         (item->window.flags & WINDOW_HASFOCUS) == 0 ||
         item->cvar == NULL) {
         return qfalse;
