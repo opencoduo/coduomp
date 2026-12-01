@@ -58,13 +58,15 @@
 
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
+#include "compat/crt/scan_compat.h"
 
 #include <stdint.h>
 #include <stdio.h>
 
 /* sscanf (MSVC CRT 0x3005bf24) — variadic string parse; caller-cleaned cdecl. Only
  * the three-float shape used here is exercised; portable recovered source uses
- * the standard declaration (source text, format, out pointers). */
+ * the standard declaration (source text, format, out pointers). The shared call
+ * 0x30036fb1 with "%f %f %f" (0x30079d38) uses the typed module CRT scanner. */
 
 #if defined(_MSC_VER)
 #define CG_SB_COLOR_ALWAYS_INLINE __forceinline
@@ -95,12 +97,12 @@ void CG_DrawScoreboard_GetTeamColor(team_t team, vec3_t colorOut)
         /* 0x30036f87: g_TeamColor_Axis */
         trap_Cvar_VariableStringBuffer("g_TeamColor_Axis", cvarValue,
                                        (int32_t)sizeof(cvarValue));
-        sscanf(cvarValue, "%f %f %f", &colorOut[0], &colorOut[1], &colorOut[2]);
+        (void)coduo_compat_scan_vec3(cvarValue, colorOut);
     } else if (team == TEAM_ALLIES) {
         /* 0x30036f5b: g_TeamColor_Allies */
         trap_Cvar_VariableStringBuffer("g_TeamColor_Allies", cvarValue,
                                        (int32_t)sizeof(cvarValue));
-        sscanf(cvarValue, "%f %f %f", &colorOut[0], &colorOut[1], &colorOut[2]);
+        (void)coduo_compat_scan_vec3(cvarValue, colorOut);
     } else {
         /* 0x30036f41: any other team selector -> white. */
         colorOut[0] = 1.0f;
