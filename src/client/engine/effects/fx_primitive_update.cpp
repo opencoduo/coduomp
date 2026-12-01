@@ -328,14 +328,17 @@ void CParticle::UpdateVelocity()
         FX_EFFECT_FLAG_VELOCITY_GOAL_X |
         FX_EFFECT_FLAG_VELOCITY_GOAL_Y |
         FX_EFFECT_FLAG_VELOCITY_GOAL_Z;
-    const double elapsedScale =
-        static_cast<double>(fxFrameTime) * velocityTimeScale;
+    /* Retail keeps the scaled frame time, each acceleration product and sum,
+     * and the settle-test sum on the x87 stack (0x004a1700..0x004a1798,
+     * 0x004a1859..0x004a187b). */
+    const long double elapsedScale =
+        static_cast<long double>(fxFrameTime) * velocityTimeScale;
 
     if ((flags & velocityGoalMask) == 0U) {
         for (int component = 0; component < 3; ++component) {
             particleVelocity[component] = static_cast<float>(
-                static_cast<double>(particleVelocity[component]) +
-                elapsedScale * acceleration[component]);
+                elapsedScale * acceleration[component] +
+                static_cast<long double>(particleVelocity[component]));
         }
         return;
     }
@@ -343,8 +346,8 @@ void CParticle::UpdateVelocity()
     vec3_t nextVelocity;
     for (int component = 0; component < 3; ++component) {
         nextVelocity[component] = static_cast<float>(
-            static_cast<double>(particleVelocity[component]) +
-            elapsedScale * acceleration[component]);
+            elapsedScale * acceleration[component] +
+            static_cast<long double>(particleVelocity[component]));
     }
 
     for (int component = 0; component < 3; ++component) {
@@ -352,22 +355,22 @@ void CParticle::UpdateVelocity()
         if ((flags & componentFlag) == 0U) {
             continue;
         }
-        const double previousDelta =
-            static_cast<double>(velocityGoal[component]) -
+        const long double previousDelta =
+            static_cast<long double>(velocityGoal[component]) -
             particleVelocity[component];
-        const double currentDelta =
-            static_cast<double>(velocityGoal[component]) -
+        const long double currentDelta =
+            static_cast<long double>(velocityGoal[component]) -
             nextVelocity[component];
-        if (previousDelta * currentDelta < 0.0) {
+        if (currentDelta * previousDelta < 0.0L) {
             nextVelocity[component] = velocityGoal[component];
             acceleration[component] = 0.0f;
         }
     }
 
-    const double deltaSquared =
-        static_cast<double>(acceleration[2]) * acceleration[2] +
-        static_cast<double>(acceleration[1]) * acceleration[1] +
-        static_cast<double>(acceleration[0]) * acceleration[0];
+    const long double deltaSquared =
+        static_cast<long double>(acceleration[2]) * acceleration[2] +
+        static_cast<long double>(acceleration[1]) * acceleration[1] +
+        static_cast<long double>(acceleration[0]) * acceleration[0];
     if (deltaSquared < settledDeltaSquared) {
         flags &= ~velocityGoalMask;
     }
