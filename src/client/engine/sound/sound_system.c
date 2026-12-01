@@ -3617,8 +3617,10 @@ int32_t MSS_StartAlias2DSample(int32_t *outChannelIndex,
      * alias metadata before the native backend applies per-play parameters. */
     audio_bind_loaded_sample(sample, soundFile);
 
+    /* 0x00451b85..0x00451b8f: the sample rate is loaded as an unsigned
+     * dword (FILD plus the 2^32 bias when the sign bit is set). */
     const float scaledPlaybackRate = (float)(
-        (long double)soundFile->sampleRate *
+        (long double)(uint32_t)soundFile->sampleRate *
         (long double)mss_playbackRateScale * (long double)pitch);
     const int32_t playbackRate = FastRound(scaledPlaybackRate);
     audio_set_sample_playback_rate(sample, playbackRate);
