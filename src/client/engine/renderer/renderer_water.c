@@ -563,8 +563,10 @@ void RB_UploadWaterTexture(shader_water_map_t *waterMap,
         return;
 
     waterMap->uploadFrame = tr.frameCount;
+    /* 0x0051c931..0x0051c94a scales the exact FILD integer and rounds only
+     * the product to binary32. */
     WaterFrequenciesAtTime(amplitudes, waterMap,
-                           (float)time * R_WATER_TIME_SCALE_F);
+                           (float)((WIDE_FLOAT)time * R_WATER_TIME_SCALE_F));
     WaterAmplitudesFromFrequencies(amplitudes, waterMap);
     WaterNormalsFromAmplitudes(normalPixels, amplitudes, waterMap);
     GL_SelectTexture(textureUnit);
