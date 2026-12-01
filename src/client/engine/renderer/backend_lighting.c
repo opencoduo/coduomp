@@ -83,17 +83,22 @@ qboolean RB_EnableHWLights(void)
     ambient[3] = 1.0f; /* determinized; see ORIGINAL_BINARY_BUG above */
     if (((uint32_t)entity->e.renderfx &
          RENDERER_ENTITY_FORCE_MIN_LIGHT) != 0) {
-        const float luminance = ambient[0] * 0.29899999499320984f +
-                                ambient[1] * 0.5870000123977661f +
-                                ambient[2] * 0.11400000005960464f;
-        const float minimumLight = tr.identityLight * r_entMinLight->value;
+        /* 0x004beacb..0x004beaf3 sums blue, green, then red and stores the
+         * luminance; 0x004beaf7..0x004beb4a keeps the minimum and the scale
+         * on the x87 stack. */
+        const float luminance =
+            ((WIDE_FLOAT)ambient[2] * 0.11400000005960464f +
+             (WIDE_FLOAT)ambient[1] * 0.5870000123977661f) +
+            (WIDE_FLOAT)ambient[0] * 0.29899999499320984f;
+        const WIDE_FLOAT minimumLight =
+            (WIDE_FLOAT)tr.identityLight * r_entMinLight->value;
 
         if (luminance == 0.0f) {
             ambient[0] = minimumLight;
             ambient[1] = minimumLight;
             ambient[2] = minimumLight;
         } else if (luminance < minimumLight) {
-            const float scale = minimumLight / luminance;
+            const WIDE_FLOAT scale = minimumLight / luminance;
             ambient[0] *= scale;
             ambient[1] *= scale;
             ambient[2] *= scale;
