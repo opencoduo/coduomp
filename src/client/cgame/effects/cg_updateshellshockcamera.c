@@ -99,9 +99,11 @@ void CG_UpdateShellShockCamera(void)
     viewAxis[2][1] = cg.refdef.viewaxis[2][1];
     viewAxis[2][2] = cg.refdef.viewaxis[2][2];
 
-    blurAxis[2][0] = blurAxis[1][2] * blurAxis[0][1] - blurAxis[1][1] * blurAxis[0][2];
-    blurAxis[2][1] = blurAxis[1][0] * blurAxis[0][2] - blurAxis[1][2] * blurAxis[0][0];
-    blurAxis[2][2] = blurAxis[1][1] * blurAxis[0][0] - blurAxis[1][0] * blurAxis[0][1];
+    /* 0x3003b729..0x3003b7c6: both products stay on the x87 stack until the
+     * FSUBP; only the difference is stored as binary32. */
+    blurAxis[2][0] = (float)((long double)blurAxis[1][2] * blurAxis[0][1] - (long double)blurAxis[1][1] * blurAxis[0][2]);
+    blurAxis[2][1] = (float)((long double)blurAxis[1][0] * blurAxis[0][2] - (long double)blurAxis[1][2] * blurAxis[0][0]);
+    blurAxis[2][2] = (float)((long double)blurAxis[1][1] * blurAxis[0][0] - (long double)blurAxis[1][0] * blurAxis[0][1]);
 
     /* 0x3003b7a3..0x3003b7ca: out = blurAxis * viewAxis, written back over the
      * view axis in place (out=&cg.refdef.viewaxis[0], which is viewaxis[0] and is
