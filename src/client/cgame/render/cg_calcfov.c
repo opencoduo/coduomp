@@ -240,8 +240,10 @@ tail:
                 cgs.scrFadeAlphaCurrent = 1.0f;                /* 0x3044b6a0 */
             }
             cg_fovTransitionTime = now;                        /* 0x30040234 */
-            cg_fovLastVehiclePosition = 0;                     /* 0x3004023a */
         }
+        /* 0x30040207 JLE and the fade fall-through both reach 0x3004023a: the
+         * position reset is unconditional on the non-vehicle path. */
+        cg_fovLastVehiclePosition = 0;                         /* 0x3004023a */
     }
 
     /* 0x30040244: settle-out an old transition. */
