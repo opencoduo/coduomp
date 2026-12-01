@@ -3,6 +3,7 @@
 #include "../animation/dobj.h"
 #include "../math/vector_math.h"
 #include "../platform/crt_boundary.h"
+#include "compat/coduo_x87_eval.h"
 #include "gl_api.h"
 
 #include <math.h>
@@ -401,8 +402,10 @@ void R_AddStaticModelToWorld(renderer_static_model_instance_t *instance)
     }
 
     for (int32_t component = 0; component < 3; ++component) {
-        float color = tr.identityLight * instance->lightingPrecalc[component] *
-                      R_STATIC_MODEL_COLOR_SCALE;
+        /* 0x0051997e..0x0051998d multiplies on the x87 stack and stores the
+         * product once before the clamp compares. */
+        float color = (float)((WIDE_FLOAT)tr.identityLight * instance->lightingPrecalc[component] *
+                              R_STATIC_MODEL_COLOR_SCALE);
         if (color > R_STATIC_MODEL_COLOR_SCALE) {
             color = R_STATIC_MODEL_COLOR_SCALE;
         } else if (color < 0.0f) {
