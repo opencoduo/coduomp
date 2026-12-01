@@ -696,11 +696,12 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
 
     /* --- Interpolated misc time (0x30021340..0x3002136a) ----------------- *
      * currentTime < 0 keeps the -1 sentinel; otherwise convert the interpolated
-     * seconds back to integer milliseconds with `_ftol2`. */
+     * seconds back to integer milliseconds with `_ftol2`. The float product is
+     * not rounded before the conversion (0x30021359..0x30021365). */
     if (veh->currentState.time < 0) {
         veh->miscTime = -1;
     } else {
-        veh->miscTime = coduo_fp_to_i32_extended(interpolatedTimeSeconds *
-                               VEH_SECONDS_TO_MILLISECONDS);
+        veh->miscTime = coduo_fp_to_i32_extended((long double)interpolatedTimeSeconds *
+                                                 VEH_SECONDS_TO_MILLISECONDS);
     }
 }
