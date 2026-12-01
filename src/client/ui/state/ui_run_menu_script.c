@@ -277,7 +277,7 @@ stricmp_chain:
             return;
         }
         index = ui_displayServers[ui_currentServer];
-        if (ui_compat_lan_server_is_punkbuster(ui_netSource, index) &&
+        if (ui_compat_lan_server_is_punkbuster(ui_netSource, index) == qtrue &&
             coduo_fp_to_i32_extended((long double)trap_Cvar_VariableValue(
                 "cl_punkbuster")) == 0) {
             Menus_OpenByName("joinpb_popmenu");
