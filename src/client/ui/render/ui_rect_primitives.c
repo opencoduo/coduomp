@@ -112,15 +112,19 @@ void UI_DrawTextBox(int32_t x, int32_t y, int32_t width, int32_t lines)
 void UI_DrawSidesWithSize(float x, float y, float width, float height,
                           float size)
 {
+    WIDE_FLOAT scaledWidth;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
-    width *= ui_displayContextStorage.context.xscale;
+    /* The scaled width is never stored to a float slot: it stays live on the
+     * x87 stack and the right edge consumes it unrounded (0x400087d1..0x4000882c). */
+    scaledWidth = (WIDE_FLOAT)width * ui_displayContextStorage.context.xscale;
     height *= ui_displayContextStorage.context.yscale;
     size *= ui_displayContextStorage.context.xscale;
     trap_R_DrawStretchPic(x, y, size, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x + width - size, y, size, height,
+    trap_R_DrawStretchPic((float)((WIDE_FLOAT)x + scaledWidth - size), y, size, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
