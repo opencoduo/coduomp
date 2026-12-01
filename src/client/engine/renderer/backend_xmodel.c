@@ -106,8 +106,10 @@ static void coduomp_draw_optimized_xmodel_passes(
     if (r_showtris->integer == 0)
         return;
 
+    /* 0x0052083a (NV 0x00520f4d) loads the double 0x3fb99999a0000000, the
+     * float 0.1f widened, as the far depth bound. */
     if ((r_showtris->integer & 1) != 0)
-        qglDepthRange(0.0, 0.1);
+        qglDepthRange(0.0, 0.10000000149011612);
 
     shaderStage_t *stage = tr.showTrisShader->stages[0];
     GL_State(stage->stateBits);
@@ -502,8 +504,9 @@ void RB_SurfaceXModelRigidATI(renderer_surface_t *surfaceData)
     }
 
     if (r_showtris->integer != 0) {
+        /* 0x00520b3b and 0x00520ccb load the same widened 0.1f double. */
         if ((r_showtris->integer & 1) != 0)
-            qglDepthRange(0.0, 0.1);
+            qglDepthRange(0.0, 0.10000000149011612);
 
         RB_BindOptimizedXModelStage(tr.showTrisShader->stages[0]);
         if (r_showtris->integer >= 5) {
