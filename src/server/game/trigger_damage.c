@@ -18,6 +18,7 @@
 #include "scr_vm.h"
 #include "game_functions.h"
 #include "compat/crt/atof_compat.h"
+#include "compat/crt/msvc_compat.h"
 #include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_x87_eval.h"
 
@@ -487,9 +488,10 @@ void SP_trigger_damage(gentity_t *ent)
 
     ent->droppedClipCount = TEAM_FREE;
     if (teamString != NULL) {
-        if (strcasecmp(teamString, "axis") == 0) {
+        /* Windows game 0x51061 and 0x5107f: module CRT _stricmp (0x670f5). */
+        if (coduo_crt_stricmp(teamString, "axis") == 0) {
             ent->droppedClipCount = TEAM_AXIS;
-        } else if (strcasecmp(teamString, "allies") == 0) {
+        } else if (coduo_crt_stricmp(teamString, "allies") == 0) {
             ent->droppedClipCount = TEAM_ALLIES;
         }
     }
