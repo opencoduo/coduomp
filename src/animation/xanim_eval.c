@@ -1423,22 +1423,24 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
         }
     }
 
-    float scaledWeight =
-        xanim_eval_mul_store(weight, packedShortScaleSquared);
+    /* Retail keeps weight * scale on the x87 stack for both rotation lanes
+     * (0x00498001..0x0049803f). */
+    const long double scaledWeight =
+        (long double)weight * (long double)packedShortScaleSquared;
     delta[XANIM_DELTA_ROTATION_0] = (float)(
         (long double)delta[XANIM_DELTA_ROTATION_0] +
         (((long double)endRotation[0] *
               (long double)startRotation[1] -
           (long double)endRotation[1] *
               (long double)startRotation[0]) *
-         (long double)scaledWeight));
+         scaledWeight));
     delta[XANIM_DELTA_ROTATION_1] = (float)(
         (long double)delta[XANIM_DELTA_ROTATION_1] +
         (((long double)endRotation[1] *
               (long double)startRotation[1] +
           (long double)endRotation[0] *
               (long double)startRotation[0]) *
-         (long double)scaledWeight));
+         scaledWeight));
 
     moveDelta[0] = xanim_eval_sub_store(endMove[0], startMove[0]);
     moveDelta[1] = xanim_eval_sub_store(endMove[1], startMove[1]);
