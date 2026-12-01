@@ -634,14 +634,17 @@ static void R_CreateDlightImage(void)
     cvar_t *shift =
         ri.Cvar_Get("r_dlightShift", "0.3162278", CVAR_NONE);
 
-    const float shiftSquared = shift->value * shift->value;
-    const float radiusAndShiftSquared =
-        radius->value * radius->value + shiftSquared;
-    const float shiftedUnitRadius = 1.0f + shiftSquared;
+    /* 0x0050a079..0x0050a10e keeps the squared shift, both reciprocal
+     * falloffs, the offset and every per-texel term on the x87 stack; only
+     * the intensity scale is stored (0x0050a0c1). The offset is the unit
+     * falloff times that stored scale. */
+    const WIDE_FLOAT shiftSquared = (WIDE_FLOAT)shift->value * shift->value;
+    const WIDE_FLOAT unitFalloff = 1.0f / (shiftSquared + 1.0f);
+    const WIDE_FLOAT radiusFalloff =
+        1.0f / ((WIDE_FLOAT)radius->value * radius->value + shiftSquared);
     const float intensityScale =
-        255.0f /
-        (1.0f / radiusAndShiftSquared - 1.0f / shiftedUnitRadius);
-    const float intensityOffset = intensityScale / shiftedUnitRadius;
+        (float)(255.0f / (radiusFalloff - unitFalloff));
+    const WIDE_FLOAT intensityOffset = unitFalloff * intensityScale;
 
     /* Exact Windows float 0x3a841883, mathematically 1/(31.5*31.5). */
     const float normalizedDistanceScale = 0.001007810584269464f;
@@ -649,8 +652,9 @@ static void R_CreateDlightImage(void)
         const float centeredX = 31.5f - (float)x;
         for (int32_t y = 0; y < R_DLIGHT_IMAGE_SIZE; ++y) {
             const float centeredY = 31.5f - (float)y;
-            const float normalizedDistanceSquared =
-                (centeredX * centeredX + centeredY * centeredY) *
+            const WIDE_FLOAT normalizedDistanceSquared =
+                ((WIDE_FLOAT)centeredY * centeredY +
+                 (WIDE_FLOAT)centeredX * centeredX) *
                 normalizedDistanceScale;
             int32_t intensity = (int32_t)(
                 intensityScale /
