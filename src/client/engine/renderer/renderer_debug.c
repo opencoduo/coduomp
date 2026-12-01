@@ -6,6 +6,7 @@
 #include "../client/debug_lines.h"
 #include "../math/vector_math.h"
 #include "../system_fatal.h"
+#include "compat/coduo_native_x87.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -174,7 +175,7 @@ void RB_AddPlumeStrings(void)
             (uint32_t)plume->startTime);
         const int32_t doubledElapsed =
             (int32_t)((uint32_t)elapsed * 2U);
-        float sway;
+        long double sway;
         vec3_t labelOrigin;
 
         if (elapsed < 0 || elapsed > plume->duration) {
@@ -191,19 +192,25 @@ void RB_AddPlumeStrings(void)
                     (long double)plume->duration);
         }
 
-        sway = sinf(
-                   (float)elapsed *
-                       R_PLUME_SWAY_RADIANS_PER_MILLISECOND +
-                   (float)plumeIndex) *
-               R_PLUME_SWAY_DISTANCE;
-        labelOrigin[0] = plume->origin[0] +
-                         tr.refdef.viewaxis[1][0] * sway;
-        labelOrigin[1] = plume->origin[1] +
-                         tr.refdef.viewaxis[1][1] * sway;
-        labelOrigin[2] = plume->origin[2] +
-                         tr.refdef.viewaxis[1][2] * sway +
-                         (float)elapsed *
-                             R_PLUME_RISE_UNITS_PER_MILLISECOND;
+        /* 0x004e715b..0x004e71b4: the FSIN operand, the sway product and the
+         * elapsed time stay on the x87 stack; only the three label lanes are
+         * stored. */
+        sway = coduo_x87_sinl(
+                   (long double)elapsed *
+                       (long double)R_PLUME_SWAY_RADIANS_PER_MILLISECOND +
+                   (long double)plumeIndex) *
+               (long double)R_PLUME_SWAY_DISTANCE;
+        labelOrigin[0] = (float)(
+            (long double)tr.refdef.viewaxis[1][0] * sway +
+            (long double)plume->origin[0]);
+        labelOrigin[1] = (float)(
+            (long double)tr.refdef.viewaxis[1][1] * sway +
+            (long double)plume->origin[1]);
+        labelOrigin[2] = (float)(
+            ((long double)tr.refdef.viewaxis[1][2] * sway +
+             (long double)plume->origin[2]) +
+            (long double)elapsed *
+                (long double)R_PLUME_RISE_UNITS_PER_MILLISECOND);
 
         R_AddDebugString(labelOrigin, plume->color, 0.5f,
                          va("%i", plume->labelValue));
