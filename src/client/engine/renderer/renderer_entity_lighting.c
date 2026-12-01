@@ -693,9 +693,11 @@ void R_PickFinalLights(const trRefdef_t *refdef,
                         R_MaxLightIntensity(point, light);
             if (light->type == R_LIGHT_TYPE_SUN ||
                 light->type == R_LIGHT_TYPE_DIFFUSE_SUN) {
-                intensity += (float)(1 << tr.overbrightBits) *
-                             tr.world->entitySunLightIntensity *
-                             diffuseSunContribution;
+                /* 0x004c768c..0x004c76a1: both products stay on the x87
+                 * stack into the add to the stored intensity. */
+                intensity = (float)((WIDE_FLOAT)(float)(1 << tr.overbrightBits) *
+                                    tr.world->entitySunLightIntensity *
+                                    diffuseSunContribution + intensity);
             }
 
             if (intensity < r_minEntLightIntensity->value)
