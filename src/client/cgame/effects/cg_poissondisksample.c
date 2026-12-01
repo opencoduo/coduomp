@@ -84,7 +84,7 @@ void CG_PoissonDiskSample(vec2_t out, const vec2_t ref, float minDist)
          * that order to match. Value-identical: one FADDP chain, no store. */
         dx = out[0] - ref[0];
         dy = out[1] - ref[1];
-        distSq = dy * dy + dx * dx;
+        distSq = (long double)dy * dy + (long double)dx * dx; /* 0x3003b5cb..0x3003b5db: products and sum unstored */
 
         /* Reject (loop) while the point is closer than minDist to ref;
          * accept when distSq >= minDistSq. (0x3003b5dd..0x3003b5e6) */
