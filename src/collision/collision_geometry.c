@@ -101,9 +101,9 @@ long double CM_DistanceSquared(const vec3_t start, const vec3_t end)
 }
 
 /* Both binaries use the signed shift form of the 0x5f3759df seed.  Windows
- * keeps value*0.5 live, stores only the first Newton result as binary32, and
- * carries the second refinement directly into the final multiply.  Linux
- * spills the half-value and both Newton results as binary32. */
+ * 0x00425fb0..0x00425ff5 keeps value*0.5 and both Newton results live on the
+ * x87 stack, forming each step as y * (1.5 - (y*y) * half).  Linux spills the
+ * half-value and both Newton results as binary32. */
 long double CM_FastSqrt(float value)
 {
     uint32_t bits;
@@ -114,14 +114,9 @@ long double CM_FastSqrt(float value)
     memcpy(&inverseRoot, &bits, sizeof(inverseRoot));
 
     const long double half = (long double)value * 0.5L;
-    inverseRoot = (float)(
-        (long double)inverseRoot *
-        (1.5L - half * (long double)inverseRoot *
-                    (long double)inverseRoot));
-    const long double refined =
-        (long double)inverseRoot *
-        (1.5L - half * (long double)inverseRoot *
-                    (long double)inverseRoot);
+    const long double seed = (long double)inverseRoot;
+    const long double first = seed * (1.5L - (seed * seed) * half);
+    const long double refined = first * (1.5L - (first * first) * half);
     return (long double)value * refined;
 }
 
