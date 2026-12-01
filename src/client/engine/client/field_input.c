@@ -175,10 +175,12 @@ void Field_AdjustScroll(console_input_field_t *field)
     int32_t fontHandle = 0;
 
     if (field->fixedSize != qfalse) {
-        const float horizontalScale =
-            fieldVirtualWidth / (float)cls.rendererConfig.vidWidth;
+        /* Both virtual-screen scales stay on the x87 stack; only the scaled
+         * values are stored (0x0040d858..0x0040d88b). */
+        const WIDE_FLOAT horizontalScale =
+            (WIDE_FLOAT)fieldVirtualWidth / cls.rendererConfig.vidWidth;
 
-        scale *= fieldVirtualHeight / (float)cls.rendererConfig.vidHeight;
+        scale *= (WIDE_FLOAT)fieldVirtualHeight / cls.rendererConfig.vidHeight;
         fixedAdvance *= horizontalScale;
         availableWidth *= horizontalScale;
         fontHandle = 5;
