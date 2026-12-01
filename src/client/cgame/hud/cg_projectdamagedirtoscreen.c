@@ -1,6 +1,7 @@
 #include "../client_recovered.h"
 #include "../globals.h"
 #include "compat/coduo_native_x87.h"
+#include "compat/crt/sin_cos_compat.h"
 
 
 // Source: uo_cgame_mp_x86.dll 0x30019370..0x3001951c
@@ -38,11 +39,12 @@
 //      projecting) when the value is strictly positive OR unordered; NaNs therefore
 //      follow the projection path, matching the target status-word tests.
 //
-// 0x3006bfa0 is the statically-linked MSVC CRT tan(double): SUB ESP,0xc; FSTP
-// [ESP] (store double arg); CALL 0x3006c2b8 (inf/NaN classifier); CALL 0x3006bfbd
-// (the FPTAN core: fldcw guard, FPTAN, FPREM1 range reduction). The established
-// hardware-x87 tangent adapter models the raw ST0 argument/result on Intel/AMD;
-// this does not add client ARM64 emulation.
+// 0x3006bfa0 is the statically-linked MSVC CRT tan(double): SUB ESP,0xc; FST
+// [ESP] (non-popping binary64 probe of the live argument); CALL 0x3006c2b8
+// (inf/NaN classifier); CALL 0x3006bfbd (the FPTAN core: fldcw guard, FPTAN,
+// FPREM1 range reduction, precision-status dispatch). Both call sites use the
+// shared CRT tangent provider, which keeps the live argument and result and the
+// entry's domain returns; it does not add client ARM64 emulation.
 //
 // Float constants dumped exactly from .rdata (objdump -s -j .rdata):
 //   0x3007bcec = 0x00000000 (0.0f, the comparison zero)
@@ -111,7 +113,7 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
             ((long double)cg.refdef.viewaxis[1][2] * (long double)fwd[2] +
              (long double)cg.refdef.viewaxis[1][1] * (long double)fwd[1]) +
             (long double)cg.refdef.viewaxis[1][0] * (long double)fwd[0];
-        long double tanXRaw = coduo_x87_tanl(
+        long double tanXRaw = coduomp_crt_tanl(
             (long double)cg.refdef.fov_x * (long double)CG_DEG2RAD_HALF);
         float tanX = (float)tanXRaw;
         long double denominatorX =
@@ -127,7 +129,7 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
             ((long double)cg.refdef.viewaxis[2][2] * (long double)fwd[2] +
              (long double)cg.refdef.viewaxis[2][1] * (long double)fwd[1]) +
             (long double)cg.refdef.viewaxis[2][0] * (long double)fwd[0];
-        long double tanYRaw = coduo_x87_tanl(
+        long double tanYRaw = coduomp_crt_tanl(
             (long double)cg.refdef.fov_y * (long double)CG_DEG2RAD_HALF);
         float tanY = (float)tanYRaw;
         long double denominatorY =
