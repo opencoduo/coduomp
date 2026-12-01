@@ -59,33 +59,37 @@ static const vec4_t lightGridColorWhite =
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004c63d0_004c6475.mcode.
  * Name and parameter roles: same-module Mac symbol R_MaxLightIntensity.
  * Windows proves the overbright scale, directional-light shortcut, squared
- * point distance, and constant/linear/quadratic attenuation denominator. */
-float R_MaxLightIntensity(const vec3_t point,
-                          const renderer_light_t *light)
+ * point distance, and constant/linear/quadratic attenuation denominator.
+ * 0x004c63d0..0x004c6474 keeps every intermediate and the returned quotient
+ * on the x87 stack; the caller multiplies that live result (0x004c7650). */
+WIDE_FLOAT R_MaxLightIntensity(const vec3_t point,
+                               const renderer_light_t *light)
 {
-    float maximumIntensity = light->intensity;
+    WIDE_FLOAT maximumIntensity = light->intensity;
 
     if (tr.overbrightBits != 0)
-        maximumIntensity *= (float)(1 << tr.overbrightBits);
+        maximumIntensity *= (WIDE_FLOAT)(1 << tr.overbrightBits);
 
     if (light->position[3] == 0.0f)
         return maximumIntensity;
 
     if (light->linearAttenuation != 0.0f ||
         light->quadraticAttenuation != 0.0f) {
-        const float differenceX = light->position[0] - point[0];
-        const float differenceY = light->position[1] - point[1];
-        const float differenceZ = light->position[2] - point[2];
-        const float distanceSquared =
-            differenceZ * differenceZ +
-            differenceY * differenceY +
+        const WIDE_FLOAT differenceX =
+            (WIDE_FLOAT)light->position[0] - point[0];
+        const WIDE_FLOAT differenceY =
+            (WIDE_FLOAT)light->position[1] - point[1];
+        const WIDE_FLOAT differenceZ =
+            (WIDE_FLOAT)light->position[2] - point[2];
+        const WIDE_FLOAT distanceSquared =
+            (differenceZ * differenceZ + differenceY * differenceY) +
             differenceX * differenceX;
-        float attenuation = light->constantAttenuation +
+        WIDE_FLOAT attenuation = light->constantAttenuation +
             distanceSquared * light->quadraticAttenuation;
 
         if (light->linearAttenuation != 0.0f) {
             attenuation +=
-                sqrtf(distanceSquared) * light->linearAttenuation;
+                sqrtl(distanceSquared) * light->linearAttenuation;
         }
         return maximumIntensity / attenuation;
     }

@@ -4509,8 +4509,8 @@ uint32_t reverse_bits(uint32_t value);
 qboolean R_SkyTracePassed(const trace_t *trace);
 uint8_t R_LightCacheSkyTrace(const vec3_t start, const vec3_t end);
 qboolean R_LightCacheTrace(const vec3_t start, const vec3_t end);
-float R_MaxLightIntensity(const vec3_t point,
-                          const renderer_light_t *light);
+WIDE_FLOAT R_MaxLightIntensity(const vec3_t point,
+                               const renderer_light_t *light);
 void R_MergeLights(const vec3_t point, trRefEntity_t *entity,
                    float *intensities,
                    const int32_t *sortedIndices);
