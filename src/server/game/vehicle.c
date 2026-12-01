@@ -6030,14 +6030,24 @@ void VEH_UpdateClient(gentity_t *ent)
             }
         }
 
-        vehicleState->idleSoundBlendRepeatDelay =
-            VEH_LerpValue(1.0f - clampedSpeedFraction,
-                                    vehicleState->idleSoundBlendRepeatDelay,
-                                    VEH_SPEED_BLEND_RATE);
-        vehicleState->runSoundBlendRepeatDelay =
-            VEH_LerpValue(clampedSpeedFraction,
-                                    vehicleState->runSoundBlendRepeatDelay,
-                                    VEH_SPEED_BLEND_RATE);
+        /* Retail inlines both VEH_LerpValue approaches (0x20046d7b..0x20046e51):
+         * each target - current difference is stored as binary32 before the
+         * folded 0.2 step multiply and both magnitude tests. */
+        const float blendTargets[2] = {1.0f - clampedSpeedFraction, clampedSpeedFraction};
+        float *const blendValues[2] = {&vehicleState->idleSoundBlendRepeatDelay,
+                                       &vehicleState->runSoundBlendRepeatDelay};
+        for (int32_t lane = 0; lane < 2; ++lane) {
+            const float current = *blendValues[lane];
+            const float delta = (float)((WIDE_FLOAT)blendTargets[lane] - current);
+            const float step = (float)((WIDE_FLOAT)delta * (VEH_SPEED_BLEND_RATE * VEH_APPROACH_FRAME_SECONDS));
+            const float magnitude = fabsf(delta);
+
+            if (!(magnitude > (WIDE_FLOAT)VEH_APPROACH_EPSILON) || fabsf(step) > magnitude) {
+                *blendValues[lane] = blendTargets[lane];
+            } else {
+                *blendValues[lane] = (float)((WIDE_FLOAT)step + current);
+            }
+        }
     }
 
     if (g_vehicleDebug.integer != 0) {
