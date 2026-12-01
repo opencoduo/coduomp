@@ -301,11 +301,13 @@ static void R_Text_GetConsoleIcon(const uint16_t *encoded,
             ++*cursor;
             break;
         case R_CONSOLE_ICON_WIDTH:
-            *width *= (float)value * r_consoleIconSizeUnit;
+            /* 0x004e9a36..0x004e9a42 (shared with height): the size factor
+             * stays on the x87 stack into the multiply. */
+            *width = (float)((long double)value * r_consoleIconSizeUnit * *width);
             ++*cursor;
             break;
         case R_CONSOLE_ICON_HEIGHT:
-            *height *= (float)value * r_consoleIconSizeUnit;
+            *height = (float)((long double)value * r_consoleIconSizeUnit * *height);
             ++*cursor;
             break;
         case R_CONSOLE_ICON_SHADER: {
