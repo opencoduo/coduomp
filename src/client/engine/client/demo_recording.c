@@ -278,9 +278,12 @@ void CL_ReadDemoMessage(void)
         return;
     }
 
-    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
+    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use.
+     * Retail rejects lengths above the message capacity with this exact
+     * ERR_DROP text (0x00410102..0x0041010f, .rdata 0x00594a00); negative
+     * lengths take the same path. */
     if (message.cursize < 0 || message.cursize > message.maxsize) {
-        Com_Error(ERR_DROP, "\x15" "CL_ReadDemoMessage: invalid demo message length %i", message.cursize);
+        Com_Error(ERR_DROP, "\x15" "CL_ReadDemoMessage: demoMsglen > MAX_MSGLEN");
         return;
     }
 
