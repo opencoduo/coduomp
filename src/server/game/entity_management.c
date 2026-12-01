@@ -1436,11 +1436,12 @@ void turret_think_init(gentity_t *turret)
         testAngles[1] = 0.0f;
         testAngles[2] = 0.0f;
         AnglesToAxis(testAngles, pitchAxis);
-        /* C99 multidimensional-array qualifier bridge; the pitch axis remains
-         * read-only in MatrixTransformVector. */
-        MatrixTransformVector(tagDelta,
-                              (const vec_t (*)[3])pitchAxis,
-                              rotatedDelta);
+        /* The inlined pitch-axis rotation sums Z, Y, X for lane zero and
+         * Z, X, Y for lanes one and two; each lane rounds once at its store
+         * (0x2002ed38..0x2002ed94). */
+        rotatedDelta[0] = (float)(((WIDE_FLOAT)tagDelta[2] * pitchAxis[2][0] + (WIDE_FLOAT)tagDelta[1] * pitchAxis[1][0]) + (WIDE_FLOAT)tagDelta[0] * pitchAxis[0][0]);
+        rotatedDelta[1] = (float)(((WIDE_FLOAT)tagDelta[2] * pitchAxis[2][1] + (WIDE_FLOAT)tagDelta[0] * pitchAxis[0][1]) + (WIDE_FLOAT)tagDelta[1] * pitchAxis[1][1]);
+        rotatedDelta[2] = (float)(((WIDE_FLOAT)tagDelta[2] * pitchAxis[2][2] + (WIDE_FLOAT)tagDelta[0] * pitchAxis[0][2]) + (WIDE_FLOAT)tagDelta[1] * pitchAxis[1][2]);
 
         localEnd[0] = rotatedDelta[0] + aimTag->origin[0];
         localEnd[1] = rotatedDelta[1] + aimTag->origin[1];
