@@ -2416,12 +2416,13 @@ void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[])
         localLightPosition[1] = light->position[1];
         localLightPosition[2] = light->position[2];
     } else {
+        /* 0x00522f9e..0x00522fb0: the three differences stay on the x87 stack. */
         localLightPosition[0] =
-            light->position[0] - backEnd.orientation.origin[0];
+            (long double)light->position[0] - backEnd.orientation.origin[0];
         localLightPosition[1] =
-            light->position[1] - backEnd.orientation.origin[1];
+            (long double)light->position[1] - backEnd.orientation.origin[1];
         localLightPosition[2] =
-            light->position[2] - backEnd.orientation.origin[2];
+            (long double)light->position[2] - backEnd.orientation.origin[2];
     }
 
     for (int32_t axis = 0; axis < 3; ++axis) {
