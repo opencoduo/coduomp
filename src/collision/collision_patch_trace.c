@@ -404,8 +404,9 @@ qboolean CM_SightTracePointThroughPatchCollide(
 
         const float surfaceIntersection =
             planeIntersections[surfacePlaneIndex];
-        if (!(surfaceIntersection > 0.0f ||
-              isunordered(surfaceIntersection, 0.0f)))
+        /* Windows 0x00420851..0x00420864 skips only a negative stored
+         * intersection; an underflowed +0 proceeds to the border tests. */
+        if (surfaceIntersection < 0.0f)
             continue;
 
         qboolean inside = qtrue;
