@@ -435,25 +435,15 @@ int32_t CM_SightTrace(
                 fabsf(
                     traceWork.sphere
                         .offset[axis]);
+            /* 0x429ddf..0x429eec: each bound keeps the offset sum or
+             * difference in x87 precision until its single binary32 store. */
             if (traceWork.start[axis] <
                 traceWork.end[axis]) {
-                traceWork.bounds[0][axis] =
-                    traceWork.start[axis] -
-                    sphereOffset -
-                    traceWork.sphere.radius;
-                traceWork.bounds[1][axis] =
-                    traceWork.end[axis] +
-                    sphereOffset +
-                    traceWork.sphere.radius;
+                traceWork.bounds[0][axis] = (float)(((long double)traceWork.start[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((long double)traceWork.end[axis] + sphereOffset) + traceWork.sphere.radius);
             } else {
-                traceWork.bounds[0][axis] =
-                    traceWork.end[axis] -
-                    sphereOffset -
-                    traceWork.sphere.radius;
-                traceWork.bounds[1][axis] =
-                    traceWork.start[axis] +
-                    sphereOffset +
-                    traceWork.sphere.radius;
+                traceWork.bounds[0][axis] = (float)(((long double)traceWork.end[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((long double)traceWork.start[axis] + sphereOffset) + traceWork.sphere.radius);
             }
         }
     } else {
