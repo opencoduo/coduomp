@@ -248,16 +248,18 @@ float R_GetGlyphHorizAdvance(fontInfo_t *font, int32_t character)
  * call, then returns the independently retained scale value. */
 float R_GetAsianScale(fontInfo_t *font, float scale)
 {
+    /* Each expression stays on the x87 stack until its float store
+     * (0x004e8c61..0x004e8cc6). */
     float asianScale =
-        48.0f / font->glyphScale / (float)rendererAsianGlyph.height;
+        (WIDE_FLOAT)48.0f / font->glyphScale / rendererAsianGlyph.height;
 
     if (scale > 0.25f) {
         asianScale *=
-            ((scale - 0.25f) * 0.40000000596046448f + 0.25f) / scale;
+            (((WIDE_FLOAT)scale - 0.25f) * 0.40000000596046448f + 0.25f) / scale;
     }
 
     float adjustedHeight =
-        (float)rendererAsianGlyph.imageHeight * asianScale * scale *
+        (WIDE_FLOAT)rendererAsianGlyph.imageHeight * asianScale * scale *
         font->glyphScale;
     ri.AdjustFrom640(NULL, NULL, NULL, &adjustedHeight);
     return asianScale;
