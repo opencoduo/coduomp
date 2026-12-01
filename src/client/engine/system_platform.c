@@ -1117,6 +1117,9 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
     if (Q_strncmp(moduleName, "game", 4) != 0) {
         int32_t fileHandle;
         qboolean packagedCopyMatches = qfalse;
+        /* The fallback path keeps the pack's game directory once a pack copy
+         * was found (0x0046b897 lea ebp, reused at 0x0046b8f2). */
+        const char *fallbackGame = game;
         const char *const packagedModuleName =
             reconstructedClientModule != qfalse
                 ? pureIdentityName
@@ -1129,8 +1132,9 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
             FS_FCloseFile(fileHandle);
             if (pack != NULL &&
                 reconstructedClientModule == qfalse) {
+                fallbackGame = pack->pakGamename;
                 FS_BuildOSPath_Internal(
-                    basePath, pack->pakGamename, dllName, dllPath, qfalse);
+                    basePath, fallbackGame, dllName, dllPath, qfalse);
                 packagedCopyMatches = Sys_FilesMatch(dllName, dllPath);
             }
         }
@@ -1146,7 +1150,7 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
                 basePath,
                 reconstructedClientModule != qfalse
                     ? "main"
-                    : game,
+                    : fallbackGame,
                 dllName, dllPath, qfalse);
         }
     }
