@@ -1196,8 +1196,10 @@ void RB_MakeNormalVectors(const vec3_t normal, vec3_t tangent,
         tangent[2] = shared;
         bitangent[0] = normal[2];
         bitangent[1] = shared;
+        /* Retail spills normal[2]^2 * inverse to a float slot before the
+         * subtraction (0x004ea1d7..0x004ea1e3, 0x004ea1fe..0x004ea207). */
         bitangent[2] = (float)(
-            (long double)normal[2] * normal[2] * inverse - 1.0f);
+            coduo_round_f32((long double)normal[2] * normal[2] * inverse) - 1.0f);
         return;
     }
 
