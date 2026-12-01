@@ -303,18 +303,25 @@ int32_t SV_SightTraceToEntity(
         return 0;
     }
 
-    vec3_t traceAbsMin;
-    vec3_t traceAbsMax;
+    long double traceAbsMin[3];
+    long double traceAbsMax[3];
     for (int32_t axis = 0; axis < 3; ++axis) {
         /* CoDUOMP selects this arm for start < end and unordered input. The
          * Linux port spells the test as ordered start < end; finite inputs
          * agree, so retain the main-platform Windows behavior. */
         if (!(start[axis] >= end[axis])) {
-            traceAbsMin[axis] = start[axis] + mins[axis] - 1.0f;
-            traceAbsMax[axis] = end[axis] + maxs[axis] + 1.0f;
+            traceAbsMin[axis] = ((long double)start[axis] + mins[axis]) - 1.0L;
+            traceAbsMax[axis] = ((long double)end[axis] + maxs[axis]) + 1.0L;
         } else {
-            traceAbsMin[axis] = end[axis] + mins[axis] - 1.0f;
-            traceAbsMax[axis] = start[axis] + maxs[axis] + 1.0f;
+            traceAbsMin[axis] = ((long double)end[axis] + mins[axis]) - 1.0L;
+            traceAbsMax[axis] = ((long double)start[axis] + maxs[axis]) + 1.0L;
+        }
+        /* Windows 0x0046833f..0x004683f8 keeps the X bounds on the x87
+         * stack for the overlap test and stores the Y and Z bounds as
+         * binary32. */
+        if (axis != 0) {
+            traceAbsMin[axis] = (float)traceAbsMin[axis];
+            traceAbsMax[axis] = (float)traceAbsMax[axis];
         }
     }
 
