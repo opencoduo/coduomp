@@ -3274,9 +3274,11 @@ void VEH_UpdateWeapon(gentity_t *ent)
         game_compat_veh_copy_bone_matrix_origin(&aimMatrix, muzzle);
     }
 
-    target[0] = muzzle[0] + forward[0] * VEH_ALT_TRACE_TARGET_DISTANCE;
-    target[1] = muzzle[1] + forward[1] * VEH_ALT_TRACE_TARGET_DISTANCE;
-    target[2] = muzzle[2] + forward[2] * VEH_ALT_TRACE_TARGET_DISTANCE;
+    /* 0x20046087..0x200460c0: each forward*distance product stays wide
+     * through the muzzle addition; only the target lane is stored. */
+    target[0] = (WIDE_FLOAT)forward[0] * VEH_ALT_TRACE_TARGET_DISTANCE + muzzle[0];
+    target[1] = (WIDE_FLOAT)forward[1] * VEH_ALT_TRACE_TARGET_DISTANCE + muzzle[1];
+    target[2] = (WIDE_FLOAT)forward[2] * VEH_ALT_TRACE_TARGET_DISTANCE + muzzle[2];
 
     vehicleState->motionControl[0] = target[0];
     vehicleState->motionControl[1] = target[1];
