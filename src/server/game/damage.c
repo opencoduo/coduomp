@@ -173,7 +173,6 @@ void LookAtKiller(gentity_t *self, gentity_t *inflictor, gentity_t *attacker)
 #else
     self->client->ps.stats[STAT_DEAD_YAW] = (int32_t)vectoyaw(dir);
 #endif
-    vectoyaw(dir);
 }
 
 /* VERIFIED_DECOMPILER(0x4f8fe, 5f8fe_G_IndexForMeansOfDeath.c, VERIFY-DAMAGE-STALE-SMALL-2026-06-17): DATAFLOW_VERIFIED - modNames linear search over indices 0..26, Q_stricmp argument order, unknown-name print, and zero fallback checked against current decompiler output. */
