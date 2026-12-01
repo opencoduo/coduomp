@@ -1112,9 +1112,11 @@ void CL_Frame(int32_t msec, int32_t realMsec)
 
         /* The fixed frame time applies whenever avidemo is on, including
          * frames that take no screenshot. */
-        msec = (int32_t)(
-            (CL_AVIDEMO_MSEC_PER_SECOND /
-             fabsf((float)cl_avidemo->integer)) *
+        /* The quotient and timescale product stay on the x87 stack until
+         * the _ftol truncation (0x00413963..0x00413976). */
+        msec = coduo_fp_to_i32_extended(
+            ((WIDE_FLOAT)CL_AVIDEMO_MSEC_PER_SECOND /
+             fabsl((WIDE_FLOAT)cl_avidemo->integer)) *
             com_timescale->value);
         if (msec == 0)
             msec = CL_AVIDEMO_MIN_FRAME_MSEC;
