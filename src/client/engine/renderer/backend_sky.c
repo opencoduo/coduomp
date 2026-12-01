@@ -560,7 +560,7 @@ void MakeSkyVec(float s, float t, int32_t axis,
                 vec2_t texCoord, vec4_t position)
 {
     const float source[R_SKY_TRIANGLE_VERTEX_COUNT] = {s, t, 1.0f};
-    float skyS;
+    WIDE_FLOAT skyS;
     float skyT;
     int32_t component;
 
@@ -578,7 +578,9 @@ void MakeSkyVec(float s, float t, int32_t axis,
     }
     position[3] = 0.0f;
 
-    skyS = (s + 1.0f) * 0.5f;
+    /* Retail stores skyT but keeps skyS on the x87 stack through its clamp
+     * compares and the texCoord[0] store (0x005144a2..0x00514535). */
+    skyS = ((WIDE_FLOAT)s + 1.0f) * 0.5f;
     skyT = (t + 1.0f) * 0.5f;
     if (skyS < rendererSkyTexCoordMin)
         skyS = rendererSkyTexCoordMin;
@@ -930,7 +932,11 @@ void R_SetSunSpriteSize(float spriteSize)
     const float scale = spriteSize * r_sunSpriteAngularScale;
     int32_t component;
 
-    if (tr.sunDirection[2] * tr.sunDirection[2] <=
+    /* The square is compared unstored and both cross products keep their
+     * products on the x87 stack until each lane store
+     * (0x005154be..0x005154c6, 0x005154f7..0x00515549,
+     * 0x00515578..0x005155c2). */
+    if ((WIDE_FLOAT)tr.sunDirection[2] * tr.sunDirection[2] <=
         r_sunSpriteReferenceThreshold) {
         reference[0] = tr.sunDirection[1];
         reference[1] = -tr.sunDirection[0];
@@ -941,23 +947,23 @@ void R_SetSunSpriteSize(float spriteSize)
         reference[2] = 0.0f;
     }
 
-    right[0] = tr.sunDirection[1] * reference[2] -
-               tr.sunDirection[2] * reference[1];
-    right[1] = tr.sunDirection[2] * reference[0] -
-               tr.sunDirection[0] * reference[2];
-    right[2] = tr.sunDirection[0] * reference[1] -
-               tr.sunDirection[1] * reference[0];
+    right[0] = (WIDE_FLOAT)tr.sunDirection[1] * reference[2] -
+               (WIDE_FLOAT)tr.sunDirection[2] * reference[1];
+    right[1] = (WIDE_FLOAT)tr.sunDirection[2] * reference[0] -
+               (WIDE_FLOAT)tr.sunDirection[0] * reference[2];
+    right[2] = (WIDE_FLOAT)tr.sunDirection[0] * reference[1] -
+               (WIDE_FLOAT)tr.sunDirection[1] * reference[0];
     (void)VectorNormalize(right);
     right[0] *= scale;
     right[1] *= scale;
     right[2] *= scale;
 
-    up[0] = right[1] * tr.sunDirection[2] -
-            right[2] * tr.sunDirection[1];
-    up[1] = right[2] * tr.sunDirection[0] -
-            right[0] * tr.sunDirection[2];
-    up[2] = right[0] * tr.sunDirection[1] -
-            right[1] * tr.sunDirection[0];
+    up[0] = (WIDE_FLOAT)right[1] * tr.sunDirection[2] -
+            (WIDE_FLOAT)right[2] * tr.sunDirection[1];
+    up[1] = (WIDE_FLOAT)right[2] * tr.sunDirection[0] -
+            (WIDE_FLOAT)right[0] * tr.sunDirection[2];
+    up[2] = (WIDE_FLOAT)right[0] * tr.sunDirection[1] -
+            (WIDE_FLOAT)right[1] * tr.sunDirection[0];
 
     for (component = 0; component < 3; ++component) {
         rightPlusUp[component] = right[component] + up[component];
