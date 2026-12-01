@@ -411,19 +411,19 @@ void SFxHelper_CameraShake(const vec3_t origin, float amplitude,
 }
 
 /* Source: CoDUOMP.exe 0x004aa8e0..0x004aa927.
- * Name: same-module Mac symbol SFxHelper::CullSphere.  Double intermediates
- * retain every bit of the original x87 products and accumulated comparison
- * for float inputs. */
+ * Name: same-module Mac symbol SFxHelper::CullSphere.  The retail x87 graph
+ * accumulates x, z, y and the radius on the stack and compares the unstored
+ * sum (0x004aa8f2..0x004aa90a). */
 qboolean SFxHelper_CullSphere(const vec3_t origin, float radius)
 {
     for (int32_t planeIndex = 0;
          planeIndex < fxCullPlaneCount;
          ++planeIndex) {
         const fx_cull_plane_t *plane = &fxCullPlanes[planeIndex];
-        double distance =
-            static_cast<double>(plane->normal[0]) * origin[0] +
-            static_cast<double>(plane->normal[2]) * origin[2] +
-            static_cast<double>(plane->normal[1]) * origin[1] +
+        long double distance =
+            static_cast<long double>(plane->normal[0]) * origin[0] +
+            static_cast<long double>(plane->normal[2]) * origin[2] +
+            static_cast<long double>(plane->normal[1]) * origin[1] +
             radius;
         if (distance < plane->distance) {
             return qtrue;
