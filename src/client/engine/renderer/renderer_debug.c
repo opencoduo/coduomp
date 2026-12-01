@@ -524,8 +524,10 @@ void RB_DrawDebugStrings(const renderer_debug_string_t *strings,
                 currentShaderHandle = glyph->glyph;
                 backEnd.currentEntity = &backEnd.debugEntity;
                 RB_SelectStorage(tr.defaultStorageMode);
+                /* 0x004e6efa indexes tr.shaders (+0x6b10) by the glyph
+                 * shader handle. */
                 RB_BeginSurface(
-                    tr.sortedShaders[currentShaderHandle],
+                    tr.shaders[currentShaderHandle],
                     R_DEBUG_STRING_VERTEX_COMPONENT_COUNT);
             }
 
