@@ -511,22 +511,27 @@ void CParticle::UpdateRotation()
     constexpr float velocityDampingScale = 0.0006500000017695129f;
     constexpr float accelerationEpsilon = 9.999999974752427e-07f;
 
+    /* Retail multiplies frame time by the rotation rate before the 0.01
+     * scale, keeps every product and sum on the x87 stack, and compares the
+     * goal against the unrounded new rate after its float store
+     * (0x004a20c0..0x004a211a, 0x004a2174..0x004a21ab). */
     renderEntity.rotation = static_cast<float>(
-        static_cast<double>(renderEntity.rotation) +
-        static_cast<double>(fxFrameTime) * rotationTimeScale *
-        static_cast<double>(rotationVelocity));
+        static_cast<long double>(fxFrameTime) * rotationVelocity *
+            rotationTimeScale +
+        static_cast<long double>(renderEntity.rotation));
 
     if ((flags & FX_EFFECT_FLAG_ROTATION_GOAL) != 0U) {
         const float previousVelocity = rotationVelocity;
-        rotationVelocity = static_cast<float>(
-            static_cast<double>(previousVelocity) +
-            static_cast<double>(fxFrameTime) * accelerationTimeScale *
-            static_cast<double>(rotationAcceleration));
-        const double previousDelta =
-            static_cast<double>(rotationGoal) - previousVelocity;
-        const double currentDelta =
-            static_cast<double>(rotationGoal) - rotationVelocity;
-        if (previousDelta * currentDelta < 0.0) {
+        const long double nextVelocity =
+            static_cast<long double>(fxFrameTime) * accelerationTimeScale *
+                rotationAcceleration +
+            static_cast<long double>(previousVelocity);
+        rotationVelocity = static_cast<float>(nextVelocity);
+        const long double currentDelta =
+            static_cast<long double>(rotationGoal) - nextVelocity;
+        const long double previousDelta =
+            static_cast<long double>(rotationGoal) - previousVelocity;
+        if (currentDelta * previousDelta < 0.0L) {
             rotationVelocity = rotationGoal;
             rotationAcceleration = 0.0f;
             flags &= ~static_cast<uint32_t>(FX_EFFECT_FLAG_ROTATION_GOAL);
@@ -537,14 +542,14 @@ void CParticle::UpdateRotation()
     if (rotationAcceleration > accelerationEpsilon ||
         rotationAcceleration < -accelerationEpsilon) {
         rotationVelocity = static_cast<float>(
-            static_cast<double>(rotationVelocity) +
-            static_cast<double>(fxFrameTime) * accelerationTimeScale *
-            static_cast<double>(rotationAcceleration));
+            static_cast<long double>(fxFrameTime) * accelerationTimeScale *
+                rotationAcceleration +
+            static_cast<long double>(rotationVelocity));
     } else {
         rotationVelocity = static_cast<float>(
-            (1.0 - static_cast<double>(fxFrameTime) *
-                       velocityDampingScale) *
-            static_cast<double>(rotationVelocity));
+            (1.0L - static_cast<long double>(fxFrameTime) *
+                        velocityDampingScale) *
+            static_cast<long double>(rotationVelocity));
     }
 }
 
