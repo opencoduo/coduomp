@@ -273,16 +273,19 @@ void RB_ShadowTessEnd(void)
         firstToThird[1] = third[1] - first[1];
         firstToThird[2] = third[2] - first[2];
 
-        normal[0] = firstToSecond[1] * firstToThird[2] -
-                    firstToSecond[2] * firstToThird[1];
-        normal[1] = firstToSecond[2] * firstToThird[0] -
-                    firstToSecond[0] * firstToThird[2];
-        normal[2] = firstToSecond[0] * firstToThird[1] -
-                    firstToSecond[1] * firstToThird[0];
+        /* Retail rounds only the stored normal lanes and the stored dot;
+         * products and partial sums stay on the x87 stack
+         * (0x004e8354..0x004e83b2). */
+        normal[0] = (WIDE_FLOAT)firstToSecond[1] * firstToThird[2] -
+                    (WIDE_FLOAT)firstToSecond[2] * firstToThird[1];
+        normal[1] = (WIDE_FLOAT)firstToSecond[2] * firstToThird[0] -
+                    (WIDE_FLOAT)firstToSecond[0] * firstToThird[2];
+        normal[2] = (WIDE_FLOAT)firstToSecond[0] * firstToThird[1] -
+                    (WIDE_FLOAT)firstToSecond[1] * firstToThird[0];
 
-        facingDot = normal[2] * lightDirection[2] +
-                    normal[1] * lightDirection[1] +
-                    normal[0] * lightDirection[0];
+        facingDot = (WIDE_FLOAT)normal[2] * lightDirection[2] +
+                    (WIDE_FLOAT)normal[1] * lightDirection[1] +
+                    (WIDE_FLOAT)normal[0] * lightDirection[0];
         facing = facingDot > 0.0f ? qtrue : qfalse;
         rendererShadowTriangleFacing[triangleIndex] = facing;
 
