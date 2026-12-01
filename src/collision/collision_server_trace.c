@@ -107,8 +107,9 @@ void SV_Trace(trace_t *trace, const vec3_t start,
     const long double halfXRaw =
         ((long double)traceMaxs[0] - (long double)traceMins[0]) * 0.5L;
     const float halfX = (float)halfXRaw;
-    const float halfY = (float)(
-        ((long double)traceMaxs[1] - (long double)traceMins[1]) * 0.5L);
+    const long double halfYRaw =
+        ((long double)traceMaxs[1] - (long double)traceMins[1]) * 0.5L;
+    const float halfY = (float)halfYRaw;
     const float deltaZ = (float)(
         (long double)traceMaxs[2] - (long double)traceMins[2]);
     const long double halfZRaw = (long double)deltaZ * 0.5L;
@@ -119,8 +120,10 @@ void SV_Trace(trace_t *trace, const vec3_t start,
     work.maxs[0] = halfX;
     work.maxs[1] = halfY;
     work.maxs[2] = halfZ;
-    work.expandedHalfSize[0] = (float)(halfXRaw + 1.0L);
-    work.expandedHalfSize[1] = halfY + 1.0f;
+    /* Windows 0x00467ef3..0x00467f09 pads the stored binary32 X half-size and the
+     * x87-live Y half-size. */
+    work.expandedHalfSize[0] = (float)((long double)halfX + 1.0L);
+    work.expandedHalfSize[1] = (float)(halfYRaw + 1.0L);
     work.expandedHalfSize[2] = (float)(halfZRaw + 1.0L);
 
     const float centerX = (float)(
@@ -153,7 +156,8 @@ void SV_Trace(trace_t *trace, const vec3_t start,
 
     if (work.bestTrace.fraction < worldTrace.fraction) {
         /* Windows retains the X/Y deltas; Z and all Linux deltas are rounded
-         * to binary32 before interpolation. */
+         * to binary32 before interpolation.  Windows 0x00467fe2..0x00467fed
+         * keeps the Z product and sum live until the endpoint store. */
         const long double deltaX = (long double)end[0] - (long double)start[0];
         const long double deltaY = (long double)end[1] - (long double)start[1];
         const float deltaZ = end[2] - start[2];
@@ -161,7 +165,8 @@ void SV_Trace(trace_t *trace, const vec3_t start,
             deltaX * (long double)work.bestTrace.fraction + (long double)start[0]);
         work.bestTrace.endpos[1] = (float)(
             deltaY * (long double)work.bestTrace.fraction + (long double)start[1]);
-        work.bestTrace.endpos[2] = start[2] + deltaZ * work.bestTrace.fraction;
+        work.bestTrace.endpos[2] = (float)(
+            (long double)deltaZ * (long double)work.bestTrace.fraction + (long double)start[2]);
     }
 
     *trace = work.bestTrace;
