@@ -55,10 +55,12 @@ void Field_Draw(console_input_field_t *field, int32_t x, int32_t y)
     visibleText[copyExtent - 1] = '\0';
 
     if (field->fixedSize != qfalse) {
-        const float horizontalScale =
-            fieldVirtualWidth / (float)cls.rendererConfig.vidWidth;
-        const float verticalScale =
-            fieldVirtualHeight / (float)cls.rendererConfig.vidHeight;
+        /* Both virtual-screen scales stay on the x87 stack; only the scaled
+         * draw values are stored (0x0040d769..0x0040d7b0). */
+        const WIDE_FLOAT horizontalScale =
+            (WIDE_FLOAT)fieldVirtualWidth / cls.rendererConfig.vidWidth;
+        const WIDE_FLOAT verticalScale =
+            (WIDE_FLOAT)fieldVirtualHeight / cls.rendererConfig.vidHeight;
 
         drawX *= horizontalScale;
         drawY *= verticalScale;
