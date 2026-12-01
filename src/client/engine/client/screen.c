@@ -502,7 +502,9 @@ void SCR_AdjustTo640(float *x, float *y, float *width, float *height)
  * Name and signature: exact same-module Mac symbol SCR_AdjustFrom640. */
 void SCR_AdjustFrom640(float *x, float *y, float *width, float *height)
 {
-    const float xScale = (float)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
+    /* The x scale stays on the x87 stack; the y scale is stored as a float
+     * (0x00419741..0x0041975f). */
+    const WIDE_FLOAT xScale = (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
     const float yScale = (float)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
 
     if (x != NULL)
@@ -522,10 +524,11 @@ void SCR_AdjustFrom640(float *x, float *y, float *width, float *height)
 void SCR_FillRect(float x, float y, float width, float height,
                   const vec4_t color)
 {
-    const float xScale =
-        (float)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
-    const float yScale =
-        (float)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
+    /* Both scales stay on the x87 stack (0x004197a7..0x004197f4). */
+    const WIDE_FLOAT xScale =
+        (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
+    const WIDE_FLOAT yScale =
+        (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
 
     rendererExports.SetColor(color);
     rendererExports.StretchPic(
@@ -541,10 +544,11 @@ void SCR_FillRect(float x, float y, float width, float height,
 void SCR_DrawPic(float x, float y, float width, float height,
                  int32_t shaderHandle)
 {
-    const float xScale =
-        (float)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
-    const float yScale =
-        (float)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
+    /* Both scales stay on the x87 stack (0x00419810..0x0041985a). */
+    const WIDE_FLOAT xScale =
+        (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
+    const WIDE_FLOAT yScale =
+        (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
 
     rendererExports.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
@@ -560,10 +564,11 @@ void SCR_DrawPic(float x, float y, float width, float height,
 void SCR_DrawNamedPic(float x, float y, float width, float height,
                       const char *name, int32_t shaderUsage)
 {
-    const float xScale =
-        (float)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
-    const float yScale =
-        (float)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
+    /* Both scales stay on the x87 stack (0x004196d8..0x00419725). */
+    const WIDE_FLOAT xScale =
+        (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
+    const WIDE_FLOAT yScale =
+        (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
     const int32_t shaderHandle =
         rendererExports.RegisterShader(name, shaderUsage);
 
@@ -579,10 +584,12 @@ void SCR_DrawNamedPic(float x, float y, float width, float height,
 void SCR_DrawSmallChar(int32_t x, int32_t y, int32_t character)
 {
     const vec4_t color = {1.0f, 1.0f, 1.0f, 1.0f};
-    const float inverseXScale =
-        640.0f / (float)cls.rendererConfig.vidWidth;
-    const float inverseYScale =
-        480.0f / (float)cls.rendererConfig.vidHeight;
+    /* Both inverse scales stay on the x87 stack; only the text arguments
+     * are stored as floats (0x004198d3..0x00419939). */
+    const WIDE_FLOAT inverseXScale =
+        (WIDE_FLOAT)640.0f / cls.rendererConfig.vidWidth;
+    const WIDE_FLOAT inverseYScale =
+        (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
     rendererExports.TextPaint(
         (float)x * inverseXScale,
@@ -600,10 +607,12 @@ void SCR_DrawSmallChar(int32_t x, int32_t y, int32_t character)
 void SCR_DrawSmallStringExt(int32_t x, int32_t y, const char *text,
                             const vec4_t color)
 {
-    const float inverseXScale =
-        640.0f / (float)cls.rendererConfig.vidWidth;
-    const float inverseYScale =
-        480.0f / (float)cls.rendererConfig.vidHeight;
+    /* Both inverse scales stay on the x87 stack; only the text arguments
+     * are stored as floats (0x00419980..0x004199d3). */
+    const WIDE_FLOAT inverseXScale =
+        (WIDE_FLOAT)640.0f / cls.rendererConfig.vidWidth;
+    const WIDE_FLOAT inverseYScale =
+        (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
     rendererExports.TextPaint(
         (float)x * inverseXScale,
@@ -621,10 +630,12 @@ void SCR_DrawConsoleString(int32_t x, int32_t y,
                            const uint16_t *encodedText,
                            int32_t encodedCount, const vec4_t color)
 {
-    const float inverseXScale =
-        640.0f / (float)cls.rendererConfig.vidWidth;
-    const float inverseYScale =
-        480.0f / (float)cls.rendererConfig.vidHeight;
+    /* Both inverse scales stay on the x87 stack; only the text arguments
+     * are stored as floats (0x004199f0..0x00419a42). */
+    const WIDE_FLOAT inverseXScale =
+        (WIDE_FLOAT)640.0f / cls.rendererConfig.vidWidth;
+    const WIDE_FLOAT inverseYScale =
+        (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
     rendererExports.TextConsolePaint(
         (float)x * inverseXScale,
