@@ -243,8 +243,9 @@ void SV_SightTrace(int32_t *traceResult, const vec3_t start,
     const long double halfXRaw =
         ((long double)traceMaxs[0] - (long double)traceMins[0]) * 0.5L;
     const float halfX = (float)halfXRaw;
-    const float halfY = (float)(
-        ((long double)traceMaxs[1] - (long double)traceMins[1]) * 0.5L);
+    const long double halfYRaw =
+        ((long double)traceMaxs[1] - (long double)traceMins[1]) * 0.5L;
+    const float halfY = (float)halfYRaw;
     const float deltaZ = (float)(
         (long double)traceMaxs[2] - (long double)traceMins[2]);
     const long double halfZRaw = (long double)deltaZ * 0.5L;
@@ -255,8 +256,10 @@ void SV_SightTrace(int32_t *traceResult, const vec3_t start,
     work.maxs[0] = halfX;
     work.maxs[1] = halfY;
     work.maxs[2] = halfZ;
-    work.expandedHalfSize[0] = (float)(halfXRaw + 1.0L);
-    work.expandedHalfSize[1] = halfY + 1.0f;
+    /* Windows 0x00468265..0x0046827b pads the stored binary32 X half-size and the
+     * x87-live Y half-size. */
+    work.expandedHalfSize[0] = (float)((long double)halfX + 1.0L);
+    work.expandedHalfSize[1] = (float)(halfYRaw + 1.0L);
     work.expandedHalfSize[2] = (float)(halfZRaw + 1.0L);
 
     const float centerX = (float)(
