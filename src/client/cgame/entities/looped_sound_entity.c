@@ -3,6 +3,7 @@
 
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
+#include "compat/crt/floor_compat.h"
 
 #include <math.h>
 
@@ -159,12 +160,13 @@ void CG_SoundBlend(centity_t *self /* EBX */)
          * model each FSTP QWORD argument store. */
         const float absAFrac = fabsf(self->nextState.leanAmount);
         volatile double absAFracDouble = (double)absAFrac;
-        const double floorFracA = floor(absAFracDouble);
+        /* 0x30021966..0x300219e9: five module CRT floor calls (0x3005bcd0). */
+        const double floorFracA = coduomp_crt_floor(absAFracDouble);
         float fracA = (float)((long double)absAFrac -
                               (long double)floorFracA);
         const float absBFrac = fabsf(self->currentState.leanValue);
         volatile double absBFracDouble = (double)absBFrac;
-        const double floorFracB = floor(absBFracDouble);
+        const double floorFracB = coduomp_crt_floor(absBFracDouble);
         long double fracB =
             (long double)absBFrac - (long double)floorFracB;
         double intLerp;
@@ -180,15 +182,15 @@ void CG_SoundBlend(centity_t *self /* EBX */)
 
         const float absAInt = fabsf(self->nextState.leanAmount);
         volatile double absAIntDouble = (double)absAInt;
-        float intA = (float)floor(absAIntDouble);
+        float intA = (float)coduomp_crt_floor(absAIntDouble);
         const float absBInt = fabsf(self->currentState.leanValue);
         volatile double absBIntDouble = (double)absBInt;
-        long double intB = (long double)floor(absBIntDouble);
+        long double intB = (long double)coduomp_crt_floor(absBIntDouble);
 
         // 0x300219e4 FSTP QWORD: the lerp rounds to DOUBLE (floor's argument slot).
         float intLerpFraction = cg.frameInterpolation;
         intLerp = (intA - intB) * intLerpFraction + intB;
-        phase = (float)(-(long double)floor(intLerp) -
+        phase = (float)(-(long double)coduomp_crt_floor(intLerp) -
                         (long double)phase);
     }
 
