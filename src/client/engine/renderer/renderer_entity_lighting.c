@@ -321,15 +321,16 @@ int32_t R_GetStaticLightContributions(
 
         if (showMode == R_SHOW_LEAF_LIGHTS_VIEW_CONE) {
             vec3_t viewDirection;
-            float viewDot;
+            WIDE_FLOAT viewDot;
 
             viewDirection[0] = point[0] - tr.refdef.vieworg[0];
             viewDirection[1] = point[1] - tr.refdef.vieworg[1];
             viewDirection[2] = point[2] - tr.refdef.vieworg[2];
             VectorNormalizeFast(viewDirection);
-            viewDot = tr.refdef.viewaxis[0][2] * viewDirection[2] +
-                      tr.refdef.viewaxis[0][1] * viewDirection[1] +
-                      tr.refdef.viewaxis[0][0] * viewDirection[0];
+            /* 0x004c6a98..0x004c6aba compares the unstored x87 sum. */
+            viewDot = ((WIDE_FLOAT)tr.refdef.viewaxis[0][2] * viewDirection[2] +
+                       (WIDE_FLOAT)tr.refdef.viewaxis[0][1] * viewDirection[1]) +
+                      (WIDE_FLOAT)tr.refdef.viewaxis[0][0] * viewDirection[0];
             if (viewDot < R_SHOW_LEAF_LIGHT_VIEW_DOT_MINIMUM)
                 drawGridCell = qfalse;
         }
