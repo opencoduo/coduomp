@@ -57,7 +57,9 @@ void CG_UpdateShellShockSound(shellshock_t *params, int32_t elapsed,
     }
 
     for (i = 0; i < SND_ALIAS_CHANNEL_COUNT; i++) {
-        mixedVolume[i] = (params->soundVolume[i] - 1.0f) * fade + 1.0f;
+        /* 0x3003c28f..0x3003c2ae: the difference and product stay on the x87
+         * stack; only the final sum is stored as binary32. */
+        mixedVolume[i] = (float)(((long double)params->soundVolume[i] - 1.0f) * fade + 1.0f);
     }
 
     trap_MSS_FadeSelectSounds(mixedVolume, 0);
