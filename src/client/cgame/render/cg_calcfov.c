@@ -116,8 +116,9 @@ float CG_GetViewFov(void)
              * the lerp toward FOV_VEHICLE_ADS; gunner (==2) or a non-ADS weapon skips
              * the lerp, and any position other than driver diverts to the commit path. */
             if (adsEnabled != 0 && vehiclePosition == VEHICLE_POSITION_DRIVER) {
-                /* 0x30040091: fov = fov - (fov - 70.0f) * adsFrac. */
-                fov = fov - (fov - FOV_VEHICLE_ADS) * adsFrac;
+                /* 0x30040091..0x300400a3: fov = fov - (fov - 70.0f) * adsFrac, with the
+                 * difference and product kept in x87 until the single float store. */
+                fov = (float)((long double)fov - ((long double)fov - FOV_VEHICLE_ADS) * adsFrac);
             } else if (vehiclePosition != VEHICLE_POSITION_DRIVER) {
                 goto commit_position; /* 0x30040096/0x300400ac -> 0x300400f6 */
             }
@@ -216,8 +217,9 @@ non_vehicle:
         if (isnan(t) || t <= 0.0f) {     /* 0x300401d4: final guard on t */
             goto tail;
         }
-        /* 0x300401e1: fov = fov - (fov - adsZoomFov) * t. */
-        fov = fov - (fov - cur->adsZoomFov) * t;
+        /* 0x300401e1..0x300401f1: fov = fov - (fov - adsZoomFov) * t; the
+         * difference stays in x87 (FSUB) before the FMUL by t. */
+        fov = (float)((long double)fov - ((long double)fov - cur->adsZoomFov) * t);
     }
 
 tail:
