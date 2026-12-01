@@ -230,8 +230,9 @@ void CM_TracePointThroughPatchCollide(
 
         const float surfaceIntersection =
             planeIntersections[surfacePlaneIndex];
-        if (!(surfaceIntersection > 0.0f ||
-              isunordered(surfaceIntersection, 0.0f)) ||
+        /* Windows 0x004204d4..0x004204fc skips only a negative stored
+         * intersection; an underflowed +0 proceeds to the border tests. */
+        if (surfaceIntersection < 0.0f ||
             surfaceIntersection >
                 traceWork->trace.fraction) {
             continue;
