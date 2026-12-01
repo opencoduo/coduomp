@@ -63,7 +63,9 @@ long double Item_Slider_ThumbPosition(itemDef_t *item)
     }
 
     if (item->text != NULL) {
-        origin = item->textRect.x + item->textRect.w + UI_SLIDER_TEXT_GAP;
+        /* 0x30052ddd..0x30052def: the text extent sum stays wide through the
+         * gap addition; only the origin is stored. */
+        origin = (float)((long double)item->textRect.w + item->textRect.x + UI_SLIDER_TEXT_GAP);
     } else {
         origin = item->window.rect.x;
     }
