@@ -951,8 +951,17 @@ void XModelGetBasePose(const XModel *model,
                           slot->parentPartDeltas[childIndex]];
 
             XModelExpandQuatToAxis(pose->axis[0]);
-            XSurfaceTransformPoint43(parts->baseTranslations[childIndex],
-                                     parent, pose->origin);
+            /* Retail inlines this point transform with a Z, Y, X fold plus
+             * origin for every lane, each stored once to binary32
+             * (0x0049f02f..0x0049f08c). */
+            const float *translation = parts->baseTranslations[childIndex];
+            for (int32_t lane = 0; lane < 3; ++lane) {
+                pose->origin[lane] = (float)(
+                    (((long double)parent->axis[2][lane] * translation[2] +
+                      (long double)parent->axis[1][lane] * translation[1]) +
+                     (long double)translation[0] * parent->axis[0][lane]) +
+                    parent->origin[lane]);
+            }
             ++childIndex;
             ++partIndex;
             --remaining;
