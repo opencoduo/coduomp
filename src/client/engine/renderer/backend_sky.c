@@ -393,15 +393,17 @@ void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices,
     }
 
     for (vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex) {
-        const float distance =
-            vertices[vertexIndex][0] *
-                rendererSkyClipNormals[clipStage][0] +
-            vertices[vertexIndex][1] *
-                rendererSkyClipNormals[clipStage][1] +
-            vertices[vertexIndex][2] *
-                rendererSkyClipNormals[clipStage][2];
+        /* 0x00513f50..0x00513fa7 sums z, x, then y, classifies the unstored
+         * x87 distance, and only then stores it. */
+        const WIDE_FLOAT distance =
+            ((WIDE_FLOAT)vertices[vertexIndex][2] *
+                 rendererSkyClipNormals[clipStage][2] +
+             (WIDE_FLOAT)vertices[vertexIndex][0] *
+                 rendererSkyClipNormals[clipStage][0]) +
+            (WIDE_FLOAT)vertices[vertexIndex][1] *
+                rendererSkyClipNormals[clipStage][1];
 
-        distances[vertexIndex] = distance;
+        distances[vertexIndex] = (float)distance;
         if (distance > rendererSkyClipEpsilon) {
             sides[vertexIndex] = R_SKY_CLIP_FRONT;
             hasFront = qtrue;
@@ -462,9 +464,10 @@ void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices,
         }
 
         {
-            const float fraction =
+            /* 0x00514101..0x0051416b keeps the fraction on the x87 stack. */
+            const WIDE_FLOAT fraction =
                 distances[vertexIndex] /
-                (distances[vertexIndex] - distances[vertexIndex + 1]);
+                ((WIDE_FLOAT)distances[vertexIndex] - distances[vertexIndex + 1]);
             vec3_t intersection;
             int32_t component;
 
@@ -474,7 +477,7 @@ void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices,
                 intersection[component] =
                     vertices[vertexIndex][component] +
                     fraction *
-                        (vertices[vertexIndex + 1][component] -
+                        ((WIDE_FLOAT)vertices[vertexIndex + 1][component] -
                          vertices[vertexIndex][component]);
                 clipped[0][clippedCount[0]][component] =
                     intersection[component];
