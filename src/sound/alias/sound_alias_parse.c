@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "sound_alias_private.h"
+#include "compat/crt/atoi_compat.h"
 #include "compat/crt/atof_compat.h"
 
 enum {
@@ -319,7 +320,7 @@ void Com_LoadSoundAliasField(
         strcpy(node->aliasName, text);
         break;
     case SND_ALIAS_FIELD_SEQUENCE:
-        node->sequence = atoi(text);
+        node->sequence = coduo_compat_atoi(text);
         break;
     case SND_ALIAS_FIELD_FILE:
         length = strlen(text);
