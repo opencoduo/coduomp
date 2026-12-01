@@ -659,14 +659,18 @@ qboolean CEmitter::Update()
             renderEntity.nonNormalizedAxes = renderEntity.radius;
 
             if (lastEmitTime < fxCurrentTime) {
+                /* Retail stores each bolt-origin difference as float before
+                 * the elapsed-seconds product (0x004a331e..0x004a3382). */
+                vec3_t boltDelta;
+                for (int component = 0; component < 3; ++component) {
+                    boltDelta[component] = boltOrientation->origin[component] - emitterBoltOrigin[component];
+                }
                 const float elapsed =
                     static_cast<float>(fxCurrentTime - lastEmitTime) *
                     millisecondsToSeconds;
                 for (int component = 0; component < 3; ++component) {
                     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                    boltMotion[component] =
-                        (boltOrientation->origin[component] -
-                         emitterBoltOrigin[component]) * elapsed;
+                    boltMotion[component] = boltDelta[component] * elapsed;
                 }
             }
         } else {
@@ -682,6 +686,12 @@ qboolean CEmitter::Update()
             renderEntity.nonNormalizedAxes = renderEntity.radius;
 
             if (lastEmitTime < fxCurrentTime) {
+                /* Retail stores each origin difference as float before the
+                 * elapsed-seconds product (0x004a3441..0x004a347c). */
+                vec3_t boltDelta;
+                for (int component = 0; component < 3; ++component) {
+                    boltDelta[component] = origin[component] - emitterBoltOrigin[component];
+                }
                 const float elapsed =
                     static_cast<float>(fxCurrentTime - lastEmitTime) *
                     millisecondsToSeconds;
@@ -689,9 +699,7 @@ qboolean CEmitter::Update()
                     /* The same preserved seconds-squared stock path is used
                      * without a bolt orientation; see the report linked in
                      * the oriented branch above. */
-                    boltMotion[component] =
-                        (origin[component] - emitterBoltOrigin[component]) *
-                        elapsed;
+                    boltMotion[component] = boltDelta[component] * elapsed;
                 }
             }
         }
@@ -712,18 +720,22 @@ qboolean CEmitter::Update()
         const float halfSampleSecondsSquared =
             sampleSeconds * sampleSeconds * half;
 
+        /* Retail keeps each sample-origin product and sum on the x87 stack
+         * until the float store, and adds the bolt motion to the stored
+         * sample (0x004a3548..0x004a35d6). */
         vec3_t previousEmitOrigin;
         vec3_t sampleOrigin;
         for (int component = 0; component < 3; ++component) {
             previousEmitOrigin[component] =
                 emitterOrigin[component] + emitterBoltOrigin[component];
-            sampleOrigin[component] =
-                halfSampleSecondsSquared * acceleration[component] +
-                sampleSeconds * emitterVelocity[component] +
-                emitterOrigin[component];
+            sampleOrigin[component] = static_cast<float>(
+                static_cast<long double>(sampleSeconds) * emitterVelocity[component] +
+                static_cast<long double>(halfSampleSecondsSquared) * acceleration[component] +
+                emitterOrigin[component]);
             if (boltFrame.frame != nullptr) {
-                sampleOrigin[component] +=
-                    sampleSeconds * boltMotion[component];
+                sampleOrigin[component] = static_cast<float>(
+                    static_cast<long double>(sampleSeconds) * boltMotion[component] +
+                    sampleOrigin[component]);
             }
         }
 
@@ -732,10 +744,11 @@ qboolean CEmitter::Update()
             displacement[component] =
                 previousEmitOrigin[component] - sampleOrigin[component];
         }
-        const float displacementSquared =
-            displacement[2] * displacement[2] +
-            displacement[1] * displacement[1] +
-            displacement[0] * displacement[0];
+        /* 0x004a3607..0x004a362c compares the unstored squared length. */
+        const long double displacementSquared =
+            static_cast<long double>(displacement[2]) * displacement[2] +
+            static_cast<long double>(displacement[1]) * displacement[1] +
+            static_cast<long double>(displacement[0]) * displacement[0];
         if (displacementSquared < densitySquared) {
             candidateTime += sampleMilliseconds;
             continue;
@@ -744,9 +757,16 @@ qboolean CEmitter::Update()
         if (boltFrame.frame != nullptr) {
             orientation_t *currentBoltOrientation =
                 CFxBoltFrame_GetOrientation(boltFrame.frame);
+            /* Retail inlines a z, y, x axis transform here and rounds once
+             * at each float store (0x004a3680..0x004a36f2). */
             vec3_t worldSampleOrigin;
-            OrientationPosToWorldPos(currentBoltOrientation, sampleOrigin,
-                                     worldSampleOrigin);
+            for (int component = 0; component < 3; ++component) {
+                worldSampleOrigin[component] = static_cast<float>(
+                    ((static_cast<long double>(sampleOrigin[2]) * currentBoltOrientation->axis[2][component] +
+                      static_cast<long double>(sampleOrigin[1]) * currentBoltOrientation->axis[1][component]) +
+                     static_cast<long double>(sampleOrigin[0]) * currentBoltOrientation->axis[0][component]) +
+                    currentBoltOrientation->origin[component]);
+            }
             CFxScheduler_PlayEntityEffectID(
                 &fxScheduler, emitterEffectId, worldSampleOrigin,
                 renderEntity.axis, &boltFrame.frame->boltInfo);
@@ -756,18 +776,20 @@ qboolean CEmitter::Update()
                 renderEntity.axis, nullptr);
         }
 
-        const float accelerationSquared =
-            acceleration[2] * acceleration[2] +
-            acceleration[1] * acceleration[1] +
-            acceleration[0] * acceleration[0];
-        const float velocityDotAcceleration =
-            emitterVelocity[2] * acceleration[2] +
-            emitterVelocity[1] * acceleration[1] +
-            emitterVelocity[0] * acceleration[0];
-        const float velocitySquared =
-            emitterVelocity[0] * emitterVelocity[0] +
-            emitterVelocity[1] * emitterVelocity[1] +
-            emitterVelocity[2] * emitterVelocity[2];
+        /* Retail sums the acceleration squares in 0, 1, 2 order, and keeps
+         * each sum wide until its float store (0x004a3717..0x004a37c3). */
+        const float accelerationSquared = static_cast<float>(
+            static_cast<long double>(acceleration[0]) * acceleration[0] +
+            static_cast<long double>(acceleration[1]) * acceleration[1] +
+            static_cast<long double>(acceleration[2]) * acceleration[2]);
+        const float velocityDotAcceleration = static_cast<float>(
+            static_cast<long double>(emitterVelocity[2]) * acceleration[2] +
+            static_cast<long double>(emitterVelocity[1]) * acceleration[1] +
+            static_cast<long double>(emitterVelocity[0]) * acceleration[0]);
+        const float velocitySquared = static_cast<float>(
+            static_cast<long double>(emitterVelocity[0]) * emitterVelocity[0] +
+            static_cast<long double>(emitterVelocity[1]) * emitterVelocity[1] +
+            static_cast<long double>(emitterVelocity[2]) * emitterVelocity[2]);
 
         const float sampleSecondsSquared =
             sampleSeconds * sampleSeconds;
@@ -775,27 +797,26 @@ qboolean CEmitter::Update()
             sampleSecondsSquared * sampleSeconds;
         const float sampleSecondsFourth =
             sampleSecondsCubed * sampleSeconds;
-        const float distanceDerivative =
-            sampleSecondsCubed * accelerationSquared +
-            sampleSecondsSquared * velocityDotAcceleration *
-                newtonCrossTerm +
-            sampleSeconds * velocitySquared * 2.0f;
+        /* The Newton derivative, error and quotient stay on the x87 stack
+         * until their float stores; the rounding adds the 2^-30 qword to the
+         * unstored float and converts with FISTP (0x004a37eb..0x004a3878). */
+        const float distanceDerivative = static_cast<float>(
+            static_cast<long double>(sampleSecondsCubed) * accelerationSquared +
+            static_cast<long double>(sampleSecondsSquared) * velocityDotAcceleration * newtonCrossTerm +
+            static_cast<long double>(sampleSeconds) * velocitySquared * 2.0f);
 
         int32_t committedDelta = sampleDelta;
         float committedSeconds = sampleSeconds;
         if (distanceDerivative != 0.0f) {
-            const float distanceError =
-                sampleSecondsFourth * accelerationSquared *
-                    newtonAccelerationTerm +
-                sampleSecondsCubed * velocityDotAcceleration +
-                sampleSecondsSquared * velocitySquared -
-                densitySquared;
-            const float correctionMilliseconds =
-                distanceError / distanceDerivative *
-                millisecondsPerSecond;
-            const int32_t correction = static_cast<int32_t>(
-                std::nearbyint(static_cast<double>(
-                    correctionMilliseconds) + fistpBias));
+            const float distanceError = static_cast<float>(
+                static_cast<long double>(sampleSecondsFourth) * accelerationSquared * newtonAccelerationTerm +
+                static_cast<long double>(sampleSecondsCubed) * velocityDotAcceleration +
+                static_cast<long double>(sampleSecondsSquared) * velocitySquared -
+                densitySquared);
+            const float correctionMilliseconds = static_cast<float>(
+                static_cast<long double>(distanceError) / distanceDerivative * millisecondsPerSecond);
+            const int32_t correction = coduo_x87_fistp_i32(
+                static_cast<long double>(correctionMilliseconds) + fistpBias);
             committedDelta = sampleDelta - correction;
 
             const int32_t sampledTime =
@@ -808,33 +829,38 @@ qboolean CEmitter::Update()
                 millisecondsToSeconds;
             const float committedHalfSecondsSquared =
                 committedSeconds * committedSeconds * half;
+            /* 0x004a38d2..0x004a392e: the same wide sample-origin sum. */
             for (int component = 0; component < 3; ++component) {
-                sampleOrigin[component] =
-                    committedHalfSecondsSquared *
-                        acceleration[component] +
-                    committedSeconds * emitterVelocity[component] +
-                    emitterOrigin[component];
+                sampleOrigin[component] = static_cast<float>(
+                    static_cast<long double>(committedSeconds) * emitterVelocity[component] +
+                    static_cast<long double>(committedHalfSecondsSquared) * acceleration[component] +
+                    emitterOrigin[component]);
             }
         }
 
+        /* 0x004a3932..0x004a3a08 keeps each product wide through its sum. */
         for (int component = 0; component < 3; ++component) {
             emitterOrigin[component] = sampleOrigin[component];
-            emitterVelocity[component] +=
-                committedSeconds * acceleration[component];
-            emitterBoltOrigin[component] +=
-                committedSeconds * boltMotion[component];
+            emitterVelocity[component] = static_cast<float>(
+                static_cast<long double>(committedSeconds) * acceleration[component] +
+                emitterVelocity[component]);
+            emitterBoltOrigin[component] = static_cast<float>(
+                static_cast<long double>(committedSeconds) * boltMotion[component] +
+                emitterBoltOrigin[component]);
         }
         lastEmitTime += committedDelta;
         candidateTime = lastEmitTime;
         sampleDelta = 0;
 
-        constexpr double randomUnit = 1.0 / 32768.0;
-        const double randomSigned =
-            static_cast<double>(coduo_crt_rand()) *
-                randomUnit * 2.0 - 1.0;
+        /* The signed random, variance product and density sum stay on the
+         * x87 stack until the float store (0x004a3a0e..0x004a3a41). */
+        constexpr long double randomUnit = 1.0L / 32768.0L;
+        const long double randomSigned =
+            static_cast<long double>(coduo_crt_rand()) *
+                randomUnit * 2.0L - 1.0L;
         currentDensity = static_cast<float>(
-            randomSigned * static_cast<double>(variance) +
-            static_cast<double>(density));
+            randomSigned * static_cast<long double>(variance) +
+            static_cast<long double>(density));
         densitySquared = currentDensity * currentDensity;
     } while (candidateTime < fxCurrentTime);
 
