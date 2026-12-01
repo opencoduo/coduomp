@@ -1730,7 +1730,9 @@ void RoQInterrupt(void)
             return;
         }
         if (cinematic->chunkId == ROQ_FILE) {
-            Com_DPrintf("roq_id==0x1084 (roq_size=%i,roq_id=%i)\n",
+            /* Retail prints its combined size/id diagnostic here
+             * (0x00407e2d..0x00407e46, .rdata 0x00591f84). */
+            Com_DPrintf("roq_size>65536||roq_id==0x1084 (roq_size=%i,roq_id=%i)\n",
                         cinematic->chunkSize, cinematic->chunkId);
             cinematic->status = FMV_EOF;
             if (cinematic->looping != qfalse)
