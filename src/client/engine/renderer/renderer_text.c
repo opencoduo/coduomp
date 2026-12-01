@@ -460,8 +460,10 @@ void RE_Text_ConsolePaint(float x, float y, int32_t fontHandle, float scale,
                                   &iconWidth, &iconHeight,
                                   &shaderHandle, currentColor);
             RE_SetColor(currentColor);
-            iconY = y -
-                (iconHeight + scale * r_consoleIconBaselineHeight) * 0.5f;
+            /* 0x004e9d78..0x004e9dae: product, sum and halving stay on the
+             * x87 stack until iconY is stored. */
+            iconY = (float)(y -
+                ((long double)scale * r_consoleIconBaselineHeight + iconHeight) * 0.5L);
             R_Text_PaintConsoleIcon(x + xOffset, iconY,
                                     iconWidth, iconHeight, shaderHandle);
             xOffset += iconWidth;
