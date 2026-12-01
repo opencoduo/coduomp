@@ -968,12 +968,15 @@ void CL_PlayLogo_f(void)
     MSS_FadeAllSounds(1.0f, CL_LOGO_AUDIO_FADE_MSEC);
 
     const char *const imageName = Cmd_Argv(1);
+    /* Each atof result is scaled by 1000.0f on the x87 stack and rounded
+     * once to the float FastRound argument (0x004143dc..0x004143e5,
+     * 0x00414421..0x0041442a, 0x00414468..0x00414471). */
     cls.logoFadeInDuration = FastRound(
-        (float)(coduo_compat_atof(Cmd_Argv(2)) * 1000.0));
+        (float)((WIDE_FLOAT)coduo_compat_atof(Cmd_Argv(2)) * 1000.0f));
     const int32_t fullDuration = FastRound(
-        (float)(coduo_compat_atof(Cmd_Argv(3)) * 1000.0));
+        (float)((WIDE_FLOAT)coduo_compat_atof(Cmd_Argv(3)) * 1000.0f));
     cls.logoFadeOutDuration = FastRound(
-        (float)(coduo_compat_atof(Cmd_Argv(4)) * 1000.0));
+        (float)((WIDE_FLOAT)coduo_compat_atof(Cmd_Argv(4)) * 1000.0f));
     cls.logoTotalDuration =
         cls.logoFadeInDuration + fullDuration +
         cls.logoFadeOutDuration;
