@@ -443,20 +443,21 @@ qboolean SFxHelper_CullCylinder(const vec3_t start, const vec3_t end,
          ++planeIndex) {
         const fx_cull_plane_t *plane = &fxCullPlanes[planeIndex];
         /* The retail x87 graph accumulates z, y, then x. Its status-word
-         * parity branch also treats an unordered result as not behind. */
-        double startDistance =
-            static_cast<double>(plane->normal[2]) * start[2] +
-            static_cast<double>(plane->normal[1]) * start[1] +
-            static_cast<double>(plane->normal[0]) * start[0] +
+         * parity branch also treats an unordered result as not behind.
+         * Both sums stay on the x87 stack (0x004aa942..0x004aa978). */
+        long double startDistance =
+            static_cast<long double>(plane->normal[2]) * start[2] +
+            static_cast<long double>(plane->normal[1]) * start[1] +
+            static_cast<long double>(plane->normal[0]) * start[0] +
             startRadius;
         if (!(startDistance < plane->distance)) {
             continue;
         }
 
-        double endDistance =
-            static_cast<double>(plane->normal[2]) * end[2] +
-            static_cast<double>(plane->normal[1]) * end[1] +
-            static_cast<double>(plane->normal[0]) * end[0] +
+        long double endDistance =
+            static_cast<long double>(plane->normal[2]) * end[2] +
+            static_cast<long double>(plane->normal[1]) * end[1] +
+            static_cast<long double>(plane->normal[0]) * end[0] +
             endRadius;
         if (endDistance < plane->distance) {
             return qtrue;
