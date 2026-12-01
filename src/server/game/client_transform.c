@@ -10,6 +10,7 @@
 #include <stdlib.h>
 
 #include "compat/coduo_fp_conversion.h"
+#include "compat/crt/atoi_compat.h"
 #include "compat/coduo_x87_eval.h"
 #include "recovered_game.h"
 #include "game_globals.h"
@@ -236,8 +237,9 @@ void ClientUserinfoChanged(int clientNum)
 
     client->complaintDisabled = trap_IsLocalClient(clientNum);
 
+    /* Windows game 0x1da33 and 0x1dada call the module CRT atoi (0x5974e). */
     client->predictItems =
-        atoi(Info_ValueForKey(userinfo, "cg_predictItems")) != 0;
+        coduo_compat_atoi(Info_ValueForKey(userinfo, "cg_predictItems")) != 0;
 
     if (client->connectedState == CON_CONNECTED &&
         level.clientNameMode == SCRIPT_CLIENT_NAME_MODE_MANUAL) {
@@ -253,7 +255,7 @@ void ClientUserinfoChanged(int clientNum)
                    CLIENT_NAME_SIZE);
     }
 
-    client->handicap = atoi(Info_ValueForKey(userinfo, "handicap"));
+    client->handicap = coduo_compat_atoi(Info_ValueForKey(userinfo, "handicap"));
     if (client->handicap < 1 || client->handicap > 100) {
         client->handicap = 100;
     }

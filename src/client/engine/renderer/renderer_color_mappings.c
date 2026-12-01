@@ -5,6 +5,7 @@
 #include "renderer_cvars.h"
 #include "client/common/client_color_settings.h"
 
+#include "compat/coduo_fp_conversion.h"
 #include "compat/crt/pow_compat.h"
 
 #include <math.h>
@@ -98,9 +99,10 @@ void R_SetColorMappings(void)
     }
 
     for (int32_t input = 0; input < 256; ++input) {
-        /* 0x0050a801..0x0050a808 truncates the unstored x87 product. */
+        /* 0x0050a801..0x0050a808 truncates the unstored x87 product with
+         * _ftol2 and keeps the low dword of its signed-qword result. */
         int32_t intensityValue =
-            (int32_t)((WIDE_FLOAT)input * r_intensity->value);
+            coduo_fp_to_i32_extended((WIDE_FLOAT)input * r_intensity->value);
 
         if (intensityValue > 255)
             intensityValue = 255;

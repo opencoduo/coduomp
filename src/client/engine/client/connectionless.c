@@ -249,8 +249,9 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
             cl_updateStarted = qtrue;
         }
 
+        /* _ftol2 low dword (0x00412ce3..0x00412cf1). */
         const int32_t qport =
-            (int32_t)Cvar_VariableValue("net_qport");
+            coduo_fp_to_i32_extended(Cvar_VariableValue("net_qport"));
         Netchan_Setup(NS_CLIENT, &clc.netchan, address, qport);
         cls.state = CA_CONNECTED;
         clc.lastPacketTime = cls.realTime;

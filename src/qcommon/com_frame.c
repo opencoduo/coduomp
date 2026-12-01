@@ -1,5 +1,7 @@
 #include "com_frame.h"
 
+#include "compat/coduo_fp_conversion.h"
+
 #include "q_cvar.h"
 #include "qcommon_runtime_types.h"
 
@@ -26,13 +28,12 @@ void Com_Printf(const char *format, ...);
  *   CoDUOMP.exe   0x0043c4c0
  *   coduo_lnxded  0x08071d30
  *
- * Windows lowers the final conversion through _ftol2 under PC=53; Linux uses
- * a truncating dword FISTP under PC=64.  That lowering difference is inert for
- * the intended inputs: Com_Frame supplies at most 5000 and SV_Frame supplies
- * 1000 / sv_fps (0..1000), so a finite in-range product needs at most 37
- * significant bits.  One source expression therefore preserves all ordinary
- * behavior without a platform split.  Out-of-range conversion and NaN are not
- * part of this frame-time interface's valid domain.
+ * Windows lowers the final conversion through _ftol2 under PC=53
+ * (0x0043c4fd..0x0043c509) and keeps the low dword of its signed-qword
+ * result, including for user timescale values whose product leaves the
+ * signed 32-bit range.  Com_Frame supplies at most 5000 and SV_Frame supplies
+ * 1000 / sv_fps (0..1000), so a finite product needs at most 37 significant
+ * bits and is exact before the conversion.
  */
 int32_t Com_ModifyMsec(int32_t msec)
 {
@@ -41,8 +42,8 @@ int32_t Com_ModifyMsec(int32_t msec)
     }
 
     if (com_fixedtime->integer == 0) {
-        msec = (int32_t)((long double)msec *
-                         (long double)com_timescale->value);
+        msec = coduo_fp_to_i32_extended((long double)msec *
+                                        (long double)com_timescale->value);
     } else {
         msec = com_fixedtime->integer;
     }

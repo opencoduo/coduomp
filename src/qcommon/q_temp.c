@@ -1,6 +1,7 @@
 #include "q_string.h"
 
 #include "compat/coduo_int32_bits.h"
+#include "compat/crt/format_compat.h"
 #include "q_temp_error_binding.h"
 
 #include <stdarg.h>
@@ -53,13 +54,10 @@ char *va(const char *format, ...)
     char *result;
 
     va_start(arguments, format);
-#if defined(_WIN32)
-    length = _vsnprintf(q_vaTempBuffer, sizeof(q_vaTempBuffer),
-                        format, arguments);
-#else
-    length = vsnprintf(q_vaTempBuffer, sizeof(q_vaTempBuffer),
-                       format, arguments);
-#endif
+    /* The retail entries call the module CRT _vsnprintf; the shared adapter
+     * keeps its count result and floating conversions on every host. */
+    length = coduo_crt_vsnprintf(q_vaTempBuffer, sizeof(q_vaTempBuffer),
+                                 format, arguments);
     va_end(arguments);
 
 #if !defined(_WIN32)

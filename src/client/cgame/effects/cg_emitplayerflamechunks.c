@@ -146,6 +146,7 @@
 //   double @0x3007bcf0 = 0.0
 //   .data  @0x30450148 = a float global (cg_flameSpawnScale_30450148, refs=1)
 
+#include "compat/crt/floor_compat.h"
 #include "compat/libm/coduo_wide_math.h"
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
@@ -289,7 +290,7 @@ void CG_FireFlameChunks(vec3_t viewAngles, centity_t *cent, vec3_t flashOrigin,
     {
         double t2 = (double)cg.time;
         t2 = t2 + t2;
-        cg_flameTime = coduo_fp_to_i32_extended(floor(t2)); /* raw st0 into _ftol2 */
+        cg_flameTime = coduo_fp_to_i32_extended(coduomp_crt_floor(t2)); /* 0x300240f2 CRT floor; raw st0 into _ftol2 */
     }
 
     /* frametimeFrac = (float)cg.frametime (0x300240ff FILD; 0x3002410a FST [0x1c]).
@@ -623,7 +624,7 @@ void CG_FireFlameChunks(vec3_t viewAngles, centity_t *cent, vec3_t flashOrigin,
          * (0x300247b1..0x300247da) */
         const double firstEnd = dblTemp68 + prevChunkEnd;
         chunkEndTime = firstEnd;                  /* [ESP+0x48] */
-        radiusSeed = coduo_fp_to_i32_extended(floor(firstEnd)); /* raw st0 into _ftol2 */
+        radiusSeed = coduo_fp_to_i32_extended(coduomp_crt_floor(firstEnd)); /* 0x300247c7 CRT floor; raw st0 into _ftol2 */
 
         /* timeStep = dblTemp68 / (cg_flameTime - prevChunkEnd); emitTimeDbl =
          * 1.0 - timeStep (the initial cursor). (0x300247d4..0x300247fb)
@@ -1056,7 +1057,7 @@ void CG_FireFlameChunks(vec3_t viewAngles, centity_t *cent, vec3_t flashOrigin,
         {
             const double advanced = dblTemp68 + chunkEndTime;   /* [0x68] + [0x48] */
             chunkEndTime = advanced;                            /* stored to [0x48] */
-            radiusSeed = coduo_fp_to_i32_extended(floor(advanced)); /* EBX = round(floor); raw st0 into _ftol2 */
+            radiusSeed = coduo_fp_to_i32_extended(coduomp_crt_floor(advanced)); /* 0x300251be CRT floor; EBX = round(floor); raw st0 into _ftol2 */
         }
 
         /* advance cursor and test loop condition (0x300251cb..0x300251f4):

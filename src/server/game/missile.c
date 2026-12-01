@@ -852,9 +852,11 @@ void G_ExplodeMissile(gentity_t *ent)
     }
 
     BG_EvaluateTrajectory(&ent->s.pos, level.time, origin);
-    origin[0] = (float)game_compat_int32_from_float_trunc(origin[0]);
-    origin[1] = (float)game_compat_int32_from_float_trunc(origin[1]);
-    origin[2] = (float)game_compat_int32_from_float_trunc(origin[2]);
+    /* Windows converts each coordinate with _ftol2 and keeps the low dword of
+     * its signed-qword result (0x20030485..0x200304be). */
+    origin[0] = (float)coduo_fp_to_i32_extended(origin[0]);
+    origin[1] = (float)coduo_fp_to_i32_extended(origin[1]);
+    origin[2] = (float)coduo_fp_to_i32_extended(origin[2]);
     G_SetOrigin(ent, origin);
 
     ent->s.eType = ET_GENERAL;

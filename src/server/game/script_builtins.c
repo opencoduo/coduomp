@@ -468,7 +468,9 @@ static void game_compat_script_validate_localized_string(uint32_t index, const c
     for (uint32_t charIndex = 0; text[charIndex] != '\0'; charIndex++) {
         int ch = text[charIndex];
 
-        if (isalnum(coduo_ctype_signed_byte_arg(ch)) == 0 && ch != '_') {
+        /* Windows game 0x36800..0x3680f: sign-extended byte to the module
+         * CRT isalnum (0x5a3a5), C-locale table. */
+        if (coduo_crt_isalnum(ch) == 0 && ch != '_') {
             Scr_ParamError(
                 index,
                 va("Illegal localized string reference: %s (must contain only alpha-numeric characters and underscores",
@@ -495,7 +497,8 @@ static qboolean game_compat_script_plain_string_has_letters(uint32_t index,
                               (int)text[charIndex]));
         }
 
-        if (isalpha(coduo_ctype_signed_byte_arg(ch)) != 0) {
+        /* Windows game 0x369e1..0x369f0: module CRT isalpha (0x5a205). */
+        if (coduo_crt_isalpha(ch) != 0) {
             if (!hasLetters && g_languagewarnings.integer != 0) {
                 if (g_languagewarningsaserrors.integer == 0) {
                     Com_Printf(
@@ -3595,7 +3598,8 @@ static int game_compat_script_shellshock_index(const char *name)
          index++) {
         trap_GetConfigstring(SCRIPT_SHELLSHOCK_CONFIGSTRING_BASE + index,
                              config, sizeof(config));
-        if (strcasecmp(config, name) == 0) {
+        /* Windows game 0x3c7ff: module CRT _stricmp (0x670f5). */
+        if (coduo_crt_stricmp(config, name) == 0) {
             return index;
         }
     }
@@ -4763,7 +4767,9 @@ char *Script_LowercaseString(char *value)
 
     if (value != NULL) {
         while (*value != '\0') {
-            *value = (char)tolower(coduo_ctype_signed_byte_arg(*value));
+            /* Windows game 0x3d5cd calls the module CRT _strlwr (0x69b36):
+             * C-locale 'A'..'Z' folding in place. */
+            *value = (char)coduo_crt_tolower(*value);
             value++;
         }
         result = value;

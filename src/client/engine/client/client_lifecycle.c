@@ -1428,8 +1428,9 @@ void CL_CheckForResend(void)
     }
 
     case CA_CHALLENGING: {
+        /* _ftol2 low dword (0x00411f58..0x00411f61). */
         const int32_t qport =
-            (int32_t)Cvar_VariableValue("net_qport");
+            coduo_fp_to_i32_extended(Cvar_VariableValue("net_qport"));
 
         char info[CL_CONNECT_PACKET_CAPACITY];
         Q_strncpyz(

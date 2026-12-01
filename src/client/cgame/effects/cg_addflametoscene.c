@@ -5,6 +5,7 @@
 // The same-module CG_AddFlameSpriteToScene name describes this routine too; the
 // shorter name is retained because its reconstructed caller already uses it.
 
+#include "compat/crt/floor_compat.h"
 #include "compat/libm/coduo_wide_math.h"
 #include "../client_recovered.h"
 #include "../globals.h"
@@ -34,8 +35,9 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
      * FILD; FADD ST0,ST0; FSTP double [ESP] (the floor argument IS rounded to
      * double); CALL floor; CALL _ftol2 — the floor result goes RAW into _ftol2
      * with no float store, so no (float) cast here. */
+    /* 0x30026912: module CRT floor (0x3005bcd0). */
     cg_flameTime = coduo_fp_to_i32_extended(
-        floor((double)cg.time * 2.0));
+        coduomp_crt_floor((double)cg.time * 2.0));
 
     if (alpha < 0.0f || chunk->kind == FLAME_KIND_NO_SPRITE_AFTER_CLOCK) {
         return;
@@ -309,8 +311,9 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
     /* 0x30026fcc..0x30026fe4: FMUL float 43.0f (0x3007c218); FSTP double [ESP]
      * (the floor argument IS rounded to double); CALL floor; CALL _ftol2 — the
      * floor result feeds _ftol2 raw, so there is no (float) cast. */
+    /* 0x30026fdc: module CRT floor (0x3005bcd0). */
     int32_t frame = coduo_fp_to_i32_extended(
-        floor((double)((long double)animationFraction *
+        coduomp_crt_floor((double)((long double)animationFraction *
                        (long double)43.0f)));
     if (frame < 0) {
         frame = 0;

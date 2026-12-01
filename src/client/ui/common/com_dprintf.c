@@ -15,7 +15,8 @@ void Com_DPrintf(const char *format, ...)
     char message[COM_DEVELOPER_MESSAGE_SIZE];
     va_list arguments;
 
-    if ((int32_t)trap_Cvar_VariableValue("com_developer") == 0) {
+    /* _ftol2 low dword of the cvar value (0x40007707..0x40007713). */
+    if (coduo_fp_to_i32_extended(trap_Cvar_VariableValue("com_developer")) == 0) {
         return;
     }
 

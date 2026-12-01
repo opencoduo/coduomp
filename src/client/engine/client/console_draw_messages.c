@@ -176,9 +176,10 @@ void Con_DrawMessageWindow(console_message_window_t *window,
             continue;
         }
 
-        if ((int32_t)(
-                Sys_Milliseconds() -
-                (uint32_t)window->lineEndTimes[slot]) > 0) {
+        /* The expiry test compares the signed clock with the end time
+         * directly rather than testing the sign of their difference
+         * (0x0040ab92..0x0040aba0). */
+        if ((int32_t)Sys_Milliseconds() > window->lineEndTimes[slot]) {
             const int32_t remaining = (int32_t)(
                 (uint32_t)window->lineEndTimes[slot] +
                 (uint32_t)window->scrollTime -

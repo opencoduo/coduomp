@@ -24,6 +24,7 @@
 // arrives in EAX (register ABI) and is moved to EDI. EBX/EBP/ESI/EDI save and the
 // 0x74-byte frame are i386 calling-convention plumbing, not source behavior.
 
+#include "compat/crt/floor_compat.h"
 #include "compat/crt/sqrt_compat.h"
 #include "compat/libm/coduo_wide_math.h"
 #include "client/cgame/client_recovered.h"
@@ -83,8 +84,9 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
      * spill is modelled by the (double) cast alone. Spelled the same way as the
      * byte-for-byte equivalent chain in cg_addflametoscene.c (0x30026904),
      * which lacks only the spill/reload pair. */
+    /* 0x300272d5: module CRT floor (0x3005bcd0). */
     cg_flameTime = coduo_fp_to_i32_extended(
-        floor((double)cg.time * 2.0));
+        coduomp_crt_floor((double)cg.time * 2.0));
 
     f = ownerChunk;
     prev = (flameChunk_t *)0; /* XOR ESI,ESI */

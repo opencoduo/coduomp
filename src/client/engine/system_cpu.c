@@ -217,8 +217,10 @@ double Sys_GetCpuFrequencyMHz(void)
     cyclesEnd = __rdtsc();
     QueryPerformanceCounter(&counterEnd);
 
-    return (double)((cyclesEnd - cyclesStart) *
-                    (uint64_t)performanceFrequency.QuadPart) *
+    /* The 64-bit product is loaded as a signed quadword
+     * (0x00469011..0x00469026). */
+    return (double)(int64_t)((cyclesEnd - cyclesStart) *
+                             (uint64_t)performanceFrequency.QuadPart) *
            0.000001 /
            (double)(counterEnd.QuadPart - counterStart.QuadPart);
 #elif defined(__APPLE__)

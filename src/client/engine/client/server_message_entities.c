@@ -4,6 +4,7 @@
 #include "server_browser.h"
 
 #include "client/common/client_legacy_crt.h"
+#include "compat/coduo_fp_conversion.h"
 #include "filesystem/filesystem.h"
 #include "../filesystem/server_namespace.h"
 #include "../math/vector_math.h"
@@ -994,8 +995,10 @@ void CL_SystemInfoChanged(void)
         }
     }
 
+    /* The server-supplied value reaches _ftol2; the low dword of its
+     * signed-qword result is stored (0x00418cd7..0x00418ce7). */
     cl_connectedToPureServer =
-        (qboolean)Cvar_VariableValue("sv_pure");
+        (qboolean)coduo_fp_to_i32_extended(Cvar_VariableValue("sv_pure"));
 }
 
 /* Source: CoDUOMP.exe 0x004194a0..0x004194f8.

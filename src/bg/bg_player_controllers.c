@@ -21,6 +21,7 @@
 #include "bg_vehicle.h"
 
 #include "compat/coduo_native_x87.h"
+#include "compat/crt/sin_cos_compat.h"
 #include "math/q_math.h"
 
 #include <math.h>
@@ -104,7 +105,8 @@ static float bg_compat_controller_yaw_radians(float yaw)
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: cgame-only debug motion still executes the
- * original x87 phase chain before passing a binary64 argument to sin, then
+ * original x87 phase chain, passes the live sum to the module CRT sin
+ * (cgame 0x3000510e..0x30005117 calls 0x3006ba30 with no store), then
  * spills sin's return to binary32 before multiplying by 45. */
 static float bg_compat_controller_debug_sin(int32_t time, int32_t clientNum)
 {
@@ -115,7 +117,7 @@ static float bg_compat_controller_debug_sin(int32_t time, int32_t clientNum)
     const long double phase =
         (long double)timeAsFloat * (long double)0.003f +
         (long double)clientNumAsFloat;
-    phaseSin = (float)sin((double)phase);
+    phaseSin = (float)coduomp_crt_sinl(phase);
     return phaseSin;
 }
 

@@ -3684,11 +3684,22 @@ void LoadTGA(const char *name, uint8_t **pixels,
         ri.Error(ERR_DROP,
                  "\x15LoadTGA: %s colormaps not supported\n", name);
     }
-    if ((header->pixelSize != R_TGA_PIXEL_SIZE_RGBA &&
-         header->pixelSize != R_TGA_PIXEL_SIZE_RGB &&
-         header->pixelSize != R_TGA_PIXEL_SIZE_GRAYSCALE) ||
-        (header->imageType != R_TGA_TYPE_UNCOMPRESSED_GRAYSCALE &&
-         header->pixelSize == R_TGA_PIXEL_SIZE_GRAYSCALE)) {
+    /* Retail 0x00506cc4..0x00506cde: a non-grayscale image must be 32 or 24
+     * bit, reported with the .rdata 0x005b6d60 text. */
+    if (header->pixelSize != R_TGA_PIXEL_SIZE_RGBA &&
+        header->pixelSize != R_TGA_PIXEL_SIZE_RGB &&
+        header->imageType != R_TGA_TYPE_UNCOMPRESSED_GRAYSCALE) {
+        ri.Error(ERR_DROP,
+                 "\x15LoadTGA: %s Only 32 or 24 bit images supported "
+                 "(no colormaps)\n",
+                 name);
+    }
+    /* NOT_FROM_ORIGINAL_SOURCE: grayscale images must also use a pixel size
+     * the decoder writes. */
+    if (header->imageType == R_TGA_TYPE_UNCOMPRESSED_GRAYSCALE &&
+        header->pixelSize != R_TGA_PIXEL_SIZE_RGBA &&
+        header->pixelSize != R_TGA_PIXEL_SIZE_RGB &&
+        header->pixelSize != R_TGA_PIXEL_SIZE_GRAYSCALE) {
         ri.Error(ERR_DROP,
                  "\x15LoadTGA: %s Only 24/32 bit RGB or 8 bit grayscale "
                  "images supported (no colormaps)\n",
@@ -4001,9 +4012,19 @@ void LoadJPG(const char *name, uint8_t **pixels,
     const uint64_t outputByteCountWide =
         (uint64_t)decoder.output_width *
         (uint64_t)decoder.output_height * 4u;
+    /* Retail 0x005071a0..0x005071bd and 0x0050739b..0x005073ab: either axis
+     * above 32768 prints the .rdata 0x005b6cec warning and abandons the load. */
+    if (decoder.output_width > R_JPEG_MAX_DIMENSION ||
+        decoder.output_height > R_JPEG_MAX_DIMENSION) {
+        ri.Printf(R_PRINT_WARNING,
+                  "WARNING: image '%s' is larger than %i on at least one side\n",
+                  name, (int32_t)R_JPEG_MAX_DIMENSION);
+        jpeg_destroy_decompress(&decoder);
+        return;
+    }
+    /* NOT_FROM_ORIGINAL_SOURCE: reject empty images and RGBA extents that do
+     * not fit the signed allocation size. */
     if (decoder.output_width == 0 || decoder.output_height == 0 ||
-        decoder.output_width > R_JPEG_MAX_DIMENSION ||
-        decoder.output_height > R_JPEG_MAX_DIMENSION ||
         outputByteCountWide > INT32_MAX) {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: image '%s' has unsupported JPEG dimensions "

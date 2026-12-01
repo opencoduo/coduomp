@@ -20,7 +20,9 @@
 #define COM_INIT_DEDICATED_FLAGS CVAR_ROM
 #define COM_INIT_ARCHIVE_FLAGS CVAR_ARCHIVE
 #define COM_INIT_DEVELOPER_FLAGS CVAR_TEMP
-#define COM_INIT_LATCH_FLAGS CVAR_LATCH
+/* CoDUOMP.exe Com_Init registers fixedtime and viewlog with CVAR_CHEAT
+ * (0x0043bf06..0x0043bf36). */
+#define COM_INIT_CHEAT_FLAGS CVAR_CHEAT
 #define COM_INIT_PAUSED_FLAGS CVAR_ROM
 #define COM_INIT_VERSION_FLAGS CVAR_ROM
 #define COM_INIT_SHORTVERSION_FLAGS (CVAR_ROM | CVAR_SERVERINFO)
@@ -149,9 +151,9 @@ void Com_Init(char *commandLine)
         Cvar_Get("timescale", COM_INIT_ONE,
                  CVAR_CHEAT | CVAR_SCRIPT_MAKE_SERVERINFO);
     com_fixedtime =
-        Cvar_Get("fixedtime", COM_INIT_ZERO, COM_INIT_LATCH_FLAGS);
+        Cvar_Get("fixedtime", COM_INIT_ZERO, COM_INIT_CHEAT_FLAGS);
     host_cvar_viewlog_pointer_slot =
-        Cvar_Get("viewlog", COM_INIT_ZERO, COM_INIT_LATCH_FLAGS);
+        Cvar_Get("viewlog", COM_INIT_ZERO, COM_INIT_CHEAT_FLAGS);
     com_speeds =
         Cvar_Get("com_speeds", COM_INIT_ZERO, 0);
     sv_paused =

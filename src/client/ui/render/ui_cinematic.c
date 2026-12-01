@@ -14,8 +14,11 @@ enum {
 int32_t UI_PlayCinematic(const char *name, float x, float y, float width,
                          float height)
 {
-    return trap_CIN_PlayCinematic(name, (int32_t)x, (int32_t)y,
-                                  (int32_t)width, (int32_t)height,
+    /* Each extent is the low dword of _ftol2 (0x4000f7d6..0x4000f7f4). */
+    return trap_CIN_PlayCinematic(name, coduo_fp_to_i32_extended(x),
+                                  coduo_fp_to_i32_extended(y),
+                                  coduo_fp_to_i32_extended(width),
+                                  coduo_fp_to_i32_extended(height),
                                   UI_CINEMATIC_PLAY_FLAGS);
 }
 
@@ -61,8 +64,11 @@ void UI_StopCinematic(int32_t handle)
 void UI_DrawCinematic(int32_t handle, float x, float y, float width,
                       float height)
 {
-    trap_CIN_SetExtents(handle, (int32_t)x, (int32_t)y, (int32_t)width,
-                        (int32_t)height);
+    /* Each extent is the low dword of _ftol2 (0x4000f895..0x4000f8b3). */
+    trap_CIN_SetExtents(handle, coduo_fp_to_i32_extended(x),
+                        coduo_fp_to_i32_extended(y),
+                        coduo_fp_to_i32_extended(width),
+                        coduo_fp_to_i32_extended(height));
     trap_CIN_DrawCinematic(handle);
 }
 

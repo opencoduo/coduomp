@@ -31,6 +31,7 @@
 #include "compat/coduo_compiler.h"
 #include "client/cgame/client_recovered.h"
 #include "compat/coduo_native_x87.h"
+#include "compat/crt/sqrt_compat.h"
 
 #include <string.h>
 
@@ -564,7 +565,7 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
                                      (long double)delta[2];
                     long double y2 = (long double)delta[1] *
                                      (long double)delta[1];
-                    distance = (float)coduo_x87_sqrtl((x2 + z2) + y2);
+                    distance = (float)coduomp_crt_sqrtl((x2 + z2) + y2);
                 }
 
                 if (distance > VEH_WHEEL_EFFECT_MAX_MOVE) {
@@ -580,7 +581,7 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
                                      (long double)delta[1];
                     long double z2 = (long double)delta[2] *
                                      (long double)delta[2];
-                    distance = (float)coduo_x87_sqrtl((x2 + y2) + z2);
+                    distance = (float)coduomp_crt_sqrtl((x2 + y2) + z2);
                 }
                 if (!(distance > VEH_WHEEL_EFFECT_MIN_MOVE)) {
                     continue;
@@ -696,11 +697,12 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
 
     /* --- Interpolated misc time (0x30021340..0x3002136a) ----------------- *
      * currentTime < 0 keeps the -1 sentinel; otherwise convert the interpolated
-     * seconds back to integer milliseconds with `_ftol2`. */
+     * seconds back to integer milliseconds with `_ftol2`. The float product is
+     * not rounded before the conversion (0x30021359..0x30021365). */
     if (veh->currentState.time < 0) {
         veh->miscTime = -1;
     } else {
-        veh->miscTime = coduo_fp_to_i32_extended(interpolatedTimeSeconds *
-                               VEH_SECONDS_TO_MILLISECONDS);
+        veh->miscTime = coduo_fp_to_i32_extended((long double)interpolatedTimeSeconds *
+                                                 VEH_SECONDS_TO_MILLISECONDS);
     }
 }

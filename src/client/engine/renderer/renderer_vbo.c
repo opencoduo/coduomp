@@ -174,7 +174,10 @@ void R_InitAllocators(void)
         backendMegabytes = 32.0f;
 
     if (!secondaryWasPreallocated && videoMegabytes > 0.0f) {
-        const uint32_t negativeBytes = (uint32_t)(int32_t)(
+        /* Each scaled size uses the low dword of _ftol2's signed-qword
+         * result (0x004c8b4b..0x004c8b55, 0x004c8ccc..0x004c8cd6,
+         * 0x004c8dca..0x004c8dd4, 0x004c8e1f..0x004c8e29). */
+        const uint32_t negativeBytes = coduo_fp_to_u32_extended(
             videoMegabytes * -1048576.0f);
         const uint32_t alignedBytes =
             (31U - negativeBytes) & ~(uint32_t)31U;
@@ -217,7 +220,7 @@ void R_InitAllocators(void)
     }
 
     if (agpMegabytes > 0.0f) {
-        const uint32_t negativeBytes = (uint32_t)(int32_t)(
+        const uint32_t negativeBytes = coduo_fp_to_u32_extended(
             agpMegabytes * -1048576.0f);
         const uint32_t alignedBytes =
             (31U - negativeBytes) & ~(uint32_t)31U;
@@ -274,7 +277,7 @@ void R_InitAllocators(void)
         if (tr.vboStreamDraw)
             return;
 
-        const uint32_t negativeBytes = (uint32_t)(int32_t)(
+        const uint32_t negativeBytes = coduo_fp_to_u32_extended(
             backendMegabytes * -1048576.0f);
         const uint32_t alignedBytes =
             (31U - negativeBytes) & ~(uint32_t)31U;
@@ -294,7 +297,7 @@ void R_InitAllocators(void)
     }
 
     {
-        const uint32_t negativeBytes = (uint32_t)(int32_t)(
+        const uint32_t negativeBytes = coduo_fp_to_u32_extended(
             backendMegabytes * -1048576.0f);
         const uint32_t alignedBytes =
             (31U - negativeBytes) & ~(uint32_t)31U;

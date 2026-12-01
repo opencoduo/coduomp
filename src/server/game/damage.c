@@ -164,15 +164,10 @@ void LookAtKiller(gentity_t *self, gentity_t *inflictor, gentity_t *attacker)
         return;
     }
 
-#if   defined(__x86_64__)
-    {
-        const float killerYaw = vectoyaw(dir);
-        self->client->ps.stats[STAT_DEAD_YAW] =
-            CODUO_X87_TRUNCATE_I32((long double)killerYaw);
-    }
-#else
-    self->client->ps.stats[STAT_DEAD_YAW] = (int32_t)vectoyaw(dir);
-#endif
+    /* Windows converts the vectoyaw result with _ftol2 and stores the low
+     * dword of its signed-qword result (0x2002589c..0x200258ac). */
+    self->client->ps.stats[STAT_DEAD_YAW] =
+        coduo_fp_to_i32_extended((long double)vectoyaw(dir));
 }
 
 /* VERIFIED_DECOMPILER(0x4f8fe, 5f8fe_G_IndexForMeansOfDeath.c, VERIFY-DAMAGE-STALE-SMALL-2026-06-17): DATAFLOW_VERIFIED - modNames linear search over indices 0..26, Q_stricmp argument order, unknown-name print, and zero fallback checked against current decompiler output. */

@@ -1,6 +1,7 @@
 #include "../client_recovered.h"
 #include "../globals.h"
 #include "qcommon/qcommon_limits.h"
+#include "compat/crt/scan_compat.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -115,6 +116,8 @@ void CG_ConfigStringModified(void)
     } else if (index == CS_CLIENT_STATE_11) {
         CG_ConfigString11Modified();
     } else if (index == CS_WIND) {
+        enum { CG_WIND_CONFIG_VALUE_COUNT = 4 };
+        float windValues[CG_WIND_CONFIG_VALUE_COUNT];
         vec3_t direction;
         float intensity;
         char buffer[BIG_INFO_STRING];
@@ -129,14 +132,20 @@ void CG_ConfigStringModified(void)
             return;
         }
         memcpy(buffer, windString, windStringLength + 1);
-        if (sscanf(buffer, "%f %f %f %f",
-                   &direction[0], &direction[1], &direction[2],
-                   &intensity) != 4) {
+        /* Windows cgame 0x39358: module CRT sscanf (0x3005bf24) with
+         * "%f %f %f %f" (0x3007a334). */
+        if (coduo_crt_scan_floats(buffer, windValues,
+                                  CG_WIND_CONFIG_VALUE_COUNT) !=
+            CG_WIND_CONFIG_VALUE_COUNT) {
             Com_Error(ERR_DROP,
                       "\x15" "CG_ConfigStringModified: invalid wind config "
                       "string");
             return;
         }
+        direction[0] = windValues[0];
+        direction[1] = windValues[1];
+        direction[2] = windValues[2];
+        intensity = windValues[3];
         trap_FX_SetWind(direction, intensity);
     }
 }

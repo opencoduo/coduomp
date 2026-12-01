@@ -2028,10 +2028,12 @@ gentity_t *G_TempEntity(const float *origin, int event)
     /* Set skipTypeDispatch flag */
     ent->skipTypeDispatch = 1;
 
-    /* Truncate origin coordinates to integers, matching stock x87 fistp conversion. */
-    roundedOrigin[0] = (float)game_compat_int32_from_float_trunc(origin[0]);
-    roundedOrigin[1] = (float)game_compat_int32_from_float_trunc(origin[1]);
-    roundedOrigin[2] = (float)game_compat_int32_from_float_trunc(origin[2]);
+    /* Truncate origin coordinates to integers. Windows converts each one with
+     * _ftol2 and keeps the low dword of its signed-qword result
+     * (0x200532bd..0x200532e8). */
+    roundedOrigin[0] = (float)coduo_fp_to_i32_extended(origin[0]);
+    roundedOrigin[1] = (float)coduo_fp_to_i32_extended(origin[1]);
+    roundedOrigin[2] = (float)coduo_fp_to_i32_extended(origin[2]);
 
     /* Set entity origin */
     G_SetOrigin(ent, roundedOrigin);

@@ -18,6 +18,7 @@
 #include "game_functions.h"
 #include "g_syscalls.h"
 #include "qcommon/info.h"
+#include "compat/crt/format_compat.h"
 #include "compat/crt/qsort_compat.h"
 #include "level_locals.h"
 
@@ -134,8 +135,11 @@ void G_Printf(const char *format, ...)
 
     va_start(args, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted diagnostic to its fixed
-     * destination. */
-    (void)vsnprintf(buffer, sizeof(buffer), format, args);
+     * destination. The retail body (game RVA 0x2ad90) formats with the module
+     * CRT vsprintf (0x595aa); the shared adapter keeps its floating
+     * conversions. */
+    (void)coduo_crt_vsnprintf(buffer, sizeof(buffer) - 1, format, args);
+    buffer[sizeof(buffer) - 1] = '\0';
     va_end(args);
 
     trap_Printf(buffer);

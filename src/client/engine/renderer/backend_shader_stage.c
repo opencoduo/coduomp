@@ -1616,8 +1616,9 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 alpha = 0.0f;
             else if (alpha > 1.0f)
                 alpha = 1.0f;
+            /* 0x004ec268..0x004ec272 passes the unrounded product to _ftol2. */
             colors[vertexIndex][3] =
-                (uint8_t)(int32_t)(alpha * 255.0f);
+                (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)alpha * 255.0f);
         }
         return;
 
@@ -1669,12 +1670,17 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 localViewOrigin[2] - position[2]
             };
             float alpha;
+            WIDE_FLOAT alphaValue;
 
             VectorNormalizeFast(direction);
-            alpha =
-                (direction[2] * tess.stageNormals[vertexIndex][2] +
-                 direction[0] * tess.stageNormals[vertexIndex][0]) +
-                direction[1] * tess.stageNormals[vertexIndex][1];
+            /* Every dot-alpha loop keeps the products and sums on the x87
+             * stack and stores the dot once as float (0x004ec349..0x004ec361,
+             * 0x004ec459..0x004ec471, 0x004ec56e..0x004ec586,
+             * 0x004ec689..0x004ec6a3). */
+            alpha = (float)(
+                ((WIDE_FLOAT)direction[2] * tess.stageNormals[vertexIndex][2] +
+                 (WIDE_FLOAT)direction[0] * tess.stageNormals[vertexIndex][0]) +
+                (WIDE_FLOAT)direction[1] * tess.stageNormals[vertexIndex][1]);
 
             switch (stage->alphaGen) {
             case AGEN_DOT: {
@@ -1683,6 +1689,7 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 alphaBits &=
                     ~(0u - (alphaBits >> 31));
                 memcpy(&alpha, &alphaBits, sizeof(alpha));
+                alphaValue = alpha;
                 break;
             }
             case AGEN_ONE_MINUS_DOT: {
@@ -1691,7 +1698,7 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 alphaBits &=
                     ~(0u - (alphaBits >> 31));
                 memcpy(&alpha, &alphaBits, sizeof(alpha));
-                alpha = 1.0f - alpha;
+                alphaValue = (WIDE_FLOAT)1.0f - alpha;
                 break;
             }
             case AGEN_ONE_PLUS_DOT: {
@@ -1700,7 +1707,7 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 alphaBits &=
                     0u - (alphaBits >> 31);
                 memcpy(&alpha, &alphaBits, sizeof(alpha));
-                alpha = 1.0f + alpha;
+                alphaValue = (WIDE_FLOAT)alpha + 1.0f;
                 break;
             }
             case AGEN_NEGATIVE_DOT: {
@@ -1710,14 +1717,19 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 alphaBits &=
                     ~(0u - (alphaBits >> 31));
                 memcpy(&alpha, &alphaBits, sizeof(alpha));
+                alphaValue = alpha;
                 break;
             }
             default:
+                alphaValue = alpha;
                 break;
             }
 
+            /* The adjusted value stays unrounded through the scale, bias and
+             * _ftol2 (0x004ec376..0x004ec386, 0x004ec479..0x004ec49c,
+             * 0x004ec599..0x004ec5af, 0x004ec6b8..0x004ec6c8). */
             colors[vertexIndex][3] =
-                (uint8_t)(int32_t)(alpha * 255.0f + 0.5f);
+                (uint8_t)coduo_fp_to_i32_extended(alphaValue * 255.0f + 0.5f);
         }
         return;
     }
