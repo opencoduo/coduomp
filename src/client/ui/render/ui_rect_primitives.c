@@ -21,14 +21,18 @@ void UI_FillRect(float x, float y, float width, float height,
 // Role name: UI_DrawSides.
 void UI_DrawSides(float x, float y, float width, float height)
 {
+    WIDE_FLOAT scaledWidth;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
-    width *= ui_displayContextStorage.context.xscale;
+    /* The scaled width is never stored to a float slot: it stays live on the
+     * x87 stack and the right edge consumes it unrounded (0x40007bd0..0x40007c23). */
+    scaledWidth = (WIDE_FLOAT)width * ui_displayContextStorage.context.xscale;
     height *= ui_displayContextStorage.context.yscale;
     trap_R_DrawStretchPic(x, y, 1.0f, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x + width - 1.0f, y, 1.0f, height,
+    trap_R_DrawStretchPic((float)((WIDE_FLOAT)x + scaledWidth - 1.0f), y, 1.0f, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
