@@ -18,6 +18,17 @@ extern "C" {
  * separated by format whitespace. Successful earlier values survive failure. */
 int coduo_crt_scan_floats(const char *text, float *output, int valueCount);
 
+/* NOT_FROM_ORIGINAL_SOURCE: scan a fixed sequence of unqualified %d values
+ * separated by format whitespace. Successful earlier values survive failure. */
+int coduo_crt_scan_ints(const char *text, int32_t *output, int valueCount);
+
+/* NOT_FROM_ORIGINAL_SOURCE: the original unqualified %x conversion. */
+int coduo_crt_scan_hex(const char *text, uint32_t *output);
+
+/* NOT_FROM_ORIGINAL_SOURCE: the original "%x/%x" format followed by
+ * valueCount "/%g" fields, as in "%x/%x/%g" and "%x/%x/%g/%g/%g/%g". */
+int coduo_crt_scan_hex_pair_floats(const char *text, uint32_t *first, uint32_t *second, float *values, int valueCount);
+
 #ifdef __cplusplus
 }
 #endif

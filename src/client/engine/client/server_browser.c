@@ -5,6 +5,7 @@
 #include "../ui/ui_client_state.h"
 #include "client/common/client_legacy_crt.h"
 #include "compat/crt/qsort_compat.h"
+#include "compat/crt/scan_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1300,9 +1301,12 @@ void CL_ServerStatusResponse(netadr_t address, msg_t *message)
                     "\\%s", player);
 
         if (serverStatus->printResponse != qfalse) {
-            int32_t score = 0;
-            int32_t ping = 0;
-            (void)sscanf(player, "%d %d", &score, &ping);
+            enum { CL_SERVER_STATUS_PLAYER_FIELDS = 2 };
+            /* Retail zeroes both fields, then ignores the "%d %d" count. */
+            int32_t scoreAndPing[CL_SERVER_STATUS_PLAYER_FIELDS] = {0, 0};
+            (void)coduo_crt_scan_ints(player, scoreAndPing, CL_SERVER_STATUS_PLAYER_FIELDS);
+            const int32_t score = scoreAndPing[0];
+            const int32_t ping = scoreAndPing[1];
 
             const char *name = strchr(player, ' ');
             if (name != NULL) {

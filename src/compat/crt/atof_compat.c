@@ -670,27 +670,119 @@ int coduo_crt_scan_floats(const char *text, float *output, int valueCount)
     return count;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: the unqualified %d path of scanner RVA 5ce00.
- * Decimal accumulation wraps at 32 bits before the optional negation; a
- * failed conversion leaves the destination unchanged. */
-int coduo_crt_scan_int(const char *text, int32_t *output)
+enum {
+    CODUO_CRT_SCAN_DECIMAL = 10,
+    CODUO_CRT_SCAN_HEXADECIMAL = 16,
+    CODUO_CRT_SCAN_HEX_LETTER_VALUE = 10,
+    CODUO_CRT_SCAN_HEX_FIELDS = 2
+};
+
+/* NOT_FROM_ORIGINAL_SOURCE: the unqualified %d and %x paths of engine
+ * scanner RVA 171c91, whose graph the game copy at RVA 5ce00 shares. After C-locale whitespace and one
+ * optional sign, %x consumes a 0x/0X prefix without counting it as a digit
+ * (engine 1724d3..1725aa); a lone 0 is pushed back and scanned as a digit.
+ * Digits accumulate in a dword (engine 1727df..17285e: shift by four for
+ * hexadecimal, times ten for decimal), the optional negation wraps
+ * (1728bf), and only a converted field stores a dword (17291e). Without a
+ * digit, end of input is an input failure and any other byte a match failure. */
+static int coduo_crt_scan_integer_cursor(const char **text, int radix, uint32_t *output)
 {
-    const char *cursor = coduo_crt_scan_skip_space(text);
+    const char *cursor = coduo_crt_scan_skip_space(*text);
     uint32_t bits = 0;
     int negative = 0;
+    int haveDigits = 0;
 
     if (*cursor == '-' || *cursor == '+') {
         negative = *cursor == '-';
         ++cursor;
     }
-    if (*cursor < '0' || *cursor > '9')
-        return *cursor == '\0' ? CODUO_CRT_SCAN_INPUT_FAILURE : CODUO_CRT_SCAN_MATCH_FAILURE;
-    do {
-        bits = bits * 10u + (uint32_t)(*cursor - '0');
+    if (radix == CODUO_CRT_SCAN_HEXADECIMAL && cursor[0] == '0' && (cursor[1] == 'x' || cursor[1] == 'X'))
+        cursor += 2;
+    for (;;) {
+        const char character = *cursor;
+        uint32_t digit;
+
+        if (character >= '0' && character <= '9')
+            digit = (uint32_t)(character - '0');
+        else if (radix == CODUO_CRT_SCAN_HEXADECIMAL && character >= 'a' && character <= 'f')
+            digit = (uint32_t)(character - 'a') + CODUO_CRT_SCAN_HEX_LETTER_VALUE;
+        else if (radix == CODUO_CRT_SCAN_HEXADECIMAL && character >= 'A' && character <= 'F')
+            digit = (uint32_t)(character - 'A') + CODUO_CRT_SCAN_HEX_LETTER_VALUE;
+        else
+            break;
+        bits = bits * (uint32_t)radix + digit;
+        haveDigits = 1;
         ++cursor;
-    } while (*cursor >= '0' && *cursor <= '9');
+    }
+    *text = cursor;
+    if (!haveDigits)
+        return *cursor == '\0' ? CODUO_CRT_SCAN_INPUT_FAILURE : CODUO_CRT_SCAN_MATCH_FAILURE;
     if (negative)
         bits = 0u - bits;
-    *output = coduo_int32_from_bits(bits);
+    *output = bits;
     return CODUO_CRT_SCAN_CONVERTED;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: the unqualified %d path of scanner RVA 5ce00.
+ * Decimal accumulation wraps at 32 bits before the optional negation; a
+ * failed conversion leaves the destination unchanged. */
+int coduo_crt_scan_int(const char *text, int32_t *output)
+{
+    uint32_t bits;
+    const int result = coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_DECIMAL, &bits);
+
+    if (result == CODUO_CRT_SCAN_CONVERTED)
+        *output = coduo_int32_from_bits(bits);
+    return result;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: a fixed sequence of unqualified %d values
+ * separated by format whitespace, such as "%d %d". Format whitespace and each
+ * %d skip the same input whitespace; earlier values survive a later failure. */
+int coduo_crt_scan_ints(const char *text, int32_t *output, int valueCount)
+{
+    int count = 0;
+    while (count < valueCount) {
+        uint32_t bits;
+        const int result = coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_DECIMAL, &bits);
+        if (result != CODUO_CRT_SCAN_CONVERTED)
+            return count == 0 ? result : count;
+        output[count++] = coduo_int32_from_bits(bits);
+    }
+    return count;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: typed entry point for the original %x format. */
+int coduo_crt_scan_hex(const char *text, uint32_t *output)
+{
+    return coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_HEXADECIMAL, output);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: the "%x/%x" format followed by valueCount
+ * "/%g" fields. A literal format byte reads the next input byte without
+ * skipping whitespace (engine 172930..17298d); a mismatch or end of input
+ * ends the scan with the current count. %g selects the same conversion as
+ * %f (engine dispatch 171f69..171f6c), so it reuses the binary32 cursor. */
+int coduo_crt_scan_hex_pair_floats(const char *text, uint32_t *first, uint32_t *second, float *values, int valueCount)
+{
+    uint32_t *const hexFields[CODUO_CRT_SCAN_HEX_FIELDS] = {first, second};
+    int count = 0;
+
+    for (int field = 0; field < CODUO_CRT_SCAN_HEX_FIELDS + valueCount; ++field) {
+        int result;
+
+        if (field != 0) {
+            if (*text != '/')
+                return count;
+            ++text;
+        }
+        if (field < CODUO_CRT_SCAN_HEX_FIELDS)
+            result = coduo_crt_scan_integer_cursor(&text, CODUO_CRT_SCAN_HEXADECIMAL, hexFields[field]);
+        else
+            result = coduo_crt_scan_float_cursor(&text, &values[field - CODUO_CRT_SCAN_HEX_FIELDS]);
+        if (result != CODUO_CRT_SCAN_CONVERTED)
+            return count == 0 ? result : count;
+        ++count;
+    }
+    return count;
 }
