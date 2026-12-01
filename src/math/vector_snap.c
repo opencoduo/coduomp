@@ -1,3 +1,4 @@
+#include "compat/crt/floor_compat.h"
 #include "q_math.h"
 
 #include <math.h>
@@ -19,7 +20,7 @@
  */
 void VectorSnap(vec3_t vector)
 {
-    vector[0] = (float)floor((double)vector[0] + 0.5);
-    vector[1] = (float)floor((double)vector[1] + 0.5);
-    vector[2] = (float)floor((double)vector[2] + 0.5);
+    vector[0] = (float)coduomp_crt_floor((double)vector[0] + 0.5);
+    vector[1] = (float)coduomp_crt_floor((double)vector[1] + 0.5);
+    vector[2] = (float)coduomp_crt_floor((double)vector[2] + 0.5);
 }
