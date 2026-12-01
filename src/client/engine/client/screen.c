@@ -125,16 +125,17 @@ void SCR_DrawDebugGraph(void)
         const uint32_t sampleIndex =
             (scr_debugGraphCursor - (uint32_t)x - 1u) &
             SCR_DEBUG_GRAPH_SAMPLE_MASK;
-        float value =
-            scr_debugGraphSamples[sampleIndex].value *
-                (float)scr_graphscale->integer +
-            (float)scr_graphshift->integer;
+        /* The scaled sample stays on the x87 stack through the wrap and the
+         * bar-height truncation (0x00419c2b..0x00419c7d). */
+        WIDE_FLOAT value =
+            (WIDE_FLOAT)scr_debugGraphSamples[sampleIndex].value *
+                scr_graphscale->integer +
+            scr_graphshift->integer;
 
         if (value < 0.0f) {
             const int32_t quotient =
-                (int32_t)(value / (float)graphHeight);
-            value +=
-                (float)((1 - quotient) * graphHeight);
+                (int32_t)(value / graphHeight);
+            value += (1 - quotient) * graphHeight;
         }
 
         const int32_t barHeight =
