@@ -234,24 +234,35 @@ qboolean CTail::Update()
 void CTail::CalcNewEndpoint()
 {
     vec3_t direction;
-    vec3_t endpoint;
     for (int component = 0; component < 3; ++component) {
         direction[component] = end[component] - origin[component];
     }
     (void)VectorNormalize(direction);
+    /* Retail keeps the endpoint on the x87 stack. The unbolted path rounds it
+     * at the float store; the bolted path feeds the unrounded endpoint into an
+     * inlined z, y, x axis transform (0x004a2d4e..0x004a2dc2,
+     * 0x004a2dcc..0x004a2e00). */
+    long double endpoint[3];
     for (int component = 0; component < 3; ++component) {
         endpoint[component] =
-            origin[component] + direction[component] * currentLength;
+            static_cast<long double>(direction[component]) * currentLength +
+            origin[component];
     }
 
     if (boltFrame.frame != nullptr) {
         orientation_t *boltOrientation =
             CFxBoltFrame_GetOrientation(boltFrame.frame);
-        OrientationPosToWorldPos(boltOrientation, endpoint,
-                                 renderEntity.oldorigin);
+        for (int component = 0; component < 3; ++component) {
+            renderEntity.oldorigin[component] = static_cast<float>(
+                ((endpoint[2] * boltOrientation->axis[2][component] +
+                  endpoint[1] * boltOrientation->axis[1][component]) +
+                 endpoint[0] * boltOrientation->axis[0][component]) +
+                boltOrientation->origin[component]);
+        }
     } else {
         for (int component = 0; component < 3; ++component) {
-            renderEntity.oldorigin[component] = endpoint[component];
+            renderEntity.oldorigin[component] =
+                static_cast<float>(endpoint[component]);
         }
     }
 }
