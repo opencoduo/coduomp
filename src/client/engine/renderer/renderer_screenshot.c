@@ -779,69 +779,101 @@ void RE_CubemapWaterShot(const char *fileName, int32_t faceSize,
 
         for (column = 0; column < faceSize; ++column) {
             const int32_t x = column - halfSize;
-            const long double xCoordinateRaw =
-                (long double)x + 0.5L;
-            const float xCoordinate =
-                (float)xCoordinateRaw;
+            const float xCoordinate = (float)x + 0.5f;
             const renderer_light_t *sunLight = tr.world->sunLight;
             vec3_t direction;
             vec3_t color;
             float height;
             int32_t component;
 
-            for (component = 0; component < 3; ++component) {
-                const long double componentX =
-                    component == 0
-                        ? xCoordinateRaw
-                        : (long double)xCoordinate;
-                direction[component] = (float)(
-                    (long double)faceAxes[face][0][component] *
-                        (long double)faceDistance +
-                    (long double)faceAxes[face][1][component] *
-                        componentX +
-                    (long double)faceAxes[face][2][component] *
-                        (long double)yCoordinate);
-            }
+            /* 0x004c2943..0x004c2a8a: the face-distance and row products are
+             * stored as floats; the X partial sum is stored, while the Y and
+             * Z partial sums stay on the x87 stack into the row-product add. */
+            const float distanceProducts[3] = {
+                faceAxes[face][0][0] * faceDistance,
+                faceAxes[face][0][1] * faceDistance,
+                faceAxes[face][0][2] * faceDistance
+            };
+            const float rowProducts[3] = {
+                faceAxes[face][2][0] * yCoordinate,
+                faceAxes[face][2][1] * yCoordinate,
+                faceAxes[face][2][2] * yCoordinate
+            };
+            const float partialX = (float)(
+                (long double)xCoordinate * faceAxes[face][1][0] +
+                distanceProducts[0]);
+            const long double partialY =
+                (long double)xCoordinate * faceAxes[face][1][1] +
+                distanceProducts[1];
+            const long double partialZ =
+                (long double)xCoordinate * faceAxes[face][1][2] +
+                distanceProducts[2];
+
+            direction[0] = rowProducts[0] + partialX;
+            direction[1] = (float)(rowProducts[1] + partialY);
+            direction[2] = (float)(rowProducts[2] + partialZ);
             (void)VectorNormalize(direction);
 
             height = direction[2];
             if (height < 0.0f)
                 height = 0.0f;
 
-            for (component = 0; component < 3; ++component) {
-                color[component] =
-                    horizonColor[component] * (1.0f - height) +
-                    zenithColor[component] * height;
-            }
+            /* 0x004c2ab6..0x004c2b0c: 1 - height stays live; the Y and Z
+             * horizon products are stored, X sums its live products, and the
+             * Z colour stays on the x87 stack through lighting and clamping. */
+            const long double inverseHeight = 1.0L - height;
+            const float horizonY = (float)(inverseHeight * horizonColor[1]);
+            const float horizonZ = (float)(inverseHeight * horizonColor[2]);
+            long double colorZ;
+
+            color[0] = (float)((long double)height * zenithColor[0] +
+                               inverseHeight * horizonColor[0]);
+            color[1] = (float)((long double)height * zenithColor[1] +
+                               horizonY);
+            colorZ = (long double)height * zenithColor[2] + horizonZ;
 
             if (sunLight != NULL) {
-                float sunAmount =
-                    direction[0] * sunLight->position[0] +
-                    direction[1] * sunLight->position[1] +
-                    direction[2] * sunLight->position[2];
+                /* 0x004c2b16..0x004c2bc5: the Z, Y, X dot stays live, as do
+                 * the X/Y ambient+diffuse sums and the Y light factor. */
+                long double sunAmount =
+                    ((long double)direction[2] * sunLight->position[2] +
+                     (long double)direction[1] * sunLight->position[1]) +
+                    (long double)direction[0] * sunLight->position[0];
 
-                if (sunAmount < 0.0f)
-                    sunAmount = 0.0f;
+                if (sunAmount < 0.0L)
+                    sunAmount = 0.0L;
 
-                for (component = 0; component < 3; ++component) {
-                    const float lightFactor =
-                        sunLight->ambient[component] +
-                        sunLight->diffuse[component] +
-                        sunAmount * sunLight->diffuse[component];
+                const long double ambientDiffuseX =
+                    (long double)sunLight->ambient[0] + sunLight->diffuse[0];
+                const long double ambientDiffuseY =
+                    (long double)sunLight->ambient[1] + sunLight->diffuse[1];
+                const float ambientDiffuseZ = (float)(
+                    (long double)sunLight->ambient[2] + sunLight->diffuse[2]);
+                const float lightFactorX = (float)(
+                    sunAmount * sunLight->diffuse[0] + ambientDiffuseX);
+                const long double lightFactorY =
+                    sunAmount * sunLight->diffuse[1] + ambientDiffuseY;
+                const float lightFactorZ = (float)(
+                    sunAmount * sunLight->diffuse[2] + ambientDiffuseZ);
 
-                    color[component] *= lightFactor;
-                }
+                color[0] = lightFactorX * color[0];
+                color[1] = (float)(lightFactorY * color[1]);
+                colorZ = colorZ * lightFactorZ;
             }
 
-            for (component = 0; component < 3; ++component) {
+            for (component = 0; component < 2; ++component) {
                 if (color[component] < 0.0f)
                     color[component] = 0.0f;
                 else if (color[component] > maximumColorComponent)
                     color[component] = maximumColorComponent;
             }
+            if (colorZ < 0.0L)
+                colorZ = 0.0L;
+            else if (colorZ > maximumColorComponent)
+                colorZ = maximumColorComponent;
 
             destination[0] = (uint8_t)lrint(
-                (double)(color[2] * byteScale) + integerRoundingBias);
+                (double)(float)(colorZ * byteScale) + integerRoundingBias);
             destination[1] = (uint8_t)lrint(
                 (double)(color[1] * byteScale) + integerRoundingBias);
             destination[2] = (uint8_t)lrint(
