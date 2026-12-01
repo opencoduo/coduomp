@@ -78,14 +78,16 @@ qboolean CM_PositionTestInPatchCollide(
                          traceWork->sphere.offset[2]) +
                     (long double)plane[1] *
                         traceWork->sphere.offset[1];
-                vec3_t supportPoint;
+                /* Windows 0x004215a7..0x004215da and 0x004216c2..0x004216f5
+                 * keep the start +/- sphere-offset point on the x87 stack. */
+                long double supportPoint[3];
                 for (int32_t axis = 0; axis < 3;
                      ++axis) {
                     supportPoint[axis] =
                         offsetDistance > 0.0L
-                            ? traceWork->start[axis] -
+                            ? (long double)traceWork->start[axis] -
                                   traceWork->sphere.offset[axis]
-                            : traceWork->start[axis] +
+                            : (long double)traceWork->start[axis] +
                                   traceWork->sphere.offset[axis];
                 }
                 distance =
