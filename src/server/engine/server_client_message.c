@@ -1,5 +1,6 @@
 #include "server_client_message.h"
 
+#include "compat/crt/atoi_compat.h"
 #include "qcommon/com_sprintf.h"
 #include "filesystem/filesystem.h"
 #include "qcommon/game_module_abi_types.h"
@@ -183,14 +184,14 @@ void SV_VerifyPaks_f(client_t *client)
             int32_t argumentIndex = 1;
             const char *argument = Cmd_Argv(argumentIndex++);
             if (argument == NULL || argument[0] == '@' ||
-                atoi(argument) != expectedChecksumA) {
+                coduo_compat_atoi(argument) != expectedChecksumA) {
                 valid = qfalse;
             }
 
             if (valid != qfalse) {
                 argument = Cmd_Argv(argumentIndex++);
                 if (argument == NULL || argument[0] == '@' ||
-                    atoi(argument) != expectedChecksumB) {
+                    coduo_compat_atoi(argument) != expectedChecksumB) {
                     valid = qfalse;
                 }
             }
@@ -205,7 +206,7 @@ void SV_VerifyPaks_f(client_t *client)
             int32_t clientChecksumCount = 0;
             while (valid != qfalse && argumentIndex < argumentCount) {
                 clientChecksums[clientChecksumCount++] =
-                    atoi(Cmd_Argv(argumentIndex++));
+                    coduo_compat_atoi(Cmd_Argv(argumentIndex++));
             }
 
             const int32_t checksumCount = clientChecksumCount - 1;
@@ -235,7 +236,7 @@ void SV_VerifyPaks_f(client_t *client)
                      checksumIndex < loadedChecksumCount;
                      ++checksumIndex) {
                     loadedChecksums[checksumIndex] =
-                        atoi(Cmd_Argv(checksumIndex));
+                        coduo_compat_atoi(Cmd_Argv(checksumIndex));
                 }
 
                 for (int32_t checksumIndex = 0;
@@ -295,7 +296,7 @@ void SV_UserinfoChanged(client_t *client)
         if (value[0] == '\0') {
             client->rate = SERVER_RATE_DEFAULT;
         } else {
-            client->rate = atoi(value);
+            client->rate = coduo_compat_atoi(value);
             if (client->rate < SERVER_RATE_MINIMUM) {
                 client->rate = SERVER_RATE_MINIMUM;
             } else if (client->rate > SERVER_RATE_MAXIMUM) {
@@ -306,7 +307,7 @@ void SV_UserinfoChanged(client_t *client)
 
     value = Info_ValueForKey(client->userinfo, "handicap");
     if (value[0] != '\0') {
-        const int32_t handicap = atoi(value);
+        const int32_t handicap = coduo_compat_atoi(value);
         if (handicap < SERVER_HANDICAP_MINIMUM ||
             handicap > SERVER_HANDICAP_MAXIMUM ||
             strlen(value) > SERVER_HANDICAP_TEXT_MAX_LENGTH) {
@@ -318,7 +319,7 @@ void SV_UserinfoChanged(client_t *client)
     if (value[0] == '\0') {
         client->snapshotMsec = SERVER_SNAPSHOT_MSEC_DEFAULT;
     } else {
-        int32_t snaps = atoi(value);
+        int32_t snaps = coduo_compat_atoi(value);
         if (snaps < SERVER_SNAPS_MINIMUM) {
             snaps = SERVER_SNAPS_MINIMUM;
         } else if (snaps > SERVER_SNAPS_MAXIMUM) {
@@ -329,7 +330,7 @@ void SV_UserinfoChanged(client_t *client)
 
     client->download.redirectAllowedByClient = qfalse;
     value = Info_ValueForKey(client->userinfo, "cl_wwwDownload");
-    if (value[0] != '\0' && atoi(value) != 0) {
+    if (value[0] != '\0' && coduo_compat_atoi(value) != 0) {
         client->download.redirectAllowedByClient = qtrue;
     }
 }
