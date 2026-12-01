@@ -51,8 +51,10 @@ void Con_DrawInput(void)
  * Win32 optimizer inlines the console-string and input-line drawing wrappers. */
 void Con_DrawSolidConsole(float fraction)
 {
+    /* The pixel height and background height truncate unstored x87 products
+     * (0x0040afa0..0x0040afae, 0x0040afe0..0x0040aff0). */
     int32_t pixelHeight =
-        (int32_t)((float)cls.rendererConfig.vidHeight * fraction);
+        (int32_t)((WIDE_FLOAT)cls.rendererConfig.vidHeight * fraction);
     if (pixelHeight <= 0)
         return;
     if (pixelHeight > cls.rendererConfig.vidHeight)
@@ -63,7 +65,7 @@ void Con_DrawSolidConsole(float fraction)
         (float)CON_SMALL_CHAR_WIDTH;
 
     int32_t backgroundHeight =
-        (int32_t)(fraction * (float)CON_VIRTUAL_HEIGHT - 2.0f);
+        (int32_t)((WIDE_FLOAT)fraction * (float)CON_VIRTUAL_HEIGHT - 2.0f);
     if (backgroundHeight < 1) {
         backgroundHeight = 0;
     } else {
@@ -111,12 +113,14 @@ void Con_DrawSolidConsole(float fraction)
         --displayLine;
     CL_LookupColor('7', color);
 
-    const float inverseXScale =
-        (float)CON_VIRTUAL_WIDTH /
-        (float)cls.rendererConfig.vidWidth;
-    const float inverseYScale =
-        (float)CON_VIRTUAL_HEIGHT /
-        (float)cls.rendererConfig.vidHeight;
+    /* Both inverse scales stay on the x87 stack; only the paint arguments
+     * are stored as floats (0x0040b183..0x0040b1f7). */
+    const WIDE_FLOAT inverseXScale =
+        (WIDE_FLOAT)CON_VIRTUAL_WIDTH /
+        cls.rendererConfig.vidWidth;
+    const WIDE_FLOAT inverseYScale =
+        (WIDE_FLOAT)CON_VIRTUAL_HEIGHT /
+        cls.rendererConfig.vidHeight;
     for (int32_t row = 0;
          row < rowCount && displayLine >= 0;
          ++row, --displayLine, y -= CON_SMALL_CHAR_HEIGHT) {
