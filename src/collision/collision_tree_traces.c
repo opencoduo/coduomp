@@ -42,16 +42,18 @@ void CM_PositionTest(
         CM_TEST_TRACE_MAX_LEAVES;
     leafWork.overflowed = qfalse;
     leafWork.items = leafList;
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        leafWork.mins[axis] =
-            traceWork->start[axis] +
-            traceWork->mins[axis] -
-            1.0f;
-        leafWork.maxs[axis] =
-            traceWork->start[axis] +
-            traceWork->maxs[axis] +
-            1.0f;
-    }
+    /* Windows 0x004266fa..0x004267b5 keeps the X and Y minimum sums and the
+     * X maximum sum on the x87 stack; the remaining start+extent sums are
+     * stored as binary32 before the one-unit padding is applied. */
+    const float minZ = (float)((long double)traceWork->start[2] + traceWork->mins[2]);
+    const float maxY = (float)((long double)traceWork->start[1] + traceWork->maxs[1]);
+    const float maxZ = (float)((long double)traceWork->start[2] + traceWork->maxs[2]);
+    leafWork.mins[0] = (float)(((long double)traceWork->start[0] + traceWork->mins[0]) - 1.0L);
+    leafWork.mins[1] = (float)(((long double)traceWork->start[1] + traceWork->mins[1]) - 1.0L);
+    leafWork.mins[2] = (float)((long double)minZ - 1.0L);
+    leafWork.maxs[0] = (float)(((long double)traceWork->start[0] + traceWork->maxs[0]) + 1.0L);
+    leafWork.maxs[1] = (float)((long double)maxY + 1.0L);
+    leafWork.maxs[2] = (float)((long double)maxZ + 1.0L);
     leafWork.lastLeaf = 0;
     leafWork.storeLeafs = CM_StoreLeafs;
 
