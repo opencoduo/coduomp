@@ -174,14 +174,14 @@ int32_t Item_ListBox_OverLB(itemDef_t *item, float x, float y)
     region.w = SCROLLBAR_SIZE;
     region.h = SCROLLBAR_SIZE;
     if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {
-        region.y = item->window.rect.y + item->window.rect.h -
-                   SCROLLBAR_SIZE;
+        /* 0x30052f41..0x30052f53: the extent sum stays wide through the
+         * SCROLLBAR_SIZE subtraction; only the region edge is stored. */
+        region.y = (float)((long double)item->window.rect.h + item->window.rect.y - SCROLLBAR_SIZE);
         region.x = item->window.rect.x;
         if (Rect_ContainsPoint(&region, x, y)) {
             return WINDOW_LB_LEFTARROW;
         }
-        region.x = item->window.rect.x + item->window.rect.w -
-                   SCROLLBAR_SIZE;
+        region.x = (float)((long double)item->window.rect.w + item->window.rect.x - SCROLLBAR_SIZE);
         if (Rect_ContainsPoint(&region, x, y)) {
             return WINDOW_LB_RIGHTARROW;
         }
@@ -200,14 +200,13 @@ int32_t Item_ListBox_OverLB(itemDef_t *item, float x, float y)
         region.w = item->window.rect.x + item->window.rect.w -
                    SCROLLBAR_SIZE - region.x;
     } else {
-        region.x = item->window.rect.x + item->window.rect.w -
-                   SCROLLBAR_SIZE;
+        /* 0x30053001..0x30053013: as for the horizontal arrows. */
+        region.x = (float)((long double)item->window.rect.w + item->window.rect.x - SCROLLBAR_SIZE);
         region.y = item->window.rect.y;
         if (Rect_ContainsPoint(&region, x, y)) {
             return WINDOW_LB_LEFTARROW;
         }
-        region.y = item->window.rect.y + item->window.rect.h -
-                   SCROLLBAR_SIZE;
+        region.y = (float)((long double)item->window.rect.y + item->window.rect.h - SCROLLBAR_SIZE);
         if (Rect_ContainsPoint(&region, x, y)) {
             return WINDOW_LB_RIGHTARROW;
         }
