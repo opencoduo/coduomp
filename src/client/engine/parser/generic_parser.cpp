@@ -398,8 +398,9 @@ bool CGPValue::Write(CTextPool **activePool, int32_t indentLevel)
         (*activePool)->AllocText("\t", false, activePool);
     }
     AppendQuotedText(name, activePool);
-    (*activePool)->AllocText("\r\n", false, activePool);
 
+    /* CoDUOMP.exe 0x004b349d..0x004b34e2: a single value follows the name on
+     * the same line; only the list form starts a new line (0x004b352f). */
     if (values->next == nullptr) {
         (*activePool)->AllocText("\t\t", false, activePool);
         AppendQuotedText(values->name, activePool);
@@ -407,6 +408,7 @@ bool CGPValue::Write(CTextPool **activePool, int32_t indentLevel)
         return true;
     }
 
+    (*activePool)->AllocText("\r\n", false, activePool);
     for (int32_t indent = 0; indent < indentLevel; ++indent) {
         (*activePool)->AllocText("\t", false, activePool);
     }
