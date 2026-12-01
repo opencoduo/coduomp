@@ -4029,11 +4029,12 @@ qboolean MSS_ContinueLoopingSound(
             continue;
         }
 
-        const float oneMinusBlend =
-            (float)((long double)1.0f - (long double)aliasBlend);
+        /* 0x0045262d..0x0045264e: 1 - blend is not stored; it stays on the
+         * x87 stack into the volume product. */
+        const long double oneMinusBlend =
+            (long double)1.0f - (long double)aliasBlend;
         channel->logicalVolume = (float)(
-            ((long double)oneMinusBlend *
-                 (long double)alias->volumeMin +
+            (oneMinusBlend * (long double)alias->volumeMin +
              (long double)aliasBlend *
                  (long double)secondaryAlias->volumeMin) *
             (long double)MSS_ALIAS_VOLUME_SCALE);
@@ -4068,11 +4069,12 @@ qboolean MSS_ContinueLoopingSound(
             continue;
         }
 
-        const float oneMinusBlend =
-            (float)((long double)1.0f - (long double)aliasBlend);
+        /* 0x00452701..0x00452722: 1 - blend is not stored; it stays on the
+         * x87 stack into the volume product. */
+        const long double oneMinusBlend =
+            (long double)1.0f - (long double)aliasBlend;
         channel->logicalVolume = (float)(
-            ((long double)oneMinusBlend *
-                 (long double)alias->volumeMin +
+            (oneMinusBlend * (long double)alias->volumeMin +
              (long double)aliasBlend *
                  (long double)secondaryAlias->volumeMin) *
             (long double)MSS_ALIAS_VOLUME_SCALE);
