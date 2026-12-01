@@ -804,18 +804,20 @@ void R_SetupEntityLighting(const trRefdef_t *refdef,
             inverseAxis[0][1] * tr.sunDirection[0];
         entity->lightDir[2] =
             inverseAxis[0][2] * tr.sunDirection[0];
+        /* Each accumulation adds the unstored product to the stored lane
+         * (0x004c7a23..0x004c7aa1). */
         entity->lightDir[0] +=
-            inverseAxis[1][0] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
         entity->lightDir[1] +=
-            inverseAxis[1][1] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
         entity->lightDir[2] +=
-            inverseAxis[1][2] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
         entity->lightDir[0] +=
-            inverseAxis[2][0] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
         entity->lightDir[1] +=
-            inverseAxis[2][1] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
         entity->lightDir[2] +=
-            inverseAxis[2][2] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
     }
 }
 
@@ -853,17 +855,19 @@ void R_SetupStaticModelLighting(const trRefdef_t *refdef,
             inverseAxis[0][1] * tr.sunDirection[0];
         entity->lightDir[2] =
             inverseAxis[0][2] * tr.sunDirection[0];
+        /* Each accumulation adds the unstored product to the stored lane
+         * (0x004c7b64..0x004c7be2). */
         entity->lightDir[0] +=
-            inverseAxis[1][0] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
         entity->lightDir[1] +=
-            inverseAxis[1][1] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
         entity->lightDir[2] +=
-            inverseAxis[1][2] * tr.sunDirection[1];
+            (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
         entity->lightDir[0] +=
-            inverseAxis[2][0] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
         entity->lightDir[1] +=
-            inverseAxis[2][1] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
         entity->lightDir[2] +=
-            inverseAxis[2][2] * tr.sunDirection[2];
+            (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
     }
 }
