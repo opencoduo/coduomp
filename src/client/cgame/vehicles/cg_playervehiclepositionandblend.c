@@ -604,16 +604,17 @@ qboolean CG_PlayerVehiclePositionAndBlend(centity_t *rider)
          * partial to the lerpOrigin float slot and reloading it (store 0x30033abb /
          * reload 0x30033ae8, store 0x30033aee / reload 0x30033b21). A single rvalue
          * would keep the sum 80-bit and round only once; force the DLL's per-step
-         * float rounding with staged accumulation (Class 1). */
-        rider->lerpOrigin[0]  = worldMatrix.axis[0][0] * ox + worldMatrix.origin[0]; /* 0x30033aae..abb */
-        rider->lerpOrigin[0] += worldMatrix.axis[1][0] * oy;                         /* 0x30033ae1..aee */
-        rider->lerpOrigin[0] += worldMatrix.axis[2][0] * oz;                         /* 0x30033b1a..b27 */
-        rider->lerpOrigin[1]  = worldMatrix.axis[0][1] * ox + worldMatrix.origin[1]; /* 0x30033ac1..acb */
-        rider->lerpOrigin[1] += worldMatrix.axis[1][1] * oy;                         /* 0x30033af4..b01 */
-        rider->lerpOrigin[1] += worldMatrix.axis[2][1] * oz;                         /* 0x30033b2d..b3a */
-        rider->lerpOrigin[2]  = worldMatrix.axis[0][2] * ox + worldMatrix.origin[2]; /* 0x30033ad1..adb */
-        rider->lerpOrigin[2] += worldMatrix.axis[1][2] * oy;                         /* 0x30033b07..b14 */
-        rider->lerpOrigin[2] += worldMatrix.axis[2][2] * oz;                         /* 0x30033b40..b4c */
+         * float rounding with staged accumulation (Class 1). Each FMUL product
+         * stays on the x87 stack into its FADD. */
+        rider->lerpOrigin[0]  = (float)((long double)worldMatrix.axis[0][0] * ox + worldMatrix.origin[0]); /* 0x30033aae..abb */
+        rider->lerpOrigin[0]  = (float)((long double)worldMatrix.axis[1][0] * oy + rider->lerpOrigin[0]);                         /* 0x30033ae1..aee */
+        rider->lerpOrigin[0]  = (float)((long double)worldMatrix.axis[2][0] * oz + rider->lerpOrigin[0]);                         /* 0x30033b1a..b27 */
+        rider->lerpOrigin[1]  = (float)((long double)worldMatrix.axis[0][1] * ox + worldMatrix.origin[1]); /* 0x30033ac1..acb */
+        rider->lerpOrigin[1]  = (float)((long double)worldMatrix.axis[1][1] * oy + rider->lerpOrigin[1]);                         /* 0x30033af4..b01 */
+        rider->lerpOrigin[1]  = (float)((long double)worldMatrix.axis[2][1] * oz + rider->lerpOrigin[1]);                         /* 0x30033b2d..b3a */
+        rider->lerpOrigin[2]  = (float)((long double)worldMatrix.axis[0][2] * ox + worldMatrix.origin[2]); /* 0x30033ad1..adb */
+        rider->lerpOrigin[2]  = (float)((long double)worldMatrix.axis[1][2] * oy + rider->lerpOrigin[2]);                         /* 0x30033b07..b14 */
+        rider->lerpOrigin[2]  = (float)((long double)worldMatrix.axis[2][2] * oz + rider->lerpOrigin[2]);                         /* 0x30033b40..b4c */
     }
 
     return qtrue;                                        /* MOV EAX,1 (0x30033b47) */
