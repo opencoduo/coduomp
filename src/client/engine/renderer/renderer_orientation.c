@@ -5,6 +5,7 @@
 
 #include "../math/vector_math.h"
 #include "compat/coduo_native_x87.h"
+#include "compat/crt/sin_cos_compat.h"
 #include "gl_api.h"
 #include "gl_state.h"
 
@@ -645,7 +646,8 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
                      rendererMillisecondsPerSecond) *
                     frameAsFloat);
             } else {
-                const float oscillation = (float)coduo_x87_sinl(
+                /* 0x004e4f6e calls the CRT sine entry, not inline FSIN. */
+                const float oscillation = (float)coduomp_crt_sinl(
                     (long double)timeAsFloat *
                     rendererPortalOscillationRate);
 
