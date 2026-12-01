@@ -60,10 +60,13 @@ void Com_PrintMessage(const char *format, ...)
     char buffer[MAX_STRING_CHARS];
     va_list args;
 
-    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
+    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use.
+     * The vsprintf at 0x3002b2d7 reaches the module CRT _output (0x3005cbdb); the
+     * shared adapter keeps its floating conversions within the bounded buffer. */
     va_start(args, format);
-    (void)vsnprintf(buffer, sizeof(buffer), format, args);
+    (void)coduo_crt_vsnprintf(buffer, sizeof(buffer) - 1, format, args);
     va_end(args);
+    buffer[sizeof(buffer) - 1] = '\0';
 
     // 0x3002b2dc..0x3002b2e3: emit the formatted text to the engine console via the
     // cgame print trap. The engine's system-call function pointer is installed by

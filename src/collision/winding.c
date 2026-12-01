@@ -1,3 +1,4 @@
+#include "compat/crt/format_compat.h"
 #include "compat/crt/sqrt_compat.h"
 #include "winding.h"
 
@@ -20,16 +21,18 @@ void Com_Error(errorParm_t code, const char *format, ...);
  * instruction streams use different x87 operation graphs or spill points.
  */
 
-/* CoDUOMP.exe 0x004217a0; coduo_lnxded 0x08051408. */
+/* CoDUOMP.exe 0x004217a0; coduo_lnxded 0x08051408. The CRT printf call at
+ * 0x004217cb reaches the shared _output floating conversion, so stdout text is
+ * written through the shared adapter. */
 void PrintWinding(const winding_t *winding)
 {
     for (int32_t pointIndex = 0;
          pointIndex < winding->numpoints;
          ++pointIndex) {
-        printf("(%5.1f, %5.1f, %5.1f)\n",
-               (double)winding->p[pointIndex][0],
-               (double)winding->p[pointIndex][1],
-               (double)winding->p[pointIndex][2]);
+        coduo_crt_fprintf(stdout, "(%5.1f, %5.1f, %5.1f)\n",
+                          (double)winding->p[pointIndex][0],
+                          (double)winding->p[pointIndex][1],
+                          (double)winding->p[pointIndex][2]);
     }
 }
 

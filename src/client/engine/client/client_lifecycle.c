@@ -807,9 +807,12 @@ void CL_RefPrintf(int32_t printLevel, const char *format, ...)
     va_list arguments;
 
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    (void)vsnprintf(message, sizeof(message), format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants.
+     * The retail body formats with the CRT vsprintf (0x00413adb); the shared
+     * adapter keeps its floating conversions within the bounded message. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, arguments);
     va_end(arguments);
+    message[sizeof(message) - 1] = '\0';
 
     switch (printLevel) {
     case R_PRINT_ALL:

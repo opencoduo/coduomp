@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "core_runtime_private.h"
+#include "compat/crt/format_compat.h"
 
 int32_t Com_VPrintf(const char *format, va_list args)
 {
@@ -16,7 +17,11 @@ int32_t Com_VPrintf(const char *format, va_list args)
     time_t rawTime;
     struct tm *localTime;
 
-    vsnprintf(text, sizeof(text), format, args);
+    /* The retail Com_VPrintf (CoDUOMP.exe 0x00439ab2) formats with the CRT
+     * _vsnprintf; the shared adapter keeps its count bound and floating
+     * conversions, and the final byte stays a terminator. */
+    (void)coduo_crt_vsnprintf(text, sizeof(text), format, args);
+    text[sizeof(text) - 1] = '\0';
     PB_Print(text, CODUO_COM_PB_PRINT_LIMIT);
 
     if (com_redirectBuffer != NULL) {
@@ -74,7 +79,7 @@ void Com_Printf(const char *format, ...)
     va_list args;
 
     va_start(args, format);
-    vsnprintf(text, sizeof(text), format, args);
+    (void)coduo_crt_vsnprintf(text, sizeof(text), format, args);
     va_end(args);
 
     text[sizeof(text) - 1] = '\0';
@@ -91,7 +96,7 @@ void Com_DPrintf(const char *format, ...)
     }
 
     va_start(args, format);
-    vsnprintf(text, sizeof(text), format, args);
+    (void)coduo_crt_vsnprintf(text, sizeof(text), format, args);
     va_end(args);
 
     text[sizeof(text) - 1] = '\0';

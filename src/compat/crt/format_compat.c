@@ -505,3 +505,59 @@ int coduo_crt_snprintf(char *destination, size_t count,
     va_end(arguments);
     return result;
 }
+
+/*
+ * NOT_FROM_ORIGINAL_SOURCE
+ *
+ * Stream entry for the original fprintf, vfprintf and printf callers, which
+ * reach the same _output body as the string formatters. Formats with e, E, f,
+ * g or G conversions are formatted by the retail floating conversion above and
+ * written as one block; other formats are written by the host stream
+ * formatter. Returns the byte count written, or -1 on failure.
+ */
+int coduo_crt_vfprintf(FILE *stream, const char *format, va_list arguments)
+{
+    va_list lengthArguments;
+    va_list formatArguments;
+    int length;
+    int result;
+
+    if (!coduo_crt_output_has_float(format)) {
+        va_copy(formatArguments, arguments);
+        result = vfprintf(stream, format, formatArguments);
+        va_end(formatArguments);
+        return result;
+    }
+
+    va_copy(lengthArguments, arguments);
+    length = coduo_crt_vsnprintf(NULL, 0, format, lengthArguments);
+    va_end(lengthArguments);
+    if (length < 0) {
+        return -1;
+    }
+
+    char *const text = malloc((size_t)length + 1);
+    if (text == NULL) {
+        return -1;
+    }
+    va_copy(formatArguments, arguments);
+    result = coduo_crt_vsnprintf(text, (size_t)length + 1, format, formatArguments);
+    va_end(formatArguments);
+    if (result == length && fwrite(text, 1, (size_t)length, stream) != (size_t)length) {
+        result = -1;
+    }
+    free(text);
+    return result == length ? result : -1;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: variadic stream formatting entry. */
+int coduo_crt_fprintf(FILE *stream, const char *format, ...)
+{
+    va_list arguments;
+    int result;
+
+    va_start(arguments, format);
+    result = coduo_crt_vfprintf(stream, format, arguments);
+    va_end(arguments);
+    return result;
+}
