@@ -1,4 +1,5 @@
 #include "../module/ui_functions.h"
+#include "compat/crt/msvc_compat.h"
 
 #include <string.h>
 
@@ -31,8 +32,10 @@ void UI_LoadMods(void)
         char *directory = cursor;
         char *description = directory + strlen(directory) + 1;
 
-        if (strcmp(directory, "main") != 0 &&
-            strcmp(directory, basegame) != 0) {
+        /* 0x4000b7bb and 0x4000b7cd: case-insensitive module CRT _stricmp
+         * (0x4002ab15) against "main" (0x40033e4c) and fs_basegame. */
+        if (coduo_crt_stricmp(directory, "main") != 0 &&
+            coduo_crt_stricmp(directory, basegame) != 0) {
             ui_mods[ui_modCount].directory = String_Alloc(directory);
             ui_mods[ui_modCount].description = String_Alloc(description);
             ++ui_modCount;
