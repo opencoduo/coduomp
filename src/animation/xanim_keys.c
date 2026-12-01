@@ -1,6 +1,7 @@
 #include "xanim.h"
 
 #include "compat/coduo_native_x87.h"
+#include "compat/coduo_x87_eval.h"
 
 
 /*
@@ -30,7 +31,9 @@ int32_t GetTimeIndexSmall(float frameFrac, const uint8_t *keys,
     index = CODUO_X87_TRUNCATE_I32(
         (long double)keyCount * (long double)frameFrac);
 #else
-    index = (int32_t)(keyCount * frameFrac);
+    /* Retail keeps the FILD/FMUL product unrounded until _ftol
+     * (0x496f00..0x496f11, 0x496f80..0x496f91). */
+    index = (int32_t)((WIDE_FLOAT)keyCount * (WIDE_FLOAT)frameFrac);
 #endif
 
     if (targetKey < keys[index]) {
@@ -76,7 +79,9 @@ int32_t GetTimeIndexLarge(float frameFrac, const uint16_t *keys,
     index = CODUO_X87_TRUNCATE_I32(
         (long double)keyCount * (long double)frameFrac);
 #else
-    index = (int32_t)(keyCount * frameFrac);
+    /* Retail keeps the FILD/FMUL product unrounded until _ftol
+     * (0x496f00..0x496f11, 0x496f80..0x496f91). */
+    index = (int32_t)((WIDE_FLOAT)keyCount * (WIDE_FLOAT)frameFrac);
 #endif
 
     if (targetKey < keys[index]) {
