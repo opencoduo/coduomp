@@ -598,9 +598,11 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
                 transformedPlane.components.distance * transformedPlane.components.normal[2];
             memcpy(camera->origin, surface->origin, sizeof(camera->origin));
 
-            camera->axis[0][0] = -surface->axis[0][0];
-            camera->axis[0][1] = -surface->axis[0][1];
-            camera->axis[0][2] = -surface->axis[0][2];
+            /* Retail negates as 0.0f - x (0x004e4d73..0x004e4d9d): a zero
+             * lane stays +0.0f. */
+            camera->axis[0][0] = 0.0f - surface->axis[0][0];
+            camera->axis[0][1] = 0.0f - surface->axis[0][1];
+            camera->axis[0][2] = 0.0f - surface->axis[0][2];
             memcpy(camera->axis[1], surface->axis[1], sizeof(camera->axis[1]));
             memcpy(camera->axis[2], surface->axis[2], sizeof(camera->axis[2]));
 
@@ -626,12 +628,14 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
 
         memcpy(camera->origin, portal->e.oldorigin, sizeof(camera->origin));
         memcpy(camera->axis, portal->e.axis, sizeof(camera->axis));
-        camera->axis[0][0] = -camera->axis[0][0];
-        camera->axis[0][1] = -camera->axis[0][1];
-        camera->axis[0][2] = -camera->axis[0][2];
-        camera->axis[1][0] = -camera->axis[1][0];
-        camera->axis[1][1] = -camera->axis[1][1];
-        camera->axis[1][2] = -camera->axis[1][2];
+        /* Retail negates as 0.0f - x (0x004e4e3a..0x004e4ed8): a zero
+         * lane stays +0.0f. */
+        camera->axis[0][0] = 0.0f - camera->axis[0][0];
+        camera->axis[0][1] = 0.0f - camera->axis[0][1];
+        camera->axis[0][2] = 0.0f - camera->axis[0][2];
+        camera->axis[1][0] = 0.0f - camera->axis[1][0];
+        camera->axis[1][1] = 0.0f - camera->axis[1][1];
+        camera->axis[1][2] = 0.0f - camera->axis[1][2];
 
         if (portal->e.oldframe != 0) {
             float rotationDegrees;
