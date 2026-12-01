@@ -1720,8 +1720,12 @@ qboolean GLW_LoadOpenGL(const char *driverName)
     }
 
 #if defined(_WIN32)
-    if (QGL_Init(normalizedDriver) == qfalse)
+    /* 0x004f6635 routes a failed QGL_Init through the shared QGL_Shutdown
+     * exit (0x004f6674). */
+    if (QGL_Init(normalizedDriver) == qfalse) {
+        QGL_Shutdown();
         return qfalse;
+    }
 #endif
     const renderer_mode_set_result_t modeResult =
         GLW_SetMode(driverName, r_mode->integer,
