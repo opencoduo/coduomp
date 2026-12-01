@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/coduo_fp_conversion.h"
 
 #include "gl_api.h"
 #include "gl_state.h"
@@ -11,8 +12,10 @@
 
 /* The Windows helpers multiply by the exact 255.0f constant and pass the x87
  * value through MSVC's integer conversion helper before storing AL. */
+/* Retail truncates the unstored x87 product with _ftol2 and keeps AL
+ * (0x004e7cf0..0x004e7d36). */
 #define RB_COLOR_BYTE(component_) \
-    ((uint8_t)(int32_t)((component_) * 255.0f))
+    coduo_fp_to_u8_extended((WIDE_FLOAT)(component_) * 255.0f)
 
 /* Source: CoDUOMP.exe 0x004e7910..0x004e7af3.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e7910_004e7af4.mcode.
