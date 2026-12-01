@@ -1,5 +1,6 @@
 #include "../module/ui_functions.h"
 #include "client/common/client_format_validation.h"
+#include "compat/coduo_native_x87.h"
 
 #include <math.h>
 
@@ -28,7 +29,9 @@ void UI_DrawServerRefreshDate(const rectDef_t *rect, int32_t font,
         int32_t component;
         int32_t phase =
             ui_displayContextStorage.context.realTime / UI_REFRESH_PULSE_DIVISOR;
-        float fraction = (float)((sin((double)phase) + 1.0) * 0.5);
+        /* 0x4000a54b..0x4000a55d: inline FSIN of the FILD'd phase, then the
+         * double 1.0 and 0.5 constants, stored once to binary32. */
+        float fraction = (float)((coduo_x87_sinl((long double)phase) + 1.0L) * 0.5L);
 
         for (component = 0; component < 4; ++component) {
             /* FMUL double ptr [0x400359c0] at 0x4000a4f9: the scale is a

@@ -128,7 +128,9 @@ void CG_DrawRotatedPic(float x, float y, float w, float h, float angle, int32_t 
     verts[4] = t1 - sxHwR;                          /* v2.x  [0x34] 0x3001cca4 */
     verts[5] = (cx_hh + sx_hh) + cy;                /* v2.y  [0x38] 0x3001ccb6 */
     verts[6] = t0 - sxHwR;                          /* v3.x  [0x3c] 0x3001ccd1 */
-    verts[7] = (cx_hh + negSxHh) + cy;              /* v3.y  [0x40] 0x3001cce1 */
+    /* 0x3001ccd5..0x3001cce1: the cx_hh + negSxHh sum stays on the x87 stack
+     * into the cy add; only the final value is stored. */
+    verts[7] = (float)(((long double)cx_hh + (long double)negSxHh) + (long double)cy); /* v3.y  [0x40] */
 
     /* cgame_syscall(76, &verts[0], cg_rotatedPicShaderParams, hShader). */
     trap_R_DrawRotatedQuad(&verts[0], cg_rotatedPicShaderParams, hShader);

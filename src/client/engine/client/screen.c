@@ -588,19 +588,18 @@ void SCR_Init(void)
  * emitted this standalone body even though the live Win32 callers inline it. */
 void SCR_AdjustTo640(float *x, float *y, float *width, float *height)
 {
-    const float inverseXScale =
-        640.0f / (float)cls.rendererConfig.vidWidth;
-    const float inverseYScale =
-        480.0f / (float)cls.rendererConfig.vidHeight;
-
+    /* 0x00419874..0x004198be: each quotient is recomputed inside its branch
+     * and stays on the x87 stack into the FMUL; the third pointer is scaled
+     * by the vertical ratio (0x0041989c) and the fourth by the horizontal
+     * ratio (0x004198b0). */
     if (x != NULL)
-        *x *= inverseXScale;
+        *x = (float)(640.0L / (long double)cls.rendererConfig.vidWidth * *x);
     if (y != NULL)
-        *y *= inverseYScale;
+        *y = (float)(480.0L / (long double)cls.rendererConfig.vidHeight * *y);
     if (width != NULL)
-        *width *= inverseXScale;
+        *width = (float)(480.0L / (long double)cls.rendererConfig.vidHeight * *width);
     if (height != NULL)
-        *height *= inverseYScale;
+        *height = (float)(640.0L / (long double)cls.rendererConfig.vidWidth * *height);
 }
 
 /* Source: CoDUOMP.exe 0x00419740..0x00419799.

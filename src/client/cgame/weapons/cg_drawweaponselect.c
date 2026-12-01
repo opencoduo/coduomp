@@ -370,11 +370,14 @@ void CG_DrawWeaponSelect(void)
                     int32_t target = dir % count; /* 1 or -1 */
                     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
                     float targetPos = target < 0 ? color[3] : pos[target];
-                    ySel = pos[0] - (pos[0] - targetPos) * shift;
+                    /* 0x3004722c..0x3004724f: the difference and its product
+                     * stay on the x87 stack until the ySel store. */
+                    ySel = (float)((long double)pos[0] -
+                                   ((long double)pos[0] - (long double)targetPos) * (long double)shift);
                     /* 0x30047253..0x30047264: the selected icon shrinks from
                      * the expanded size as it slides away: factor
-                     * 1 + (1-|transition|)*scale. */
-                    growSel = (1.0f - shift) * *scale + 1.0f;
+                     * 1 + (1-|transition|)*scale, one x87 chain stored once. */
+                    growSel = (float)((1.0L - (long double)shift) * (long double)*scale + 1.0L);
                 } else {
                     /* 0x30047270..0x30047281 */
                     ySel = pos[0];
@@ -385,7 +388,9 @@ void CG_DrawWeaponSelect(void)
                  * alts' raw pixel trap), centered on the same slot center. */
                 float selWidth = growSel * baseWidth;
                 float selHeight = growSel * 32.0f;
-                CG_DrawPic(x + iconHalfBack - selWidth * 0.5f, ySel,
+                /* 0x300472ae..0x300472ca: x + iconHalfBack stays on the x87
+                 * stack into the half-width subtraction. */
+                CG_DrawPic((float)((long double)x + (long double)iconHalfBack - (long double)selWidth * 0.5L), ySel,
                            selWidth, selHeight,
                            (qhandle_t)cgWeaponInfo->hudIconShader);
 

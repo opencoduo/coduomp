@@ -262,13 +262,15 @@ void R_PerformanceCounters(void)
             backEnd.pc.vertexCount,
             backEnd.pc.indexCount / 3,
             backEnd.pc.drawnIndexCount / 3,
-            /* The shipped order is texture, image - lightmap, image. */
-            (double)((float)textureMemory * rendererBytesToMebibytes),
-            (double)((float)(imageMemory - lightmapMemory) *
+            /* The shipped order is texture, image - lightmap, image.
+             * 0x004efdef..0x004efe45 stores each unrounded product and the
+             * quotient directly as the double vararg. */
+            (double)((long double)textureMemory * rendererBytesToMebibytes),
+            (double)((long double)(imageMemory - lightmapMemory) *
                      rendererBytesToMebibytes),
-            (double)((float)imageMemory * rendererBytesToMebibytes),
-            (double)(backEnd.pc.overdrawSum /
-                     (float)(glConfig.vidWidth * glConfig.vidHeight)));
+            (double)((long double)imageMemory * rendererBytesToMebibytes),
+            (double)((long double)backEnd.pc.overdrawSum /
+                     (long double)(glConfig.vidWidth * glConfig.vidHeight)));
         break;
     }
 

@@ -58,14 +58,16 @@ void CG_FlameLerpVec(const vec3_t from, const vec3_t to, float fraction,
     /* 0x30023b20: inverse stays unrounded in st(0) across the three
      * multiplies (FLD ST0 copies, no float store); each inverse*from[k]
      * is STORED to out[k] (rounds to float) and then reloaded by the
-     * fraction*to[k] add -- two roundings per component, in this order. */
-    long double inverse = 1.0f - fraction;
-    out[0] = inverse * from[0];
-    out[1] = inverse * from[1];
-    out[2] = inverse * from[2];
-    out[0] += fraction * to[0];
-    out[1] += fraction * to[1];
-    out[2] += fraction * to[2];
+     * fraction*to[k] add -- two roundings per component, in this order.
+     * 0x30023b20..0x30023b26: 1.0f - fraction is itself unrounded, and each
+     * fraction*to[k] product feeds its FADD without a store (0x30023b3e..0x30023b5f). */
+    long double inverse = 1.0L - (long double)fraction;
+    out[0] = (float)(inverse * from[0]);
+    out[1] = (float)(inverse * from[1]);
+    out[2] = (float)(inverse * from[2]);
+    out[0] = (float)((long double)fraction * to[0] + out[0]);
+    out[1] = (float)((long double)fraction * to[1] + out[1]);
+    out[2] = (float)((long double)fraction * to[2] + out[2]);
 }
 
 qboolean CG_CheckDrawScoreboardLine(int32_t *line, float y,

@@ -3690,8 +3690,10 @@ int32_t MSS_StartAlias2DSample(int32_t *outChannelIndex,
      * alias metadata before the native backend applies per-play parameters. */
     audio_bind_loaded_sample(sample, soundFile);
 
+    /* 0x00451b85..0x00451b8f: the sample rate is loaded as an unsigned
+     * dword (FILD plus the 2^32 bias when the sign bit is set). */
     const float scaledPlaybackRate = (float)(
-        (long double)soundFile->sampleRate *
+        (long double)(uint32_t)soundFile->sampleRate *
         (long double)mss_playbackRateScale * (long double)pitch);
     const int32_t playbackRate = FastRound(scaledPlaybackRate);
     audio_set_sample_playback_rate(sample, playbackRate);
@@ -4102,11 +4104,12 @@ qboolean MSS_ContinueLoopingSound(
             continue;
         }
 
-        const float oneMinusBlend =
-            (float)((long double)1.0f - (long double)aliasBlend);
+        /* 0x0045262d..0x0045264e: 1 - blend is not stored; it stays on the
+         * x87 stack into the volume product. */
+        const long double oneMinusBlend =
+            (long double)1.0f - (long double)aliasBlend;
         channel->logicalVolume = (float)(
-            ((long double)oneMinusBlend *
-                 (long double)alias->volumeMin +
+            (oneMinusBlend * (long double)alias->volumeMin +
              (long double)aliasBlend *
                  (long double)secondaryAlias->volumeMin) *
             (long double)MSS_ALIAS_VOLUME_SCALE);
@@ -4141,11 +4144,12 @@ qboolean MSS_ContinueLoopingSound(
             continue;
         }
 
-        const float oneMinusBlend =
-            (float)((long double)1.0f - (long double)aliasBlend);
+        /* 0x00452701..0x00452722: 1 - blend is not stored; it stays on the
+         * x87 stack into the volume product. */
+        const long double oneMinusBlend =
+            (long double)1.0f - (long double)aliasBlend;
         channel->logicalVolume = (float)(
-            ((long double)oneMinusBlend *
-                 (long double)alias->volumeMin +
+            (oneMinusBlend * (long double)alias->volumeMin +
              (long double)aliasBlend *
                  (long double)secondaryAlias->volumeMin) *
             (long double)MSS_ALIAS_VOLUME_SCALE);
@@ -4603,23 +4607,25 @@ void MSS_PlayAmbientAlias(snd_alias_t *alias, int32_t fadeTimeMsec)
             const long double volumeRandom =
                 (long double)coduo_crt_rand() *
                 (long double)MSS_RANDOM_UNIT;
-            const float targetVolume = (float)(
+            /* 0x00452fc1..0x00452ff7: the target volume stays on the x87
+             * stack through the rate subtraction and divide; it is stored only
+             * as fade->targetVolume. */
+            const long double targetVolume =
                 ((long double)alias->volumeMin +
                  volumeRandom *
                      ((long double)alias->volumeMax -
                       (long double)alias->volumeMin)) *
-                (long double)MSS_ALIAS_VOLUME_SCALE);
+                (long double)MSS_ALIAS_VOLUME_SCALE;
             mss_background_fade_t *const fade =
                 &mss_backgroundFades[currentIndex];
             if (fadeTimeMsec != 0) {
                 fade->ratePerMsec = (float)(
-                    ((long double)targetVolume -
-                     (long double)fade->targetVolume) /
+                    (targetVolume - (long double)fade->targetVolume) /
                     (long double)fadeTimeMsec);
             } else {
                 fade->ratePerMsec = 0.0f;
             }
-            fade->targetVolume = targetVolume;
+            fade->targetVolume = (float)targetVolume;
             return;
         }
     }

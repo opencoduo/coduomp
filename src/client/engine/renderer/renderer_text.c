@@ -308,11 +308,13 @@ static void R_Text_GetConsoleIcon(const uint16_t *encoded,
             ++*cursor;
             break;
         case R_CONSOLE_ICON_WIDTH:
-            *width *= (float)value * r_consoleIconSizeUnit;
+            /* 0x004e9a36..0x004e9a42 (shared with height): the size factor
+             * stays on the x87 stack into the multiply. */
+            *width = (float)((long double)value * r_consoleIconSizeUnit * *width);
             ++*cursor;
             break;
         case R_CONSOLE_ICON_HEIGHT:
-            *height *= (float)value * r_consoleIconSizeUnit;
+            *height = (float)((long double)value * r_consoleIconSizeUnit * *height);
             ++*cursor;
             break;
         case R_CONSOLE_ICON_SHADER: {
@@ -394,8 +396,9 @@ int32_t RE_Text_ConsoleWidth(const uint16_t *encoded, int32_t fontHandle,
                                              fixedAdvance, encodedCount);
             } else {
                 /* NOT_FROM_ORIGINAL_SOURCE: fixed advances and inline icons
-                 * occupy the same proportional canvas widths as glyphs. */
-                width += (float)R_DrawStrlen(text) * fixedAdvance * coduomp_frontend_text_width_scale();
+                 * occupy the same proportional canvas widths as glyphs.
+                 * 0x004e9b9a..0x004e9bc5 adds the unstored product. */
+                width = (float)((long double)R_DrawStrlen(text) * fixedAdvance * coduomp_frontend_text_width_scale() + width);
             }
         }
 
@@ -470,8 +473,10 @@ void RE_Text_ConsolePaint(float x, float y, int32_t fontHandle, float scale,
                                   &iconWidth, &iconHeight,
                                   &shaderHandle, currentColor);
             RE_SetColor(currentColor);
-            iconY = y -
-                (iconHeight + scale * r_consoleIconBaselineHeight) * 0.5f;
+            /* 0x004e9d78..0x004e9dae: product, sum and halving stay on the
+             * x87 stack until iconY is stored. */
+            iconY = (float)(y -
+                ((long double)scale * r_consoleIconBaselineHeight + iconHeight) * 0.5L);
             R_Text_PaintConsoleIcon(x + xOffset, iconY,
                                     iconWidth, iconHeight, shaderHandle);
             /* NOT_FROM_ORIGINAL_SOURCE: the following string starts after the

@@ -41,10 +41,12 @@ void UI_Init(void)
         ui_displayContextStorage.context.glConfig.vidWidth * (1.0f / 640.0f);
     if (ui_displayContextStorage.context.glConfig.vidWidth * 480 >
         ui_displayContextStorage.context.glConfig.vidHeight * 640) {
-        ui_displayContextStorage.context.bias =
-            (ui_displayContextStorage.context.glConfig.vidWidth -
-             ui_displayContextStorage.context.glConfig.vidHeight *
-                 (4.0f / 3.0f)) * 0.5f;
+        /* 0x4000f97a..0x4000f98a: the aspect product and difference stay on
+         * the x87 stack until the bias store. */
+        ui_displayContextStorage.context.bias = (float)(
+            ((long double)ui_displayContextStorage.context.glConfig.vidWidth -
+             (long double)ui_displayContextStorage.context.glConfig.vidHeight *
+                 (4.0f / 3.0f)) * 0.5f);
     } else {
         ui_displayContextStorage.context.bias = 0.0f;
     }

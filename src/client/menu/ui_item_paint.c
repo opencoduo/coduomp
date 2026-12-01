@@ -51,10 +51,10 @@ void Item_Paint(itemDef_t *item)
         if (realTime > item->window.nextTime) {
         float halfWidth = item->window.rectClient.w * 0.5f;
         float halfHeight = item->window.rectClient.h * 0.5f;
-        float x = item->window.rectClient.x + halfWidth -
-                  item->window.rectEffects.x;
-        float y = item->window.rectClient.y + halfHeight -
-                  item->window.rectEffects.y;
+        /* 0x300582e1..0x300582f9: each centre sum stays wide through the
+         * subtraction; only the offsets are stored. */
+        float x = (float)((long double)halfWidth + item->window.rectClient.x - item->window.rectEffects.x);
+        float y = (float)((long double)halfHeight + item->window.rectClient.y - item->window.rectEffects.y);
         float cosine;
         float sine;
 

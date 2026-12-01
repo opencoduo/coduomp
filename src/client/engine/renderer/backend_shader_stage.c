@@ -2417,12 +2417,13 @@ void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[])
         localLightPosition[1] = light->position[1];
         localLightPosition[2] = light->position[2];
     } else {
+        /* 0x00522f9e..0x00522fb0: the three differences stay on the x87 stack. */
         localLightPosition[0] =
-            light->position[0] - backEnd.orientation.origin[0];
+            (long double)light->position[0] - backEnd.orientation.origin[0];
         localLightPosition[1] =
-            light->position[1] - backEnd.orientation.origin[1];
+            (long double)light->position[1] - backEnd.orientation.origin[1];
         localLightPosition[2] =
-            light->position[2] - backEnd.orientation.origin[2];
+            (long double)light->position[2] - backEnd.orientation.origin[2];
     }
 
     for (int32_t axis = 0; axis < 3; ++axis) {
@@ -2468,12 +2469,13 @@ void RB_CalcCubeMapLightHalfAngleTexCoords(vec3_t textureCoords[])
         localLightPosition[1] = light->position[1];
         localLightPosition[2] = light->position[2];
     } else {
+        /* 0x00523093..0x005230a5: the three differences stay on the x87 stack. */
         localLightPosition[0] =
-            light->position[0] - backEnd.orientation.origin[0];
+            (long double)light->position[0] - backEnd.orientation.origin[0];
         localLightPosition[1] =
-            light->position[1] - backEnd.orientation.origin[1];
+            (long double)light->position[1] - backEnd.orientation.origin[1];
         localLightPosition[2] =
-            light->position[2] - backEnd.orientation.origin[2];
+            (long double)light->position[2] - backEnd.orientation.origin[2];
     }
 
     for (int32_t axis = 0; axis < 3; ++axis) {
@@ -2785,14 +2787,16 @@ void RB_ComputeTexCoords(shaderStage_t *stage)
                     (uint32_t)tess.vertexComponentCount;
                 const float *position = &tess.xyz[componentOffset];
 
-                textureCoords[vertexIndex][0] =
-                    position[0] * bundle->tcGenVectors[0][0] +
-                    position[1] * bundle->tcGenVectors[0][1] +
-                    position[2] * bundle->tcGenVectors[0][2];
-                textureCoords[vertexIndex][1] =
-                    position[0] * bundle->tcGenVectors[1][0] +
-                    position[1] * bundle->tcGenVectors[1][1] +
-                    position[2] * bundle->tcGenVectors[1][2];
+                /* 0x004ec830..0x004ec864: products and sums stay on the x87
+                 * stack until each coordinate store. */
+                textureCoords[vertexIndex][0] = (float)(
+                    (long double)position[0] * bundle->tcGenVectors[0][0] +
+                    (long double)position[1] * bundle->tcGenVectors[0][1] +
+                    (long double)position[2] * bundle->tcGenVectors[0][2]);
+                textureCoords[vertexIndex][1] = (float)(
+                    (long double)position[0] * bundle->tcGenVectors[1][0] +
+                    (long double)position[1] * bundle->tcGenVectors[1][1] +
+                    (long double)position[2] * bundle->tcGenVectors[1][2]);
             }
             break;
         }

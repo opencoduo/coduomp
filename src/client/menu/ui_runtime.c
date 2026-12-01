@@ -260,9 +260,10 @@ qboolean Rect_ContainsPoint(const rectDef_t *rect, float x, float y)
         return qfalse;
     }
 
-    /* Positive ordered comparisons preserve the originals' NaN rejection. */
-    return (x >= rect->x && x <= rect->x + rect->w &&
-            y >= rect->y && y <= rect->y + rect->h)
+    /* Positive ordered comparisons preserve the originals' NaN rejection.
+     * 0x30051141..0x30051165: the far edges stay wide into FCOMP. */
+    return (x >= rect->x && (long double)x <= (long double)rect->x + rect->w &&
+            y >= rect->y && (long double)y <= (long double)rect->y + rect->h)
                ? qtrue
                : qfalse;
 }

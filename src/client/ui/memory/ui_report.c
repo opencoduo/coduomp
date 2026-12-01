@@ -18,12 +18,14 @@ void String_Report(void)
     Com_Printf("Memory/String Pool Info\n");
     Com_Printf("----------------\n");
     Com_Printf("String Pool is %.1f%% full, %i bytes out of %i used.\n",
-               (double)(strPoolIndex * ui_stringPoolReciprocal *
+               /* 0x40011a64..0x40011a87: both products stay wide until the
+                * double argument store; likewise 0x40011a94..0x40011ab8. */
+               (double)((long double)strPoolIndex * ui_stringPoolReciprocal *
                         100.0f),
                strPoolIndex,
                UI_STRING_POOL_CAPACITY);
     Com_Printf("Memory Pool is %.1f%% full, %i bytes out of %i used.\n",
-               (double)(allocPoint * ui_memoryPoolReciprocal *
+               (double)((long double)allocPoint * ui_memoryPoolReciprocal *
                         100.0f),
                allocPoint,
                UI_MEMORY_POOL_CAPACITY);

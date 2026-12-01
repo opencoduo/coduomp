@@ -561,12 +561,14 @@ void RB_SurfaceCylinder(void)
     }
     distance = VectorNormalize(midpointFromView);
 
-    sideCount = FastRound(
-        (1.0f -
-         distance *
-             (backEnd.viewParms.fovX * RB_CYLINDER_INV_90) *
+    /* 0x004f267f..0x004f269f keeps the products and difference on the x87
+     * stack; only the FastRound argument is stored as float. */
+    sideCount = FastRound((float)(
+        (1.0L -
+         (WIDE_FLOAT)distance *
+             ((WIDE_FLOAT)backEnd.viewParms.fovX * RB_CYLINDER_INV_90) *
              RB_CYLINDER_INV_1024) *
-        (float)RB_CYLINDER_MAX_SIDE_COUNT);
+        (WIDE_FLOAT)RB_CYLINDER_MAX_SIDE_COUNT));
     if (sideCount < RB_CYLINDER_MIN_SIDE_COUNT)
         sideCount = RB_CYLINDER_MIN_SIDE_COUNT;
     else if (sideCount > RB_CYLINDER_MAX_SIDE_COUNT)
@@ -757,24 +759,35 @@ static void DoRailDiscs(int32_t segmentCount, const vec3_t start,
                  angleDegrees = RB_RAIL_DISC_START_ANGLE_DEGREES;
          pointIndex < RB_RAIL_DISC_POINT_COUNT;
          ++pointIndex, angleDegrees += RB_RAIL_DISC_ANGLE_STEP_DEGREES) {
-        const float radians =
-            (float)angleDegrees * RB_PI_F * RB_INV_180_F;
+        /* 0x004f2ef0..0x004f2f00: both products stay live until radians
+         * is stored. */
+        const float radians = (float)(
+            (WIDE_FLOAT)angleDegrees * RB_PI_F * RB_INV_180_F);
         float sine;
         float cosine;
 
         coduo_x87_sincosf(radians, &sine, &cosine);
 
-        for (int32_t component = 0; component < 3; ++component) {
-            positions[pointIndex][component] =
-                (cosine * right[component] + sine * up[component]) *
-                    railRadius +
-                start[component];
-        }
+        /* 0x004f2f1a..0x004f2fa7: X and Y keep the scaled ring offset live
+         * into the start addition, Z stores it as float first. The stepped
+         * Y position adds to the unstored Y sum; X and Z reload the stored
+         * positions. */
+        const WIDE_FLOAT offsetX =
+            ((WIDE_FLOAT)cosine * right[0] + (WIDE_FLOAT)sine * up[0]) * railRadius;
+        const WIDE_FLOAT offsetY =
+            ((WIDE_FLOAT)cosine * right[1] + (WIDE_FLOAT)sine * up[1]) * railRadius;
+        const float offsetZ = (float)(
+            ((WIDE_FLOAT)cosine * right[2] + (WIDE_FLOAT)sine * up[2]) * railRadius);
+        const WIDE_FLOAT positionY = offsetY + start[1];
+
+        positions[pointIndex][0] = (float)(offsetX + start[0]);
+        positions[pointIndex][1] = (float)positionY;
+        positions[pointIndex][2] = offsetZ + start[2];
 
         if (segmentCount > 1) {
-            for (int32_t component = 0; component < 3; ++component) {
-                positions[pointIndex][component] += step[component];
-            }
+            positions[pointIndex][0] += step[0];
+            positions[pointIndex][1] = (float)(positionY + step[1]);
+            positions[pointIndex][2] += step[2];
         }
     }
 

@@ -80,9 +80,11 @@ void Con_DrawMessageWindowBottomUp(console_message_window_t *window,
         const int32_t elapsed = (int32_t)(
             Sys_Milliseconds() - (uint32_t)startTime);
         if (elapsed < window->scrollTime) {
-            const float displacement =
-                (1.0f - (float)elapsed / (float)window->scrollTime) *
-                (float)lineHeight;
+            /* 0x0040a8e2..0x0040a8f4: FILD/FIDIV/FSUBR/FIMUL stay on the
+             * x87 stack; only the displacement is stored as float. */
+            const float displacement = (float)(
+                (1.0L - (long double)elapsed / (long double)window->scrollTime) *
+                (long double)lineHeight);
             y += FastRound(displacement);
         }
     }
@@ -104,16 +106,18 @@ void Con_DrawMessageWindowBottomUp(console_message_window_t *window,
         const int32_t elapsed = (int32_t)(
             Sys_Milliseconds() - (uint32_t)startTime);
         if (elapsed < window->fadeInTime) {
-            lineAlpha =
-                (float)elapsed * alpha / (float)window->fadeInTime;
+            /* 0x0040a9cf..0x0040a9db: the product stays wide into FIDIV. */
+            lineAlpha = (float)(
+                (long double)elapsed * alpha / (long double)window->fadeInTime);
         } else {
             const int32_t remaining = (int32_t)(
                 (uint32_t)window->lineEndTimes[slot] -
                 Sys_Milliseconds());
             if (remaining < window->fadeOutTime) {
-                lineAlpha =
-                    (float)remaining * alpha /
-                    (float)window->fadeOutTime;
+                /* 0x0040aa3a..0x0040aa45: as for the fade-in alpha. */
+                lineAlpha = (float)(
+                    (long double)remaining * alpha /
+                    (long double)window->fadeOutTime);
             } else {
                 lineAlpha = alpha;
             }
