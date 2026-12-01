@@ -576,20 +576,19 @@ void CParticle::UpdateRotation()
  * carries this in EAX as an internal optimizer convention. */
 void CEmitter::UpdateAngles()
 {
-    /* 0x005b9bf8 = 0x3c23d70a: one hundredth per millisecond. */
-    const float angularTimeScale =
-        static_cast<float>(fxFrameTime) * 0.009999999776482582f;
+    /* 0x005b9bf8 = 0x3c23d70a: one hundredth per millisecond.  Retail
+     * rounds the frame time to float, keeps the scaled time, its product and
+     * the sum on the x87 stack until each angle store, and forms axis[1] as
+     * 0 - right (0x004a3a83..0x004a3afa, 0x004a3b05..0x004a3b2a). */
+    const float frameTime = static_cast<float>(fxFrameTime);
     for (int component = 0; component < 3; ++component) {
-        angles[component] +=
-            angularVelocity[component] * angularTimeScale;
+        angles[component] = static_cast<float>(
+            static_cast<long double>(frameTime) * 0.009999999776482582f *
+                angularVelocity[component] +
+            angles[component]);
     }
 
-    vec3_t right;
-    AngleVectors(angles, renderEntity.axis[0], right,
-                 renderEntity.axis[2]);
-    for (int component = 0; component < 3; ++component) {
-        renderEntity.axis[1][component] = -right[component];
-    }
+    AnglesToAxis(angles, renderEntity.axis);
 }
 
 /* Source: CoDUOMP.exe 0x004a31b0..0x004a3a75.
