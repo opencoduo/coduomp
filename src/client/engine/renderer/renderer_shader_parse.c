@@ -2527,6 +2527,9 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
             ++bundle->numTexMods;
             return;
         }
+        /* A cube-map image accepts only the cube-map modes; anything else
+         * takes the unknown-mode warning (0x004f814a jne 0x004f85cc). */
+        goto unknown_texmod;
     }
 
     if (Q_stricmpn(token, "swap", R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
@@ -2538,8 +2541,10 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
     if (Q_stricmpn(token, "turb", R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
         token = Com_ParseOnLine(text);
         if (token[0] == '\0') {
+            /* The missing base reports the parms message (0x004f81e5); the
+             * later parameters share the turb message (0x004f8218). */
             ri.Printf(R_PRINT_WARNING,
-                      "WARNING: missing tcMod turb in shader '%s'\n",
+                      "WARNING: missing tcMod turb parms in shader '%s'\n",
                       rendererParsedShader.name);
             return;
         }
@@ -2689,6 +2694,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
         return;
     }
 
+unknown_texmod:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: unknown or invalid tcMod '%s' in shader '%s'\n",
               token, rendererParsedShader.name);
@@ -2697,7 +2703,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
 
 missing_turb_parameters:
     ri.Printf(R_PRINT_WARNING,
-              "WARNING: missing tcMod turb parms in shader '%s'\n",
+              "WARNING: missing tcMod turb in shader '%s'\n",
               rendererParsedShader.name);
     return;
 
