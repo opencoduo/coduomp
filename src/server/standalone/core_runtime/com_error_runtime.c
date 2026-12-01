@@ -11,6 +11,7 @@
 #include "../scripting/script_runtime_private.h"
 #include "../server/sv_init_shutdown_private.h"
 #include "core_runtime_private.h"
+#include "compat/crt/format_compat.h"
 
 #define COM_ERROR_BURST_WINDOW_MSEC 100
 #define COM_ERROR_BURST_FATAL_COUNT 4
@@ -86,9 +87,12 @@ void Com_Error(errorParm_t code, const char *format, ...)
 
     va_start(args, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted diagnostic to the global
-     * error buffer and its downstream fixed destinations. */
-    (void)vsnprintf(com_errorMessage, sizeof(com_errorMessage), format, args);
+     * error buffer and its downstream fixed destinations. The retail body
+     * formats with the CRT vsprintf (CoDUOMP.exe 0x0043a09a); the shared
+     * adapter keeps its floating conversions. */
+    (void)coduo_crt_vsnprintf(com_errorMessage, sizeof(com_errorMessage) - 1, format, args);
     va_end(args);
+    com_errorMessage[sizeof(com_errorMessage) - 1] = '\0';
 
     (void)snprintf(shutdownMessage, sizeof(shutdownMessage), "%s",
                    com_errorMessage);
