@@ -37,6 +37,7 @@
 //   * TEST AH,0x44 ; JNP  -> after FUCOMPP, taken only for ordered equality.
 // Each branch below records the resolved sense in a comment.
 
+#include "compat/crt/floor_compat.h"
 #include "compat/libm/coduo_wide_math.h"
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
@@ -82,7 +83,7 @@ void CG_UpdateFlamethrowerSounds(void)
      * EBP holds flameTime for the rest of the function. */
     int32_t signedTime = cg.time;
     double timeD = (double)signedTime;
-    int32_t flameTime = coduo_fp_to_i32_extended(floor(timeD + timeD));
+    int32_t flameTime = coduo_fp_to_i32_extended(coduomp_crt_floor(timeD + timeD)); /* 0x30029225 CRT floor */
 
     /* 0x30029232..0x30029241: latch the flame animation clock (0x300ab718, the shared
      * flame time snapshot cg_flameTime, also consumed by the per-frame chunk driver
