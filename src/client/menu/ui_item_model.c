@@ -118,9 +118,11 @@ void Item_Model_Paint(itemDef_t *item)
     memset(&entity, 0, sizeof(entity));
     angles[1] = (float)model->angle;
     AngleVectors(angles, entity.axis[0], right, entity.axis[2]);
-    entity.axis[1][0] = -(long double)right[0];
-    entity.axis[1][1] = -(long double)right[1];
-    entity.axis[1][2] = -(long double)right[2];
+    /* 0x300574d1..0x30057501: each left-axis lane is 0.0f - right (FLD 0.0f;
+     * FSUB), so a +0.0 right lane yields +0.0 rather than -0.0. */
+    entity.axis[1][0] = 0.0f - right[0];
+    entity.axis[1][1] = 0.0f - right[1];
+    entity.axis[1][2] = 0.0f - right[2];
 
     if (model->frameTime != 0) {
         int32_t previousFrameTime = model->frameTime;
