@@ -11,6 +11,7 @@
 
 #include "compat/coduo_posix.h"
 #include "compat/coduo_fp_conversion.h"
+#include "compat/crt/msvc_compat.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -93,7 +94,9 @@ int G_FindConfigstringIndex(const char *name, int start, int max,
             break;
         }
 
-        if (strcasecmp(configstring, name) == 0) {
+        /* Windows game 0x51627 (and the inlined copies in the index
+         * helpers): module CRT _stricmp (0x670f5). */
+        if (coduo_crt_stricmp(configstring, name) == 0) {
             return index;
         }
     }
@@ -131,7 +134,8 @@ int G_ModelIndex(const char *modelName)
             break;
         }
 
-        if (strcasecmp(configstring, modelName) == 0) {
+        /* Windows game 0x5179a: module CRT _stricmp (0x670f5). */
+        if (coduo_crt_stricmp(configstring, modelName) == 0) {
             return index;
         }
     }
@@ -251,7 +255,8 @@ static qboolean game_compat_dobj_can_enable_link_to(gentity_t *ent)
     }
 
     classname = SL_ConvertToString(ent->scriptClassname);
-    return strcasecmp(classname, TRIGGER_MULTIPLE_CLASSNAME) == 0;
+    /* Windows game 0x37c52: module CRT _stricmp (0x670f5). */
+    return coduo_crt_stricmp(classname, TRIGGER_MULTIPLE_CLASSNAME) == 0;
 }
 
 /* VERIFIED_DECOMPILER(0x78075, 88075_G_SetModel.c, VERIFY-P1-DOBJLINK-2026-06-17): DATAFLOW_VERIFIED - empty-name modelIndex clear and G_ModelIndex store checked against current decompiler output. */
@@ -372,7 +377,8 @@ qboolean G_EntDetach(gentity_t *ent, const char *modelName, const char *tagName)
         }
 
         attachedModelName = G_ModelName(ent->attachModelIndex[slot]);
-        if (strcasecmp(attachedModelName, modelName) != 0) {
+        /* Windows game 0x51cc6: module CRT _stricmp (0x670f5). */
+        if (coduo_crt_stricmp(attachedModelName, modelName) != 0) {
             continue;
         }
 
