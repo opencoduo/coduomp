@@ -238,10 +238,29 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
                 ERR_FATAL,
                 "\x15SCR_DrawScreenField: bad cls.state");
         }
-    } else if (cls.state == CA_LOADING ||
-               cls.state == CA_PRIMED ||
-               cls.state == CA_ACTIVE) {
-        CL_CGameRendering(stereoFrame, qfalse);
+    } else {
+        /* 0x00419eeb..0x00419f15: the fullscreen-UI dispatch also rejects a
+         * state outside 0..8 with the fatal bad cls.state error. */
+        switch (cls.state) {
+        case CA_DISCONNECTED:
+        case CA_CONNECTING:
+        case CA_CHALLENGING:
+        case CA_CONNECTED:
+        case CA_CINEMATIC:
+        case CA_LOGO:
+            break;
+
+        case CA_LOADING:
+        case CA_PRIMED:
+        case CA_ACTIVE:
+            CL_CGameRendering(stereoFrame, qfalse);
+            break;
+
+        default:
+            Com_Error(
+                ERR_FATAL,
+                "\x15SCR_DrawScreenField: bad cls.state");
+        }
     }
 
     if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
