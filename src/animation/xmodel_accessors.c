@@ -229,8 +229,10 @@ void XSurfaceRemapTextureCoordinates(XSurface *surface,
         const float sourceV = (*texCoord)[sourceVIndex];
         const float sourceU = (*texCoord)[sourceUIndex];
 
-        (*texCoord)[0] = offset[0] + scale[0] * sourceU;
-        (*texCoord)[1] = offset[1] + scale[1] * sourceV;
+        /* Products stay unstored until the offset add (0x0049e8a0..0x0049e8b8;
+         * the inlined copy in R_FixupXModelTexCoords is 0x00517ad3..0x00517af3). */
+        (*texCoord)[0] = offset[0] + (WIDE_FLOAT)scale[0] * sourceU;
+        (*texCoord)[1] = offset[1] + (WIDE_FLOAT)scale[1] * sourceV;
         ++texCoord;
         --remainingVertices;
     }
