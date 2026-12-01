@@ -2,11 +2,15 @@
 
 #include "gl_state.h"
 
+#include "compat/crt/format_compat.h"
+
 #include <string.h>
 
 /* Original 0x03982704 and 0x04899704. QGL_EnableLogging opens the stream and
  * installs the logging wrappers; the platform GL loader owns the real driver
- * entry points. */
+ * entry points. The wrappers' CRT fprintf reaches the same _output floating
+ * conversion as the string formatters (CoDUOMP.exe 0x0056f5c7 calls
+ * 0x0057143f), so floating arguments are written through the shared adapter. */
 FILE *rendererGlLogFile;
 
 /* Source: CoDUOMP.exe 0x004f70d0..0x004f70e8.
@@ -24,8 +28,8 @@ void GLimp_LogComment(const char *comment)
  * original fprintf call. Provisional name by exact role. */
 void RENDERER_GL_API_CALL GL_LogAlphaFunc(uint32_t func, float reference)
 {
-    fprintf(rendererGlLogFile, "glAlphaFunc( %s, %f )\n",
-            GL_DepthFuncToString(func), (double)reference);
+    coduo_crt_fprintf(rendererGlLogFile, "glAlphaFunc( %s, %f )\n",
+                      GL_DepthFuncToString(func), (double)reference);
     fflush(rendererGlLogFile);
     rendererGlAlphaFuncDriver(func, reference);
 }
@@ -189,7 +193,7 @@ void RENDERER_GL_API_CALL GL_LogClear(uint32_t mask)
 /* Source: CoDUOMP.exe 0x004ca0a0..0x004ca0d9. */
 void RENDERER_GL_API_CALL GL_LogClearDepth(double depth)
 {
-    fprintf(rendererGlLogFile, "glClearDepth( %f )\n", depth);
+    coduo_crt_fprintf(rendererGlLogFile, "glClearDepth( %f )\n", depth);
     fflush(rendererGlLogFile);
     rendererGlClearDepthDriver(depth);
 }
@@ -206,8 +210,8 @@ void RENDERER_GL_API_CALL GL_LogClearStencil(int32_t stencil)
 void RENDERER_GL_API_CALL GL_LogColor4f(float red, float green, float blue,
                                         float alpha)
 {
-    fprintf(rendererGlLogFile, "glColor4f( %f,%f,%f,%f )\n",
-            (double)red, (double)green, (double)blue, (double)alpha);
+    coduo_crt_fprintf(rendererGlLogFile, "glColor4f( %f,%f,%f,%f )\n",
+                      (double)red, (double)green, (double)blue, (double)alpha);
     fflush(rendererGlLogFile);
     rendererGlColor4fDriver(red, green, blue, alpha);
 }
@@ -215,9 +219,9 @@ void RENDERER_GL_API_CALL GL_LogColor4f(float red, float green, float blue,
 /* Source: CoDUOMP.exe 0x004ca160..0x004ca1ac. */
 void RENDERER_GL_API_CALL GL_LogColor4fv(const float *color)
 {
-    fprintf(rendererGlLogFile, "glColor4fv( %f,%f,%f,%f )\n",
-            (double)color[0], (double)color[1], (double)color[2],
-            (double)color[3]);
+    coduo_crt_fprintf(rendererGlLogFile, "glColor4fv( %f,%f,%f,%f )\n",
+                      (double)color[0], (double)color[1], (double)color[2],
+                      (double)color[3]);
     fflush(rendererGlLogFile);
     rendererGlColor4fvDriver(color);
 }
@@ -271,8 +275,8 @@ void RENDERER_GL_API_CALL GL_LogDepthMask(uint8_t enabled)
 /* Source: CoDUOMP.exe 0x004ca2f0..0x004ca339. */
 void RENDERER_GL_API_CALL GL_LogDepthRange(double nearValue, double farValue)
 {
-    fprintf(rendererGlLogFile, "glDepthRange( %f, %f )\n",
-            nearValue, farValue);
+    coduo_crt_fprintf(rendererGlLogFile, "glDepthRange( %f, %f )\n",
+                      nearValue, farValue);
     fflush(rendererGlLogFile);
     rendererGlDepthRangeDriver(nearValue, farValue);
 }
@@ -373,8 +377,8 @@ const char *GL_FogParameterToString(uint32_t parameter)
  * log stream before forwarding; that omission is observable original behavior. */
 void RENDERER_GL_API_CALL GL_LogFogf(uint32_t parameter, float value)
 {
-    fprintf(rendererGlLogFile, "glFogf( %s, %g )\n",
-            GL_FogParameterToString(parameter), (double)value);
+    coduo_crt_fprintf(rendererGlLogFile, "glFogf( %s, %g )\n",
+                      GL_FogParameterToString(parameter), (double)value);
     rendererGlFogfDriver(parameter, value);
 }
 
@@ -385,13 +389,13 @@ void RENDERER_GL_API_CALL GL_LogFogfv(uint32_t parameter,
                                       const float *values)
 {
     if (parameter == GL_FOG_COLOR) {
-        fprintf(rendererGlLogFile,
-                "glFogfv( GL_FOG_COLOR, { %g, %g, %g, %g } )\n",
-                (double)values[0], (double)values[1], (double)values[2],
-                (double)values[3]);
+        coduo_crt_fprintf(rendererGlLogFile,
+                          "glFogfv( GL_FOG_COLOR, { %g, %g, %g, %g } )\n",
+                          (double)values[0], (double)values[1], (double)values[2],
+                          (double)values[3]);
     } else {
-        fprintf(rendererGlLogFile, "glFogfv( %s, %g )\n",
-                GL_FogParameterToString(parameter), (double)values[0]);
+        coduo_crt_fprintf(rendererGlLogFile, "glFogfv( %s, %g )\n",
+                          GL_FogParameterToString(parameter), (double)values[0]);
     }
     rendererGlFogfvDriver(parameter, values);
 }
@@ -450,8 +454,8 @@ void RENDERER_GL_API_CALL GL_LogTexEnvf(uint32_t target, uint32_t parameter,
     char targetName[MAX_STRING_CHARS];
 
     strcpy(targetName, GL_EnumToString(target));
-    fprintf(rendererGlLogFile, "glTexEnvf( %s, %s, %g )\n",
-            targetName, GL_EnumToString(parameter), (double)value);
+    coduo_crt_fprintf(rendererGlLogFile, "glTexEnvf( %s, %s, %g )\n",
+                      targetName, GL_EnumToString(parameter), (double)value);
     fflush(rendererGlLogFile);
     rendererGlTexEnvfDriver(target, parameter, value);
 }
@@ -477,8 +481,8 @@ void RENDERER_GL_API_CALL GL_LogTexParameterf(uint32_t target,
                                               uint32_t parameter,
                                               float value)
 {
-    fprintf(rendererGlLogFile, "glTexParameterf( 0x%x, 0x%x, %f )\n",
-            target, parameter, (double)value);
+    coduo_crt_fprintf(rendererGlLogFile, "glTexParameterf( 0x%x, 0x%x, %f )\n",
+                      target, parameter, (double)value);
     fflush(rendererGlLogFile);
     rendererGlTexParameterfDriver(target, parameter, value);
 }
