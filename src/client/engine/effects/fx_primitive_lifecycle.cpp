@@ -60,8 +60,9 @@ void CElectricity::Initialize()
     constexpr float kRandomUnit = 3.0517578125e-05f;
     constexpr float kRandomFrameScale = 1265536.0f;
 
+    /* Retail truncates the unrounded x87 product (0x004a2859..0x004a2868). */
     renderEntity.frame = static_cast<int32_t>(
-        static_cast<float>(coduo_crt_rand()) *
+        static_cast<long double>(coduo_crt_rand()) *
         kRandomUnit * kRandomFrameScale);
     renderEntity.electricityEndTime =
         static_cast<float>(timeEnd - timeStart + fxLastTime);
