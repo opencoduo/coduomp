@@ -359,18 +359,24 @@ void RB_SurfacePolychain(renderer_surface_t *surfaceData)
                  vertexIndex < vertexCount; ++vertexIndex) {
                 const vec3_t *const position =
                     &surface->verts[vertexIndex].xyz;
-                const float differenceX =
-                    (*position)[0] - light->transformedPosition[0];
-                const float differenceY =
-                    (*position)[1] - light->transformedPosition[1];
-                const float differenceZ =
-                    (*position)[2] - light->transformedPosition[2];
-                const float distanceSquared =
+                /* 0x004f19b0..0x004f19d1 keeps the three differences and
+                 * the squared distance on the x87 stack through the compare
+                 * with the stored float radius squared. */
+                const WIDE_FLOAT differenceX =
+                    (WIDE_FLOAT)(*position)[0] -
+                    (WIDE_FLOAT)light->transformedPosition[0];
+                const WIDE_FLOAT differenceY =
+                    (WIDE_FLOAT)(*position)[1] -
+                    (WIDE_FLOAT)light->transformedPosition[1];
+                const WIDE_FLOAT differenceZ =
+                    (WIDE_FLOAT)(*position)[2] -
+                    (WIDE_FLOAT)light->transformedPosition[2];
+                const WIDE_FLOAT distanceSquared =
                     (differenceZ * differenceZ +
                      differenceY * differenceY) +
                     differenceX * differenceX;
 
-                if (distanceSquared < radiusSquared) {
+                if (distanceSquared < (WIDE_FLOAT)radiusSquared) {
                     tess.dlightBits |= lightBit;
                     break;
                 }
