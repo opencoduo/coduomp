@@ -1,6 +1,7 @@
 #include "generic_parser.hpp"
 
 #include "qcommon/q_shared_types.h"
+#include "compat/crt/msvc_compat.h"
 #include "../system_fatal.h"
 
 #include <cstring>
@@ -542,7 +543,8 @@ void CGPGroup::SortObject(CGPObject *object, CGPObject **first,
     CGPObject *previous = nullptr;
     CGPObject *current = *sortedFirst;
     while (current != nullptr) {
-        if (std::strcmp(object->name, current->name) < 0) {
+        /* CoDUOMP.exe 0x004b3896 orders names with case-insensitive _stricmp. */
+        if (coduo_crt_stricmp(object->name, current->name) < 0) {
             current->SetSortedPrevious(object);
             object->SetSortedNext(current);
             break;
@@ -612,13 +614,14 @@ CGPGroup *CGPGroup::AddGroup(CGPGroup *group)
 }
 
 /* Source: CoDUOMP.exe 0x004b3a60..0x004b3a86. Exact Mac leaf symbol is absent;
- * the insertion-order subgroup lookup and strcmp operands prove this role. */
+ * the insertion-order subgroup lookup and its case-insensitive _stricmp call
+ * (0x004b3a6c) prove this role. */
 CGPGroup *CGPGroup::FindSubGroup(const char *groupName)
 {
     for (CGPGroup *group = static_cast<CGPGroup *>(subGroups);
          group != nullptr;
          group = static_cast<CGPGroup *>(group->next)) {
-        if (std::strcmp(groupName, group->name) == 0) {
+        if (coduo_crt_stricmp(groupName, group->name) == 0) {
             return group;
         }
     }
@@ -702,13 +705,14 @@ bool CGPGroup::Write(CTextPool **activePool, int32_t indentLevel)
 }
 
 /* Source: CoDUOMP.exe 0x004b3cf0..0x004b3d16. Exact Mac leaf symbol is absent;
- * the insertion-order pair lookup and strcmp operands prove this role. */
+ * the insertion-order pair lookup and its case-insensitive _stricmp call
+ * (0x004b3cfc) prove this role. */
 CGPValue *CGPGroup::FindPair(const char *key)
 {
     for (CGPValue *pair = static_cast<CGPValue *>(pairs);
          pair != nullptr;
          pair = static_cast<CGPValue *>(pair->next)) {
-        if (std::strcmp(key, pair->name) == 0) {
+        if (coduo_crt_stricmp(pair->name, key) == 0) {
             return pair;
         }
     }
