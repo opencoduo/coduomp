@@ -4618,7 +4618,7 @@ image_t *R_CreateImage(const char *name, uint8_t *pixels,
                        const float *colorScale);
 int32_t SmallestTextureSizeFitting(int32_t dimension);
 int32_t generateHashValue(const char *name);
-image_t *R_GetImageByIndex(int32_t imageIndex);
+image_t *R_GetImageByIndex(int32_t texnum);
 uint32_t R_GenerateShaderHashValue(const char *name);
 void BuildShaderChecksumLookup(void);
 void ScanAndLoadShaderFiles(void);

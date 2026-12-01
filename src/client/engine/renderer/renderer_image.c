@@ -4150,12 +4150,13 @@ int32_t generateHashValue(const char *name)
 }
 
 /* Source: CoDUOMP.exe 0x0050aa90..0x0050aa97.
- * The original retained helper receives the index in EAX and performs an
- * unchecked lookup in tr.images. No corresponding Mac symbol survived, so
- * the name states the complete proven operation without implying validation. */
-image_t *R_GetImageByIndex(int32_t imageIndex)
+ * The original retained helper receives a GL texture number in EAX and
+ * performs an unchecked lookup in tr.images: `mov eax,[eax*4+0x04888b20]`
+ * addresses tr.images (0x04889b20) less R_IMAGE_FIRST_TEXTURE_ID entries.
+ * No corresponding Mac symbol survived. */
+image_t *R_GetImageByIndex(int32_t texnum)
 {
-    return tr.images[imageIndex];
+    return tr.images[texnum - R_IMAGE_FIRST_TEXTURE_ID];
 }
 
 /* Source: CoDUOMP.exe 0x00506260..0x0050633a.
