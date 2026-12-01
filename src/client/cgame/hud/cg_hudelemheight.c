@@ -45,9 +45,9 @@ long double CG_HudElemHeight(const hudElem_t *elem,
      * 0x3007bcec (bit pattern 0x00000000).
      *
      * 0x30029a3b..0x30029a42: two-level dispatch. A 9-byte selector table at
-     * 0x30029a7c (00 00 01 00 00 00 01 01 01) maps index -> jump-table slot, then
-     * a 2-entry jump table at 0x30029a74 selects the case. Types 1,2,4,5,6 hit the
-     * static case (slot 0 -> 0x30029a49); types 3,7,8,9 hit the animated case
+     * 0x30029a7c (00 00 01 00 00 00 00 01 01) maps index -> jump-table slot, then
+     * a 2-entry jump table at 0x30029a74 selects the case. Types 1,2,4,5,6,7 hit the
+     * static case (slot 0 -> 0x30029a49); types 3,8,9 hit the animated case
      * (slot 1 -> 0x30029a4e).
      */
     switch (elem->type) {
@@ -56,6 +56,7 @@ long double CG_HudElemHeight(const hudElem_t *elem,
     case 4: /* -> slot 0 */
     case 5: /* -> slot 0 */
     case 6: /* -> slot 0 */
+    case 7: /* -> slot 0 */
         /*
          * 0x30029a49: static height = item->fontHeight, loaded raw.
          * (FLD [ESI+0x28]).
@@ -64,7 +65,6 @@ long double CG_HudElemHeight(const hudElem_t *elem,
         break;
 
     case 3: /* -> slot 1 */
-    case 7: /* -> slot 1 */
     case 8: /* -> slot 1 */
     case 9: /* -> slot 1 */
         /*
