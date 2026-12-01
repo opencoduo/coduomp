@@ -129,12 +129,13 @@ qboolean Item_Multi_HandleKey(itemDef_t *item, int32_t key)
         return qfalse;
     }
 
+    /* 0x30053d4f..0x30053d7b: the far edges stay wide into FCOM. */
     if (!((float)DC->cursorx >= item->window.rect.x &&
-          (float)DC->cursorx <=
-              item->window.rect.x + item->window.rect.w &&
+          (long double)(float)DC->cursorx <=
+              (long double)item->window.rect.x + item->window.rect.w &&
           (float)DC->cursory >= item->window.rect.y &&
-          (float)DC->cursory <=
-              item->window.rect.y + item->window.rect.h) ||
+          (long double)(float)DC->cursory <=
+              (long double)item->window.rect.y + item->window.rect.h) ||
         (item->window.flags & WINDOW_HASFOCUS) == 0 ||
         item->cvar == NULL) {
         return qfalse;
