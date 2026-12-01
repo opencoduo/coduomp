@@ -254,8 +254,8 @@ void BG_PlayerAngles(const entityState_t *entity, clientInfo_t *clientInfo)
             viewPitch = bg_compat_player_angle_subtract_multiply(
                 viewPitch, 360.0f, 0.6f);
         } else {
-            viewPitch = bg_compat_player_angle_multiply_add(
-                viewPitch, 0.6f, 0.0f);
+            /* Windows scales the pitch without a zero addend (0x30004824). */
+            viewPitch = (float)((double)viewPitch * 0.6f);
         }
     }
 
