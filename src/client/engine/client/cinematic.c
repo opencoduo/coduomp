@@ -862,14 +862,16 @@ void ROQ_GenYUVTables(void)
 
     for (int32_t component = 0; component < 256; ++component) {
         const int32_t centered = component * 2 - 255;
-        roqUbTable[component] = (int32_t)(
-            (float)centered * ubCoefficient + 32.0f);
-        roqVrTable[component] = (int32_t)(
-            (float)centered * vrCoefficient + 32.0f);
-        roqUgTable[component] = (int32_t)(
-            (float)centered * ugCoefficient);
-        roqVgTable[component] = (int32_t)(
-            (float)centered * vgCoefficient + 32.0f);
+        /* Each product and rounding bias stays on the x87 stack until the
+         * _ftol truncation (0x004064a0..0x004064f8). */
+        roqUbTable[component] = coduo_fp_to_i32_extended(
+            (WIDE_FLOAT)centered * ubCoefficient + 32.0f);
+        roqVrTable[component] = coduo_fp_to_i32_extended(
+            (WIDE_FLOAT)centered * vrCoefficient + 32.0f);
+        roqUgTable[component] = coduo_fp_to_i32_extended(
+            (WIDE_FLOAT)centered * ugCoefficient);
+        roqVgTable[component] = coduo_fp_to_i32_extended(
+            (WIDE_FLOAT)centered * vgCoefficient + 32.0f);
         roqYyTable[component] = (component << 6) | (component >> 2);
     }
 }
