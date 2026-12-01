@@ -401,9 +401,12 @@ void CIN_DrawCinematic(int32_t handle)
         rendererExports.StretchPic(
             0.0f, 0.0f, width, barHeight,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
+        /* The lower bar origin subtracts on the x87 stack and is stored
+         * once (0x00408947..0x00408956). */
         rendererExports.StretchPic(
             0.0f,
-            (float)cls.rendererConfig.vidHeight - barHeight - 1.0f,
+            (float)((WIDE_FLOAT)(float)cls.rendererConfig.vidHeight -
+                    barHeight - 1.0f),
             width, barHeight + 1.0f,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
     }
