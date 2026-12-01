@@ -68,6 +68,7 @@
 // returns [0,32767], so rand()/32768.0f is a uniform [0,1) fraction; the idiom
 // `2*(rand/32768) - 1` maps it to [-1,1).  The m32 constant at c0d8 is 900.0f.
 
+#include "compat/crt/floor_compat.h"
 #include "compat/crt/sqrt_compat.h"
 #include "compat/libm/coduo_wide_math.h"
 #include <math.h>       /* fabs: direct C form of the inline x87 FABS (d9 e1) in the jitter block */
@@ -111,7 +112,7 @@ void CG_AddFlameChunks(void)
         /* FILD m32 is signed: preserve the target's Win32 clock value before
          * widening it to the double argument passed to floor. */
         double timeD = (double)cg.time;
-        cg_flameTime = coduo_fp_to_i32_extended(floor(timeD + timeD));
+        cg_flameTime = coduo_fp_to_i32_extended(coduomp_crt_floor(timeD + timeD)); /* module CRT floor 0x3005bcd0 */
     }
 
     /* 0x30027d42..0x30027da1: register (first call) or refresh the r_fullscreen /
