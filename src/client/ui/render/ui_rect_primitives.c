@@ -21,14 +21,18 @@ void UI_FillRect(float x, float y, float width, float height,
 // Role name: UI_DrawSides.
 void UI_DrawSides(float x, float y, float width, float height)
 {
+    WIDE_FLOAT scaledWidth;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
-    width *= ui_displayContextStorage.context.xscale;
+    /* The scaled width is never stored to a float slot: it stays live on the
+     * x87 stack and the right edge consumes it unrounded (0x40007bd0..0x40007c23). */
+    scaledWidth = (WIDE_FLOAT)width * ui_displayContextStorage.context.xscale;
     height *= ui_displayContextStorage.context.yscale;
     trap_R_DrawStretchPic(x, y, 1.0f, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x + width - 1.0f, y, 1.0f, height,
+    trap_R_DrawStretchPic((float)((WIDE_FLOAT)x + scaledWidth - 1.0f), y, 1.0f, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
@@ -38,14 +42,18 @@ void UI_DrawSides(float x, float y, float width, float height)
 // Role name: UI_DrawTopBottom.
 void UI_DrawTopBottom(float x, float y, float width, float height)
 {
+    WIDE_FLOAT scaledHeight;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
     width *= ui_displayContextStorage.context.xscale;
-    height *= ui_displayContextStorage.context.yscale;
+    /* The scaled height is never stored to a float slot: it stays live on the
+     * x87 stack and the bottom edge consumes it unrounded (0x40007c8b..0x40007cc2). */
+    scaledHeight = (WIDE_FLOAT)height * ui_displayContextStorage.context.yscale;
     trap_R_DrawStretchPic(x, y, width, 1.0f,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x, y + height - 1.0f, width, 1.0f,
+    trap_R_DrawStretchPic(x, (float)((WIDE_FLOAT)y + scaledHeight - 1.0f), width, 1.0f,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
@@ -104,15 +112,19 @@ void UI_DrawTextBox(int32_t x, int32_t y, int32_t width, int32_t lines)
 void UI_DrawSidesWithSize(float x, float y, float width, float height,
                           float size)
 {
+    WIDE_FLOAT scaledWidth;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
-    width *= ui_displayContextStorage.context.xscale;
+    /* The scaled width is never stored to a float slot: it stays live on the
+     * x87 stack and the right edge consumes it unrounded (0x400087d1..0x4000882c). */
+    scaledWidth = (WIDE_FLOAT)width * ui_displayContextStorage.context.xscale;
     height *= ui_displayContextStorage.context.yscale;
     size *= ui_displayContextStorage.context.xscale;
     trap_R_DrawStretchPic(x, y, size, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x + width - size, y, size, height,
+    trap_R_DrawStretchPic((float)((WIDE_FLOAT)x + scaledWidth - size), y, size, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
@@ -123,15 +135,19 @@ void UI_DrawSidesWithSize(float x, float y, float width, float height,
 void UI_DrawTopBottomWithSize(float x, float y, float width, float height,
                               float size)
 {
+    WIDE_FLOAT scaledHeight;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
     width *= ui_displayContextStorage.context.xscale;
-    height *= ui_displayContextStorage.context.yscale;
+    /* The scaled height is never stored to a float slot: it stays live on the
+     * x87 stack and the bottom edge consumes it unrounded (0x40008883..0x400088cb). */
+    scaledHeight = (WIDE_FLOAT)height * ui_displayContextStorage.context.yscale;
     size *= ui_displayContextStorage.context.yscale;
     trap_R_DrawStretchPic(x, y, width, size,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x, y + height - size, width, size,
+    trap_R_DrawStretchPic(x, (float)((WIDE_FLOAT)y + scaledHeight - size), width, size,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
