@@ -175,23 +175,27 @@ void RB_AddFlare(const renderer_flare_source_t *source,
     }
 
     if (source->depthOffset != 0.0f) {
+        /* 0x004eee54..0x004eee88 and 0x004eee91..0x004eeebf: each product,
+         * and the -12 displacement itself, stays on the x87 stack until the
+         * component store. */
         vec3_t offsetDirection = {
-            source->origin[0] -
-                source->depthOffset *
-                    backEnd.viewParms.orientation.origin[0],
-            source->origin[1] -
-                source->depthOffset *
-                    backEnd.viewParms.orientation.origin[1],
-            source->origin[2] -
-                source->depthOffset *
-                    backEnd.viewParms.orientation.origin[2]
+            (float)((long double)source->origin[0] -
+                    (long double)source->depthOffset *
+                        backEnd.viewParms.orientation.origin[0]),
+            (float)((long double)source->origin[1] -
+                    (long double)source->depthOffset *
+                        backEnd.viewParms.orientation.origin[1]),
+            (float)((long double)source->origin[2] -
+                    (long double)source->depthOffset *
+                        backEnd.viewParms.orientation.origin[2])
         };
         VectorNormalizeFast(offsetDirection);
 
-        const float displacement = source->depthOffset * -12.0f;
-        sourcePosition[0] += displacement * offsetDirection[0];
-        sourcePosition[1] += displacement * offsetDirection[1];
-        sourcePosition[2] += displacement * offsetDirection[2];
+        const long double displacement =
+            (long double)source->depthOffset * -12.0L;
+        sourcePosition[0] = (float)(displacement * offsetDirection[0] + sourcePosition[0]);
+        sourcePosition[1] = (float)(displacement * offsetDirection[1] + sourcePosition[1]);
+        sourcePosition[2] = (float)(displacement * offsetDirection[2] + sourcePosition[2]);
     }
 
     R_TransformHomogenousModelToClip(
@@ -212,16 +216,18 @@ void RB_AddFlare(const renderer_flare_source_t *source,
 
     if (flare == NULL) {
         /* 0x004eef4b..0x004eef62 stores the integer conversion to radius but
-         * uses the retained x87 value for the first horizontal clip test. */
+         * uses the retained x87 value for the first horizontal clip test.
+         * The other edges compare unstored sums and differences against the
+         * integer viewport size (0x004eef67..0x004eefa9). */
         const long double radiusRaw = (long double)source->screenRadius;
         const float radius = (float)radiusRaw;
 
         if ((long double)window[0] + radiusRaw < 0.0L ||
-            window[0] - radius >=
-                (float)backEnd.viewParms.viewportWidth ||
-            window[1] + radius < 0.0f ||
-            window[1] - radius >=
-                (float)backEnd.viewParms.viewportHeight) {
+            (long double)window[0] - radius >=
+                (long double)backEnd.viewParms.viewportWidth ||
+            (long double)radius + window[1] < 0.0L ||
+            (long double)window[1] - radius >=
+                (long double)backEnd.viewParms.viewportHeight) {
             return;
         }
 
@@ -265,13 +271,15 @@ void RB_AddFlare(const renderer_flare_source_t *source,
         };
         VectorNormalizeFast(viewDirection);
 
-        const float facing =
-            viewDirection[0] * direction[0] +
-            viewDirection[1] * direction[1] +
-            viewDirection[2] * direction[2];
-        flare->color[0] *= facing;
-        flare->color[1] *= facing;
-        flare->color[2] *= facing;
+        /* 0x004ef079..0x004ef0a4 sums Z, Y, then X and scales all three
+         * colour lanes by the unstored dot product. */
+        const long double facing =
+            ((long double)viewDirection[2] * direction[2] +
+             (long double)viewDirection[1] * direction[1]) +
+            (long double)viewDirection[0] * direction[0];
+        flare->color[0] = (float)(facing * flare->color[0]);
+        flare->color[1] = (float)(facing * flare->color[1]);
+        flare->color[2] = (float)(facing * flare->color[2]);
     }
 
     flare->windowX =
@@ -281,7 +289,8 @@ void RB_AddFlare(const renderer_flare_source_t *source,
         coduo_fp_to_i32_extended((long double)window[1]) +
         backEnd.viewParms.viewportY;
     if (source->depthOffset != 0.0f)
-        flare->eyeZ = (clip[2] / clip[3] + 1.0f) * 0.5f;
+        /* 0x004ef0dd..0x004ef0f3: quotient and bias stay on the x87 stack. */
+        flare->eyeZ = (float)(((long double)clip[2] / clip[3] + 1.0L) * 0.5L);
     else
         flare->eyeZ = 1.0f;
 }
