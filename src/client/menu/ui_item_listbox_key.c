@@ -99,7 +99,7 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key, qboolean force)
                 listBox->startPos = coduo_int32_from_bits(
                     (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
             }
-            goto publish_horizontal;
+            goto publish_list_cursor;
 
         case K_RIGHTARROW:
         case K_KP_RIGHTARROW:
@@ -121,7 +121,7 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key, qboolean force)
                 listBox->startPos = coduo_int32_from_bits(
                     (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
             }
-            goto publish_horizontal;
+            goto publish_list_cursor;
 
         default:
             break;
@@ -240,17 +240,19 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key, qboolean force)
             if (listBox->startPos < 0) listBox->startPos = 0;
             return qtrue;
         }
-        item->cursorPos = coduo_int32_from_bits(
-            (uint32_t)item->cursorPos - (uint32_t)page);
-        if (item->cursorPos < 0) item->cursorPos = 0;
-        if (item->cursorPos < listBox->startPos)
-            listBox->startPos = item->cursorPos;
-        if (item->cursorPos >= coduo_int32_from_bits(
+        /* 0x3005377c..0x300537a7: paging moves the listbox cursor, then copies
+         * it to item->cursorPos for the feeder selection. */
+        listBox->cursorPos = coduo_int32_from_bits(
+            (uint32_t)listBox->cursorPos - (uint32_t)page);
+        if (listBox->cursorPos < 0) listBox->cursorPos = 0;
+        if (listBox->cursorPos < listBox->startPos)
+            listBox->startPos = listBox->cursorPos;
+        if (listBox->cursorPos >= coduo_int32_from_bits(
                 (uint32_t)listBox->startPos + (uint32_t)page)) {
             listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)item->cursorPos - (uint32_t)page + 1u);
+                (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
         }
-        goto publish_vertical;
+        goto publish_list_cursor;
 
     case K_PGDN:
     case K_KP_PGDN:
@@ -260,18 +262,20 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key, qboolean force)
             if (listBox->startPos > maxScroll) listBox->startPos = maxScroll;
             return qtrue;
         }
-        item->cursorPos = coduo_int32_from_bits(
-            (uint32_t)item->cursorPos + (uint32_t)page);
-        if (item->cursorPos < listBox->startPos)
-            listBox->startPos = item->cursorPos;
-        if (item->cursorPos >= count)
-            item->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
-        if (item->cursorPos >= coduo_int32_from_bits(
+        /* 0x30053716..0x3005374d: as for page up, the listbox cursor is the
+         * paged operand and is copied to item->cursorPos afterwards. */
+        listBox->cursorPos = coduo_int32_from_bits(
+            (uint32_t)listBox->cursorPos + (uint32_t)page);
+        if (listBox->cursorPos < listBox->startPos)
+            listBox->startPos = listBox->cursorPos;
+        if (listBox->cursorPos >= count)
+            listBox->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
+        if (listBox->cursorPos >= coduo_int32_from_bits(
                 (uint32_t)listBox->startPos + (uint32_t)page)) {
             listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)item->cursorPos - (uint32_t)page + 1u);
+                (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
         }
-        goto publish_vertical;
+        goto publish_list_cursor;
 
     case K_HOME:
     case K_KP_HOME:
@@ -307,7 +311,7 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key, qboolean force)
         return qfalse;
     }
 
-publish_horizontal:
+publish_list_cursor:
     feederId = item->special;
     selection = listBox->cursorPos;
     item->cursorPos = selection;
