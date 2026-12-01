@@ -135,15 +135,19 @@ void UI_DrawSidesWithSize(float x, float y, float width, float height,
 void UI_DrawTopBottomWithSize(float x, float y, float width, float height,
                               float size)
 {
+    WIDE_FLOAT scaledHeight;
+
     x *= ui_displayContextStorage.context.xscale;
     y *= ui_displayContextStorage.context.yscale;
     width *= ui_displayContextStorage.context.xscale;
-    height *= ui_displayContextStorage.context.yscale;
+    /* The scaled height is never stored to a float slot: it stays live on the
+     * x87 stack and the bottom edge consumes it unrounded (0x40008883..0x400088cb). */
+    scaledHeight = (WIDE_FLOAT)height * ui_displayContextStorage.context.yscale;
     size *= ui_displayContextStorage.context.yscale;
     trap_R_DrawStretchPic(x, y, width, size,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
-    trap_R_DrawStretchPic(x, y + height - size, width, size,
+    trap_R_DrawStretchPic(x, (float)((WIDE_FLOAT)y + scaledHeight - size), width, size,
                           0.0f, 0.0f, 0.0f, 0.0f,
                           ui_displayContextStorage.context.whiteShader);
 }
