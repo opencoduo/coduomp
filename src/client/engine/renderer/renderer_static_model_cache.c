@@ -771,17 +771,19 @@ void R_StaticModelCacheStats_f(void)
 {
     const float cachePercentPerVertex = 0.00152587890625f;
 
+    /* 0x00513b80..0x00513bc0: FILD/FMUL/FIDIV results are stored directly
+     * as the double varargs. */
     ri.Printf(R_PRINT_ALL,
               "%.2f%% of cache is currently allocated.\n",
-              (double)(rendererStaticModelCache.allocatedVertexCapacity *
+              (double)((long double)rendererStaticModelCache.allocatedVertexCapacity *
                        cachePercentPerVertex));
 
     if (rendererStaticModelCache.allocatedVertexCapacity != 0) {
         ri.Printf(
             R_PRINT_ALL,
             "%.2f%% allocated cache vertices are used.\n",
-            (double)(rendererStaticModelCache.usedVertexCount * 100.0f /
-                     rendererStaticModelCache.allocatedVertexCapacity));
+            (double)((long double)rendererStaticModelCache.usedVertexCount * 100.0f /
+                     (long double)rendererStaticModelCache.allocatedVertexCapacity));
     }
 }
 
