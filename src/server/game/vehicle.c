@@ -5,6 +5,7 @@
  * 4d2391c10e234559ace294fb69d96741cad522653c361f13f626f4dc1891acb7
  */
 
+#include "compat/crt/floor_compat.h"
 #include "compat/crt/sqrt_compat.h"
 #include "compat/coduo_posix.h"
 #include "compat/coduo_compiler.h"
@@ -1560,8 +1561,9 @@ static int game_compat_veh_motion_byte_from_axis(WIDE_FLOAT value)
     } else {
         scaled = 0.0;
     }
-    /* The clamp also maps unordered values to zero, so conversion is in range. */
-    return (int)floor(scaled);
+    /* The clamp also maps unordered values to zero, so conversion is in range.
+     * Windows game 0x45c9e and 0x45cfd call the module CRT floor (0x59e60). */
+    return (int)coduomp_crt_floor(scaled);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: maintained source helper; no standalone original body. */
