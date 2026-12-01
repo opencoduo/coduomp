@@ -396,15 +396,22 @@ void G_RunMissile(gentity_t *ent)
 /* ------------------------------------------------------------------ */
 
 /* NOT_FROM_ORIGINAL_SOURCE: helper extracted from the machine-code-backed
- * impact-time expression in G_MissileLandAngles. */
-static int game_compat_g_missile_trace_time(const trace_t *trace)
+ * impact-time expression in G_MissileLandAngles. G_MissileLandAngles rounds
+ * the integer frame duration to binary32 before the fraction multiply
+ * (0x2002fa9e..0x2002faad); G_BounceMissile multiplies the FILD result
+ * directly (0x2002fd00..0x2002fd07). */
+static int game_compat_g_missile_trace_time(const trace_t *trace, qboolean roundFrameMsec)
 {
     int32_t frameMsec = coduo_int32_from_bits(
         (uint32_t)level.time - (uint32_t)level.previousTime);
+    long double frameDuration = (long double)frameMsec;
     int32_t elapsed;
 
+    if (roundFrameMsec) {
+        frameDuration = coduo_round_f32(frameDuration);
+    }
     elapsed = game_compat_int32_from_long_double_trunc(
-        (long double)frameMsec * (long double)trace->fraction);
+        frameDuration * (long double)trace->fraction);
 
     return coduo_int32_from_bits((uint32_t)elapsed +
                                  (uint32_t)level.previousTime);
@@ -416,7 +423,7 @@ void G_MissileLandAngles(gentity_t *ent, trace_t *trace, float *angles,
 {
     int impactTime;
 
-    impactTime = game_compat_g_missile_trace_time(trace);
+    impactTime = game_compat_g_missile_trace_time(trace, qtrue);
     BG_EvaluateTrajectory(&ent->s.apos, impactTime, angles);
 
     if (trace->normal[2] > 0.1f) {
@@ -489,7 +496,7 @@ int G_BounceMissile(gentity_t *ent, trace_t *trace)
 
     pointContents = trap_PointContents(ent->currentOrigin, PASS_ENTITY_NONE,
                                        MISSILE_WATER_CONTENTS);
-    impactTime = game_compat_g_missile_trace_time(trace);
+    impactTime = game_compat_g_missile_trace_time(trace, qfalse);
     BG_EvaluateTrajectoryDelta(&ent->s.pos, impactTime, velocity);
 
     /* Windows keeps the X/Z/Y dot live. Linux folds X/Y/Z and stores the
