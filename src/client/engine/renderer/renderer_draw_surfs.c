@@ -30,8 +30,10 @@ int32_t R_DObjGetSurfIndex(const DObj *obj, int32_t modelIndex)
 {
     int32_t surfaceModelIndex = obj->modelIndices[modelIndex];
 
+    /* 0x0051f6e8 MOVSX EAX,AX: the callback result is consumed as a signed
+     * 16-bit model index. */
     if (surfaceModelIndex < 0)
-        surfaceModelIndex = ri.CG_GetGameModel(
+        surfaceModelIndex = (int16_t)ri.CG_GetGameModel(
             (int16_t)-surfaceModelIndex);
     return surfaceModelIndex;
 }
