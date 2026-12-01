@@ -76,19 +76,21 @@ void vm_compat_load_failure(void)
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: client VM_Free ignores an already-empty handle
- * and treats an actual unload failure as fatal. */
+ * and treats an actual unload failure as fatal, keeping the leading \x15
+ * marker (CoDUOMP.exe 0x004687c5, string 0x0059f324). */
 void vm_compat_free_library(void *libraryHandle)
 {
     if (libraryHandle != NULL && Sys_UnloadDll(libraryHandle) == 0)
-        Com_Error(ERR_FATAL, "Sys_UnloadDll FreeLibrary failed");
+        Com_Error(ERR_FATAL, "\x15" "Sys_UnloadDll FreeLibrary failed");
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: target adapter for VM_Clear's proven nonnull
- * library handles. */
+ * library handles; the fatal text keeps the leading \x15 marker
+ * (CoDUOMP.exe 0x00468825, string 0x0059f324). */
 void vm_compat_clear_library(void *libraryHandle)
 {
     if (Sys_UnloadDll(libraryHandle) == 0)
-        Com_Error(ERR_FATAL, "Sys_UnloadDll FreeLibrary failed");
+        Com_Error(ERR_FATAL, "\x15" "Sys_UnloadDll FreeLibrary failed");
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: client call sites provide twelve explicit slots,
