@@ -86,8 +86,8 @@ void QGL_Shutdown(void)
 /* Source: CoDUOMP.exe 0x004d8810..0x004db12e.
  * QGL_Init resolves exactly 336 OpenGL 1.1 and 16 core WGL names. Each result
  * is stored in both the underlying driver slot and its public dispatch slot.
- * Before those loads, it nulls the 143 non-core GL pairs; the 13 non-core WGL
- * pairs are left untouched. The literal strstr("dllname", ".dll") is an
+ * Before those loads, it nulls the 143 non-core GL pairs; after them, it nulls
+ * the 13 non-core WGL pairs. The literal strstr("dllname", ".dll") is an
  * original source quirk visible in the executable and intentionally retained. */
 qboolean QGL_Init(const char *dllName)
 {
@@ -178,6 +178,22 @@ qboolean QGL_Init(const char *dllName)
 #include "qgl_core_entries.h"
 #undef QGL_CORE_WGL_ENTRY
 #undef QGL_CORE_GL_ENTRY
+
+    /* 0x004db04f..0x004db0e5 nulls the driver/public pairs of the 13
+     * non-core WGL functions after the core loads. */
+    qwglGetExtensionsStringEXT = rendererWglGetExtensionsStringEXTDriver = NULL;
+    qwglSwapIntervalEXT = rendererWglSwapIntervalEXTDriver = NULL;
+    qwglGetPixelFormatAttribivARB = rendererWglGetPixelFormatAttribivARBDriver = NULL;
+    qwglGetPixelFormatAttribfvARB = rendererWglGetPixelFormatAttribfvARBDriver = NULL;
+    qwglChoosePixelFormatARB = rendererWglChoosePixelFormatARBDriver = NULL;
+    qwglCreatePbufferARB = rendererWglCreatePbufferARBDriver = NULL;
+    qwglGetPbufferDCARB = rendererWglGetPbufferDCARBDriver = NULL;
+    qwglReleasePbufferDCARB = rendererWglReleasePbufferDCARBDriver = NULL;
+    qwglDestroyPbufferARB = rendererWglDestroyPbufferARBDriver = NULL;
+    qwglQueryPbufferARB = rendererWglQueryPbufferARBDriver = NULL;
+    qwglBindTexImageARB = rendererWglBindTexImageARBDriver = NULL;
+    qwglReleaseTexImageARB = rendererWglReleaseTexImageARBDriver = NULL;
+    qwglSetPbufferAttribARB = rendererWglSetPbufferAttribARBDriver = NULL;
 
 #if !defined(_WIN32)
     rendererWglGetProcAddressDriver = QGL_SDLGetProcAddress;
