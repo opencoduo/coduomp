@@ -28,11 +28,13 @@ int32_t CM_SightTraceThroughBrush(
         for (;;) {
             for (int32_t axis = 0;
                  axis < 3; ++axis) {
-                const float startDistance =
-                    (traceWork->start[axis] -
+                /* 0x428b30..0x428b3f: the bound difference and signed
+                 * product stay wide until this binary32 store. */
+                const float startDistance = (float)(
+                    ((long double)traceWork->start[axis] -
                      brushBounds[axis]) *
                         sign -
-                    traceWork->sphereExtents[axis];
+                    traceWork->sphereExtents[axis]);
                 const long double endDistanceRaw =
                     ((long double)traceWork->end[axis] -
                      brushBounds[axis]) *
@@ -46,7 +48,9 @@ int32_t CM_SightTraceThroughBrush(
                     if (endDistanceRaw > 0.0L)
                         return 0;
 
-                    if (enterFraction *
+                    /* 0x428b7a, 0x428d42, 0x428e1c and 0x428f55 compare the
+                     * enter product without a binary32 store. */
+                    if ((long double)enterFraction *
                             fractionDelta <
                         startDistance) {
                         const long double enterCandidate =
@@ -155,7 +159,7 @@ int32_t CM_SightTraceThroughBrush(
                 if (endDistanceRaw > 0.0L)
                     return 0;
 
-                if (enterFraction *
+                if ((long double)enterFraction *
                         fractionDelta <
                     startDistance) {
                     const long double enterCandidate =
@@ -188,11 +192,12 @@ int32_t CM_SightTraceThroughBrush(
         for (;;) {
             for (int32_t axis = 0;
                  axis < 3; ++axis) {
-                const float startDistance =
-                    (traceWork->start[axis] -
+                /* 0x428dd4..0x428de0 mirrors the sphere pass. */
+                const float startDistance = (float)(
+                    ((long double)traceWork->start[axis] -
                      brushBounds[axis]) *
                         sign -
-                    traceWork->maxs[axis];
+                    traceWork->maxs[axis]);
                 const long double endDistanceRaw =
                     ((long double)traceWork->end[axis] -
                      brushBounds[axis]) *
@@ -206,7 +211,7 @@ int32_t CM_SightTraceThroughBrush(
                     if (endDistanceRaw > 0.0L)
                         return 0;
 
-                    if (enterFraction *
+                    if ((long double)enterFraction *
                             fractionDelta <
                         startDistance) {
                         const long double enterCandidate =
@@ -287,7 +292,7 @@ int32_t CM_SightTraceThroughBrush(
                 if (endDistanceRaw > 0.0L)
                     return 0;
 
-                if (enterFraction *
+                if ((long double)enterFraction *
                         fractionDelta <
                     startDistance) {
                     const long double enterCandidate =
