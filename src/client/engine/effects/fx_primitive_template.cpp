@@ -1030,7 +1030,14 @@ qboolean CPrimitiveTemplate::ParseFlags(const char *text)
         words[4], words[5], words[6]);
     qboolean valid = qtrue;
 
-    for (int32_t index = 0; index < 7 && index < wordCount; ++index) {
+    /* Windows 0x004ac770..0x004ac9eb: running out of scanned words returns
+     * success; an unknown word only clears the result while later words are
+     * still applied, and the result is returned after all seven words. */
+    for (int32_t index = 0; index < 7; ++index) {
+        if (index + 1 > wordCount) {
+            return qtrue;
+        }
+
         const char *word = words[index];
         if (coduo_crt_stricmp(word, "useModel") == 0) {
             flags |= FX_PRIMITIVE_FLAG_USE_MODEL;
