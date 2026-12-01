@@ -395,9 +395,10 @@ const void *RB_StretchPicRotate(const stretch_pic_rotate_command_t *command)
     centerX = command->x + halfWidth;
     centerY = command->y + halfHeight;
     /* Exact float32 constants at 0x005b9ca8 and 0x005b9da8. The original
-     * performs both multiplications before FSINCOS. */
-    radians = (command->angleDegrees * 3.1415927410125732f) *
-              0.0055555556900799274f;
+     * performs both multiplications on the x87 stack before the single
+     * float store at 0x004bff44 that feeds FSINCOS. */
+    radians = (float)(((long double)command->angleDegrees * 3.1415927410125732f) *
+                      0.0055555556900799274f);
     coduo_x87_sincosf(radians, &sine, &cosine);
     /* 0x4bff5e..0x4c0023 retains these products across all four vertex
      * constructions; only the left/lower intermediates are stored. */
