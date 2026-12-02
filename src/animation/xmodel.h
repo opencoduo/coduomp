@@ -84,9 +84,9 @@ int32_t XSurfaceGetNumTris(const XSurface *surface);
 int32_t XSurfaceTileMode(const XSurface *surface);
 void XSurfaceGetTris(const XSurface *surface,
                      XSurfaceTriangle *triangles, int16_t baseIndex);
-uint8_t *XSurfaceGetBlendInfoArray(const XSurface *surface);
+uint8_t *XSurfaceGetVertexInfoArray(const XSurface *surface);
 vec2_t *XSurfaceGetTexCoordArray(const XSurface *surface);
-XSurfaceWeightedPoint *XSurfaceGetVertexInfoArray(
+XSurfaceWeightedPoint *XSurfaceGetBlendInfoArray(
     const XSurface *surface);
 int32_t XSurfaceGetBoneIndex(const XSurface *surface);
 void XSurfaceRemapTextureCoordinates(XSurface *surface,
