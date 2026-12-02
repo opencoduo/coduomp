@@ -754,18 +754,18 @@ extern const float cg_shellshockRandomTable[CG_SHELLSHOCK_RANDOM_TABLE_ROWS][2];
  * vec3_origin starts at the distinct following address 0x30071f58. */
 extern const float
     cg_soundChannelFullVolumes[SND_ALIAS_CHANNEL_COUNT];
-/* Read-only BG_CheckProneValid diagnostic colors. The raw .rdata bytes prove
- * four-float objects; the mechanical export had truncated each to one dword.
- * The client medium cyan is {0, 0.5, 0.5, 1}, which differs from the recovered
- * server binary's corresponding color. */
-extern const vec4_t bg_proneColorRed;        /* 0x30071f74 */
-extern const vec4_t bg_proneColorGreen;      /* 0x30071f84 */
-extern const vec4_t bg_proneColorYellow;     /* 0x30071fb4 */
-extern const vec4_t bg_proneColorMagenta;    /* 0x30071fe4 */
-extern const vec4_t bg_proneColorCyan;       /* 0x30071ff4 */
-extern const vec4_t bg_proneColorMediumCyan; /* 0x30072014 */
+/* The referenced entries of the q_math colour table, .rdata
+ * 0x30071f64..0x30072093 (globals.c). Red through medium cyan are the
+ * BG_CheckProneValid diagnostic colors; the raw .rdata bytes prove four-float
+ * objects (the mechanical export had truncated each to one dword). */
+extern const vec4_t colorRed;        /* 0x30071f74 */
+extern const vec4_t colorGreen;      /* 0x30071f84 */
+extern const vec4_t colorYellow;     /* 0x30071fb4 */
+extern const vec4_t colorMagenta;    /* 0x30071fe4 */
+extern const vec4_t colorCyan;       /* 0x30071ff4 */
+extern const vec4_t colorMdCyan;     /* 0x30072014 */
 /* 0x30072034 .rdata refs=7 width=imm first=0x3000ccf6 owner=veh_findvaliddismountspot */
-extern const vec4_t cg_colorWhite;
+extern const vec4_t colorWhite;
 /* 0x3007285c .rdata refs=4 width=imm first=0x300016e5 owner=bg_calculateweaponposition_sway */
 extern const char bg_rootAnimationName[5];
 /* 0x30072a40 .rdata refs=1 width=imm first=0x30001a50 owner=cmd_give_f */

@@ -30,7 +30,6 @@ CGAME_C_SOURCES := \
 	src/client/cgame/bg/cg_copystring.c \
 	src/client/cgame/bg/cg_weaponinfosetstring.c \
 	src/client/cgame/bg/initweaponinfo.c \
-	src/client/cgame/common/math_inline.c \
 	src/client/cgame/common/parse_string_leaves.c \
 	src/client/cgame/common/q_stripcontrol0x19.c \
 	src/client/cgame/common/q_striptoalphanumeric.c \
@@ -131,7 +130,6 @@ CGAME_C_SOURCES := \
 	src/client/cgame/functions/recovered_math_transform_leaves.c \
 	src/client/cgame/functions/recovered_medium_leaves.c \
 	src/client/cgame/functions/recovered_misc_tiny_leaves.c \
-	src/client/cgame/functions/recovered_parser_anim_predicates.c \
 	src/client/cgame/functions/recovered_small_accessors.c \
 	src/client/cgame/functions/recovered_small_dispatch_helpers.c \
 	src/client/cgame/functions/recovered_small_forwarders.c \

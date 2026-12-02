@@ -31,7 +31,7 @@
 //   EAX = dir     (input direction; LEA EAX,[ESP+0xe4] at the call site)
 //   EBX = center  (circle center vec3; LEA EBX,[ESP+0x20] at the call site)
 //   stack arg0 (entry+0x04, [ESP+0x108]) = radius   (caller PUSHes 0x40c00000 = 6.0f)
-//   stack arg1 (entry+0x08, [ESP+0x114]) = color    (caller PUSHes 0x30072014 = {1,0,0.25,0.25})
+//   stack arg1 (entry+0x08, [ESP+0x114]) = color    (caller PUSHes 0x30072014 = colorMdCyan {0,0.5,0.5,1})
 //   stack arg2 (entry+0x0c, [ESP+0x110]) = param    (caller PUSHes [0x30452e4c])
 //   stack arg3 (entry+0x10, [ESP+0x10c]=EBP)         = flag  (caller PUSHes 0x1)
 // EBX (center) and the stack args are never modified; they are forwarded to

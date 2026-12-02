@@ -11,19 +11,19 @@ static inline const float *bg_compat_prone_debug_color(
 {
     switch (color) {
     case BG_PRONE_DEBUG_RED:
-        return bg_proneColorRed;
+        return colorRed;
     case BG_PRONE_DEBUG_GREEN:
-        return bg_proneColorGreen;
+        return colorGreen;
     case BG_PRONE_DEBUG_YELLOW:
-        return bg_proneColorYellow;
+        return colorYellow;
     case BG_PRONE_DEBUG_MAGENTA:
-        return bg_proneColorMagenta;
+        return colorMagenta;
     case BG_PRONE_DEBUG_CYAN:
-        return bg_proneColorCyan;
+        return colorCyan;
     case BG_PRONE_DEBUG_MEDIUM_CYAN:
-        return bg_proneColorMediumCyan;
+        return colorMdCyan;
     }
-    return bg_proneColorRed;
+    return colorRed;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: expose the cgame-owned diagnostic cvars to the

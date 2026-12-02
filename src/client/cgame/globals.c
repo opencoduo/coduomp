@@ -468,23 +468,28 @@ const float cg_soundChannelFullVolumes[SND_ALIAS_CHANNEL_COUNT] = {
  * This is the canonical Quake vec3_origin, now defined by src/math. The
  * mechanical export had truncated the run to a single 0x00000000 u32 and
  * mislabeled it; the three-dword read pattern above proves the shared type. */
+/* Source: uo_cgame_mp_x86.dll .rdata 0x30071f64..0x30072093, directly after
+ * vec3_origin: the q_math colour table, as in game (movement.c). Only the
+ * entries below are referenced in cgame (red..medium cyan by
+ * BG_CheckProneValid, white by seven pushes); the unreferenced remainder of the
+ * table is not carried here. */
 /* Source: uo_cgame_mp_x86.dll 0x30071f74..0x30071f83 (.rdata). */
-const vec4_t bg_proneColorRed = { 1.0f, 0.0f, 0.0f, 1.0f };
+const vec4_t colorRed = { 1.0f, 0.0f, 0.0f, 1.0f };
 /* Source: uo_cgame_mp_x86.dll 0x30071f84..0x30071f93 (.rdata). */
-const vec4_t bg_proneColorGreen = { 0.0f, 1.0f, 0.0f, 1.0f };
+const vec4_t colorGreen = { 0.0f, 1.0f, 0.0f, 1.0f };
 /* Source: uo_cgame_mp_x86.dll 0x30071fb4..0x30071fc3 (.rdata). */
-const vec4_t bg_proneColorYellow = { 1.0f, 1.0f, 0.0f, 1.0f };
+const vec4_t colorYellow = { 1.0f, 1.0f, 0.0f, 1.0f };
 /* Source: uo_cgame_mp_x86.dll 0x30071fe4..0x30071ff3 (.rdata). */
-const vec4_t bg_proneColorMagenta = { 1.0f, 0.0f, 1.0f, 1.0f };
+const vec4_t colorMagenta = { 1.0f, 0.0f, 1.0f, 1.0f };
 /* Source: uo_cgame_mp_x86.dll 0x30071ff4..0x30072003 (.rdata). */
-const vec4_t bg_proneColorCyan = { 0.0f, 1.0f, 1.0f, 1.0f };
-/* Source: uo_cgame_mp_x86.dll 0x30072014..0x30072023 (.rdata). Client-specific
- * medium cyan: raw component bits are 0, 0x3f000000, 0x3f000000, 0x3f800000. */
-const vec4_t bg_proneColorMediumCyan = { 0.0f, 0.5f, 0.5f, 1.0f };
+const vec4_t colorCyan = { 0.0f, 1.0f, 1.0f, 1.0f };
+/* Source: uo_cgame_mp_x86.dll 0x30072014..0x30072023 (.rdata). Medium cyan:
+ * raw component bits are 0, 0x3f000000, 0x3f000000, 0x3f800000. */
+const vec4_t colorMdCyan = { 0.0f, 0.5f, 0.5f, 1.0f };
 /* Source: uo_cgame_mp_x86.dll 0x30072034 (.rdata); refs=7 width=imm; first=0x3000ccf6; owner=veh_findvaliddismountspot.
  * Example: 3000ccf6   68 34 20 07 30               PUSH 0x30072034 | 3000cd71   68 34 20 07 30               PUSH 0x30072034 | 30017ebb   68 34 20 07 30               PUSH 0x30072034
  */
-const vec4_t cg_colorWhite = { 1.0f, 1.0f, 1.0f, 1.0f };
+const vec4_t colorWhite = { 1.0f, 1.0f, 1.0f, 1.0f };
 /* Source: uo_cgame_mp_x86.dll 0x3007285c (.rdata); refs=4 width=imm; first=0x300016e5; owner=bg_calculateweaponposition_sway.
  * Example: 300016e5   68 5c 28 07 30               PUSH 0x3007285c | 30005b55   68 5c 28 07 30               PUSH 0x3007285c | 3001e989   68 5c 28 07 30               PUSH 0x3007285c
  */
