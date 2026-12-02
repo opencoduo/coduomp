@@ -189,7 +189,7 @@ void XSurfaceGetTris(const XSurface *surface,
     }
 }
 
-uint8_t *XSurfaceGetBlendInfoArray(const XSurface *surface)
+uint8_t *XSurfaceGetVertexInfoArray(const XSurface *surface)
 {
     /* Windows returns this pointer in EAX.  Linux returns a one-pointer
      * aggregate through a hidden result slot (0x080c426a); the observable
@@ -203,7 +203,7 @@ vec2_t *XSurfaceGetTexCoordArray(const XSurface *surface)
     return surface->texCoords;
 }
 
-XSurfaceWeightedPoint *XSurfaceGetVertexInfoArray(
+XSurfaceWeightedPoint *XSurfaceGetBlendInfoArray(
     const XSurface *surface)
 {
     return surface->weightedPoints;
