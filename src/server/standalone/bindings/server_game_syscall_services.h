@@ -90,14 +90,14 @@ static inline void server_compat_game_debug_line(
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: bind the common syscall IDs to the dedicated
- * engine's original default-only surface implementation. */
+ * engine's surface-type name table. */
 static inline int32_t server_compat_surface_type_from_name(const char *name)
 {
     return SurfaceTypeFromName(name);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: reverse lookup binding for the same dedicated
- * default-only surface implementation. */
+ * surface-type name table. */
 static inline const char *server_compat_surface_type_to_name(int32_t type)
 {
     return SurfaceTypeToName(type);
