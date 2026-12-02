@@ -30,7 +30,8 @@ char ColorIndex(char value)
 
 /*
  * CoDUOMP.exe 0x0044f2e0, uo_cgame_mp_x86.dll 0x3004e0d0,
- * uo_ui_mp_x86.dll 0x40006100 and 0x40007820, uo_game_mp_x86.dll
+ * uo_ui_mp_x86.dll 0x40006100 (and its byte-identical UI_ClampCvar at
+ * 0x40007820), uo_game_mp_x86.dll
  * 0x200578f0, coduo_lnxded 0x08086298, and game.mp.uo.i386.so RVA
  * 0x00092ccc all return minimum below the lower bound, maximum above the
  * upper bound, and the original value otherwise.  The two Linux bodies are
