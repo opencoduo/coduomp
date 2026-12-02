@@ -3,8 +3,8 @@
 
 // Source: uo_ui_mp_x86.dll 0x4000d790..0x4000d7df
 // Evidence: cgame_mp/mcode/uo_ui_mp_x86/FUN_4000d790_4000d7df.mcode
-// Exact same-module PPC symbol: UI_BinaryServerInsertion.
-void UI_BinaryServerInsertion(int32_t index, int32_t server)
+// Exact same-module PPC symbol: UI_InsertServerIntoDisplayList.
+void UI_InsertServerIntoDisplayList(int32_t index, int32_t server)
 {
     int32_t shiftIndex;
 
@@ -48,8 +48,8 @@ void UI_RemoveServerFromDisplayList(int32_t server)
 
 // Source: uo_ui_mp_x86.dll 0x4000d830..0x4000d8a6
 // Evidence: cgame_mp/mcode/uo_ui_mp_x86/FUN_4000d830_4000d8a6.mcode
-// Exact same-module PPC symbol: UI_InsertServerIntoDisplayList.
-void UI_InsertServerIntoDisplayList(int32_t server)
+// Exact same-module PPC symbol: UI_BinaryServerInsertion.
+void UI_BinaryServerInsertion(int32_t server)
 {
     int32_t range = ui_displayServerCount;
     int32_t offset = 0;
@@ -63,7 +63,7 @@ void UI_InsertServerIntoDisplayList(int32_t server)
             ui_netSource, ui_serverSortKey, ui_serverSortDirection, server,
             ui_displayServers[middle]);
         if (comparison == 0) {
-            UI_BinaryServerInsertion(middle, server);
+            UI_InsertServerIntoDisplayList(middle, server);
             return;
         }
         if (comparison > 0) {
@@ -78,5 +78,5 @@ void UI_InsertServerIntoDisplayList(int32_t server)
     if (comparison > 0) {
         ++offset;
     }
-    UI_BinaryServerInsertion(offset, server);
+    UI_InsertServerIntoDisplayList(offset, server);
 }

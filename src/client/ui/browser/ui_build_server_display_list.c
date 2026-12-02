@@ -183,7 +183,7 @@ void UI_BuildServerDisplayList(int32_t force)
             continue;
         }
 
-        UI_InsertServerIntoDisplayList(server);
+        UI_BinaryServerInsertion(server);
         if (ping > 0) {
             trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
             ++ui_filteredServerCount;
