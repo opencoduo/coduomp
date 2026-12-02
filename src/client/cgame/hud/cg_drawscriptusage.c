@@ -34,7 +34,7 @@
  *   arg2 = 92.8f / 108.8f / 124.8f         y position (16.0 pitch per line)
  *   arg3 = 5                               style/font id
  *   arg4 = 1/3 (0.33333334f)               scale
- *   arg5 = &cg_colorWhite     color pointer (the shared 1.0f .rdata
+ *   arg5 = &colorWhite        color pointer (the shared 1.0f .rdata
  *                                          const, start of a white RGBA)
  *   arg6 = va() result                     the formatted text string
  *   arg7 = 8.0f                            width / char size
@@ -81,7 +81,7 @@ void CG_DrawScriptUsage(void)
                   CG_FloatBits(CG_SCRIPTSTAT_Y0),
                   CG_SCRIPTSTAT_STYLE,
                   CG_FloatBits(CG_SCRIPTSTAT_SCALE),
-                  (intptr_t)&cg_colorWhite,
+                  (intptr_t)&colorWhite,
                   (intptr_t)text,
                   CG_FloatBits(CG_SCRIPTSTAT_WIDTH),
                   CG_SCRIPTSTAT_EXTRA,
@@ -95,7 +95,7 @@ void CG_DrawScriptUsage(void)
                   CG_FloatBits(CG_SCRIPTSTAT_Y0 + CG_SCRIPTSTAT_Y_STEP),
                   CG_SCRIPTSTAT_STYLE,
                   CG_FloatBits(CG_SCRIPTSTAT_SCALE),
-                  (intptr_t)&cg_colorWhite,
+                  (intptr_t)&colorWhite,
                   (intptr_t)text,
                   CG_FloatBits(CG_SCRIPTSTAT_WIDTH),
                   CG_SCRIPTSTAT_EXTRA,
@@ -109,7 +109,7 @@ void CG_DrawScriptUsage(void)
                   CG_FloatBits(CG_SCRIPTSTAT_Y0 + 2.0f * CG_SCRIPTSTAT_Y_STEP),
                   CG_SCRIPTSTAT_STYLE,
                   CG_FloatBits(CG_SCRIPTSTAT_SCALE),
-                  (intptr_t)&cg_colorWhite,
+                  (intptr_t)&colorWhite,
                   (intptr_t)text,
                   CG_FloatBits(CG_SCRIPTSTAT_WIDTH),
                   CG_SCRIPTSTAT_EXTRA,

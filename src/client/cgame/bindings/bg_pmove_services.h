@@ -42,7 +42,7 @@ static inline void bg_compat_pmove_debug_line(const vec3_t start,
                                               const vec3_t end)
 {
     cgame_syscall(CG_ADD_DEBUG_LINE, (intptr_t)start, (intptr_t)end,
-                  (intptr_t)&cg_colorWhite, qtrue, qtrue);
+                  (intptr_t)&colorWhite, qtrue, qtrue);
 }
 
 static inline void bg_compat_pmove_debug_arc(const vec3_t center,
@@ -50,7 +50,7 @@ static inline void bg_compat_pmove_debug_arc(const vec3_t center,
                                              float endAngle)
 {
     CG_DebugCircleEx(center, qtrue, 16.0f, startAngle, endAngle,
-                     cg_colorWhite, qtrue);
+                     colorWhite, qtrue);
 }
 
 #endif

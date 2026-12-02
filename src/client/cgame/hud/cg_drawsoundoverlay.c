@@ -62,7 +62,7 @@
  * Screen scale: CG_DrawStringExt(adjustFlag=0) divides x/width by
  * cgs.screenXScale (0x30447aa4) and the y-sum/height-scale by cgs.screenYScale
  * (0x30447aa8), the CG_AdjustFrom640 rescale. The colour pointer passed is the
- * shared white .rdata constant cg_colorWhite (0x30072034), start of
+ * shared white .rdata constant colorWhite (0x30072034), start of
  * a {1,1,1,1} RGBA. 1.0f is the .rdata pool constant at 0x3007bce0.
  *
  * /GS: a stack cookie from the __security_cookie global (0x30081650) is saved on
@@ -120,7 +120,7 @@ void CG_DrawSoundOverlay(void)
     const char *headerText = va(cg_soundDebugHeaderFormat,
                                 cpuForHeader, provider, bits, khz, chan);
     CG_DrawStringExt(1, 0,
-                            cg_colorWhite,
+                            colorWhite,
                             CG_SNDINFO_HEADER_X, CG_SNDINFO_HEADER_Y,
                             (void *)headerText,
                             CG_SNDINFO_TEXT_W, CG_SNDINFO_TEXT_H, 0);
@@ -199,7 +199,7 @@ void CG_DrawSoundOverlay(void)
                           CG_FloatBits(sumArg),
                           5,                               /* style (PUSH 5) */
                           CG_FloatBits(scaleArg),
-                          (intptr_t)&cg_colorWhite,
+                          (intptr_t)&colorWhite,
                           (intptr_t)lineText,
                           CG_FloatBits(widthArg),
                           0,
