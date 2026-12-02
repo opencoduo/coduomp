@@ -1751,7 +1751,7 @@ image_t *R_LoadCubeMapImage(const char *name, uint32_t flags,
 
         if (baseNameLength + sizeof("_**.tga") - 1 >=
             R_IMAGE_NAME_SIZE) {
-            ri.Error(ERR_DROP, "Cube map name will exceed max qpath\n");
+            ri.Printf(R_PRINT_WARNING, "Cube map name will exceed max qpath\n");
             return NULL;
         }
 
@@ -1778,22 +1778,22 @@ image_t *R_LoadCubeMapImage(const char *name, uint32_t flags,
                 height = faceHeight;
                 commonFormat = faceFormat;
                 if (width != height) {
-                    ri.Error(ERR_DROP,
+                    ri.Printf(R_PRINT_WARNING,
                              "Cube map face images should be square ('%s')\n",
                              faceName);
                     return NULL;
                 }
             } else {
                 if (width != faceWidth || height != faceHeight) {
-                    ri.Error(ERR_DROP,
+                    ri.Printf(R_PRINT_WARNING,
                              "Cube map face images are not all the same size "
                              "('%s')\n",
                              faceName);
                     return NULL;
                 }
                 if (commonFormat != faceFormat) {
-                    ri.Error(
-                        ERR_DROP,
+                    ri.Printf(
+                        R_PRINT_WARNING,
                         "Cube map face images are not all the same format "
                         "('%s')\n",
                         faceName);
