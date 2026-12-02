@@ -1602,7 +1602,7 @@ initialize_backend:
     mss_anyMasters = qfalse;
     mss_effectVolume = Com_Clamp(
         MSS_SILENT_VOLUME, MSS_FULL_VOLUME, mss_volume->value);
-    mss_musicGain = Com_ClampFloat(
+    mss_musicGain = Com_Clamp(
         MSS_SILENT_VOLUME, MSS_FULL_VOLUME, mss_musicVolume->value);
     if (coduomp_audio_uses_miles()) {
         Com_Printf("------- Miles successfully initialized -------\n");
