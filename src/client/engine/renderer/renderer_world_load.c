@@ -729,15 +729,17 @@ void R_LoadLights(const lump_t *lightLump)
             memset(light->ambient, 0, sizeof(light->ambient));
             memcpy(light->diffuse, rendererWorldData.sunDiffuseColor,
                    sizeof(light->diffuse));
+            /* 0x0050c747..0x0050c76f: (blue + red) + green. */
             light->intensity =
-                light->diffuse[0] * luminanceRed +
-                light->diffuse[1] * luminanceGreen +
-                light->diffuse[2] * luminanceBlue;
+                (light->diffuse[2] * luminanceBlue +
+                 light->diffuse[0] * luminanceRed) +
+                light->diffuse[1] * luminanceGreen;
             rendererWorldData.sunLight = light;
+            /* 0x0050c772..0x0050c79e: (blue + green) + red. */
             rendererWorldData.entitySunLightIntensity =
-                rendererWorldData.entityAmbientScale[0] * luminanceRed +
-                rendererWorldData.entityAmbientScale[1] * luminanceGreen +
-                rendererWorldData.entityAmbientScale[2] * luminanceBlue;
+                (rendererWorldData.entityAmbientScale[2] * luminanceBlue +
+                 rendererWorldData.entityAmbientScale[1] * luminanceGreen) +
+                rendererWorldData.entityAmbientScale[0] * luminanceRed;
         } else {
             /* The surviving scaled-color-0 register feeds both 0x0050c7a8
              * and 0x0050c7d3; components 1/2 reload their float spills. */
