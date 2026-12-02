@@ -369,7 +369,6 @@ LAYOUT_LIBM_C_SOURCES := \
 	src/compat/libm/coduo_libm_sqrt.c
 
 LAYOUT_CLIENT_COMMON_C_SOURCES := \
-	src/client/common/client_common.c \
 	src/client/common/client_legacy_crt.c \
 	src/client/common/localized_float.c
 
@@ -377,7 +376,6 @@ LAYOUT_CLIENT_MATH_C_SOURCES := \
 	src/client/math/client_dobj_matrix.c \
 	src/client/math/client_geometry.c \
 	src/client/math/client_quaternion.c \
-	src/client/math/client_rotation.c \
 	src/client/math/client_rounding.c \
 	src/client/math/client_vector_util.c
 

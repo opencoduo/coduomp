@@ -591,7 +591,7 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
          * the blended barrel angles/origin back into the player centity.
          */
         {
-            float   rootMoveDelta[3]; /* s_44 out-buffer (0x9d arg4): RotatePoint2D'd
+            float   rootMoveDelta[3]; /* s_44 out-buffer (0x9d arg4): VectorAngleMultiply'd
                                        * to a position, then + tag_weapon translation */
             float   rootRotationDelta[3]; /* s_5c out-buffer (0x9d arg3): its
                                             * leading vec2 is fed to RotationToYaw */
@@ -610,7 +610,7 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
             /* Rotate the s_44 buffer's XY by weaponYaw, then offset by the tag_weapon
              * world translation → the barrel world origin XY. The Z of the barrel
              * origin is the raw aimAlongUp dot (see setup). (0x300342a2..0x300342d3) */
-            RotatePoint2D(rootMoveDelta, weaponYaw);
+            VectorAngleMultiply(rootMoveDelta, weaponYaw);
             barrelAxis.origin[0] = rootMoveDelta[0] + weaponMatrix->origin[0];
             barrelAxis.origin[1] = rootMoveDelta[1] + weaponMatrix->origin[1];
             barrelAxis.origin[2] = aimAlongUp;

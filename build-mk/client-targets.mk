@@ -72,12 +72,10 @@ CLIENT_MODULE_MATH_C_SOURCES := \
 	$(CLIENT_MODULE_MATH_DIR)/client_geometry.c \
 	$(CLIENT_MODULE_MATH_DIR)/client_dobj_matrix.c \
 	$(CLIENT_MODULE_MATH_DIR)/client_quaternion.c \
-	$(CLIENT_MODULE_MATH_DIR)/client_rotation.c \
 	$(CLIENT_MODULE_MATH_DIR)/client_rounding.c \
 	$(CLIENT_MODULE_MATH_DIR)/client_vector_util.c
 SHARED_CLIENT_COMMON_DIR := src/client/common
 SHARED_CLIENT_COMMON_C_SOURCES := \
-	$(SHARED_CLIENT_COMMON_DIR)/client_common.c \
 	$(SHARED_CLIENT_COMMON_DIR)/client_legacy_crt.c \
 	$(SHARED_CLIENT_COMMON_DIR)/localized_float.c
 CODUOMP_SHARED_MATH_C_SOURCES := $(SHARED_MATH_C_SOURCES) \

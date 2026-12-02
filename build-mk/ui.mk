@@ -35,7 +35,6 @@ SHARED_C_SOURCES := $(ROOT)/src/qcommon/com_parse.c \
 	$(ROOT)/src/compat/crt/qsort_compat.c \
 	$(ROOT)/src/compat/crt/sin_cos_compat.c \
 	$(ROOT)/src/compat/crt/sqrt_compat.c \
-	$(ROOT)/src/client/common/client_common.c \
 	$(ROOT)/src/client/common/client_legacy_crt.c \
 	$(ROOT)/src/client/common/localized_float.c \
 	$(ROOT)/src/client/menu/ui_parse.c \
@@ -104,7 +103,6 @@ SHARED_C_SOURCES := $(ROOT)/src/qcommon/com_parse.c \
 	$(ROOT)/src/client/math/client_geometry.c \
 	$(ROOT)/src/client/math/client_dobj_matrix.c \
 	$(ROOT)/src/client/math/client_quaternion.c \
-	$(ROOT)/src/client/math/client_rotation.c \
 	$(ROOT)/src/client/math/client_rounding.c \
 	$(ROOT)/src/client/math/client_vector_util.c \
 	$(ROOT)/src/math/q_math.c \

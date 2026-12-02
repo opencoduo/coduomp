@@ -158,7 +158,7 @@ void UI_Init(void)
         "ui_mp/assets/server_hardware_mac_listen", R_IMAGE_TRACK_UI);
     ui_punkbusterShader = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/punkbusterlogo", R_IMAGE_TRACK_UI);
-    ui_compat_lan_load_cached_servers();
+    trap_LAN_LoadCachedServers();
 
     if (ui_serverSortKey != LAN_SERVER_SORT_PING) {
         ui_serverSortKey = LAN_SERVER_SORT_PING;

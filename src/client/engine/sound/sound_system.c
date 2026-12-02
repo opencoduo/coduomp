@@ -1600,7 +1600,7 @@ initialize_backend:
     mss_soundTime = (int32_t)Sys_Milliseconds();
     mss_lastSoundTime = mss_soundTime;
     mss_anyMasters = qfalse;
-    mss_effectVolume = Com_ClampFloat(
+    mss_effectVolume = Com_Clamp(
         MSS_SILENT_VOLUME, MSS_FULL_VOLUME, mss_volume->value);
     mss_musicGain = Com_ClampFloat(
         MSS_SILENT_VOLUME, MSS_FULL_VOLUME, mss_musicVolume->value);

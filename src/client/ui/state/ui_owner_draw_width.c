@@ -33,11 +33,9 @@ int32_t UI_OwnerDrawWidth(int32_t ownerDraw, int32_t font, float scale)
 
     switch (ownerDraw) {
     case UI_OWNERDRAW_HANDICAP: {
-        /* The DLL calls Com_ClampFloat (0x40006100) here, not the byte-identical
-         * sibling Com_Clamp (0x40007820): CALL 0x40006100 at 0x4000a1d8. Both have
-         * the same body/signature so the value is unchanged; this is a call-target
-         * (machine-code parity) fix, not a behavior change. */
-        float handicap = Com_ClampFloat(
+        /* The DLL calls Com_Clamp (0x40006100) here, not the byte-identical
+         * UI_ClampCvar (0x40007820): CALL 0x40006100 at 0x4000a1d8. */
+        float handicap = Com_Clamp(
             (float)UI_HANDICAP_MINIMUM, (float)UI_HANDICAP_MAXIMUM,
             trap_Cvar_VariableValue("handicap"));
         text = ui_handicapLabels[

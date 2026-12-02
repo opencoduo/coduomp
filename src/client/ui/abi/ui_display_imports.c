@@ -119,16 +119,14 @@ long double ui_compat_display_cvar_value(const char *name)
     return (long double)trap_Cvar_VariableValue(name);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the direct command-86 call site
-// at uo_ui_mp_x86.dll 0x4000fd14.
-void ui_compat_lan_load_cached_servers(void)
+// Syscall 86, retail body 0x4001dab0; inlined at its call site 0x4000fd14.
+void trap_LAN_LoadCachedServers(void)
 {
     ui_syscall(UI_LAN_LOAD_CACHED_SERVERS);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the direct command-98 call site
-// at uo_ui_mp_x86.dll 0x4000cabb.
-qboolean ui_compat_lan_server_is_punkbuster(int32_t source, int32_t server)
+// Syscall 98, retail body 0x4001da70; inlined at its call site 0x4000cabb.
+qboolean trap_LAN_GetServerPunkBuster(int32_t source, int32_t server)
 {
     return (qboolean)ui_syscall(UI_LAN_SERVER_IS_PUNKBUSTER,
                                 (intptr_t)source, (intptr_t)server);
