@@ -97,7 +97,7 @@ void UI_BuildServerDisplayList(int32_t force)
         if (ui_netSource == LAN_SERVER_SOURCE_FAVORITES) {
             UI_RemoveServerFromDisplayList(server);
             if (ping <= 0) {
-                UI_InsertServerIntoDisplayList(server);
+                UI_BinaryServerInsertion(server);
                 continue;
             }
         }
