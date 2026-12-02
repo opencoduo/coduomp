@@ -176,7 +176,7 @@ void UI_BuildServerDisplayList(int32_t force)
         if (ui_netSource == LAN_SERVER_SOURCE_FAVORITES) {
             UI_RemoveServerFromDisplayList(server);
         }
-        UI_InsertServerIntoDisplayList(server);
+        UI_BinaryServerInsertion(server);
         if (ping > 0) {
             trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
             ++ui_filteredServerCount;
