@@ -619,6 +619,10 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
     float currentY = y;
     renderer_rgba8_t currentColor = originalColor;
     int32_t characterIndex = 0;
+    /* 0x004c044f: the glyph left offset starts at zero and is not reset by
+     * colour codes or line controls; the end-of-text cursor reuses the value
+     * left by the last drawn glyph (0x004c08da). */
+    float glyphLeftOffset = 0.0f;
 
     if (rendererMultibyteTextEnabled != qfalse) {
         asianScale = R_GetAsianScale(font, scale);
@@ -716,6 +720,7 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
             leftOffset +=
                 (fixedAdvance - characterScale * glyph->xSkip) * 0.5f;
         }
+        glyphLeftOffset = leftOffset;
 
         if (textStyle == R_TEXT_STYLE_SHADOWED ||
             textStyle == R_TEXT_STYLE_SHADOWED_MORE) {
@@ -744,11 +749,14 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
             (((int32_t)Sys_Milliseconds() / R_CURSOR_BLINK_INTERVAL_MSEC) & 1) != 0) {
             glyphInfo_t *cursorGlyph = &font->glyphs[cursorCharacter];
 
+            /* 0x004c0721..0x004c0800: the cursor shares the glyph's
+             * left-adjusted x and is drawn at the unadjusted font scale
+             * (0x004c07db). */
             RB_Text_PaintChar(cursorGlyph->glyph,
-                              currentX,
+                              currentX + leftOffset,
                               currentY - characterScale * cursorGlyph->top,
                               (float)cursorGlyph->imageWidth,
-                              (float)cursorGlyph->imageHeight, characterScale,
+                              (float)cursorGlyph->imageHeight, effectiveScale,
                               cursorGlyph->s, cursorGlyph->t,
                               cursorGlyph->s2, cursorGlyph->t2,
                               &currentColor);
@@ -766,7 +774,7 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
         glyphInfo_t *cursorGlyph = &font->glyphs[cursorCharacter];
 
         RB_Text_PaintChar(cursorGlyph->glyph,
-                          currentX,
+                          glyphLeftOffset + currentX,
                           currentY - effectiveScale * cursorGlyph->top,
                           (float)cursorGlyph->imageWidth,
                           (float)cursorGlyph->imageHeight, effectiveScale,
