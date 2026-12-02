@@ -242,9 +242,6 @@ void Window_Paint(windowDef_t *window, float fadeAmount, float fadeInAmount,
                   float fadeClamp, float fadeCycle);
 void Menu_Paint(menuDef_t *menu, qboolean forcePaint);
 
-void Copy40Bytes(void *destination, const void *source);
-int32_t HexDigitValue(char character);
-char LocaleDecimalSeparator(language_t locale);
 qboolean Display_KeyBindPending(void);
 void AdjustFrom640(float *x, float *y, float *width, float *height);
 

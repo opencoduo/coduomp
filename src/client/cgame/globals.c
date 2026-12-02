@@ -1448,44 +1448,8 @@ vmCvar_t *const cg_shockParamTargets[CG_SHOCK_PARAM_COUNT] = {
     &cg_shockMouseMaxYawSpeed, &cg_shockMouseSensitivityScale,
     &cg_shockMouseFadeTime,
 };
-/* Source: uo_cgame_mp_x86.dll 0x30085ea0 (.data); refs=3 width=imm; first=0x3003f7bb; owner=scr_vehicle_damagescale.
- * Example: 3003f7bb   68 a0 5e 08 30               PUSH 0x30085ea0 | 3003f846   68 a0 5e 08 30               PUSH 0x30085ea0 | 3003f8b8   68 a0 5e 08 30               PUSH 0x30085ea0
- */
-uint32_t cg_vehicleDamageBoundsMinsBits[3] = {
-    0xc0800000u, 0xc0800000u, 0xc0800000u
-};
-/* Source: uo_cgame_mp_x86.dll 0x30085eac (.data); refs=1 width=imm; first=0x3003f7df; owner=scr_vehicle_damagescale.
- * Example: 3003f7df   bb ac 5e 08 30               MOV EBX,0x30085eac
- */
-uint32_t cg_vehicleDamageBoundsMaxsBits[3] = {
-    0x40800000u, 0x40800000u, 0x40800000u
-};
-/* Source: uo_cgame_mp_x86.dll 0x30085eb8 (.data); refs=1 width=imm; first=0x3003fd06; owner=pm_weapon_finishweaponchange.
- * Example: 3003fd06   68 b8 5e 08 30               PUSH 0x30085eb8
- */
-uint32_t cg_weaponChangeBoundsMinsBits[3] = {
-    0xc1000000u, 0xc1000000u, 0xc1000000u
-};
-/* Source: uo_cgame_mp_x86.dll 0x30085ec4 (.data); refs=1 width=imm; first=0x3003fcc0; owner=pm_weapon_finishweaponchange.
- * Example: 3003fcc0   bb c4 5e 08 30               MOV EBX,0x30085ec4
- */
-uint32_t cg_weaponChangeBoundsMaxsBits[3] = {
-    0x41000000u, 0x41000000u, 0x41000000u
-};
 /* Source: uo_cgame_mp_x86.dll 0x30085ed0 (.data). */
 float cg_weaponChangeAngleLimit = 90.0f;
-/* Source: uo_cgame_mp_x86.dll 0x30085ed4 (.data); refs=1 width=imm; first=0x30041d52; owner=pm_ufomove.
- * Example: 30041d52   68 d4 5e 08 30               PUSH 0x30085ed4
- */
-uint32_t cg_ufoMoveBoundsMinsBits[3] = {
-    0xc1000000u, 0xc1000000u, 0xc1000000u
-};
-/* Source: uo_cgame_mp_x86.dll 0x30085ee0 (.data); refs=1 width=imm; first=0x30041d72; owner=pm_ufomove.
- * Example: 30041d72   bb e0 5e 08 30               MOV EBX,0x30085ee0
- */
-uint32_t cg_ufoMoveBoundsMaxsBits[3] = {
-    0x41000000u, 0x41000000u, 0x41000000u
-};
 /* Source: uo_cgame_mp_x86.dll 0x30085eec (.data); refs=6 width=4; first=0x300463f5; owner=item_listbox_paint.
  * Example: 300463f5   8b 15 ec 5e 08 30            MOV EDX,dword ptr [0x30085eec] | 3004642f   8b 0d ec 5e 08 30            MOV ECX,dword ptr [0x30085eec] | 30047e15   8b 04 8d ec 5e 08 30         MOV EAX,dword ptr [ECX*0x4 + 0x30085eec]
  * PE_RELOCATION_VALUES_VERIFIED: six tag-string pointers match the PE.

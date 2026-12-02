@@ -1331,19 +1331,7 @@ extern team_t cg_scoreboardLeadTeam;
 #define CG_SHOCK_PARAM_COUNT 27
 extern const char *const cg_shockParamNames[CG_SHOCK_PARAM_COUNT];   /* 0x30085dc0 */
 extern vmCvar_t *const cg_shockParamTargets[CG_SHOCK_PARAM_COUNT];   /* 0x30085e30 */
-/* 0x30085ea0 .data refs=3 width=imm first=0x3003f7bb owner=scr_vehicle_damagescale */
-extern uint32_t cg_vehicleDamageBoundsMinsBits[3];
-/* 0x30085eac .data refs=1 width=imm first=0x3003f7df owner=scr_vehicle_damagescale */
-extern uint32_t cg_vehicleDamageBoundsMaxsBits[3];
-/* 0x30085eb8 .data refs=1 width=imm first=0x3003fd06 owner=pm_weapon_finishweaponchange */
-extern uint32_t cg_weaponChangeBoundsMinsBits[3];
-/* 0x30085ec4 .data refs=1 width=imm first=0x3003fcc0 owner=pm_weapon_finishweaponchange */
-extern uint32_t cg_weaponChangeBoundsMaxsBits[3];
 extern float cg_weaponChangeAngleLimit;
-/* 0x30085ed4 .data refs=1 width=imm first=0x30041d52 owner=pm_ufomove */
-extern uint32_t cg_ufoMoveBoundsMinsBits[3];
-/* 0x30085ee0 .data refs=1 width=imm first=0x30041d72 owner=pm_ufomove */
-extern uint32_t cg_ufoMoveBoundsMaxsBits[3];
 /* 0x30085eec .data refs=6 width=4 first=0x300463f5 owner=item_listbox_paint.
  * const char *[6]: the muzzle/flash bone-tag name table -- "tag_flash", "tag_flash_11",
  * "tag_flash_2", "tag_flash_22", "tag_altfire", "tag_secondary_flash". Read at element 0
