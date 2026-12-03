@@ -148,10 +148,11 @@ void CL_SubtitlePrint(const char *reference, int32_t timeMs,
         Con_OneTimeInit();
     }
 
+    /* A negative time reaches the line store as zero (0x00401efe..0x00401f19).
+     * CL_ConsolePrint applies that clamp itself; clamping here first would
+     * turn it into the default subtitle time. */
     if (timeMs == 0) {
         timeMs = CL_SUBTITLE_DEFAULT_TIME_MSEC;
-    } else if (timeMs < 0) {
-        timeMs = 0;
     }
 
     CL_ConsolePrint(text, CON_DEST_SUBTITLE, timeMs, lineWidth);

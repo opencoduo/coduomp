@@ -1025,6 +1025,9 @@ void Key_KeynumToStringBuf(int32_t key, char *buffer,
  * both the cgame VM dispatcher and UI dispatcher call sites. */
 void Key_SetBinding(int32_t key, const char *binding)
 {
+    /* An unbound key number returns without a message (0x0040ea60..0x0040ea63). */
+    if (key == -1)
+        return;
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if ((uint32_t)key >= (uint32_t)MAX_KEYS) {
         Com_Printf("WARNING: Key_SetBinding: invalid key number %i\n", key);

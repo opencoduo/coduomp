@@ -583,8 +583,19 @@ void ChopWindingInPlace(winding_t **winding, const vec3_t normal,
         const int32_t side = sides[pointIndex];
         const float *const point = source->p[pointIndex];
 
-        if (side == CM_WINDING_SIDE_ON ||
-            side == CM_WINDING_SIDE_FRONT) {
+        /* 0x004225f6..0x00422622 keeps an on-plane point and moves to the
+         * next point without generating a split point. */
+        if (side == CM_WINDING_SIDE_ON) {
+            for (int32_t axis = 0;
+                 axis < CM_PATCH_VECTOR_AXIS_COUNT;
+                 ++axis) {
+                front->p[front->numpoints][axis] = point[axis];
+            }
+            front->numpoints++;
+            continue;
+        }
+
+        if (side == CM_WINDING_SIDE_FRONT) {
             for (int32_t axis = 0;
                  axis < CM_PATCH_VECTOR_AXIS_COUNT;
                  ++axis) {
