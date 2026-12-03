@@ -172,6 +172,8 @@ void PrintCDSError(int32_t result);
 renderer_mode_set_result_t GLW_SetMode(
     const char *driverName, int32_t mode, int32_t colorBits,
     qboolean fullscreen);
+qboolean GLW_StartDriverAndSetMode(const char *driverName, int32_t mode,
+                                   int32_t colorBits, qboolean fullscreen);
 qboolean GLW_CheckOpenGLVersion(int32_t requiredMajor,
                                 int32_t requiredMinor);
 qboolean GLW_HasExtension(const char *extensionString,
