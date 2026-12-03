@@ -13,9 +13,13 @@ void TempMemoryReset(void)
 uint8_t *TempMalloc(size_t size)
 {
     size_t oldSize = script_codeTempSize;
+    size_t newSize = oldSize + size;
+    uint8_t *pos = (uint8_t *)Hunk_ReallocateTempMemory(newSize) + oldSize;
 
-    script_codeTempSize += size;
-    return (uint8_t *)Hunk_ReallocateTempMemory(script_codeTempSize) + oldSize;
+    /* The new size is committed only after the reallocation returns
+     * (0x00482eea call, 0x00482ef5 store). */
+    script_codeTempSize = newSize;
+    return pos;
 }
 
 /* Sources: CoDUOMP.exe 0x00482f00..0x00482f2b and coduo_lnxded
