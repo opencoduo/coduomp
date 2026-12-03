@@ -8,6 +8,7 @@
 extern "C" {
 #endif
 
+void _copyDWord(unsigned int *dest, const unsigned int constant, const unsigned int count);
 void Com_Memcpy(void *destination, const void *source, size_t count);
 void Com_Memset(void *destination, int32_t value, size_t count);
 char *CopyStringInternal(const char *string);
