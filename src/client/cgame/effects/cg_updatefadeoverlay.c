@@ -66,7 +66,7 @@ qboolean CG_UpdateFadeOverlay(shellshock_t *overlay, int32_t startTime,
          *   store st0 as 32-bit float (FSTP float [ESP+0xc]) then reload it, add the
          *   double constant 2^-30 (0x3007be50 = 9.313225746154785e-10), and FISTP to
          *   a 32-bit int. FISTP uses the default round-to-nearest mode (modeled with
-         *   nearbyint, which honors the current FPU rounding mode); the tiny nudge
+         *   the shared portable nearest-even conversion); the tiny nudge
          *   biases an exact half so it does not round down. The intermediate product
          *   is stored/reloaded at single precision, so the outer float cast is
          *   load-bearing (it truncates the mantissa exactly as FSTP float does). */

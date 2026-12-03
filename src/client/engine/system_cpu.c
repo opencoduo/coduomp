@@ -3,6 +3,7 @@
 #endif
 
 #include "compat/coduo_compiler.h"
+#include "compat/coduo_fp_conversion.h"
 #include "q_shared.h"
 
 #include "platform/dynamic_library_boundary.h"
@@ -176,17 +177,11 @@ sysCpuClass_t Sys_DetectCpuClass(void)
  * Exact source name is unavailable because this Windows-only helper has no
  * direct call site and no same-module Mac counterpart. The x87 body adds the
  * exact double at 0x005b9bd0 before FISTP converts under the active rounding
- * mode. Masked invalid conversions produce INT32_MIN. */
+ * mode. Masked invalid conversions produce INT32_MIN. The portable
+ * conversion rounds the binary64 sum to nearest even on every host. */
 int32_t Sys_RoundPositiveFloatToInt(float value)
 {
-    const double rounded =
-        rint((double)value + sysRoundHalfBias);
-
-    if (!(rounded >= (double)INT32_MIN &&
-          rounded <= (double)INT32_MAX)) {
-        return INT32_MIN;
-    }
-    return (int32_t)rounded;
+    return coduo_fp_round_to_i32_f64((double)value + sysRoundHalfBias);
 }
 
 /* Source: CoDUOMP.exe 0x00468f80..0x0046904f.

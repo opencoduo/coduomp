@@ -2,6 +2,7 @@
 #include "compat/crt/floor_compat.h"
 #include "backend.h"
 
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
 #include "../math/vector_math.h"
 #include "../platform/crt_boundary.h"
@@ -833,7 +834,9 @@ void RB_CalcDiffuseColor(uint8_t colors[][4])
                 (long double)incidence *
                     (long double)entity->directedLight[component] +
                 (long double)entity->ambientLight[component]);
-            int32_t colorComponent = (int32_t)lrintf(colorValue);
+            /* 0x00523be2..0x00523bea: float store, reload, FISTP m32 under
+             * round-to-nearest; only the signed upper bound is clamped. */
+            int32_t colorComponent = RB_X87RoundFloatToInt(colorValue);
 
             if (colorComponent > UINT8_MAX)
                 colorComponent = UINT8_MAX;
@@ -1141,7 +1144,9 @@ void RB_ChooseSurfaceCountColor(int32_t indexCount, uint8_t color[4])
 
         for (int32_t component = 0; component < 3; ++component) {
             const float scaledComponent = randomColor[component] * 255.0f;
-            color[component] = (uint8_t)lrint(
+            /* 0x004ea001..0x004ea01f: float store, binary64 bias add, FISTP
+             * m32 under round-to-nearest, then the low byte is stored. */
+            color[component] = (uint8_t)coduo_fp_round_to_i32_f64(
                 (double)scaledComponent +
                 0.00000000093132257461547852); /* exact 2^-30 */
         }
@@ -3085,12 +3090,15 @@ int32_t RB_BuildDlightArrays(
         }
 
         clipBits[vertexIndex] = clip;
+        /* 0x004ebcb9..0x004ebd0b: each product is stored as float, reloaded,
+         * and converted by FISTP m32 under round-to-nearest; the low byte of
+         * the signed result is stored without clamping. */
         colors[vertexIndex][0] =
-            (uint8_t)lrintf(scaledColor[0] * intensity);
+            (uint8_t)RB_X87RoundFloatToInt((float)(scaledColor[0] * intensity));
         colors[vertexIndex][1] =
-            (uint8_t)lrintf(scaledColor[1] * intensity);
+            (uint8_t)RB_X87RoundFloatToInt((float)(scaledColor[1] * intensity));
         colors[vertexIndex][2] =
-            (uint8_t)lrintf(scaledColor[2] * intensity);
+            (uint8_t)RB_X87RoundFloatToInt((float)(scaledColor[2] * intensity));
         colors[vertexIndex][3] = 255;
     }
 

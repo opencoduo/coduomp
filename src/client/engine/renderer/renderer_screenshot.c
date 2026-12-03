@@ -3,6 +3,7 @@
 #include "gl_api.h"
 #include "gl_state.h"
 #include "platform_gamma.h"
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
 #include "compat/crt/asin_compat.h"
 #include "../math/vector_math.h"
@@ -686,7 +687,9 @@ void RE_CubemapShot(const char *fileName, int32_t faceSize,
             destination[1] = sourcePixel[1];
             destination[2] = sourcePixel[0];
             scaledAlpha = (float)(reflectionFactor * 255.0f);
-            destination[3] = (uint8_t)lrint(
+            /* 0x004c2568..0x004c2577: binary64 bias add, FISTP m32 under
+             * round-to-nearest, then the low byte is stored. */
+            destination[3] = (uint8_t)coduo_fp_round_to_i32_f64(
                 (double)scaledAlpha + 9.31322574615478515625e-10);
             destination += R_CUBEMAP_BYTES_PER_OUTPUT_PIXEL;
         }
@@ -872,12 +875,15 @@ void RE_CubemapWaterShot(const char *fileName, int32_t faceSize,
             else if (colorZ > maximumColorComponent)
                 colorZ = maximumColorComponent;
 
-            destination[0] = (uint8_t)lrint(
+            /* 0x004c2c95..0x004c2cf5: each scaled component is stored as
+             * float, the binary64 bias is added, FISTP m32 rounds to
+             * nearest, and the low byte is stored. */
+            destination[0] = (uint8_t)coduo_fp_round_to_i32_f64(
                 (double)(float)(colorZ * byteScale) + integerRoundingBias);
-            destination[1] = (uint8_t)lrint(
-                (double)(color[1] * byteScale) + integerRoundingBias);
-            destination[2] = (uint8_t)lrint(
-                (double)(color[0] * byteScale) + integerRoundingBias);
+            destination[1] = (uint8_t)coduo_fp_round_to_i32_f64(
+                (double)(float)(color[1] * byteScale) + integerRoundingBias);
+            destination[2] = (uint8_t)coduo_fp_round_to_i32_f64(
+                (double)(float)(color[0] * byteScale) + integerRoundingBias);
             destination += TGA_BYTES_PER_PIXEL;
         }
     }

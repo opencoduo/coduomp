@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/coduo_fp_conversion.h"
 
 #include "../math/vector_math.h"
 #include "../physics/cm_trace.h"
@@ -910,21 +911,24 @@ void R_ShowLightVisCachePoints(void)
 
     biasedCoordinate =
         tr.viewParms.orientation.origin[0] - LIGHT_VIS_GRID_WORLD_MIN;
+    /* 0x004c85d4..0x004c85ea (X), 0x004c8605..0x004c861b (Y) and
+     * 0x004c8636..0x004c864c (Z): float store, binary64 bias add or subtract,
+     * FISTP m32 under round-to-nearest, then the arithmetic shift. */
     centerGridX =
-        (int32_t)lrint((double)biasedCoordinate +
-                       LIGHT_VIS_GRID_ROUND_EPSILON) >> 5;
+        coduo_fp_round_to_i32_f64((double)biasedCoordinate +
+                                  LIGHT_VIS_GRID_ROUND_EPSILON) >> 5;
 
     biasedCoordinate =
         tr.viewParms.orientation.origin[1] - LIGHT_VIS_GRID_WORLD_MIN;
     centerGridY =
-        (int32_t)lrint((double)biasedCoordinate +
-                       LIGHT_VIS_GRID_ROUND_EPSILON) >> 5;
+        coduo_fp_round_to_i32_f64((double)biasedCoordinate +
+                                  LIGHT_VIS_GRID_ROUND_EPSILON) >> 5;
 
     biasedCoordinate =
         tr.viewParms.orientation.origin[2] - LIGHT_VIS_GRID_WORLD_MIN;
     centerGridZ =
-        (int32_t)lrint((double)biasedCoordinate -
-                       LIGHT_VIS_GRID_FLOOR_ADJUSTMENT) >> 6;
+        coduo_fp_round_to_i32_f64((double)biasedCoordinate -
+                                  LIGHT_VIS_GRID_FLOOR_ADJUSTMENT) >> 6;
 
     for (int32_t zOffset = -1; zOffset <= 1; ++zOffset) {
         const int32_t gridZ = centerGridZ + zOffset;

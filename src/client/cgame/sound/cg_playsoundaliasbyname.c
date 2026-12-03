@@ -42,6 +42,7 @@
 
 #include "../client_recovered.h"
 #include "../globals.h"
+#include "compat/coduo_fp_conversion.h"
 
 #include <math.h>
 
@@ -70,19 +71,13 @@ int CG_PlaySoundAliasByName(int32_t entityNum, const void *soundPosition,
          * precision (FSTP float ptr) then widened for the add. */
         float timeMs = cg_subtitleMinTime_vmCvar.value * 1000.0f;
         /* 0x3002cae9: bare FISTP with no FNSTCW/FLDCW dance rounds to nearest
-         * (default x87 mode), so nearbyint -- not a truncating (int) cast (Class
-         * 5) -- reproduces it. The 2^-30 bias is added at double precision before
-         * the round; this is the house idiom (cf. cg_updatefadeoverlay.c). */
-        double rounded = nearbyint(
+         * (default x87 mode), not a truncating (int) cast (Class 5). The 2^-30
+         * bias is added at double precision before the round; this is the
+         * house idiom (cf. cg_updatefadeoverlay.c). FISTP dword returns its
+         * integer-indefinite value for NaN and values outside the signed-dword
+         * range; the portable conversion keeps that result on every host. */
+        int32_t v = coduo_fp_round_to_i32_f64(
             (double)timeMs + 9.313225746154785e-10);
-        int32_t v;
-
-        /* FISTP dword returns its integer-indefinite value for NaN and values
-         * outside the signed-dword range. Keep that Windows/i386 result defined. */
-        if (!(rounded >= (double)INT32_MIN && rounded <= (double)INT32_MAX))
-            v = INT32_MIN;
-        else
-            v = (int32_t)rounded;
 
         /* 3002caed: signed CMP v,duration / JLE. The winning minimum-time path
          * does not reuse v: 0x3002caf3 reloads the cvar and repeats the float
@@ -94,15 +89,8 @@ int CG_PlaySoundAliasByName(int32_t entityNum, const void *soundPosition,
         } else {
             float timeMsAgain =
                 cg_subtitleMinTime_vmCvar.value * 1000.0f;
-            double roundedAgain = nearbyint(
+            clamped = coduo_fp_round_to_i32_f64(
                 (double)timeMsAgain + 9.313225746154785e-10);
-
-            if (!(roundedAgain >= (double)INT32_MIN &&
-                  roundedAgain <= (double)INT32_MAX)) {
-                clamped = INT32_MIN;
-            } else {
-                clamped = (int32_t)roundedAgain;
-            }
         }
 
         /* 3002cb21: sound-update trap. */

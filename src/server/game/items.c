@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "compat/coduo_fp_conversion.h"
 #include "recovered_game.h"
 #include "bg/bg_pmove.h"
 #include "game_globals.h"
@@ -919,7 +920,9 @@ static int game_compat_pickup_weapon_random_count(int weapon)
         int clipIndex = BG_ClipForWeapon(weapon);
         int clipSize = BG_GetAmmoClipSize(clipIndex);
         /* NOT_FROM_ORIGINAL_SOURCE: express the Windows count calculation with
-         * its float rounding point and current-rounding-mode integer conversion. */
+         * its float rounding point and round-to-nearest integer conversion.
+         * uo_game_mp_x86.dll 0x20028787..0x2002879d stores the count as
+         * float, adds the binary64 2^-30 bias, and converts with FISTP m32. */
         static const float randomScale = 0x1p-15f;
         static const float randomOffset = 1.0f;
         static const float countScale = 0.5f;
@@ -928,8 +931,8 @@ static int game_compat_pickup_weapon_random_count(int weapon)
         int32_t clipMultiplier = clipSize - 1;
         float storedCount = (float)(((long double)randomValue * randomScale + randomOffset) * clipMultiplier * countScale);
 
-        /* The 15-bit random factor keeps the rounded count within int32_t for either long ABI. */
-        return (int32_t)lrintl((long double)storedCount + roundingBias) + 1;
+        /* The 15-bit random factor keeps the rounded count within int32_t. */
+        return coduo_fp_round_to_i32_extended((long double)storedCount + roundingBias) + 1;
     }
 
     if (maxAmmo < 0) {

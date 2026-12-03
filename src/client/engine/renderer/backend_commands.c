@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/coduo_fp_conversion.h"
 #include "compat/crt/pow_compat.h"
 
 #include "gl_api.h"
@@ -127,8 +128,10 @@ const void *RB_BlendSavedScreen(
             blendRaw = (long double)0.9900000095367432f;
         const float blend = (float)(
             blendRaw * (long double)255.0f);
+        /* 0x004c0d82..0x004c0d98: binary64 bias add, FISTP m32 under
+         * round-to-nearest, then the low byte is stored. */
         color.components[3] =
-            (uint8_t)lrint((double)blend + roundingBias);
+            (uint8_t)coduo_fp_round_to_i32_f64((double)blend + roundingBias);
 
         RB_DrawStretchPic(tr.screenImageShader,
                           0.0f, 0.0f,
