@@ -260,19 +260,19 @@ void CGPObject::SetNext(CGPObject *object)
 }
 
 /* Source: CoDUOMP.exe 0x004b2cd0..0x004b2cd3. */
-CGPObject *CGPObject::GetSortedNext() const
+CGPObject *CGPObject::GetInOrderNext() const
 {
     return sortedNext;
 }
 
 /* Source: CoDUOMP.exe 0x004b2ce0..0x004b2ce3. */
-void CGPObject::SetSortedNext(CGPObject *object)
+void CGPObject::SetInOrderNext(CGPObject *object)
 {
     sortedNext = object;
 }
 
 /* Source: CoDUOMP.exe 0x004b2cf0..0x004b2cf3. */
-void CGPObject::SetSortedPrevious(CGPObject *object)
+void CGPObject::SetInOrderPrevious(CGPObject *object)
 {
     sortedPrevious = object;
 }
@@ -308,8 +308,9 @@ CGPValue::~CGPValue()
 }
 
 /* Source: CoDUOMP.exe 0x004b3190..0x004b32d2. Exact original method name is
- * not present in the Mac traceback table; Clone is its proven role. */
-CGPValue *CGPValue::Clone(CTextPool **activePool)
+ * not present in the Mac traceback table; Duplicate is the GenericParser2
+ * family name for this copy operation. */
+CGPValue *CGPValue::Duplicate(CTextPool **activePool)
 {
     const char *copiedName = name;
     if (activePool != nullptr) {
@@ -358,12 +359,12 @@ void CGPValue::AddValue(const char *value, CTextPool **activePool)
 
     if (values == nullptr) {
         values = entry;
-        values->SetSortedNext(entry);
+        values->SetInOrderNext(entry);
         return;
     }
 
-    values->GetSortedNext()->SetNext(entry);
-    values->SetSortedNext(entry);
+    values->GetInOrderNext()->SetNext(entry);
+    values->SetInOrderNext(entry);
 }
 
 /* Source: CoDUOMP.exe 0x004b33b0..0x004b341d.
@@ -505,8 +506,9 @@ void CGPGroup::SetWriteable(bool value)
 }
 
 /* Source: CoDUOMP.exe 0x004b3780..0x004b3859. Exact original method name is
- * not present in the Mac traceback table; Clone is its proven role. */
-CGPGroup *CGPGroup::Clone(CTextPool **activePool)
+ * not present in the Mac traceback table; Duplicate is the GenericParser2
+ * family name for this copy operation. */
+CGPGroup *CGPGroup::Duplicate(CTextPool **activePool)
 {
     const char *copiedName = name;
     if (activePool != nullptr) {
@@ -518,12 +520,12 @@ CGPGroup *CGPGroup::Clone(CTextPool **activePool)
     for (CGPGroup *group = static_cast<CGPGroup *>(subGroups);
          group != nullptr;
          group = static_cast<CGPGroup *>(group->next)) {
-        copy->AddGroup(group->Clone(activePool));
+        copy->AddGroup(group->Duplicate(activePool));
     }
     for (CGPValue *pair = static_cast<CGPValue *>(pairs);
          pair != nullptr;
          pair = static_cast<CGPValue *>(pair->next)) {
-        copy->AddPair(pair->Clone(activePool));
+        copy->AddPair(pair->Duplicate(activePool));
     }
     return copy;
 }
@@ -547,17 +549,17 @@ void CGPGroup::SortObject(CGPObject *object, CGPObject **first,
     while (current != nullptr) {
         /* CoDUOMP.exe 0x004b3896 orders names with case-insensitive _stricmp. */
         if (coduo_crt_stricmp(object->name, current->name) < 0) {
-            current->SetSortedPrevious(object);
-            object->SetSortedNext(current);
+            current->SetInOrderPrevious(object);
+            object->SetInOrderNext(current);
             break;
         }
         previous = current;
-        current = current->GetSortedNext();
+        current = current->GetInOrderNext();
     }
 
     if (previous != nullptr) {
-        previous->SetSortedNext(object);
-        object->SetSortedPrevious(previous);
+        previous->SetInOrderNext(object);
+        object->SetInOrderPrevious(previous);
     } else {
         *sortedFirst = object;
     }

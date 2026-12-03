@@ -801,7 +801,11 @@ COrientedParticle *FX_AddOrientedParticle(
     if (!nonUniformScale) {
         particle->SetSize2Start(sizeStart);
         particle->SetSize2End(sizeEnd);
-        if (sizeTimeSet) {
+        /* Unlike FX_AddParticle, the oriented factory mirrors only a
+         * mode-derived size time into size2Time; the direct lerp-bit time
+         * stays in sizeTime alone (0x004b1d80..0x004b1d95). */
+        if (sizeTimeSet &&
+            (lerpFlags & FX_PARTICLE_SIZE_MODE_MASK) != 0) {
             particle->SetSize2Time(particle->sizeTime);
         }
         lerpFlags &= ~FX_PARTICLE_SIZE2_GROUP_MASK;

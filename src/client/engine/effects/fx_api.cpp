@@ -701,10 +701,10 @@ fx_effect_slot_t *FX_GetNextEffectSlot(fx_effect_slot_t *slot)
 }
 
 /* Source: CoDUOMP.exe 0x004afb40..0x004afb5a.
- * No Mac traceback symbol survives for this unreferenced Windows copy, so the
- * role name describes its exact predicate: an allocated primitive or a
- * scheduled effect means the FX system still has active work. */
-qboolean FX_HasActiveEffects(void)
+ * No Mac traceback symbol survives for this unreferenced Windows copy; the
+ * name is the Quake-family FxUtil one. An allocated primitive or a scheduled
+ * effect means the FX system still has active work. */
+qboolean FX_ActiveFx(void)
 {
     return (fxActiveEffectCount > 0 ||
             fxScheduler.GetScheduledEffectCount() > 0)
@@ -745,10 +745,11 @@ qboolean FX_Free(qboolean freeTemplates)
 
 /* Source: CoDUOMP.exe 0x004af520..0x004af55c.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004af520_004af55d.mcode.
- * Role name: the Mac traceback table has no separate symbol. Unlike FX_Free,
+ * Name: the Mac traceback table has no separate symbol; the name is the
+ * Quake-family FxUtil one. Unlike FX_Free,
  * this retained cleanup preserves the established free-list links and model
  * cache while deleting every active effect and clearing scheduled work. */
-void FX_ClearActiveEffects(void)
+void FX_Stop(void)
 {
     for (int32_t slotIndex = 0;
          slotIndex < FX_EFFECT_SLOT_COUNT;
