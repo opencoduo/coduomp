@@ -190,10 +190,10 @@ const char *trap_SE_TranslateReference(const char *reference);
 const char *trap_SE_LocalizeMessage(const char *message,
                                     const char *context);
 int32_t trap_LAN_GetServerCount(int32_t source);
-void ui_compat_lan_get_server_info(int32_t source, int32_t server,
-                                   char *buffer, int32_t bufferSize);
-void ui_compat_lan_get_server_address(int32_t source, int32_t server,
-                                      char *buffer, int32_t bufferSize);
+void trap_LAN_GetServerInfo(int32_t source, int32_t server, char *buffer,
+                            int32_t bufferSize);
+void trap_LAN_GetServerAddressString(int32_t source, int32_t server,
+                                     char *buffer, int32_t bufferSize);
 int32_t trap_LAN_AddServer(int32_t source, const char *name,
                            const char *address);
 qboolean trap_LAN_WaitServerResponse(int32_t source);

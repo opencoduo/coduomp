@@ -92,8 +92,8 @@ void UI_BuildServerDisplayList(int32_t force)
             continue;
         }
 
-        ui_compat_lan_get_server_info((int32_t)ui_netSource, server,
-                                      serverInfo, sizeof(serverInfo));
+        trap_LAN_GetServerInfo((int32_t)ui_netSource, server, serverInfo,
+                               sizeof(serverInfo));
         clients = coduo_crt_atoi(Info_ValueForKey(serverInfo, "clients"));
         ui_numPlayers += clients;
 
