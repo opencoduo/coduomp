@@ -102,6 +102,7 @@ enum {
     ROQ_FRAME_BUFFER_BYTES = 2097152,
     ROQ_FILE_BUFFER_BYTES = 65536,
     ROQ_CHUNK_HEADER_BYTES = 8,
+    ROQ_MAX_CHUNK_SIZE = 65536,
     ROQ_MAX_CHUNK_PAYLOAD_BYTES =
         ROQ_FILE_BUFFER_BYTES - ROQ_CHUNK_HEADER_BYTES,
     ROQ_QUAD_POINTER_CAPACITY = 32768,
@@ -1523,15 +1524,14 @@ void RoQInterrupt(void)
         cinematic->status = FMV_EOF;
         return;
     }
+    /* The staged read also takes the following chunk header. A file's last
+     * chunk has none, and the read after it transfers nothing; the original
+     * ignores the transfer count (0x004079cd..0x004079e8) and tests the end of
+     * the file after the read (0x00407a05). */
     const int32_t stagedByteCount =
         cinematic->chunkSize + ROQ_CHUNK_HEADER_BYTES;
-    if (FS_Read(roqFileBuffer, stagedByteCount, cinematic->fileHandle) !=
-        stagedByteCount) {
-        Com_Printf("WARNING: rejecting truncated RoQ chunk\n");
-        cinematic->looping = qfalse;
-        cinematic->status = FMV_EOF;
-        return;
-    }
+    const int32_t stagedBytesRead =
+        FS_Read(roqFileBuffer, stagedByteCount, cinematic->fileHandle);
 
     cinematic = &cinematics[currentCinematicHandle];
     if (cinematic->fileOffset >= cinematic->fileSize) {
@@ -1542,6 +1542,14 @@ void RoQInterrupt(void)
         } else {
             cinematic->status = FMV_EOF;
         }
+        return;
+    }
+
+    /* NOT_FROM_ORIGINAL_SOURCE: reject only a chunk payload that ends early. */
+    if (stagedBytesRead < cinematic->chunkSize) {
+        Com_Printf("WARNING: rejecting truncated RoQ chunk\n");
+        cinematic->looping = qfalse;
+        cinematic->status = FMV_EOF;
         return;
     }
 
@@ -1721,22 +1729,27 @@ void RoQInterrupt(void)
         cinematic->motionXOffset = (int8_t)chunkData[7];
         cinematic->motionYOffset = (int8_t)chunkData[6];
 
+        /* The header after a file's last chunk is whatever the staging buffer
+         * already held; a looping cinematic restarts through this branch
+         * (0x00407d54..0x00407d6e, 0x00407e2d..0x00407e6d, .rdata
+         * 0x00591f84). */
+        if ((uint32_t)cinematic->chunkSize > ROQ_MAX_CHUNK_SIZE ||
+            cinematic->chunkId == ROQ_FILE) {
+            Com_DPrintf("roq_size>65536||roq_id==0x1084 (roq_size=%i,roq_id=%i)\n",
+                        cinematic->chunkSize, cinematic->chunkId);
+            cinematic->status = FMV_EOF;
+            if (cinematic->looping != qfalse)
+                RoQReset();
+            return;
+        }
+        /* NOT_FROM_ORIGINAL_SOURCE: the next staged read of this payload and
+         * its following header would exceed the staging buffer. */
         if ((uint32_t)cinematic->chunkSize >
             ROQ_MAX_CHUNK_PAYLOAD_BYTES) {
             Com_Printf("WARNING: rejecting oversized RoQ chunk (%i bytes)\n",
                        cinematic->chunkSize);
             cinematic->looping = qfalse;
             cinematic->status = FMV_EOF;
-            return;
-        }
-        if (cinematic->chunkId == ROQ_FILE) {
-            /* Retail prints its combined size/id diagnostic here
-             * (0x00407e2d..0x00407e46, .rdata 0x00591f84). */
-            Com_DPrintf("roq_size>65536||roq_id==0x1084 (roq_size=%i,roq_id=%i)\n",
-                        cinematic->chunkSize, cinematic->chunkId);
-            cinematic->status = FMV_EOF;
-            if (cinematic->looping != qfalse)
-                RoQReset();
             return;
         }
 

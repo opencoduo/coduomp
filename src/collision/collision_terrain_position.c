@@ -148,10 +148,12 @@ qboolean CM_PositionTestSphereWithTerrainCollide(
                 secondZOffset *
                     triangle->tvec[2] +
                 tAtCap;
-            if (secondSRaw >= 0.0f &&
-                secondT >= 0.0f &&
-                (long double)secondS + secondT <=
-                    1.0f) {
+            /* 0x004252c6..0x00425304 rejects the second-cap sample only by
+             * ordered s < 0, t < 0, or s+t > 1 comparisons. */
+            if (!(secondSRaw < 0.0f) &&
+                !(secondT < 0.0f) &&
+                !((long double)secondS + secondT >
+                  1.0f)) {
                 return qtrue;
             }
             continue;
