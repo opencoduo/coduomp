@@ -1646,6 +1646,22 @@ XModelSurfs *XModelSurfsPrecache(const char *name,
         return NULL;
     }
 
+    /* The leading version word is tested before any other stream field, so
+     * an out-of-date asset reports its version rather than its layout. */
+    const uint8_t *cursor = fileBuffer;
+    int16_t version = XMODEL_ASSET_VERSION;
+    if (fileLength >= (int32_t)sizeof(version)) {
+        version = XModelReadStreamInt16(&cursor);
+    }
+    if (version != XMODEL_ASSET_VERSION) {
+        FS_FreeFile(fileBuffer);
+        Com_Error(ERR_DROP,
+                  "\x15" "xmodelsurfs '%s' out of date (version %d, "
+                  "expecting %d)",
+                  name, version, XMODEL_ASSET_VERSION);
+        return NULL;
+    }
+
     /* NOT_FROM_ORIGINAL_SOURCE: validate the complete packed surface stream
      * before entering the retained pointer-only parser. */
     if (coduo_xmodel_validate_surfs_file(
@@ -1653,17 +1669,6 @@ XModelSurfs *XModelSurfsPrecache(const char *name,
         FS_FreeFile(fileBuffer);
         Com_Error(ERR_DROP,
                   "\x15" "Malformed xmodelsurfs asset '%s'", name);
-        return NULL;
-    }
-
-    const uint8_t *cursor = fileBuffer;
-    int16_t version = XModelReadStreamInt16(&cursor);
-    if (version != XMODEL_ASSET_VERSION) {
-        FS_FreeFile(fileBuffer);
-        Com_Error(ERR_DROP,
-                  "\x15" "xmodelsurfs '%s' out of date (version %d, "
-                  "expecting %d)",
-                  name, version, XMODEL_ASSET_VERSION);
         return NULL;
     }
 
@@ -1730,6 +1735,22 @@ fileData_t *XModelPartsPrecache(const char *name,
         return NULL;
     }
 
+    /* The leading version word is tested before any other stream field, so
+     * an out-of-date asset reports its version rather than its layout. */
+    const uint8_t *cursor = fileBuffer;
+    int16_t version = XMODEL_ASSET_VERSION;
+    if (fileLength >= (int32_t)sizeof(version)) {
+        version = XModelReadStreamInt16(&cursor);
+    }
+    if (version != XMODEL_ASSET_VERSION) {
+        FS_FreeFile(fileBuffer);
+        Com_Error(ERR_DROP,
+                  "\x15" "xmodelparts '%s' out of date (version %d, "
+                  "expecting %d)",
+                  name, version, XMODEL_ASSET_VERSION);
+        return NULL;
+    }
+
     /* NOT_FROM_ORIGINAL_SOURCE: validate the complete parts stream, count
      * domains, links, names, collision records, and supported state layout
      * before the retained pointer-only parser. */
@@ -1740,17 +1761,6 @@ fileData_t *XModelPartsPrecache(const char *name,
         FS_FreeFile(fileBuffer);
         Com_Error(ERR_DROP,
                   "\x15" "Malformed xmodelparts asset '%s'", name);
-        return NULL;
-    }
-
-    const uint8_t *cursor = fileBuffer;
-    int16_t version = XModelReadStreamInt16(&cursor);
-    if (version != XMODEL_ASSET_VERSION) {
-        FS_FreeFile(fileBuffer);
-        Com_Error(ERR_DROP,
-                  "\x15" "xmodelparts '%s' out of date (version %d, "
-                  "expecting %d)",
-                  name, version, XMODEL_ASSET_VERSION);
         return NULL;
     }
 
@@ -2061,6 +2071,19 @@ XModel *XModelPrecache(const char *name, xmodel_load_mode_t loadMode,
             Com_Error(ERR_DROP,
                       "\x15" "Cannot find 'xmodel/%s'.", name);
             return NULL;
+        }
+
+        /* XModelLoadConfigFile tests the leading version word before any
+         * other stream field, so an out-of-date asset reports its version
+         * rather than its layout. */
+        if (fileLength >= (int32_t)sizeof(int16_t)) {
+            const uint8_t *versionCursor = fileBuffer;
+            if (XModelReadStreamInt16(&versionCursor) !=
+                    XMODEL_ASSET_VERSION &&
+                XModelLoadConfigFile(name, fileBuffer, &header) == NULL) {
+                FS_FreeFile(fileBuffer);
+                return NULL;
+            }
         }
 
         /* NOT_FROM_ORIGINAL_SOURCE: prove every serialized model record,
