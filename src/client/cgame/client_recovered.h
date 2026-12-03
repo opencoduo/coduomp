@@ -25,6 +25,7 @@
 #include "qcommon/q_renderer_types.h"
 #include "qcommon/q_shared_types.h"
 #include "qcommon/q_string.h"
+#include "qcommon/qtime_types.h"
 #include "qcommon/sound_types.h"
 #include "qcommon/statmon_types.h"
 #include "client/menu/ui_display_context_types.h"
@@ -983,6 +984,74 @@ void UnresolvedFunction_3003f320(int32_t arg);
 int32_t trap_MSS_PlaySoundAlias(snd_alias_t *alias, int32_t entityNum,
                                 const void *soundPosition,
                                 int32_t timeShift);
+int32_t PASSFLOAT(float value);
+void trap_Print(const char *message);
+void trap_Error(const char *message);
+int32_t trap_Milliseconds(void);
+void trap_Cvar_Update(vmCvar_t *vmCvar);
+int32_t trap_FS_FOpenFile(const char *qpath, int32_t *handle, int32_t mode);
+int32_t trap_FS_Read(void *buffer, int32_t length, int32_t handle);
+int32_t trap_FS_Write(const void *buffer, int32_t length, int32_t handle);
+void trap_FS_FCloseFile(int32_t handle);
+int32_t trap_FS_GetFileList(const char *path, const char *extension, char *listBuffer, int32_t bufferSize);
+void trap_SendConsoleCommand(const char *text);
+void trap_UpdateScreen(void);
+void trap_CM_BoxTrace(trace_t *results, const vec3_t start, const vec3_t end, const vec3_t mins,
+                      const vec3_t maxs, int32_t model, int32_t brushmask);
+void trap_CM_CapsuleTrace(trace_t *results, const vec3_t start, const vec3_t end, const vec3_t mins,
+                          const vec3_t maxs, int32_t model, int32_t brushmask);
+void trap_GetGlconfig(glconfig_t *glconfig);
+int32_t trap_Key_GetCatcher(void);
+void trap_Key_SetCatcher(int32_t catcher);
+int32_t trap_SurfaceTypeFromName(const char *name);
+const char *trap_SurfaceTypeToName(int32_t surfaceType);
+int32_t trap_RealTime(qtime_t *qtime);
+int32_t trap_CIN_PlayCinematic(const char *name, int32_t x, int32_t y, int32_t width, int32_t height, int32_t bits);
+int32_t trap_CIN_StopCinematic(int32_t handle);
+int32_t trap_CIN_RunCinematic(int32_t handle);
+void trap_CIN_DrawCinematic(int32_t handle);
+void trap_CIN_SetExtents(int32_t handle, int32_t x, int32_t y, int32_t width, int32_t height);
+qboolean trap_GetEntityToken(char *buffer, int32_t bufferSize);
+void trap_XAnimClearGoalWeight(XAnimTree *tree, uint32_t anim, float blendTime);
+void trap_XAnimClearTreeGoalWeights(XAnimTree *tree, uint32_t animIndex, float blendTime);
+int32_t trap_XAnimSetCompleteGoalWeightKnob(XAnimTree *tree, uint32_t anim, float weight, float blendTime,
+                                            float rate, uint16_t notifyName, qboolean restart);
+void trap_XAnimSetAnimRate(XAnimTree *tree, uint32_t anim, float rate);
+void trap_XAnimSetTime(XAnimTree *tree, uint32_t anim, float time);
+void trap_DObjCalcAnim(struct DObj_s *obj, uint32_t *partBits);
+void trap_DObjDisplayAnim(struct DObj_s *obj);
+void trap_XAnimCalcDelta(XAnimTree *tree, uint32_t anim, float *rot, float *trans, qboolean useGoalWeight);
+void trap_XAnimCalcAbsDelta(XAnimTree *tree, uint32_t anim, float *rot, float *trans);
+void trap_XAnimGetRelDelta(uint32_t anim, float *rot, float *trans, float time1, float time2);
+void trap_XAnimGetAbsDelta(uint32_t anim, float *rot, float *trans, float time);
+DObjAnimMat *trap_DObjGetRotTransArray(struct DObj_s *obj);
+qboolean trap_DObjSetRotTransIndex(struct DObj_s *obj, const uint32_t *partBits, int32_t boneIndex);
+qboolean trap_DObjSetControlRotTransIndex(struct DObj_s *obj, const uint32_t *partBits, int32_t boneIndex);
+void trap_DObjCreate(const DObjModel *models, uint16_t numModels, XAnimTree *tree, int32_t handle);
+XAnim *trap_XAnimGetAnims(XAnimTree *tree);
+int32_t trap_DObjCreateSkelForBone(struct DObj_s *obj, int32_t boneIndex);
+int32_t trap_DObjCreateSkelForBones(struct DObj_s *obj, uint32_t *partBits);
+void trap_DObjGetHierarchyBits(struct DObj_s *obj, int32_t boneIndex, uint32_t *partBits);
+void trap_DObjCalcSkel(struct DObj_s *obj, uint32_t *partBits);
+qboolean trap_XModelExists(const char *name);
+int32_t trap_DObjNumBones(struct DObj_s *obj);
+int32_t trap_DObjGetBoneIndex(struct DObj_s *obj, const char *name);
+XAnimTree *trap_DObjGetTree(struct DObj_s *obj);
+qboolean trap_XAnimIsPrimitive(uint32_t anim);
+int32_t trap_XAnimGetLength(XAnim *anims, uint16_t animIndex);
+qboolean trap_XAnimHasFinished(XAnimTree *tree, uint32_t anim);
+int32_t trap_XAnimGetAnimTreeSize(XAnim *anims);
+void trap_XAnimCloneAnimTree(const XAnimTree *from, XAnimTree *to);
+void trap_DObjDumpInfo(struct DObj_s *obj);
+void *trap_Z_MallocInternal(int32_t size);
+void trap_Z_FreeInternal(void *pointer);
+void trap_AddDebugLine(const vec3_t start, const vec3_t end, const vec4_t color, qboolean depthTest, int32_t duration);
+void *trap_GetWeaponInfoMemory(int32_t size, int32_t *alreadyAllocated);
+void trap_FreeWeaponInfoMemory(int32_t source);
+void *trap_Hunk_AllocInternal(int32_t size);
+void *trap_Hunk_AllocLowInternal(int32_t size);
+void *trap_Hunk_AllocAlignInternal(int32_t size, int32_t alignment);
+void *trap_Hunk_AllocLowAlignInternal(int32_t size, int32_t alignment);
 
 /*
  * CG_LocalSound (0x3003ab70) — console command handler that plays a numbered
@@ -2003,6 +2072,9 @@ static inline int32_t trap_XAnimGetNotetracks(
  * name — the .mcode's size-guessed "PM_BeginWeaponDeploy" is rejected (this is a
  * cgame notetrack/anim-state routine, not a pmove function). */
 void CG_SetGunHandFromNotetracks(int clientNum);
+
+/* CG_DObjUpdateInfo (0x3001fb80): trap_DObjAdvanceServerTime(obj, cg.frametime * 0.001f). */
+void CG_DObjUpdateInfo(struct DObj_s *obj);
 
 /*
  * CG_ProcessWeaponNoteTracks (0x30042c40) — for the local player's currently

@@ -56,7 +56,12 @@ SHARED_MATH_C_SOURCES := $(SHARED_MATH_DIR)/q_math.c \
 	$(SHARED_MATH_DIR)/quaternion_trace.c \
 	$(SHARED_MATH_DIR)/q_shared_random.c \
 	$(SHARED_MATH_DIR)/vector_projection.c
-CLIENT_SHARED_MATH_C_SOURCES := $(SHARED_MATH_C_SOURCES)
+# The cgame image also keeps these q_math leaves (0x3004a7a0, 0x3004b570,
+# 0x3004cc90..0x3004d050) although none of its code calls them.
+CLIENT_SHARED_MATH_C_SOURCES := $(SHARED_MATH_C_SOURCES) \
+	$(SHARED_MATH_DIR)/matrix_multiply34.c \
+	$(SHARED_MATH_DIR)/dobj_skel_matrix_transform_vector43.c \
+	$(SHARED_MATH_DIR)/vector_lane_ops.c
 CLIENT_MODULE_MATH_DIR := src/client/math
 CLIENT_MODULE_MATH_C_SOURCES := \
 	$(CLIENT_MODULE_MATH_DIR)/client_geometry.c \
