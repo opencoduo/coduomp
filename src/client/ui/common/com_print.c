@@ -38,3 +38,17 @@ void Com_Printf(const char *format, ...)
     message[sizeof(message) - 1] = '\0';
     trap_Print(va("%s", message));
 }
+
+// Source: uo_ui_mp_x86.dll 0x40007820..0x4000784c. Quake 3's
+// UI_ClampCvar, retained without a caller; its body is the same as
+// Com_Clamp.
+float UI_ClampCvar(float min, float max, float value)
+{
+    if (value < min) {
+        return min;
+    }
+    if (value > max) {
+        return max;
+    }
+    return value;
+}

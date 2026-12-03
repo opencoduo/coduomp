@@ -660,3 +660,57 @@ void trap_Z_FreeInternal(void *pointer)
 {
     ui_syscall(UI_FREE, (intptr_t)pointer);
 }
+
+// Source: uo_ui_mp_x86.dll 0x4001d340..0x4001d34c; retail retains this
+// wrapper without a caller.
+void trap_Cvar_Reset(const char *name)
+{
+    ui_syscall(UI_CVAR_RESET, (intptr_t)name);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d350..0x4001d35e; retail retains this
+// wrapper without a caller.
+void trap_Cvar_Create(const char *name, const char *value, int32_t flags)
+{
+    ui_syscall(UI_CVAR_CREATE, (intptr_t)name, (intptr_t)value,
+               (intptr_t)flags);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d360..0x4001d36e; retail retains this
+// wrapper without a caller.
+void trap_Cvar_InfoStringBuffer(int32_t bit, char *buffer,
+                                int32_t bufferSize)
+{
+    ui_syscall(UI_CVAR_INFO_STRING_BUFFER, (intptr_t)bit, (intptr_t)buffer,
+               (intptr_t)bufferSize);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d370..0x4001d37b; retail retains this
+// wrapper without a caller.
+int32_t trap_Argc(void)
+{
+    return (int32_t)ui_syscall(UI_ARGC);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d3d0..0x4001d3de; retail retains this
+// wrapper without a caller.
+int32_t trap_FS_Seek(int32_t handle, int32_t offset, int32_t origin)
+{
+    return (int32_t)ui_syscall(UI_FS_SEEK, (intptr_t)handle,
+                               (intptr_t)offset, (intptr_t)origin);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d3e0..0x4001d3ee; retail retains this
+// wrapper without a caller.
+void trap_FS_Write(const void *buffer, int32_t length, int32_t handle)
+{
+    ui_syscall(UI_FS_WRITE, (intptr_t)buffer, (intptr_t)length,
+               (intptr_t)handle);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d420..0x4001d42c; retail retains this
+// wrapper without a caller.
+int32_t trap_FS_Delete(const char *filename)
+{
+    return (int32_t)ui_syscall(UI_FS_DELETE, (intptr_t)filename);
+}
