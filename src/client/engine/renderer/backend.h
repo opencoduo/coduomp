@@ -5679,6 +5679,8 @@ vec3_t *R_ChopPortalWinding(const renderer_dpvs_plane_t *plane,
                             vec3_t *inputVertices,
                             int32_t *vertexCount,
                             vec3_t *outputVertices);
+renderer_dpvs_plane_t *R_AllocClipPlanes(int32_t planeCount);
+void R_FreeClipPlanes(renderer_dpvs_plane_t *planes);
 renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
     vec3_t *vertices, int32_t *planeCount, int32_t vertexCount);
 renderer_dpvs_plane_t *R_PortalClipPlanes(

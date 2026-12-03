@@ -59,6 +59,28 @@ float rendererDpvsWorldViewProjectionMatrix[4][4];
 float rendererDpvsInverseWorldViewProjectionMatrix[4][4];
 qboolean rendererDpvsInitialSetup = qtrue;
 
+/* Source: CoDUOMP.exe 0x0050efd0..0x0050efe0.
+ * Name: same-module Mac symbol R_AllocClipPlanes. The Windows image has no
+ * direct caller because R_PortalClipPlanes inlines it; the plane count arrives
+ * in EAX and the byte count is the original 32-bit multiply by the 20-byte
+ * DPVS plane stride. */
+renderer_dpvs_plane_t *R_AllocClipPlanes(int32_t planeCount)
+{
+    const uint32_t planeBytes =
+        (uint32_t)planeCount * (uint32_t)sizeof(renderer_dpvs_plane_t);
+
+    return ri.Hunk_AllocateTempMemory((size_t)planeBytes);
+}
+
+/* Source: CoDUOMP.exe 0x0050eff0..0x0050eff8.
+ * Name: same-module Mac symbol R_FreeClipPlanes. The Windows image has no
+ * direct caller because R_RecursivePortalWalk inlines it; the plane array
+ * arrives in EAX and is returned to the temporary hunk. */
+void R_FreeClipPlanes(renderer_dpvs_plane_t *planes)
+{
+    ri.Hunk_FreeTempMemory(planes);
+}
+
 /* Source: CoDUOMP.exe 0x0050f000..0x0050f1bc.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0050f000_0050f1bd.mcode and the direct
  * call from R_SetupDPVS at 0x005121c3.
@@ -911,11 +933,10 @@ renderer_dpvs_plane_t *R_PortalClipPlanes(
      */
     if (cameraPlaneDistance < (long double)nearPortalDistance) {
         const uint32_t planeBytes =
-            (uint32_t)planeCount * 20u;
-        renderer_dpvs_plane_t *planeCopy =
-            ri.Hunk_AllocateTempMemory((size_t)planeBytes);
-        memcpy(planeCopy, planes, (size_t)planeBytes);
+            (uint32_t)planeCount * (uint32_t)sizeof(renderer_dpvs_plane_t);
         *outPlaneCount = planeCount;
+        renderer_dpvs_plane_t *planeCopy = R_AllocClipPlanes(planeCount);
+        memcpy(planeCopy, planes, (size_t)planeBytes);
         return planeCopy;
     }
 
@@ -1018,7 +1039,7 @@ void R_RecursivePortalWalk(renderer_world_cell_t *cell,
         R_RecursivePortalWalk(portal->cell, &portal->plane,
                               clippedPlanes, clippedPlaneCount,
                               dlightBits);
-        ri.Hunk_FreeTempMemory(clippedPlanes);
+        R_FreeClipPlanes(clippedPlanes);
         portal->recursionActive = qfalse;
     }
 }
