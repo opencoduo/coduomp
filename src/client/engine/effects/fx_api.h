@@ -167,7 +167,7 @@ extern int32_t fxDrawnEffectCount;       /* 0x00d8d54c */
 extern int32_t fxReplacementSlotIndex;   /* 0x038b50a4 */
 
 fx_effect_slot_t *FX_GetNextEffectSlot(fx_effect_slot_t *slot);
-qboolean FX_HasActiveEffects(void);
+qboolean FX_ActiveFx(void);
 
 extern cvar_t *fx_draw;                  /* 0x04e1994c */
 extern cvar_t *fx_cull;                  /* 0x04e19984 */
@@ -303,7 +303,7 @@ void FX_AddScheduledEffects(void);
 qboolean FX_InitSystem(void);
 qboolean FX_FreeActive(void);
 qboolean FX_FreeSystem(void);
-void FX_ClearActiveEffects(void);
+void FX_Stop(void);
 void FX_AdjustTime(int32_t time);
 void FX_RewindTime(int32_t timeDelta);
 void FX_AdjustCamera(refdef_t *refdef, float farPlaneDistance);

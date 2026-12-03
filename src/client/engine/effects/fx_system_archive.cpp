@@ -148,7 +148,7 @@ void CFxArchive_ArchiveScheduler(fx_archive_t *archive,
  * on the timing prefix of the global SFxHelper object at 0x038b5010.  The two
  * otherwise-unused words are retained because they are part of the original
  * save format. */
-void SFxHelper_ArchiveTiming(fx_archive_t *archive)
+void SFxHelper_Archive(fx_archive_t *archive)
 {
     CFxArchive_ArchiveInt(archive, &fxCurrentTime);
     CFxArchive_ArchiveInt(archive, &fxPreviousTime);
@@ -169,7 +169,7 @@ extern "C" int32_t FX_Save(uint8_t *buffer, int32_t capacity)
     fx_archive_t archive;
     CFxArchive_InitWrite(&archive, buffer, capacity);
 
-    SFxHelper_ArchiveTiming(&archive);
+    SFxHelper_Archive(&archive);
     CFxArchive_ArchiveScheduler(&archive, &fxScheduler);
 
     for (int32_t slotIndex = 0;
@@ -204,7 +204,7 @@ extern "C" int32_t FX_Load(uint8_t *buffer, int32_t capacity)
     CFxArchive_InitRead(&archive, buffer, capacity);
     fxEffectFreeList = nullptr;
 
-    SFxHelper_ArchiveTiming(&archive);
+    SFxHelper_Archive(&archive);
     CFxArchive_ArchiveScheduler(&archive, &fxScheduler);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */

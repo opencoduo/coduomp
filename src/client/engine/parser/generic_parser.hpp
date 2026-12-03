@@ -39,9 +39,9 @@ public:
     explicit CGPObject(const char *objectName);
 
     void SetNext(CGPObject *object);
-    CGPObject *GetSortedNext() const;
-    void SetSortedNext(CGPObject *object);
-    void SetSortedPrevious(CGPObject *object);
+    CGPObject *GetInOrderNext() const;
+    void SetInOrderNext(CGPObject *object);
+    void SetInOrderPrevious(CGPObject *object);
 
     const char *name;
     CGPObject *next;
@@ -63,7 +63,7 @@ public:
     /* Exact original name is not present in the Mac traceback symbols. The
      * Windows body deep-copies this value and optionally moves its strings into
      * a supplied text pool. */
-    CGPValue *Clone(CTextPool **activePool);
+    CGPValue *Duplicate(CTextPool **activePool);
 
     CGPObject *values;
 };
@@ -90,8 +90,8 @@ public:
     void SetWriteable(bool value);
     bool Write(CTextPool **activePool, int32_t indentLevel);
 
-    /* Provisional role name; see CGPValue::Clone. */
-    CGPGroup *Clone(CTextPool **activePool);
+    /* GenericParser2 family name; see CGPValue::Duplicate. */
+    CGPGroup *Duplicate(CTextPool **activePool);
 
     CGPObject *pairs;
     CGPObject *sortedPairs;
