@@ -1727,8 +1727,12 @@ qboolean GLW_LoadOpenGL(const char *driverName)
         return qfalse;
     }
 #endif
+    /* 0x004f664e keeps the requested mode in a callee-saved register for
+     * the invalid-mode warning (0x004f6663); GLW_SetMode may lower r_mode
+     * before it fails. */
+    const int32_t requestedMode = r_mode->integer;
     const renderer_mode_set_result_t modeResult =
-        GLW_SetMode(driverName, r_mode->integer,
+        GLW_SetMode(driverName, requestedMode,
                     r_colorbits->integer,
                     r_fullscreen->integer);
     switch (modeResult) {
@@ -1751,7 +1755,7 @@ qboolean GLW_LoadOpenGL(const char *driverName)
         ri.Printf(
             R_PRINT_ALL,
             "...WARNING: could not set the given mode (%d)\n",
-            r_mode->integer);
+            requestedMode);
         break;
     }
 
