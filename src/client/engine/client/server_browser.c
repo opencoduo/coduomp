@@ -1020,6 +1020,27 @@ void CL_GetPing(int32_t pingIndex, char *address, int32_t addressSize,
     *pingTime = reportedTime;
 }
 
+/* Source: CoDUOMP.exe 0x00416760..0x004167ae.
+ * Name: Quake 3 CL_UpdateServerInfo; the original keeps this body between
+ * CL_GetPing and CL_GetPingInfo without any caller. It republishes an occupied
+ * ping slot's stored time and info through CL_SetServerInfoByAddress. */
+void CL_UpdateServerInfo(int32_t pingIndex)
+{
+    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    if ((uint32_t)pingIndex >= CL_MAX_PING_REQUESTS)
+        return;
+
+    const cl_ping_t *ping = &cl_pingList[pingIndex];
+    if (ping->address.port == 0)
+        return;
+
+    /* NOT_FROM_ORIGINAL_SOURCE: same pending-response metadata invariant as
+     * CL_GetPing. */
+    const char *responseInfo =
+        ping->pingMsec != 0 ? ping->serverInfo : NULL;
+    CL_SetServerInfoByAddress(ping->address, responseInfo, ping->pingMsec);
+}
+
 /* Source: CoDUOMP.exe 0x00416a90..0x00416d81.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00416a90_00416d82.mcode.
  * Name and source selector: exact same-module Mac symbol

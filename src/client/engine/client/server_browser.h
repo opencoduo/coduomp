@@ -267,6 +267,7 @@ void CL_LocalServers_f(void);
 void CL_GlobalServers_f(void);
 void CL_GetPing(int32_t pingIndex, char *address, int32_t addressSize,
                 int32_t *pingTime);
+void CL_UpdateServerInfo(int32_t pingIndex);
 qboolean CL_UpdateDirtyPings(lan_server_source_t source);
 cl_server_status_t *CL_GetServerStatus(netadr_t address);
 qboolean CL_ServerStatus(const char *address, char *status,
