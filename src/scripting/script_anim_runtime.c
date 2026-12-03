@@ -507,7 +507,9 @@ void coduo_script_compat_anim_release_unresolved_ref_sidecars(void)
 void Scr_EmitAnimationInternal(char *animRef, uint16_t animHandle,
                                uint16_t treeHandle, uint32_t sourcePos)
 {
-    if (script_animCommentDepth != 0) {
+    /* 0x004785e0: the test reads the compiler's developer-block codegen mode
+     * (0x009d65d8), the same object the Emit* routines read. */
+    if (script_codegenMode != 0) {
         CompileError(
             sourcePos,
             "cannot reference animation from /# ... #/ comment");

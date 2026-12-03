@@ -12,7 +12,6 @@ extern "C" {
 
 extern int32_t script_activeAnimTreeHandle;
 extern int32_t script_animCheckEnabled;
-extern int32_t script_animCommentDepth;
 extern uint16_t script_animCurrentTreeRoot;
 extern uint16_t script_animCurrentUsingTree;
 extern const char *script_animParseStart;

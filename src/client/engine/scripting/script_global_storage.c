@@ -74,7 +74,6 @@ int32_t script_animTreeCounts[SCRIPT_ANIM_SLOT_COUNT];
 XAnim *script_animTrees[SCRIPT_ANIM_SLOT_COUNT][SCRIPT_ANIM_TREE_SLOT_COUNT];
 uint16_t script_animTreeHandles[SCRIPT_ANIM_SLOT_COUNT]
                                [SCRIPT_ANIM_TREE_SLOT_COUNT];
-int32_t script_animCommentDepth;
 uint16_t script_animTreeRoot;
 const char *script_sourcePos;
 const char *script_sourceFilename;
