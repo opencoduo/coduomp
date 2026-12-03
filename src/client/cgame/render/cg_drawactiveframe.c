@@ -98,7 +98,10 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     }
 
     /* If live input has run ahead of the installed snapshot but is not in the
-     * future relative to cg.time, force the connection-information draw. */
+     * future relative to cg.time, force the connection-information draw. The
+     * upper bound reads cg.time after CG_ProcessSnapshots, which may have
+     * clamped it forward to the installed snapshot's serverTime; it is not the
+     * serverTime argument (CMP EAX,[cg.time] at 0x30042494). */
     if (cl_serverloadmap.string[0] != '\0' &&
         cl_serverloadgametype.string[0] != '\0') {
         usercmd_t oldestCmd;
@@ -108,7 +111,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
 
         trap_GetUserCmd(oldestCmdNumber, &oldestCmd);
         if (oldestCmd.commandTime > cg.snap->ps.commandTime &&
-            oldestCmd.commandTime <= serverTime) {
+            oldestCmd.commandTime <= cg.time) {
             CG_DrawInformation(qtrue);
             return;
         }

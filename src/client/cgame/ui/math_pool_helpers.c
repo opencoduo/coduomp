@@ -25,7 +25,7 @@ void CG_FreeMarkPoly(markPoly_t *mark) /* 0x3002e450 */
     cg_freeMarkPolys = mark;
 }
 
-void UI_ReportMemory(void) /* 0x3004ff30 */
+void String_Report(void) /* 0x3004ff30 */
 {
     enum { UI_POOL_BYTES = 0x20000 };
 

@@ -38,6 +38,7 @@
 #include "bg_vehicle.h"
 #include "bg_weapon.h"
 #include "compat/coduo_int32_bits.h"
+#include "compat/coduo_native_x87.h"
 #include "math/q_math.h"
 
 
@@ -151,14 +152,16 @@ void BG_CalculateWeaponPosition_IdleAngles(pm_weapon_angle_state_t *state,
      * leaves it in ST1 for the three FMUL ST1 sine scalings; the trailing
      * FSTP ST0 discards it) -- long double. */
     long double amp = swayMag * idleScale;
+    /* 0x300152a0/0x300152b9/0x300152d2: each sine is an inline FSIN of the
+     * extended product, not a library call. */
     angles[2] = (float)(
-        sinl((long double)state->time * (long double)0.0005f) *
+        coduo_x87_sinl((long double)state->time * (long double)0.0005f) *
         amp * (long double)0.04f + (long double)angles[2]);
     angles[1] = (float)(
-        sinl((long double)state->time * (long double)0.0007f) *
+        coduo_x87_sinl((long double)state->time * (long double)0.0007f) *
         amp * (long double)0.01f + (long double)angles[1]);
     angles[0] = (float)(
-        sinl((long double)state->time * (long double)0.001f) *
+        coduo_x87_sinl((long double)state->time * (long double)0.001f) *
         amp * (long double)0.01f + (long double)angles[0]);
     /* 0x300152e0 FSTP ST0 discards the leftover `amp`; 0x300152e2 RET. */
 }

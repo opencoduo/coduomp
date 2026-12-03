@@ -42,7 +42,10 @@ void CG_ShutdownFlameChunks(void) /* 0x30027ab0 */
 }
 
 // Source RVA: 0x3001fb80
-void SetEffectFrameTime(struct DObj_s *effectContext)
+/* CG_DObjUpdateInfo: advance a DObj's animation by cg.frametime seconds. The
+ * retained body has no direct caller; CG_AddPacketEntities open-codes the same
+ * trap with a float-rounded frame time. */
+void CG_DObjUpdateInfo(struct DObj_s *effectContext)
 {
     /* 0x3001fb81: FILD cg.frametime straight into FMUL 0.001f (0x3007bd94) with NO
      * intermediate float store, then one FSTP (0x3001fb8d). So cg.frametime is not

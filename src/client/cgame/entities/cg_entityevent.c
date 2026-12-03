@@ -532,7 +532,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
         if (event == EV_NOAMMO) {
             const int32_t weaponIndex = self->currentState.weapon;
             /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-            if (weaponIndex <= 0 || weaponIndex > bg_numWeapons ||
+            if (weaponIndex < 0 || weaponIndex > bg_numWeapons ||
                 (uint32_t)weaponIndex >= (uint32_t)MAX_WEAPONS ||
                 bg_weaponInfos[weaponIndex] == NULL) {
                 Com_Printf(
@@ -666,7 +666,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     case EV_MELEE_SWIPE: {
         const int32_t weaponIndex = self->currentState.weapon;
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        if (weaponIndex <= 0 || weaponIndex > bg_numWeapons ||
+        if (weaponIndex < 0 || weaponIndex > bg_numWeapons ||
             (uint32_t)weaponIndex >= (uint32_t)MAX_WEAPONS ||
             bg_weaponInfos[weaponIndex] == NULL) {
             Com_Printf(
@@ -723,7 +723,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
         const int32_t surfaceType = self->currentState.surfType;
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        if (weaponIndex <= 0 || weaponIndex > bg_numWeapons ||
+        if (weaponIndex < 0 || weaponIndex > bg_numWeapons ||
             (uint32_t)weaponIndex >= (uint32_t)MAX_WEAPONS ||
             bg_weaponInfos[weaponIndex] == NULL) {
             Com_Printf(
