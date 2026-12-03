@@ -1,5 +1,6 @@
 #include "fx_classes.hpp"
 #include "fx_archive.h"
+#include "fx_scheduler.hpp"
 
 #include "../math/vector_math.h"
 #include "../physics/cm_trace.h"
@@ -210,8 +211,7 @@ void CParticle::Die()
         (void)VectorNormalize(direction);
     }
 
-    CFxScheduler_PlayEffectID(&fxScheduler, deathResource.effectId,
-                              origin, direction);
+    fxScheduler.PlayEffect(deathResource.effectId, origin, direction);
 }
 
 /* Source: CoDUOMP.exe 0x004a12e0..0x004a16fe.
@@ -305,9 +305,8 @@ qboolean CParticle::UpdateOrigin()
     }
 
     if ((flags & FX_EFFECT_FLAG_PLAY_IMPACT_EFFECT) != 0U) {
-        CFxScheduler_PlayEffectID(&fxScheduler,
-                                  impactResource.effectId,
-                                  trace.endpos, trace.normal);
+        fxScheduler.PlayEffect(impactResource.effectId, trace.endpos,
+                               trace.normal);
     }
     const uint32_t impactFlags = flags;
     if ((impactFlags & FX_EFFECT_FLAG_DIE_ON_IMPACT) != 0U) {

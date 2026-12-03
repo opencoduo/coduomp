@@ -6,6 +6,7 @@
 #include "compat/coduo_x87_eval.h"
 #include "compat/libm/coduo_wide_math.h"
 #include "fx_runtime.h"
+#include "fx_scheduler.hpp"
 
 #include "../math/vector_math.h"
 #include "../platform/crt_boundary.h"
@@ -767,13 +768,9 @@ qboolean CEmitter::Update()
                      static_cast<long double>(sampleOrigin[0]) * currentBoltOrientation->axis[0][component]) +
                     currentBoltOrientation->origin[component]);
             }
-            CFxScheduler_PlayEntityEffectID(
-                &fxScheduler, emitterEffectId, worldSampleOrigin,
-                renderEntity.axis, &boltFrame.frame->boltInfo);
+            fxScheduler.PlayEffect(emitterEffectId, worldSampleOrigin, renderEntity.axis, &boltFrame.frame->boltInfo);
         } else {
-            CFxScheduler_PlayEntityEffectID(
-                &fxScheduler, emitterEffectId, sampleOrigin,
-                renderEntity.axis, nullptr);
+            fxScheduler.PlayEffect(emitterEffectId, sampleOrigin, renderEntity.axis, nullptr);
         }
 
         /* Retail sums the acceleration squares in 0, 1, 2 order, and keeps

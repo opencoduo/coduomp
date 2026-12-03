@@ -86,9 +86,17 @@ public:
         const sfx_effect_template_t *effectTemplate,
         const char *primitiveName);
     int32_t GetScheduledEffectCount() const;
-    void PlayEntityEffectID(int32_t effectId, const vec3_t origin,
-                            const axis_t axis,
-                            const sfx_bolt_info_t *boltInfo);
+    void Clean(bool freeTemplates, int32_t preserveEffectId);
+    void PlayEffect(int32_t effectId, const vec3_t origin);
+    void PlayEffect(int32_t effectId, const vec3_t origin,
+                    const vec3_t forward);
+    void PlayEffect(const char *name, const vec3_t origin,
+                    const axis_t axis, const sfx_bolt_info_t *boltInfo);
+    void PlayEffect(int32_t effectId, const vec3_t origin,
+                    const axis_t axis, const sfx_bolt_info_t *boltInfo);
+    void PlayEffect(const char *name, const vec3_t origin);
+    void PlayEffect(const char *name, const vec3_t origin,
+                    const vec3_t forward);
     void AddScheduledEffects();
     void CreateEffect(CPrimitiveTemplate *primitiveTemplate,
                       const sfx_bolt_info_t *boltInfo,
