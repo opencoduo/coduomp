@@ -40,7 +40,10 @@ qboolean UI_GetServerStatusInfo(const char *address,
         char *delimiter = strchr(cursor, '\\');
         uiServerStatusLine_t *line;
 
+        /* A missing separator ends the text: the player section is not
+         * parsed from the remaining setting text. */
         if (delimiter == NULL) {
+            cursor = NULL;
             break;
         }
         delimiter[0] = '\0';
@@ -55,6 +58,7 @@ qboolean UI_GetServerStatusInfo(const char *address,
         line->column[2] = empty;
         delimiter = strchr(cursor, '\\');
         if (delimiter == NULL) {
+            cursor = NULL;
             break;
         }
         delimiter[0] = '\0';
