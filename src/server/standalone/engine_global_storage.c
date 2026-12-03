@@ -122,7 +122,6 @@ cvar_t *net_qport;
 cvar_t *net_showprofile;
 int32_t script_activeAnimTreeHandle;
 int32_t script_animCheckEnabled;
-int32_t script_animCommentDepth;
 uint16_t script_animCurrentTreeRoot;
 uint16_t script_animCurrentUsingTree;
 const char *script_animParseStart;
