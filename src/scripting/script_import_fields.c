@@ -137,6 +137,9 @@ void Scr_AddFields(const char *path, const char *extension)
     char **files = FS_ListFiles(path, extension, &fileCount);
 
     TempMemoryReset();
+    /* The empty aligned low allocation (CoDUOMP.exe 0x00488031..0x00488039)
+     * rounds the low-hunk mark up before the table's temp records start. */
+    (void)SCRIPT_HUNK_ALLOC_LOW(0);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     script_importFieldBuffer =
         TempMalloc(SCRIPT_FIELD_STREAM_TERMINATOR_SIZE);
