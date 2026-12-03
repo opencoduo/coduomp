@@ -193,6 +193,28 @@ void GLW_BuildPFD(renderer_pixel_format_descriptor_t *descriptor,
     *descriptor = preferred;
 }
 
+/* Source: CoDUOMP.exe 0x004f3c30..0x004f3c6e.
+ * Name: Quake III GLW_StartDriverAndSetMode, identified by its GLW_SetMode
+ * call and its two warning strings. Retail also inlines this body into its
+ * only caller, GLW_LoadOpenGL 0x004f65d0; a result other than the two
+ * failure codes reports success. */
+qboolean GLW_StartDriverAndSetMode(const char *driverName, int32_t mode,
+                                   int32_t colorBits, int32_t windowMode)
+{
+    switch (GLW_SetMode(driverName, mode, colorBits, windowMode)) {
+    case R_MODE_SET_FULLSCREEN_UNAVAILABLE:
+        ri.Printf(R_PRINT_ALL,
+                  "...WARNING: fullscreen unavailable in this mode\n");
+        return qfalse;
+    case R_MODE_SET_INVALID:
+        ri.Printf(R_PRINT_ALL,
+                  "...WARNING: could not set the given mode (%d)\n", mode);
+        return qfalse;
+    default:
+        return qtrue;
+    }
+}
+
 /* Source: CoDUOMP.exe 0x004f3c70..0x004f3f90.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004f3c70_004f3f91.mcode.
  * Name: the function identifies itself in its diagnostic strings. The local
@@ -2158,12 +2180,12 @@ qboolean GLW_LoadOpenGL(const char *driverName)
         return qfalse;
     }
 #endif
-    const renderer_mode_set_result_t modeResult =
-        GLW_SetMode(driverName, r_mode->integer,
-                    r_colorbits->integer,
-                    r_fullscreen->integer);
-    switch (modeResult) {
-    case R_MODE_SET_SUCCESS:
+    /* The mode argument is read before GLW_SetMode, which may lower r_mode;
+     * the invalid-mode warning reports the requested value (0x004f664e,
+     * 0x004f6663). */
+    if (GLW_StartDriverAndSetMode(driverName, r_mode->integer,
+                                  r_colorbits->integer,
+                                  r_fullscreen->integer) != qfalse) {
 #if !defined(_WIN32)
         if (QGL_Init(normalizedDriver) == qfalse ||
             GLW_InitDriver(r_colorbits->integer) == qfalse) {
@@ -2173,17 +2195,6 @@ qboolean GLW_LoadOpenGL(const char *driverName)
         }
 #endif
         return qtrue;
-    case R_MODE_SET_FULLSCREEN_UNAVAILABLE:
-        ri.Printf(
-            R_PRINT_ALL,
-            "...WARNING: fullscreen unavailable in this mode\n");
-        break;
-    case R_MODE_SET_INVALID:
-        ri.Printf(
-            R_PRINT_ALL,
-            "...WARNING: could not set the given mode (%d)\n",
-            r_mode->integer);
-        break;
     }
 
 #if defined(_WIN32)
