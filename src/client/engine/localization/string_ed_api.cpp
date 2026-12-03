@@ -85,6 +85,20 @@ static char sehLocalizedMessageBuffers
 static char
     sehSafeTranslateBuffer[MAX_STRING_CHARS];
 
+/* Source: CoDUOMP.exe 0x00470110..0x0047014a.
+ * Name: same-module Mac symbol SEH_UpdateCurrentLanguage.  Re-registers
+ * cl_language and derives the multibyte text flag from the global cvar. */
+extern "C" void SEH_UpdateCurrentLanguage(void)
+{
+    (void)Cvar_Get(
+        "cl_language", "0", SEH_CVAR_ARCHIVE | SEH_CVAR_LATCH);
+    rendererMultibyteTextEnabled =
+        cl_language->integer >= SEH_MULTIBYTE_LANGUAGE_FIRST &&
+        cl_language->integer <= SEH_MULTIBYTE_LANGUAGE_LAST
+            ? qtrue
+            : qfalse;
+}
+
 /* Source: CoDUOMP.exe 0x00470150..0x00470158.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00470150_00470159.mcode.
  * Name and signature: exact same-module Mac symbol SEH_GetCurrentLanguage. */
@@ -137,14 +151,7 @@ extern "C" void SEH_InitLanguage(void)
         Cvar_Get("cl_languagewarnings", "0", 0);
     cl_languagewarningsaserrors =
         Cvar_Get("cl_languagewarningsaserrors", "0", 0);
-    (void)Cvar_Get(
-        "cl_language", "0", SEH_CVAR_ARCHIVE | SEH_CVAR_LATCH);
-
-    rendererMultibyteTextEnabled =
-        cl_language->integer >= SEH_MULTIBYTE_LANGUAGE_FIRST &&
-        cl_language->integer <= SEH_MULTIBYTE_LANGUAGE_LAST
-            ? qtrue
-            : qfalse;
+    SEH_UpdateCurrentLanguage();
 }
 
 /* Source: CoDUOMP.exe 0x004703e0..0x0047041e.
@@ -170,7 +177,7 @@ extern "C" int32_t SEH_VerifyLanguageSelection(int32_t languageIndex)
     return 0;
 }
 
-/* Source: CoDUOMP.exe 0x00470420..0x0047042e.
+/* Source: CoDUOMP.exe 0x00473310..0x0047331e.
  * Name and behavior: same-module Mac symbol SE_ShutDown. The Windows body
  * carries the global package pointer in EBX and calls Clear(0). */
 void SE_ShutDown()
@@ -178,12 +185,28 @@ void SE_ShutDown()
     stringEdPackage.Clear(0);
 }
 
-/* Source: CoDUOMP.exe 0x00470430..0x0047043e.
+/* Source: CoDUOMP.exe 0x00473300..0x0047330e.
  * Name and behavior: same-module Mac symbol SE_Init. The two operations are
  * intentionally identical; both reset all package and flag state. */
 void SE_Init()
 {
     stringEdPackage.Clear(0);
+}
+
+/* Source: CoDUOMP.exe 0x00470420..0x0047042e.
+ * Name: same-module Mac symbol SEH_Init_StringEd.  Filesystem startup and
+ * restart reset the string package through this entry (inlined SE_Init). */
+extern "C" void SEH_Init_StringEd(void)
+{
+    SE_Init();
+}
+
+/* Source: CoDUOMP.exe 0x00470430..0x0047043e.
+ * Name: same-module Mac symbol SEH_Shutdown_StringEd.  Filesystem shutdown
+ * releases the string package through this entry (inlined SE_ShutDown). */
+extern "C" void SEH_Shutdown_StringEd(void)
+{
+    SE_ShutDown();
 }
 
 /* Source: CoDUOMP.exe 0x00470450..0x0047055d.
@@ -242,13 +265,7 @@ extern "C" qboolean SEH_StringEd_SetLanguageStrings(int32_t languageIndex)
  * filesystem searchpaths prove which language asset sets are installed. */
 extern "C" void SEH_UpdateLanguageInfo(void)
 {
-    (void)Cvar_Get(
-        "cl_language", "0", SEH_CVAR_ARCHIVE | SEH_CVAR_LATCH);
-    rendererMultibyteTextEnabled =
-        cl_language->integer >= SEH_MULTIBYTE_LANGUAGE_FIRST &&
-        cl_language->integer <= SEH_MULTIBYTE_LANGUAGE_LAST
-            ? qtrue
-            : qfalse;
+    SEH_UpdateCurrentLanguage();
 
     int32_t availableCount = 0;
     for (int32_t languageIndex = 0;
@@ -288,26 +305,13 @@ extern "C" void SEH_UpdateLanguageInfo(void)
 
         (void)Cvar_Set2(
             "cl_language", va("%i", languageIndex), qtrue);
-        (void)Cvar_Get(
-            "cl_language", "0",
-            SEH_CVAR_ARCHIVE | SEH_CVAR_LATCH);
-        rendererMultibyteTextEnabled =
-            cl_language->integer >= SEH_MULTIBYTE_LANGUAGE_FIRST &&
-            cl_language->integer <= SEH_MULTIBYTE_LANGUAGE_LAST
-                ? qtrue
-                : qfalse;
+        SEH_UpdateCurrentLanguage();
         if (SEH_StringEd_SetLanguageStrings(languageIndex) != qfalse)
             return;
     }
 
     (void)Cvar_Set2("cl_language", "0", qtrue);
-    (void)Cvar_Get(
-        "cl_language", "0", SEH_CVAR_ARCHIVE | SEH_CVAR_LATCH);
-    rendererMultibyteTextEnabled =
-        cl_language->integer >= SEH_MULTIBYTE_LANGUAGE_FIRST &&
-        cl_language->integer <= SEH_MULTIBYTE_LANGUAGE_LAST
-            ? qtrue
-            : qfalse;
+    SEH_UpdateCurrentLanguage();
 }
 
 /* Source: CoDUOMP.exe 0x004727c0..0x004728e9.
@@ -360,7 +364,7 @@ const char *SE_Load_Actual(const char *filename, int32_t loadDebug,
     if (parseError != nullptr)
         return parseError;
     /* The per-file reset above makes this check describe the file just read. */
-    if (stringEdPackage.endMarkerFound == 0) {
+    if (stringEdPackage.EndMarkerFoundDuringParse() == 0) {
         return va("Truncated file, failed to find \"%s\" at file end!",
                   "ENDMARKER");
     }
@@ -702,18 +706,10 @@ extern "C" const char *SEH_LocalizeTextMessage(
     return output;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: C-linkage bridge for maintained C translation
- * units. The original optimized call invokes CStringEdPackage::Clear
- * directly on the global package object. */
-extern "C" void SEH_StringEd_Clear(int32_t preserveFlagData)
-{
-    stringEdPackage.Clear(preserveFlagData);
-}
-
 /* Source: CoDUOMP.exe 0x00472bd0..0x00472c71.
- * Exact Mac name was not retained; the Windows body is the flag-word analogue
+ * Name: retail symbol ?SE_GetFlags@@YAHPBD@Z; the Windows body is the flag-word analogue
  * of SE_GetString, returning SE_Entry_s::flags or zero when absent. */
-int32_t SE_GetStringFlags(const char *reference)
+int32_t SE_GetFlags(const char *reference)
 {
     const auto found = stringEdPackage.entries.find(reference);
     if (found == stringEdPackage.entries.end())
@@ -722,10 +718,9 @@ int32_t SE_GetStringFlags(const char *reference)
 }
 
 /* Source: CoDUOMP.exe 0x00472b80..0x00472bc5, recovered from an exporter
- * function-boundary gap. The exact source name was not retained; this is the
- * package/reference overload of SE_GetStringFlags. */
-int32_t SE_GetStringFlagsByPackage(
-    const char *package, const char *reference)
+ * function-boundary gap. Name: retail symbol ?SE_GetFlags@@YAHPBD0@Z, the
+ * package/reference overload of SE_GetFlags. */
+int32_t SE_GetFlags(const char *package, const char *reference)
 {
     char combinedReference[STRINGED_COMBINED_REFERENCE_SIZE];
     const std::size_t packageLength = std::strlen(package);
@@ -739,7 +734,7 @@ int32_t SE_GetStringFlagsByPackage(
     }
     Com_sprintf(combinedReference, sizeof(combinedReference), "%s_%s",
                 package, reference);
-    return SE_GetStringFlags(combinedReference);
+    return SE_GetFlags(combinedReference);
 }
 
 /* Source: CoDUOMP.exe 0x00472d00..0x00472d0a, recovered from an exporter
@@ -921,7 +916,7 @@ const char *SE_GetLanguageName(int32_t languageIndex)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00473220_00473281.mcode.
  * Exact source name was not retained; valid entries are formatted as
  * "localizedstrings/<language>" through the original rotating va buffer. */
-const char *SE_GetLanguagePath(int32_t languageIndex)
+const char *SE_GetLanguageDir(int32_t languageIndex)
 {
     if (languageIndex < 0 ||
         static_cast<size_t>(languageIndex) >= seFoundFiles.size()) {

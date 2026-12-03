@@ -61,6 +61,15 @@ static HBITMAP sysSplashBitmap;
 static qboolean sysSplashClassRegistered;
 #endif
 
+/* Source: CoDUOMP.exe 0x0046be00..0x0046be09, the address Sys_Init registers
+ * for net_restart (0x0046be28). Its body repeats NET_Restart_f
+ * (0x0046dfe0..0x0046dfe9).
+ * Name: Quake 3 win_main.c Sys_Net_Restart_f. */
+void Sys_Net_Restart_f(void)
+{
+    NET_Restart_f();
+}
+
 /* Source: CoDUOMP.exe 0x0046be10..0x0046c26a.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046be10_0046c26b.mcode, the exact
  * strings at 0x0059efdc..0x0059f2bf, and the imported Win32 calls.
@@ -74,7 +83,7 @@ void Sys_Init(void)
 #endif
 
     Cmd_AddCommand("in_restart", IN_Restart);
-    Cmd_AddCommand("net_restart", NET_Restart_f);
+    Cmd_AddCommand("net_restart", Sys_Net_Restart_f);
 
 #if defined(_WIN32)
     const char *architecture;

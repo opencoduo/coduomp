@@ -237,7 +237,7 @@ static inline void filesystem_compat_init_language(void)
  * the selected language during filesystem startup and restart. */
 static inline void filesystem_compat_clear_localized_strings(void)
 {
-    SEH_StringEd_Clear(0);
+    SEH_Init_StringEd();
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: preserve Windows selection and string validation
@@ -283,7 +283,7 @@ static inline void filesystem_compat_stream_seek(
  * shutdown; the dedicated engine has no sound or case-cache owner. */
 static inline void filesystem_compat_shutdown_begin(void)
 {
-    SEH_StringEd_Clear(0);
+    SEH_Shutdown_StringEd();
 }
 
 char **Sys_ListFiles(const char *directory, const char *extension,

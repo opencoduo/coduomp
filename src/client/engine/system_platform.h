@@ -7,6 +7,7 @@ extern void *sysSplashWindow;
 extern qboolean sysCheckCrashOrRerun;
 extern uint32_t sysExecutableChecksum;
 
+void Sys_Net_Restart_f(void);
 void Sys_Init(void);
 void Sys_CreateCrashMarker(void);
 void Sys_CreateSplashWindow(void);
