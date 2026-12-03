@@ -3,6 +3,7 @@
 #include "gl_api.h"
 #include "gl_state.h"
 #include "client/common/client_video_settings.h"
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
 
 #include <math.h>
@@ -715,8 +716,9 @@ void RB_UpdateColorInternal(const float color[4], uint8_t outColor[4])
         const float scaled = color[component] * 255.0f;
 
         /* The MSVC x87 sequence stores the float product, reloads it, adds
-         * this exact double bias, then uses FISTP under round-to-nearest. */
-        outColor[component] = (uint8_t)lrint(
+         * this exact double bias, then uses FISTP under round-to-nearest
+         * (0x004c0359..0x004c0367); the low byte of the result is stored. */
+        outColor[component] = (uint8_t)coduo_fp_round_to_i32_f64(
             (double)scaled + 9.31322574615478515625e-10);
     }
 }

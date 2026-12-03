@@ -1,4 +1,5 @@
 #include "vector_math.h"
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
 
 #include "../platform/crt_boundary.h"
@@ -44,15 +45,11 @@ int32_t FastFloor(float value)
 {
     const double floorBias =
         0.499999999068677425384521484375; /* 0.5 - 2^-30 */
-    const double rounded = rint((double)value - floorBias);
 
     /* Masked x87 FISTP produces its signed 32-bit indefinite result for NaN
-     * or an out-of-range conversion. Preserve that result on hosts whose
-     * native integer conversion would otherwise be undefined. */
-    if (!(rounded >= (double)INT32_MIN && rounded <= (double)INT32_MAX))
-        return INT32_MIN;
-
-    return (int32_t)rounded;
+     * or an out-of-range conversion. The portable conversion preserves that
+     * result and the round-to-nearest-even direction on every host. */
+    return coduo_fp_round_to_i32_f64((double)value - floorBias);
 }
 
 /* Source: CoDUOMP.exe 0x004a6170..0x004a61c2.

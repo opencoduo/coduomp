@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/coduo_fp_conversion.h"
 
 #include "../math/vector_math.h"
 #include "gl_api.h"
@@ -306,11 +307,14 @@ static renderer_cached_static_model_surface_t *SMC_Allocate(
 /* NOT_FROM_ORIGINAL_SOURCE: source-level expression of the repeated x87
  * scale, nearest-integer conversion, and [0,255] clamp emitted four times by
  * R_EvaluateLightingAtPoint. The tiny double bias is the exact constant at
- * 0x005b9d00 added before each FISTP. */
+ * 0x005b9d00 added before each FISTP. 0x00513086..0x0051312b stores the
+ * scaled component as float, then every FISTP m32 rounds to nearest; a NaN or
+ * out-of-range sum yields INT32_MIN, which the signed lower clamp makes 0. */
 static uint8_t SMC_LightingByte(float component)
 {
     const double roundingBias = 0.000000000931322574615478515625;
-    long value = lrint((double)(component * 255.0f) + roundingBias);
+    const float scaled = component * 255.0f;
+    int32_t value = coduo_fp_round_to_i32_f64((double)scaled + roundingBias);
 
     if (value < 0)
         value = 0;
@@ -401,8 +405,10 @@ static void R_EvaluateLightingAtPoint(trRefEntity_t *entity,
                 const float tableCoordinate =
                     ((WIDE_FLOAT)light->spotCutoff + 90.0f) *
                     2.8444445133209228515625f;
+                /* 0x00512fa6..0x00512fc4: binary64 bias add, FISTP m32 under
+                 * round-to-nearest, then the 1023 table mask. */
                 const int32_t tableIndex =
-                    (int32_t)lrint((double)tableCoordinate + roundingBias) &
+                    coduo_fp_round_to_i32_f64((double)tableCoordinate + roundingBias) &
                     1023;
 
                 /* Only an ordered spotFactor <= table entry zeroes the

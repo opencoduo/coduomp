@@ -7,6 +7,7 @@
 #include "gl_api.h"
 #include "gl_state.h"
 #include "renderer_cvars.h"
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
 #include "../math/vector_math.h"
 #include "../platform/crt_boundary.h"
@@ -989,7 +990,10 @@ void R_SetSunSpriteSize(float spriteSize)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00515700_0051598f.mcode. Exact
  * same-module Mac symbol R_SetSunFromCvars. Windows proves every cvar source,
  * destination field, degree-to-radian multiply order, cosine, half-size, and
- * millisecond conversion. */
+ * millisecond conversion. Each millisecond value is stored as float, the
+ * binary64 2^-30 bias is added, and FISTP m32 converts it under
+ * round-to-nearest (for example 0x0051582a..0x0051582e); NaN or out-of-range
+ * values produce INT32_MIN. */
 void R_SetSunFromCvars(void)
 {
     float milliseconds;
@@ -1022,10 +1026,10 @@ void R_SetSunFromCvars(void)
     rendererSunState.flareMaxAlpha = r_sunflare_max_alpha->value;
 
     milliseconds = r_sunflare_fadein->value * 1000.0f;
-    rendererSunState.flareFadeInMsec = (int32_t)lrint(
+    rendererSunState.flareFadeInMsec = coduo_fp_round_to_i32_f64(
         (double)milliseconds + r_integerRoundingBias);
     milliseconds = r_sunflare_fadeout->value * 1000.0f;
-    rendererSunState.flareFadeOutMsec = (int32_t)lrint(
+    rendererSunState.flareFadeOutMsec = coduo_fp_round_to_i32_f64(
         (double)milliseconds + r_integerRoundingBias);
 
     rendererSunState.blindMinCosAngle = coduo_x87_fcos_to_f32(
@@ -1036,10 +1040,10 @@ void R_SetSunFromCvars(void)
         (long double)r_inverseDegreesPerHalfTurn);
     rendererSunState.blindMaxDarken = r_sunblind_max_darken->value;
     milliseconds = r_sunblind_fadein->value * 1000.0f;
-    rendererSunState.blindFadeInMsec = (int32_t)lrint(
+    rendererSunState.blindFadeInMsec = coduo_fp_round_to_i32_f64(
         (double)milliseconds + r_integerRoundingBias);
     milliseconds = r_sunblind_fadeout->value * 1000.0f;
-    rendererSunState.blindFadeOutMsec = (int32_t)lrint(
+    rendererSunState.blindFadeOutMsec = coduo_fp_round_to_i32_f64(
         (double)milliseconds + r_integerRoundingBias);
 
     rendererSunState.glareMinCosAngle = coduo_x87_fcos_to_f32(
@@ -1050,10 +1054,10 @@ void R_SetSunFromCvars(void)
         (long double)r_inverseDegreesPerHalfTurn);
     rendererSunState.glareMaxLighten = r_sunglare_max_lighten->value;
     milliseconds = r_sunglare_fadein->value * 1000.0f;
-    rendererSunState.glareFadeInMsec = (int32_t)lrint(
+    rendererSunState.glareFadeInMsec = coduo_fp_round_to_i32_f64(
         (double)milliseconds + r_integerRoundingBias);
     milliseconds = r_sunglare_fadeout->value * 1000.0f;
-    rendererSunState.glareFadeOutMsec = (int32_t)lrint(
+    rendererSunState.glareFadeOutMsec = coduo_fp_round_to_i32_f64(
         (double)milliseconds + r_integerRoundingBias);
 }
 

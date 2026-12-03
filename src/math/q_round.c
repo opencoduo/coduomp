@@ -1,5 +1,6 @@
 #include "q_math.h"
 
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_native_x87.h"
 
 #include <limits.h>
@@ -11,10 +12,7 @@
  * process round-to-nearest policy. Name: exact Mac client symbol FastRound. */
 int32_t FastRound(float value)
 {
-    const double rounded = rint((double)value + 0x1p-30);
-
-    if (!(rounded >= (double)INT32_MIN && rounded <= (double)INT32_MAX))
-        return INT32_MIN;
-
-    return (int32_t)rounded;
+    /* NaN or an out-of-range sum produces the masked FISTP result INT32_MIN;
+     * the portable conversion keeps that and nearest-even on every host. */
+    return coduo_fp_round_to_i32_f64((double)value + 0x1p-30);
 }

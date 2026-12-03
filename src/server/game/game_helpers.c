@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "recovered_game.h"
+#include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_x87_eval.h"
 #include "game_globals.h"
 #include "game_functions.h"
@@ -255,10 +256,12 @@ void Com_DPrintf(const char *format, ...)
 /* VERIFIED_DECOMPILER(0x56a7d, 66a7d_FUN_00066a7d.c, VERIFY-GAME-HELPERS-PARSE-INFO-2026-06-17): DATAFLOW_VERIFIED; Linux float-plus-half integer conversion. */
 int Game_RoundAmmoCount(float value)
 {
-    /* Windows adds a double bias and converts in the current rounding mode.
-     * Ammo generation keeps the result in int32_t range on either long ABI. */
+    /* Windows uo_game_mp_x86.dll 0x2000e5c0..0x2000e5e0 (called from
+     * Drop_Weapon) adds the binary64 2^-30 bias to the float argument and
+     * converts with FISTP m32 under round-to-nearest; NaN or out-of-range
+     * gives INT32_MIN. */
     static const double roundingBias = 0x1p-30;
-    return (int32_t)lrintl((long double)value + roundingBias);
+    return coduo_fp_round_to_i32_extended((long double)value + roundingBias);
 }
 
 /* 0x56e4a FUN_00066e4a */

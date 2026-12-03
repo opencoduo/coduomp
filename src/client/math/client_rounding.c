@@ -1,4 +1,5 @@
 #include "client_math.h"
+#include "compat/coduo_fp_conversion.h"
 
 
 #include <limits.h>
@@ -15,14 +16,8 @@ int32_t Script_BiasedRoundToInt(float value)
 {
     static const double bias = 0.499999999068677425384521484375;
 
-    const long double rounded =
-        nearbyintl((long double)value - (long double)bias);
-
     /* Masked x87 FISTP returns the signed indefinite value for NaN and
-     * out-of-range inputs; an ISO C integer cast would be undefined. */
-    if (!(rounded >= (long double)INT32_MIN &&
-          rounded <= (long double)INT32_MAX)) {
-        return INT32_MIN;
-    }
-    return (int32_t)rounded;
+     * out-of-range inputs; the portable conversion rounds the extended
+     * difference to nearest even and keeps that result on every host. */
+    return coduo_fp_round_to_i32_extended((long double)value - (long double)bias);
 }
