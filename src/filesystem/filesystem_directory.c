@@ -7,6 +7,7 @@
 #include <io.h>
 #else
 #include <dirent.h>
+#include <sys/stat.h>
 #endif
 #include <string.h>
 
@@ -65,6 +66,20 @@ qboolean FS_DirectoryHasNonDotEntries(const char *path)
                        FS_DIRECTORY_NAME_COMPARE_LIMIT) != 0 &&
             Q_stricmpn(entry->d_name, "CVS",
                        FS_DIRECTORY_NAME_COMPARE_LIMIT) != 0) {
+            (void)closedir(directory);
+            return qtrue;
+        }
+
+        /* NOT_FROM_ORIGINAL_SOURCE: native replacement for the Win32
+         * _finddata_t.attrib subdirectory bit. The Windows body ignores the
+         * managed names only for subdirectory entries; any other entry with
+         * one of those names makes the directory nonempty. */
+        char entryPath[MAX_OSPATH];
+        struct stat entryStatus;
+        Com_sprintf(entryPath, sizeof(entryPath), "%s/%s", path,
+                    entry->d_name);
+        if (stat(entryPath, &entryStatus) != 0 ||
+            !S_ISDIR(entryStatus.st_mode)) {
             (void)closedir(directory);
             return qtrue;
         }

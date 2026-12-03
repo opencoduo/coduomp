@@ -214,7 +214,7 @@ static inline void filesystem_compat_init_language(void)
  * common Windows filesystem restart body. */
 static inline void filesystem_compat_clear_localized_strings(void)
 {
-    SEH_StringEd_Clear(0);
+    SEH_Init_StringEd();
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: client localization ownership edge used by the
@@ -280,7 +280,7 @@ static inline void filesystem_compat_shutdown_begin(void)
 {
     coduomp_case_path_cache_clear();
     MSS_StopSounds(MSS_STOP_PRESERVE_2D_AND_3D);
-    SEH_StringEd_Clear(0);
+    SEH_Shutdown_StringEd();
 }
 
 #endif

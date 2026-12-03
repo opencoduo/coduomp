@@ -223,6 +223,19 @@ static int32_t coduomp_sys_extract_config_language(
     return language;
 }
 
+/* Source: CoDUOMP.exe 0x0046c2c0..0x0046c2ec, a separate noreturn body that
+ * Sys_CheckProcessLock enters by JMP from both lock-write failures
+ * (0x0046c56d, 0x0046c5a4). The title string is localized before the body
+ * (0x0046c2c2, 0x0046c2d0). Exact source name is unavailable; the role name
+ * states the proven behaviour. */
+static _Noreturn void Sys_ProcessLockDiskFull(void)
+{
+    const char *const title = Sys_LocalizeString("WIN_DISK_FULL_TITLE");
+    const char *const body = Sys_LocalizeString("WIN_DISK_FULL_BODY");
+    (void)MessageBoxA(NULL, body, title, SYS_PROCESS_LOCK_ERROR_FLAGS);
+    exit(SYS_FATAL_EXIT_STATUS);
+}
+
 /* Source: CoDUOMP.exe 0x0046c2f0..0x0046c409.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046c2f0_0046c40a.mcode and the
  * OpenProcess/Toolhelp import calls. Exact source name is unavailable; the
@@ -344,7 +357,7 @@ qboolean Sys_CheckProcessLock(void)
         sysProcessLockFile, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
         FILE_ATTRIBUTE_HIDDEN, NULL);
     if (lockFile == INVALID_HANDLE_VALUE)
-        goto disk_full;
+        Sys_ProcessLockDiskFull();
 
     DWORD bytesWritten;
     const BOOL writeSucceeded = WriteFile(
@@ -356,16 +369,7 @@ qboolean Sys_CheckProcessLock(void)
         return qtrue;
     }
 
-disk_full:
-    {
-        const char *const title =
-            Sys_LocalizeString("WIN_DISK_FULL_TITLE");
-        const char *const body =
-            Sys_LocalizeString("WIN_DISK_FULL_BODY");
-        (void)MessageBoxA(
-            NULL, body, title, SYS_PROCESS_LOCK_ERROR_FLAGS);
-        exit(SYS_FATAL_EXIT_STATUS);
-    }
+    Sys_ProcessLockDiskFull();
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: the Windows improper-quit path offers recovery

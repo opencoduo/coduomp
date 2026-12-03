@@ -55,8 +55,8 @@ static const double sysRoundHalfBias = 0.49999999906867743;
     defined(__i386__) || defined(__x86_64__)
 /* Source: CoDUOMP.exe 0x0046e0c0..0x0046e107.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046e0c0_0046e108.mcode.
- * Role name: the original Windows-only CPUID leaf wrapper. */
-static void Sys_ReadCpuid(uint32_t leaf, uint32_t registers[4])
+ * Name: id Win32 CPU helper CPUID (Windows-only CPUID leaf wrapper). */
+static void CPUID(uint32_t leaf, uint32_t registers[4])
 {
 #if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
     int values[4];
@@ -81,10 +81,11 @@ static void Sys_ReadCpuid(uint32_t leaf, uint32_t registers[4])
 
 /* Source: CoDUOMP.exe 0x0046e110..0x0046e14a.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046e110_0046e14b.mcode.
- * Role name: the original toggles EFLAGS.ID to determine whether CPUID is
- * available. All processors supported by the modern x86 build targets expose
- * CPUID; non-x86 targets do not use this Windows CPU classifier. */
-static qboolean Sys_CpuidSupported(void)
+ * Name: id Win32 CPU helper IsPentium. The original toggles EFLAGS.ID to
+ * determine whether CPUID is available. All processors supported by the
+ * modern x86 build targets expose CPUID; non-x86 targets do not use this
+ * Windows CPU classifier. */
+static qboolean IsPentium(void)
 {
 #if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
     return qtrue;
@@ -97,19 +98,20 @@ static qboolean Sys_CpuidSupported(void)
 
 /* Source: CoDUOMP.exe 0x0046e150..0x0046e1b9.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046e150_0046e1ba.mcode.
- * Role name: extended CPUID leaf 0x80000001 EDX bit 31 is 3DNow. */
-static qboolean Sys_CpuHas3DNow(void)
+ * Name: id Win32 CPU helper Is3DNOW; extended CPUID leaf 0x80000001 EDX
+ * bit 31 is 3DNow. */
+static qboolean Is3DNOW(void)
 {
     uint32_t registers[4];
 
     /* 0x0046e15e..0x0046e169 issues leaf zero before querying the extended
      * leaf range. Its result is deliberately overwritten by the next call. */
-    Sys_ReadCpuid(SYS_CPUID_VENDOR_LEAF, registers);
-    Sys_ReadCpuid(UINT32_C(0x80000000), registers);
+    CPUID(SYS_CPUID_VENDOR_LEAF, registers);
+    CPUID(UINT32_C(0x80000000), registers);
     if (registers[0] < UINT32_C(0x80000000))
         return qfalse;
 
-    Sys_ReadCpuid(UINT32_C(0x80000001), registers);
+    CPUID(UINT32_C(0x80000001), registers);
     return (registers[3] & UINT32_C(0x80000000)) != 0
                ? qtrue
                : qfalse;
@@ -117,12 +119,12 @@ static qboolean Sys_CpuHas3DNow(void)
 
 /* Source: CoDUOMP.exe 0x0046e1c0..0x0046e1eb.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046e1c0_0046e1ec.mcode.
- * Role name: CPUID leaf 1 EDX bit 25 is SSE. */
-static qboolean Sys_CpuHasSse(void)
+ * Name: id Win32 CPU helper IsKNI; CPUID leaf 1 EDX bit 25 is SSE. */
+static qboolean IsKNI(void)
 {
     uint32_t registers[4];
 
-    Sys_ReadCpuid(SYS_CPUID_FEATURES_LEAF, registers);
+    CPUID(SYS_CPUID_FEATURES_LEAF, registers);
     return (registers[3] & (UINT32_C(1) << 25)) != 0
                ? qtrue
                : qfalse;
@@ -130,12 +132,12 @@ static qboolean Sys_CpuHasSse(void)
 
 /* Source: CoDUOMP.exe 0x0046e1f0..0x0046e21b.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046e1f0_0046e21c.mcode.
- * Role name: CPUID leaf 1 EDX bit 23 is MMX. */
-static qboolean Sys_CpuHasMmx(void)
+ * Name: id Win32 CPU helper IsMMX; CPUID leaf 1 EDX bit 23 is MMX. */
+static qboolean IsMMX(void)
 {
     uint32_t registers[4];
 
-    Sys_ReadCpuid(SYS_CPUID_FEATURES_LEAF, registers);
+    CPUID(SYS_CPUID_FEATURES_LEAF, registers);
     return (registers[3] & (UINT32_C(1) << 23)) != 0
                ? qtrue
                : qfalse;
@@ -157,13 +159,13 @@ sysCpuClass_t Sys_DetectCpuClass(void)
      * instead of being mislabeled as an unsupported pre-Pentium x86 CPU. */
     return CPUID_GENERIC;
 #else
-    if (Sys_CpuidSupported() == qfalse)
+    if (IsPentium() == qfalse)
         return CPUID_INTEL_UNSUPPORTED;
-    if (Sys_CpuHasMmx() == qfalse)
+    if (IsMMX() == qfalse)
         return CPUID_INTEL_PENTIUM;
-    if (Sys_CpuHas3DNow() != qfalse)
+    if (Is3DNOW() != qfalse)
         return CPUID_AMD_3DNOW;
-    if (Sys_CpuHasSse() != qfalse)
+    if (IsKNI() != qfalse)
         return CPUID_INTEL_KATMAI;
     return CPUID_INTEL_MMX;
 #endif

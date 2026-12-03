@@ -47,6 +47,10 @@ public:
     void SetString(const char *reference, const char *text,
                    int32_t forceSameText);
     const char *ParseLine(const char *line);
+    /* Source: CoDUOMP.exe 0x00471560..0x00471562.
+     * Name: same-module Mac symbol
+     * CStringEdPackage::EndMarkerFoundDuringParse(). */
+    int32_t EndMarkerFoundDuringParse() { return endMarkerFound; }
 
     int32_t endMarkerFound;
     std::string currentReference;
@@ -78,9 +82,8 @@ const char *SE_Load(const char *filename, int32_t loadDebug);
 const char *SE_GetString(const char *reference, int32_t useDebug);
 const char *SE_GetStringByPackage(
     const char *package, const char *reference, int32_t useDebug);
-int32_t SE_GetStringFlags(const char *reference);
-int32_t SE_GetStringFlagsByPackage(
-    const char *package, const char *reference);
+int32_t SE_GetFlags(const char *reference);
+int32_t SE_GetFlags(const char *package, const char *reference);
 int32_t SE_GetFlagMask(const char *flagName);
 int32_t SE_GetNumFlags();
 const char *SE_GetFlagName(int32_t flagIndex);
@@ -91,7 +94,7 @@ void SE_R_ListFiles(const char *path, const char *extension,
 int32_t SE_BuildFileList(const char *path, std::string &foundFiles);
 int32_t SE_GetNumLanguages();
 const char *SE_GetLanguageName(int32_t languageIndex);
-const char *SE_GetLanguagePath(int32_t languageIndex);
+const char *SE_GetLanguageDir(int32_t languageIndex);
 void SE_ShutDown();
 void SE_Init();
 void SE_NewLanguage();
