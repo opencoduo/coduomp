@@ -612,12 +612,14 @@ void AutospriteDeform(void)
             const vec3_t *entityAxis =
                 &backEnd.currentEntity->e.axis[0];
             /* 0x00522291..0x00522309 likewise retains the axis length and its
-             * reciprocal through all six scale-and-store operations. */
+             * reciprocal through all six scale-and-store operations. Unlike
+             * the center delta above, 0x0052229a..0x005222a8 sums the axis
+             * squares as (X*X + Y*Y) + Z*Z. */
             const long double axisX = (long double)(*entityAxis)[0];
             const long double axisY = (long double)(*entityAxis)[1];
             const long double axisZ = (long double)(*entityAxis)[2];
             const long double axisLength =
-                sqrtl((axisZ * axisZ + axisY * axisY) + axisX * axisX);
+                sqrtl((axisX * axisX + axisY * axisY) + axisZ * axisZ);
             const long double inverseAxisLength =
                 axisLength == 0.0L ? 0.0L : 1.0L / axisLength;
 
