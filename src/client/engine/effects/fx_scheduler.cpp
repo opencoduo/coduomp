@@ -426,22 +426,20 @@ qboolean CFxScheduler_CopyEffectTemplate(
  * Scheduled records are always released.  When template cleanup is requested,
  * effect zero and preserveEffectId are retained; every other active template
  * is destroyed, and the name map is rebuilt with only the preserved entry. */
-void CFxScheduler_Clean(cfx_scheduler_t *scheduler,
-                        qboolean freeTemplates,
-                        int32_t preserveEffectId)
+void CFxScheduler::Clean(bool freeTemplates, int32_t preserveEffectId)
 {
-    auto scheduledIt = scheduler->scheduledEffects.begin();
-    while (scheduledIt != scheduler->scheduledEffects.end()) {
+    auto scheduledIt = scheduledEffects.begin();
+    while (scheduledIt != scheduledEffects.end()) {
         sfx_scheduled_effect_t *scheduledEffect = *scheduledIt;
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        scheduler->effectTemplates[scheduledEffect->effectId]
+        effectTemplates[scheduledEffect->effectId]
             .primitives[scheduledEffect->primitiveIndex]
             ->coduomp_retire_pending_spawn();
         delete scheduledEffect;
-        scheduledIt = scheduler->scheduledEffects.erase(scheduledIt);
+        scheduledIt = scheduledEffects.erase(scheduledIt);
     }
 
-    if (freeTemplates == qfalse) {
+    if (!freeTemplates) {
         return;
     }
 
@@ -453,7 +451,7 @@ void CFxScheduler_Clean(cfx_scheduler_t *scheduler,
         }
 
         sfx_effect_template_t *effectTemplate =
-            &scheduler->effectTemplates[effectId];
+            &effectTemplates[effectId];
         if (effectTemplate->active != 0) {
             for (int32_t primitiveIndex = 0;
                  primitiveIndex < effectTemplate->primitiveCount;
@@ -465,19 +463,19 @@ void CFxScheduler_Clean(cfx_scheduler_t *scheduler,
     }
 
     if (preserveEffectId == 0) {
-        scheduler->effectIdsByName.clear();
+        effectIdsByName.clear();
         return;
     }
 
     std::string preservedName;
-    for (const auto &entry : scheduler->effectIdsByName) {
+    for (const auto &entry : effectIdsByName) {
         if (entry.second == preserveEffectId) {
             preservedName = entry.first;
             break;
         }
     }
-    scheduler->effectIdsByName.clear();
-    scheduler->effectIdsByName[preservedName] = preserveEffectId;
+    effectIdsByName.clear();
+    effectIdsByName[preservedName] = preserveEffectId;
 }
 
 /* Source: CoDUOMP.exe 0x004a75f0..0x004a7654.  Windows-only scheduler member;

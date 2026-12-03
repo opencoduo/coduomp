@@ -182,34 +182,8 @@ extern cvar_t *fx_freeze;                /* 0x04dc8820 */
 }
 #endif
 
-void CFxScheduler_PlaySimpleEffect(cfx_scheduler_t *scheduler,
-                                   const char *name,
-                                   const vec3_t origin);
-void CFxScheduler_PlayEffect(cfx_scheduler_t *scheduler, const char *name,
-                             const vec3_t origin,
-                             const vec3_t forward);
-void CFxScheduler_PlayEntityEffect(cfx_scheduler_t *scheduler,
-                                   const char *name,
-                                   const vec3_t origin,
-                                   const axis_t axis,
-                                   const sfx_bolt_info_t *boltInfo);
-void CFxScheduler_PlaySimpleEffectID(cfx_scheduler_t *scheduler,
-                                     int32_t effectId,
-                                     const vec3_t origin);
-void CFxScheduler_PlayEffectID(cfx_scheduler_t *scheduler,
-                               int32_t effectId,
-                               const vec3_t origin,
-                               const vec3_t forward);
-void CFxScheduler_PlayEntityEffectID(cfx_scheduler_t *scheduler,
-                                     int32_t effectId,
-                                     const vec3_t origin,
-                                     const axis_t axis,
-                                     const sfx_bolt_info_t *boltInfo);
 void ReportPlayEffectError(int32_t effectId);
 void CFxScheduler_AddScheduledEffects(cfx_scheduler_t *scheduler);
-void CFxScheduler_Clean(cfx_scheduler_t *scheduler,
-                        qboolean freeTemplates,
-                        int32_t preserveEffectId);
 void CFxScheduler_FreeEntityEffects(cfx_scheduler_t *scheduler,
                                     int32_t entityNum);
 /* Source counterpart remains to be recovered from 0x004a92e0..0x004a951d.

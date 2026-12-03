@@ -739,7 +739,7 @@ qboolean FX_Free(qboolean freeTemplates)
     previousSlot->next = NULL;
     fxActiveEffectCount = 0;
     CFxModel_Clean();
-    CFxScheduler_Clean(&fxScheduler, freeTemplates, 0);
+    fxScheduler.Clean(freeTemplates, 0);
     return qtrue;
 }
 
@@ -763,7 +763,7 @@ void FX_Stop(void)
     }
 
     fxActiveEffectCount = 0;
-    CFxScheduler_Clean(&fxScheduler, qfalse, 0);
+    fxScheduler.Clean(qfalse, 0);
 }
 
 /* Source: CoDUOMP.exe 0x004af890..0x004af90f.
@@ -821,7 +821,7 @@ void FX_FreeEntity(int32_t entityNum)
  * Name: same-module Mac symbol FX_PlaySimpleEffect. */
 void FX_PlaySimpleEffect(const char *name, const vec3_t origin)
 {
-    CFxScheduler_PlaySimpleEffect(&fxScheduler, name, origin);
+    fxScheduler.PlayEffect(name, origin);
 }
 
 /* Source: CoDUOMP.exe 0x004a03b0..0x004a03bb.
@@ -829,7 +829,7 @@ void FX_PlaySimpleEffect(const char *name, const vec3_t origin)
 void FX_PlayEffect(const char *name, const vec3_t origin,
                    const vec3_t forward)
 {
-    CFxScheduler_PlayEffect(&fxScheduler, name, origin, forward);
+    fxScheduler.PlayEffect(name, origin, forward);
 }
 
 /* Source: CoDUOMP.exe 0x004a03c0..0x004a03d3.
@@ -838,15 +838,14 @@ void FX_PlayEntityEffect(const char *name, const vec3_t origin,
                          const axis_t axis,
                          const sfx_bolt_info_t *boltInfo)
 {
-    CFxScheduler_PlayEntityEffect(&fxScheduler, name, origin, axis,
-                                  boltInfo);
+    fxScheduler.PlayEffect(name, origin, axis, boltInfo);
 }
 
 /* Source: CoDUOMP.exe 0x004a03e0..0x004a03ea.
  * Name: same-module Mac symbol FX_PlaySimpleEffectID. */
 void FX_PlaySimpleEffectID(int32_t effectId, const vec3_t origin)
 {
-    CFxScheduler_PlaySimpleEffectID(&fxScheduler, effectId, origin);
+    fxScheduler.PlayEffect(effectId, origin);
 }
 
 /* Source: CoDUOMP.exe 0x004a03f0..0x004a0438.
@@ -854,32 +853,27 @@ void FX_PlaySimpleEffectID(int32_t effectId, const vec3_t origin)
 void FX_PlayEffectID(int32_t effectId, const vec3_t origin,
                      const vec3_t forward)
 {
-    CFxScheduler_PlayEffectID(&fxScheduler, effectId, origin, forward);
+    fxScheduler.PlayEffect(effectId, origin, forward);
 }
 
 /* Source: CoDUOMP.exe 0x004a6e20..0x004a6e81.
  * Name: same-module Mac symbol CFxScheduler::PlayEffect(int, origin).
  * The constant basis is the engine's default forward/right/up orientation. */
-void CFxScheduler_PlaySimpleEffectID(cfx_scheduler_t *scheduler,
-                                     int32_t effectId,
-                                     const vec3_t origin)
+void CFxScheduler::PlayEffect(int32_t effectId, const vec3_t origin)
 {
     const axis_t axis = {
         {0.0f, 0.0f, 1.0f},
         {1.0f, 0.0f, 0.0f},
         {0.0f, 1.0f, 0.0f}
     };
-    CFxScheduler_PlayEntityEffectID(scheduler, effectId, origin,
-                                    axis, nullptr);
+    PlayEffect(effectId, origin, axis, nullptr);
 }
 
 /* Source: CoDUOMP.exe 0x004a6e90..0x004a6ed8.
  * Name: same-module Mac symbol CFxScheduler::PlayEffect(int, origin, forward).
  * The Windows register allocation carries forward in EAX. */
-void CFxScheduler_PlayEffectID(cfx_scheduler_t *scheduler,
-                               int32_t effectId,
-                               const vec3_t origin,
-                               const vec3_t forward)
+void CFxScheduler::PlayEffect(int32_t effectId, const vec3_t origin,
+                              const vec3_t forward)
 {
     axis_t axis;
     for (int component = 0; component < 3; ++component) {
@@ -888,8 +882,7 @@ void CFxScheduler_PlayEffectID(cfx_scheduler_t *scheduler,
     /* MakeNormalVectors writes every component of the right and up outputs;
      * axis[1] and axis[2] are therefore output storage, not input state. */
     MakeNormalVectors(axis[0], axis[1], axis[2]);
-    CFxScheduler_PlayEntityEffectID(scheduler, effectId, origin,
-                                    axis, nullptr);
+    PlayEffect(effectId, origin, axis, nullptr);
 }
 
 /* Source: CoDUOMP.exe 0x004a6ee0..0x004a6fb4.
@@ -898,74 +891,66 @@ void CFxScheduler_PlayEffectID(cfx_scheduler_t *scheduler,
  * strips a filename extension but deliberately does not lowercase the name;
  * std::map::operator[] preserves the original zero-ID result and insertion for
  * an unregistered spelling. */
-void CFxScheduler_PlayEntityEffect(cfx_scheduler_t *scheduler,
-                                   const char *name,
-                                   const vec3_t origin,
-                                   const axis_t axis,
-                                   const sfx_bolt_info_t *boltInfo)
+void CFxScheduler::PlayEffect(const char *name, const vec3_t origin,
+                              const axis_t axis,
+                              const sfx_bolt_info_t *boltInfo)
 {
     char effectName[FX_EFFECT_TEMPLATE_NAME_CAPACITY];
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     const size_t effectNameLength = strcspn(name, ".");
     if (effectNameLength >= sizeof(effectName)) {
-        CFxScheduler_PlayEntityEffectID(scheduler, 0, origin, axis, boltInfo);
+        PlayEffect(0, origin, axis, boltInfo);
         return;
     }
     memcpy(effectName, name, effectNameLength);
     effectName[effectNameLength] = '\0';
 
-    const int32_t effectId = scheduler->effectIdsByName[effectName];
-    CFxScheduler_PlayEntityEffectID(scheduler, effectId, origin, axis,
-                                    boltInfo);
+    const int32_t effectId = effectIdsByName[effectName];
+    PlayEffect(effectId, origin, axis, boltInfo);
 }
 
 /* Source: CoDUOMP.exe 0x004a7400..0x004a74c8.
  * Name: same-module Mac symbol
  * CFxScheduler::PlayEffect(char const *, origin). */
-void CFxScheduler_PlaySimpleEffect(cfx_scheduler_t *scheduler,
-                                   const char *name,
-                                   const vec3_t origin)
+void CFxScheduler::PlayEffect(const char *name, const vec3_t origin)
 {
     char effectName[FX_EFFECT_TEMPLATE_NAME_CAPACITY];
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     const size_t effectNameLength = strcspn(name, ".");
     if (effectNameLength >= sizeof(effectName)) {
-        CFxScheduler_PlaySimpleEffectID(scheduler, 0, origin);
+        PlayEffect(0, origin);
         return;
     }
     memcpy(effectName, name, effectNameLength);
     effectName[effectNameLength] = '\0';
 
-    const int32_t effectId = scheduler->effectIdsByName[effectName];
-    CFxScheduler_PlaySimpleEffectID(scheduler, effectId, origin);
+    const int32_t effectId = effectIdsByName[effectName];
+    PlayEffect(effectId, origin);
 }
 
 /* Source: CoDUOMP.exe 0x004a74d0..0x004a75e7.
  * Name: same-module Mac symbol
  * CFxScheduler::PlayEffect(char const *, origin, forward). */
-void CFxScheduler_PlayEffect(cfx_scheduler_t *scheduler,
-                             const char *name,
-                             const vec3_t origin,
-                             const vec3_t forward)
+void CFxScheduler::PlayEffect(const char *name, const vec3_t origin,
+                              const vec3_t forward)
 {
     char effectName[FX_EFFECT_TEMPLATE_NAME_CAPACITY];
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     const size_t effectNameLength = strcspn(name, ".");
     if (effectNameLength >= sizeof(effectName)) {
-        CFxScheduler_PlayEffectID(scheduler, 0, origin, forward);
+        PlayEffect(0, origin, forward);
         return;
     }
     memcpy(effectName, name, effectNameLength);
     effectName[effectNameLength] = '\0';
 
-    const int32_t effectId = scheduler->effectIdsByName[effectName];
+    const int32_t effectId = effectIdsByName[effectName];
     axis_t axis;
     for (int component = 0; component < 3; ++component) {
         axis[0][component] = forward[component];
     }
     MakeNormalVectors(axis[0], axis[1], axis[2]);
-    CFxScheduler_PlayEntityEffectID(scheduler, effectId, origin,
-                                    axis, nullptr);
+    PlayEffect(effectId, origin, axis, nullptr);
 }
 
 /* Source: CoDUOMP.exe 0x004a6e10..0x004a6e1e.
@@ -984,7 +969,7 @@ void ReportPlayEffectError(int32_t effectId)
  * back through the singleton scheduler's fx/error.efx template.  Delayed
  * instances retain precisely the orientation data needed by the later bolt
  * resolution path and are pushed at the front of the scheduler list. */
-void CFxScheduler::PlayEntityEffectID(
+void CFxScheduler::PlayEffect(
     int32_t effectId, const vec3_t origin, const axis_t axis,
     const sfx_bolt_info_t *boltInfo)
 {
@@ -1177,17 +1162,6 @@ void CFxScheduler::PlayEntityEffectID(
     if (effectTemplate->temporary != 0) {
         effectTemplate->active = 0;
     }
-}
-
-/* NOT_FROM_ORIGINAL_SOURCE: portable C-style boundary retained for the
- * mixed C/C++ recovered callers; the original body is the member above. */
-void CFxScheduler_PlayEntityEffectID(cfx_scheduler_t *scheduler,
-                                     int32_t effectId,
-                                     const vec3_t origin,
-                                     const axis_t axis,
-                                     const sfx_bolt_info_t *boltInfo)
-{
-    scheduler->PlayEntityEffectID(effectId, origin, axis, boltInfo);
 }
 
 /* Source: CoDUOMP.exe 0x004a7660..0x004a776e.
@@ -1480,8 +1454,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
                     impactAxis[0][component] = trace.normal[component];
                 MakeNormalVectors(trace.normal, impactAxis[1],
                                   impactAxis[2]);
-                PlayEntityEffectID(impactEffect, secondOrigin, impactAxis,
-                                   nullptr);
+                PlayEffect(impactEffect, secondOrigin, impactAxis, nullptr);
             }
         } else {
             coduomp_fx_sample_vector_range(
@@ -1898,7 +1871,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
             FX_RandomElement(primitiveTemplate->playEffects);
         const sfx_bolt_info_t *runnerBoltInfo =
             boltFrame.frame != nullptr ? &boltFrame.frame->boltInfo : nullptr;
-        PlayEntityEffectID(effectId, spawnOrigin, spawnAxis, runnerBoltInfo);
+        PlayEffect(effectId, spawnOrigin, spawnAxis, runnerBoltInfo);
         break;
     }
     case FX_PRIMITIVE_TYPE_LIGHT: {
@@ -1963,8 +1936,7 @@ void FX_PlayEntityEffectID(int32_t effectId, const vec3_t origin,
                            const axis_t axis,
                            const sfx_bolt_info_t *boltInfo)
 {
-    CFxScheduler_PlayEntityEffectID(&fxScheduler, effectId, origin, axis,
-                                    boltInfo);
+    fxScheduler.PlayEffect(effectId, origin, axis, boltInfo);
 }
 
 /* Source: CoDUOMP.exe 0x004a0470..0x004a047c.
@@ -2027,7 +1999,7 @@ void FX_Rewind(int32_t timeDelta)
         FX_FreeMember(slot, false);
     }
 
-    CFxScheduler_Clean(&fxScheduler, qfalse, 0);
+    fxScheduler.Clean(qfalse, 0);
 }
 
 /* Source: CoDUOMP.exe 0x004af9c0..0x004afa29.  The public wrapper at
