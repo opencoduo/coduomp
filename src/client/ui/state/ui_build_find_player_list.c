@@ -157,7 +157,7 @@ void UI_BuildFindPlayerList(qboolean force)
         }
 
         pending->startTime = ui_displayContextStorage.context.realTime;
-        ui_compat_lan_get_server_address(
+        trap_LAN_GetServerAddressString(
             (int32_t)ui_netSource,
             ui_displayServers[ui_findPlayerServerIndex], pending->address,
             sizeof(pending->address));
@@ -165,7 +165,7 @@ void UI_BuildFindPlayerList(qboolean force)
             char serverInfo[UI_SERVER_INFO_SIZE];
             const char *hostname;
 
-            ui_compat_lan_get_server_info(
+            trap_LAN_GetServerInfo(
                 (int32_t)ui_netSource,
                 ui_displayServers[ui_findPlayerServerIndex], serverInfo,
                 sizeof(serverInfo));

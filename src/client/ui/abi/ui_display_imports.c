@@ -132,31 +132,27 @@ qboolean trap_LAN_GetServerPunkBuster(int32_t source, int32_t server)
                                 (intptr_t)source, (intptr_t)server);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the direct command-89 call site
-// at uo_ui_mp_x86.dll 0x4000cffc.
-void ui_compat_lan_remove_server(int32_t source, const char *address)
+// Syscall 89, retail body 0x4001da50; inlined at its only call site 0x4000cffc.
+void trap_LAN_RemoveServer(int32_t source, const char *address)
 {
     ui_syscall(UI_LAN_REMOVE_SERVER, (intptr_t)source, (intptr_t)address);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the command-101 call site at
-// uo_ui_mp_x86.dll 0x4000d421.
-void ui_compat_set_pb_client_status(int32_t status)
+// Syscall 101, retail body 0x4001dad0; inlined at its only call site 0x4000d428.
+void trap_SetPbClStatus(int32_t status)
 {
     ui_syscall(UI_SET_PB_CLIENT_STATUS, (intptr_t)status);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the command-95 call site at
-// uo_ui_mp_x86.dll 0x4000c495.
-qboolean ui_compat_verify_cd_key(const char *key, const char *checksum)
+// Syscall 95, retail body 0x4001dc20; inlined at its only call site 0x4000c497.
+qboolean trap_VerifyCDKey(const char *key, const char *checksum)
 {
     return (qboolean)ui_syscall(UI_VERIFY_CD_KEY, (intptr_t)key,
                                 (intptr_t)checksum);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the command-65 call site at
-// uo_ui_mp_x86.dll 0x4000c4c1.
-void ui_compat_set_cd_key(const char *key, const char *checksum)
+// Syscall 65, retail body 0x4001db20; inlined at its only call site 0x4000c4c3.
+void trap_SetCDKey(const char *key, const char *checksum)
 {
     ui_syscall(UI_SET_CD_KEY, (intptr_t)key, (intptr_t)checksum);
 }

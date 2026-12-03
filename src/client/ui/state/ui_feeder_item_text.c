@@ -66,7 +66,7 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
             ui_cachedServerInfoTime >
                 (int32_t)((uint32_t)ui_displayContextStorage.context.realTime +
                           (uint32_t)UI_SERVER_INFO_REFRESH_WINDOW)) {
-            ui_compat_lan_get_server_info(
+            trap_LAN_GetServerInfo(
                 (int32_t)ui_netSource, ui_displayServers[index],
                 ui_cachedServerInfo, UI_SERVER_INFO_SIZE);
             ui_cachedServerInfoColumn = column;

@@ -98,10 +98,10 @@ void UI_RunMenuScript(char **arguments)
         Q_strcat(key, sizeof(key), UI_Cvar_VariableString("cdkey4"));
         Q_strcat(checksum, sizeof(checksum),
                  UI_Cvar_VariableString("cdkey5"));
-        if (ui_compat_verify_cd_key(key, checksum)) {
+        if (trap_VerifyCDKey(key, checksum)) {
             trap_Cvar_Set("ui_cdkeyvalid",
                           UI_SafeTranslateString("EXE_CDKEYVALID"));
-            ui_compat_set_cd_key(key, checksum);
+            trap_SetCDKey(key, checksum);
         } else {
             trap_Cvar_Set("ui_cdkeyvalid",
                           UI_SafeTranslateString("EXE_CDKEYINVALID"));
@@ -244,7 +244,7 @@ stricmp_chain:
     if (Q_stricmp(command, "ServerStatus") == 0) {
         UI_UpdateDisplayServers();
         if (ui_currentServer >= 0 && ui_currentServer < ui_displayServerCount) {
-            ui_compat_lan_get_server_address(
+            trap_LAN_GetServerAddressString(
                 ui_netSource, ui_displayServers[ui_currentServer],
                 ui_serverStatusAddress, sizeof(ui_serverStatusAddress));
             UI_BuildServerStatus(qtrue);
@@ -283,8 +283,8 @@ stricmp_chain:
             Menus_OpenByName("joinpb_popmenu");
             return;
         }
-        ui_compat_lan_get_server_address(ui_netSource, index, serverAddress,
-                                         sizeof(serverAddress));
+        trap_LAN_GetServerAddressString(ui_netSource, index, serverAddress,
+                                        sizeof(serverAddress));
         trap_Cmd_ExecuteText(EXEC_APPEND,
                             va("connect %s\n", serverAddress));
         return;
@@ -390,7 +390,7 @@ stricmp_chain:
         favoriteAddress[0] = '\0';
         UI_UpdateDisplayServers();
         if (ui_currentServer >= 0 && ui_currentServer < ui_displayServerCount) {
-            ui_compat_lan_get_server_info(
+            trap_LAN_GetServerInfo(
                 ui_netSource, ui_displayServers[ui_currentServer], serverInfo,
                 sizeof(serverInfo));
             Q_strncpyz(favoriteName,
@@ -411,15 +411,15 @@ stricmp_chain:
                 ui_currentServer >= ui_displayServerCount) {
                 return;
             }
-            ui_compat_lan_get_server_info(
+            trap_LAN_GetServerInfo(
                 ui_netSource, ui_displayServers[ui_currentServer], serverInfo,
                 sizeof(serverInfo));
             Q_strncpyz(favoriteAddress,
                        Info_ValueForKey(serverInfo, "addr"),
                        sizeof(favoriteAddress));
             if (favoriteAddress[0] != '\0') {
-                ui_compat_lan_remove_server(LAN_SERVER_SOURCE_FAVORITES,
-                                            favoriteAddress);
+                trap_LAN_RemoveServer(LAN_SERVER_SOURCE_FAVORITES,
+                                      favoriteAddress);
             }
         }
         return;
@@ -530,7 +530,7 @@ stricmp_chain:
     }
     if (Q_stricmp(command, "setPbClStatus") == 0) {
         if (Int_Parse(arguments, &index)) {
-            ui_compat_set_pb_client_status(index);
+            trap_SetPbClStatus(index);
         }
         return;
     }

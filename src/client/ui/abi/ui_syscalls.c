@@ -386,17 +386,19 @@ qboolean trap_LAN_ServerStatus(const char *address, char *status,
                                 (intptr_t)status, (intptr_t)statusSize);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the direct command-82 call sites.
-void ui_compat_lan_get_server_info(int32_t source, int32_t server,
-                                   char *buffer, int32_t bufferSize)
+// Source: uo_ui_mp_x86.dll 0x4001da20..0x4001da34 (syscall 82); its call
+// sites are inlined.
+void trap_LAN_GetServerInfo(int32_t source, int32_t server, char *buffer,
+                            int32_t bufferSize)
 {
     ui_syscall(UI_LAN_GET_SERVER_INFO, (intptr_t)source, (intptr_t)server,
                (intptr_t)buffer, (intptr_t)bufferSize);
 }
 
-// NOT_FROM_ORIGINAL_SOURCE: typed adapter for the direct command-81 call sites.
-void ui_compat_lan_get_server_address(int32_t source, int32_t server,
-                                      char *buffer, int32_t bufferSize)
+// Source: uo_ui_mp_x86.dll 0x4001da00..0x4001da14 (syscall 81); its call
+// sites are inlined.
+void trap_LAN_GetServerAddressString(int32_t source, int32_t server,
+                                     char *buffer, int32_t bufferSize)
 {
     ui_syscall(UI_LAN_GET_SERVER_ADDRESS_STRING, (intptr_t)source,
                (intptr_t)server, (intptr_t)buffer, (intptr_t)bufferSize);
@@ -505,4 +507,156 @@ void trap_Argv(int32_t index, char *buffer, int32_t bufferSize)
 {
     ui_syscall(UI_ARGV, (intptr_t)index, (intptr_t)buffer,
                (intptr_t)bufferSize);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d610..0x4001d61f; retail retains this
+// wrapper without a caller.
+void trap_R_AddPolyToScene(qhandle_t shader, int32_t numVerts,
+                           const polyVert_t *verts)
+{
+    ui_syscall(UI_R_ADD_POLY_TO_SCENE, (intptr_t)shader, (intptr_t)numVerts,
+               (intptr_t)verts);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d620..0x4001d665; retail retains this
+// wrapper without a caller.
+void trap_R_AddLightToScene(const vec3_t origin, float intensity, float r,
+                            float g, float b)
+{
+    ui_syscall(UI_R_ADD_LIGHT_TO_SCENE, (intptr_t)origin,
+               (intptr_t)PASSFLOAT(intensity), (intptr_t)PASSFLOAT(r),
+               (intptr_t)PASSFLOAT(g), (intptr_t)PASSFLOAT(b));
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d670..0x4001d6bf; retail retains this
+// wrapper without a caller.
+void trap_R_AddCoronaToScene(const vec3_t origin, float r, float g, float b,
+                             float scale, int32_t id, qboolean visible)
+{
+    ui_syscall(UI_R_ADD_CORONA_TO_SCENE, (intptr_t)origin,
+               (intptr_t)PASSFLOAT(r), (intptr_t)PASSFLOAT(g),
+               (intptr_t)PASSFLOAT(b), (intptr_t)PASSFLOAT(scale),
+               (intptr_t)id, (intptr_t)visible);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d7e0..0x4001d7f8; retail retains this
+// wrapper without a caller.
+void trap_MSS_FadeAllSounds(float volume, int32_t fadeTime)
+{
+    ui_syscall(UI_MSS_FADE_ALL_SOUNDS, (intptr_t)PASSFLOAT(volume),
+               (intptr_t)fadeTime);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d860..0x4001d86d; retail retains this
+// wrapper without a caller.
+qboolean trap_Key_IsDown(int32_t keynum)
+{
+    return (qboolean)ui_syscall(UI_KEY_IS_DOWN, (intptr_t)keynum);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d8d0..0x4001d8de; retail retains this
+// wrapper without a caller.
+void trap_GetClipboardData(char *buffer, int32_t bufferSize)
+{
+    ui_syscall(UI_GET_CLIPBOARD_DATA, (intptr_t)buffer, (intptr_t)bufferSize);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d920..0x4001d92c; retail retains this
+// wrapper without a caller.
+int32_t trap_LAN_GetLocalServerCount(void)
+{
+    return (int32_t)ui_syscall(UI_RESERVED_55);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d930..0x4001d93f; retail retains this
+// wrapper without a caller.
+void trap_LAN_GetLocalServerAddressString(int32_t n, char *buffer,
+                                          int32_t bufferSize)
+{
+    ui_syscall(UI_RESERVED_56, (intptr_t)n, (intptr_t)buffer,
+               (intptr_t)bufferSize);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d940..0x4001d94c; retail retains this
+// wrapper without a caller.
+int32_t trap_LAN_GetGlobalServerCount(void)
+{
+    return (int32_t)ui_syscall(UI_RESERVED_57);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d950..0x4001d95f; retail retains this
+// wrapper without a caller.
+void trap_LAN_GetGlobalServerAddressString(int32_t n, char *buffer,
+                                           int32_t bufferSize)
+{
+    ui_syscall(UI_RESERVED_58, (intptr_t)n, (intptr_t)buffer,
+               (intptr_t)bufferSize);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d960..0x4001d96c; retail retains this
+// wrapper without a caller.
+int32_t trap_LAN_GetPingQueueCount(void)
+{
+    return (int32_t)ui_syscall(UI_LAN_GET_PING_QUEUE_COUNT);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d970..0x4001d97d; retail retains this
+// wrapper without a caller.
+void trap_LAN_ClearPing(int32_t n)
+{
+    ui_syscall(UI_LAN_CLEAR_PING, (intptr_t)n);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d980..0x4001d994; retail retains this
+// wrapper without a caller.
+void trap_LAN_GetPing(int32_t n, char *buffer, int32_t bufferSize,
+                      int32_t *pingTime)
+{
+    ui_syscall(UI_LAN_GET_PING, (intptr_t)n, (intptr_t)buffer,
+               (intptr_t)bufferSize, (intptr_t)pingTime);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001d9a0..0x4001d9af; retail retains this
+// wrapper without a caller.
+void trap_LAN_GetPingInfo(int32_t n, char *buffer, int32_t bufferSize)
+{
+    ui_syscall(UI_LAN_GET_PING_INFO, (intptr_t)n, (intptr_t)buffer,
+               (intptr_t)bufferSize);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001daf0..0x4001dafc; retail retains this
+// wrapper without a caller.
+int32_t trap_MemoryRemaining(void)
+{
+    return (int32_t)ui_syscall(UI_MEMORY_REMAINING);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001db00..0x4001db14; retail retains this
+// wrapper without a caller.
+void trap_GetCDKey(char *key, int32_t keySize, char *checksum,
+                   int32_t checksumSize)
+{
+    ui_syscall(UI_GET_CD_KEY, (intptr_t)key, (intptr_t)keySize,
+               (intptr_t)checksum, (intptr_t)checksumSize);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001db30..0x4001db3d; retail retains this
+// wrapper without a caller.
+int32_t trap_PC_AddGlobalDefine(char *define)
+{
+    return (int32_t)ui_syscall(UI_PC_ADD_GLOBAL_DEFINE, (intptr_t)define);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001dc00..0x4001dc0d; retail retains this
+// wrapper without a caller.
+void *trap_Z_MallocInternal(int32_t size)
+{
+    return (void *)ui_syscall(UI_MALLOC, (intptr_t)size);
+}
+
+// Source: uo_ui_mp_x86.dll 0x4001dc10..0x4001dc1d; retail retains this
+// wrapper without a caller.
+void trap_Z_FreeInternal(void *pointer)
+{
+    ui_syscall(UI_FREE, (intptr_t)pointer);
 }

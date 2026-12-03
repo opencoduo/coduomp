@@ -42,7 +42,7 @@ void UI_FeederSelection(float feeder, int32_t index)
         const char *mapName;
 
         ui_currentServer = index;
-        ui_compat_lan_get_server_info(
+        trap_LAN_GetServerInfo(
             (int32_t)ui_netSource, ui_displayServers[index],
             ui_selectedServerInfo, UI_SERVER_INFO_SIZE);
         mapName = Info_ValueForKey(ui_selectedServerInfo, "mapname");
