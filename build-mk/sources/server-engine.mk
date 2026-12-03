@@ -39,7 +39,6 @@ STANDALONE_SERVER_C_SOURCES := \
 	src/server/standalone/core_runtime/sys_utility_runtime.c \
 	src/server/standalone/engine_global_storage.c \
 	src/server/standalone/filesystem/fs_archive_services.c \
-	src/server/standalone/filesystem/fs_check_file_system_started.c \
 	src/server/standalone/filesystem/fs_little_long.c \
 	src/server/standalone/filesystem/unzip_runtime.c \
 	src/server/standalone/filesystem/zlib_bridge.c \

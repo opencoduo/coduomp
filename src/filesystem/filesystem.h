@@ -176,6 +176,7 @@ void FS_ShutdownServerPakNames(void);
 void FS_ShutdownServerReferencedPaks(void);
 void FS_Shutdown(qboolean clearLookupLists);
 qboolean FS_Initialized(void);
+void FS_CheckFileSystemStarted(void);
 void FS_Startup(const char *gameName);
 void FS_InitFilesystem(void);
 void FS_Restart(int32_t checksumFeed);

@@ -17,6 +17,12 @@ qboolean FS_Initialized(void)
     return fs_searchpaths != NULL ? qtrue : qfalse;
 }
 
+/* Source: CoDUOMP.exe 0x0042c8c0..0x0042c8c0.
+ * The Windows engine keeps an empty initialized-state check with no callers. */
+void FS_CheckFileSystemStarted(void)
+{
+}
+
 /* Source: CoDUOMP.exe 0x0042c920..0x0042c950.
  * Name and search-path policy: exact same-module Mac symbol FS_UseSearchPath.
  * Localized paths require enabled localized assets and the active language

@@ -23,6 +23,18 @@ void Sys_OutOfMemory(void);
  * Sys_OutOfMemory body remains in each engine.
  */
 
+/* Source: CoDUOMP.exe 0x004360e0..0x00436169.
+ * Fills count dwords at dest with constant. Retail reaches it only from
+ * inlined fill bodies; Com_Memset here uses the host memset. */
+void _copyDWord(unsigned int *dest, const unsigned int constant, const unsigned int count)
+{
+    unsigned int index;
+
+    for (index = 0; index < count; ++index) {
+        dest[index] = constant;
+    }
+}
+
 void Com_Memcpy(void *destination, const void *source, size_t count)
 {
     if (count == 0) {
