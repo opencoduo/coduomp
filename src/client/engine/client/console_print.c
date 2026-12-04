@@ -52,10 +52,11 @@ static qboolean coduomp_console_add_encoded_cell(uint16_t cell)
 
 /* Source: CoDUOMP.exe 0x0040a360..0x0040a390.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040a360_0040a391.mcode.
- * Role name: the Mac traceback table has no separate symbol. The helper
- * appends one packed console metadata cell; MSVC inlines it into the two
- * retained CL_AddConsoleInfo functions below. */
-static void CL_AddConsoleInfoCell(uint8_t value, uint8_t tag)
+ * Name: same-module Mac symbol CL_AddConsoleInfoChar (Mac 0x1108f0), which
+ * packs (tag << 8) | value into one cell. The helper appends one packed
+ * console metadata cell; MSVC inlines it into the two retained
+ * CL_AddConsoleInfo functions below. */
+static void CL_AddConsoleInfoChar(uint8_t value, uint8_t tag)
 {
     const uint16_t cell =
         (uint16_t)(((uint16_t)tag << 8) | (uint16_t)value);
@@ -86,17 +87,18 @@ void CL_AddConsoleInfoColor(const vec3_t color,
 
         const uint8_t tag =
             (uint8_t)(firstComponentTag + component);
-        CL_AddConsoleInfoCell((uint8_t)byteValue, tag);
+        CL_AddConsoleInfoChar((uint8_t)byteValue, tag);
     }
 }
 
 /* Source: CoDUOMP.exe 0x0040a4a0..0x0040a53e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040a4a0_0040a53f.mcode.
- * Name and signature: exact same-module Mac symbol
- * CL_AddConsoleInfoChar. A negative initial color enables inline ^n color
- * changes and otherwise the caller-supplied color remains fixed. Newline and
- * carriage-return bytes are metadata separators and are not stored. */
-void CL_AddConsoleInfoChar(const char *text, int32_t initialColor)
+ * Role name: the Mac traceback table has no separate symbol for this string
+ * adder (Mac CL_AddConsoleInfoChar is the cell writer above). A negative
+ * initial color enables inline ^n color changes and otherwise the
+ * caller-supplied color remains fixed. Newline and carriage-return bytes are
+ * metadata separators and are not stored. */
+void CL_AddConsoleInfoString(const char *text, int32_t initialColor)
 {
     int32_t color =
         initialColor < 0 ? CON_DEFAULT_COLOR : initialColor;
@@ -333,8 +335,8 @@ void CL_DeathMessagePrint(
     if (attackerName[0] != '\0') {
         CL_AddConsoleInfoColor(attackerColor,
                                CON_DEATH_COLOR_FIRST_TAG);
-        CL_AddConsoleInfoChar(attackerName, CON_DEFAULT_COLOR);
-        CL_AddConsoleInfoChar(" ", CON_DEFAULT_COLOR);
+        CL_AddConsoleInfoString(attackerName, CON_DEFAULT_COLOR);
+        CL_AddConsoleInfoString(" ", CON_DEFAULT_COLOR);
     }
 
     CL_AddConsoleInfoColor(victimColor,
@@ -356,10 +358,10 @@ void CL_DeathMessagePrint(
             CON_DEATH_ICON_HEIGHT_TAG);
     (void)coduomp_console_add_encoded_cell(heightCell);
 
-    CL_AddConsoleInfoChar(victimName, CON_DEATH_VICTIM_NAME_TAG);
-    CL_AddConsoleInfoChar(" ", CON_DEFAULT_COLOR);
+    CL_AddConsoleInfoString(victimName, CON_DEATH_VICTIM_NAME_TAG);
+    CL_AddConsoleInfoString(" ", CON_DEFAULT_COLOR);
     CL_AddConsoleInfoColor(weaponColor, CON_DEATH_COLOR_FIRST_TAG);
-    CL_AddConsoleInfoChar(weaponName, CON_DEFAULT_COLOR);
+    CL_AddConsoleInfoString(weaponName, CON_DEFAULT_COLOR);
 
     if (destination != CON_DEST_MINICONSOLE) {
         Con_Linefeed(destination, messageTime);

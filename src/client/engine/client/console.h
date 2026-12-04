@@ -143,7 +143,7 @@ int32_t CL_ConsolePrint_AddLine(
     int32_t messageTime, int32_t lineWidth, int32_t initialColor);
 void CL_AddConsoleInfoColor(const vec3_t color,
                             int32_t firstComponentTag);
-void CL_AddConsoleInfoChar(const char *text, int32_t initialColor);
+void CL_AddConsoleInfoString(const char *text, int32_t initialColor);
 void CL_ConsolePrint(const char *text,
                      console_message_destination_t destination,
                      int32_t messageTime, int32_t lineWidth);
