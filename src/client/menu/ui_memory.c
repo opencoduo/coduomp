@@ -131,7 +131,12 @@ const char *String_Alloc(const char *string)
     strcpy(pooledString, string);
     strPoolIndex = nextPoolIndex;
 
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    /* NOT_FROM_ORIGINAL_SOURCE: link the new entry after the true end of its
+     * hash chain. The original walks only while the next entry's next link
+     * is set, so for a chain of two or more entries it overwrites the last
+     * link and the old tail becomes unreachable; later lookups of that string
+     * then allocate a duplicate. Lookups and returned pointers are otherwise
+     * unchanged. */
     previous = strHandle[hash];
     if (previous != NULL) {
         while (previous->next != NULL) {

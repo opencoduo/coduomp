@@ -1006,7 +1006,10 @@ void CL_GetPing(int32_t pingIndex, char *address, int32_t addressSize,
             reportedTime = 0;
     }
 
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    /* NOT_FROM_ORIGINAL_SOURCE: hand over server info only once a reply has
+     * arrived. The original passes the request's info buffer while the ping
+     * is still pending, which applies an empty or stale info string to the
+     * browser entry. */
     const char *responseInfo =
         ping->pingMsec != 0 ? ping->serverInfo : NULL;
     CL_SetServerInfoByAddress(ping->address, responseInfo,
@@ -1590,7 +1593,10 @@ void LAN_ResetPings(lan_server_source_t source)
         return;
     }
 
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    /* NOT_FROM_ORIGINAL_SOURCE: also drop outstanding ping requests. The
+     * original only marks each listed server's ping unknown (-1), so replies
+     * to requests sent before the reset still fill in the refreshed list
+     * with stale times. */
     for (int32_t pingIndex = 0; pingIndex < CL_MAX_PING_REQUESTS; ++pingIndex) {
         cl_pingList[pingIndex].address.port = 0;
     }
