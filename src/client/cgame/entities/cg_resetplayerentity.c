@@ -95,7 +95,9 @@ void CG_ResetPlayerEntity(entityState_t *renderEntity)
          * 0x300349b4/0x300349c0 re-write what REP STOSD already cleared). */
     }
 
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    /* NOT_FROM_ORIGINAL_SOURCE: debug output only. The original formats the
+     * promoted float yaw with "%i", which prints the low word of the double
+     * instead of the angle; this prints it with "%f". */
     if (cg_debugposition_vmCvar.integer != 0) {
         Com_PrintMessage("%i ResetPlayerEntity yaw=%f\n",
                          (int32_t)renderEntity->numberBits,

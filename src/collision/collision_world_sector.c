@@ -446,7 +446,10 @@ int32_t CM_AreaEntities(const vec3_t mins, const vec3_t maxs,
                         int32_t *entityList, int32_t maxEntityCount,
                         int32_t contentsMask)
 {
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    /* NOT_FROM_ORIGINAL_SOURCE: the original walker stops only when its count
+     * equals the capacity, so a zero or negative capacity from a module call
+     * would write every qualifying entity. Such a query returns no entities;
+     * positive capacities behave as before. */
     if (entityList == NULL || maxEntityCount <= 0) {
         return 0;
     }
