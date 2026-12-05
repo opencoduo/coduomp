@@ -393,9 +393,11 @@ void coduomp_draw_spectator_lock(void)
 {
     const int target = coduomp_spectator_lock_target;
     if (!cg.snap || cg.demoPlayback) return;
+    /* NOT_FROM_ORIGINAL_SOURCE: a retained lock is not a spectator HUD while
+     * the local player is actively playing again after respawn. */
+    if (cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) return;
     if (target == CODUOMP_SPEC_LOCK_NONE &&
-        ((cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) || cg.snap->ps.pmType == PM_TYPE_INTERMISSION ||
-         !(cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE))) return;
+        (cg.snap->ps.pmType == PM_TYPE_INTERMISSION || !(cg.snap->ps.playerStateFlags & CODUOMP_SPEC_CAN_CYCLE))) return;
     if (target == CODUOMP_SPEC_LOCK_NONE && !(cg.snap->ps.playerStateFlags & PSF_FOLLOWING)) return;
 
     const float color[4] = {1.0f, 0.85f, 0.35f, 1.0f};
