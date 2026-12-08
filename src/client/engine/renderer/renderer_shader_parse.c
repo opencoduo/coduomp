@@ -5,6 +5,7 @@
 #include "../math/vector_math.h"
 #include "../platform/crt_boundary.h"
 #include "../surface_types.h"
+#include "compat/coduo_native_x87.h"
 #include "compat/crt/atof_compat.h"
 #include "compat/crt/qsort_compat.h"
 
@@ -8080,33 +8081,37 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
 
         if (Q_stricmpn(token, "q3map_sun",
                        R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-            float intensity;
+            long double intensity;
             float azimuth;
-            float elevation;
-            float elevationCosine;
+            long double elevation;
+            long double elevationCosine;
 
             tr.sunLight[0] = (float)coduo_compat_atof(Com_ParseOnLine(text));
             tr.sunLight[1] = (float)coduo_compat_atof(Com_ParseOnLine(text));
             tr.sunLight[2] = (float)coduo_compat_atof(Com_ParseOnLine(text));
             (void)VectorNormalize(tr.sunLight);
 
-            intensity = (float)coduo_compat_atof(Com_ParseOnLine(text));
-            tr.sunLight[0] *= intensity;
-            tr.sunLight[1] *= intensity;
-            tr.sunLight[2] *= intensity;
+            /* The parsed intensity and elevation stay at their parsed double
+             * value on the x87 stack; only the scaled light lanes, the
+             * azimuth and the three direction lanes are stored to binary32.
+             * FCOS/FSIN take the extended operands directly. */
+            intensity = coduo_compat_atof(Com_ParseOnLine(text));
+            tr.sunLight[0] = (float)(tr.sunLight[0] * intensity);
+            tr.sunLight[1] = (float)(tr.sunLight[1] * intensity);
+            tr.sunLight[2] = (float)(tr.sunLight[2] * intensity);
 
-            azimuth =
-                (float)coduo_compat_atof(Com_ParseOnLine(text)) *
-                degreesToRadians;
+            azimuth = (float)(
+                (long double)coduo_compat_atof(Com_ParseOnLine(text)) *
+                degreesToRadians);
             elevation =
-                (float)coduo_compat_atof(Com_ParseOnLine(text)) *
+                (long double)coduo_compat_atof(Com_ParseOnLine(text)) *
                 degreesToRadians;
-            elevationCosine = cosf(elevation);
+            elevationCosine = coduo_x87_cosl(elevation);
             tr.sunDirection[0] =
-                cosf(azimuth) * elevationCosine;
+                (float)(coduo_x87_cosl(azimuth) * elevationCosine);
             tr.sunDirection[1] =
-                sinf(azimuth) * elevationCosine;
-            tr.sunDirection[2] = sinf(elevation);
+                (float)(coduo_x87_sinl(azimuth) * elevationCosine);
+            tr.sunDirection[2] = (float)coduo_x87_sinl(elevation);
             continue;
         }
 
