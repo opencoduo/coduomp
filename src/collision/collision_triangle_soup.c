@@ -55,7 +55,7 @@ static int16_t
  * gap. The descriptive name follows its proven role. The same search is also
  * inlined at 0x00423ac0 and 0x00424120..0x004241dd. */
 static int32_t
-CM_FindTriangleSoupEdge(int32_t edgeCount,
+FindEdge(int32_t edgeCount,
                         const collisionSoupBuildEdge_t *edges,
                         int16_t first, int16_t second)
 {
@@ -139,7 +139,7 @@ CM_GenerateTerrainCollide(int32_t indexCount, const int16_t *indices,
             }
 
             const int32_t edgeIndex =
-                CM_FindTriangleSoupEdge(edgeCount, collisionSoupBuildEdges,
+                FindEdge(edgeCount, collisionSoupBuildEdges,
                                         first, second);
             if (edgeIndex < 0) {
                 if (edgeCount >= CM_TRIANGLE_SOUP_EDGE_LIMIT) {
@@ -336,17 +336,17 @@ CM_GenerateTerrainCollide(int32_t indexCount, const int16_t *indices,
             remap < 0 ? NULL : &collisionVertices[remap];
 
         int32_t edgeIndex =
-            CM_FindTriangleSoupEdge(edgeCount, collisionSoupBuildEdges,
+            FindEdge(edgeCount, collisionSoupBuildEdges,
                                     second, third);
         triangle->oppositeEdges[0] =
             edgeIndex < 0 ? NULL : &collisionEdges[edgeIndex];
         edgeIndex =
-            CM_FindTriangleSoupEdge(edgeCount, collisionSoupBuildEdges,
+            FindEdge(edgeCount, collisionSoupBuildEdges,
                                     third, first);
         triangle->oppositeEdges[1] =
             edgeIndex < 0 ? NULL : &collisionEdges[edgeIndex];
         edgeIndex =
-            CM_FindTriangleSoupEdge(edgeCount, collisionSoupBuildEdges,
+            FindEdge(edgeCount, collisionSoupBuildEdges,
                                     first, second);
         triangle->oppositeEdges[2] =
             edgeIndex < 0 ? NULL : &collisionEdges[edgeIndex];

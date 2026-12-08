@@ -20,7 +20,7 @@ void SV_Shutdown(const char *finalMessage);
  * Com_Shutdown   0x00439da0    0x080702fc   0x10046de0
  * Com_Close      0x0043c9f0    0x080720e4   0x10043920
  *
- * Windows inlines portions of CL_ShutdownAll, Hunk_ClearToStart,
+ * Windows inlines portions of CL_ShutdownAll, Hunk_Clear,
  * Com_ShutdownDObj, and Scr_Shutdown.  Linux retains the corresponding calls.
  * The Mac client exposes the canonical function and callee names and retains
  * the same source-level order.  No target-specific operation remains in this
@@ -32,7 +32,7 @@ void Com_Shutdown(const char *finalMessage)
     CL_Disconnect(qtrue);
     CL_ShutdownAll();
     SV_Shutdown(finalMessage);
-    Hunk_ClearToStart();
+    Hunk_Clear();
     CL_StartHunkUsers();
 }
 

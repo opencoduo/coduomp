@@ -271,9 +271,10 @@ void FxMem_FreeBoltFrame(fx_pool_allocator_t *allocator, void *element)
 }
 
 /* Source: CoDUOMP.exe 0x004a0860..0x004a086b.
- * Name: same-module Mac symbol FxModelAlloc.  The model-sized pool allocator
- * instantiated at 0x004a51d0 remains a separate original function. */
-void *FxModelAlloc(int32_t size)
+ * Role name: no Mac symbol; uncalled wrapper. The Mac FxModelAlloc is the
+ * XModel-load allocator at 0x004a0c50 (fx_model.c), and the model-sized pool
+ * allocator instantiated at 0x004a51d0 remains a separate original function. */
+void *FxModelRegistration_New(int32_t size)
 {
     return FxMem_AllocModel(&fxModelAllocator, (size_t)size);
 }

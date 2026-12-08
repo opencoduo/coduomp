@@ -67,12 +67,12 @@ void WriteByte(uint8_t value);
 void WriteShort(uint16_t value);
 void WriteString(uint16_t string);
 void WriteFloat(float value);
-void ScriptSave_WriteData(const void *data, size_t size);
+void WriteBuffer(const void *data, size_t size);
 uint8_t ReadByte(void);
 uint16_t ReadShort(void);
 uint16_t ReadString(void);
 float ReadFloat(void);
-void ScriptLoad_ReadData(void *data, size_t size);
+void ReadBuffer(void *data, size_t size);
 void Scr_AddConstString(uint16_t value);
 void Scr_NotifyId(uint16_t objectHandle, uint16_t notifyName,
                   uint32_t argumentCount);

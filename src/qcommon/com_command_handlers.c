@@ -40,7 +40,7 @@ _Noreturn void Com_Quit_f(void)
     Com_ClearTempMemory();
     COM_QUIT_TARGET_CLEANUP();
     SV_Shutdown("EXE_SERVERQUIT");
-    Hunk_Clear();
+    Hunk_ClearToStart();
     Com_Close();
     FS_Shutdown(qtrue);
     FS_ShutdownServerPakNames();

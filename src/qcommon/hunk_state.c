@@ -104,8 +104,8 @@ void Hunk_ClearToMarkLow(void)
 }
 
 /* CoDUOMP.exe 0x00435c70; coduo_lnxded 0x0806c31c. Exact same-module Mac
- * symbol: Hunk_Clear. Both original compilers inline Hunk_ClearData here. */
-void Hunk_Clear(void)
+ * symbol: Hunk_ClearToStart. Both original compilers inline Hunk_ClearData here. */
+void Hunk_ClearToStart(void)
 {
     hunk.lowMark = 0;
     hunk.lowTempMark = 0;
@@ -117,7 +117,7 @@ void Hunk_Clear(void)
     hunk.highTemp = 0;
     hunk_used = 0;
 
-    Com_Printf("Hunk_Clear: reset the hunk ok\n");
+    Com_Printf("Hunk_ClearToStart: reset the hunk ok\n");
     Hunk_ClearData();
     FS_RefreshLookupCache();
 }
@@ -128,12 +128,12 @@ void Hunk_Clear(void)
  * additionally shuts down cgame/UI before it and cinematics after it; those
  * unavailable dedicated-server edges remain target-owned.
  */
-void Hunk_ClearToStart(void)
+void Hunk_Clear(void)
 {
     HUNK_CLEAR_TO_START_PRE_SERVER();
     SV_ShutdownGameProgs();
     HUNK_CLEAR_TO_START_POST_SERVER();
-    Hunk_Clear();
+    Hunk_ClearToStart();
     VM_Clear();
 }
 

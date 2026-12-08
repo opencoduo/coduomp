@@ -342,7 +342,7 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
 
         const char *mapName = va("%s", MSG_ReadStringLine(message));
         const char *gameType = MSG_ReadStringLine(message);
-        CL_MapLoading(mapName, gameType);
+        CL_SetupForNewServerMap(mapName, gameType);
         return;
     }
 

@@ -237,7 +237,7 @@ void Com_InitHunkMemory(void)
         ((uintptr_t)hunk_allocData + HUNK_ALIGNMENT - 1) &
         ~(uintptr_t)(HUNK_ALIGNMENT - 1));
 
-    Hunk_ClearToStart();
+    Hunk_Clear();
     Cmd_AddCommand("meminfo", Com_Meminfo_f);
 }
 

@@ -51,13 +51,13 @@ void CL_Disconnect(qboolean showMainMenu)
 }
 
 /*
- * Quake III's dedicated null-client source places CL_MapLoading in this exact
+ * Quake III's dedicated null-client source places CL_SetupForNewServerMap in this exact
  * function sequence between CL_Disconnect and CL_GameCommand.  The sole Linux
  * call is likewise the map-load transition in SV_SpawnServer, and the Mac MP
- * binary exports CL_MapLoading.  The dedicated variant takes no arguments and
+ * binary exports CL_SetupForNewServerMap.  The dedicated variant takes no arguments and
  * intentionally does nothing.
  */
-void CL_MapLoading(void)
+void CL_SetupForNewServerMap(void)
 {
 }
 

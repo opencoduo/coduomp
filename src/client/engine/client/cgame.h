@@ -555,7 +555,7 @@ void CL_Disconnect_f(void);
 void CL_Init(void);
 void CL_Shutdown(void);
 void CL_ShutdownAll(void);
-void CL_SetupForNewServerMap(void);
+void CL_MapLoading(void);
 void CL_ShutdownUI(void);
 void CL_ShutdownCGame(void);
 void CL_ShutdownRef(void);

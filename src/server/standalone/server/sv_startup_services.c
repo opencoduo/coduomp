@@ -15,7 +15,7 @@
  * client map-loading and shutdown boundaries in SV_SpawnServer. */
 void server_compat_begin_map_load(void)
 {
-    CL_MapLoading();
+    CL_SetupForNewServerMap();
     CL_ShutdownAll();
 }
 

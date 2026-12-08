@@ -385,7 +385,7 @@ void SV_SpawnServer(const char *serverName)
     SV_ShutdownGameProgs();
     server_compat_finish_client_shutdown();
 
-    Hunk_Clear();
+    Hunk_ClearToStart();
     VM_Clear();
     SV_ClearServer();
     FS_Shutdown(qtrue);

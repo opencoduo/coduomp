@@ -221,7 +221,7 @@ void CL_DownloadsComplete(void)
         "r_uiFullScreen", "0", qtrue);
     if (sv_running->integer == 0) {
         CL_ShutdownAll();
-        Hunk_ClearToStart();
+        Hunk_Clear();
     } else if (coduo_cgameVm != NULL) {
         return;
     }

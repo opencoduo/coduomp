@@ -43,10 +43,10 @@ void Hunk_ClearToHighTempMark(void);
 qboolean Hunk_HighMarkIsSet(void);
 void Hunk_SetMarkLow(void);
 void Hunk_ClearToMarkLow(void);
-void Hunk_Clear(void);
+void Hunk_ClearToStart(void);
 void Hunk_Shutdown(void);
 
-void Hunk_ClearToStart(void);
+void Hunk_Clear(void);
 void Hunk_SetMarkTemp(void);
 void Hunk_ClearToMarkTemp(void);
 void Com_InitHunkMemory(void);

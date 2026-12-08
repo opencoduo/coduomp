@@ -17,7 +17,7 @@ void Com_CleanupSkeletons(void);
 void Sys_DestroySplashWindow(void);
 void CL_Shutdown(void);
 void SV_Shutdown(const char *finalMessage);
-void Hunk_Clear(void);
+void Hunk_ClearToStart(void);
 void Com_Close(void);
 void FS_Shutdown(qboolean clearLookupLists);
 void FS_ShutdownServerPakNames(void);

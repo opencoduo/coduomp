@@ -24,8 +24,8 @@ void CM_Subdivide(const vec3_t point0, const vec3_t point1,
                   const vec3_t point2, vec3_t midpoint01,
                   vec3_t center, vec3_t midpoint12);
 void CM_SnapVector(vec3_t normal);
-int32_t CM_FindPlane(const vec4_t plane, qboolean *flipped);
-int32_t CM_FindPlane2(const vec3_t point0, const vec3_t point1,
+int32_t CM_FindPlane2(const vec4_t plane, qboolean *flipped);
+int32_t CM_FindPlane(const vec3_t point0, const vec3_t point1,
                       const vec3_t point2);
 int32_t CM_PointOnPlaneSide(const vec3_t point, int32_t planeIndex);
 int32_t CM_GridPlane(const patchPlaneGrid_t planeGrid,

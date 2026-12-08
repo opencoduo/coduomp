@@ -29,13 +29,13 @@ extern worldSector_t *cm_freeWorldSectors;
 extern worldSector_t cm_nullWorldSector;
 extern worldSector_t cm_worldSectorPool[SERVER_WORLD_SECTOR_POOL_COUNT];
 
-void CM_InitWorldSector(void);
+void CM_ClearWorld(void);
 worldSector_t *CM_AllocWorldSector(const vec2_t mins, const vec2_t maxs);
-void CM_RebucketWorldSectorLinks(worldSector_t *sector,
+void CM_SortNode(worldSector_t *sector,
                                  const vec2_t sectorMins,
                                  const vec2_t sectorMaxs);
-void SV_UnlinkEntityFromWorldSector(svEntity_t *serverEntity);
-void SV_LinkEntityToWorldSector(svEntity_t *serverEntity,
+void CM_UnlinkEntity(svEntity_t *serverEntity);
+void CM_LinkEntity(svEntity_t *serverEntity,
                                 const vec2_t mins, const vec2_t maxs);
 qboolean CM_IsBigStaticModel(const vec3_t mins, const vec3_t maxs);
 void CM_LinkStaticModel(worldSectorAreaLink_t *areaLink);

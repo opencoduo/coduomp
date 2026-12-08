@@ -19,9 +19,9 @@ static const char fxModelNamePrefix[] = "xmodel/";
 /* Original list head at CoDUOMP.exe 0x0389fe80. */
 fx_model_registration_t *fxModelRegistrations;
 
-/* Source: CoDUOMP.exe 0x004a0c50..0x004a0c5d.  Static XModel-load allocator
- * used by CFxModel::Register. */
-void *CFxModel_Alloc(size_t size)
+/* Source: CoDUOMP.exe 0x004a0c50..0x004a0c5d.  Name: same-module Mac symbol
+ * FxModelAlloc, the XModel-load allocator used by CFxModel::Register. */
+void *FxModelAlloc(size_t size)
 {
     return Hunk_AllocAlignInternal(size, FX_MODEL_HUNK_ALIGNMENT);
 }
@@ -52,7 +52,7 @@ DObj *CFxModel_Register(const char *name)
 
     XModel *model = XModelPrecache(
         name + prefixLength, XMODEL_LOAD_SURFACES_PREPROCESSED,
-        CFxModel_Alloc, CFxModel_Alloc);
+        FxModelAlloc, FxModelAlloc);
     if (model == NULL) {
         FxMem_FreeModel(&fxModelAllocator, registration);
         return NULL;

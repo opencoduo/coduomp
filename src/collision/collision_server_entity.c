@@ -80,10 +80,10 @@ void SV_UnlinkEntity(sharedEntity_t *entity)
     svEntity_t *const serverEntity = SV_SvEntityForGentity(entity);
 
     entity->linked = qfalse;
-    SV_UnlinkEntityFromWorldSector(serverEntity);
+    CM_UnlinkEntity(serverEntity);
 }
 
-void SV_SnapVector(vec3_t vector)
+void SnapAngles(vec3_t vector)
 {
     for (int32_t axis = 0; axis < 3; ++axis) {
         const int32_t rounded = FastRound(vector[axis]);
@@ -145,7 +145,7 @@ void SV_LinkEntity(sharedEntity_t *entity)
             (zUp << SV_WORLD_SOLID_ZUP_SHIFT);
     }
 
-    SV_SnapVector(entity->currentAngles);
+    SnapAngles(entity->currentAngles);
 
     if (entity->bmodel == qfalse ||
         (entity->currentAngles[0] == 0.0f &&
@@ -179,7 +179,7 @@ void SV_LinkEntity(sharedEntity_t *entity)
         entity->absMin, entity->absMax, leafs,
         SV_WORLD_LINK_LEAF_COUNT, &lastLeaf);
     if (leafCount == 0) {
-        SV_UnlinkEntityFromWorldSector(serverEntity);
+        CM_UnlinkEntity(serverEntity);
         return;
     }
 
@@ -226,7 +226,7 @@ void SV_LinkEntity(sharedEntity_t *entity)
 
     entity->linked = qtrue;
     if (entity->contents == 0) {
-        SV_UnlinkEntityFromWorldSector(serverEntity);
+        CM_UnlinkEntity(serverEntity);
         return;
     }
 
@@ -256,10 +256,10 @@ void SV_LinkEntity(sharedEntity_t *entity)
             }
         }
 
-        SV_LinkEntityToWorldSector(serverEntity, linkMins, linkMaxs);
+        CM_LinkEntity(serverEntity, linkMins, linkMaxs);
         return;
     }
 
-    SV_LinkEntityToWorldSector(
+    CM_LinkEntity(
         serverEntity, entity->absMin, entity->absMax);
 }

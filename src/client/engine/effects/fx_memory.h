@@ -114,7 +114,7 @@ void *FxMem_AllocModel(fx_pool_allocator_t *allocator, size_t size);
 void FxMem_FreeModel(fx_pool_allocator_t *allocator, void *element);
 void *FxMem_AllocBoltFrame(fx_pool_allocator_t *allocator, size_t size);
 void FxMem_FreeBoltFrame(fx_pool_allocator_t *allocator, void *element);
-void *FxModelAlloc(int32_t size);
+void *FxModelRegistration_New(int32_t size);
 /* NOT_FROM_ORIGINAL_SOURCE: portable source-level entry shared by the
  * original class-specific fixed-pool allocation template instantiations. */
 void *coduomp_fx_mem_alloc_from_pool(fx_pool_allocator_t *allocator,
