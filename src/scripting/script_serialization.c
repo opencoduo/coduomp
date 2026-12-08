@@ -39,7 +39,7 @@ _Static_assert(offsetof(VariableStackBuffer, entries) == 12,
                "i386 saved-stack header size changed");
 #endif
 
-void ScriptSave_PrepareStack(VariableStackBuffer *frame);
+void AddSaveStack(VariableStackBuffer *frame);
 static void ScriptStack_ReadEntryValue(const VariableStackBufferEntry *entry,
                                        VariableValue *value);
 
@@ -61,9 +61,9 @@ void ScriptSave_PrepareValue(script_variable_type_t type,
                              uintptr_t payload)
 {
     if (type == SCRIPT_VAR_OBJECT) {
-        ScriptSave_PrepareObject((uint16_t)payload);
+        AddSaveObject((uint16_t)payload);
     } else if (type == SCRIPT_VAR_STACK) {
-        ScriptSave_PrepareStack(
+        AddSaveStack(
             (VariableStackBuffer *)payload);
     }
 }
@@ -82,9 +82,9 @@ void ScriptSave_PrepareValueObjectRefs(VariableValue *value)
 
 /* Source: CoDUOMP.exe 0x004867f0..0x0048683b.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004867f0_0048683c.mcode. */
-void ScriptSave_PrepareStack(VariableStackBuffer *frame)
+void AddSaveStack(VariableStackBuffer *frame)
 {
-    ScriptSave_PrepareObject(frame->localId);
+    AddSaveObject(frame->localId);
 
     const VariableStackBufferEntry *entry = frame->entries;
     for (uint16_t count = frame->size; count != 0; --count) {
@@ -139,7 +139,7 @@ void WriteString(uint16_t string)
 /* Source: CoDUOMP.exe 0x004862c0..0x004862ed.
  * Evidence: repaired function record
  * coduomp/mcode/CoDUOMP/FUN_004862c0_004862ee.mcode. */
-void ScriptSave_WriteOptionalString(uint16_t string)
+void SafeWriteString(uint16_t string)
 {
     WriteByte(string != 0 ? 1 : 0);
     if (string != 0) {
@@ -163,7 +163,7 @@ uint16_t ReadString(void)
 
 /* Source: CoDUOMP.exe 0x00486330..0x0048637c.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486330_0048637d.mcode. */
-uint16_t ScriptLoad_ReadOptionalString(void)
+uint16_t SafeReadString(void)
 {
     if (*script_serializationCursor++ == 0) {
         return 0;
@@ -192,7 +192,7 @@ float ReadFloat(void)
 
 /* Source: CoDUOMP.exe 0x004863c0..0x0048642e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004863c0_0048642f.mcode. */
-void ScriptSave_WriteVector(const vec3_t vector)
+void WriteVector(const vec3_t vector)
 {
     WriteFloat(vector[0]);
     WriteFloat(vector[1]);
@@ -201,7 +201,7 @@ void ScriptSave_WriteVector(const vec3_t vector)
 
 /* Source: CoDUOMP.exe 0x00486430..0x00486486.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486430_00486487.mcode. */
-uintptr_t ScriptLoad_ReadVector(void)
+uintptr_t ReadVector(void)
 {
     vec3_t vector;
     script_vector_storage_t *storage;
@@ -219,7 +219,7 @@ uintptr_t ScriptLoad_ReadVector(void)
 
 /* Source: CoDUOMP.exe 0x00486490..0x004864b2.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486490_004864b3.mcode. */
-void ScriptSave_WriteInt(int32_t value)
+void WriteInt(int32_t value)
 {
     uint8_t *out = TempMalloc(sizeof(value));
 
@@ -227,7 +227,7 @@ void ScriptSave_WriteInt(int32_t value)
 }
 
 /* Source: CoDUOMP.exe 0x004864c0..0x004864d1. */
-int32_t ScriptLoad_ReadInt(void)
+int32_t ReadInt(void)
 {
     int32_t value;
 
@@ -239,7 +239,7 @@ int32_t ScriptLoad_ReadInt(void)
 /* Source: CoDUOMP.exe 0x004864e0..0x00486511.
  * This is the first independent entry included in Ghidra's fragmented
  * FUN_004864e0_0048699e record. */
-void ScriptSave_WriteCodepos(const uint8_t *codePos)
+void WriteCodepos(const uint8_t *codePos)
 {
     int32_t offset = -1;
 
@@ -251,14 +251,14 @@ void ScriptSave_WriteCodepos(const uint8_t *codePos)
         memcpy(&offset, &offsetBits, sizeof(offset));
     }
 
-    ScriptSave_WriteInt(offset);
+    WriteInt(offset);
 }
 
 /* Source: CoDUOMP.exe 0x00486520..0x00486540.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486520_00486541.mcode. */
-uint8_t *ScriptLoad_ReadCodepos(void)
+uint8_t *ReadCodepos(void)
 {
-    int32_t offset = ScriptLoad_ReadInt();
+    int32_t offset = ReadInt();
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     return offset < 0
@@ -269,14 +269,14 @@ uint8_t *ScriptLoad_ReadCodepos(void)
 
 /* Source: CoDUOMP.exe 0x00486550..0x0048657e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486550_0048657f.mcode. */
-void ScriptSave_WriteObject(uint16_t object)
+void WriteId(uint16_t object)
 {
     WriteShort(script_variableToObjectId[object]);
 }
 
 /* Source: CoDUOMP.exe 0x00486580..0x004865ab.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486580_004865ac.mcode. */
-uint16_t ScriptLoad_ReadObject(void)
+uint16_t ReadId(void)
 {
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     uint16_t object =
@@ -287,13 +287,13 @@ uint16_t ScriptLoad_ReadObject(void)
 }
 
 /* Source: CoDUOMP.exe 0x004865b0..0x004865da. */
-void ScriptSave_WriteData(const void *data, size_t size)
+void WriteBuffer(const void *data, size_t size)
 {
     memcpy(TempMalloc(size), data, size);
 }
 
 /* Source: CoDUOMP.exe 0x004865e0..0x004865fb. */
-void ScriptLoad_ReadData(void *data, size_t size)
+void ReadBuffer(void *data, size_t size)
 {
     memcpy(data, script_serializationCursor, size);
     script_serializationCursor += size;
@@ -302,26 +302,26 @@ void ScriptLoad_ReadData(void *data, size_t size)
 /* Source: CoDUOMP.exe 0x00486660..0x00486723.
  * This is the second independent entry included in Ghidra's fragmented
  * FUN_004864e0_0048699e record. */
-void ScriptSave_WriteStack(VariableStackBuffer *frame)
+void WriteStack(VariableStackBuffer *frame)
 {
     WriteShort(frame->size);
-    ScriptSave_WriteInt((int32_t)frame->time);
-    ScriptSave_WriteCodepos(frame->pos);
-    ScriptSave_WriteObject(frame->localId);
+    WriteInt((int32_t)frame->time);
+    WriteCodepos(frame->pos);
+    WriteId(frame->localId);
 
     const VariableStackBufferEntry *entry = frame->entries;
     for (uint16_t count = frame->size; count != 0; --count) {
         VariableValue value;
 
         ScriptStack_ReadEntryValue(entry, &value);
-        ScriptSave_WriteValue(value.type, value.payload);
+        DoSaveEntryInternal(value.type, value.payload);
         ++entry;
     }
 }
 
 /* Source: CoDUOMP.exe 0x00486730..0x004867e9.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486730_004867ea.mcode. */
-VariableStackBuffer *ScriptLoad_ReadStack(void)
+VariableStackBuffer *ReadStack(void)
 {
     uint16_t entryCount = ReadShort();
     size_t frameSize = offsetof(VariableStackBuffer, entries) +
@@ -329,15 +329,15 @@ VariableStackBuffer *ScriptLoad_ReadStack(void)
     VariableStackBuffer *frame = MT_Alloc(frameSize);
 
     frame->size = entryCount;
-    frame->time = (uint32_t)ScriptLoad_ReadInt();
-    frame->pos = ScriptLoad_ReadCodepos();
-    frame->localId = ScriptLoad_ReadObject();
+    frame->time = (uint32_t)ReadInt();
+    frame->pos = ReadCodepos();
+    frame->localId = ReadId();
 
     VariableStackBufferEntry *entry = frame->entries;
     for (uint16_t count = entryCount; count != 0; --count) {
         VariableValue value;
 
-        ScriptLoad_ReadValue(&value);
+        DoLoadEntryInternal(&value);
         entry->type = (uint8_t)value.type;
         entry->payload = value.payload;
         ++entry;
@@ -348,7 +348,7 @@ VariableStackBuffer *ScriptLoad_ReadStack(void)
 /* Source: CoDUOMP.exe 0x00486900..0x0048699d.
  * This is the third independent entry included in Ghidra's fragmented
  * FUN_004864e0_0048699e record. */
-void ScriptSave_WriteValue(script_variable_type_t type, uintptr_t payload)
+void DoSaveEntryInternal(script_variable_type_t type, uintptr_t payload)
 {
     WriteByte((uint8_t)type);
 
@@ -358,7 +358,7 @@ void ScriptSave_WriteValue(script_variable_type_t type, uintptr_t payload)
         WriteString((uint16_t)payload);
         break;
     case SCRIPT_VAR_VECTOR:
-        ScriptSave_WriteVector((const float *)payload);
+        WriteVector((const float *)payload);
         break;
     case SCRIPT_VAR_FLOAT: {
         float value;
@@ -369,17 +369,17 @@ void ScriptSave_WriteValue(script_variable_type_t type, uintptr_t payload)
     }
     case SCRIPT_VAR_INT:
     case SCRIPT_VAR_ANIMATION:
-        ScriptSave_WriteInt((int32_t)(uint32_t)payload);
+        WriteInt((int32_t)(uint32_t)payload);
         break;
     case SCRIPT_VAR_CODEPOS:
     case SCRIPT_VAR_FUNCTION:
-        ScriptSave_WriteCodepos((const uint8_t *)payload);
+        WriteCodepos((const uint8_t *)payload);
         break;
     case SCRIPT_VAR_OBJECT:
-        ScriptSave_WriteObject((uint16_t)payload);
+        WriteId((uint16_t)payload);
         break;
     case SCRIPT_VAR_STACK:
-        ScriptSave_WriteStack(
+        WriteStack(
             (VariableStackBuffer *)payload);
         break;
     default:
@@ -389,10 +389,10 @@ void ScriptSave_WriteValue(script_variable_type_t type, uintptr_t payload)
 
 /* Source: CoDUOMP.exe 0x004869d0..0x00486a7d.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004869d0_00486a7e.mcode. */
-void ScriptSave_WriteChildValue(const VariableValue *value, uint32_t name,
+void DoSaveEntry(const VariableValue *value, uint32_t name,
                                 qboolean parentIsArray)
 {
-    ScriptSave_WriteValue(value->type, value->payload);
+    DoSaveEntryInternal(value->type, value->payload);
 
     if (parentIsArray != qfalse &&
         name <= SCRIPT_SERIALIZATION_OBJECT_NAME_LIMIT) {
@@ -401,14 +401,14 @@ void ScriptSave_WriteChildValue(const VariableValue *value, uint32_t name,
             WriteString((uint16_t)name);
         } else {
             WriteByte(SCRIPT_CHILD_NAME_OBJECT);
-            ScriptSave_WriteObject((uint16_t)name);
+            WriteId((uint16_t)name);
         }
     } else if (name <= SCRIPT_SERIALIZATION_SHORT_NAME_LIMIT) {
         WriteByte(SCRIPT_CHILD_NAME_SHORT);
         WriteShort((uint16_t)name);
     } else {
         WriteByte(SCRIPT_CHILD_NAME_INT);
-        ScriptSave_WriteInt((int32_t)name);
+        WriteInt((int32_t)name);
     }
 }
 
@@ -416,12 +416,12 @@ void ScriptSave_WriteChildValue(const VariableValue *value, uint32_t name,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00487530_00487559.mcode.
  * Role name: the Mac traceback table has no separate symbol. MSVC retains
  * this root-value writer and also inlines it into Scr_SavePost. */
-void ScriptSave_WriteRootValue(void)
+void WriteGameEntry(void)
 {
     script_variable_node_t *node =
         &script_variableNodes[script_animArrayHandle];
 
-    ScriptSave_WriteValue(
+    DoSaveEntryInternal(
         (script_variable_type_t)(
             node->packedTypeIndex &
             SCRIPT_SERIALIZATION_PERSISTENT_TYPE_MASK),
@@ -430,7 +430,7 @@ void ScriptSave_WriteRootValue(void)
 
 /* Source: CoDUOMP.exe 0x00486a80..0x00486af2.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486a80_00486af3.mcode. */
-void ScriptLoad_ReadValue(VariableValue *value)
+void DoLoadEntryInternal(VariableValue *value)
 {
     value->type = *script_serializationCursor++;
 
@@ -440,7 +440,7 @@ void ScriptLoad_ReadValue(VariableValue *value)
         value->payload = ReadString();
         break;
     case SCRIPT_VAR_VECTOR:
-        value->payload = ScriptLoad_ReadVector();
+        value->payload = ReadVector();
         break;
     case SCRIPT_VAR_FLOAT: {
         /* Reconstruction transcription fix: CoDUOMP.exe
@@ -456,17 +456,17 @@ void ScriptLoad_ReadValue(VariableValue *value)
     }
     case SCRIPT_VAR_INT:
     case SCRIPT_VAR_ANIMATION:
-        value->payload = (uint32_t)ScriptLoad_ReadInt();
+        value->payload = (uint32_t)ReadInt();
         break;
     case SCRIPT_VAR_CODEPOS:
     case SCRIPT_VAR_FUNCTION:
-        value->payload = (uintptr_t)ScriptLoad_ReadCodepos();
+        value->payload = (uintptr_t)ReadCodepos();
         break;
     case SCRIPT_VAR_OBJECT:
-        value->payload = ScriptLoad_ReadObject();
+        value->payload = ReadId();
         break;
     case SCRIPT_VAR_STACK:
-        value->payload = (uintptr_t)ScriptLoad_ReadStack();
+        value->payload = (uintptr_t)ReadStack();
         break;
     default:
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
@@ -476,9 +476,9 @@ void ScriptLoad_ReadValue(VariableValue *value)
 
 /* Source: CoDUOMP.exe 0x00486b20..0x00486b7c.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486b20_00486b7d.mcode. */
-uint32_t ScriptLoad_ReadChildValue(VariableValue *value)
+uint32_t DoLoadEntry(VariableValue *value)
 {
-    ScriptLoad_ReadValue(value);
+    DoLoadEntryInternal(value);
 
     script_serialization_child_name_type_t nameType =
         (script_serialization_child_name_type_t)*script_serializationCursor++;
@@ -486,12 +486,12 @@ uint32_t ScriptLoad_ReadChildValue(VariableValue *value)
     case SCRIPT_CHILD_NAME_SHORT:
         return ReadShort();
     case SCRIPT_CHILD_NAME_INT:
-        return (uint32_t)ScriptLoad_ReadInt();
+        return (uint32_t)ReadInt();
     case SCRIPT_CHILD_NAME_STRING:
         return ReadString();
     case SCRIPT_CHILD_NAME_OBJECT:
         return SCRIPT_SERIALIZATION_OBJECT_NAME_BASE +
-               ScriptLoad_ReadObject();
+               ReadId();
     default:
         return 0;
     }
@@ -499,7 +499,7 @@ uint32_t ScriptLoad_ReadChildValue(VariableValue *value)
 
 /* Source: CoDUOMP.exe 0x00486f70..0x004871b2.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486f70_004871b3.mcode. */
-void ScriptSave_WriteObjectRecord(uint16_t object)
+void DoSaveObjectInfo(uint16_t object)
 {
     script_variable_node_t *objectNode = &script_variableNodes[object];
     script_variable_type_t savedType =
@@ -512,9 +512,9 @@ void ScriptSave_WriteObjectRecord(uint16_t object)
     WriteByte((uint8_t)savedType);
 
     if (baseType == SCRIPT_VAR_THREAD) {
-        ScriptSave_WriteObject(
+        WriteId(
             objectNode->payload.halves.parentHandle);
-        ScriptSave_WriteOptionalString(
+        SafeWriteString(
             (uint16_t)(objectNode->packedTypeIndex >>
                        SCRIPT_SERIALIZATION_NAME_SHIFT));
     } else if (baseType == SCRIPT_VAR_ENTITY ||
@@ -546,7 +546,7 @@ void ScriptSave_WriteObjectRecord(uint16_t object)
                 SCRIPT_SERIALIZATION_PERSISTENT_TYPE_MASK)
         };
 
-        ScriptSave_WriteChildValue(
+        DoSaveEntry(
             &value,
             childNode->packedTypeIndex >>
                 SCRIPT_SERIALIZATION_NAME_SHIFT,
@@ -556,7 +556,7 @@ void ScriptSave_WriteObjectRecord(uint16_t object)
 
 /* Source: CoDUOMP.exe 0x004871c0..0x0048737a.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004871c0_0048737b.mcode. */
-void ScriptLoad_ReadObjectRecord(uint16_t object)
+void DoLoadObjectInfo(uint16_t object)
 {
     script_variable_node_t *objectNode = &script_variableNodes[object];
     script_variable_type_t savedType =
@@ -569,9 +569,9 @@ void ScriptLoad_ReadObjectRecord(uint16_t object)
     switch (savedType & SCRIPT_SERIALIZATION_VALUE_TYPE_MASK) {
     case SCRIPT_VAR_THREAD:
         objectNode->payload.halves.parentHandle =
-            ScriptLoad_ReadObject();
+            ReadId();
         objectNode->packedTypeIndex |=
-            (uint32_t)ScriptLoad_ReadOptionalString()
+            (uint32_t)SafeReadString()
             << SCRIPT_SERIALIZATION_NAME_SHIFT;
         break;
     case SCRIPT_VAR_ENTITY:
@@ -598,7 +598,7 @@ void ScriptLoad_ReadObjectRecord(uint16_t object)
 
     for (uint16_t index = 0; index < childCount; ++index) {
         VariableValue value;
-        uint32_t name = ScriptLoad_ReadChildValue(&value);
+        uint32_t name = DoLoadEntry(&value);
         uint16_t childIndirection =
             GetVariableIndexInternal(object, name);
         uint16_t child =
@@ -622,7 +622,7 @@ void ScriptLoad_ReadObjectRecord(uint16_t object)
 
 /* Source: CoDUOMP.exe 0x00487560..0x004875b9.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00487560_004875ba.mcode. */
-void ScriptLoad_ReadRootValue(void)
+void ReadGameEntry(void)
 {
     uint16_t valueHandle = AllocValue();
     VariableValue value;
@@ -631,7 +631,7 @@ void ScriptLoad_ReadRootValue(void)
      * occupied flags. coduo_lnxded 0x080a9e6e calls AllocValue at 0x080a69fa;
      * the old Linux reconstruction incorrectly allocated an array object. */
     script_animArrayHandle = valueHandle;
-    ScriptLoad_ReadValue(&value);
+    DoLoadEntryInternal(&value);
     SetNewVariableValue(script_animArrayHandle, &value);
 }
 
@@ -647,21 +647,21 @@ void Scr_SavePre(void)
                SCRIPT_SERIALIZATION_FULL_OBJECT_ID_MAP_BYTES);
     script_savedObjectCount = 0;
 
-    ScriptSave_PrepareObject(script_levelHandle);
-    ScriptSave_PrepareObject(script_gameHandle);
-    ScriptSave_PrepareObject(script_timeArrayHandle);
-    ScriptSave_PrepareObject(script_pauseArrayHandle);
+    AddSaveObject(script_levelHandle);
+    AddSaveObject(script_gameHandle);
+    AddSaveObject(script_timeArrayHandle);
+    AddSaveObject(script_pauseArrayHandle);
 
     for (uint32_t index = 0;
          index < script_entityTypeUsageCount; ++index) {
         uint16_t entityType = FindObject(
             FindVariable(script_entityTypeClassMapRoot,
                                      index));
-        ScriptSave_PrepareObject(entityType);
+        AddSaveObject(entityType);
 
         uint16_t classType = FindObject(
             FindVariable(script_classMapRoot, index));
-        ScriptSave_PrepareObject(classType);
+        AddSaveObject(classType);
     }
 
     script_variable_node_t *animNode =
@@ -677,27 +677,27 @@ void Scr_SavePre(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004875c0_0048789f.mcode. */
 void Scr_SavePost(void)
 {
-    ScriptSave_WriteInt((int32_t)script_currentTimeKey);
+    WriteInt((int32_t)script_currentTimeKey);
     WriteShort(script_savedObjectCount);
 
     for (uint32_t objectId = 1;
          objectId <= script_savedObjectCount; ++objectId) {
-        ScriptSave_WriteObjectRecord(
+        DoSaveObjectInfo(
             script_objectIdToVariable[objectId]);
     }
 
-    ScriptSave_WriteRootValue();
-    ScriptSave_WriteObject(script_levelHandle);
-    ScriptSave_WriteObject(script_gameHandle);
-    ScriptSave_WriteObject(script_timeArrayHandle);
-    ScriptSave_WriteObject(script_pauseArrayHandle);
+    WriteGameEntry();
+    WriteId(script_levelHandle);
+    WriteId(script_gameHandle);
+    WriteId(script_timeArrayHandle);
+    WriteId(script_pauseArrayHandle);
 
     for (uint32_t index = 0;
          index < script_entityTypeUsageCount; ++index) {
         uint16_t entityType = FindObject(
             FindVariable(script_entityTypeClassMapRoot,
                                      index));
-        ScriptSave_WriteObject(entityType);
+        WriteId(entityType);
     }
 }
 
@@ -719,7 +719,7 @@ void Scr_LoadPre(void)
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     script_serializationCursor = Scr_LoadRead(saveDataSize);
 
-    script_currentTimeKey = (uint32_t)ScriptLoad_ReadInt();
+    script_currentTimeKey = (uint32_t)ReadInt();
     script_savedObjectCount = ReadShort();
     script_variableToObjectId = Hunk_AllocateTempMemoryInternal(
         SCRIPT_SERIALIZATION_FULL_OBJECT_ID_MAP_BYTES);
@@ -737,20 +737,20 @@ void Scr_LoadPre(void)
 
     for (uint32_t objectId = 1;
          objectId <= script_savedObjectCount; ++objectId) {
-        ScriptLoad_ReadObjectRecord(
+        DoLoadObjectInfo(
             script_objectIdToVariable[objectId]);
     }
 
-    ScriptLoad_ReadRootValue();
-    script_levelHandle = ScriptLoad_ReadObject();
-    script_gameHandle = ScriptLoad_ReadObject();
-    script_timeArrayHandle = ScriptLoad_ReadObject();
-    script_pauseArrayHandle = ScriptLoad_ReadObject();
+    ReadGameEntry();
+    script_levelHandle = ReadId();
+    script_gameHandle = ReadId();
+    script_timeArrayHandle = ReadId();
+    script_pauseArrayHandle = ReadId();
 
     for (uint32_t index = 0;
          index < script_entityTypeUsageCount; ++index) {
         VariableValue value = {
-            .payload = ScriptLoad_ReadObject(),
+            .payload = ReadId(),
             .type = SCRIPT_VAR_OBJECT
         };
         uint16_t classEntry = FindVariable(
@@ -762,7 +762,7 @@ void Scr_LoadPre(void)
 
 /* Source: CoDUOMP.exe 0x00486b90..0x00486cc0.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486b90_00486cc1.mcode. */
-void ScriptSave_PrepareObject(uint16_t object)
+void AddSaveObject(uint16_t object)
 {
     if (script_variableToObjectId[object] != 0) {
         return;
@@ -790,7 +790,7 @@ void ScriptSave_PrepareObject(uint16_t object)
                             SCRIPT_SERIALIZATION_NAME_SHIFT;
             if (name > SCRIPT_SERIALIZATION_SHORT_NAME_LIMIT &&
                 name <= SCRIPT_SERIALIZATION_OBJECT_NAME_LIMIT) {
-                ScriptSave_PrepareObject((uint16_t)name);
+                AddSaveObject((uint16_t)name);
             }
         }
 
@@ -804,7 +804,7 @@ void ScriptSave_PrepareObject(uint16_t object)
 
     if ((packedTypeIndex & SCRIPT_SERIALIZATION_VALUE_TYPE_MASK) ==
         SCRIPT_VAR_THREAD) {
-        ScriptSave_PrepareObject(
+        AddSaveObject(
             objectNode->payload.halves.parentHandle);
     }
 }
@@ -817,7 +817,7 @@ uint16_t Scr_ConvertThreadToSave(uint16_t thread)
         return 0;
     }
 
-    ScriptSave_PrepareObject(thread);
+    AddSaveObject(thread);
     return script_variableToObjectId[thread];
 }
 

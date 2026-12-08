@@ -454,7 +454,7 @@ void CL_SetServerInfo(lan_server_info_t *server, const char *info,
  * The original helper has no Mac traceback symbol. Its role is proven by the
  * two ui_lastServerRefresh cvar format strings and the clean-server/client
  * accumulation over the selected browser list. */
-static void CL_UpdateServerRefreshCvars(lan_server_info_t *servers,
+static void CL_UpdateServerTotals(lan_server_info_t *servers,
                                         int32_t serverCount,
                                         lan_server_source_t source)
 {
@@ -492,7 +492,7 @@ void CL_SetServerInfoByAddress(netadr_t address, const char *info,
         if (NET_CompareAdrSigned(&address,
                                  &cls.localServers[index].address) == 0) {
             CL_SetServerInfo(&cls.localServers[index], info, pingTime);
-            CL_UpdateServerRefreshCvars(
+            CL_UpdateServerTotals(
                 cls.localServers, cls.numLocalServers,
                 LAN_SERVER_SOURCE_LOCAL);
         }
@@ -527,7 +527,7 @@ void CL_SetServerInfoByAddress(netadr_t address, const char *info,
                 break;
             }
             CL_SetServerInfo(&cls.globalServers[index], info, pingTime);
-            CL_UpdateServerRefreshCvars(
+            CL_UpdateServerTotals(
                 cls.globalServers, cls.numGlobalServers,
                 LAN_SERVER_SOURCE_GLOBAL);
         }
@@ -538,7 +538,7 @@ void CL_SetServerInfoByAddress(netadr_t address, const char *info,
         if (NET_CompareAdr(address,
                            cls.favoriteServers[index].address) != qfalse) {
             CL_SetServerInfo(&cls.favoriteServers[index], info, pingTime);
-            CL_UpdateServerRefreshCvars(
+            CL_UpdateServerTotals(
                 cls.favoriteServers, cls.numFavoriteServers,
                 LAN_SERVER_SOURCE_FAVORITES);
         }

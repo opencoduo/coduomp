@@ -32,7 +32,7 @@ void Com_DPrintf(const char *format, ...);
  * below retain the only result-affecting platform differences in this cluster.
  */
 
-void CM_InitWorldSector(void)
+void CM_ClearWorld(void)
 {
     CM_ModelBounds(CM_InlineModel(CM_WORLD_MODEL),
                    cm_worldMins, cm_worldMaxs);
@@ -89,7 +89,7 @@ worldSector_t *CM_AllocWorldSector(const vec2_t mins, const vec2_t maxs)
     return sector;
 }
 
-void CM_RebucketWorldSectorLinks(worldSector_t *sector,
+void CM_SortNode(worldSector_t *sector,
                                  const vec2_t sectorMins,
                                  const vec2_t sectorMaxs)
 {
@@ -194,7 +194,7 @@ void CM_RebucketWorldSectorLinks(worldSector_t *sector,
 }
 
 /* CoDUOMP.exe 0x0042a660; coduo_lnxded 0x0805d9df. */
-void SV_UnlinkEntityFromWorldSector(svEntity_t *serverEntity)
+void CM_UnlinkEntity(svEntity_t *serverEntity)
 {
     worldSector_t *sector = serverEntity->worldSector;
 
@@ -251,7 +251,7 @@ void SV_UnlinkEntityFromWorldSector(svEntity_t *serverEntity)
 }
 
 /* CoDUOMP.exe 0x0042a930; coduo_lnxded 0x0805de1a. */
-void SV_LinkEntityToWorldSector(svEntity_t *serverEntity,
+void CM_LinkEntity(svEntity_t *serverEntity,
                                 const vec2_t mins, const vec2_t maxs)
 {
     const int32_t contentsMask =
@@ -311,12 +311,12 @@ void SV_LinkEntityToWorldSector(svEntity_t *serverEntity,
                 serverEntity->linkMins[1] = mins[1];
                 serverEntity->linkMaxs[0] = maxs[0];
                 serverEntity->linkMaxs[1] = maxs[1];
-                CM_RebucketWorldSectorLinks(
+                CM_SortNode(
                     sector, sectorMins, sectorMaxs);
                 return;
             }
 
-            SV_UnlinkEntityFromWorldSector(serverEntity);
+            CM_UnlinkEntity(serverEntity);
             continue;
         }
 
@@ -329,7 +329,7 @@ void SV_LinkEntityToWorldSector(svEntity_t *serverEntity,
         serverEntity->linkMins[1] = mins[1];
         serverEntity->linkMaxs[0] = maxs[0];
         serverEntity->linkMaxs[1] = maxs[1];
-        CM_RebucketWorldSectorLinks(sector, sectorMins, sectorMaxs);
+        CM_SortNode(sector, sectorMins, sectorMaxs);
         return;
     }
 }
@@ -393,7 +393,7 @@ void CM_LinkStaticModel(worldSectorAreaLink_t *areaLink)
 
     areaLink->nextInWorldSector = sector->staticModelLinkHead;
     sector->staticModelLinkHead = areaLink;
-    CM_RebucketWorldSectorLinks(sector, sectorMins, sectorMaxs);
+    CM_SortNode(sector, sectorMins, sectorMaxs);
 }
 
 void CM_AreaEntities_r(worldSector_t *sector, cmAreaEntitiesWork_t *work)

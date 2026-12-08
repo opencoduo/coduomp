@@ -466,7 +466,7 @@ void CM_LoadMap(const char *mapName, qboolean clientLoad,
     FS_FreeFile(fileBuffer);
     CM_InitBoxHull();
     CM_FloodAreaConnections();
-    CM_InitWorldSector();
+    CM_ClearWorld();
     CM_LoadStaticModels();
 
     if (clientLoad == qfalse) {

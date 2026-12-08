@@ -155,8 +155,8 @@ void CM_SnapVector(vec3_t normal)
 
 /* Source: CoDUOMP.exe 0x0041e460..0x0041e535.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0041e460_0041e535.mcode.
- * Name: exact same-module Mac symbol CM_FindPlane. */
-int32_t CM_FindPlane(
+ * Name: exact same-module Mac symbol CM_FindPlane2. */
+int32_t CM_FindPlane2(
     const vec4_t plane, qboolean *flipped)
 {
     for (int32_t planeIndex = 0;
@@ -321,11 +321,11 @@ void CM_Subdivide(
 
 /* Source: CoDUOMP.exe 0x0041e540..0x0041e6f6.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0041e540_0041e6f6.mcode.
- * Name: exact same-module Mac symbol CM_FindPlane2. Candidate planes must face
+ * Name: exact same-module Mac symbol CM_FindPlane. Candidate planes must face
  * the same direction and contain all three input points within the original
  * double 0.1 tolerance. The x87 expressions group Y+Z before X and remain
  * extended through each comparison; the source preserves that ordering. */
-int32_t CM_FindPlane2(
+int32_t CM_FindPlane(
     const vec3_t point0, const vec3_t point1,
     const vec3_t point2)
 {
@@ -535,10 +535,10 @@ int32_t CM_EdgePlaneNum(
     }
 
     if (reversePoints != qfalse) {
-        return CM_FindPlane2(point1, point0,
+        return CM_FindPlane(point1, point0,
                              offsetPoint);
     }
-    return CM_FindPlane2(point0, point1,
+    return CM_FindPlane(point0, point1,
                          offsetPoint);
 }
 
@@ -756,7 +756,7 @@ void CM_AddFacetBevels(facet_t *facet)
 
             const int32_t insert = facet->numBorders;
             facet->borderPlanes[insert] =
-                CM_FindPlane(bevel, &flipped);
+                CM_FindPlane2(bevel, &flipped);
             facet->borderNoAdjust[insert] = qfalse;
             facet->borderInward[insert] = flipped;
             facet->numBorders++;
@@ -883,7 +883,7 @@ void CM_AddFacetBevels(facet_t *facet)
 
                 const int32_t insert = facet->numBorders;
                 facet->borderPlanes[insert] =
-                    CM_FindPlane(bevel, &flipped);
+                    CM_FindPlane2(bevel, &flipped);
                 for (int32_t prior = 0;
                      prior < facet->numBorders;
                      ++prior) {
@@ -957,11 +957,11 @@ void CM_PatchCollideFromGrid(const cGrid_t *grid,
     for (int32_t x = 0; x < grid->width - 1; ++x) {
         for (int32_t y = 0; y < grid->height - 1; ++y) {
             mutablePlaneGrid[x][y][0] =
-                CM_FindPlane2(grid->points[x][y],
+                CM_FindPlane(grid->points[x][y],
                               grid->points[x + 1][y],
                               grid->points[x + 1][y + 1]);
             mutablePlaneGrid[x][y][1] =
-                CM_FindPlane2(grid->points[x + 1][y + 1],
+                CM_FindPlane(grid->points[x + 1][y + 1],
                               grid->points[x][y + 1],
                               grid->points[x][y]);
         }

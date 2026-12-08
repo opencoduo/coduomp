@@ -9,7 +9,7 @@ extern "C" {
 
 extern fx_model_registration_t *fxModelRegistrations;
 
-void *CFxModel_Alloc(size_t size);
+void *FxModelAlloc(size_t size);
 DObj *CFxModel_Register(const char *name);
 DObj *CFxModel_DObjForHandle(DObj *handle);
 const char *CFxModel_NameForDObj(const DObj *obj);

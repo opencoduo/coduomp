@@ -227,7 +227,7 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     CL_Shutdown();
     SV_Shutdown(va("EXE_SERVER_FATAL_CRASHED\x15 \x14%s",
                    originalMessage));
-    Hunk_Clear();
+    Hunk_ClearToStart();
     Com_Close();
     Sys_Error("%s", com_errorMessage);
 }

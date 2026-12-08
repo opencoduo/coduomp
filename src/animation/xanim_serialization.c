@@ -100,7 +100,7 @@ void XAnimLoadAnimTree(XAnimTree *tree)
     uint32_t bitsetSize = ((nodeCount - 1U) >> 3) + 1U;
     CODUO_STACK_ARRAY(uint8_t, liveNodes, bitsetSize);
 
-    ScriptLoad_ReadData(liveNodes, bitsetSize);
+    ReadBuffer(liveNodes, bitsetSize);
     for (uint32_t animIndex = 0; animIndex < nodeCount; ++animIndex) {
         if ((liveNodes[animIndex >> 3] &
              (uint8_t)(1U << (animIndex & 7U))) == 0) {
@@ -126,7 +126,7 @@ void XAnimSaveAnimTree(XAnimTree *tree)
         }
     }
 
-    ScriptSave_WriteData(liveNodes, bitsetSize);
+    WriteBuffer(liveNodes, bitsetSize);
     for (uint32_t animIndex = 0; animIndex < nodeCount; ++animIndex) {
         uint16_t handle = tree->poolNodeHandles[animIndex];
         if (handle != 0) {

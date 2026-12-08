@@ -997,7 +997,7 @@ void CL_PlayLogo_f(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00411560_00411794.mcode.
  * Name and no-argument signature: exact same-module Mac symbol
  * CL_Vid_Restart_f. MSVC inlines CL_ResetPureClientAtServer,
- * FS_ClearPakReferences, CL_ShutdownRef, and much of Hunk_Clear into this
+ * FS_ClearPakReferences, CL_ShutdownRef, and much of Hunk_ClearToStart into this
  * range; the maintained source preserves those original subsystem boundaries.
  */
 void CL_Vid_Restart_f(void)
@@ -1030,7 +1030,7 @@ void CL_Vid_Restart_f(void)
     CL_ShutdownRef();
     CL_ResetPureClientAtServer();
     FS_ClearPakReferences(qtrue);
-    Hunk_ClearToStart();
+    Hunk_Clear();
 
     (void)Cvar_Get(
         "cl_language", "0",
@@ -1715,9 +1715,9 @@ void CL_Shutdown(void)
 /* Source: CoDUOMP.exe 0x004104d0..0x004105dc.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004104d0_004105dd.mcode.
  * Name and signature: exact same-module Mac symbol
- * CL_SetupForNewServerMap. This no-argument local-server transition is
- * distinct from CL_MapLoading(mapName, gameType) at 0x00416fc0. */
-void CL_SetupForNewServerMap(void)
+ * CL_MapLoading. This no-argument local-server transition is
+ * distinct from CL_SetupForNewServerMap(mapName, gameType) at 0x00416fc0. */
+void CL_MapLoading(void)
 {
     static const char localServerName[] = "localhost";
 
@@ -1758,8 +1758,8 @@ void CL_SetupForNewServerMap(void)
 /* Source: CoDUOMP.exe 0x00416fc0..0x00416ffa.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00416fc0_00416ffb.mcode.
  * Name and register-carried arguments: exact same-module Mac symbol
- * CL_MapLoading plus the two original packet-reader call sites. */
-void CL_MapLoading(const char *mapName, const char *gameType)
+ * CL_SetupForNewServerMap plus the two original packet-reader call sites. */
+void CL_SetupForNewServerMap(const char *mapName, const char *gameType)
 {
     Com_Printf("Server changing map %s, gametype %s\n",
                mapName, gameType);

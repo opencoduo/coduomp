@@ -147,7 +147,7 @@ void Cvar_Set(const char *name, const char *value);
 const char *Cvar_VariableString(const char *name);
 void CL_ConsolePrint(int32_t channel, const char *message,
                      int32_t arg2, int32_t arg3);
-void CL_MapLoading(void);
+void CL_SetupForNewServerMap(void);
 qboolean CL_CDKeyValidate(const char *cdkey, const char *hash);
 void CL_Frame(int32_t rawMsec, int32_t scaledMsec);
 void CL_MouseEvent(int32_t value,

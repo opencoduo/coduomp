@@ -15,7 +15,7 @@ int32_t Com_Milliseconds(void);
 void Com_ClearTempMemory(void);
 void Com_ClearServerFrameRunningFlag(void);
 void SV_Shutdown(const char *finalMessage);
-void Hunk_Clear(void);
+void Hunk_ClearToStart(void);
 void Com_Close(void);
 void FS_Shutdown(qboolean clearLookupLists);
 void FS_ShutdownServerPakNames(void);

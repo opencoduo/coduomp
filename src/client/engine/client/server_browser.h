@@ -218,7 +218,7 @@ void CL_ServersResponsePacket(msg_t *message);
 void CL_ServerInfoPacket(netadr_t address, msg_t *message,
                          int32_t packetTime);
 void CL_UpdateInfoPacket(netadr_t address);
-void CL_MapLoading(const char *mapName, const char *gameType);
+void CL_SetupForNewServerMap(const char *mapName, const char *gameType);
 void CL_SetServerInfo(lan_server_info_t *server, const char *info,
                       int32_t pingTime);
 qboolean LAN_LoadCachedServersInternal(int32_t fileHandle);
