@@ -328,7 +328,7 @@ static void coduomp_client_teardown_server_mod(void)
     if (namespaceActive != qfalse)
         Com_WriteConfiguration();
     CL_ShutdownAll();
-    Hunk_ClearToStart();
+    Hunk_Clear();
     if (namespaceActive != qfalse &&
         coduomp_server_namespace_deactivate() == qfalse) {
         return;

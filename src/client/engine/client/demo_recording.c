@@ -1679,7 +1679,7 @@ static void coduomp_demo_activate_cached_mod(
 {
     coduomp_client_mark_server_mod();
     CL_ShutdownAll();
-    Hunk_ClearToStart();
+    Hunk_Clear();
     if (coduomp_server_namespace_activate_cached(serverName) == qfalse) {
         Com_Error(ERR_DROP, "Could not activate Server Cache for %s", serverName);
     }
@@ -1754,7 +1754,7 @@ static void coduomp_demo_activate_ordinary_mod(const char *modPath)
 {
     coduomp_client_mark_server_mod();
     CL_ShutdownAll();
-    Hunk_ClearToStart();
+    Hunk_Clear();
     Cvar_Set("fs_game", modPath);
     FS_PureServerSetLoadedPaks("", "");
     FS_PureServerSetReferencedPaks("", "");
