@@ -181,15 +181,6 @@ int32_t CFxScheduler::ParseEffect(const char *name, CGPGroup *parser)
             continue;
         }
 
-        /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-        if (effectTemplate->primitiveCount >=
-            FX_EFFECT_TEMPLATE_PRIMITIVE_CAPACITY) {
-            SFxHelper_Print(
-                "^1FxScheduler:  Error--too many primitives in an effect\n");
-            parseFailed = qtrue;
-            break;
-        }
-
         CPrimitiveTemplate *primitiveTemplate = new CPrimitiveTemplate;
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
         if (primitiveTemplate == nullptr) {
@@ -205,6 +196,10 @@ int32_t CFxScheduler::ParseEffect(const char *name, CGPGroup *parser)
             parseFailed = qtrue;
             break;
         }
+        /* A primitive beyond the effect capacity is still parsed, so its media
+         * and nested effects are registered; AddPrimitiveToEffect then reports
+         * and releases it, and the effect keeps its first
+         * FX_EFFECT_TEMPLATE_PRIMITIVE_CAPACITY primitives. */
         AddPrimitiveToEffect(effectTemplate, primitiveTemplate);
     }
 
