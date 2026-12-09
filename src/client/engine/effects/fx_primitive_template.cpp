@@ -597,6 +597,42 @@ qboolean CPrimitiveTemplate::ParseLengthFlags(const char *text)
     return qtrue;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: an empty list (`key [ ]`) gives a property no
+ * value text. Only the channel-group keys below read that text; any other key
+ * in a channel group is reported as unknown without reading it. */
+static bool coduomp_fx_group_key_reads_text(const char *key)
+{
+    return coduo_crt_stricmp(key, "start") == 0 ||
+           coduo_crt_stricmp(key, "end") == 0 ||
+           coduo_crt_stricmp(key, "parms") == 0 ||
+           coduo_crt_stricmp(key, "parm") == 0 ||
+           coduo_crt_stricmp(key, "flags") == 0 ||
+           coduo_crt_stricmp(key, "flag") == 0;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: primitive keys whose handlers read the value
+ * text, compared exactly as ParsePrimitive dispatches them. Media and effect
+ * lists report an empty list themselves, `name` ignores a missing value, and
+ * unrecognized keys are only reported, so those keys accept an empty list. */
+static bool coduomp_fx_primitive_key_reads_text(const char *key)
+{
+    static const char *const textKeys[] = {
+        "count", "life", "cullrange", "delay", "bounce", "intensity", "min", "max",
+        "angle", "angles", "angleDelta", "velocity", "vel", "velocityClamp",
+        "acceleration", "accel", "gravity", "density", "variance", "origin", "origin2",
+        "radius", "height", "wind", "rotation", "flags", "flag", "spawnFlags", "spawnFlag",
+        "nonUniformScale", "materialImpact"
+    };
+    for (const char *textKey : textKeys) {
+        if (coduo_crt_stricmp(key, textKey) == 0) {
+            return true;
+        }
+    }
+    return Q_stricmp(key, "rotationDelta") == 0 ||
+           Q_stricmp(key, "rotationAccel") == 0 ||
+           Q_stricmp(key, "rotationClamp") == 0;
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
 qboolean CPrimitiveTemplate::ParseRGB(CGPGroup *group)
 {
@@ -606,7 +642,7 @@ qboolean CPrimitiveTemplate::ParseRGB(CGPGroup *group)
         const char *value = pair->values != nullptr
             ? pair->values->name
             : nullptr;
-        if (value == nullptr) {
+        if (value == nullptr && coduomp_fx_group_key_reads_text(pair->name)) {
             SFxHelper_Print("^1FxTemplate: property '%s' requires a value\n",
                             pair->name);
             return qfalse;
@@ -638,7 +674,7 @@ qboolean CPrimitiveTemplate::ParseAlpha(CGPGroup *group)
         const char *value = pair->values != nullptr
             ? pair->values->name
             : nullptr;
-        if (value == nullptr) {
+        if (value == nullptr && coduomp_fx_group_key_reads_text(pair->name)) {
             SFxHelper_Print("^1FxTemplate: property '%s' requires a value\n",
                             pair->name);
             return qfalse;
@@ -670,7 +706,7 @@ qboolean CPrimitiveTemplate::ParseSize(CGPGroup *group)
         const char *value = pair->values != nullptr
             ? pair->values->name
             : nullptr;
-        if (value == nullptr) {
+        if (value == nullptr && coduomp_fx_group_key_reads_text(pair->name)) {
             SFxHelper_Print("^1FxTemplate: property '%s' requires a value\n",
                             pair->name);
             return qfalse;
@@ -702,7 +738,7 @@ qboolean CPrimitiveTemplate::ParseSize2(CGPGroup *group)
         const char *value = pair->values != nullptr
             ? pair->values->name
             : nullptr;
-        if (value == nullptr) {
+        if (value == nullptr && coduomp_fx_group_key_reads_text(pair->name)) {
             SFxHelper_Print("^1FxTemplate: property '%s' requires a value\n",
                             pair->name);
             return qfalse;
@@ -734,7 +770,7 @@ qboolean CPrimitiveTemplate::ParseLength(CGPGroup *group)
         const char *value = pair->values != nullptr
             ? pair->values->name
             : nullptr;
-        if (value == nullptr) {
+        if (value == nullptr && coduomp_fx_group_key_reads_text(pair->name)) {
             SFxHelper_Print("^1FxTemplate: property '%s' requires a value\n",
                             pair->name);
             return qfalse;
@@ -1152,7 +1188,7 @@ qboolean CPrimitiveTemplate::ParsePrimitive(CGPGroup *group)
         const char *value = pair->values != nullptr
             ? pair->values->name
             : nullptr;
-        if (value == nullptr) {
+        if (value == nullptr && coduomp_fx_primitive_key_reads_text(key)) {
             SFxHelper_Print("^1FxTemplate: property '%s' requires a value\n",
                             key);
             return qfalse;
