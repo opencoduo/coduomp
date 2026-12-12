@@ -74,8 +74,8 @@ static const char BG_ControllerOriginTagName[] = "tag_origin";
  * scales on hosts without native x87. */
 static float bg_compat_controller_frame_scale(float scale)
 {
-    return (float)((long double)bg_compat_animation_frame_time() *
-                   (long double)scale);
+    return (float)((WIDE_FLOAT)bg_compat_animation_frame_time() *
+                   (WIDE_FLOAT)scale);
 }
 
 void BG_Player_DoControllers(void *dobjOwner, const entityState_t *entity,

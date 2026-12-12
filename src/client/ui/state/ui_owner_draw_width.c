@@ -40,7 +40,7 @@ int32_t UI_OwnerDrawWidth(int32_t ownerDraw, int32_t font, float scale)
             trap_Cvar_VariableValue("handicap"));
         text = ui_handicapLabels[
             UI_HANDICAP_LABEL_LAST_INDEX -
-            coduo_fp_to_i32_extended((long double)handicap) /
+            coduo_fp_to_i32_extended((WIDE_FLOAT)handicap) /
                 UI_HANDICAP_STEP];
         break;
     }

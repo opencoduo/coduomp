@@ -191,12 +191,12 @@ void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
             /* 0x30030de8..0x30030e04 forms and retains the right edge in
              * ST0 across the width callback, then subtracts the returned
              * integer without an intervening binary32 store. */
-            long double rightEdge =
-                (long double)rect->w + (long double)rect->x;
+            WIDE_FLOAT rightEdge =
+                (WIDE_FLOAT)rect->w + (WIDE_FLOAT)rect->x;
             int32_t reserveWidth =
                 trap_R_Text_Width(reserveStr, font, scaleBits, 0);
             float rightX =
-                (float)(rightEdge - (long double)reserveWidth);
+                (float)(rightEdge - (WIDE_FLOAT)reserveWidth);
 
             trap_R_Text_Paint(CG_FloatBits(rightX), CG_FloatBits(rect->y),
                       font, scaleBits, (intptr_t)color,
@@ -212,8 +212,8 @@ void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
             /* 0x30030e3b FILD separatorWidth; FSUBR rect->w -- fed straight into the
              * subtract with no FSTP DWORD, so no (float) cast. */
             float separatorX = (float)(
-                (long double)rect->x +
-                ((long double)rect->w - (long double)separatorWidth) * 0.5L);
+                (WIDE_FLOAT)rect->x +
+                ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)separatorWidth) * 0.5L);
 
             trap_R_Text_Paint(CG_FloatBits(separatorX), CG_FloatBits(rect->y),
                       font, scaleBits, (intptr_t)color,
@@ -224,8 +224,8 @@ void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
                 trap_R_Text_Width(clipStr, font, scaleBits, 0);
             /* 0x30030e8b FILD clipWidth; FSUBR rect->w (no FSTP DWORD) -> no cast. */
             float centerX = (float)(
-                (long double)rect->x +
-                ((long double)rect->w - (long double)clipWidth) * 0.5L);
+                (WIDE_FLOAT)rect->x +
+                ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)clipWidth) * 0.5L);
 
             trap_R_Text_Paint(CG_FloatBits(centerX), CG_FloatBits(rect->y),
                       font, scaleBits, (intptr_t)color,
@@ -237,8 +237,8 @@ void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
             trap_R_Text_Width(reserveStr, font, scaleBits, 0);
         /* 0x30030edc FILD reserveWidth; FSUBR rect->w (no FSTP DWORD) -> no cast. */
         float centerX = (float)(
-            (long double)rect->x +
-            ((long double)rect->w - (long double)reserveWidth) * 0.5L);
+            (WIDE_FLOAT)rect->x +
+            ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)reserveWidth) * 0.5L);
 
         trap_R_Text_Paint(CG_FloatBits(centerX), CG_FloatBits(rect->y),
                   font, scaleBits, (intptr_t)color,

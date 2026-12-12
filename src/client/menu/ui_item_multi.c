@@ -131,11 +131,11 @@ qboolean Item_Multi_HandleKey(itemDef_t *item, int32_t key)
 
     /* 0x30053d4f..0x30053d7b: the far edges stay wide into FCOM. */
     if (!((float)DC->cursorx >= item->window.rect.x &&
-          (long double)(float)DC->cursorx <=
-              (long double)item->window.rect.x + item->window.rect.w &&
+          (WIDE_FLOAT)(float)DC->cursorx <=
+              (WIDE_FLOAT)item->window.rect.x + item->window.rect.w &&
           (float)DC->cursory >= item->window.rect.y &&
-          (long double)(float)DC->cursory <=
-              (long double)item->window.rect.y + item->window.rect.h) ||
+          (WIDE_FLOAT)(float)DC->cursory <=
+              (WIDE_FLOAT)item->window.rect.y + item->window.rect.h) ||
         (item->window.flags & WINDOW_HASFOCUS) == 0 ||
         item->cvar == NULL) {
         return qfalse;
@@ -164,9 +164,9 @@ qboolean Item_Multi_HandleKey(itemDef_t *item, int32_t key)
     } else {
         const float value = multi->cvarValue[current];
         const int32_t integerValue =
-            coduo_fp_to_i32_extended((long double)value);
+            coduo_fp_to_i32_extended((WIDE_FLOAT)value);
 
-        if ((long double)integerValue == (long double)value) {
+        if ((WIDE_FLOAT)integerValue == (WIDE_FLOAT)value) {
             DC->setCVar(item->cvar, va("%i", integerValue));
         } else {
             DC->setCVar(item->cvar, va("%f", (double)value));
@@ -196,7 +196,7 @@ void Item_Multi_Paint(itemDef_t *item)
         }
         display = DC;
         pulseStep = display->realTime / UI_MULTI_PULSE_PERIOD;
-        fraction = (float)((coduo_x87_sinl((long double)pulseStep) + 1.0L) *
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0L) *
                            0.5L);
         LerpColor(color, parent->focusColor, dimmed, fraction);
     } else {
@@ -213,8 +213,8 @@ void Item_Multi_Paint(itemDef_t *item)
     }
     if (item->text != NULL) {
         Item_Text_Paint(item);
-        x = (float)((long double)item->textRect.w +
-                    (long double)item->textRect.x + UI_MULTI_VALUE_GAP);
+        x = (float)((WIDE_FLOAT)item->textRect.w +
+                    (WIDE_FLOAT)item->textRect.x + UI_MULTI_VALUE_GAP);
     } else {
         x = item->textRect.x;
     }

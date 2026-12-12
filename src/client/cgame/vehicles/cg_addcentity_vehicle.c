@@ -147,9 +147,9 @@ void CG_AddCEntity_Vehicle(centity_t *cent /* EBX */)
      * Instead of CG_General's CG_SetupWeaponLightingOrigin call, the vehicle path fills
      * the lighting origin inline: X/Y from lerpOrigin, Z = lerpOrigin[2] + 32. */
     int32_t currentTime = cg.time;
-    long double lightingZ =
-        (long double)cent->lerpOrigin[2] +
-        (long double)CG_VEHICLE_LIGHTING_ORIGIN_ZLIFT;
+    WIDE_FLOAT lightingZ =
+        (WIDE_FLOAT)cent->lerpOrigin[2] +
+        (WIDE_FLOAT)CG_VEHICLE_LIGHTING_ORIGIN_ZLIFT;
     int32_t miscTime = cent->miscTime;
     memcpy(&re.lightingOrigin[0], &cent->lerpOrigin[0], sizeof(re.lightingOrigin[0]));
     memcpy(&re.lightingOrigin[1], &cent->lerpOrigin[1], sizeof(re.lightingOrigin[1]));
@@ -159,7 +159,7 @@ void CG_AddCEntity_Vehicle(centity_t *cent /* EBX */)
      * subtraction is done in integer ms (SUB EDX,EDI), then FILD/FMUL to float
      * (0x30021705/0x30021723/0x30021731/0x3002173c/0x30021755). */
     int32_t ageMs = coduo_wrap_sub_i32(currentTime, miscTime);
-    re.shaderTime = (float)((long double)ageMs * (long double)CG_MS_TO_SECONDS);
+    re.shaderTime = (float)((WIDE_FLOAT)ageMs * (WIDE_FLOAT)CG_MS_TO_SECONDS);
 
     /* DObj handle, owning centity, render kind, and flags (0x30021746..0x30021763). */
     re.renderfx    = (int32_t)(RF_DOBJ_MODEL | RF_LIGHTING_ORIGIN); /* 0x2080 */

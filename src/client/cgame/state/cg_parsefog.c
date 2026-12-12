@@ -25,7 +25,7 @@ void CG_ParseFog(void)
          * add $0x20 cleanup = id + 7 args), same shape as the full-parse
          * call below; the engine dispatcher always reads all seven. */
         cgame_syscall(CG_R_SET_FOG, 8, 3,
-                      coduo_fp_to_i32_extended((long double)values[0]), 0, 0, 0,
+                      coduo_fp_to_i32_extended((WIDE_FLOAT)values[0]), 0, 0, 0,
                       0);
         return;
     }
@@ -39,8 +39,8 @@ void CG_ParseFog(void)
     token = Com_Parse(&cursor);
     int32_t fogType = coduo_crt_atoi(token);
 
-    trap_R_SetFog(4, coduo_fp_to_i32_extended((long double)values[0]),
-              coduo_fp_to_i32_extended((long double)values[1]),
+    trap_R_SetFog(4, coduo_fp_to_i32_extended((WIDE_FLOAT)values[0]),
+              coduo_fp_to_i32_extended((WIDE_FLOAT)values[1]),
               CG_FloatBits(values[3]), CG_FloatBits(values[4]),
               CG_FloatBits(values[5]), CG_FloatBits(values[2]));
     cgame_syscall(CG_R_SET_FOG, 8, 4, fogType, 0, 0, 0, 0);

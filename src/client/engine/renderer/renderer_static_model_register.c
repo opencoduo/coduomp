@@ -171,26 +171,26 @@ void R_AdjustBoundsForAutosprite(const refEntity_t *entity,
         return;
 
     const float centerX = (float)(
-        ((long double)mins[0] + maxs[0]) * 0.5L);
-    const long double centerY =
-        ((long double)mins[1] + maxs[1]) * 0.5L;
+        ((WIDE_FLOAT)mins[0] + maxs[0]) * 0.5L);
+    const WIDE_FLOAT centerY =
+        ((WIDE_FLOAT)mins[1] + maxs[1]) * 0.5L;
     const float centerZSum =
-        (float)((long double)mins[2] + maxs[2]);
-    const long double centerZ = (long double)centerZSum * 0.5L;
-    const long double diagonalX = (long double)maxs[0] - mins[0];
-    const long double diagonalY = (long double)maxs[1] - mins[1];
-    const long double diagonalZ = (long double)maxs[2] - mins[2];
-    const long double diagonalLength = sqrtl(
+        (float)((WIDE_FLOAT)mins[2] + maxs[2]);
+    const WIDE_FLOAT centerZ = (WIDE_FLOAT)centerZSum * 0.5L;
+    const WIDE_FLOAT diagonalX = (WIDE_FLOAT)maxs[0] - mins[0];
+    const WIDE_FLOAT diagonalY = (WIDE_FLOAT)maxs[1] - mins[1];
+    const WIDE_FLOAT diagonalZ = (WIDE_FLOAT)maxs[2] - mins[2];
+    const WIDE_FLOAT diagonalLength = sqrtl(
         (diagonalZ * diagonalZ + diagonalY * diagonalY) +
         diagonalX * diagonalX);
-    const long double radius =
-        diagonalLength * (long double)R_AUTOSPRITE_BOUNDS_SCALE +
-        (long double)R_AUTOSPRITE_BOUNDS_PAD;
+    const WIDE_FLOAT radius =
+        diagonalLength * (WIDE_FLOAT)R_AUTOSPRITE_BOUNDS_SCALE +
+        (WIDE_FLOAT)R_AUTOSPRITE_BOUNDS_PAD;
 
-    mins[0] = (float)((long double)centerX - radius);
+    mins[0] = (float)((WIDE_FLOAT)centerX - radius);
     mins[1] = (float)(centerY - radius);
     mins[2] = (float)(centerZ - radius);
-    maxs[0] = (float)((long double)centerX + radius);
+    maxs[0] = (float)((WIDE_FLOAT)centerX + radius);
     maxs[1] = (float)(centerY + radius);
     maxs[2] = (float)(centerZ + radius);
 }

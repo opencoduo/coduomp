@@ -83,8 +83,8 @@ void Con_DrawMessageWindowBottomUp(console_message_window_t *window,
             /* 0x0040a8e2..0x0040a8f4: FILD/FIDIV/FSUBR/FIMUL stay on the
              * x87 stack; only the displacement is stored as float. */
             const float displacement = (float)(
-                (1.0L - (long double)elapsed / (long double)window->scrollTime) *
-                (long double)lineHeight);
+                (1.0L - (WIDE_FLOAT)elapsed / (WIDE_FLOAT)window->scrollTime) *
+                (WIDE_FLOAT)lineHeight);
             y += FastRound(displacement);
         }
     }
@@ -108,7 +108,7 @@ void Con_DrawMessageWindowBottomUp(console_message_window_t *window,
         if (elapsed < window->fadeInTime) {
             /* 0x0040a9cf..0x0040a9db: the product stays wide into FIDIV. */
             lineAlpha = (float)(
-                (long double)elapsed * alpha / (long double)window->fadeInTime);
+                (WIDE_FLOAT)elapsed * alpha / (WIDE_FLOAT)window->fadeInTime);
         } else if ((int32_t)((uint32_t)window->lineEndTimes[slot] -
                              Sys_Milliseconds()) < window->fadeOutTime) {
             /* The fade-out test (0x0040a9f7) and the alpha (0x0040aa24)
@@ -118,8 +118,8 @@ void Con_DrawMessageWindowBottomUp(console_message_window_t *window,
                 Sys_Milliseconds());
             /* 0x0040aa3a..0x0040aa45: as for the fade-in alpha. */
             lineAlpha = (float)(
-                (long double)remaining * alpha /
-                (long double)window->fadeOutTime);
+                (WIDE_FLOAT)remaining * alpha /
+                (WIDE_FLOAT)window->fadeOutTime);
         } else {
             lineAlpha = alpha;
         }
@@ -195,7 +195,7 @@ void Con_DrawMessageWindow(console_message_window_t *window,
             /* 0x0040abc4..0x0040abd9: FILD/FIDIV/FMUL stay wide until the
              * float store. */
             const float displacement = (float)(
-                (long double)remaining / (long double)window->scrollTime *
+                (WIDE_FLOAT)remaining / (WIDE_FLOAT)window->scrollTime *
                 (float)CON_HUD_LINE_HEIGHT);
             if (reversed != qfalse)
                 drawY -= FastRound(displacement);
@@ -212,7 +212,7 @@ void Con_DrawMessageWindow(console_message_window_t *window,
             const int32_t elapsed = (int32_t)(
                 Sys_Milliseconds() - (uint32_t)startTime);
             lineAlpha = (float)(
-                (long double)elapsed / (long double)window->fadeInTime *
+                (WIDE_FLOAT)elapsed / (WIDE_FLOAT)window->fadeInTime *
                 alpha);
         } else if ((int32_t)((uint32_t)window->lineEndTimes[slot] -
                              Sys_Milliseconds()) < window->fadeOutTime) {
@@ -220,7 +220,7 @@ void Con_DrawMessageWindow(console_message_window_t *window,
                 (uint32_t)window->lineEndTimes[slot] -
                 Sys_Milliseconds());
             lineAlpha = (float)(
-                (long double)remaining / (long double)window->fadeOutTime *
+                (WIDE_FLOAT)remaining / (WIDE_FLOAT)window->fadeOutTime *
                 alpha);
         }
 

@@ -917,9 +917,9 @@ static float game_compat_veh_clamp_abs(float value, float maxAbs)
 static float game_compat_veh_length3(const vec3_t value)
 {
     return (float)coduomp_crt_sqrtl((
-        (long double)value[0] * (long double)value[0] +
-        (long double)value[1] * (long double)value[1] +
-        (long double)value[2] * (long double)value[2]));
+        (WIDE_FLOAT)value[0] * (WIDE_FLOAT)value[0] +
+        (WIDE_FLOAT)value[1] * (WIDE_FLOAT)value[1] +
+        (WIDE_FLOAT)value[2] * (WIDE_FLOAT)value[2]));
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: X/Y/Z squared sum and native square root without
@@ -2594,18 +2594,18 @@ void VEH_DebugBox(const float *origin, float size, float red, float green, float
     vec3_t mins;
 
     maxs[0] =
-        (float)((long double)origin[0] + (long double)size * 0.5L);
+        (float)((WIDE_FLOAT)origin[0] + (WIDE_FLOAT)size * 0.5L);
     maxs[1] =
-        (float)((long double)origin[1] + (long double)size * 0.5L);
+        (float)((WIDE_FLOAT)origin[1] + (WIDE_FLOAT)size * 0.5L);
     maxs[2] =
-        (float)((long double)origin[2] + (long double)size * 0.5L);
+        (float)((WIDE_FLOAT)origin[2] + (WIDE_FLOAT)size * 0.5L);
 
     mins[0] =
-        (float)((long double)origin[0] - (long double)size * 0.5L);
+        (float)((WIDE_FLOAT)origin[0] - (WIDE_FLOAT)size * 0.5L);
     mins[1] =
-        (float)((long double)origin[1] - (long double)size * 0.5L);
+        (float)((WIDE_FLOAT)origin[1] - (WIDE_FLOAT)size * 0.5L);
     mins[2] =
-        (float)((long double)origin[2] - (long double)size * 0.5L);
+        (float)((WIDE_FLOAT)origin[2] - (WIDE_FLOAT)size * 0.5L);
 
     G_DebugBox(maxs, mins, color, 1, 0);
 }
@@ -4883,9 +4883,9 @@ static qboolean game_compat_veh_fire_turret_muzzle(gentity_t *ent, gentity_t *at
         /* Draw spread from the selected server domain, then apply the original
          * max-spread and hip-spread arithmetic. */
         const float spread =
-            (float)((long double)weaponInfo->hipSpreadStandMin +
-                    (long double)coduo_server_rand_unit() *
-                        (long double)weaponInfo->maxSpread);
+            (float)((WIDE_FLOAT)weaponInfo->hipSpreadStandMin +
+                    (WIDE_FLOAT)coduo_server_rand_unit() *
+                        (WIDE_FLOAT)weaponInfo->maxSpread);
 
         return Bullet_Fire(attacker, spread, weaponInfo->flameDamage, muzzle,
                            ent);
@@ -7166,14 +7166,14 @@ void VEH_PlayerCollision(gentity_t *vehicle, gentity_t *player)
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: VERIFY-VEHICLE-PATH-TAIL-2026-06-17 reviewed helper extracted from VEH_VerifyPosition; no standalone original body. */
-static long double game_compat_veh_dot3(const vec3_t a, const vec3_t b)
+static WIDE_FLOAT game_compat_veh_dot3(const vec3_t a, const vec3_t b)
 {
     /* long double return: the original keeps these dot products on the
      * 80-bit x87 stack (never rounded to float) through every consuming
      * compare and multiply; mirrors the engine DotProduct idiom. */
-    return ((long double)a[0] * (long double)b[0]) +
-           ((long double)a[1] * (long double)b[1]) +
-           ((long double)a[2] * (long double)b[2]);
+    return ((WIDE_FLOAT)a[0] * (WIDE_FLOAT)b[0]) +
+           ((WIDE_FLOAT)a[1] * (WIDE_FLOAT)b[1]) +
+           ((WIDE_FLOAT)a[2] * (WIDE_FLOAT)b[2]);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: maintained source helper; no standalone original body. */

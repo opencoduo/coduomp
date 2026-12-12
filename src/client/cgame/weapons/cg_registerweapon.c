@@ -105,9 +105,9 @@ void CG_RegisterWeapon(int weaponIndex)
             weaponInfo->animRates[(animNumber)] =                                   \
                 duration_ <= 0                                                       \
                     ? 0.0f                                                           \
-                    : (long double)coduo_int32_from_bits((uint32_t)cgame_syscall(         \
+                    : (WIDE_FLOAT)coduo_int32_from_bits((uint32_t)cgame_syscall(         \
                           CG_XANIM_GET_LENGTH, xanimDefinition, (animNumber))) /      \
-                          (long double)duration_;                                     \
+                          (WIDE_FLOAT)duration_;                                     \
         } while (0)
 
         SET_ANIM_RATE(WEAPON_XANIM_HOLD_FIRE, weapon->specialFireDelay);
@@ -266,10 +266,10 @@ void CG_RegisterWeapon(int weaponIndex)
              * then FCOMP vs 1.0 @0x3007bce0), while the rounded copy is passed
              * to the drawing helper. */
             if (expectedUsage > 0) {
-                long double fractionRaw =
-                    (long double)coduo_int32_from_bits(
+                WIDE_FLOAT fractionRaw =
+                    (WIDE_FLOAT)coduo_int32_from_bits(
                         (uint32_t)trap_Hunk_Used()) /
-                    (long double)expectedUsage;
+                    (WIDE_FLOAT)expectedUsage;
                 float fraction = (float)fractionRaw;
                 if (fractionRaw > 1.0f) {
                     fraction = 1.0f;
@@ -337,10 +337,10 @@ void CG_RegisterWeapon(int weaponIndex)
                           (int32_t)sizeof(expectedUsageString));
             expectedUsage = coduo_crt_atoi(expectedUsageString);
             if (expectedUsage > 0) {
-                long double fractionRaw =
-                    (long double)coduo_int32_from_bits(
+                WIDE_FLOAT fractionRaw =
+                    (WIDE_FLOAT)coduo_int32_from_bits(
                         (uint32_t)trap_Hunk_Used()) /
-                    (long double)expectedUsage;
+                    (WIDE_FLOAT)expectedUsage;
                 float fraction = (float)fractionRaw;
                 if (fractionRaw > 1.0f) {
                     fraction = 1.0f;
@@ -408,10 +408,10 @@ void CG_RegisterWeapon(int weaponIndex)
                           (int32_t)sizeof(expectedUsageString));
             expectedUsage = coduo_crt_atoi(expectedUsageString);
             if (expectedUsage > 0) {
-                long double fractionRaw =
-                    (long double)coduo_int32_from_bits(
+                WIDE_FLOAT fractionRaw =
+                    (WIDE_FLOAT)coduo_int32_from_bits(
                         (uint32_t)trap_Hunk_Used()) /
-                    (long double)expectedUsage;
+                    (WIDE_FLOAT)expectedUsage;
                 float fraction = (float)fractionRaw;
                 if (fractionRaw > 1.0f) {
                     fraction = 1.0f;
@@ -501,7 +501,7 @@ void CG_RegisterWeapon(int weaponIndex)
         weaponInfo->projectileTrailEffect = (uint32_t)trap_FX_RegisterEffect(weapon->projectileTrailEffect);
     }
     weaponInfo->projectileDLight =
-        (float)(long double)coduo_int32_from_bits((uint32_t)weapon->projectileDLight);
+        (float)(WIDE_FLOAT)coduo_int32_from_bits((uint32_t)weapon->projectileDLight);
 
     if (weapon->hudIcon[0] != '\0') {
         weaponInfo->hudIconShader = CG_RegisterMaterial(

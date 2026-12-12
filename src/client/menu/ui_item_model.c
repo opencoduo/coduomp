@@ -83,10 +83,10 @@ void Item_Model_Paint(itemDef_t *item)
         viewportWidth = baseWidth * display->xscale;
         viewportHeight = baseHeight * display->yscale;
     }
-    refdef.x = coduo_fp_to_i32_extended((long double)viewportX);
-    refdef.y = coduo_fp_to_i32_extended((long double)viewportY);
-    refdef.width = coduo_fp_to_i32_extended((long double)viewportWidth);
-    refdef.height = coduo_fp_to_i32_extended((long double)viewportHeight);
+    refdef.x = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportX);
+    refdef.y = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportY);
+    refdef.width = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportWidth);
+    refdef.height = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportHeight);
     refdef.fov_x = model->fovX != 0.0f ? model->fovX : viewportWidth;
     refdef.fov_y = model->fovY != 0.0f ? model->fovY : viewportHeight;
 
@@ -136,14 +136,14 @@ void Item_Model_Paint(itemDef_t *item)
         elapsedFloat = (float)elapsed;
         fpsFloat = (float)model->fps;
         model->backlerp = (float)(
-            ((long double)elapsedFloat /
+            ((WIDE_FLOAT)elapsedFloat /
              UI_MODEL_MILLISECONDS_PER_SECOND) *
-                (long double)fpsFloat +
-            (long double)model->backlerp);
+                (WIDE_FLOAT)fpsFloat +
+            (WIDE_FLOAT)model->backlerp);
     }
     if (model->backlerp > 1.0f) {
         int32_t elapsedFrames = coduo_x87_fistp_i32(
-            (long double)model->backlerp - UI_MODEL_FRAME_TRUNCATION_BIAS);
+            (WIDE_FLOAT)model->backlerp - UI_MODEL_FRAME_TRUNCATION_BIAS);
         int32_t startFrame = model->startFrame;
         int32_t numFrames = model->numFrames;
 
@@ -168,7 +168,7 @@ void Item_Model_Paint(itemDef_t *item)
                 (uint32_t)startFrame);
         }
         model->backlerp = (float)(
-            (long double)model->backlerp - (float)elapsedFrames);
+            (WIDE_FLOAT)model->backlerp - (float)elapsedFrames);
     }
 
     display = DC;

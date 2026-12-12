@@ -179,25 +179,25 @@ void FFT(renderer_water_complex_t *data, int32_t log2Count,
 void GaussianRandom(float *real, float *imaginary)
 {
     float x;
-    long double y;
-    long double radiusSquared;
+    WIDE_FLOAT y;
+    WIDE_FLOAT radiusSquared;
 
     do {
         x = (float)(
-            (long double)coduo_crt_rand() *
-                (long double)R_WATER_RANDOM_UNIT_F * 2.0L -
+            (WIDE_FLOAT)coduo_crt_rand() *
+                (WIDE_FLOAT)R_WATER_RANDOM_UNIT_F * 2.0L -
             1.0L);
         y =
-            (long double)coduo_crt_rand() *
-                (long double)R_WATER_RANDOM_UNIT_F * 2.0L -
+            (WIDE_FLOAT)coduo_crt_rand() *
+                (WIDE_FLOAT)R_WATER_RANDOM_UNIT_F * 2.0L -
             1.0L;
-        radiusSquared = y * y + (long double)x * (long double)x;
+        radiusSquared = y * y + (WIDE_FLOAT)x * (WIDE_FLOAT)x;
     } while (radiusSquared > 1.0L);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    const long double scale =
+    const WIDE_FLOAT scale =
         sqrtl((-2.0L * coduomp_math_logl(radiusSquared)) / radiusSquared);
-    *real = (float)((long double)x * scale);
+    *real = (float)((WIDE_FLOAT)x * scale);
     *imaginary = (float)(y * scale);
 }
 
@@ -211,17 +211,17 @@ void GaussianRandom(float *real, float *imaginary)
 void PickWaterFrequencies(shader_water_map_t *waterMap)
 {
     const float rowWaveStep = (float)(
-        (long double)R_WATER_TWO_PI_F /
-        ((long double)waterMap->textureHeight *
+        (WIDE_FLOAT)R_WATER_TWO_PI_F /
+        ((WIDE_FLOAT)waterMap->textureHeight *
          waterMap->horizontalWorldLength));
     const float columnWaveStep = (float)(
-        (long double)R_WATER_TWO_PI_F /
-        ((long double)waterMap->textureWidth *
+        (WIDE_FLOAT)R_WATER_TWO_PI_F /
+        ((WIDE_FLOAT)waterMap->textureWidth *
          waterMap->verticalWorldLength));
-    const long double windVelocitySquared =
-        (long double)waterMap->windVelocity * waterMap->windVelocity;
+    const WIDE_FLOAT windVelocitySquared =
+        (WIDE_FLOAT)waterMap->windVelocity * waterMap->windVelocity;
     const float windLengthScaleSquared = (float)(
-        (windVelocitySquared / (long double)waterMap->gravity) *
+        (windVelocitySquared / (WIDE_FLOAT)waterMap->gravity) *
         windVelocitySquared);
     const int32_t halfHeight = waterMap->textureHeight / 2;
     const int32_t halfWidth = waterMap->textureWidth / 2;
@@ -229,14 +229,14 @@ void PickWaterFrequencies(shader_water_map_t *waterMap)
 
     for (int32_t row = -halfHeight; row < halfHeight; ++row) {
         const float rowWaveNumber =
-            (float)((long double)row * rowWaveStep);
+            (float)((WIDE_FLOAT)row * rowWaveStep);
         const float rowWaveNumberSquared = (float)(
-            (long double)rowWaveNumber * rowWaveNumber);
+            (WIDE_FLOAT)rowWaveNumber * rowWaveNumber);
 
         for (int32_t column = -halfWidth;
              column < halfWidth; ++column) {
             const float columnWaveNumber =
-                (float)((long double)column * columnWaveStep);
+                (float)((WIDE_FLOAT)column * columnWaveStep);
             float gaussianReal;
             float gaussianImaginary;
 
@@ -244,36 +244,36 @@ void PickWaterFrequencies(shader_water_map_t *waterMap)
              * spectrum gate for this cell. */
             GaussianRandom(&gaussianReal, &gaussianImaginary);
 
-            const long double waveNumberSquared =
-                (long double)columnWaveNumber * columnWaveNumber +
+            const WIDE_FLOAT waveNumberSquared =
+                (WIDE_FLOAT)columnWaveNumber * columnWaveNumber +
                 rowWaveNumberSquared;
             const float angularFrequencySquared = (float)(
                 sqrtl(waveNumberSquared) * waterMap->gravity);
-            const long double windDotWave =
-                (long double)columnWaveNumber *
+            const WIDE_FLOAT windDotWave =
+                (WIDE_FLOAT)columnWaveNumber *
                     waterMap->windDirection[1] +
-                (long double)rowWaveNumber *
+                (WIDE_FLOAT)rowWaveNumber *
                     waterMap->windDirection[0];
 
             if (!(windDotWave <= 0.0L)) {
-                const long double exponential = coduomp_math_expl(
+                const WIDE_FLOAT exponential = coduomp_math_expl(
                     -1.0L /
                     (waveNumberSquared * windLengthScaleSquared));
-                const long double waveNumberSixth =
+                const WIDE_FLOAT waveNumberSixth =
                     (waveNumberSquared * waveNumberSquared) *
                     waveNumberSquared;
-                const long double spectrum =
-                    (((long double)waterMap->amplitude * exponential) /
+                const WIDE_FLOAT spectrum =
+                    (((WIDE_FLOAT)waterMap->amplitude * exponential) /
                      waveNumberSixth) *
                     (windDotWave * windDotWave);
-                const long double scale =
-                    (long double)waterMap->amplitude *
+                const WIDE_FLOAT scale =
+                    (WIDE_FLOAT)waterMap->amplitude *
                     sqrtl(0.5L * spectrum);
 
                 waterMap->initialFrequencies[frequencyIndex].real =
-                    (float)((long double)gaussianReal * scale);
+                    (float)((WIDE_FLOAT)gaussianReal * scale);
                 waterMap->initialFrequencies[frequencyIndex].imaginary =
-                    (float)((long double)gaussianImaginary * scale);
+                    (float)((WIDE_FLOAT)gaussianImaginary * scale);
                 waterMap->angularFrequencies[frequencyIndex] =
                     sqrtf(angularFrequencySquared);
             } else {
@@ -311,12 +311,12 @@ void WaterFrequenciesAtTime(renderer_water_complex_t *frequencies,
                 frequencies[index].real = 0.0f;
                 frequencies[index].imaginary = 0.0f;
             } else {
-                const long double retainedPhase =
-                    (long double)timeSeconds * angularFrequency *
+                const WIDE_FLOAT retainedPhase =
+                    (WIDE_FLOAT)timeSeconds * angularFrequency *
                     R_WATER_PHASE_SCALE_F;
                 const float storedPhase = (float)retainedPhase;
                 const int32_t phase =
-                    coduo_x87_fistp_i32((long double)storedPhase);
+                    coduo_x87_fistp_i32((WIDE_FLOAT)storedPhase);
                 const int32_t sineIndex = (int32_t)(
                     (uint32_t)phase & R_WATER_WAVE_TABLE_MASK);
                 const int32_t cosineIndex = (int32_t)(
@@ -392,8 +392,8 @@ void WaterNormalsFromAmplitudes(uint32_t *normalPixels,
         const float imaginary = amplitudes[index].imaginary;
 
         amplitudes[index].real = (float)sqrtl(
-            (long double)imaginary * imaginary +
-            (long double)real * real);
+            (WIDE_FLOAT)imaginary * imaginary +
+            (WIDE_FLOAT)real * real);
     }
 
     uint32_t currentIndex = 0;
@@ -408,20 +408,20 @@ void WaterNormalsFromAmplitudes(uint32_t *normalPixels,
         const uint32_t rowStart = currentIndex;
 
         do {
-            const long double columnDifference =
-                (long double)amplitudes[previousColumnIndex].real -
+            const WIDE_FLOAT columnDifference =
+                (WIDE_FLOAT)amplitudes[previousColumnIndex].real -
                 amplitudes[currentIndex].real;
-            const long double rowDifference =
-                (long double)amplitudes[previousRowIndex].real -
+            const WIDE_FLOAT rowDifference =
+                (WIDE_FLOAT)amplitudes[previousRowIndex].real -
                 amplitudes[currentIndex].real;
-            const long double denominator = sqrtl(
+            const WIDE_FLOAT denominator = sqrtl(
                 rowDifference * rowDifference +
                 (columnDifference * columnDifference +
-                 (long double)normalZSquared));
-            const long double scale =
-                (long double)R_WATER_NORMAL_SCALE_F / denominator;
+                 (WIDE_FLOAT)normalZSquared));
+            const WIDE_FLOAT scale =
+                (WIDE_FLOAT)R_WATER_NORMAL_SCALE_F / denominator;
             const int32_t normalZ = coduo_x87_fistp_i32(
-                (long double)texelCount * scale);
+                (WIDE_FLOAT)texelCount * scale);
             const int32_t normalY =
                 coduo_x87_fistp_i32(rowDifference * scale);
             const int32_t normalX =
@@ -457,25 +457,25 @@ qboolean WatersEquivalent(const shader_water_map_t *first,
         first->textureHeight != second->textureHeight ||
         first->horizontalWorldLength != second->horizontalWorldLength ||
         first->verticalWorldLength != second->verticalWorldLength ||
-        fabsl((long double)first->amplitude - second->amplitude) >
+        fabsl((WIDE_FLOAT)first->amplitude - second->amplitude) >
             R_WATER_EQ_FINE_EPSILON ||
-        fabsl((long double)first->gravity - second->gravity) >
+        fabsl((WIDE_FLOAT)first->gravity - second->gravity) >
             R_WATER_EQ_SCALAR_EPSILON ||
-        fabsl((long double)first->windVelocity - second->windVelocity) >
+        fabsl((WIDE_FLOAT)first->windVelocity - second->windVelocity) >
             R_WATER_EQ_SCALAR_EPSILON) {
         return qfalse;
     }
 
-    const long double firstLengthSquared =
-        (long double)first->windDirection[0] * first->windDirection[0] +
-        (long double)first->windDirection[1] * first->windDirection[1];
-    const long double secondLengthSquared =
-        (long double)second->windDirection[0] * second->windDirection[0] +
-        (long double)second->windDirection[1] * second->windDirection[1];
-    const long double directionDot =
-        (long double)first->windDirection[0] * second->windDirection[0] +
-        (long double)first->windDirection[1] * second->windDirection[1];
-    const long double directionCosine = directionDot /
+    const WIDE_FLOAT firstLengthSquared =
+        (WIDE_FLOAT)first->windDirection[0] * first->windDirection[0] +
+        (WIDE_FLOAT)first->windDirection[1] * first->windDirection[1];
+    const WIDE_FLOAT secondLengthSquared =
+        (WIDE_FLOAT)second->windDirection[0] * second->windDirection[0] +
+        (WIDE_FLOAT)second->windDirection[1] * second->windDirection[1];
+    const WIDE_FLOAT directionDot =
+        (WIDE_FLOAT)first->windDirection[0] * second->windDirection[0] +
+        (WIDE_FLOAT)first->windDirection[1] * second->windDirection[1];
+    const WIDE_FLOAT directionCosine = directionDot /
         (sqrtl(firstLengthSquared * secondLengthSquared) +
          R_WATER_EQ_DIRECTION_EPSILON);
 

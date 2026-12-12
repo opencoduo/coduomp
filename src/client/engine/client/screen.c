@@ -593,13 +593,13 @@ void SCR_AdjustTo640(float *x, float *y, float *width, float *height)
      * by the vertical ratio (0x0041989c) and the fourth by the horizontal
      * ratio (0x004198b0). */
     if (x != NULL)
-        *x = (float)(640.0L / (long double)cls.rendererConfig.vidWidth * *x);
+        *x = (float)(640.0L / (WIDE_FLOAT)cls.rendererConfig.vidWidth * *x);
     if (y != NULL)
-        *y = (float)(480.0L / (long double)cls.rendererConfig.vidHeight * *y);
+        *y = (float)(480.0L / (WIDE_FLOAT)cls.rendererConfig.vidHeight * *y);
     if (width != NULL)
-        *width = (float)(480.0L / (long double)cls.rendererConfig.vidHeight * *width);
+        *width = (float)(480.0L / (WIDE_FLOAT)cls.rendererConfig.vidHeight * *width);
     if (height != NULL)
-        *height = (float)(640.0L / (long double)cls.rendererConfig.vidWidth * *height);
+        *height = (float)(640.0L / (WIDE_FLOAT)cls.rendererConfig.vidWidth * *height);
 }
 
 /* Source: CoDUOMP.exe 0x00419740..0x00419799.

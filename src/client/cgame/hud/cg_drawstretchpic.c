@@ -49,12 +49,12 @@ void CG_DrawCroppedPic(float x, float y, float width, float height,
                        float s1, float t1, float s2, float t2,
                        qhandle_t hShader)
 {
-    float scaledHeight = (float)((long double)cgs.screenYScale *
-                                 (long double)height);
-    float scaledX = (float)((long double)cgs.screenXScale * (long double)x);
-    float scaledY = (float)((long double)cgs.screenYScale * (long double)y);
-    float scaledWidth = (float)((long double)cgs.screenXScale *
-                                (long double)width);
+    float scaledHeight = (float)((WIDE_FLOAT)cgs.screenYScale *
+                                 (WIDE_FLOAT)height);
+    float scaledX = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)x);
+    float scaledY = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
+    float scaledWidth = (float)((WIDE_FLOAT)cgs.screenXScale *
+                                (WIDE_FLOAT)width);
 
     trap_R_DrawStretchPic(CG_FloatBits(scaledX),
                           CG_FloatBits(scaledY),

@@ -43,12 +43,12 @@ void CG_UpdateShellShockSound(shellshock_t *params, int32_t elapsed,
      * standard; the (long double) denominator keeps the int exact and still makes
      * the division floating-point. */
     if (modifierRemaining < params->soundFadeOutTime) {
-        fade = modifierRemaining / (long double)params->soundFadeOutTime;
+        fade = modifierRemaining / (WIDE_FLOAT)params->soundFadeOutTime;
         if (fade < 0.0f) {
             fade = 0.0f;
         }
     } else if (elapsed < params->soundFadeInTime) {
-        fade = elapsed / (long double)params->soundFadeInTime;
+        fade = elapsed / (WIDE_FLOAT)params->soundFadeInTime;
         if (fade < 0.0f) {
             fade = 0.0f;
         }
@@ -59,7 +59,7 @@ void CG_UpdateShellShockSound(shellshock_t *params, int32_t elapsed,
     for (i = 0; i < SND_ALIAS_CHANNEL_COUNT; i++) {
         /* 0x3003c28f..0x3003c2ae: the difference and product stay on the x87
          * stack; only the final sum is stored as binary32. */
-        mixedVolume[i] = (float)(((long double)params->soundVolume[i] - 1.0f) * fade + 1.0f);
+        mixedVolume[i] = (float)(((WIDE_FLOAT)params->soundVolume[i] - 1.0f) * fade + 1.0f);
     }
 
     trap_MSS_FadeSelectSounds(mixedVolume, 0);
@@ -85,7 +85,7 @@ void CG_UpdateShellShockSound(shellshock_t *params, int32_t elapsed,
         /* long double: the FIDIV/FSUBR result is clamp-compared against 0.0f
          * straight in st0 (0x3003c45d FCOM) and only rounded to float once, at
          * the call-argument store (0x3003c47a FSTP). */
-        long double loopVolume;
+        WIDE_FLOAT loopVolume;
 
         if (params->soundLoopFadeTime != 0) {
             /* FILD loopRemaining (0x3003c44f) / FIDIV soundLoopFadeTime
@@ -93,7 +93,7 @@ void CG_UpdateShellShockSound(shellshock_t *params, int32_t elapsed,
              * The (long double) denominator keeps them exact and defers the sole
              * round to the (float) call-argument store at 0x3003c47a. */
             loopVolume = 1.0f
-                       - loopRemaining / (long double)params->soundLoopFadeTime;
+                       - loopRemaining / (WIDE_FLOAT)params->soundLoopFadeTime;
             if (loopVolume < 0.0f) {
                 loopVolume = 0.0f;
             }

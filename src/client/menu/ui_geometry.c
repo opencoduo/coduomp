@@ -23,7 +23,7 @@
 
 void Item_SetScreenCoords(itemDef_t *item, float x, float y)
 {
-    long double effectiveY;
+    WIDE_FLOAT effectiveY;
 
     if (item == NULL) {
         return;
@@ -34,7 +34,7 @@ void Item_SetScreenCoords(itemDef_t *item, float x, float y)
         /* Both originals spill x + borderSize to binary32, but retain the
          * corresponding y sum until rectClient.y has also been added. */
         x += item->window.borderSize;
-        effectiveY = (long double)y + item->window.borderSize;
+        effectiveY = (WIDE_FLOAT)y + item->window.borderSize;
     }
 
     item->window.rect.w = item->window.rectClient.w;
@@ -68,8 +68,8 @@ void Item_UpdatePosition(itemDef_t *item)
 
 void Menu_UpdatePosition(menuDef_t *menu)
 {
-    long double menuX;
-    long double menuY;
+    WIDE_FLOAT menuX;
+    WIDE_FLOAT menuY;
     int32_t index;
 
     if (menu == NULL) {
@@ -85,7 +85,7 @@ void Menu_UpdatePosition(menuDef_t *menu)
 
     for (index = 0; index < menu->itemCount; ++index) {
         itemDef_t *item = menu->items[index];
-        long double itemX;
+        WIDE_FLOAT itemX;
         float itemY;
 
         if (item == NULL) {
@@ -108,7 +108,7 @@ void Menu_UpdatePosition(menuDef_t *menu)
         item->textRect.w = 0.0f;
         item->textRect.h = 0.0f;
         item->window.rect.y =
-            (float)((long double)itemY + item->window.rectClient.y);
+            (float)((WIDE_FLOAT)itemY + item->window.rectClient.y);
     }
 }
 

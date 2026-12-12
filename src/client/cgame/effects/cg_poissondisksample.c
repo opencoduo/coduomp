@@ -58,7 +58,7 @@ void CG_PoissonDiskSample(vec2_t out, const vec2_t ref, float minDist)
     float sinA;    /* stored into [ESP+0x00] by FSINCOS */
     float radius;  /* [ESP+0x04] = rand()/32768 in [0,1) */
     float dx, dy;  /* [ESP+0x18], [ESP+0x1c] */
-    long double distSq; /* never stored: FADDP feeds FCOMP directly (0x3003b5db) */
+    WIDE_FLOAT distSq; /* never stored: FADDP feeds FCOMP directly (0x3003b5db) */
 
     do {
         /* angle = PI * (2*rand()/32768 - 1), range [-PI, PI). (0x3003b530..0x3003b559)
@@ -84,7 +84,7 @@ void CG_PoissonDiskSample(vec2_t out, const vec2_t ref, float minDist)
          * that order to match. Value-identical: one FADDP chain, no store. */
         dx = out[0] - ref[0];
         dy = out[1] - ref[1];
-        distSq = (long double)dy * dy + (long double)dx * dx; /* 0x3003b5cb..0x3003b5db: products and sum unstored */
+        distSq = (WIDE_FLOAT)dy * dy + (WIDE_FLOAT)dx * dx; /* 0x3003b5cb..0x3003b5db: products and sum unstored */
 
         /* Reject (loop) while the point is closer than minDist to ref;
          * accept when distSq >= minDistSq. (0x3003b5dd..0x3003b5e6) */

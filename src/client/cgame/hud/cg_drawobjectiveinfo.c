@@ -230,8 +230,8 @@ float CG_DrawObjectiveInfo(const cgScoreboardDrawCtx_t *drawCtx,
              * cg_drawinformation.c.) */
             int32_t hunkUsed = coduo_int32_from_bits(
                 (uint32_t)trap_Hunk_Used());
-            long double progressRaw =
-                (long double)hunkUsed / (long double)expectedHunkUsage;
+            WIDE_FLOAT progressRaw =
+                (WIDE_FLOAT)hunkUsed / (WIDE_FLOAT)expectedHunkUsage;
             float progress = (float)progressRaw; /* 0x30036c7b FST DWORD [0x10] */
 
             if (progressRaw > 1.0f) {

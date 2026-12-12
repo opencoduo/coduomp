@@ -140,8 +140,8 @@ void CG_SoundBlend(centity_t *self /* EBX */)
         float b = self->currentState.leanValue;
         float t = cg.frameInterpolation;
         phase = (float)(
-            ((long double)a - (long double)b) * (long double)t +
-            (long double)b);
+            ((WIDE_FLOAT)a - (WIDE_FLOAT)b) * (WIDE_FLOAT)t +
+            (WIDE_FLOAT)b);
     } else {
         // 0x30021954..0x300219f0: cyclic (wraparound) interpolation. Split each sample
         // into integer and fractional parts of its magnitude, lerp them separately, and
@@ -162,20 +162,20 @@ void CG_SoundBlend(centity_t *self /* EBX */)
         volatile double absAFracDouble = (double)absAFrac;
         /* 0x30021966..0x300219e9: five module CRT floor calls (0x3005bcd0). */
         const double floorFracA = coduomp_crt_floor(absAFracDouble);
-        float fracA = (float)((long double)absAFrac -
-                              (long double)floorFracA);
+        float fracA = (float)((WIDE_FLOAT)absAFrac -
+                              (WIDE_FLOAT)floorFracA);
         const float absBFrac = fabsf(self->currentState.leanValue);
         volatile double absBFracDouble = (double)absBFrac;
         const double floorFracB = coduomp_crt_floor(absBFracDouble);
-        long double fracB =
-            (long double)absBFrac - (long double)floorFracB;
+        WIDE_FLOAT fracB =
+            (WIDE_FLOAT)absBFrac - (WIDE_FLOAT)floorFracB;
         double intLerp;
 
         // FST (no pop) at 0x30021999 rounds a copy into the phase slot while the
         // 0x3002199d FCOMP compares the UNROUNDED st0 against 0.99f. The stored
         // float is what 0x300219f0 later subtracts, so the two differ.
         float fracLerp = cg.frameInterpolation;
-        long double phaseChain = (fracA - fracB) * fracLerp + fracB;
+        WIDE_FLOAT phaseChain = (fracA - fracB) * fracLerp + fracB;
         phase = (float)phaseChain;
         if (phaseChain >= 0.99f)
             phase = 1.0f;
@@ -185,13 +185,13 @@ void CG_SoundBlend(centity_t *self /* EBX */)
         float intA = (float)coduomp_crt_floor(absAIntDouble);
         const float absBInt = fabsf(self->currentState.leanValue);
         volatile double absBIntDouble = (double)absBInt;
-        long double intB = (long double)coduomp_crt_floor(absBIntDouble);
+        WIDE_FLOAT intB = (WIDE_FLOAT)coduomp_crt_floor(absBIntDouble);
 
         // 0x300219e4 FSTP QWORD: the lerp rounds to DOUBLE (floor's argument slot).
         float intLerpFraction = cg.frameInterpolation;
         intLerp = (intA - intB) * intLerpFraction + intB;
-        phase = (float)(-(long double)coduomp_crt_floor(intLerp) -
-                        (long double)phase);
+        phase = (float)(-(WIDE_FLOAT)coduomp_crt_floor(intLerp) -
+                        (WIDE_FLOAT)phase);
     }
 
     // 0x30021a0b..0x30021a26: the wrapper receives origin in EDX and a zero

@@ -126,13 +126,13 @@ void R_SetupDPVSProjectionMatrices(void)
     for (int32_t column = 0; column < 4; ++column) {
         for (int32_t row = 0; row < 4; ++row) {
             combined[row][column] = (float)(
-                (((long double)worldMatrix[row][3] *
+                (((WIDE_FLOAT)worldMatrix[row][3] *
                        projectionMatrix[3][column] +
-                   (long double)worldMatrix[row][0] *
+                   (WIDE_FLOAT)worldMatrix[row][0] *
                        projectionMatrix[0][column]) +
-                  (long double)worldMatrix[row][1] *
+                  (WIDE_FLOAT)worldMatrix[row][1] *
                       projectionMatrix[1][column]) +
-                 (long double)projectionMatrix[2][column] *
+                 (WIDE_FLOAT)projectionMatrix[2][column] *
                      worldMatrix[row][2]);
         }
     }
@@ -186,13 +186,13 @@ void R_SetupDPVS(void)
     rendererDpvsNearPlane.normal[2] =
         tr.viewParms.orientation.axis[0][2];
     rendererDpvsNearPlane.distance = (float)(
-        (((long double)rendererDpvsNearPlane.normal[2] *
+        (((WIDE_FLOAT)rendererDpvsNearPlane.normal[2] *
               rendererDpvsViewOrigin[2] +
-          (long double)rendererDpvsNearPlane.normal[1] *
+          (WIDE_FLOAT)rendererDpvsNearPlane.normal[1] *
               rendererDpvsViewOrigin[1]) +
-         (long double)rendererDpvsNearPlane.normal[0] *
+         (WIDE_FLOAT)rendererDpvsNearPlane.normal[0] *
              rendererDpvsViewOrigin[0]) -
-        (long double)nearPlaneOffset - planeEpsilon);
+        (WIDE_FLOAT)nearPlaneOffset - planeEpsilon);
     memcpy(normalBits, rendererDpvsNearPlane.normal, sizeof(normalBits));
     rendererDpvsNearPlane.sideOffsets[0] =
         normalBits[0] != 0U && (normalBits[0] & 0x80000000U) == 0U
@@ -220,13 +220,13 @@ void R_SetupDPVS(void)
         rendererDpvsFarPlane.normal[2] =
             -tr.viewParms.orientation.axis[0][2];
         rendererDpvsFarPlane.distance = (float)(
-            (((long double)rendererDpvsFarPlane.normal[2] *
+            (((WIDE_FLOAT)rendererDpvsFarPlane.normal[2] *
                   rendererDpvsViewOrigin[2] +
-              (long double)rendererDpvsFarPlane.normal[1] *
+              (WIDE_FLOAT)rendererDpvsFarPlane.normal[1] *
                   rendererDpvsViewOrigin[1]) +
-             (long double)rendererDpvsFarPlane.normal[0] *
+             (WIDE_FLOAT)rendererDpvsFarPlane.normal[0] *
                  rendererDpvsViewOrigin[0]) -
-            (long double)farPlaneDistance - planeEpsilon);
+            (WIDE_FLOAT)farPlaneDistance - planeEpsilon);
         memcpy(normalBits, rendererDpvsFarPlane.normal, sizeof(normalBits));
         rendererDpvsFarPlane.sideOffsets[0] =
             normalBits[0] != 0U && (normalBits[0] & 0x80000000U) == 0U
@@ -310,10 +310,10 @@ qboolean R_BoxBehindPlane(const vec3_t bounds[2],
         boundsBytes + plane->sideOffsets[1]);
     const float z = *(const float *)(const void *)(
         boundsBytes + plane->sideOffsets[2]);
-    const long double cornerDistance =
-        (long double)plane->normal[2] * z +
-        (long double)plane->normal[1] * y +
-        (long double)plane->normal[0] * x;
+    const WIDE_FLOAT cornerDistance =
+        (WIDE_FLOAT)plane->normal[2] * z +
+        (WIDE_FLOAT)plane->normal[1] * y +
+        (WIDE_FLOAT)plane->normal[0] * x;
 
     return cornerDistance < plane->distance ? qtrue : qfalse;
 }
@@ -335,10 +335,10 @@ qboolean R_BoxInFrontOfPlane(const vec3_t bounds[2],
         plane->sideOffsets[1] == R_DPVS_SIDE_Y_POSITIVE_OFFSET ? 0 : 1;
     const int32_t zBound =
         plane->sideOffsets[2] == R_DPVS_SIDE_Z_POSITIVE_OFFSET ? 0 : 1;
-    const long double cornerDistance =
-        (long double)plane->normal[2] * bounds[zBound][2] +
-        (long double)plane->normal[1] * bounds[yBound][1] +
-        (long double)plane->normal[0] * bounds[xBound][0];
+    const WIDE_FLOAT cornerDistance =
+        (WIDE_FLOAT)plane->normal[2] * bounds[zBound][2] +
+        (WIDE_FLOAT)plane->normal[1] * bounds[yBound][1] +
+        (WIDE_FLOAT)plane->normal[0] * bounds[xBound][0];
 
     return cornerDistance > plane->distance ? qtrue : qfalse;
 }
@@ -368,10 +368,10 @@ qboolean R_CullBoxDPVS(const vec3_t bounds[2],
                 boundsBytes + plane->sideOffsets[2]);
             /* This inlined PE body evaluates X, Y, then Z; the standalone
              * R_BoxBehindPlane helper uses a different association. */
-            const long double cornerDistance =
-                ((long double)plane->normal[0] * x +
-                 (long double)plane->normal[1] * y) +
-                (long double)plane->normal[2] * z;
+            const WIDE_FLOAT cornerDistance =
+                ((WIDE_FLOAT)plane->normal[0] * x +
+                 (WIDE_FLOAT)plane->normal[1] * y) +
+                (WIDE_FLOAT)plane->normal[2] * z;
             if (cornerDistance < plane->distance)
                 return qtrue;
         }
@@ -439,10 +439,10 @@ qboolean R_CullBoxDPVSStrict(const vec3_t bounds[2],
                 plane->sideOffsets[2] == R_DPVS_SIDE_Z_POSITIVE_OFFSET
                     ? 0 : 1;
             /* Windows evaluates (y+x)+z in this first plane loop. */
-            const long double cornerDistance =
-                ((long double)plane->normal[1] * bounds[yBound][1] +
-                 (long double)plane->normal[0] * bounds[xBound][0]) +
-                (long double)plane->normal[2] * bounds[zBound][2];
+            const WIDE_FLOAT cornerDistance =
+                ((WIDE_FLOAT)plane->normal[1] * bounds[yBound][1] +
+                 (WIDE_FLOAT)plane->normal[0] * bounds[xBound][0]) +
+                (WIDE_FLOAT)plane->normal[2] * bounds[zBound][2];
 
             if (!(cornerDistance > plane->distance))
                 return qtrue;
@@ -473,10 +473,10 @@ qboolean R_CullBoxDPVSStrict(const vec3_t bounds[2],
                 plane->sideOffsets[2] == R_DPVS_SIDE_Z_POSITIVE_OFFSET
                     ? 0 : 1;
             /* Windows evaluates (z+y)+x in the active-occluder loop. */
-            const long double cornerDistance =
-                ((long double)plane->normal[2] * bounds[zBound][2] +
-                 (long double)plane->normal[1] * bounds[yBound][1]) +
-                (long double)plane->normal[0] * bounds[xBound][0];
+            const WIDE_FLOAT cornerDistance =
+                ((WIDE_FLOAT)plane->normal[2] * bounds[zBound][2] +
+                 (WIDE_FLOAT)plane->normal[1] * bounds[yBound][1]) +
+                (WIDE_FLOAT)plane->normal[0] * bounds[xBound][0];
 
             if (cornerDistance > plane->distance) {
                 occluder->cullPlaneLimit = planeIndex + 1;
@@ -589,13 +589,13 @@ void R_AddCoronas(const renderer_dpvs_plane_t *planes, int32_t planeCount)
         if (viewDirection[2] >= corona->zCutoff)
             continue;
 
-        const long double boundsRadiusRaw =
-            (long double)corona->scale * coronaBoundsScale;
+        const WIDE_FLOAT boundsRadiusRaw =
+            (WIDE_FLOAT)corona->scale * coronaBoundsScale;
         for (int32_t component = 0; component < 3; ++component) {
             bounds[0][component] = (float)(
-                (long double)corona->origin[component] - boundsRadiusRaw);
+                (WIDE_FLOAT)corona->origin[component] - boundsRadiusRaw);
             bounds[1][component] = (float)(
-                boundsRadiusRaw + (long double)corona->origin[component]);
+                boundsRadiusRaw + (WIDE_FLOAT)corona->origin[component]);
         }
 
         if (R_CullBoxDPVS(bounds, planes, planeCount, 0))
@@ -603,8 +603,8 @@ void R_AddCoronas(const renderer_dpvs_plane_t *planes, int32_t planeCount)
 
         for (int32_t component = 0; component < 3; ++component) {
             entity.origin[component] = (float)(
-                (long double)viewDirection[component] * coronaViewOffset +
-                (long double)corona->origin[component]);
+                (WIDE_FLOAT)viewDirection[component] * coronaViewOffset +
+                (WIDE_FLOAT)corona->origin[component]);
         }
         entity.spriteShaderHandle = corona->shader->index;
         entity.shaderRGBA[0] = corona->color[0];
@@ -618,10 +618,10 @@ void R_AddCoronas(const renderer_dpvs_plane_t *planes, int32_t planeCount)
         if (!(viewDirection[2] > corona->zFadeOut)) {
             entity.shaderRGBA[3] = corona->color[3];
         } else {
-            const long double fadedAlphaRaw =
-                (long double)corona->color[3] *
-                ((long double)corona->zCutoff - viewDirection[2]) /
-                ((long double)corona->zCutoff - corona->zFadeOut);
+            const WIDE_FLOAT fadedAlphaRaw =
+                (WIDE_FLOAT)corona->color[3] *
+                ((WIDE_FLOAT)corona->zCutoff - viewDirection[2]) /
+                ((WIDE_FLOAT)corona->zCutoff - corona->zFadeOut);
             entity.shaderRGBA[3] =
                 coduo_fp_to_u8_extended(fadedAlphaRaw);
         }
@@ -645,11 +645,11 @@ int32_t R_CellForCamera(void)
     node = tr.world->nodes;
     while (node->contents == R_WORLD_NODE_NO_CELL) {
         const cplane_t *plane = node->data.node.plane;
-        const long double distance =
-            (((long double)plane->normal[2] * rendererDpvsViewOrigin[2] +
-              (long double)plane->normal[1] * rendererDpvsViewOrigin[1]) +
-             (long double)plane->normal[0] * rendererDpvsViewOrigin[0]) -
-            (long double)plane->dist;
+        const WIDE_FLOAT distance =
+            (((WIDE_FLOAT)plane->normal[2] * rendererDpvsViewOrigin[2] +
+              (WIDE_FLOAT)plane->normal[1] * rendererDpvsViewOrigin[1]) +
+             (WIDE_FLOAT)plane->normal[0] * rendererDpvsViewOrigin[0]) -
+            (WIDE_FLOAT)plane->dist;
 
         node = distance > 0.0f
             ? node->data.node.children[0]
@@ -681,15 +681,15 @@ qboolean R_PortalBehindAnyPlane(const renderer_portal_t *portal,
         uint32_t verticesRemaining = vertexCount;
 
         while (verticesRemaining != 0) {
-            const long double distance =
-                (long double)planes->normal[2] *
-                    (long double)(*vertex)[2] +
-                (long double)planes->normal[1] *
-                    (long double)(*vertex)[1] +
-                (long double)planes->normal[0] *
-                    (long double)(*vertex)[0];
+            const WIDE_FLOAT distance =
+                (WIDE_FLOAT)planes->normal[2] *
+                    (WIDE_FLOAT)(*vertex)[2] +
+                (WIDE_FLOAT)planes->normal[1] *
+                    (WIDE_FLOAT)(*vertex)[1] +
+                (WIDE_FLOAT)planes->normal[0] *
+                    (WIDE_FLOAT)(*vertex)[0];
 
-            if (distance > (long double)planes->distance)
+            if (distance > (WIDE_FLOAT)planes->distance)
                 break;
             --verticesRemaining;
             ++vertex;
@@ -724,15 +724,15 @@ qboolean R_PortalBehindAllPlanes(const renderer_portal_t *portal,
         const vec3_t *vertex = portal->vertices;
 
         while (verticesRemaining != 0U) {
-            const long double distance =
-                ((long double)plane->normal[2] *
-                     (long double)(*vertex)[2] +
-                 (long double)plane->normal[1] *
-                     (long double)(*vertex)[1]) +
-                (long double)plane->normal[0] *
-                    (long double)(*vertex)[0];
+            const WIDE_FLOAT distance =
+                ((WIDE_FLOAT)plane->normal[2] *
+                     (WIDE_FLOAT)(*vertex)[2] +
+                 (WIDE_FLOAT)plane->normal[1] *
+                     (WIDE_FLOAT)(*vertex)[1]) +
+                (WIDE_FLOAT)plane->normal[0] *
+                    (WIDE_FLOAT)(*vertex)[0];
 
-            if (distance > (long double)plane->distance)
+            if (distance > (WIDE_FLOAT)plane->distance)
                 return qfalse;
 
             ++vertex;
@@ -786,11 +786,11 @@ vec3_t *R_ChopPortalWinding(const renderer_dpvs_plane_t *plane,
          vertexIndex < inputCount;
          ++vertexIndex) {
         const vec3_t *vertex = &inputVertices[vertexIndex];
-        const long double distanceRaw =
-            (long double)plane->normal[2] * (*vertex)[2] +
-            (long double)plane->normal[0] * (*vertex)[0] +
-            (long double)plane->normal[1] * (*vertex)[1] -
-            (long double)plane->distance;
+        const WIDE_FLOAT distanceRaw =
+            (WIDE_FLOAT)plane->normal[2] * (*vertex)[2] +
+            (WIDE_FLOAT)plane->normal[0] * (*vertex)[0] +
+            (WIDE_FLOAT)plane->normal[1] * (*vertex)[1] -
+            (WIDE_FLOAT)plane->distance;
         distances[vertexIndex] = (float)distanceRaw;
 
         /*
@@ -798,10 +798,10 @@ vec3_t *R_ChopPortalWinding(const renderer_dpvs_plane_t *plane,
          * ordered value strictly below -epsilon.  Equality remains in the
          * coplanar band, as does an unordered value.
          */
-        if (distanceRaw < -(long double)planeEpsilon) {
+        if (distanceRaw < -(WIDE_FLOAT)planeEpsilon) {
             sides[vertexIndex] = R_PORTAL_CLIP_BACK;
             ++backCount;
-        } else if (distanceRaw > (long double)planeEpsilon) {
+        } else if (distanceRaw > (WIDE_FLOAT)planeEpsilon) {
             sides[vertexIndex] = R_PORTAL_CLIP_FRONT;
             ++frontCount;
         } else {
@@ -871,14 +871,14 @@ vec3_t *R_ChopPortalWinding(const renderer_dpvs_plane_t *plane,
             }
             const int32_t nextIndex =
                 (vertexIndex + 1) % inputCount;
-            const long double fraction =
-                (long double)distances[vertexIndex] /
-                ((long double)distances[vertexIndex] -
+            const WIDE_FLOAT fraction =
+                (WIDE_FLOAT)distances[vertexIndex] /
+                ((WIDE_FLOAT)distances[vertexIndex] -
                  distances[vertexIndex + 1]);
 
             for (int32_t component = 0; component < 3; ++component) {
                 outputVertices[outputCount][component] = (float)(
-                    ((long double)inputVertices[nextIndex][component] -
+                    ((WIDE_FLOAT)inputVertices[nextIndex][component] -
                      inputVertices[vertexIndex][component]) * fraction +
                     inputVertices[vertexIndex][component]);
             }
@@ -918,20 +918,20 @@ renderer_dpvs_plane_t *R_PortalClipPlanes(
     if (*outPlaneCount == 0)
         return NULL;
 
-    const long double cameraPlaneDistance =
-        (long double)portal->plane.distance -
-        ((long double)rendererDpvsViewOrigin[2] *
+    const WIDE_FLOAT cameraPlaneDistance =
+        (WIDE_FLOAT)portal->plane.distance -
+        ((WIDE_FLOAT)rendererDpvsViewOrigin[2] *
              portal->plane.normal[2] +
-         (long double)rendererDpvsViewOrigin[1] *
+         (WIDE_FLOAT)rendererDpvsViewOrigin[1] *
              portal->plane.normal[1] +
-         (long double)rendererDpvsViewOrigin[0] *
+         (WIDE_FLOAT)rendererDpvsViewOrigin[0] *
              portal->plane.normal[0]);
     /*
      * 0x00510ad1..0x00510adf enters this shortcut only for an ordered
      * distance strictly below 1.0f.  Equality and unordered values continue
      * through portal clipping.
      */
-    if (cameraPlaneDistance < (long double)nearPortalDistance) {
+    if (cameraPlaneDistance < (WIDE_FLOAT)nearPortalDistance) {
         const uint32_t planeBytes =
             (uint32_t)planeCount * (uint32_t)sizeof(renderer_dpvs_plane_t);
         *outPlaneCount = planeCount;
@@ -997,15 +997,15 @@ void R_RecursivePortalWalk(renderer_world_cell_t *cell,
         if (portal->recursionActive != qfalse)
             continue;
 
-        const long double cameraDistance =
-            (long double)rendererDpvsViewOrigin[2] *
+        const WIDE_FLOAT cameraDistance =
+            (WIDE_FLOAT)rendererDpvsViewOrigin[2] *
                 portal->plane.normal[2] +
-            (long double)rendererDpvsViewOrigin[1] *
+            (WIDE_FLOAT)rendererDpvsViewOrigin[1] *
                 portal->plane.normal[1] +
-            (long double)rendererDpvsViewOrigin[0] *
+            (WIDE_FLOAT)rendererDpvsViewOrigin[0] *
                 portal->plane.normal[0];
         if (cameraDistance >
-            (long double)portal->plane.distance + planeEpsilon) {
+            (WIDE_FLOAT)portal->plane.distance + planeEpsilon) {
             continue;
         }
 
@@ -1139,10 +1139,10 @@ void R_AddStaticModelDPVS(renderer_static_model_t *model,
                 boundsBytes + plane->sideOffsets[1]);
             const float z = *(const float *)(const void *)(
                 boundsBytes + plane->sideOffsets[2]);
-            const long double cornerDistance =
-                ((long double)plane->normal[0] * x +
-                 (long double)plane->normal[1] * y) +
-                (long double)plane->normal[2] * z;
+            const WIDE_FLOAT cornerDistance =
+                ((WIDE_FLOAT)plane->normal[0] * x +
+                 (WIDE_FLOAT)plane->normal[1] * y) +
+                (WIDE_FLOAT)plane->normal[2] * z;
             if (cornerDistance < plane->distance)
                 return;
         }
@@ -1234,10 +1234,10 @@ qboolean R_CullOccluderByPlane(const renderer_occluder_t *occluder,
          vertexIndex < occluder->vertexCount;
          ++vertexIndex) {
         const vec3_t *vertex = &occluder->vertices[vertexIndex];
-        const long double distance =
-            ((long double)plane->normal[1] * (*vertex)[1] +
-             (long double)plane->normal[2] * (*vertex)[2]) +
-            (long double)plane->normal[0] * (*vertex)[0];
+        const WIDE_FLOAT distance =
+            ((WIDE_FLOAT)plane->normal[1] * (*vertex)[1] +
+             (WIDE_FLOAT)plane->normal[2] * (*vertex)[2]) +
+            (WIDE_FLOAT)plane->normal[0] * (*vertex)[0];
         if (distance > plane->distance)
             return qfalse;
     }
@@ -1292,10 +1292,10 @@ void R_AddCellOccluders(renderer_world_cell_t *cell,
                  * 0x00510464..0x00510478 evaluates z+y+x, unlike the
                  * y+z+x order of the preceding active-near-plane test.
                  */
-                const long double distance =
-                    ((long double)plane->normal[2] * (*vertex)[2] +
-                     (long double)plane->normal[1] * (*vertex)[1]) +
-                    (long double)plane->normal[0] * (*vertex)[0];
+                const WIDE_FLOAT distance =
+                    ((WIDE_FLOAT)plane->normal[2] * (*vertex)[2] +
+                     (WIDE_FLOAT)plane->normal[1] * (*vertex)[1]) +
+                    (WIDE_FLOAT)plane->normal[0] * (*vertex)[0];
                 if (distance > plane->distance) {
                     culledByPlane = qfalse;
                     break;
@@ -1331,10 +1331,10 @@ void R_AddCellOccluders(renderer_world_cell_t *cell,
                 &occluder->planes[authoredPlaneIndex];
             plane->cameraSide = R_DPVS_CAMERA_BEHIND_PLANE;
 
-            const long double cameraDistance =
-                ((long double)rendererDpvsViewOrigin[2] * plane->normal[2] +
-                 (long double)rendererDpvsViewOrigin[1] * plane->normal[1]) +
-                (long double)rendererDpvsViewOrigin[0] * plane->normal[0];
+            const WIDE_FLOAT cameraDistance =
+                ((WIDE_FLOAT)rendererDpvsViewOrigin[2] * plane->normal[2] +
+                 (WIDE_FLOAT)rendererDpvsViewOrigin[1] * plane->normal[1]) +
+                (WIDE_FLOAT)rendererDpvsViewOrigin[0] * plane->normal[0];
             if (cameraDistance > plane->distance) {
                 plane->cameraSide = R_DPVS_CAMERA_IN_FRONT_OF_PLANE;
                 if (rendererDpvsActivePlaneCount ==
@@ -1380,21 +1380,21 @@ void R_AddCellOccluders(renderer_world_cell_t *cell,
             renderer_dpvs_plane_t *activePlane =
                 &rendererDpvsActivePlanes[rendererDpvsActivePlaneCount];
             activePlane->normal[0] = (float)(
-                (long double)second[1] * first[2] -
-                (long double)second[2] * first[1]);
+                (WIDE_FLOAT)second[1] * first[2] -
+                (WIDE_FLOAT)second[2] * first[1]);
             activePlane->normal[1] = (float)(
-                (long double)second[2] * first[0] -
-                (long double)second[0] * first[2]);
+                (WIDE_FLOAT)second[2] * first[0] -
+                (WIDE_FLOAT)second[0] * first[2]);
             activePlane->normal[2] = (float)(
-                (long double)second[0] * first[1] -
-                (long double)second[1] * first[0]);
+                (WIDE_FLOAT)second[0] * first[1] -
+                (WIDE_FLOAT)second[1] * first[0]);
             VectorNormalizeFast(activePlane->normal);
             activePlane->distance = (float)(
-                ((long double)rendererDpvsViewOrigin[2] *
+                ((WIDE_FLOAT)rendererDpvsViewOrigin[2] *
                      activePlane->normal[2] +
-                 (long double)rendererDpvsViewOrigin[1] *
+                 (WIDE_FLOAT)rendererDpvsViewOrigin[1] *
                      activePlane->normal[1]) +
-                (long double)rendererDpvsViewOrigin[0] *
+                (WIDE_FLOAT)rendererDpvsViewOrigin[0] *
                     activePlane->normal[0]);
             R_SetPlaneSidesDPVS(activePlane);
             rendererDpvsActivePlaneCount = (int32_t)(
@@ -1418,14 +1418,14 @@ static void R_XModelWorldBounds(const trRefEntity_t *entity,
                                 vec3_t mins, vec3_t maxs)
 {
     float axisLengthSquared[3];
-    long double firstAxisLengthSquaredRaw = 0.0L;
+    WIDE_FLOAT firstAxisLengthSquaredRaw = 0.0L;
 
     for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
         const vec3_t *axis = &entity->e.axis[axisIndex];
-        const long double lengthSquaredRaw =
-            ((long double)(*axis)[0] * (*axis)[0] +
-             (long double)(*axis)[1] * (*axis)[1]) +
-            (long double)(*axis)[2] * (*axis)[2];
+        const WIDE_FLOAT lengthSquaredRaw =
+            ((WIDE_FLOAT)(*axis)[0] * (*axis)[0] +
+             (WIDE_FLOAT)(*axis)[1] * (*axis)[1]) +
+            (WIDE_FLOAT)(*axis)[2] * (*axis)[2];
 
         if (axisIndex == 0)
             firstAxisLengthSquaredRaw = lengthSquaredRaw;
@@ -1436,25 +1436,25 @@ static void R_XModelWorldBounds(const trRefEntity_t *entity,
      * unrounded in x87 as the running maximum. 0x005112eb compares the
      * stored float with the second square; 0x005112ff compares the running
      * value (still unrounded when the first axis wins) with the third. */
-    long double maximumAxisLengthSquaredRaw = firstAxisLengthSquaredRaw;
+    WIDE_FLOAT maximumAxisLengthSquaredRaw = firstAxisLengthSquaredRaw;
     if (axisLengthSquared[0] < axisLengthSquared[1])
         maximumAxisLengthSquaredRaw = axisLengthSquared[1];
-    if (maximumAxisLengthSquaredRaw < (long double)axisLengthSquared[2])
+    if (maximumAxisLengthSquaredRaw < (WIDE_FLOAT)axisLengthSquared[2])
         maximumAxisLengthSquaredRaw = axisLengthSquared[2];
 
     /* 0x00511310 keeps the x87 square root live through all six bound
      * products; there is no intervening single-precision spill. */
-    const long double boundsScaleRaw = sqrtl(maximumAxisLengthSquaredRaw);
+    const WIDE_FLOAT boundsScaleRaw = sqrtl(maximumAxisLengthSquaredRaw);
     const XModelInfo *model =
         entity->e.dobj->models[0]->info;
 
     for (int32_t component = 0; component < 3; ++component) {
         mins[component] = (float)(
-            (long double)model->mins[component] * boundsScaleRaw +
-            (long double)entity->e.origin[component]);
+            (WIDE_FLOAT)model->mins[component] * boundsScaleRaw +
+            (WIDE_FLOAT)entity->e.origin[component]);
         maxs[component] = (float)(
-            (long double)model->maxs[component] * boundsScaleRaw +
-            (long double)entity->e.origin[component]);
+            (WIDE_FLOAT)model->maxs[component] * boundsScaleRaw +
+            (WIDE_FLOAT)entity->e.origin[component]);
     }
 }
 
@@ -1494,17 +1494,17 @@ static void R_BModelWorldBounds(const trRefEntity_t *entity,
 
         for (int32_t component = 0; component < 3; ++component) {
             float transformed = (float)(
-                (long double)localPoint[0] *
+                (WIDE_FLOAT)localPoint[0] *
                     entity->e.axis[0][component] +
-                (long double)entity->e.origin[component]);
+                (WIDE_FLOAT)entity->e.origin[component]);
             transformed = (float)(
-                (long double)localPoint[1] *
+                (WIDE_FLOAT)localPoint[1] *
                     entity->e.axis[1][component] +
-                (long double)transformed);
+                (WIDE_FLOAT)transformed);
             worldPoint[component] = (float)(
-                (long double)localPoint[2] *
+                (WIDE_FLOAT)localPoint[2] *
                     entity->e.axis[2][component] +
-                (long double)transformed);
+                (WIDE_FLOAT)transformed);
         }
         AddPointToBounds(worldPoint, mins, maxs);
     }
@@ -1523,7 +1523,7 @@ static qboolean R_XModelIsHuge(const vec3_t mins, const vec3_t maxs)
     int32_t hugeAxisCount = 0;
 
     for (int32_t component = 0; component < 3; ++component) {
-        if ((long double)maxs[component] - mins[component] >
+        if ((WIDE_FLOAT)maxs[component] - mins[component] >
             hugeModelExtent)
             ++hugeAxisCount;
     }
@@ -1993,47 +1993,47 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
             {
                 const vec3_t *vertex = &vertices[vertexIndex];
                 const float clipW = (float)(
-                    (((long double)
+                    (((WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][0] *
                           (*vertex)[0] +
-                      (long double)
+                      (WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][2] *
                           (*vertex)[2]) +
-                     (long double)
+                     (WIDE_FLOAT)
                          rendererDpvsWorldViewProjectionMatrix[3][1] *
                          (*vertex)[1]) +
-                    (long double)
+                    (WIDE_FLOAT)
                         rendererDpvsWorldViewProjectionMatrix[3][3]);
 
                 if (!(clipW > 0.0f)) {
                     const float inverseW =
-                        (float)(1.0L / (long double)clipW);
+                        (float)(1.0L / (WIDE_FLOAT)clipW);
                     const float projectedX = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][0] *
                                (*vertex)[0] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][2] *
                                (*vertex)[2]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[0][1] *
                               (*vertex)[1]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[0][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
                     const float projectedY = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][0] *
                                (*vertex)[0] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][2] *
                                (*vertex)[2]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[1][1] *
                               (*vertex)[1]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[1][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
 
                     if (minimumX > projectedX)
                         minimumX = projectedX;
@@ -2049,47 +2049,47 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
             {
                 const vec3_t *vertex = &vertices[vertexIndex + 1];
                 const float clipW = (float)(
-                    (((long double)
+                    (((WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][2] *
                           (*vertex)[2] +
-                      (long double)
+                      (WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][1] *
                           (*vertex)[1]) +
-                     (long double)
+                     (WIDE_FLOAT)
                          rendererDpvsWorldViewProjectionMatrix[3][0] *
                          (*vertex)[0]) +
-                    (long double)
+                    (WIDE_FLOAT)
                         rendererDpvsWorldViewProjectionMatrix[3][3]);
 
                 if (!(clipW > 0.0f)) {
                     const float inverseW =
-                        (float)(1.0L / (long double)clipW);
+                        (float)(1.0L / (WIDE_FLOAT)clipW);
                     const float projectedX = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][2] *
                                (*vertex)[2] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][1] *
                                (*vertex)[1]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[0][0] *
                               (*vertex)[0]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[0][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
                     const float projectedY = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][2] *
                                (*vertex)[2] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][1] *
                                (*vertex)[1]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[1][0] *
                               (*vertex)[0]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[1][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
 
                     if (minimumX > projectedX)
                         minimumX = projectedX;
@@ -2105,47 +2105,47 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
             {
                 const vec3_t *vertex = &vertices[vertexIndex + 2];
                 const float clipW = (float)(
-                    (((long double)
+                    (((WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][2] *
                           (*vertex)[2] +
-                      (long double)
+                      (WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][1] *
                           (*vertex)[1]) +
-                     (long double)
+                     (WIDE_FLOAT)
                          rendererDpvsWorldViewProjectionMatrix[3][0] *
                          (*vertex)[0]) +
-                    (long double)
+                    (WIDE_FLOAT)
                         rendererDpvsWorldViewProjectionMatrix[3][3]);
 
                 if (!(clipW > 0.0f)) {
                     const float inverseW =
-                        (float)(1.0L / (long double)clipW);
+                        (float)(1.0L / (WIDE_FLOAT)clipW);
                     const float projectedX = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][2] *
                                (*vertex)[2] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][1] *
                                (*vertex)[1]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[0][0] *
                               (*vertex)[0]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[0][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
                     const float projectedY = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][2] *
                                (*vertex)[2] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][1] *
                                (*vertex)[1]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[1][0] *
                               (*vertex)[0]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[1][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
 
                     if (minimumX > projectedX)
                         minimumX = projectedX;
@@ -2161,47 +2161,47 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
             {
                 const vec3_t *vertex = &vertices[vertexIndex + 3];
                 const float clipW = (float)(
-                    (((long double)
+                    (((WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][1] *
                           (*vertex)[1] +
-                      (long double)
+                      (WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[3][0] *
                           (*vertex)[0]) +
-                     (long double)
+                     (WIDE_FLOAT)
                          rendererDpvsWorldViewProjectionMatrix[3][2] *
                          (*vertex)[2]) +
-                    (long double)
+                    (WIDE_FLOAT)
                         rendererDpvsWorldViewProjectionMatrix[3][3]);
 
                 if (!(clipW > 0.0f)) {
                     const float inverseW =
-                        (float)(1.0L / (long double)clipW);
+                        (float)(1.0L / (WIDE_FLOAT)clipW);
                     const float projectedX = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][1] *
                                (*vertex)[1] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[0][0] *
                                (*vertex)[0]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[0][2] *
                               (*vertex)[2]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[0][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
                     const float projectedY = (float)(
-                        ((((long double)
+                        ((((WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][1] *
                                (*vertex)[1] +
-                           (long double)
+                           (WIDE_FLOAT)
                                rendererDpvsWorldViewProjectionMatrix[1][0] *
                                (*vertex)[0]) +
-                          (long double)
+                          (WIDE_FLOAT)
                               rendererDpvsWorldViewProjectionMatrix[1][2] *
                               (*vertex)[2]) +
-                         (long double)
+                         (WIDE_FLOAT)
                              rendererDpvsWorldViewProjectionMatrix[1][3]) *
-                        (long double)inverseW);
+                        (WIDE_FLOAT)inverseW);
 
                     if (minimumX > projectedX)
                         minimumX = projectedX;
@@ -2222,46 +2222,46 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
              ++vertexIndex) {
             const vec3_t *vertex = &vertices[vertexIndex];
             const float clipW = (float)(
-                (((long double)
+                (((WIDE_FLOAT)
                       rendererDpvsWorldViewProjectionMatrix[3][2] *
                       (*vertex)[2] +
-                  (long double)
+                  (WIDE_FLOAT)
                       rendererDpvsWorldViewProjectionMatrix[3][0] *
                       (*vertex)[0]) +
-                 (long double)
+                 (WIDE_FLOAT)
                      rendererDpvsWorldViewProjectionMatrix[3][1] *
                      (*vertex)[1]) +
-                (long double)rendererDpvsWorldViewProjectionMatrix[3][3]);
+                (WIDE_FLOAT)rendererDpvsWorldViewProjectionMatrix[3][3]);
 
             if (!(clipW > 0.0f)) {
                 const float inverseW =
-                    (float)(1.0L / (long double)clipW);
+                    (float)(1.0L / (WIDE_FLOAT)clipW);
                 const float projectedX = (float)(
-                    ((((long double)
+                    ((((WIDE_FLOAT)
                            rendererDpvsWorldViewProjectionMatrix[0][2] *
                            (*vertex)[2] +
-                       (long double)
+                       (WIDE_FLOAT)
                            rendererDpvsWorldViewProjectionMatrix[0][0] *
                            (*vertex)[0]) +
-                      (long double)
+                      (WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[0][1] *
                           (*vertex)[1]) +
-                     (long double)
+                     (WIDE_FLOAT)
                          rendererDpvsWorldViewProjectionMatrix[0][3]) *
-                    (long double)inverseW);
+                    (WIDE_FLOAT)inverseW);
                 const float projectedY = (float)(
-                    ((((long double)
+                    ((((WIDE_FLOAT)
                            rendererDpvsWorldViewProjectionMatrix[1][2] *
                            (*vertex)[2] +
-                       (long double)
+                       (WIDE_FLOAT)
                            rendererDpvsWorldViewProjectionMatrix[1][0] *
                            (*vertex)[0]) +
-                      (long double)
+                      (WIDE_FLOAT)
                           rendererDpvsWorldViewProjectionMatrix[1][1] *
                           (*vertex)[1]) +
-                     (long double)
+                     (WIDE_FLOAT)
                          rendererDpvsWorldViewProjectionMatrix[1][3]) *
-                    (long double)inverseW);
+                    (WIDE_FLOAT)inverseW);
 
                 if (minimumX > projectedX)
                     minimumX = projectedX;
@@ -2286,23 +2286,23 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
 
             for (int32_t component = 0; component < 4; ++component) {
                 homogeneous[component] = (float)(
-                    ((long double)
+                    ((WIDE_FLOAT)
                          rendererDpvsInverseWorldViewProjectionMatrix[1]
                              [component] * projectedY +
-                     (long double)
+                     (WIDE_FLOAT)
                          rendererDpvsInverseWorldViewProjectionMatrix[0]
                              [component] * projectedX) +
-                    (long double)rendererDpvsInverseWorldViewProjectionMatrix
+                    (WIDE_FLOAT)rendererDpvsInverseWorldViewProjectionMatrix
                         [3][component]);
             }
             const float inverseW =
-                (float)(1.0L / (long double)homogeneous[3]);
+                (float)(1.0L / (WIDE_FLOAT)homogeneous[3]);
             bevelCorners[cornerIndex][0] = (float)(
-                (long double)homogeneous[0] * inverseW);
+                (WIDE_FLOAT)homogeneous[0] * inverseW);
             bevelCorners[cornerIndex][1] = (float)(
-                (long double)homogeneous[1] * inverseW);
+                (WIDE_FLOAT)homogeneous[1] * inverseW);
             bevelCorners[cornerIndex][2] = (float)(
-                (long double)homogeneous[2] * inverseW);
+                (WIDE_FLOAT)homogeneous[2] * inverseW);
         }
         memcpy(bevelCorners[R_PORTAL_BEVEL_COUNT], bevelCorners[0],
                sizeof(vec3_t));
@@ -2330,14 +2330,14 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
         const vec3_t *current = &relativeVertices[edgeIndex];
         const vec3_t *next = &relativeVertices[edgeIndex + 1];
         edgeNormals[edgeIndex][0] = (float)(
-            (long double)(*next)[1] * (*current)[2] -
-            (long double)(*next)[2] * (*current)[1]);
+            (WIDE_FLOAT)(*next)[1] * (*current)[2] -
+            (WIDE_FLOAT)(*next)[2] * (*current)[1]);
         edgeNormals[edgeIndex][1] = (float)(
-            (long double)(*next)[2] * (*current)[0] -
-            (long double)(*next)[0] * (*current)[2]);
+            (WIDE_FLOAT)(*next)[2] * (*current)[0] -
+            (WIDE_FLOAT)(*next)[0] * (*current)[2]);
         edgeNormals[edgeIndex][2] = (float)(
-            (long double)(*next)[0] * (*current)[1] -
-            (long double)(*next)[1] * (*current)[0]);
+            (WIDE_FLOAT)(*next)[0] * (*current)[1] -
+            (WIDE_FLOAT)(*next)[1] * (*current)[0]);
         VectorNormalizeFast(edgeNormals[edgeIndex]);
     }
 
@@ -2364,24 +2364,24 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
             vec3_t bevelNormal;
 
             bevelNormal[0] = (float)(
-                (long double)(*next)[1] * (*current)[2] -
-                (long double)(*next)[2] * (*current)[1]);
+                (WIDE_FLOAT)(*next)[1] * (*current)[2] -
+                (WIDE_FLOAT)(*next)[2] * (*current)[1]);
             bevelNormal[1] = (float)(
-                (long double)(*next)[2] * (*current)[0] -
-                (long double)(*next)[0] * (*current)[2]);
+                (WIDE_FLOAT)(*next)[2] * (*current)[0] -
+                (WIDE_FLOAT)(*next)[0] * (*current)[2]);
             bevelNormal[2] = (float)(
-                (long double)(*next)[0] * (*current)[1] -
-                (long double)(*next)[1] * (*current)[0]);
+                (WIDE_FLOAT)(*next)[0] * (*current)[1] -
+                (WIDE_FLOAT)(*next)[1] * (*current)[0]);
             VectorNormalizeFast(bevelNormal);
 
             qboolean rejected = qfalse;
             for (int32_t edgeIndex = 0;
                  edgeIndex < vertexCount;
                  ++edgeIndex) {
-                const long double dot =
-                    ((long double)edgeNormals[edgeIndex][0] * bevelNormal[0] +
-                     (long double)edgeNormals[edgeIndex][2] * bevelNormal[2]) +
-                    (long double)edgeNormals[edgeIndex][1] * bevelNormal[1];
+                const WIDE_FLOAT dot =
+                    ((WIDE_FLOAT)edgeNormals[edgeIndex][0] * bevelNormal[0] +
+                     (WIDE_FLOAT)edgeNormals[edgeIndex][2] * bevelNormal[2]) +
+                    (WIDE_FLOAT)edgeNormals[edgeIndex][1] * bevelNormal[1];
                 if (dot > r_portalbevels->value) {
                     rejected = qtrue;
                     break;
@@ -2407,9 +2407,9 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
                 &outputPlanes[outputPlaneCount++];
             memcpy(plane->normal, bevelNormal, sizeof(plane->normal));
             plane->distance = (float)(
-                ((long double)rendererDpvsViewOrigin[2] * plane->normal[2] +
-                 (long double)rendererDpvsViewOrigin[1] * plane->normal[1]) +
-                (long double)rendererDpvsViewOrigin[0] * plane->normal[0]);
+                ((WIDE_FLOAT)rendererDpvsViewOrigin[2] * plane->normal[2] +
+                 (WIDE_FLOAT)rendererDpvsViewOrigin[1] * plane->normal[1]) +
+                (WIDE_FLOAT)rendererDpvsViewOrigin[0] * plane->normal[0]);
             R_SetPlaneSidesDPVS(plane);
         }
     }
@@ -2418,25 +2418,25 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
          edgeIndex < vertexCount;
          ++edgeIndex) {
         const int32_t unrolledEdgeCount = vertexCount & ~3;
-        long double lengthSquared;
+        WIDE_FLOAT lengthSquared;
         if (edgeIndex < unrolledEdgeCount && (edgeIndex & 3) == 0) {
             /* First unrolled lane at 0x0050feec..0x0050ff11: z+x+y. */
             lengthSquared =
-                ((long double)edgeNormals[edgeIndex][2] *
+                ((WIDE_FLOAT)edgeNormals[edgeIndex][2] *
                      edgeNormals[edgeIndex][2] +
-                 (long double)edgeNormals[edgeIndex][0] *
+                 (WIDE_FLOAT)edgeNormals[edgeIndex][0] *
                      edgeNormals[edgeIndex][0]) +
-                (long double)edgeNormals[edgeIndex][1] *
+                (WIDE_FLOAT)edgeNormals[edgeIndex][1] *
                     edgeNormals[edgeIndex][1];
         } else {
             /* Remaining unrolled lanes (0x0050ffbd, 0x0051008a,
              * 0x0051015d) and the scalar tail (0x00510249): z+y+x. */
             lengthSquared =
-                ((long double)edgeNormals[edgeIndex][2] *
+                ((WIDE_FLOAT)edgeNormals[edgeIndex][2] *
                      edgeNormals[edgeIndex][2] +
-                 (long double)edgeNormals[edgeIndex][1] *
+                 (WIDE_FLOAT)edgeNormals[edgeIndex][1] *
                      edgeNormals[edgeIndex][1]) +
-                (long double)edgeNormals[edgeIndex][0] *
+                (WIDE_FLOAT)edgeNormals[edgeIndex][0] *
                     edgeNormals[edgeIndex][0];
         }
         /* 0x0050ff13..0x0050ff20 skips ordered equality with zero;
@@ -2452,30 +2452,30 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
             if ((edgeIndex & 3) == 0) {
                 /* First lane at 0x0050ff42..0x0050ff64: z+x+y. */
                 plane->distance = (float)(
-                    ((long double)rendererDpvsViewOrigin[2] *
+                    ((WIDE_FLOAT)rendererDpvsViewOrigin[2] *
                          plane->normal[2] +
-                     (long double)rendererDpvsViewOrigin[0] *
+                     (WIDE_FLOAT)rendererDpvsViewOrigin[0] *
                          plane->normal[0]) +
-                    (long double)rendererDpvsViewOrigin[1] *
+                    (WIDE_FLOAT)rendererDpvsViewOrigin[1] *
                         plane->normal[1]);
             } else {
                 /* Remaining unrolled lanes: z+y+x. */
                 plane->distance = (float)(
-                    ((long double)rendererDpvsViewOrigin[2] *
+                    ((WIDE_FLOAT)rendererDpvsViewOrigin[2] *
                          plane->normal[2] +
-                     (long double)rendererDpvsViewOrigin[1] *
+                     (WIDE_FLOAT)rendererDpvsViewOrigin[1] *
                          plane->normal[1]) +
-                    (long double)rendererDpvsViewOrigin[0] *
+                    (WIDE_FLOAT)rendererDpvsViewOrigin[0] *
                         plane->normal[0]);
             }
         } else {
             /* Scalar tail at 0x00510295..0x005102c1: y+z+x. */
             plane->distance = (float)(
-                ((long double)rendererDpvsViewOrigin[1] *
+                ((WIDE_FLOAT)rendererDpvsViewOrigin[1] *
                      plane->normal[1] +
-                 (long double)rendererDpvsViewOrigin[2] *
+                 (WIDE_FLOAT)rendererDpvsViewOrigin[2] *
                      plane->normal[2]) +
-                (long double)rendererDpvsViewOrigin[0] *
+                (WIDE_FLOAT)rendererDpvsViewOrigin[0] *
                     plane->normal[0]);
         }
         R_SetPlaneSidesDPVS(plane);

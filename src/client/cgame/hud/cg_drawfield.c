@@ -210,14 +210,14 @@ int CG_DrawField(int width /*ECX*/,
                  * into its FMUL by the screen scale (no intervening float store: e.g.
                  * 0x30017cf7 FILD; 0x30017d0f FMUL), so it stays exact in 80-bit -- no
                  * (float) casts, which would round the integers first. */
-                float px = (float)((long double)pen *
-                                   (long double)cgs.screenXScale);
-                float py = (float)((long double)y *
-                                   (long double)cgs.screenYScale);
-                float pw = (float)((long double)charWidth *
-                                   (long double)cgs.screenXScale);
-                float ph = (float)((long double)charHeight *
-                                   (long double)cgs.screenYScale);
+                float px = (float)((WIDE_FLOAT)pen *
+                                   (WIDE_FLOAT)cgs.screenXScale);
+                float py = (float)((WIDE_FLOAT)y *
+                                   (WIDE_FLOAT)cgs.screenYScale);
+                float pw = (float)((WIDE_FLOAT)charWidth *
+                                   (WIDE_FLOAT)cgs.screenXScale);
+                float ph = (float)((WIDE_FLOAT)charHeight *
+                                   (WIDE_FLOAT)cgs.screenYScale);
 
                 cgame_syscall(CG_R_DRAWSTRETCHPIC,
                               CG_FloatBits(px), CG_FloatBits(py),

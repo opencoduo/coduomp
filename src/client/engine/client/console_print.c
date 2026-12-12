@@ -77,8 +77,8 @@ void CL_AddConsoleInfoColor(const vec3_t color,
         /* 0x0040a3a0..0x0040a454 leaves the float product live in x87 and
          * calls the MSVC _ftol2 helper, which truncates toward zero. */
         int32_t byteValue = coduo_fp_to_i32_extended(
-            (long double)color[component] *
-            (long double)CON_COLOR_COMPONENT_BYTE_MAX);
+            (WIDE_FLOAT)color[component] *
+            (WIDE_FLOAT)CON_COLOR_COMPONENT_BYTE_MAX);
 
         if (byteValue < 0)
             byteValue = 0;
@@ -345,16 +345,16 @@ void CL_DeathMessagePrint(
     const uint16_t widthCell =
         (uint16_t)(
             (uint16_t)coduo_fp_to_i32_extended(
-                (long double)weaponIconWidth *
-                (long double)CON_DEATH_ICON_SIZE_SCALE) |
+                (WIDE_FLOAT)weaponIconWidth *
+                (WIDE_FLOAT)CON_DEATH_ICON_SIZE_SCALE) |
             CON_DEATH_ICON_WIDTH_TAG);
     (void)coduomp_console_add_encoded_cell(widthCell);
 
     const uint16_t heightCell =
         (uint16_t)(
             (uint16_t)coduo_fp_to_i32_extended(
-                (long double)weaponIconHeight *
-                (long double)CON_DEATH_ICON_SIZE_SCALE) |
+                (WIDE_FLOAT)weaponIconHeight *
+                (WIDE_FLOAT)CON_DEATH_ICON_SIZE_SCALE) |
             CON_DEATH_ICON_HEIGHT_TAG);
     (void)coduomp_console_add_encoded_cell(heightCell);
 

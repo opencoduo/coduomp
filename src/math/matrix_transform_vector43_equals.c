@@ -27,15 +27,15 @@ void MatrixTransposeTransformVector43(const vec3_t input,
 {
     float difference[3];
 
-    difference[0] = (float)((long double)input[0] - matrix->origin[0]);
-    difference[1] = (float)((long double)input[1] - matrix->origin[1]);
-    difference[2] = (float)((long double)input[2] - matrix->origin[2]);
+    difference[0] = (float)((WIDE_FLOAT)input[0] - matrix->origin[0]);
+    difference[1] = (float)((WIDE_FLOAT)input[1] - matrix->origin[1]);
+    difference[2] = (float)((WIDE_FLOAT)input[2] - matrix->origin[2]);
 
     for (int32_t row = 0; row < 3; ++row) {
         output[row] = (float)(
-            ((long double)difference[2] * matrix->axis[row][2] +
-             (long double)difference[1] * matrix->axis[row][1]) +
-            (long double)difference[0] * matrix->axis[row][0]);
+            ((WIDE_FLOAT)difference[2] * matrix->axis[row][2] +
+             (WIDE_FLOAT)difference[1] * matrix->axis[row][1]) +
+            (WIDE_FLOAT)difference[0] * matrix->axis[row][0]);
     }
 }
 
@@ -45,19 +45,19 @@ void MatrixTransformVector43Equals(vec3_t vector,
     float output[3];
 
     output[0] = (float)(
-        (((long double)matrix->axis[1][0] * vector[1] +
-          (long double)matrix->axis[2][0] * vector[2]) +
-         (long double)matrix->axis[0][0] * vector[0]) +
+        (((WIDE_FLOAT)matrix->axis[1][0] * vector[1] +
+          (WIDE_FLOAT)matrix->axis[2][0] * vector[2]) +
+         (WIDE_FLOAT)matrix->axis[0][0] * vector[0]) +
         matrix->origin[0]);
     output[1] = (float)(
-        (((long double)matrix->axis[1][1] * vector[1] +
-          (long double)matrix->axis[0][1] * vector[0]) +
-         (long double)matrix->axis[2][1] * vector[2]) +
+        (((WIDE_FLOAT)matrix->axis[1][1] * vector[1] +
+          (WIDE_FLOAT)matrix->axis[0][1] * vector[0]) +
+         (WIDE_FLOAT)matrix->axis[2][1] * vector[2]) +
         matrix->origin[1]);
     output[2] = (float)(
-        (((long double)matrix->axis[1][2] * vector[1] +
-          (long double)matrix->axis[0][2] * vector[0]) +
-         (long double)matrix->axis[2][2] * vector[2]) +
+        (((WIDE_FLOAT)matrix->axis[1][2] * vector[1] +
+          (WIDE_FLOAT)matrix->axis[0][2] * vector[0]) +
+         (WIDE_FLOAT)matrix->axis[2][2] * vector[2]) +
         matrix->origin[2]);
 
     vector[0] = output[0];

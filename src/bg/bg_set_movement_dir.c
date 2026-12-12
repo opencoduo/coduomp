@@ -53,8 +53,8 @@ void PM_SetMovementDir(void)
 
     if ((playerStateFlags & PMF_LADDER) != 0) {
         const float ladderYaw = (float)(
-            (long double)vectoyaw(ps->ladderNormal) +
-            (long double)PM_MOVEMENT_DIR_YAW_FLIP);
+            (WIDE_FLOAT)vectoyaw(ps->ladderNormal) +
+            (WIDE_FLOAT)PM_MOVEMENT_DIR_YAW_FLIP);
         int32_t direction = coduo_fp_to_i32_extended(
             AngleDelta(ladderYaw, ps->viewAngles[1]));
         const uint32_t sign = (uint32_t)-(direction < 0);
@@ -73,12 +73,12 @@ void PM_SetMovementDir(void)
         vec3_t displacement;
         const int8_t forwardMove = pm->command.forwardmove;
 
-        displacement[0] = (float)((long double)ps->psOrigin[0] -
-                                  (long double)pml.previousOrigin[0]);
-        displacement[1] = (float)((long double)ps->psOrigin[1] -
-                                  (long double)pml.previousOrigin[1]);
-        displacement[2] = (float)((long double)ps->psOrigin[2] -
-                                  (long double)pml.previousOrigin[2]);
+        displacement[0] = (float)((WIDE_FLOAT)ps->psOrigin[0] -
+                                  (WIDE_FLOAT)pml.previousOrigin[0]);
+        displacement[1] = (float)((WIDE_FLOAT)ps->psOrigin[1] -
+                                  (WIDE_FLOAT)pml.previousOrigin[1]);
+        displacement[2] = (float)((WIDE_FLOAT)ps->psOrigin[2] -
+                                  (WIDE_FLOAT)pml.previousOrigin[2]);
 
         if ((forwardMove == 0 && pm->command.rightmove == 0) ||
             ps->groundEntityNum == ENTITYNUM_NONE) {
@@ -88,17 +88,17 @@ void PM_SetMovementDir(void)
 
         float distance;
         distance = (float)coduomp_crt_sqrtl(
-            ((long double)displacement[2] *
-                 (long double)displacement[2] +
-             (long double)displacement[1] *
-                 (long double)displacement[1]) +
-            (long double)displacement[0] *
-                (long double)displacement[0]);
+            ((WIDE_FLOAT)displacement[2] *
+                 (WIDE_FLOAT)displacement[2] +
+             (WIDE_FLOAT)displacement[1] *
+                 (WIDE_FLOAT)displacement[1]) +
+            (WIDE_FLOAT)displacement[0] *
+                (WIDE_FLOAT)displacement[0]);
 
         if (distance == 0.0f ||
-            !((long double)pml.frametime *
-                  (long double)PM_MOVEMENT_DIR_DISTANCE_FACTOR <
-              (long double)distance)) {
+            !((WIDE_FLOAT)pml.frametime *
+                  (WIDE_FLOAT)PM_MOVEMENT_DIR_DISTANCE_FACTOR <
+              (WIDE_FLOAT)distance)) {
             ps->movementDir = 0;
             return;
         }
@@ -116,8 +116,8 @@ void PM_SetMovementDir(void)
             if (forwardMove < 0) {
                 direction = coduo_fp_to_i32_extended(
                     AngleNormalize180(
-                        (float)((long double)direction +
-                                (long double)PM_MOVEMENT_DIR_YAW_FLIP)));
+                        (float)((WIDE_FLOAT)direction +
+                                (WIDE_FLOAT)PM_MOVEMENT_DIR_YAW_FLIP)));
             }
 
             const uint32_t sign = (uint32_t)-(direction < 0);

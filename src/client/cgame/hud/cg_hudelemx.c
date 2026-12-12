@@ -49,7 +49,7 @@
 _Static_assert(offsetof(cgAlignedDrawItem, width) == 0x08,
                "cgAlignedDrawItem.width at +0x08");
 
-long double CG_HudElemX(const hudElem_t *node,
+WIDE_FLOAT CG_HudElemX(const hudElem_t *node,
                                   const cgAlignedDrawItem *item)
 {
     /*
@@ -66,7 +66,7 @@ long double CG_HudElemX(const hudElem_t *node,
      * (a double-rounding the DLL does not perform). The long-double return is the
      * established raw-ST0 carrier; the caller performs the target's sole float
      * rounding with FSTP [ESI] at 0x30029dcf. */
-    long double value;
+    WIDE_FLOAT value;
     int32_t elapsed = 0;
     qboolean interpolating = qfalse;
 
@@ -102,9 +102,9 @@ long double CG_HudElemX(const hudElem_t *node,
                                         (uint32_t)prev);
         int32_t numer = coduo_int32_from_bits((uint32_t)delta *
                                         (uint32_t)elapsed);
-        value = (long double)prev +
-                (long double)numer *
-                    ((long double)1.0f / (long double)duration);
+        value = (WIDE_FLOAT)prev +
+                (WIDE_FLOAT)numer *
+                    ((WIDE_FLOAT)1.0f / (WIDE_FLOAT)duration);
     } else {
         /*
          * 0x30029ad5: settled -> value = node->x (FILD [EAX+0x4], no FSTP -> the
@@ -126,11 +126,11 @@ long double CG_HudElemX(const hudElem_t *node,
     case HUDELEM_ALIGN_CENTER:
         /* 0x30029aee: FLD item->width; FMUL 0.5f; FSUBP -> value - width*0.5 */
         value = value -
-                (long double)item->width * (long double)0.5f;
+                (WIDE_FLOAT)item->width * (WIDE_FLOAT)0.5f;
         break;
     case HUDELEM_ALIGN_END:
         /* 0x30029ae7: FSUB item->width -> value - width */
-        value = value - (long double)item->width;
+        value = value - (WIDE_FLOAT)item->width;
         break;
     case HUDELEM_ALIGN_START:
     default:

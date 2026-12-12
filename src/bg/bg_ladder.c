@@ -112,9 +112,9 @@ void PM_CheckLadderMove(void)
     vec3_t end;
     for (int32_t lane = 0; lane < 3; ++lane) {
         end[lane] = (float)(
-            (long double)probeDirection[lane] *
-                (long double)traceDistance +
-            (long double)move->ps->psOrigin[lane]);
+            (WIDE_FLOAT)probeDirection[lane] *
+                (WIDE_FLOAT)traceDistance +
+            (WIDE_FLOAT)move->ps->psOrigin[lane]);
     }
 
     trace_t trace;
@@ -146,9 +146,9 @@ void PM_CheckLadderMove(void)
 
         for (int32_t lane = 0; lane < 3; ++lane) {
             end[lane] = (float)(
-                (long double)probeDirection[lane] *
-                    (long double)traceDistance +
-                (long double)ps->psOrigin[lane]);
+                (WIDE_FLOAT)probeDirection[lane] *
+                    (WIDE_FLOAT)traceDistance +
+                (WIDE_FLOAT)ps->psOrigin[lane]);
         }
 
         PM_trace(&trace, ps->psOrigin, probeMins, probeMaxs, end,
@@ -175,9 +175,9 @@ void PM_LadderMove(void)
 
     float climbScale;
     climbScale = (float)(
-        ((long double)pml.forward[2] +
-         (long double)PM_LADDER_VIEW_PITCH_OFFSET) *
-        (long double)PM_LADDER_VIEW_PITCH_SCALE);
+        ((WIDE_FLOAT)pml.forward[2] +
+         (WIDE_FLOAT)PM_LADDER_VIEW_PITCH_OFFSET) *
+        (WIDE_FLOAT)PM_LADDER_VIEW_PITCH_SCALE);
     if (climbScale > 1.0f) {
         climbScale = 1.0f;
     } else if (climbScale < -1.0f) {
@@ -198,19 +198,19 @@ void PM_LadderMove(void)
     if (pm->command.forwardmove != 0) {
         const float forwardMove = (float)pm->command.forwardmove;
         wishVelocity[2] = (float)(
-            (long double)forwardMove * (long double)commandScale *
-            (long double)climbScale * (long double)pm_ladderScale);
+            (WIDE_FLOAT)forwardMove * (WIDE_FLOAT)commandScale *
+            (WIDE_FLOAT)climbScale * (WIDE_FLOAT)pm_ladderScale);
     }
 
     if (pm->command.rightmove != 0) {
         const float rightMove = (float)pm->command.rightmove;
         const float sideSpeed = (float)(
-            (long double)rightMove * (long double)commandScale *
-            (long double)PM_LADDER_STRAFE_SCALE);
+            (WIDE_FLOAT)rightMove * (WIDE_FLOAT)commandScale *
+            (WIDE_FLOAT)PM_LADDER_STRAFE_SCALE);
         for (int32_t lane = 0; lane < 3; ++lane) {
             wishVelocity[lane] = (float)(
-                (long double)sideSpeed * (long double)pml.right[lane] +
-                (long double)wishVelocity[lane]);
+                (WIDE_FLOAT)sideSpeed * (WIDE_FLOAT)pml.right[lane] +
+                (WIDE_FLOAT)wishVelocity[lane]);
         }
     }
 
@@ -220,17 +220,17 @@ void PM_LadderMove(void)
 
     if (pm->command.forwardmove == 0) {
         playerState_t *ps = pm->ps;
-        const long double gravityStep =
-            (long double)(float)ps->gravity * (long double)pml.frametime;
+        const WIDE_FLOAT gravityStep =
+            (WIDE_FLOAT)(float)ps->gravity * (WIDE_FLOAT)pml.frametime;
         if (ps->velocity[2] > 0.0f) {
             ps->velocity[2] = (float)(
-                (long double)ps->velocity[2] - gravityStep);
+                (WIDE_FLOAT)ps->velocity[2] - gravityStep);
             if (ps->velocity[2] < 0.0f) {
                 ps->velocity[2] = 0.0f;
             }
         } else {
             ps->velocity[2] = (float)(
-                (long double)ps->velocity[2] + gravityStep);
+                (WIDE_FLOAT)ps->velocity[2] + gravityStep);
             if (ps->velocity[2] > 0.0f) {
                 ps->velocity[2] = 0.0f;
             }
@@ -241,33 +241,33 @@ void PM_LadderMove(void)
         vec2_t ladderRight = {pml.right[0], pml.right[1]};
         (void)VectorNormalize2D(ladderRight);
         float sideSpeed = (float)(
-            (long double)ladderRight[0] *
-                (long double)pm->ps->velocity[0] +
-            (long double)ladderRight[1] *
-                (long double)pm->ps->velocity[1]);
+            (WIDE_FLOAT)ladderRight[0] *
+                (WIDE_FLOAT)pm->ps->velocity[0] +
+            (WIDE_FLOAT)ladderRight[1] *
+                (WIDE_FLOAT)pm->ps->velocity[1]);
 
         if (sideSpeed != 0.0f || isnan(sideSpeed)) {
             for (int32_t lane = 0; lane < 2; ++lane) {
                 pm->ps->velocity[lane] = (float)(
-                    (long double)pm->ps->velocity[lane] -
-                    (long double)sideSpeed *
-                        (long double)ladderRight[lane]);
+                    (WIDE_FLOAT)pm->ps->velocity[lane] -
+                    (WIDE_FLOAT)sideSpeed *
+                        (WIDE_FLOAT)ladderRight[lane]);
             }
 
             float sideDrop = (float)(
-                (long double)sideSpeed * (long double)pml.frametime *
-                (long double)pm_ladderfriction);
+                (WIDE_FLOAT)sideSpeed * (WIDE_FLOAT)pml.frametime *
+                (WIDE_FLOAT)pm_ladderfriction);
             if (fabsf(sideDrop) < fabsf(sideSpeed)) {
                 if (fabsf(sideDrop) < PM_LADDER_MIN_LATERAL_STEP) {
                     sideDrop = (float)PM_FloatSign(sideDrop);
                 }
-                sideSpeed = (float)((long double)sideSpeed -
-                                    (long double)sideDrop);
+                sideSpeed = (float)((WIDE_FLOAT)sideSpeed -
+                                    (WIDE_FLOAT)sideDrop);
                 for (int32_t lane = 0; lane < 2; ++lane) {
                     pm->ps->velocity[lane] = (float)(
-                        (long double)pm->ps->velocity[lane] +
-                        (long double)ladderRight[lane] *
-                            (long double)sideSpeed);
+                        (WIDE_FLOAT)pm->ps->velocity[lane] +
+                        (WIDE_FLOAT)ladderRight[lane] *
+                            (WIDE_FLOAT)sideSpeed);
                 }
             }
         }
@@ -275,15 +275,15 @@ void PM_LadderMove(void)
 
     if (pml.walking == 0) {
         const float normalSpeed = (float)(
-            (long double)pm->ps->ladderNormal[0] *
-                (long double)pm->ps->velocity[0] +
-            (long double)pm->ps->ladderNormal[1] *
-                (long double)pm->ps->velocity[1]);
+            (WIDE_FLOAT)pm->ps->ladderNormal[0] *
+                (WIDE_FLOAT)pm->ps->velocity[0] +
+            (WIDE_FLOAT)pm->ps->ladderNormal[1] *
+                (WIDE_FLOAT)pm->ps->velocity[1]);
         for (int32_t lane = 0; lane < 2; ++lane) {
             pm->ps->velocity[lane] = (float)(
-                (long double)pm->ps->velocity[lane] -
-                (long double)normalSpeed *
-                    (long double)pm->ps->ladderNormal[lane]);
+                (WIDE_FLOAT)pm->ps->velocity[lane] -
+                (WIDE_FLOAT)normalSpeed *
+                    (WIDE_FLOAT)pm->ps->ladderNormal[lane]);
         }
 
         const float attachForce = wishVelocity[2] > 0.0f
@@ -291,20 +291,20 @@ void PM_LadderMove(void)
                                       : PM_LADDER_AIR_ATTACH_OTHER;
         for (int32_t lane = 0; lane < 2; ++lane) {
             pm->ps->velocity[lane] = (float)(
-                (long double)pm->ps->velocity[lane] +
-                (long double)pm->ps->ladderNormal[lane] *
-                    (long double)attachForce);
+                (WIDE_FLOAT)pm->ps->velocity[lane] +
+                (WIDE_FLOAT)pm->ps->ladderNormal[lane] *
+                    (WIDE_FLOAT)attachForce);
         }
     }
 
     PM_StepSlideMove(qfalse);
 
     const float ladderYaw = (float)(
-        (long double)vectoyaw(pm->ps->ladderNormal) +
-        (long double)PM_LADDER_YAW_OFFSET);
+        (WIDE_FLOAT)vectoyaw(pm->ps->ladderNormal) +
+        (WIDE_FLOAT)PM_LADDER_YAW_OFFSET);
     const float yawDelta = AngleDelta(ladderYaw, pm->ps->viewAngles[1]);
     int32_t movementDir =
-        coduo_fp_to_i32_extended((long double)yawDelta);
+        coduo_fp_to_i32_extended((WIDE_FLOAT)yawDelta);
     int32_t magnitude = movementDir;
     if (magnitude < 0) {
         magnitude = coduo_int32_from_bits(0u - (uint32_t)magnitude);

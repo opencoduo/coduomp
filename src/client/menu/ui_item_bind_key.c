@@ -74,7 +74,7 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
     bind_t *binding;
     displayContextDef_t *display = DC; /* 0x30057024: one cursor snapshot base */
     float cursorY = (float)display->cursory; /* FILD then FSTP m32 */
-    long double cursorX = (long double)display->cursorx; /* FILD stays in ST0 */
+    WIDE_FLOAT cursorX = (WIDE_FLOAT)display->cursorx; /* FILD stays in ST0 */
     qboolean cursorInside = qfalse;
 
     /* 0x30057040..0x30057076: the right/bottom edges are x87 sums of the two
@@ -83,11 +83,11 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
     if (item != NULL) {
         const rectDef_t *rect = &item->window.rect;
         cursorInside =
-            cursorX >= (long double)rect->x &&
-            cursorX <= (long double)rect->x + (long double)rect->w &&
-            (long double)cursorY >= (long double)rect->y &&
-            (long double)cursorY <=
-                (long double)rect->y + (long double)rect->h;
+            cursorX >= (WIDE_FLOAT)rect->x &&
+            cursorX <= (WIDE_FLOAT)rect->x + (WIDE_FLOAT)rect->w &&
+            (WIDE_FLOAT)cursorY >= (WIDE_FLOAT)rect->y &&
+            (WIDE_FLOAT)cursorY <=
+                (WIDE_FLOAT)rect->y + (WIDE_FLOAT)rect->h;
     }
 
     // 0x30057032..0x30057078: an inside-rect hit while NOT already capturing enters

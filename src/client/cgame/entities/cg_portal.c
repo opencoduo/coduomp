@@ -130,31 +130,31 @@ void CG_Portal(centity_t *cent /* ESI */)
      * These are x87 `0.0f - component` operations with a float store after each
      * result. The first result remains live while the shader handle is fetched;
      * the second loads zero before reType is published, then subtracts afterward. */
-    long double negRight0 = 0.0L - (long double)re.axis[1][0];
+    WIDE_FLOAT negRight0 = 0.0L - (WIDE_FLOAT)re.axis[1][0];
     int32_t shaderHandle = cent->currentState.effectShaderHandle;
     re.axis[1][0] = (float)negRight0;
 
-    long double negRight1 = 0.0L;
+    WIDE_FLOAT negRight1 = 0.0L;
     re.reType = RT_PORTALSURFACE;
-    negRight1 -= (long double)re.axis[1][1];
+    negRight1 -= (WIDE_FLOAT)re.axis[1][1];
     re.frame = 0; /* 0x3001f546: redundant re-clear after the initial memset. */
     re.customShader = shaderHandle;
     re.axis[1][1] = (float)negRight1;
 
-    re.axis[1][2] = (float)(0.0L - (long double)re.axis[1][2]);
+    re.axis[1][2] = (float)(0.0L - (WIDE_FLOAT)re.axis[1][2]);
 
     /* 0x3001f563..0x3001f5a1: axis[2] = CrossProduct(axis[0], axis[1]) (up), the
      * standard determinant expansion. Each FLD/FMUL pair and FSUBP remains in
      * x87 extended precision until that component's float FSTP. */
     re.axis[2][0] = (float)(
-        (long double)re.axis[0][1] * (long double)re.axis[1][2] -
-        (long double)re.axis[0][2] * (long double)re.axis[1][1]);
+        (WIDE_FLOAT)re.axis[0][1] * (WIDE_FLOAT)re.axis[1][2] -
+        (WIDE_FLOAT)re.axis[0][2] * (WIDE_FLOAT)re.axis[1][1]);
     re.axis[2][1] = (float)(
-        (long double)re.axis[0][2] * (long double)re.axis[1][0] -
-        (long double)re.axis[0][0] * (long double)re.axis[1][2]);
+        (WIDE_FLOAT)re.axis[0][2] * (WIDE_FLOAT)re.axis[1][0] -
+        (WIDE_FLOAT)re.axis[0][0] * (WIDE_FLOAT)re.axis[1][2]);
     re.axis[2][2] = (float)(
-        (long double)re.axis[0][0] * (long double)re.axis[1][1] -
-        (long double)re.axis[0][1] * (long double)re.axis[1][0]);
+        (WIDE_FLOAT)re.axis[0][0] * (WIDE_FLOAT)re.axis[1][1] -
+        (WIDE_FLOAT)re.axis[0][1] * (WIDE_FLOAT)re.axis[1][0]);
 
     /* 0x3001f5a5: trap_R_AddRefEntityToScene(&re). */
     trap_R_AddRefEntityToScene(&re);

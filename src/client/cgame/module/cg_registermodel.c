@@ -168,9 +168,9 @@ qhandle_t CG_RegisterModel(const char *name, int category)
             /* Both integers are loaded with FILD and divided in x87 extended
              * precision.  0x3003daf3 stores the rounded drawing argument but
              * leaves the quotient live for the following comparison. */
-            long double loadFractionWide =
-                (long double)currentHunkUsage /
-                (long double)expectedHunkUsage;
+            WIDE_FLOAT loadFractionWide =
+                (WIDE_FLOAT)currentHunkUsage /
+                (WIDE_FLOAT)expectedHunkUsage;
             loadFraction = (float)loadFractionWide;    /* 0x3003daf3 FST */
             if (loadFractionWide > 1.0L) {             /* 0x3003daf6 FCOMP 1.0 */
                 loadFraction = 1.0f;                   /* 0x3003db03 store 0x3f800000 */

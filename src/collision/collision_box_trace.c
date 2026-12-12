@@ -57,23 +57,23 @@ void CM_TransformedBoxTrace(trace_t *trace,
 
     for (int32_t axis = 0; axis < 3; ++axis) {
         const float offset = (float)(
-            ((long double)inputMins[axis] +
-             (long double)inputMaxs[axis]) * 0.5L);
+            ((WIDE_FLOAT)inputMins[axis] +
+             (WIDE_FLOAT)inputMaxs[axis]) * 0.5L);
         traceMins[axis] = (float)(
-            (long double)inputMins[axis] - (long double)offset);
+            (WIDE_FLOAT)inputMins[axis] - (WIDE_FLOAT)offset);
         traceMaxs[axis] = (float)(
-            (long double)inputMaxs[axis] - (long double)offset);
+            (WIDE_FLOAT)inputMaxs[axis] - (WIDE_FLOAT)offset);
         startLocal[axis] = (float)(
-            (long double)start[axis] + (long double)offset);
+            (WIDE_FLOAT)start[axis] + (WIDE_FLOAT)offset);
         endLocal[axis] = (float)(
-            (long double)end[axis] + (long double)offset);
+            (WIDE_FLOAT)end[axis] + (WIDE_FLOAT)offset);
     }
 
     for (int32_t axis = 0; axis < 3; ++axis) {
         startLocal[axis] = (float)(
-            (long double)startLocal[axis] - (long double)origin[axis]);
+            (WIDE_FLOAT)startLocal[axis] - (WIDE_FLOAT)origin[axis]);
         endLocal[axis] = (float)(
-            (long double)endLocal[axis] - (long double)origin[axis]);
+            (WIDE_FLOAT)endLocal[axis] - (WIDE_FLOAT)origin[axis]);
     }
 
     const qboolean rotated =
@@ -90,8 +90,8 @@ void CM_TransformedBoxTrace(trace_t *trace,
         traceMaxs[2] < traceMaxs[0] ? traceMaxs[2] : traceMaxs[0];
     sphere.sphere.halfheight = traceMaxs[2];
     const float cylinderOffset = (float)(
-        (long double)traceMaxs[2] -
-        (long double)sphere.sphere.radius);
+        (WIDE_FLOAT)traceMaxs[2] -
+        (WIDE_FLOAT)sphere.sphere.radius);
 
     axis_t matrix;
     const float (*const matrixReadOnly)[3] =
@@ -104,20 +104,20 @@ void CM_TransformedBoxTrace(trace_t *trace,
         const vec3_t unrotatedEnd = {endLocal[0], endLocal[1], endLocal[2]};
         for (int32_t row = 0; row < 3; ++row) {
             startLocal[row] = (float)(
-                ((long double)matrixReadOnly[row][0] * unrotatedStart[0] +
-                 (long double)matrixReadOnly[row][1] * unrotatedStart[1]) +
-                (long double)matrixReadOnly[row][2] * unrotatedStart[2]);
+                ((WIDE_FLOAT)matrixReadOnly[row][0] * unrotatedStart[0] +
+                 (WIDE_FLOAT)matrixReadOnly[row][1] * unrotatedStart[1]) +
+                (WIDE_FLOAT)matrixReadOnly[row][2] * unrotatedStart[2]);
             endLocal[row] = (float)(
-                ((long double)matrixReadOnly[row][0] * unrotatedEnd[0] +
-                 (long double)matrixReadOnly[row][1] * unrotatedEnd[1]) +
-                (long double)matrixReadOnly[row][2] * unrotatedEnd[2]);
+                ((WIDE_FLOAT)matrixReadOnly[row][0] * unrotatedEnd[0] +
+                 (WIDE_FLOAT)matrixReadOnly[row][1] * unrotatedEnd[1]) +
+                (WIDE_FLOAT)matrixReadOnly[row][2] * unrotatedEnd[2]);
         }
         sphere.sphere.offset[0] = (float)(
-            (long double)matrix[0][2] * (long double)cylinderOffset);
+            (WIDE_FLOAT)matrix[0][2] * (WIDE_FLOAT)cylinderOffset);
         sphere.sphere.offset[1] = (float)(
-            -(long double)matrix[1][2] * (long double)cylinderOffset);
+            -(WIDE_FLOAT)matrix[1][2] * (WIDE_FLOAT)cylinderOffset);
         sphere.sphere.offset[2] = (float)(
-            (long double)matrix[2][2] * (long double)cylinderOffset);
+            (WIDE_FLOAT)matrix[2][2] * (WIDE_FLOAT)cylinderOffset);
     } else {
         sphere.sphere.offset[0] = 0.0f;
         sphere.sphere.offset[1] = 0.0f;
@@ -140,9 +140,9 @@ void CM_TransformedBoxTrace(trace_t *trace,
 
     for (int32_t axis = 0; axis < 3; ++axis) {
         localTrace.endpos[axis] = (float)(
-            ((long double)end[axis] - (long double)start[axis]) *
-                (long double)localTrace.fraction +
-            (long double)start[axis]);
+            ((WIDE_FLOAT)end[axis] - (WIDE_FLOAT)start[axis]) *
+                (WIDE_FLOAT)localTrace.fraction +
+            (WIDE_FLOAT)start[axis]);
     }
     *trace = localTrace;
 }
@@ -188,23 +188,23 @@ int32_t CM_TransformedBoxSightTrace(int32_t previousHit,
 
     for (int32_t axis = 0; axis < 3; ++axis) {
         const float offset = (float)(
-            ((long double)inputMins[axis] +
-             (long double)inputMaxs[axis]) * 0.5L);
+            ((WIDE_FLOAT)inputMins[axis] +
+             (WIDE_FLOAT)inputMaxs[axis]) * 0.5L);
         traceMins[axis] = (float)(
-            (long double)inputMins[axis] - (long double)offset);
+            (WIDE_FLOAT)inputMins[axis] - (WIDE_FLOAT)offset);
         traceMaxs[axis] = (float)(
-            (long double)inputMaxs[axis] - (long double)offset);
+            (WIDE_FLOAT)inputMaxs[axis] - (WIDE_FLOAT)offset);
         startLocal[axis] = (float)(
-            (long double)start[axis] + (long double)offset);
+            (WIDE_FLOAT)start[axis] + (WIDE_FLOAT)offset);
         endLocal[axis] = (float)(
-            (long double)end[axis] + (long double)offset);
+            (WIDE_FLOAT)end[axis] + (WIDE_FLOAT)offset);
     }
 
     for (int32_t axis = 0; axis < 3; ++axis) {
         startLocal[axis] = (float)(
-            (long double)startLocal[axis] - (long double)origin[axis]);
+            (WIDE_FLOAT)startLocal[axis] - (WIDE_FLOAT)origin[axis]);
         endLocal[axis] = (float)(
-            (long double)endLocal[axis] - (long double)origin[axis]);
+            (WIDE_FLOAT)endLocal[axis] - (WIDE_FLOAT)origin[axis]);
     }
 
     const qboolean rotated =
@@ -220,8 +220,8 @@ int32_t CM_TransformedBoxSightTrace(int32_t previousHit,
         traceMaxs[2] < traceMaxs[0] ? traceMaxs[2] : traceMaxs[0];
     sphere.sphere.halfheight = traceMaxs[2];
     const float cylinderOffset = (float)(
-        (long double)traceMaxs[2] -
-        (long double)sphere.sphere.radius);
+        (WIDE_FLOAT)traceMaxs[2] -
+        (WIDE_FLOAT)sphere.sphere.radius);
 
     if (rotated != qfalse) {
         axis_t matrix;
@@ -234,20 +234,20 @@ int32_t CM_TransformedBoxSightTrace(int32_t previousHit,
         const vec3_t unrotatedEnd = {endLocal[0], endLocal[1], endLocal[2]};
         for (int32_t row = 0; row < 3; ++row) {
             startLocal[row] = (float)(
-                ((long double)matrixReadOnly[row][0] * unrotatedStart[0] +
-                 (long double)matrixReadOnly[row][1] * unrotatedStart[1]) +
-                (long double)matrixReadOnly[row][2] * unrotatedStart[2]);
+                ((WIDE_FLOAT)matrixReadOnly[row][0] * unrotatedStart[0] +
+                 (WIDE_FLOAT)matrixReadOnly[row][1] * unrotatedStart[1]) +
+                (WIDE_FLOAT)matrixReadOnly[row][2] * unrotatedStart[2]);
             endLocal[row] = (float)(
-                ((long double)matrixReadOnly[row][0] * unrotatedEnd[0] +
-                 (long double)matrixReadOnly[row][1] * unrotatedEnd[1]) +
-                (long double)matrixReadOnly[row][2] * unrotatedEnd[2]);
+                ((WIDE_FLOAT)matrixReadOnly[row][0] * unrotatedEnd[0] +
+                 (WIDE_FLOAT)matrixReadOnly[row][1] * unrotatedEnd[1]) +
+                (WIDE_FLOAT)matrixReadOnly[row][2] * unrotatedEnd[2]);
         }
         sphere.sphere.offset[0] = (float)(
-            (long double)matrix[0][2] * (long double)cylinderOffset);
+            (WIDE_FLOAT)matrix[0][2] * (WIDE_FLOAT)cylinderOffset);
         sphere.sphere.offset[1] = (float)(
-            -(long double)matrix[1][2] * (long double)cylinderOffset);
+            -(WIDE_FLOAT)matrix[1][2] * (WIDE_FLOAT)cylinderOffset);
         sphere.sphere.offset[2] = (float)(
-            (long double)matrix[2][2] * (long double)cylinderOffset);
+            (WIDE_FLOAT)matrix[2][2] * (WIDE_FLOAT)cylinderOffset);
     } else {
         sphere.sphere.offset[0] = 0.0f;
         sphere.sphere.offset[1] = 0.0f;

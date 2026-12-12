@@ -46,14 +46,14 @@ void PM_WalkMove(void)
             ps->jumpOriginZ = 0.0f;
             for (int32_t lane = 0; lane < 3; ++lane) {
                 ps->velocity[lane] = (float)(
-                    (long double)ps->velocity[lane] *
-                    (long double)PM_WALK_WALLJUMP_NEAR_DAMP);
+                    (WIDE_FLOAT)ps->velocity[lane] *
+                    (WIDE_FLOAT)PM_WALK_WALLJUMP_NEAR_DAMP);
             }
         } else if (ps->pmTime == 0) {
             const qboolean nearGround =
-                (long double)ps->psOrigin[2] <
-                    (long double)ps->jumpOriginZ +
-                        (long double)PM_WALK_WALLJUMP_HEIGHT_DELTA
+                (WIDE_FLOAT)ps->psOrigin[2] <
+                    (WIDE_FLOAT)ps->jumpOriginZ +
+                        (WIDE_FLOAT)PM_WALK_WALLJUMP_HEIGHT_DELTA
                     ? qtrue : qfalse;
             const float damping = nearGround != qfalse
                                       ? PM_WALK_WALLJUMP_NEAR_DAMP
@@ -63,8 +63,8 @@ void PM_WalkMove(void)
                              : PM_WALK_WALLJUMP_AIR_TIME;
             for (int32_t lane = 0; lane < 3; ++lane) {
                 ps->velocity[lane] = (float)(
-                    (long double)ps->velocity[lane] *
-                    (long double)damping);
+                    (WIDE_FLOAT)ps->velocity[lane] *
+                    (WIDE_FLOAT)damping);
             }
         }
     }
@@ -88,27 +88,27 @@ void PM_WalkMove(void)
      * near-equivalent graph. It also reuses one normal.z*0 result across both
      * projections. */
     vec3_t *const bases[2] = {&pml.forward, &pml.right};
-    const long double zeroNormalProduct =
-        (long double)pml.groundTrace.normal[2] * 0.0L;
+    const WIDE_FLOAT zeroNormalProduct =
+        (WIDE_FLOAT)pml.groundTrace.normal[2] * 0.0L;
     for (int32_t basisIndex = 0; basisIndex < 2; ++basisIndex) {
         float *const basis = *bases[basisIndex];
-        long double backoff =
-            ((long double)pml.groundTrace.normal[1] *
-                 (long double)basis[1] +
-             (long double)pml.groundTrace.normal[0] *
-                 (long double)basis[0]) +
+        WIDE_FLOAT backoff =
+            ((WIDE_FLOAT)pml.groundTrace.normal[1] *
+                 (WIDE_FLOAT)basis[1] +
+             (WIDE_FLOAT)pml.groundTrace.normal[0] *
+                 (WIDE_FLOAT)basis[0]) +
             zeroNormalProduct;
         const float overbounce = backoff < 0.0L
                                      ? PM_WALK_OVERBOUNCE : 0.99900097f;
-        backoff *= (long double)overbounce;
+        backoff *= (WIDE_FLOAT)overbounce;
         basis[0] = (float)(
-            (long double)basis[0] -
-            (long double)pml.groundTrace.normal[0] * backoff);
+            (WIDE_FLOAT)basis[0] -
+            (WIDE_FLOAT)pml.groundTrace.normal[0] * backoff);
         basis[1] = (float)(
-            (long double)basis[1] -
-            (long double)pml.groundTrace.normal[1] * backoff);
+            (WIDE_FLOAT)basis[1] -
+            (WIDE_FLOAT)pml.groundTrace.normal[1] * backoff);
         basis[2] = (float)(
-            -((long double)pml.groundTrace.normal[2] * backoff));
+            -((WIDE_FLOAT)pml.groundTrace.normal[2] * backoff));
     }
     (void)VectorNormalize(pml.forward);
     (void)VectorNormalize(pml.right);
@@ -116,8 +116,8 @@ void PM_WalkMove(void)
     vec3_t wishVelocity;
     for (int32_t lane = 0; lane < 3; ++lane) {
         wishVelocity[lane] = (float)(
-            (long double)pml.right[lane] * (long double)rightMove +
-            (long double)pml.forward[lane] * (long double)forwardMove);
+            (WIDE_FLOAT)pml.right[lane] * (WIDE_FLOAT)rightMove +
+            (WIDE_FLOAT)pml.forward[lane] * (WIDE_FLOAT)forwardMove);
     }
 
     vec3_t wishDirection = {
@@ -125,7 +125,7 @@ void PM_WalkMove(void)
     };
 
     const float wishSpeed = (float)(
-        VectorNormalize(wishDirection) * (long double)commandScale);
+        VectorNormalize(wishDirection) * (WIDE_FLOAT)commandScale);
 
     float acceleration;
     if ((pml.groundTrace.surfaceFlags & SURF_SLICK) != 0 ||
@@ -147,8 +147,8 @@ void PM_WalkMove(void)
 
     if ((pm->ps->playerStateFlags & PMF_LAND_STUN) != 0) {
         acceleration = (float)(
-            (long double)acceleration *
-            (long double)PM_WALK_LAND_ACCELERATE_SCALE);
+            (WIDE_FLOAT)acceleration *
+            (WIDE_FLOAT)PM_WALK_LAND_ACCELERATE_SCALE);
     }
 
     PM_Accelerate(wishDirection, wishSpeed, acceleration);
@@ -157,8 +157,8 @@ void PM_WalkMove(void)
     if ((pml.groundTrace.surfaceFlags & SURF_SLICK) != 0 ||
         (ps->playerStateFlags & PMF_NO_GROUNDFRICTION) != 0) {
         ps->velocity[2] = (float)(
-            (long double)ps->velocity[2] -
-            (long double)ps->gravity * (long double)pml.frametime);
+            (WIDE_FLOAT)ps->velocity[2] -
+            (WIDE_FLOAT)ps->gravity * (WIDE_FLOAT)pml.frametime);
     }
 
     vec3_t originalVelocity = {
@@ -166,42 +166,42 @@ void PM_WalkMove(void)
     };
     float speed;
     speed = (float)coduo_x87_sqrtl(
-        ((long double)ps->velocity[0] * (long double)ps->velocity[0] +
-         (long double)ps->velocity[1] * (long double)ps->velocity[1]) +
-        (long double)ps->velocity[2] * (long double)ps->velocity[2]);
+        ((WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)ps->velocity[0] +
+         (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)ps->velocity[1]) +
+        (WIDE_FLOAT)ps->velocity[2] * (WIDE_FLOAT)ps->velocity[2]);
 
     /* This call is also inlined by MSVC and folds Z/Y/X. */
-    long double velocityBackoff =
-        ((long double)pml.groundTrace.normal[2] *
-             (long double)ps->velocity[2] +
-         (long double)pml.groundTrace.normal[1] *
-             (long double)ps->velocity[1]) +
-        (long double)pml.groundTrace.normal[0] *
-            (long double)ps->velocity[0];
+    WIDE_FLOAT velocityBackoff =
+        ((WIDE_FLOAT)pml.groundTrace.normal[2] *
+             (WIDE_FLOAT)ps->velocity[2] +
+         (WIDE_FLOAT)pml.groundTrace.normal[1] *
+             (WIDE_FLOAT)ps->velocity[1]) +
+        (WIDE_FLOAT)pml.groundTrace.normal[0] *
+            (WIDE_FLOAT)ps->velocity[0];
     const float velocityOverbounce = velocityBackoff < 0.0L
                                          ? PM_WALK_OVERBOUNCE : 0.99900097f;
-    velocityBackoff *= (long double)velocityOverbounce;
+    velocityBackoff *= (WIDE_FLOAT)velocityOverbounce;
     ps->velocity[0] = (float)(
-        (long double)ps->velocity[0] -
-        (long double)pml.groundTrace.normal[0] * velocityBackoff);
+        (WIDE_FLOAT)ps->velocity[0] -
+        (WIDE_FLOAT)pml.groundTrace.normal[0] * velocityBackoff);
     ps->velocity[1] = (float)(
-        (long double)ps->velocity[1] -
-        (long double)pml.groundTrace.normal[1] * velocityBackoff);
+        (WIDE_FLOAT)ps->velocity[1] -
+        (WIDE_FLOAT)pml.groundTrace.normal[1] * velocityBackoff);
     ps->velocity[2] = (float)(
-        (long double)ps->velocity[2] -
-        (long double)pml.groundTrace.normal[2] * velocityBackoff);
+        (WIDE_FLOAT)ps->velocity[2] -
+        (WIDE_FLOAT)pml.groundTrace.normal[2] * velocityBackoff);
 
-    const long double projection =
-        ((long double)originalVelocity[2] * (long double)ps->velocity[2] +
-         (long double)originalVelocity[1] * (long double)ps->velocity[1]) +
-        (long double)originalVelocity[0] * (long double)ps->velocity[0];
+    const WIDE_FLOAT projection =
+        ((WIDE_FLOAT)originalVelocity[2] * (WIDE_FLOAT)ps->velocity[2] +
+         (WIDE_FLOAT)originalVelocity[1] * (WIDE_FLOAT)ps->velocity[1]) +
+        (WIDE_FLOAT)originalVelocity[0] * (WIDE_FLOAT)ps->velocity[0];
     const qboolean preserveSpeed = projection > 0.0L ? qtrue : qfalse;
 
     if (preserveSpeed != qfalse) {
         (void)VectorNormalize(ps->velocity);
         for (int32_t lane = 0; lane < 3; ++lane) {
             ps->velocity[lane] = (float)(
-                (long double)speed * (long double)ps->velocity[lane]);
+                (WIDE_FLOAT)speed * (WIDE_FLOAT)ps->velocity[lane]);
         }
     }
 

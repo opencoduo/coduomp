@@ -26,15 +26,15 @@ void Com_Error(errorParm_t code, const char *format, ...);
  * in x87 registers through their comparisons.  The process control word is
  * the only valid-input Windows/Linux precision difference.
  */
-typedef long double box_plane_distance_t;
+typedef WIDE_FLOAT box_plane_distance_t;
 #define BOX_FRONT_DOT(cx, cy, cz)                                            \
-    (((long double)plane->normal[0] * (long double)(cx) +                   \
-      (long double)plane->normal[1] * (long double)(cy)) +                  \
-     (long double)plane->normal[2] * (long double)(cz))
+    (((WIDE_FLOAT)plane->normal[0] * (WIDE_FLOAT)(cx) +                   \
+      (WIDE_FLOAT)plane->normal[1] * (WIDE_FLOAT)(cy)) +                  \
+     (WIDE_FLOAT)plane->normal[2] * (WIDE_FLOAT)(cz))
 #define BOX_BACK_DOT(cx, cy, cz)                                             \
-    ((long double)plane->normal[2] * (long double)(cz) +                    \
-     ((long double)plane->normal[0] * (long double)(cx) +                   \
-      (long double)plane->normal[1] * (long double)(cy)))
+    ((WIDE_FLOAT)plane->normal[2] * (WIDE_FLOAT)(cz) +                    \
+     ((WIDE_FLOAT)plane->normal[0] * (WIDE_FLOAT)(cx) +                   \
+      (WIDE_FLOAT)plane->normal[1] * (WIDE_FLOAT)(cy)))
 
 int32_t BoxOnPlaneSide(const vec3_t mins, const vec3_t maxs,
                        const cplane_t *plane)
@@ -103,10 +103,10 @@ int32_t BoxOnPlaneSide(const vec3_t mins, const vec3_t maxs,
         break;
     }
 
-    if (frontDistance >= (long double)plane->dist) {
+    if (frontDistance >= (WIDE_FLOAT)plane->dist) {
         sides = BOX_ON_PLANE_SIDE_FRONT;
     }
-    if (!(backDistance >= (long double)plane->dist)) {
+    if (!(backDistance >= (WIDE_FLOAT)plane->dist)) {
         sides |= BOX_ON_PLANE_SIDE_BACK;
     }
     return sides;

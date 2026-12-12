@@ -60,8 +60,8 @@ void BG_CalculateWeaponPosition_BobOffset(pm_weapon_angle_state_t *state,
      * 2*PI/255), 6.2831855 = 2*PI (0x3007be44), 7.0685835 (0x3007bf64). */
     int bobByte = ps->bobCycle & 0xff;
     float phase = (float)(
-        (long double)bobByte * (long double)0.024639944f +
-        (long double)6.2831855f + (long double)7.0685835f);
+        (WIDE_FLOAT)bobByte * (WIDE_FLOAT)0.024639944f +
+        (WIDE_FLOAT)6.2831855f + (WIDE_FLOAT)7.0685835f);
 
     /* 0x30015332..0x3001533f: ampInput = state->speed * 0.16 (0x3007bf60). */
     float ampInput = state->speed * 0.16f;
@@ -72,7 +72,7 @@ void BG_CalculateWeaponPosition_BobOffset(pm_weapon_angle_state_t *state,
     /* 0x30015350: the raw ST0 return is multiplied by -1.0 (0x3007bdb0) and
      * stays in the x87 stack unrounded through the ADS scaling until the
      * angles[0] accumulate store -- no float local in the DLL. */
-    long double pitch = BG_GetVerticalBobFactor(ps, phase, ampInput,
+    WIDE_FLOAT pitch = BG_GetVerticalBobFactor(ps, phase, ampInput,
                                                 (float)BG_SWAY_MAX_BOB_AMP) *
                         -1.0f;
 
@@ -91,20 +91,20 @@ void BG_CalculateWeaponPosition_BobOffset(pm_weapon_angle_state_t *state,
      *   amp2 = min(stance * ampInput, 10.0)
      *   yaw  = -sin(phase) * amp2
      * (FSIN of phase, FMUL amp2, FMUL -1.0 @0x3007bdb0.) */
-    long double amp2 =
-        (long double)yawStance * (long double)ampInput;
-    if (amp2 > (long double)BG_SWAY_MAX_BOB_AMP) {
-        amp2 = (long double)BG_SWAY_MAX_BOB_AMP;
+    WIDE_FLOAT amp2 =
+        (WIDE_FLOAT)yawStance * (WIDE_FLOAT)ampInput;
+    if (amp2 > (WIDE_FLOAT)BG_SWAY_MAX_BOB_AMP) {
+        amp2 = (WIDE_FLOAT)BG_SWAY_MAX_BOB_AMP;
     }
     float yaw = (float)(
-        coduo_x87_sinl((long double)phase) * amp2 * -1.0L);
+        coduo_x87_sinl((WIDE_FLOAT)phase) * amp2 * -1.0L);
 
     /* 0x300153b6..0x300153c8: roll phase, shifted by 0.47123894 (0x3007bf5c =
      * 0x3ef1463b; 0.4712389f would be 1 ULP low at 0x3ef1463a), and the 1.5x
      * (0x3007be70) amplitude used by the roll term. */
     float rollPhase = phase - 0.47123894f;
-    long double rollAmpBase =
-        (long double)ampInput * 1.5L;
+    WIDE_FLOAT rollAmpBase =
+        (WIDE_FLOAT)ampInput * 1.5L;
     float rollTestStance;
     if (viewHeightTarget == proneViewHeight) {
         rollTestStance = BG_BOB_AMPLITUDE_PRONE;
@@ -113,9 +113,9 @@ void BG_CalculateWeaponPosition_BobOffset(pm_weapon_angle_state_t *state,
     } else {
         rollTestStance = BG_BOB_AMPLITUDE_STANDING;
     }
-    long double rollAmp = (long double)rollTestStance * rollAmpBase;
-    if (rollAmp > (long double)BG_SWAY_MAX_BOB_AMP) {
-        rollAmp = (long double)BG_SWAY_MAX_BOB_AMP;
+    WIDE_FLOAT rollAmp = (WIDE_FLOAT)rollTestStance * rollAmpBase;
+    if (rollAmp > (WIDE_FLOAT)BG_SWAY_MAX_BOB_AMP) {
+        rollAmp = (WIDE_FLOAT)BG_SWAY_MAX_BOB_AMP;
     }
 
     /* 0x30015405..0x3001545f: roll component. sin(rollPhase) is evaluated, then the
@@ -123,9 +123,9 @@ void BG_CalculateWeaponPosition_BobOffset(pm_weapon_angle_state_t *state,
      * (FCOMP against 0.0 @0x3007bcec / TEST AH,0x5 / JP skips when the product is
      * >= 0). Otherwise the roll is 0.0. rollAmp is non-negative, so this selects
      * the negative half of sin(rollPhase). */
-    long double sinRollWide = coduo_x87_sinl((long double)rollPhase);
+    WIDE_FLOAT sinRollWide = coduo_x87_sinl((WIDE_FLOAT)rollPhase);
     float sinRoll = (float)sinRollWide; /* 0x3001540b FST retained */
-    long double roll;
+    WIDE_FLOAT roll;
     if (sinRollWide * rollAmp < 0.0L) {
         float rollApplyStance;
         if (viewHeightTarget == proneViewHeight) {
@@ -135,12 +135,12 @@ void BG_CalculateWeaponPosition_BobOffset(pm_weapon_angle_state_t *state,
         } else {
             rollApplyStance = BG_BOB_AMPLITUDE_STANDING;
         }
-        long double rollApplyAmp =
-            rollAmpBase * (long double)rollApplyStance;
-        if (rollApplyAmp > (long double)BG_SWAY_MAX_BOB_AMP) {
-            rollApplyAmp = (long double)BG_SWAY_MAX_BOB_AMP;
+        WIDE_FLOAT rollApplyAmp =
+            rollAmpBase * (WIDE_FLOAT)rollApplyStance;
+        if (rollApplyAmp > (WIDE_FLOAT)BG_SWAY_MAX_BOB_AMP) {
+            rollApplyAmp = (WIDE_FLOAT)BG_SWAY_MAX_BOB_AMP;
         }
-        roll = rollApplyAmp * (long double)sinRoll;
+        roll = rollApplyAmp * (WIDE_FLOAT)sinRoll;
     } else {
         roll = 0.0L;   /* FLD 0.0 (0x3007bcec) */
     }
@@ -151,11 +151,11 @@ void BG_CalculateWeaponPosition_BobOffset(pm_weapon_angle_state_t *state,
      * components are scaled by it (constants 1.0 @0x3007bce0). */
     float adsFraction = ps->adsFraction;
     if (adsFraction != 0.0f) {
-        long double adsScale =
-            1.0L - (long double)adsFraction *
-                       (1.0L - (long double)wi->adsBobFactor);
+        WIDE_FLOAT adsScale =
+            1.0L - (WIDE_FLOAT)adsFraction *
+                       (1.0L - (WIDE_FLOAT)wi->adsBobFactor);
         pitch *= adsScale;
-        yaw = (float)((long double)yaw * adsScale);
+        yaw = (float)((WIDE_FLOAT)yaw * adsScale);
         roll  *= adsScale;
     }
 

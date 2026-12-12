@@ -35,7 +35,7 @@
 _Static_assert(offsetof(cgAlignedDrawItem, height) == 0x0c,
                "cgAlignedDrawItem.height at +0x0c");
 
-long double CG_HudElemY(const hudElem_t *node,
+WIDE_FLOAT CG_HudElemY(const hudElem_t *node,
                                   const cgAlignedDrawItem *item)
 {
     /*
@@ -51,7 +51,7 @@ long double CG_HudElemY(const hudElem_t *node,
      * would round before the caller. Held and returned with the established
      * long-double raw-ST0 carrier; CG_GetHudElemInfo performs the target's sole
      * FSTP to item->y at 0x30029dd8. */
-    long double value;
+    WIDE_FLOAT value;
     int32_t elapsed = 0;
     qboolean interpolating = qfalse;
 
@@ -90,13 +90,13 @@ long double CG_HudElemY(const hudElem_t *node,
          * the 80-bit chain -- it is never converted to float, so no (float)prev
          * cast here (that would round). numer/duration reach the chain via bare
          * FILD (0x30029b2f/0x30029b33) with no intermediate float store either. */
-        value = (long double)numer * (1.0f / (long double)duration) + prev;
+        value = (WIDE_FLOAT)numer * (1.0f / (WIDE_FLOAT)duration) + prev;
     } else {
         /*
          * 0x30029b45: settled -> value = node->y via a bare FILD [EAX+0x8] with
          * no float store, so the int reaches st0 exactly (no (float) rounding).
          */
-        value = (long double)node->y;
+        value = (WIDE_FLOAT)node->y;
     }
 
     /*
@@ -112,11 +112,11 @@ long double CG_HudElemY(const hudElem_t *node,
     case HUDELEM_ALIGN_CENTER:
         /* 0x30029b5e: FLD item->height; FMUL 0.5f; FSUBP -> value - height*0.5 */
         value = value -
-                (long double)item->height * (long double)0.5f;
+                (WIDE_FLOAT)item->height * (WIDE_FLOAT)0.5f;
         break;
     case HUDELEM_ALIGN_END:
         /* 0x30029b57: FSUB item->height -> value - height */
-        value = value - (long double)item->height;
+        value = value - (WIDE_FLOAT)item->height;
         break;
     case HUDELEM_ALIGN_START:
     default:

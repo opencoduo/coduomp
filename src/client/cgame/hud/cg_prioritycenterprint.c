@@ -105,10 +105,10 @@ void CG_PriorityCenterPrint(const char *str, float y, float charWidth,
      * _ftol2 (0x3006be3c) truncates each float coordinate toward zero.
      * (0x300190f2..0x3001911b) */
     int32_t printTimeBase = cg.time;      /* 0x300190f2 MOV ECX,[cg.time] */
-    long double yLive = (long double)y;     /* 0x300190f8 FLD y */
+    WIDE_FLOAT yLive = (WIDE_FLOAT)y;     /* 0x300190f8 FLD y */
     cg.centerPrintTime = coduo_wrap_add_i32(printTimeBase, CG_CENTERPRINT_DURATION_MS);
     int32_t yInteger = coduo_fp_to_i32_extended(yLive);
-    long double charWidthLive = (long double)charWidth; /* 0x3001910d FLD */
+    WIDE_FLOAT charWidthLive = (WIDE_FLOAT)charWidth; /* 0x3001910d FLD */
     cg.centerPrintY = yInteger;             /* 0x30019111 store first result */
     cg.centerPrintCharWidth = coduo_fp_to_i32_extended(charWidthLive);
 

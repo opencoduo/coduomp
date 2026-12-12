@@ -157,9 +157,9 @@ qhandle_t CG_RegisterMaterial(const char *name, int param)
 
             if (expectedHunkUsage > 0) {                   /* 0x3003dcf2 TEST + 0x3003dd1a JLE */
                 int32_t currentHunkUsage = (int32_t)trap_Hunk_Used(); /* 0x3003dd1c trap(0x3f) */
-                long double loadFractionWide =
-                    (long double)currentHunkUsage /
-                    (long double)expectedHunkUsage;
+                WIDE_FLOAT loadFractionWide =
+                    (WIDE_FLOAT)currentHunkUsage /
+                    (WIDE_FLOAT)expectedHunkUsage;
                 loadFraction = (float)loadFractionWide;    /* 0x3003dd33 FST */
                 if (loadFractionWide > 1.0L) {             /* 0x3003dd36 FCOMP 1.0 */
                     loadFraction = 1.0f;                   /* 0x3003dd43 store 0x3f800000 */

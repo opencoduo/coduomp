@@ -64,9 +64,9 @@ void CG_StepOffset(void)
          * FSTP. One 80-bit chain -- the count feeds a bare FILD (no (float) cast
          * rounding, Class 4) and there is no intermediate float `amount` store. */
         int32_t remaining = coduo_int32_from_bits(100u - (uint32_t)elapsed);
-        long double amount =
-            (long double)remaining * cg.stepChange * k;
+        WIDE_FLOAT amount =
+            (WIDE_FLOAT)remaining * cg.stepChange * k;
         cg.refdef.vieworg[2] =
-            (float)((long double)cg.refdef.vieworg[2] - amount); /* FSUBR: mem - st */
+            (float)((WIDE_FLOAT)cg.refdef.vieworg[2] - amount); /* FSUBR: mem - st */
     }
 }

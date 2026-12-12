@@ -54,7 +54,7 @@ void CG_CalcViewShake(void)
     // timePhase. An explicit (float) on cg.time would round it first (a real
     // fildl/fstps/flds under -std=c11) and diverge past 2^24 ms, ~4.66 h uptime.
     // The remaining (int32_t) is an integer signedness cast, not a rounding.
-    long double timePhaseValue = (long double)cg.time;
+    WIDE_FLOAT timePhaseValue = (WIDE_FLOAT)cg.time;
 
     // 0x3001b55b/0x3001b569: the running "strongest source" pair, zero-initialized.
     // maxAmplitude tracks the largest scaledAmplitude (+0x1c) among live sources;
@@ -94,7 +94,7 @@ void CG_CalcViewShake(void)
     if (maxAmplitude <= 0.0f) {
         // 0x3001b5e3-0x3001b60f: cg.shakeSpinPhase = randSigned * PI  (a fresh phase in
         // [-PI, PI) held for the next active frame's sin terms), then RET.
-        long double phaseRandom = (long double)coduo_crt_rand();
+        WIDE_FLOAT phaseRandom = (WIDE_FLOAT)coduo_crt_rand();
         phaseRandom *= CG_SHAKE_RAND_NORM;
         phaseRandom = phaseRandom + phaseRandom;
         phaseRandom -= 1.0f;
@@ -116,11 +116,11 @@ void CG_CalcViewShake(void)
     // stores land in the x/y/z slots the tail reads back.)
     float orgOffset[3];
     for (int i = 0; i < 3; i++) {
-        long double offset = (long double)coduo_crt_rand();
+        WIDE_FLOAT offset = (WIDE_FLOAT)coduo_crt_rand();
         offset *= CG_SHAKE_RAND_NORM;
         offset = offset + offset;
         offset -= 1.0f;
-        offset *= (long double)orgShakeScale;
+        offset *= (WIDE_FLOAT)orgShakeScale;
         orgOffset[i] = (float)offset;
     }
 
@@ -137,33 +137,33 @@ void CG_CalcViewShake(void)
     // (FLD/FMUL/FADD/FSIN/FMUL x3/FADD/FSTP) whose ONLY rounding is the final
     // angle store: the FSIN argument and result both stay in 80-bit registers,
     // so the sine is sinl (sinf would round both the argument and the result).
-    long double pitch = (long double)timePhase;
+    WIDE_FLOAT pitch = (WIDE_FLOAT)timePhase;
     pitch *= 25.132741928100586f; /* 0x3007bf14, 8*PI */
-    pitch += (long double)cg.shakeSpinPhase;
+    pitch += (WIDE_FLOAT)cg.shakeSpinPhase;
     pitch = coduo_x87_sinl(pitch);
-    pitch *= (long double)maxAmplitude;
-    pitch *= (long double)maxTimeFalloff;
+    pitch *= (WIDE_FLOAT)maxAmplitude;
+    pitch *= (WIDE_FLOAT)maxTimeFalloff;
     pitch *= 18.0f;
-    pitch += (long double)cg.refdefViewAngles[0];
+    pitch += (WIDE_FLOAT)cg.refdefViewAngles[0];
     cg.refdefViewAngles[0] = (float)pitch;
 
-    long double yaw = (long double)timePhase;
+    WIDE_FLOAT yaw = (WIDE_FLOAT)timePhase;
     yaw *= 47.12389f; /* 0x3007bf0c, 15*PI */
-    yaw += (long double)cg.shakeSpinPhase;
+    yaw += (WIDE_FLOAT)cg.shakeSpinPhase;
     yaw = coduo_x87_sinl(yaw);
-    yaw *= (long double)maxAmplitude;
-    yaw *= (long double)maxTimeFalloff;
+    yaw *= (WIDE_FLOAT)maxAmplitude;
+    yaw *= (WIDE_FLOAT)maxTimeFalloff;
     yaw *= 16.0f;
-    yaw += (long double)cg.refdefViewAngles[1];
+    yaw += (WIDE_FLOAT)cg.refdefViewAngles[1];
     cg.refdefViewAngles[1] = (float)yaw;
 
-    long double roll = (long double)timePhase;
+    WIDE_FLOAT roll = (WIDE_FLOAT)timePhase;
     roll *= 37.69911193847656f; /* 0x3007bf08, 12*PI */
-    roll += (long double)cg.shakeSpinPhase;
+    roll += (WIDE_FLOAT)cg.shakeSpinPhase;
     roll = coduo_x87_sinl(roll);
-    roll *= (long double)maxAmplitude;
-    roll *= (long double)maxTimeFalloff;
+    roll *= (WIDE_FLOAT)maxAmplitude;
+    roll *= (WIDE_FLOAT)maxTimeFalloff;
     roll *= 10.0f;
-    roll += (long double)cg.refdefViewAngles[2];
+    roll += (WIDE_FLOAT)cg.refdefViewAngles[2];
     cg.refdefViewAngles[2] = (float)roll;
 }

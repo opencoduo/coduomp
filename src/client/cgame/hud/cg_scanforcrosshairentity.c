@@ -84,9 +84,9 @@ void CG_ScanForCrosshairEntity(void)
     vec3_t end;
     trace_t trace;
     snapshot_t *snap;
-    long double endX;
-    long double endY;
-    long double endZ;
+    WIDE_FLOAT endX;
+    WIDE_FLOAT endY;
+    WIDE_FLOAT endZ;
     float originX;
     float originY;
     float originZ;
@@ -97,26 +97,26 @@ void CG_ScanForCrosshairEntity(void)
     /* 0x3001a4d3..0x3001a535: preserve the staggered source reads and three
      * independent x87 chains; the initial cg.snap pointer is captured while
      * end.x is live, before the y/z endpoint work. */
-    endX = (long double)cg.refdef.viewaxis[0][0];
+    endX = (WIDE_FLOAT)cg.refdef.viewaxis[0][0];
     originX = cg.refdef.vieworg[0];
-    endX *= (long double)CG_CROSSHAIR_TRACE_DIST;
+    endX *= (WIDE_FLOAT)CG_CROSSHAIR_TRACE_DIST;
     originY = cg.refdef.vieworg[1];
     originZ = cg.refdef.vieworg[2];
     start[0] = originX;
-    endX += (long double)start[0];
+    endX += (WIDE_FLOAT)start[0];
     snap = cg.snap;
     start[1] = originY;
     start[2] = originZ;
     end[0] = (float)endX;
 
-    endY = (long double)cg.refdef.viewaxis[0][1];
-    endY *= (long double)CG_CROSSHAIR_TRACE_DIST;
-    endY += (long double)start[1];
+    endY = (WIDE_FLOAT)cg.refdef.viewaxis[0][1];
+    endY *= (WIDE_FLOAT)CG_CROSSHAIR_TRACE_DIST;
+    endY += (WIDE_FLOAT)start[1];
     end[1] = (float)endY;
 
-    endZ = (long double)cg.refdef.viewaxis[0][2];
-    endZ *= (long double)CG_CROSSHAIR_TRACE_DIST;
-    endZ += (long double)start[2];
+    endZ = (WIDE_FLOAT)cg.refdef.viewaxis[0][2];
+    endZ *= (WIDE_FLOAT)CG_CROSSHAIR_TRACE_DIST;
+    endZ += (WIDE_FLOAT)start[2];
     end[2] = (float)endZ;
     passEntityNum = snap->ps.psClientNum;
 

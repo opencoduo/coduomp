@@ -745,17 +745,17 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         /* CoDUOMP.exe RVAs 0x368f..0x3711: inline x87 math consumes
          * float VM operands and stores the result once as float. */
         return FloatAsInt((float)coduo_x87_sinl(
-            (long double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
+            (WIDE_FLOAT)CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_COS:
         return FloatAsInt((float)coduo_x87_cosl(
-            (long double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
+            (WIDE_FLOAT)CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_ATAN2:
         return FloatAsInt((float)coduo_x87_atan2l(
-            (long double)CL_CgameSyscallFloatArgument(CG_ARG(1)),
-            (long double)CL_CgameSyscallFloatArgument(CG_ARG(2))));
+            (WIDE_FLOAT)CL_CgameSyscallFloatArgument(CG_ARG(1)),
+            (WIDE_FLOAT)CL_CgameSyscallFloatArgument(CG_ARG(2))));
     case CG_SQRT:
         return FloatAsInt((float)coduo_x87_sqrtl(
-            (long double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
+            (WIDE_FLOAT)CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_FLOOR:
         return FloatAsInt((float)coduomp_crt_floor(
             (double)CL_CgameSyscallFloatArgument(CG_ARG(1))));

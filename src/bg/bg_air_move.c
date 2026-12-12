@@ -38,40 +38,40 @@ void PM_AirMove(void)
 
     vec3_t wishDirection;
     wishDirection[0] = (float)(
-        (long double)pml.right[0] * (long double)rightMove +
-        (long double)pml.forward[0] * (long double)forwardMove);
+        (WIDE_FLOAT)pml.right[0] * (WIDE_FLOAT)rightMove +
+        (WIDE_FLOAT)pml.forward[0] * (WIDE_FLOAT)forwardMove);
     wishDirection[1] = (float)(
-        (long double)pml.right[1] * (long double)rightMove +
-        (long double)pml.forward[1] * (long double)forwardMove);
+        (WIDE_FLOAT)pml.right[1] * (WIDE_FLOAT)rightMove +
+        (WIDE_FLOAT)pml.forward[1] * (WIDE_FLOAT)forwardMove);
     wishDirection[2] = 0.0f;
 
     const float normalizedLength = VectorNormalize(wishDirection);
     const float wishSpeed = (float)(
-        (long double)normalizedLength * (long double)commandScale);
+        (WIDE_FLOAT)normalizedLength * (WIDE_FLOAT)commandScale);
     PM_Accelerate(wishDirection, wishSpeed, pm_airaccelerate);
 
     if (pml.groundPlane != 0) {
         playerState_t *const ps = move->ps;
 
-        long double backoff =
-            ((long double)pml.groundTrace.normal[1] *
-                 (long double)ps->velocity[1] +
-             (long double)pml.groundTrace.normal[2] *
-                 (long double)ps->velocity[2]) +
-            (long double)pml.groundTrace.normal[0] *
-                (long double)ps->velocity[0];
+        WIDE_FLOAT backoff =
+            ((WIDE_FLOAT)pml.groundTrace.normal[1] *
+                 (WIDE_FLOAT)ps->velocity[1] +
+             (WIDE_FLOAT)pml.groundTrace.normal[2] *
+                 (WIDE_FLOAT)ps->velocity[2]) +
+            (WIDE_FLOAT)pml.groundTrace.normal[0] *
+                (WIDE_FLOAT)ps->velocity[0];
         const float overbounce = backoff < 0.0L ? 1.001f : 0.99900097f;
-        backoff *= (long double)overbounce;
+        backoff *= (WIDE_FLOAT)overbounce;
 
         ps->velocity[0] = (float)(
-            (long double)ps->velocity[0] -
-            (long double)pml.groundTrace.normal[0] * backoff);
+            (WIDE_FLOAT)ps->velocity[0] -
+            (WIDE_FLOAT)pml.groundTrace.normal[0] * backoff);
         ps->velocity[1] = (float)(
-            (long double)ps->velocity[1] -
-            (long double)pml.groundTrace.normal[1] * backoff);
+            (WIDE_FLOAT)ps->velocity[1] -
+            (WIDE_FLOAT)pml.groundTrace.normal[1] * backoff);
         ps->velocity[2] = (float)(
-            (long double)ps->velocity[2] -
-            (long double)pml.groundTrace.normal[2] * backoff);
+            (WIDE_FLOAT)ps->velocity[2] -
+            (WIDE_FLOAT)pml.groundTrace.normal[2] * backoff);
     }
 
     PM_StepSlideMove(1);

@@ -51,7 +51,7 @@ void CM_Trace(trace_t *trace,
     const collisionModel_t *const collisionModel =
         CM_ClipHandleToModel(modelHandle);
     traceWork_t traceWork;
-    long double deltaZRaw = 0.0L;
+    WIDE_FLOAT deltaZRaw = 0.0L;
 
     cm_checkcount++;
     Com_Memset(&traceWork, 0, sizeof(traceWork));
@@ -66,22 +66,22 @@ void CM_Trace(trace_t *trace,
         /* 0x427f3f..0x427fed: the centered offset and end remain in
          * x87 precision while their float copies are written.  The delta
          * subtracts the rounded centered start from the retained end. */
-        const long double offsetRaw =
-            ((long double)traceMins[axis] +
-             (long double)traceMaxs[axis]) *
+        const WIDE_FLOAT offsetRaw =
+            ((WIDE_FLOAT)traceMins[axis] +
+             (WIDE_FLOAT)traceMaxs[axis]) *
             0.5L;
         traceWork.mins[axis] = (float)(
-            (long double)traceMins[axis] - offsetRaw);
+            (WIDE_FLOAT)traceMins[axis] - offsetRaw);
         traceWork.maxs[axis] = (float)(
-            (long double)traceMaxs[axis] - offsetRaw);
+            (WIDE_FLOAT)traceMaxs[axis] - offsetRaw);
         traceWork.start[axis] = (float)(
-            (long double)start[axis] + offsetRaw);
+            (WIDE_FLOAT)start[axis] + offsetRaw);
 
-        const long double endRaw =
-            (long double)end[axis] + offsetRaw;
+        const WIDE_FLOAT endRaw =
+            (WIDE_FLOAT)end[axis] + offsetRaw;
         traceWork.end[axis] = (float)endRaw;
-        const long double deltaRaw =
-            endRaw - (long double)traceWork.start[axis];
+        const WIDE_FLOAT deltaRaw =
+            endRaw - (WIDE_FLOAT)traceWork.start[axis];
         traceWork.delta[axis] = (float)deltaRaw;
         if (axis == 2)
             deltaZRaw = deltaRaw;
@@ -89,11 +89,11 @@ void CM_Trace(trace_t *trace,
     /* 0x427fed..0x428009: only the Z delta remains live after its float
      * store; the Y and X terms are reloaded from their rounded copies. */
     traceWork.deltaLengthSquared = (float)(
-        deltaZRaw * (long double)traceWork.delta[2] +
-        (long double)traceWork.delta[1] *
-            (long double)traceWork.delta[1] +
-        (long double)traceWork.delta[0] *
-            (long double)traceWork.delta[0]);
+        deltaZRaw * (WIDE_FLOAT)traceWork.delta[2] +
+        (WIDE_FLOAT)traceWork.delta[1] *
+            (WIDE_FLOAT)traceWork.delta[1] +
+        (WIDE_FLOAT)traceWork.delta[0] *
+            (WIDE_FLOAT)traceWork.delta[0]);
 
     if (sphere != NULL) {
         /* The original copies this complete 36-byte record as nine dwords.
@@ -122,10 +122,10 @@ void CM_Trace(trace_t *trace,
 
     /* 0x428087..0x4280af leaves this raw sum on the x87 stack until the
      * moving-trace point test at 0x4283fd..0x428417. */
-    const long double maxsSumRaw =
-        ((long double)traceWork.maxs[1] +
-         (long double)traceWork.maxs[2]) +
-        (long double)traceWork.maxs[0];
+    const WIDE_FLOAT maxsSumRaw =
+        ((WIDE_FLOAT)traceWork.maxs[1] +
+         (WIDE_FLOAT)traceWork.maxs[2]) +
+        (WIDE_FLOAT)traceWork.maxs[0];
     traceWork.maxsSum = (float)maxsSumRaw;
     traceWork.contents = contentMask;
 
@@ -186,11 +186,11 @@ void CM_Trace(trace_t *trace,
              * difference in x87 precision until its single binary32 store. */
             if (traceWork.start[axis] <
                 traceWork.end[axis]) {
-                traceWork.bounds[0][axis] = (float)(((long double)traceWork.start[axis] - sphereOffset) - traceWork.sphere.radius);
-                traceWork.bounds[1][axis] = (float)(((long double)traceWork.end[axis] + sphereOffset) + traceWork.sphere.radius);
+                traceWork.bounds[0][axis] = (float)(((WIDE_FLOAT)traceWork.start[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((WIDE_FLOAT)traceWork.end[axis] + sphereOffset) + traceWork.sphere.radius);
             } else {
-                traceWork.bounds[0][axis] = (float)(((long double)traceWork.end[axis] - sphereOffset) - traceWork.sphere.radius);
-                traceWork.bounds[1][axis] = (float)(((long double)traceWork.start[axis] + sphereOffset) + traceWork.sphere.radius);
+                traceWork.bounds[0][axis] = (float)(((WIDE_FLOAT)traceWork.end[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((WIDE_FLOAT)traceWork.start[axis] + sphereOffset) + traceWork.sphere.radius);
             }
         }
     } else {
@@ -281,7 +281,7 @@ void CM_Trace(trace_t *trace,
     /* 0x428505..0x428556: the delta-fraction product stays in x87
      * precision through the start addition and endpoint store. */
     for (int32_t axis = 0; axis < 3; ++axis) {
-        traceWork.trace.endpos[axis] = (float)((long double)traceWork.delta[axis] * traceWork.trace.fraction + start[axis]);
+        traceWork.trace.endpos[axis] = (float)((WIDE_FLOAT)traceWork.delta[axis] * traceWork.trace.fraction + start[axis]);
     }
     *trace = traceWork.trace;
 }
@@ -305,7 +305,7 @@ int32_t CM_SightTrace(
         collisionModel =
             CM_ClipHandleToModel(modelHandle);
     traceWork_t traceWork;
-    long double deltaZRaw = 0.0L;
+    WIDE_FLOAT deltaZRaw = 0.0L;
 
     cm_checkcount++;
     Com_Memset(
@@ -322,31 +322,31 @@ int32_t CM_SightTrace(
          ++axis) {
         /* 0x429b81..0x429c38 mirrors CM_Trace: the centering offset and
          * centered end remain wide while their float copies are stored. */
-        const long double offsetRaw =
-            ((long double)traceMins[axis] +
-             (long double)traceMaxs[axis]) *
+        const WIDE_FLOAT offsetRaw =
+            ((WIDE_FLOAT)traceMins[axis] +
+             (WIDE_FLOAT)traceMaxs[axis]) *
             0.5L;
         traceWork.mins[axis] = (float)(
-            (long double)traceMins[axis] - offsetRaw);
+            (WIDE_FLOAT)traceMins[axis] - offsetRaw);
         traceWork.maxs[axis] = (float)(
-            (long double)traceMaxs[axis] - offsetRaw);
+            (WIDE_FLOAT)traceMaxs[axis] - offsetRaw);
         traceWork.start[axis] = (float)(
-            (long double)start[axis] + offsetRaw);
-        const long double endRaw =
-            (long double)end[axis] + offsetRaw;
+            (WIDE_FLOAT)start[axis] + offsetRaw);
+        const WIDE_FLOAT endRaw =
+            (WIDE_FLOAT)end[axis] + offsetRaw;
         traceWork.end[axis] = (float)endRaw;
-        const long double deltaRaw =
-            endRaw - (long double)traceWork.start[axis];
+        const WIDE_FLOAT deltaRaw =
+            endRaw - (WIDE_FLOAT)traceWork.start[axis];
         traceWork.delta[axis] = (float)deltaRaw;
         if (axis == 2)
             deltaZRaw = deltaRaw;
     }
     traceWork.deltaLengthSquared = (float)(
-        deltaZRaw * (long double)traceWork.delta[2] +
-        (long double)traceWork.delta[1] *
-            (long double)traceWork.delta[1] +
-        (long double)traceWork.delta[0] *
-            (long double)traceWork.delta[0]);
+        deltaZRaw * (WIDE_FLOAT)traceWork.delta[2] +
+        (WIDE_FLOAT)traceWork.delta[1] *
+            (WIDE_FLOAT)traceWork.delta[1] +
+        (WIDE_FLOAT)traceWork.delta[0] *
+            (WIDE_FLOAT)traceWork.delta[0]);
 
     if (sphere != NULL) {
         memcpy(
@@ -373,10 +373,10 @@ int32_t CM_SightTrace(
             traceWork.sphere.radius;
     }
 
-    const long double maxsSumRaw =
-        ((long double)traceWork.maxs[1] +
-         (long double)traceWork.maxs[2]) +
-        (long double)traceWork.maxs[0];
+    const WIDE_FLOAT maxsSumRaw =
+        ((WIDE_FLOAT)traceWork.maxs[1] +
+         (WIDE_FLOAT)traceWork.maxs[2]) +
+        (WIDE_FLOAT)traceWork.maxs[0];
     traceWork.maxsSum = (float)maxsSumRaw;
 
     traceWork.offsets[0][0] =
@@ -439,11 +439,11 @@ int32_t CM_SightTrace(
              * difference in x87 precision until its single binary32 store. */
             if (traceWork.start[axis] <
                 traceWork.end[axis]) {
-                traceWork.bounds[0][axis] = (float)(((long double)traceWork.start[axis] - sphereOffset) - traceWork.sphere.radius);
-                traceWork.bounds[1][axis] = (float)(((long double)traceWork.end[axis] + sphereOffset) + traceWork.sphere.radius);
+                traceWork.bounds[0][axis] = (float)(((WIDE_FLOAT)traceWork.start[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((WIDE_FLOAT)traceWork.end[axis] + sphereOffset) + traceWork.sphere.radius);
             } else {
-                traceWork.bounds[0][axis] = (float)(((long double)traceWork.end[axis] - sphereOffset) - traceWork.sphere.radius);
-                traceWork.bounds[1][axis] = (float)(((long double)traceWork.start[axis] + sphereOffset) + traceWork.sphere.radius);
+                traceWork.bounds[0][axis] = (float)(((WIDE_FLOAT)traceWork.end[axis] - sphereOffset) - traceWork.sphere.radius);
+                traceWork.bounds[1][axis] = (float)(((WIDE_FLOAT)traceWork.start[axis] + sphereOffset) + traceWork.sphere.radius);
             }
         }
     } else {

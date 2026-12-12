@@ -130,21 +130,21 @@ qboolean CG_DObjGetBoneBoundsWireframe(struct DObj_s *self,
         uint32_t selZ = cg_boxCornerSelectors[i][2];
 
         const vec3_t *bounds = &src->mins;
-        const long double px = bounds[selX][0];
-        const long double py = bounds[selY][1];
-        const long double pz = bounds[selZ][2];
+        const WIDE_FLOAT px = bounds[selX][0];
+        const WIDE_FLOAT py = bounds[selY][1];
+        const WIDE_FLOAT pz = bounds[selZ][2];
 
-        const long double outX =
+        const WIDE_FLOAT outX =
             ((px * bone->axis[0][0] + pz * bone->axis[2][0]) +
              py * bone->axis[1][0]) + bone->origin[0];
         out[i][0] = (float)outX;
 
-        const long double outY =
+        const WIDE_FLOAT outY =
             ((px * bone->axis[0][1] + pz * bone->axis[2][1]) +
              py * bone->axis[1][1]) + bone->origin[1];
         out[i][1] = (float)outY;
 
-        const long double outZ =
+        const WIDE_FLOAT outZ =
             ((px * bone->axis[0][2] + pz * bone->axis[2][2]) +
              py * bone->axis[1][2]) + bone->origin[2];
         out[i][2] = (float)outZ;

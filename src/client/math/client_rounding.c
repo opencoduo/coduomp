@@ -19,5 +19,5 @@ int32_t Script_BiasedRoundToInt(float value)
     /* Masked x87 FISTP returns the signed indefinite value for NaN and
      * out-of-range inputs; the portable conversion rounds the extended
      * difference to nearest even and keeps that result on every host. */
-    return coduo_fp_round_to_i32_extended((long double)value - (long double)bias);
+    return coduo_fp_round_to_i32_extended((WIDE_FLOAT)value - (WIDE_FLOAT)bias);
 }

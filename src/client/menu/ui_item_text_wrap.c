@@ -49,9 +49,9 @@ void Item_Text_Wrapped_Paint(itemDef_t *item, const char *text,
             width = display->textWidth(line, font, item->textscale, 0);
 
             /* bare FILD at 0x40017956: width stays an exact integer. */
-            x = (float)((long double)item->textRect.x +
-                        ((long double)item->textRect.w -
-                         (long double)width) * 0.5f);
+            x = (float)((WIDE_FLOAT)item->textRect.x +
+                        ((WIDE_FLOAT)item->textRect.w -
+                         (WIDE_FLOAT)width) * 0.5f);
         } else if (item->textalignment == UI_TEXT_ALIGN_RIGHT) {
             /* Class 1: the DLL spills textRect.x+textRect.w to a float slot
              * across the textWidth call (0x4001799b) and reloads it before
@@ -62,7 +62,7 @@ void Item_Text_Wrapped_Paint(itemDef_t *item, const char *text,
             font = item->font;
             display = DC;
             width = display->textWidth(line, font, item->textscale, 0);
-            x = (float)((long double)rightEdge - (long double)width);
+            x = (float)((WIDE_FLOAT)rightEdge - (WIDE_FLOAT)width);
         } else {
             x = item->textRect.x;
         }
@@ -75,7 +75,7 @@ void Item_Text_Wrapped_Paint(itemDef_t *item, const char *text,
         {
             int32_t lineStep = coduo_int32_from_bits(
                 (uint32_t)lineHeight + UI_TEXT_LINE_SPACING);
-            y = (float)((long double)lineStep + (long double)y);
+            y = (float)((WIDE_FLOAT)lineStep + (WIDE_FLOAT)y);
         }
         lineStart = newline + 1;
         newline = strchr(lineStart, UI_TEXT_HARD_NEWLINE);
@@ -92,9 +92,9 @@ void Item_Text_Wrapped_Paint(itemDef_t *item, const char *text,
             width = display->textWidth(lineStart, font, item->textscale, 0);
 
             /* bare FILD at 0x40017a59: width stays an exact integer. */
-            x = (float)((long double)item->textRect.x +
-                        ((long double)item->textRect.w -
-                         (long double)width) * 0.5f);
+            x = (float)((WIDE_FLOAT)item->textRect.x +
+                        ((WIDE_FLOAT)item->textRect.w -
+                         (WIDE_FLOAT)width) * 0.5f);
         } else if (item->textalignment == UI_TEXT_ALIGN_RIGHT) {
             /* Class 1: the DLL spills textRect.x+textRect.w to a float slot
              * across the textWidth call (0x40017a9e) and reloads it before
@@ -105,7 +105,7 @@ void Item_Text_Wrapped_Paint(itemDef_t *item, const char *text,
             font = item->font;
             display = DC;
             width = display->textWidth(lineStart, font, item->textscale, 0);
-            x = (float)((long double)rightEdge - (long double)width);
+            x = (float)((WIDE_FLOAT)rightEdge - (WIDE_FLOAT)width);
         } else {
             x = item->textRect.x;
         }

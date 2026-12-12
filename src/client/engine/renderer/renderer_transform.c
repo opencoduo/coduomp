@@ -17,17 +17,17 @@
 void R_WorldNormalToLocal(const vec3_t world, vec3_t local)
 {
     local[0] = (float)(
-        ((long double)tr.orientation.axis[0][0] * world[0] +
-         (long double)tr.orientation.axis[0][2] * world[2]) +
-        (long double)tr.orientation.axis[0][1] * world[1]);
+        ((WIDE_FLOAT)tr.orientation.axis[0][0] * world[0] +
+         (WIDE_FLOAT)tr.orientation.axis[0][2] * world[2]) +
+        (WIDE_FLOAT)tr.orientation.axis[0][1] * world[1]);
     local[1] = (float)(
-        ((long double)tr.orientation.axis[1][0] * world[0] +
-         (long double)tr.orientation.axis[1][2] * world[2]) +
-        (long double)tr.orientation.axis[1][1] * world[1]);
+        ((WIDE_FLOAT)tr.orientation.axis[1][0] * world[0] +
+         (WIDE_FLOAT)tr.orientation.axis[1][2] * world[2]) +
+        (WIDE_FLOAT)tr.orientation.axis[1][1] * world[1]);
     local[2] = (float)(
-        ((long double)tr.orientation.axis[2][0] * world[0] +
-         (long double)tr.orientation.axis[2][2] * world[2]) +
-        (long double)tr.orientation.axis[2][1] * world[1]);
+        ((WIDE_FLOAT)tr.orientation.axis[2][0] * world[0] +
+         (WIDE_FLOAT)tr.orientation.axis[2][2] * world[2]) +
+        (WIDE_FLOAT)tr.orientation.axis[2][1] * world[1]);
 }
 
 /* Source: CoDUOMP.exe 0x004e3b10..0x004e3bff.
@@ -41,46 +41,46 @@ void R_TransformModelToClip(const vec3_t source,
                             vec4_t eye, vec4_t clip)
 {
     eye[0] = (float)(
-        (((long double)modelMatrix[4] * source[1] +
-          (long double)modelMatrix[8] * source[2]) +
-         (long double)modelMatrix[0] * source[0]) +
+        (((WIDE_FLOAT)modelMatrix[4] * source[1] +
+          (WIDE_FLOAT)modelMatrix[8] * source[2]) +
+         (WIDE_FLOAT)modelMatrix[0] * source[0]) +
         modelMatrix[12]);
     eye[1] = (float)(
-        (((long double)modelMatrix[5] * source[1] +
-          (long double)modelMatrix[1] * source[0]) +
-         (long double)modelMatrix[9] * source[2]) +
+        (((WIDE_FLOAT)modelMatrix[5] * source[1] +
+          (WIDE_FLOAT)modelMatrix[1] * source[0]) +
+         (WIDE_FLOAT)modelMatrix[9] * source[2]) +
         modelMatrix[13]);
     eye[2] = (float)(
-        (((long double)modelMatrix[6] * source[1] +
-          (long double)modelMatrix[2] * source[0]) +
-         (long double)modelMatrix[10] * source[2]) +
+        (((WIDE_FLOAT)modelMatrix[6] * source[1] +
+          (WIDE_FLOAT)modelMatrix[2] * source[0]) +
+         (WIDE_FLOAT)modelMatrix[10] * source[2]) +
         modelMatrix[14]);
     eye[3] = (float)(
-        (((long double)modelMatrix[7] * source[1] +
-          (long double)modelMatrix[3] * source[0]) +
-         (long double)modelMatrix[11] * source[2]) +
+        (((WIDE_FLOAT)modelMatrix[7] * source[1] +
+          (WIDE_FLOAT)modelMatrix[3] * source[0]) +
+         (WIDE_FLOAT)modelMatrix[11] * source[2]) +
         modelMatrix[15]);
 
     clip[0] = (float)(
-        (((long double)projectionMatrix[12] * eye[3] +
-          (long double)projectionMatrix[8] * eye[2]) +
-         (long double)projectionMatrix[4] * eye[1]) +
-        (long double)projectionMatrix[0] * eye[0]);
+        (((WIDE_FLOAT)projectionMatrix[12] * eye[3] +
+          (WIDE_FLOAT)projectionMatrix[8] * eye[2]) +
+         (WIDE_FLOAT)projectionMatrix[4] * eye[1]) +
+        (WIDE_FLOAT)projectionMatrix[0] * eye[0]);
     clip[1] = (float)(
-        (((long double)projectionMatrix[13] * eye[3] +
-          (long double)projectionMatrix[1] * eye[0]) +
-         (long double)projectionMatrix[9] * eye[2]) +
-        (long double)projectionMatrix[5] * eye[1]);
+        (((WIDE_FLOAT)projectionMatrix[13] * eye[3] +
+          (WIDE_FLOAT)projectionMatrix[1] * eye[0]) +
+         (WIDE_FLOAT)projectionMatrix[9] * eye[2]) +
+        (WIDE_FLOAT)projectionMatrix[5] * eye[1]);
     clip[2] = (float)(
-        (((long double)projectionMatrix[14] * eye[3] +
-          (long double)projectionMatrix[2] * eye[0]) +
-         (long double)projectionMatrix[10] * eye[2]) +
-        (long double)projectionMatrix[6] * eye[1]);
+        (((WIDE_FLOAT)projectionMatrix[14] * eye[3] +
+          (WIDE_FLOAT)projectionMatrix[2] * eye[0]) +
+         (WIDE_FLOAT)projectionMatrix[10] * eye[2]) +
+        (WIDE_FLOAT)projectionMatrix[6] * eye[1]);
     clip[3] = (float)(
-        (((long double)projectionMatrix[15] * eye[3] +
-          (long double)projectionMatrix[3] * eye[0]) +
-         (long double)projectionMatrix[11] * eye[2]) +
-        (long double)projectionMatrix[7] * eye[1]);
+        (((WIDE_FLOAT)projectionMatrix[15] * eye[3] +
+          (WIDE_FLOAT)projectionMatrix[3] * eye[0]) +
+         (WIDE_FLOAT)projectionMatrix[11] * eye[2]) +
+        (WIDE_FLOAT)projectionMatrix[7] * eye[1]);
 }
 
 /* Source: CoDUOMP.exe 0x004e3c00..0x004e3d03.
@@ -94,46 +94,46 @@ void R_TransformHomogenousModelToClip(const vec4_t source,
                                       vec4_t eye, vec4_t clip)
 {
     eye[0] = (float)(
-        (((long double)modelMatrix[8] * source[2] +
-          (long double)modelMatrix[4] * source[1]) +
-         (long double)modelMatrix[12] * source[3]) +
-        (long double)modelMatrix[0] * source[0]);
+        (((WIDE_FLOAT)modelMatrix[8] * source[2] +
+          (WIDE_FLOAT)modelMatrix[4] * source[1]) +
+         (WIDE_FLOAT)modelMatrix[12] * source[3]) +
+        (WIDE_FLOAT)modelMatrix[0] * source[0]);
     eye[1] = (float)(
-        (((long double)modelMatrix[9] * source[2] +
-          (long double)modelMatrix[5] * source[1]) +
-         (long double)modelMatrix[1] * source[0]) +
-        (long double)modelMatrix[13] * source[3]);
+        (((WIDE_FLOAT)modelMatrix[9] * source[2] +
+          (WIDE_FLOAT)modelMatrix[5] * source[1]) +
+         (WIDE_FLOAT)modelMatrix[1] * source[0]) +
+        (WIDE_FLOAT)modelMatrix[13] * source[3]);
     eye[2] = (float)(
-        (((long double)modelMatrix[10] * source[2] +
-          (long double)modelMatrix[6] * source[1]) +
-         (long double)modelMatrix[2] * source[0]) +
-        (long double)modelMatrix[14] * source[3]);
+        (((WIDE_FLOAT)modelMatrix[10] * source[2] +
+          (WIDE_FLOAT)modelMatrix[6] * source[1]) +
+         (WIDE_FLOAT)modelMatrix[2] * source[0]) +
+        (WIDE_FLOAT)modelMatrix[14] * source[3]);
     eye[3] = (float)(
-        (((long double)modelMatrix[11] * source[2] +
-          (long double)modelMatrix[7] * source[1]) +
-         (long double)modelMatrix[3] * source[0]) +
-        (long double)modelMatrix[15] * source[3]);
+        (((WIDE_FLOAT)modelMatrix[11] * source[2] +
+          (WIDE_FLOAT)modelMatrix[7] * source[1]) +
+         (WIDE_FLOAT)modelMatrix[3] * source[0]) +
+        (WIDE_FLOAT)modelMatrix[15] * source[3]);
 
     clip[0] = (float)(
-        (((long double)projectionMatrix[8] * eye[2] +
-          (long double)projectionMatrix[4] * eye[1]) +
-         (long double)projectionMatrix[12] * eye[3]) +
-        (long double)projectionMatrix[0] * eye[0]);
+        (((WIDE_FLOAT)projectionMatrix[8] * eye[2] +
+          (WIDE_FLOAT)projectionMatrix[4] * eye[1]) +
+         (WIDE_FLOAT)projectionMatrix[12] * eye[3]) +
+        (WIDE_FLOAT)projectionMatrix[0] * eye[0]);
     clip[1] = (float)(
-        (((long double)projectionMatrix[9] * eye[2] +
-          (long double)projectionMatrix[5] * eye[1]) +
-         (long double)projectionMatrix[1] * eye[0]) +
-        (long double)projectionMatrix[13] * eye[3]);
+        (((WIDE_FLOAT)projectionMatrix[9] * eye[2] +
+          (WIDE_FLOAT)projectionMatrix[5] * eye[1]) +
+         (WIDE_FLOAT)projectionMatrix[1] * eye[0]) +
+        (WIDE_FLOAT)projectionMatrix[13] * eye[3]);
     clip[2] = (float)(
-        (((long double)projectionMatrix[10] * eye[2] +
-          (long double)projectionMatrix[6] * eye[1]) +
-         (long double)projectionMatrix[2] * eye[0]) +
-        (long double)projectionMatrix[14] * eye[3]);
+        (((WIDE_FLOAT)projectionMatrix[10] * eye[2] +
+          (WIDE_FLOAT)projectionMatrix[6] * eye[1]) +
+         (WIDE_FLOAT)projectionMatrix[2] * eye[0]) +
+        (WIDE_FLOAT)projectionMatrix[14] * eye[3]);
     clip[3] = (float)(
-        (((long double)projectionMatrix[11] * eye[2] +
-          (long double)projectionMatrix[7] * eye[1]) +
-         (long double)projectionMatrix[3] * eye[0]) +
-        (long double)projectionMatrix[15] * eye[3]);
+        (((WIDE_FLOAT)projectionMatrix[11] * eye[2] +
+          (WIDE_FLOAT)projectionMatrix[7] * eye[1]) +
+         (WIDE_FLOAT)projectionMatrix[3] * eye[0]) +
+        (WIDE_FLOAT)projectionMatrix[15] * eye[3]);
 }
 
 /* Source: CoDUOMP.exe 0x004e3d10..0x004e3d93.
@@ -147,25 +147,25 @@ void R_TransformClipToWindow(const vec4_t clip,
                              vec4_t normalized, vec4_t window)
 {
     normalized[0] = (float)(
-        (long double)clip[0] / clip[3]);
+        (WIDE_FLOAT)clip[0] / clip[3]);
     normalized[1] = (float)(
-        (long double)clip[1] / clip[3]);
+        (WIDE_FLOAT)clip[1] / clip[3]);
     normalized[2] = (float)(
-        ((long double)clip[2] + clip[3]) /
-        ((long double)clip[3] + clip[3]));
+        ((WIDE_FLOAT)clip[2] + clip[3]) /
+        ((WIDE_FLOAT)clip[3] + clip[3]));
 
     window[0] = (float)(
-        ((long double)normalized[0] + 1.0L) *
-        (long double)viewParms->viewportWidth * 0.5L);
+        ((WIDE_FLOAT)normalized[0] + 1.0L) *
+        (WIDE_FLOAT)viewParms->viewportWidth * 0.5L);
     window[1] = (float)(
-        (long double)viewParms->viewportHeight *
-        ((long double)normalized[1] + 1.0L) * 0.5L);
+        (WIDE_FLOAT)viewParms->viewportHeight *
+        ((WIDE_FLOAT)normalized[1] + 1.0L) * 0.5L);
     window[2] = normalized[2];
 
     window[0] = (float)coduomp_crt_floor(
-        (double)((long double)window[0] + 0.5L));
+        (double)((WIDE_FLOAT)window[0] + 0.5L));
     window[1] = (float)coduomp_crt_floor(
-        (double)((long double)window[1] + 0.5L));
+        (double)((WIDE_FLOAT)window[1] + 0.5L));
 }
 
 /* Source: CoDUOMP.exe 0x004e3da0..0x004e3e41.
@@ -180,24 +180,24 @@ void myGlMultMatrix(const float left[16], const float right[16],
         const int32_t base = row * 4;
 
         product[base] = (float)(
-            (((long double)left[base + 2] * right[8] +
-              (long double)left[base + 3] * right[12]) +
-             (long double)left[base + 1] * right[4]) +
-            (long double)left[base] * right[0]);
+            (((WIDE_FLOAT)left[base + 2] * right[8] +
+              (WIDE_FLOAT)left[base + 3] * right[12]) +
+             (WIDE_FLOAT)left[base + 1] * right[4]) +
+            (WIDE_FLOAT)left[base] * right[0]);
         product[base + 1] = (float)(
-            (((long double)left[base + 3] * right[13] +
-              (long double)left[base + 1] * right[5]) +
-             (long double)left[base + 2] * right[9]) +
-            (long double)left[base] * right[1]);
+            (((WIDE_FLOAT)left[base + 3] * right[13] +
+              (WIDE_FLOAT)left[base + 1] * right[5]) +
+             (WIDE_FLOAT)left[base + 2] * right[9]) +
+            (WIDE_FLOAT)left[base] * right[1]);
         product[base + 2] = (float)(
-            (((long double)left[base + 3] * right[14] +
-              (long double)left[base + 1] * right[6]) +
-             (long double)left[base] * right[2]) +
-            (long double)left[base + 2] * right[10]);
+            (((WIDE_FLOAT)left[base + 3] * right[14] +
+              (WIDE_FLOAT)left[base + 1] * right[6]) +
+             (WIDE_FLOAT)left[base] * right[2]) +
+            (WIDE_FLOAT)left[base + 2] * right[10]);
         product[base + 3] = (float)(
-            (((long double)left[base + 2] * right[11] +
-              (long double)left[base + 3] * right[15]) +
-             (long double)left[base + 1] * right[7]) +
-            (long double)left[base] * right[3]);
+            (((WIDE_FLOAT)left[base + 2] * right[11] +
+              (WIDE_FLOAT)left[base + 3] * right[15]) +
+             (WIDE_FLOAT)left[base + 1] * right[7]) +
+            (WIDE_FLOAT)left[base] * right[3]);
     }
 }

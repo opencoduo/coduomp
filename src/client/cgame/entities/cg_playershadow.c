@@ -91,7 +91,7 @@ qboolean CG_PlayerShadow(float *shadowPlane, centity_t *cent)
      * dist ([ESP+0x8]) straight through the FMUL by alpha0 at 0x30032d51 with
      * no intermediate float store; the single rounding is the FSTP at
      * 0x30032d63 that materializes the CG_ImpactMark red/green/blue argument. */
-    long double       scale;
+    WIDE_FLOAT       scale;
 
     *shadowPlane = 0.0f;
 
@@ -136,8 +136,8 @@ qboolean CG_PlayerShadow(float *shadowPlane, centity_t *cent)
     if (!(dist > 250.0f)) {
         return qtrue;
     } else if (dist < 512.0) {
-        scale = ((long double)dist - 250.0L) *
-                (long double)0.0038167938931297709;
+        scale = ((WIDE_FLOAT)dist - 250.0L) *
+                (WIDE_FLOAT)0.0038167938931297709;
     } else if (dist > 1024.0) {
         /* 0x30032d36 test ah,0x41 / 0x30032d39 je: the far cull is taken only when
          * C0=0 AND C3=0, i.e. dist STRICTLY > 1024.0. At dist == 1024.0 (C3=1) the
@@ -145,7 +145,7 @@ qboolean CG_PlayerShadow(float *shadowPlane, centity_t *cent)
          * and still draws the mark / returns qtrue. A prior pass used >= 1024.0. */
         return qfalse;
     } else {
-        scale = 1.0L - ((long double)dist - 512.0L) * 0.001953125L;
+        scale = 1.0L - ((WIDE_FLOAT)dist - 512.0L) * 0.001953125L;
     }
 
     scale = scale * alpha0;

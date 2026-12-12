@@ -45,39 +45,39 @@ qboolean CM_TraceWorkIntersectsBounds(const traceWork_t *traceWork,
     /* X subtracts two live sums; Y reloads only the trace sum. Z reloads
      * both sums but retains their difference through the cross products. */
     const float centerDeltaX = (float)(
-        ((long double)traceWork->end[0] + traceWork->start[0]) -
-        ((long double)maxs[0] + mins[0]));
-    const float traceCenterY = (float)((long double)traceWork->end[1] + traceWork->start[1]);
-    const float centerDeltaY = (float)((long double)traceCenterY - ((long double)maxs[1] + mins[1]));
-    const float boundsCenterZ = (float)((long double)maxs[2] + mins[2]);
-    const float traceCenterZ = (float)((long double)traceWork->end[2] + traceWork->start[2]);
-    const long double centerDeltaZRaw = (long double)traceCenterZ - boundsCenterZ;
-    const long double crossX =
-        (long double)traceWork->delta[1] * centerDeltaZRaw -
-        (long double)traceWork->delta[2] * centerDeltaY;
-    const long double projectedX =
-        (long double)boundsSize[1] * traceBoundsSize[2] +
-        (long double)boundsSize[2] * traceBoundsSize[1];
+        ((WIDE_FLOAT)traceWork->end[0] + traceWork->start[0]) -
+        ((WIDE_FLOAT)maxs[0] + mins[0]));
+    const float traceCenterY = (float)((WIDE_FLOAT)traceWork->end[1] + traceWork->start[1]);
+    const float centerDeltaY = (float)((WIDE_FLOAT)traceCenterY - ((WIDE_FLOAT)maxs[1] + mins[1]));
+    const float boundsCenterZ = (float)((WIDE_FLOAT)maxs[2] + mins[2]);
+    const float traceCenterZ = (float)((WIDE_FLOAT)traceWork->end[2] + traceWork->start[2]);
+    const WIDE_FLOAT centerDeltaZRaw = (WIDE_FLOAT)traceCenterZ - boundsCenterZ;
+    const WIDE_FLOAT crossX =
+        (WIDE_FLOAT)traceWork->delta[1] * centerDeltaZRaw -
+        (WIDE_FLOAT)traceWork->delta[2] * centerDeltaY;
+    const WIDE_FLOAT projectedX =
+        (WIDE_FLOAT)boundsSize[1] * traceBoundsSize[2] +
+        (WIDE_FLOAT)boundsSize[2] * traceBoundsSize[1];
     if (projectedX * projectedX < crossX * crossX) {
         return qfalse;
     }
 
-    const long double crossY =
-        (long double)traceWork->delta[2] * centerDeltaX -
-        (long double)traceWork->delta[0] * centerDeltaZRaw;
-    const long double projectedY =
-        (long double)boundsSize[0] * traceBoundsSize[2] +
-        (long double)boundsSize[2] * traceBoundsSize[0];
+    const WIDE_FLOAT crossY =
+        (WIDE_FLOAT)traceWork->delta[2] * centerDeltaX -
+        (WIDE_FLOAT)traceWork->delta[0] * centerDeltaZRaw;
+    const WIDE_FLOAT projectedY =
+        (WIDE_FLOAT)boundsSize[0] * traceBoundsSize[2] +
+        (WIDE_FLOAT)boundsSize[2] * traceBoundsSize[0];
     if (projectedY * projectedY < crossY * crossY) {
         return qfalse;
     }
 
-    const long double crossZ =
-        (long double)traceWork->delta[0] * centerDeltaY -
-        (long double)traceWork->delta[1] * centerDeltaX;
-    const long double projectedZ =
-        (long double)boundsSize[0] * traceBoundsSize[1] +
-        (long double)boundsSize[1] * traceBoundsSize[0];
+    const WIDE_FLOAT crossZ =
+        (WIDE_FLOAT)traceWork->delta[0] * centerDeltaY -
+        (WIDE_FLOAT)traceWork->delta[1] * centerDeltaX;
+    const WIDE_FLOAT projectedZ =
+        (WIDE_FLOAT)boundsSize[0] * traceBoundsSize[1] +
+        (WIDE_FLOAT)boundsSize[1] * traceBoundsSize[0];
     if (projectedZ * projectedZ < crossZ * crossZ) {
         return qfalse;
     }
@@ -97,29 +97,29 @@ qboolean CM_TraceLineSkipsBox(const vec3_t start, const vec3_t end,
     for (;;) {
         for (int32_t axis = 0; axis < 3; ++axis) {
             const float startOffset = (float)(
-                ((long double)start[axis] - bounds[axis]) * sideScale);
-            const long double endOffset =
-                ((long double)end[axis] - bounds[axis]) * sideScale;
+                ((WIDE_FLOAT)start[axis] - bounds[axis]) * sideScale);
+            const WIDE_FLOAT endOffset =
+                ((WIDE_FLOAT)end[axis] - bounds[axis]) * sideScale;
 
             if (startOffset > 0.0f) {
                 if (endOffset > 0.0L) {
                     return qtrue;
                 }
-                const long double offsetDelta =
-                    (long double)startOffset - endOffset;
-                if ((long double)enterFraction * offsetDelta < startOffset) {
+                const WIDE_FLOAT offsetDelta =
+                    (WIDE_FLOAT)startOffset - endOffset;
+                if ((WIDE_FLOAT)enterFraction * offsetDelta < startOffset) {
                     enterFraction = (float)(
-                        (long double)startOffset / offsetDelta);
+                        (WIDE_FLOAT)startOffset / offsetDelta);
                     if (leaveFraction <= enterFraction) {
                         return qtrue;
                     }
                 }
             } else if (endOffset > 0.0L) {
-                const long double offsetDelta =
-                    (long double)startOffset - endOffset;
-                if ((long double)leaveFraction * offsetDelta < startOffset) {
+                const WIDE_FLOAT offsetDelta =
+                    (WIDE_FLOAT)startOffset - endOffset;
+                if ((WIDE_FLOAT)leaveFraction * offsetDelta < startOffset) {
                     leaveFraction = (float)(
-                        (long double)startOffset / offsetDelta);
+                        (WIDE_FLOAT)startOffset / offsetDelta);
                     if (leaveFraction <= enterFraction) {
                         return qtrue;
                     }

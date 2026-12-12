@@ -31,47 +31,47 @@ int32_t CM_SightTraceThroughBrush(
                 /* 0x428b30..0x428b3f: the bound difference and signed
                  * product stay wide until this binary32 store. */
                 const float startDistance = (float)(
-                    ((long double)traceWork->start[axis] -
+                    ((WIDE_FLOAT)traceWork->start[axis] -
                      brushBounds[axis]) *
                         sign -
                     traceWork->sphereExtents[axis]);
-                const long double endDistanceRaw =
-                    ((long double)traceWork->end[axis] -
+                const WIDE_FLOAT endDistanceRaw =
+                    ((WIDE_FLOAT)traceWork->end[axis] -
                      brushBounds[axis]) *
                         sign -
                     traceWork->sphereExtents[axis];
 
                 if (startDistance > 0.0f) {
                     const float fractionDelta = (float)(
-                        (long double)startDistance -
+                        (WIDE_FLOAT)startDistance -
                         endDistanceRaw);
                     if (endDistanceRaw > 0.0L)
                         return 0;
 
                     /* 0x428b7a, 0x428d42, 0x428e1c and 0x428f55 compare the
                      * enter product without a binary32 store. */
-                    if ((long double)enterFraction *
+                    if ((WIDE_FLOAT)enterFraction *
                             fractionDelta <
                         startDistance) {
-                        const long double enterCandidate =
-                            (long double)startDistance /
-                            (long double)fractionDelta;
+                        const WIDE_FLOAT enterCandidate =
+                            (WIDE_FLOAT)startDistance /
+                            (WIDE_FLOAT)fractionDelta;
                         enterFraction = (float)enterCandidate;
-                        if ((long double)leaveFraction <=
+                        if ((WIDE_FLOAT)leaveFraction <=
                             enterCandidate) {
                             return 0;
                         }
                     }
                 } else if (endDistanceRaw > 0.0L) {
-                    const long double
+                    const WIDE_FLOAT
                         fractionDeltaRaw =
-                            (long double)startDistance -
+                            (WIDE_FLOAT)startDistance -
                             endDistanceRaw;
-                    if ((long double)leaveFraction *
+                    if ((WIDE_FLOAT)leaveFraction *
                             fractionDeltaRaw <
                         startDistance) {
                         leaveFraction = (float)(
-                            (long double)startDistance /
+                            (WIDE_FLOAT)startDistance /
                             fractionDeltaRaw);
                         if (leaveFraction <=
                             enterFraction) {
@@ -96,24 +96,24 @@ int32_t CM_SightTraceThroughBrush(
              --sideCount, ++side) {
             const cplane_t *const plane =
                 side->plane;
-            const long double planeDistanceRaw =
-                (long double)plane->dist +
+            const WIDE_FLOAT planeDistanceRaw =
+                (WIDE_FLOAT)plane->dist +
                 traceWork->sphere.radius;
-            const long double sphereOffsetRaw =
-                ((long double)plane->normal[0] *
+            const WIDE_FLOAT sphereOffsetRaw =
+                ((WIDE_FLOAT)plane->normal[0] *
                       traceWork->sphere.offset[0] +
-                  (long double)plane->normal[1] *
+                  (WIDE_FLOAT)plane->normal[1] *
                       traceWork->sphere.offset[1]) +
-                (long double)plane->normal[2] *
+                (WIDE_FLOAT)plane->normal[2] *
                     traceWork->sphere.offset[2];
-            long double localStart[3];
+            WIDE_FLOAT localStart[3];
             vec3_t localEnd;
 
             if (sphereOffsetRaw > 0.0L) {
                 for (int32_t axis = 0;
                      axis < 3; ++axis) {
                     localStart[axis] =
-                        (long double)traceWork->start[axis] -
+                        (WIDE_FLOAT)traceWork->start[axis] -
                         traceWork->sphere
                             .offset[axis];
                     localEnd[axis] =
@@ -125,7 +125,7 @@ int32_t CM_SightTraceThroughBrush(
                 for (int32_t axis = 0;
                      axis < 3; ++axis) {
                     localStart[axis] =
-                        (long double)traceWork->start[axis] +
+                        (WIDE_FLOAT)traceWork->start[axis] +
                         traceWork->sphere
                             .offset[axis];
                     localEnd[axis] =
@@ -143,43 +143,43 @@ int32_t CM_SightTraceThroughBrush(
                 localStart[1] *
                     plane->normal[1] -
                 planeDistanceRaw);
-            const long double endDistanceRaw =
-                ((long double)localEnd[0] *
+            const WIDE_FLOAT endDistanceRaw =
+                ((WIDE_FLOAT)localEnd[0] *
                       plane->normal[0] +
-                 (long double)localEnd[2] *
+                 (WIDE_FLOAT)localEnd[2] *
                       plane->normal[2]) +
-                (long double)localEnd[1] *
+                (WIDE_FLOAT)localEnd[1] *
                     plane->normal[1] -
                 planeDistanceRaw;
 
             if (startDistance > 0.0f) {
                 const float fractionDelta = (float)(
-                    (long double)startDistance -
+                    (WIDE_FLOAT)startDistance -
                     endDistanceRaw);
                 if (endDistanceRaw > 0.0L)
                     return 0;
 
-                if ((long double)enterFraction *
+                if ((WIDE_FLOAT)enterFraction *
                         fractionDelta <
                     startDistance) {
-                    const long double enterCandidate =
-                        (long double)startDistance /
-                        (long double)fractionDelta;
+                    const WIDE_FLOAT enterCandidate =
+                        (WIDE_FLOAT)startDistance /
+                        (WIDE_FLOAT)fractionDelta;
                     enterFraction = (float)enterCandidate;
-                    if ((long double)leaveFraction <=
+                    if ((WIDE_FLOAT)leaveFraction <=
                         enterCandidate) {
                         return 0;
                     }
                 }
             } else if (endDistanceRaw > 0.0L) {
-                const long double fractionDeltaRaw =
-                    (long double)startDistance -
+                const WIDE_FLOAT fractionDeltaRaw =
+                    (WIDE_FLOAT)startDistance -
                     endDistanceRaw;
-                if ((long double)leaveFraction *
+                if ((WIDE_FLOAT)leaveFraction *
                         fractionDeltaRaw <
                     startDistance) {
                     leaveFraction = (float)(
-                        (long double)startDistance /
+                        (WIDE_FLOAT)startDistance /
                         fractionDeltaRaw);
                     if (leaveFraction <=
                         enterFraction) {
@@ -194,45 +194,45 @@ int32_t CM_SightTraceThroughBrush(
                  axis < 3; ++axis) {
                 /* 0x428dd4..0x428de0 mirrors the sphere pass. */
                 const float startDistance = (float)(
-                    ((long double)traceWork->start[axis] -
+                    ((WIDE_FLOAT)traceWork->start[axis] -
                      brushBounds[axis]) *
                         sign -
                     traceWork->maxs[axis]);
-                const long double endDistanceRaw =
-                    ((long double)traceWork->end[axis] -
+                const WIDE_FLOAT endDistanceRaw =
+                    ((WIDE_FLOAT)traceWork->end[axis] -
                      brushBounds[axis]) *
                         sign -
                     traceWork->maxs[axis];
 
                 if (startDistance > 0.0f) {
                     const float fractionDelta = (float)(
-                        (long double)startDistance -
+                        (WIDE_FLOAT)startDistance -
                         endDistanceRaw);
                     if (endDistanceRaw > 0.0L)
                         return 0;
 
-                    if ((long double)enterFraction *
+                    if ((WIDE_FLOAT)enterFraction *
                             fractionDelta <
                         startDistance) {
-                        const long double enterCandidate =
-                            (long double)startDistance /
-                            (long double)fractionDelta;
+                        const WIDE_FLOAT enterCandidate =
+                            (WIDE_FLOAT)startDistance /
+                            (WIDE_FLOAT)fractionDelta;
                         enterFraction = (float)enterCandidate;
-                        if ((long double)leaveFraction <=
+                        if ((WIDE_FLOAT)leaveFraction <=
                             enterCandidate) {
                             return 0;
                         }
                     }
                 } else if (endDistanceRaw > 0.0L) {
-                    const long double
+                    const WIDE_FLOAT
                         fractionDeltaRaw =
-                            (long double)startDistance -
+                            (WIDE_FLOAT)startDistance -
                             endDistanceRaw;
-                    if ((long double)leaveFraction *
+                    if ((WIDE_FLOAT)leaveFraction *
                             fractionDeltaRaw <
                         startDistance) {
                         leaveFraction = (float)(
-                            (long double)startDistance /
+                            (WIDE_FLOAT)startDistance /
                             fractionDeltaRaw);
                         if (leaveFraction <=
                             enterFraction) {
@@ -260,59 +260,59 @@ int32_t CM_SightTraceThroughBrush(
             const float *const cornerOffset =
                 traceWork->offsets[
                     plane->signbits];
-            const long double planeDistanceRaw =
-                (long double)plane->dist -
-                (((long double)cornerOffset[2] *
+            const WIDE_FLOAT planeDistanceRaw =
+                (WIDE_FLOAT)plane->dist -
+                (((WIDE_FLOAT)cornerOffset[2] *
                       plane->normal[2] +
-                  (long double)cornerOffset[1] *
+                  (WIDE_FLOAT)cornerOffset[1] *
                       plane->normal[1]) +
-                 (long double)cornerOffset[0] *
+                 (WIDE_FLOAT)cornerOffset[0] *
                      plane->normal[0]);
             const float startDistance = (float)(
-                ((long double)traceWork->start[0] *
+                ((WIDE_FLOAT)traceWork->start[0] *
                       plane->normal[0] +
-                 (long double)traceWork->start[2] *
+                 (WIDE_FLOAT)traceWork->start[2] *
                       plane->normal[2]) +
-                (long double)traceWork->start[1] *
+                (WIDE_FLOAT)traceWork->start[1] *
                     plane->normal[1] -
                 planeDistanceRaw);
-            const long double endDistanceRaw =
-                ((long double)traceWork->end[0] *
+            const WIDE_FLOAT endDistanceRaw =
+                ((WIDE_FLOAT)traceWork->end[0] *
                       plane->normal[0] +
-                 (long double)traceWork->end[2] *
+                 (WIDE_FLOAT)traceWork->end[2] *
                       plane->normal[2]) +
-                (long double)traceWork->end[1] *
+                (WIDE_FLOAT)traceWork->end[1] *
                     plane->normal[1] -
                 planeDistanceRaw;
 
             if (startDistance > 0.0f) {
                 const float fractionDelta = (float)(
-                    (long double)startDistance -
+                    (WIDE_FLOAT)startDistance -
                     endDistanceRaw);
                 if (endDistanceRaw > 0.0L)
                     return 0;
 
-                if ((long double)enterFraction *
+                if ((WIDE_FLOAT)enterFraction *
                         fractionDelta <
                     startDistance) {
-                    const long double enterCandidate =
-                        (long double)startDistance /
-                        (long double)fractionDelta;
+                    const WIDE_FLOAT enterCandidate =
+                        (WIDE_FLOAT)startDistance /
+                        (WIDE_FLOAT)fractionDelta;
                     enterFraction = (float)enterCandidate;
-                    if ((long double)leaveFraction <=
+                    if ((WIDE_FLOAT)leaveFraction <=
                         enterCandidate) {
                         return 0;
                     }
                 }
             } else if (endDistanceRaw > 0.0L) {
-                const long double fractionDeltaRaw =
-                    (long double)startDistance -
+                const WIDE_FLOAT fractionDeltaRaw =
+                    (WIDE_FLOAT)startDistance -
                     endDistanceRaw;
-                if ((long double)leaveFraction *
+                if ((WIDE_FLOAT)leaveFraction *
                         fractionDeltaRaw <
                     startDistance) {
                     leaveFraction = (float)(
-                        (long double)startDistance /
+                        (WIDE_FLOAT)startDistance /
                         fractionDeltaRaw);
                     if (leaveFraction <=
                         enterFraction) {

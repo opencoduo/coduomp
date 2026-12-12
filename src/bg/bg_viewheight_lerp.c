@@ -41,7 +41,7 @@ enum {
                                      *        viewHeightLerpDown != 0 */
 };
 
-long double PM_GetViewHeightLerp(int32_t fromViewheight, int32_t toViewheight)
+WIDE_FLOAT PM_GetViewHeightLerp(int32_t fromViewheight, int32_t toViewheight)
 {
     pmove_t *move = pm;      /* [0x30539850] */
     playerState_t *ps = move->ps;          /* EAX = [EDI] */
@@ -130,7 +130,7 @@ long double PM_GetViewHeightLerp(int32_t fromViewheight, int32_t toViewheight)
      * the quotient is never stored to a float slot before the clamp/return, so
      * it stays 80-bit (long double). A float frac (or float casts on the
      * operands) would round where the DLL does not. */
-    long double frac = (long double)elapsed / durationMs;
+    WIDE_FLOAT frac = (WIDE_FLOAT)elapsed / durationMs;
 
     /*
      * 0x3000aa32..: clamp to [0,1] with the x87 FCOM/FNSTSW/TEST-AH idioms.

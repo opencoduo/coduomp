@@ -23,7 +23,7 @@
 #include "compat/coduo_int32_bits.h"
 
 
-long double PM_ViewHeightTableLerp(int32_t percent,
+WIDE_FLOAT PM_ViewHeightTableLerp(int32_t percent,
                                    const pmLerpEntry_t *table, float *out)
 {
     // TEST ESI,ESI / JZ 0x3000a907: percent == 0 returns table[0] verbatim.
@@ -41,7 +41,7 @@ long double PM_ViewHeightTableLerp(int32_t percent,
             if (curPercent == percent) {
                 // Exact match: return table[i] verbatim.
                 *out = (float)table[i].originAdjust; // FILD [EAX+8] ; FSTP [EBX]
-                return (long double)table[i].height; // FLD  [EAX+4]
+                return (WIDE_FLOAT)table[i].height; // FLD  [EAX+4]
             }
             // JG 0x3000a921: table[i].percent > percent -> interpolate.
             if (curPercent > percent) {
@@ -56,20 +56,20 @@ long double PM_ViewHeightTableLerp(int32_t percent,
                 int32_t den = coduo_int32_from_bits((uint32_t)cur->percent -
                                                (uint32_t)prev->percent);
                 /* FILD num; FIDIV den leaves t live in x87 for both interpolations. */
-                long double t = (long double)num / den;
+                WIDE_FLOAT t = (WIDE_FLOAT)num / den;
 
                 // originAdjust (int) diff, interpolated in float, stored through *out.
                 int32_t db = coduo_int32_from_bits((uint32_t)cur->originAdjust -
                                               (uint32_t)prev->originAdjust);
                 // FILD db (bare) ; FMUL t ; FIADD prev.originAdjust (integer add) ; FSTP [EBX]
-                long double interpolatedOrigin = (long double)db * t;
+                WIDE_FLOAT interpolatedOrigin = (WIDE_FLOAT)db * t;
                 interpolatedOrigin += prev->originAdjust;
                 *out = (float)interpolatedOrigin;
 
                 // height (float) diff, interpolated, returned in ST0.
                 // FLD cur.height ; FSUB prev.height ; FMULP by t ; FADD prev.height
-                long double interpolatedHeight =
-                    (long double)cur->height - prev->height;
+                WIDE_FLOAT interpolatedHeight =
+                    (WIDE_FLOAT)cur->height - prev->height;
                 interpolatedHeight *= t;
                 interpolatedHeight += prev->height;
                 return interpolatedHeight;
@@ -87,5 +87,5 @@ long double PM_ViewHeightTableLerp(int32_t percent,
     // 0x3000a907: percent == 0, or the scan reached the -1 terminator without
     // finding percent <= entry -> return table[0] verbatim.
     *out = (float)table[0].originAdjust; // FILD [EDI+8] ; FSTP [EBX]
-    return (long double)table[0].height; // FLD  [EDI+4]
+    return (WIDE_FLOAT)table[0].height; // FLD  [EDI+4]
 }

@@ -95,9 +95,9 @@ qboolean CG_PickSoundAlias(cgVoiceChatTable_t *table,
         //   _ftol2 consumes the raw ST0 left by the FILD/FMUL/FIMUL chain, so the
         //   product stays 80-bit (no intermediate float `scaled` store).
         int32_t r = coduo_fp_to_i32_extended(
-            (long double)coduo_crt_rand() *
-            (long double)(1.0f / 32768.0f) *
-            (long double)table->entries[i].variantCount);
+            (WIDE_FLOAT)coduo_crt_rand() *
+            (WIDE_FLOAT)(1.0f / 32768.0f) *
+            (WIDE_FLOAT)table->entries[i].variantCount);
 
         // 0x30039f75 IMUL ESI,ESI,0x491 : ESI = i * 0x491 (0x491*4 == 0x1244,
         //   so ESI*4 == i*0x1244 == entry byte offset; ECX below reuses this).

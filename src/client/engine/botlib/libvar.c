@@ -23,7 +23,7 @@ float LibVarStringValue(const char *string)
     /* CoDUOMP.exe 0x004421d5..0x0044223e keeps the accumulator in x87 st(0)
      * for the whole scan; only the caller stores the result to float
      * (0x00442472). */
-    long double value = 0.0L;
+    WIDE_FLOAT value = 0.0L;
 
     while (*string != '\0') {
         const int32_t character = (int8_t)*string;
@@ -37,10 +37,10 @@ float LibVarStringValue(const char *string)
 
         const int32_t digit = (int8_t)*string - '0';
         if (decimalDivisor != 0) {
-            value += (long double)digit / (long double)decimalDivisor;
+            value += (WIDE_FLOAT)digit / (WIDE_FLOAT)decimalDivisor;
             decimalDivisor *= LIBVAR_DECIMAL_RADIX;
         } else {
-            value = value * (long double)LIBVAR_DECIMAL_RADIX + (long double)digit;
+            value = value * (WIDE_FLOAT)LIBVAR_DECIMAL_RADIX + (WIDE_FLOAT)digit;
         }
         ++string;
     }

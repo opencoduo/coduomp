@@ -86,14 +86,14 @@ void CG_FilledBar(int flags,
      * place through the caller's pointer, exactly as the machine code does. */
     if ((flags & CG_FILLEDBAR_NO_ALPHA_FADE) == 0) {
         qboolean color3Present = color3 != NULL;           /* 0x3001c63e TEST EDX */
-        color[3] = (float)((long double)cg_hudAlpha_vmCvar.value *
-                           (long double)color[3]);            /* 0x3001c640 */
+        color[3] = (float)((WIDE_FLOAT)cg_hudAlpha_vmCvar.value *
+                           (WIDE_FLOAT)color[3]);            /* 0x3001c640 */
         if (color3Present) {
-            color3[3] = (float)((long double)cg_hudAlpha_vmCvar.value *
-                                (long double)color3[3]); /* 0x3001c650: *(EDX+0xc) */
+            color3[3] = (float)((WIDE_FLOAT)cg_hudAlpha_vmCvar.value *
+                                (WIDE_FLOAT)color3[3]); /* 0x3001c650: *(EDX+0xc) */
         }
-        fill[3] = (float)((long double)cg_hudAlpha_vmCvar.value *
-                          (long double)fill[3]);               /* 0x3001c65c */
+        fill[3] = (float)((WIDE_FLOAT)cg_hudAlpha_vmCvar.value *
+                          (WIDE_FLOAT)fill[3]);               /* 0x3001c65c */
     }
 
     /* Optional frac-blend of the span color between the base color and color3
@@ -110,15 +110,15 @@ void CG_FilledBar(int flags,
      * frac*color3[i] term is the left addend, so that order is preserved here. */
     vec4_t blend;
     if ((flags & CG_FILLEDBAR_BLEND_COLOR3) != 0) {
-        long double inverse = 1.0L - (long double)frac;
-        blend[0] = (float)((long double)frac * (long double)color3[0] +
-                           inverse * (long double)color[0]); /* 0x3001c67e..0x3001c68c */
-        blend[1] = (float)((long double)frac * (long double)color3[1] +
-                           inverse * (long double)color[1]); /* 0x3001c690..0x3001c69f */
-        blend[2] = (float)((long double)frac * (long double)color3[2] +
-                           inverse * (long double)color[2]); /* 0x3001c6a3..0x3001c6b2 */
-        blend[3] = (float)((long double)frac * (long double)color3[3] +
-                           inverse * (long double)color[3]); /* 0x3001c6b6..0x3001c6c5 */
+        WIDE_FLOAT inverse = 1.0L - (WIDE_FLOAT)frac;
+        blend[0] = (float)((WIDE_FLOAT)frac * (WIDE_FLOAT)color3[0] +
+                           inverse * (WIDE_FLOAT)color[0]); /* 0x3001c67e..0x3001c68c */
+        blend[1] = (float)((WIDE_FLOAT)frac * (WIDE_FLOAT)color3[1] +
+                           inverse * (WIDE_FLOAT)color[1]); /* 0x3001c690..0x3001c69f */
+        blend[2] = (float)((WIDE_FLOAT)frac * (WIDE_FLOAT)color3[2] +
+                           inverse * (WIDE_FLOAT)color[2]); /* 0x3001c6a3..0x3001c6b2 */
+        blend[3] = (float)((WIDE_FLOAT)frac * (WIDE_FLOAT)color3[3] +
+                           inverse * (WIDE_FLOAT)color[3]); /* 0x3001c6b6..0x3001c6c5 */
     }
 
     /* Optional background fill (0x3001c6c9 TEST EAX,EAX, EAX = flags & 0x10). When
@@ -128,13 +128,13 @@ void CG_FilledBar(int flags,
 
         if ((flags & CG_FILLEDBAR_NO_INSET) == 0) {    /* 0x3001c6ee TEST BL,0x40 */
             if ((flags & CG_FILLEDBAR_INSET_VERT) != 0) { /* 0x3001c6f3 TEST BL,0x20 */
-                y = (float)((long double)y + 3.0f);     /* 0x3001c6f8 FADD 0x3007be5c */
-                height = (float)((long double)height - 6.0f); /* 0x3001c706 FSUB 0x3007bddc */
+                y = (float)((WIDE_FLOAT)y + 3.0f);     /* 0x3001c6f8 FADD 0x3007be5c */
+                height = (float)((WIDE_FLOAT)height - 6.0f); /* 0x3001c706 FSUB 0x3007bddc */
             } else {
-                x = (float)((long double)x + 1.0f);     /* 0x3001c712 FADD 0x3007bce0 */
-                y = (float)((long double)y + 1.0f);     /* 0x3001c720 FADD 0x3007bce0 */
-                width = (float)((long double)width - 2.0f); /* 0x3001c72e FSUB 0x3007bce4 */
-                height = (float)((long double)height - 2.0f); /* 0x3001c73c FSUB 0x3007bce4 */
+                x = (float)((WIDE_FLOAT)x + 1.0f);     /* 0x3001c712 FADD 0x3007bce0 */
+                y = (float)((WIDE_FLOAT)y + 1.0f);     /* 0x3001c720 FADD 0x3007bce0 */
+                width = (float)((WIDE_FLOAT)width - 2.0f); /* 0x3001c72e FSUB 0x3007bce4 */
+                height = (float)((WIDE_FLOAT)height - 2.0f); /* 0x3001c73c FSUB 0x3007bce4 */
             }
         }
     }
@@ -148,30 +148,30 @@ void CG_FilledBar(int flags,
         /* Vertical bar: filled length runs along HEIGHT (0x3001c74a JZ not taken).
          * ANCHOR_END/ANCHOR_CENTER shift y so the span is bottom/center anchored. */
         if ((flags & CG_FILLEDBAR_ANCHOR_END) != 0) {          /* 0x3001c74f */
-            y = (float)((long double)y +
-                        (1.0L - (long double)frac) *
-                        (long double)height);                    /* 0x3001c754..0x3001c781 */
+            y = (float)((WIDE_FLOAT)y +
+                        (1.0L - (WIDE_FLOAT)frac) *
+                        (WIDE_FLOAT)height);                    /* 0x3001c754..0x3001c781 */
         } else if ((flags & CG_FILLEDBAR_ANCHOR_CENTER) != 0) { /* 0x3001c764 */
-            y = (float)((long double)y +
-                        (1.0L - (long double)frac) *
-                        (long double)height * 0.5L);             /* 0x3001c769..0x3001c781 */
+            y = (float)((WIDE_FLOAT)y +
+                        (1.0L - (WIDE_FLOAT)frac) *
+                        (WIDE_FLOAT)height * 0.5L);             /* 0x3001c769..0x3001c781 */
         }
-        float spanHeight = (float)((long double)height *
-                                   (long double)frac);
+        float spanHeight = (float)((WIDE_FLOAT)height *
+                                   (WIDE_FLOAT)frac);
         CG_FillRect(x, y, width, spanHeight, spanColor);        /* 0x3001c785..0x3001c83e */
     } else {
         /* Horizontal bar: filled length runs along WIDTH (0x3001c7c9). */
         if ((flags & CG_FILLEDBAR_ANCHOR_END) != 0) {          /* 0x3001c7c9 */
-            x = (float)((long double)x +
-                        (1.0L - (long double)frac) *
-                        (long double)width);                     /* 0x3001c7ce..0x3001c7fb */
+            x = (float)((WIDE_FLOAT)x +
+                        (1.0L - (WIDE_FLOAT)frac) *
+                        (WIDE_FLOAT)width);                     /* 0x3001c7ce..0x3001c7fb */
         } else if ((flags & CG_FILLEDBAR_ANCHOR_CENTER) != 0) { /* 0x3001c7de */
-            x = (float)((long double)x +
-                        (1.0L - (long double)frac) *
-                        (long double)width * 0.5L);              /* 0x3001c7e3..0x3001c7fb */
+            x = (float)((WIDE_FLOAT)x +
+                        (1.0L - (WIDE_FLOAT)frac) *
+                        (WIDE_FLOAT)width * 0.5L);              /* 0x3001c7e3..0x3001c7fb */
         }
-        float spanWidth = (float)((long double)width *
-                                  (long double)frac);
+        float spanWidth = (float)((WIDE_FLOAT)width *
+                                  (WIDE_FLOAT)frac);
         CG_FillRect(x, y, spanWidth, height, spanColor);        /* 0x3001c7ff..0x3001c854 */
     }
 }

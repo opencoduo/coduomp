@@ -327,31 +327,31 @@ void R_SampleDiffuseSunVisibility(
     const int32_t sampleStepCount = (int32_t)(
         (uint32_t)tr.diffuseSunSteps - 1u);
     sampleRadius = (float)(
-        (long double)sampleStepCount *
-        ((long double)sampleSpacing * 0.5L));
+        (WIDE_FLOAT)sampleStepCount *
+        ((WIDE_FLOAT)sampleSpacing * 0.5L));
 
     traceStart[2] = (float)(
-        (long double)origin[2] + DIFFUSE_SUN_TRACE_START_HEIGHT);
+        (WIDE_FLOAT)origin[2] + DIFFUSE_SUN_TRACE_START_HEIGHT);
     traceEnd[2] = (float)(
-        (long double)origin[2] + DIFFUSE_SUN_TRACE_END_HEIGHT);
+        (WIDE_FLOAT)origin[2] + DIFFUSE_SUN_TRACE_END_HEIGHT);
 
     float yOffset = -sampleRadius;
     while (yOffset <= sampleRadius) {
         traceStart[1] = (float)(
-            (long double)yOffset * DIFFUSE_SUN_TRACE_START_SCALE +
+            (WIDE_FLOAT)yOffset * DIFFUSE_SUN_TRACE_START_SCALE +
             origin[1]);
         traceEnd[1] =
-            (float)((long double)yOffset + origin[1]);
+            (float)((WIDE_FLOAT)yOffset + origin[1]);
 
         float xOffset = -sampleRadius;
         while (xOffset <= sampleRadius) {
             uint8_t visibility;
 
             traceStart[0] = (float)(
-                (long double)xOffset * DIFFUSE_SUN_TRACE_START_SCALE +
+                (WIDE_FLOAT)xOffset * DIFFUSE_SUN_TRACE_START_SCALE +
                 origin[0]);
             traceEnd[0] =
-                (float)((long double)xOffset + origin[0]);
+                (float)((WIDE_FLOAT)xOffset + origin[0]);
             visibility = R_LightCacheSkyTrace(traceStart, traceEnd);
             if (visibility != 0) {
                 cacheEntry->visibleLightBits |= LIGHT_VIS_DIFFUSE_SUN_BIT;
@@ -361,18 +361,18 @@ void R_SampleDiffuseSunVisibility(
 
             /* 0x004c5a05 stores the next offset to the float loop local but
              * compares the still-retained x87 sum against sampleRadius. */
-            const long double nextXOffset =
-                (long double)xOffset + (long double)sampleSpacing;
+            const WIDE_FLOAT nextXOffset =
+                (WIDE_FLOAT)xOffset + (WIDE_FLOAT)sampleSpacing;
             xOffset = (float)nextXOffset;
-            if (nextXOffset > (long double)sampleRadius)
+            if (nextXOffset > (WIDE_FLOAT)sampleRadius)
                 break;
         }
 
         /* 0x004c5a20 uses the same store-without-pop loop test for Y. */
-        const long double nextYOffset =
-            (long double)yOffset + (long double)sampleSpacing;
+        const WIDE_FLOAT nextYOffset =
+            (WIDE_FLOAT)yOffset + (WIDE_FLOAT)sampleSpacing;
         yOffset = (float)nextYOffset;
-        if (nextYOffset > (long double)sampleRadius)
+        if (nextYOffset > (WIDE_FLOAT)sampleRadius)
             break;
     }
 }
@@ -616,18 +616,18 @@ void R_ShowLeafLights(const vec3_t point, const trRefEntity_t *entity)
 
                 /* 0x004c6392 stores the float offset while retaining the x87
                  * increment for the loop-bound comparison. */
-                const long double nextXOffset =
-                    (long double)xOffset + (long double)sampleSpacing;
+                const WIDE_FLOAT nextXOffset =
+                    (WIDE_FLOAT)xOffset + (WIDE_FLOAT)sampleSpacing;
                 xOffset = (float)nextXOffset;
-                if (nextXOffset > (long double)sampleRadius)
+                if (nextXOffset > (WIDE_FLOAT)sampleRadius)
                     break;
             }
 
             /* 0x004c63a9 is the matching retained Y increment. */
-            const long double nextYOffset =
-                (long double)yOffset + (long double)sampleSpacing;
+            const WIDE_FLOAT nextYOffset =
+                (WIDE_FLOAT)yOffset + (WIDE_FLOAT)sampleSpacing;
             yOffset = (float)nextYOffset;
-            if (nextYOffset > (long double)sampleRadius)
+            if (nextYOffset > (WIDE_FLOAT)sampleRadius)
                 break;
         }
     }

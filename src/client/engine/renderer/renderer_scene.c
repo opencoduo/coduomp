@@ -170,7 +170,7 @@ void RE_AddLightToScene(const vec3_t origin, float radius,
                         float red, float green, float blue)
 {
     renderer_light_t *light;
-    long double intensity;
+    WIDE_FLOAT intensity;
 
     if (tr.registered == qfalse ||
         rendererSceneFrameState.dlightCount >= R_MAX_DLIGHTS ||
@@ -181,7 +181,7 @@ void RE_AddLightToScene(const vec3_t origin, float radius,
     light =
         &rendererBackendData->dlights[rendererSceneFrameState.dlightCount++];
     intensity =
-        (long double)radius * radius * rendererDynamicLightIntensityScale;
+        (WIDE_FLOAT)radius * radius * rendererDynamicLightIntensityScale;
 
     light->type = R_LIGHT_TYPE_POINT;
     light->color[0] = red;
@@ -193,11 +193,11 @@ void RE_AddLightToScene(const vec3_t origin, float radius,
     light->ambient[2] = 0.0f;
     light->ambient[3] = 1.0f;
     light->diffuse[0] = (float)(
-        (long double)tr.identityLight * intensity * red);
+        (WIDE_FLOAT)tr.identityLight * intensity * red);
     light->diffuse[1] = (float)(
-        (long double)tr.identityLight * intensity * green);
+        (WIDE_FLOAT)tr.identityLight * intensity * green);
     light->diffuse[2] = (float)(
-        (long double)tr.identityLight * intensity * blue);
+        (WIDE_FLOAT)tr.identityLight * intensity * blue);
     light->diffuse[3] = 1.0f;
     light->specular[0] = 0.0f;
     light->specular[1] = 0.0f;
@@ -266,7 +266,7 @@ void RE_RenderScene(const refdef_t *refdef)
     float lodScale;
     float lodBias;
     float minimumFov;
-    long double lodRatio;
+    WIDE_FLOAT lodRatio;
 
     if (tr.registered == qfalse)
         return;
@@ -362,11 +362,11 @@ void RE_RenderScene(const refdef_t *refdef)
      * quotient and both products stay on the x87 stack until the binary32
      * stores at 0x004e6729 and 0x004e6732. */
     lodRatio =
-        coduo_x87_tanl((long double)minimumFov *
-                       (long double)rendererHalfDegreesToRadians) /
-        coduo_x87_tanl((long double)rendererLodReferenceHalfFovRadians);
-    viewParms.lodScale = (float)(lodRatio * (long double)lodScale);
-    viewParms.lodBias = (float)(lodRatio * (long double)lodBias);
+        coduo_x87_tanl((WIDE_FLOAT)minimumFov *
+                       (WIDE_FLOAT)rendererHalfDegreesToRadians) /
+        coduo_x87_tanl((WIDE_FLOAT)rendererLodReferenceHalfFovRadians);
+    viewParms.lodScale = (float)(lodRatio * (WIDE_FLOAT)lodScale);
+    viewParms.lodBias = (float)(lodRatio * (WIDE_FLOAT)lodBias);
 
     memcpy(viewParms.orientation.origin, refdef->vieworg,
            sizeof(viewParms.orientation.origin));

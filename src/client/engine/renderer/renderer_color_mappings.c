@@ -43,8 +43,8 @@ void R_SetColorMappings(void)
         tr.overbrightBits = 1;
     }
 
-    const long double identityLightRaw =
-        1.0L / (long double)(1 << tr.overbrightBits);
+    const WIDE_FLOAT identityLightRaw =
+        1.0L / (WIDE_FLOAT)(1 << tr.overbrightBits);
     tr.identityLight = (float)identityLightRaw;
     tr.identityLightByte =
         ((int32_t)(255.0L * identityLightRaw)) & 255;

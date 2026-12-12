@@ -318,10 +318,10 @@ void R_LoadLightmaps(
         const int32_t atlasHeight = (int32_t)(
             (uint32_t)heightInLightmaps *
             (uint32_t)R_LIGHTMAP_SIZE);
-        const long double inverseWidthRaw =
-            1.0L / (long double)widthInLightmaps;
-        const long double inverseHeightRaw =
-            1.0L / (long double)heightInLightmaps;
+        const WIDE_FLOAT inverseWidthRaw =
+            1.0L / (WIDE_FLOAT)widthInLightmaps;
+        const WIDE_FLOAT inverseHeightRaw =
+            1.0L / (WIDE_FLOAT)heightInLightmaps;
         const float inverseWidth = (float)inverseWidthRaw;
         const float inverseHeight = (float)inverseHeightRaw;
 
@@ -358,9 +358,9 @@ void R_LoadLightmaps(
              * after writing the float scale fields; offsets use the retained
              * values. */
             placement->sOffset = (float)(
-                (long double)tileX * inverseWidthRaw);
+                (WIDE_FLOAT)tileX * inverseWidthRaw);
             placement->tOffset = (float)(
-                (long double)tileY * inverseHeightRaw);
+                (WIDE_FLOAT)tileY * inverseHeightRaw);
 
             tileIndexWord = (uint16_t)(tileIndexWord + 1u);
             tileIndex = (int16_t)tileIndexWord;

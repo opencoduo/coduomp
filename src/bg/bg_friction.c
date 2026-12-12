@@ -63,28 +63,28 @@ enum { PM_JUMP_FRICTION_SCALE_SATURATE_MS = 1700 };
  * both Windows DLLs (cgame 0x30008410/0x30008440, game
  * 0x200081c0/0x200081f0).  The optimized Windows jump body inlines the second;
  * Linux calls both at RVAs 0x0002342d and 0x0002348e. */
-long double PM_GetSlowdownFriction(void)
+WIDE_FLOAT PM_GetSlowdownFriction(void)
 {
     const int32_t time = pm->ps->pmTime;
 
     if (time >= PM_JUMP_FRICTION_SCALE_SATURATE_MS) {
         return PM_JUMP_FRICTION_SCALE_MAX;
     }
-    return (long double)time *
-               (long double)PM_JUMP_FRICTION_SCALE_SLOPE +
-           (long double)PM_JUMP_FRICTION_SCALE_BASE;
+    return (WIDE_FLOAT)time *
+               (WIDE_FLOAT)PM_JUMP_FRICTION_SCALE_SLOPE +
+           (WIDE_FLOAT)PM_JUMP_FRICTION_SCALE_BASE;
 }
 
-long double PM_GetJumpFactor(void)
+WIDE_FLOAT PM_GetJumpFactor(void)
 {
     const int32_t time = pm->ps->pmTime;
 
     if (time >= PM_JUMP_FRICTION_SCALE_SATURATE_MS) {
         return PM_JUMP_FRICTION_SCALE_MAX;
     }
-    return (long double)time *
-               (long double)PM_JUMP_FRICTION_SCALE_SLOPE +
-           (long double)PM_JUMP_FRICTION_SCALE_BASE;
+    return (WIDE_FLOAT)time *
+               (WIDE_FLOAT)PM_JUMP_FRICTION_SCALE_SLOPE +
+           (WIDE_FLOAT)PM_JUMP_FRICTION_SCALE_BASE;
 }
 
 void PM_Friction(void)
@@ -111,10 +111,10 @@ void PM_Friction(void)
      * the FCOMP below tests the unrounded chain still in ST0. A long-double
      * carrier keeps that value register-wide; the target x87 control word still
      * supplies the retail arithmetic precision, with a separate float copy. */
-    long double speedRaw = coduo_x87_sqrtl(
-        (long double)vc * (long double)vc +
-        (long double)vy * (long double)vy +
-        (long double)vx * (long double)vx);
+    WIDE_FLOAT speedRaw = coduo_x87_sqrtl(
+        (WIDE_FLOAT)vc * (WIDE_FLOAT)vc +
+        (WIDE_FLOAT)vy * (WIDE_FLOAT)vy +
+        (WIDE_FLOAT)vx * (WIDE_FLOAT)vx);
     float speed = (float)speedRaw;                            /* FST float [ESP+8] */
 
     /* if (speed < 1.0f) { VectorClear(velocity); return; }  (0x300084b6 FCOMP
@@ -134,7 +134,7 @@ void PM_Friction(void)
      * (branch factor, *pml.frametime*5.5, +=water, +=spectator, up to the FSUBR at
      * 0x30008595) with NO intervening float store, so a float local's per-step
      * rounding would be spurious. */
-    long double drop = 0.0f;
+    WIDE_FLOAT drop = 0.0f;
 
     qboolean skipGroundFriction =
         ((uint8_t)move->waterlevel > PM_FRICTION_WATERLEVEL_MAX) || /* CMP AL,1; JA */
@@ -156,8 +156,8 @@ void PM_Friction(void)
             /* Select the friction coefficient by playerState flags. */
             if (flags & PMF_LAND_STUN) {            /* TEST CH,0x1; JZ */
                 /* reduced-traction friction */
-                drop = (long double)control *
-                       (long double)PM_LAND_STUN_FRICTION;   /* FMUL 0.3f */
+                drop = (WIDE_FLOAT)control *
+                       (WIDE_FLOAT)PM_LAND_STUN_FRICTION;   /* FMUL 0.3f */
             } else if (flags & PMF_WALLJUMP) {        /* TEST CH,0x20; JZ */
                 if (ps->pmTime > PM_JUMP_FRICTION_WINDOW_MS) { /* CMP [EDX+0x10],0x708; JG */
                     /* Recently-jumped window has elapsed: drop the jumped flag and
@@ -183,22 +183,22 @@ void PM_Friction(void)
      * speed. Only applied when waterlevel != 0 (0x3000855a CMP AL,BL; JZ). */
     uint8_t waterlevel = move->waterlevel;                     /* MOV AL,[ESI+0xf1] */
     if (waterlevel != 0) {
-        drop += (long double)(int32_t)waterlevel *
-                (long double)pml.frametime * (long double)speed;
+        drop += (WIDE_FLOAT)(int32_t)waterlevel *
+                (WIDE_FLOAT)pml.frametime * (WIDE_FLOAT)speed;
     }
 
     /* Spectator movement gets extra friction: drop += pml.frametime*speed*5.0. */
     playerState_t *spectatorPs = move->ps;                     /* 0x3000857b reload [ESI] */
     if (spectatorPs->pmType == PM_TYPE_SPECTATOR) {          /* CMP [EAX+0x4],4; JNZ */
-        drop += (long double)pml.frametime * (long double)speed *
-                (long double)PM_SPECTATORFRICTION;
+        drop += (WIDE_FLOAT)pml.frametime * (WIDE_FLOAT)speed *
+                (WIDE_FLOAT)PM_SPECTATORFRICTION;
     }
 
     /* newspeed = speed - drop; if (newspeed < 0) newspeed = 0; (0x30008595 FSUBR
      * mem - ST0, then FCOM against 0.0f). newspeed stays live in x87: the DLL keeps it
      * in st0 through the FCOM, the max-with-0, the FDIV [ESP+8] and into the three
      * velocity FMULs — no float store until each velocity component is written. */
-    long double newspeed = (long double)speed - drop;
+    WIDE_FLOAT newspeed = (WIDE_FLOAT)speed - drop;
     if (newspeed < 0.0f) {
         newspeed = 0.0f;                                     /* FLD 0.0f @ 0x3007bcec */
     }

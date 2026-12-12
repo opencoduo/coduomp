@@ -275,7 +275,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
                             cgs.media.landSurfaceSounds[event - EV_FLESH_LO]);
         if (clientNum == cg.predictedPlayerState.psClientNum) {
             cg.landTime = cg.time;
-            cg.landChange = -(long double)eventParm; /* FILD raw; FCHS; FSTP (0x30022a0a..0x30022a1c): no pre-store round */
+            cg.landChange = -(WIDE_FLOAT)eventParm; /* FILD raw; FCHS; FSTP (0x30022a0a..0x30022a1c): no pre-store round */
         }
         return;
     }
@@ -296,21 +296,21 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
              * remap -- runs in st0 with no float store until _ftol2 truncates it
              * (0x30022ab5). So envelope is long double (coduo_fp_to_i32_extended takes
              * long double) and eventParm is not (float)-cast. */
-            long double envelope =
-                ((long double)cg_envHi - (long double)cg_envLo) *
-                    ((long double)eventParm * (long double)0.01f) +
-                (long double)cg_envLo;
+            WIDE_FLOAT envelope =
+                ((WIDE_FLOAT)cg_envHi - (WIDE_FLOAT)cg_envLo) *
+                    ((WIDE_FLOAT)eventParm * (WIDE_FLOAT)0.01f) +
+                (WIDE_FLOAT)cg_envLo;
             /* TEST AH,0x41 / JNP skips only less-than and equal. An unordered
              * x87 result follows the remap/_ftol2 path alongside greater-than. */
-            if (!(envelope <= (long double)12.0f)) {
+            if (!(envelope <= (WIDE_FLOAT)12.0f)) {
                 int n;
                 /* (envelope - 12.0) * (1/26) + 1.0, then * 4.0; consts 0x3007c180,
                  * 0x3007bce0=1.0, 0x3007be40=4.0. */
                 envelope =
-                    ((envelope - (long double)12.0f) *
-                         (long double)(1.0f / 26.0f) +
-                     (long double)1.0f) *
-                    (long double)4.0f;
+                    ((envelope - (WIDE_FLOAT)12.0f) *
+                         (WIDE_FLOAT)(1.0f / 26.0f) +
+                     (WIDE_FLOAT)1.0f) *
+                    (WIDE_FLOAT)4.0f;
                 n = coduo_fp_to_i32_extended(envelope);
                 if (n > KICK_LOOP_MAX) {
                     eventParm = KICK_LOOP_MAX;
@@ -321,7 +321,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
                     eventParm = n;
                 }
                 cg.landTime = cg.time;
-                cg.landChange = -(long double)eventParm; /* FILD raw; FCHS; FSTP (0x30022ad5..0x30022ae5): no pre-store round */
+                cg.landChange = -(WIDE_FLOAT)eventParm; /* FILD raw; FCHS; FSTP (0x30022ad5..0x30022ae5): no pre-store round */
             }
         }
         return;
@@ -394,23 +394,23 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
              * the raw-FILD (eventParm-128) straight out of st1 (0x30022c9f), with the
              * single FSTP at 0x30022ca1. So base is long double and neither integer
              * operand is (float)-cast (both are raw FILD: 0x30022c72 / 0x30022c9b). */
-            long double base;
+            WIDE_FLOAT base;
 
             if (sinceLast < 100) {
                 int32_t remaining = coduo_int32_from_bits(
                     100u - (uint32_t)sinceLast);
                 base =
-                    ((long double)remaining *
-                         (long double)cg.stepChange) *
-                    (long double)0.01f * (long double)0.9f;
+                    ((WIDE_FLOAT)remaining *
+                         (WIDE_FLOAT)cg.stepChange) *
+                    (WIDE_FLOAT)0.01f * (WIDE_FLOAT)0.9f;
             } else {
-                base = (long double)0.0f;
+                base = (WIDE_FLOAT)0.0f;
                 /* 0x30022c8a: FLD [0x3007bcec] = 0.0f */
             }
 
             int32_t eventOffset = coduo_int32_from_bits(
                 (uint32_t)eventParm - 128u);
-            cg.stepChange = (long double)eventOffset + base;
+            cg.stepChange = (WIDE_FLOAT)eventOffset + base;
 
             /* FCOMP 24.0; TEST AH,0x41; JNZ -> the >24.0 fall-through clamps DOWN to
              * 24.0 and returns; when <= 24.0 the code proceeds to the -16.0 clamp. */

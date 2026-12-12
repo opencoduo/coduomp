@@ -184,8 +184,8 @@ void SV_PointTraceToEntity(cmPointTraceWork_t *work,
         /* Keep each ray delta live until the interpolated endpoint is stored. */
         for (int32_t axis = 0; axis < 3; ++axis) {
             trace.endpos[axis] = (float)(
-                ((long double)work->end[axis] - (long double)work->start[axis]) *
-                (long double)trace.fraction + (long double)work->start[axis]);
+                ((WIDE_FLOAT)work->end[axis] - (WIDE_FLOAT)work->start[axis]) *
+                (WIDE_FLOAT)trace.fraction + (WIDE_FLOAT)work->start[axis]);
         }
     } else {
         const float *const angles =

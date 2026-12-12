@@ -159,9 +159,9 @@ void CG_FlameDamage(const vec3_t flamePos, int32_t ownerClientNum,
      * round to float. sqrtl on the 80-bit chain, one float rounding at the result
      * store (0x300267f7). */
     dist = (float)coduomp_crt_sqrtl(
-        (long double)diff[2] * diff[2] +
-        (long double)diff[1] * diff[1] +
-        (long double)diff[0] * diff[0]); /* CALL 0x3006bee0 */
+        (WIDE_FLOAT)diff[2] * diff[2] +
+        (WIDE_FLOAT)diff[1] * diff[1] +
+        (WIDE_FLOAT)diff[0] * diff[0]); /* CALL 0x3006bee0 */
     /* TEST AH,5 / JP rejects greater, equal, and unordered. */
     if (!(dist < radius)) {                            /* 0x300267ff FCOMP [ESP+0xc]; JP ret */
         return;                                        /* 0x30026808 */
@@ -179,7 +179,7 @@ void CG_FlameDamage(const vec3_t flamePos, int32_t ownerClientNum,
         /* dz is never stored: both branch compares recompute flamePos.z-origin.z
          * into a register and FCOMPP it raw (0x3002681f/0x30026850), so it must
          * stay at register precision. */
-        long double dz = (long double)flamePos[2] - snap->ps.psOrigin[2];
+        WIDE_FLOAT dz = (WIDE_FLOAT)flamePos[2] - snap->ps.psOrigin[2];
 
         traceStart[0] = snap->ps.psOrigin[0]; /* 0x3002680e MOV [ESP+0x14],[ESI+0x20] */
         traceStart[1] = snap->ps.psOrigin[1]; /* 0x30026818 MOV [ESP+0x18],[ESI+0x24] */
@@ -188,15 +188,15 @@ void CG_FlameDamage(const vec3_t flamePos, int32_t ownerClientNum,
         /* 0x3002681f..0x30026838: FCOMPP compares (maxs.z - 1) vs dz; TEST AH,5; JP goes to
          * the mins branch. JP taken when (maxs.z-1) >= dz, so this maxs branch runs only when
          * dz > (maxs.z - 1.0f) (strict; equality falls to the mins branch). */
-        if (dz > (long double)snap->ps.playerMaxs[2] - 1.0f) {        /* 0x30026830 FSUB [0x3007bce0] */
-            traceStart[2] = (float)((long double)snap->ps.playerMaxs[2]
+        if (dz > (WIDE_FLOAT)snap->ps.playerMaxs[2] - 1.0f) {        /* 0x30026830 FSUB [0x3007bce0] */
+            traceStart[2] = (float)((WIDE_FLOAT)snap->ps.playerMaxs[2]
                           + snap->ps.psOrigin[2] - 1.0f); /* 0x3002683f..0x3002684e */
         } else {
             /* 0x30026850..0x3002686a: FCOMPP compares (mins.z + 1) vs dz; TEST AH,0x41; JNZ
              * skips the store. JNZ taken when (mins.z+1) <= dz (equal or less), so the store
              * runs only when dz < (mins.z + 1.0f); otherwise traceStart.z stays flamePos.z. */
-            if (dz < (long double)snap->ps.playerMins[2] + 1.0f) {    /* 0x3002685d FADD [0x3007bce0] */
-                traceStart[2] = (float)((long double)snap->ps.playerMins[2]
+            if (dz < (WIDE_FLOAT)snap->ps.playerMins[2] + 1.0f) {    /* 0x3002685d FADD [0x3007bce0] */
+                traceStart[2] = (float)((WIDE_FLOAT)snap->ps.playerMins[2]
                               + snap->ps.psOrigin[2] + 1.0f); /* 0x3002686c..0x3002687b */
             }
         }

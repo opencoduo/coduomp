@@ -138,14 +138,14 @@ void CG_GetHudElemInfo(cgAlignedDrawItem *item, hudElem_t *elem,
          * would be roundings the DLL does not perform. Likewise the no-fade path
          * feeds a bare FILD straight into the FMUL (0x30029eaa/0x30029eae). */
         if (elem->fadeTime > 0 && elapsed < elem->fadeTime) {
-            long double fraction = (long double)elapsed / elem->fadeTime;
+            WIDE_FLOAT fraction = (WIDE_FLOAT)elapsed / elem->fadeTime;
             for (int i = 0; i < 4; ++i) {
-                item->color[i] = ((long double)(to[i] - from[i]) * fraction +
+                item->color[i] = ((WIDE_FLOAT)(to[i] - from[i]) * fraction +
                     from[i]) * colorByteToUnitScale;
             }
         } else {
             for (int i = 0; i < 4; ++i) {
-                item->color[i] = (long double)to[i] * colorByteToUnitScale;
+                item->color[i] = (WIDE_FLOAT)to[i] * colorByteToUnitScale;
             }
         }
     }

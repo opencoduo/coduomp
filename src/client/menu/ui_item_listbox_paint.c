@@ -104,7 +104,7 @@ void Item_ListBox_Paint(itemDef_t *item)
     float   x;       /* running paint x (rect.x + 1, advanced by elementWidth) */
     float   y;       /* running paint y (rect.y + 1, advanced by elementHeight) */
     float   remaining; /* remaining scroll-axis length budget for elements */
-    long double thumbMax;
+    WIDE_FLOAT thumbMax;
 
     /* 0x300576d6: only validated listbox items paint here; anything else is an
      * error and prints the shared ITEM_TYPE_LISTBOX diagnostic (0x3005780f). */
@@ -130,9 +130,9 @@ void Item_ListBox_Paint(itemDef_t *item)
         /* ================= Horizontal listbox ================= */
         /* Scroll axis is X; arrows sit at the bottom-left/right of the item. */
 
-        float leftX = (float)((long double)item->window.rect.x + 1.0f);
+        float leftX = (float)((WIDE_FLOAT)item->window.rect.x + 1.0f);
         float barY =
-            (float)((long double)item->window.rect.h + item->window.rect.y -
+            (float)((WIDE_FLOAT)item->window.rect.h + item->window.rect.y -
                     SCROLLBAR_SIZE - 1.0f);
         displayContextDef_t *display = DC;
         qhandle_t shader = display->scrollBarArrowLeft;
@@ -146,19 +146,19 @@ void Item_ListBox_Paint(itemDef_t *item)
          * 0x3005774e (rect.y + rect.h - 16 - 1) and re-pushed at 0x300577a2;
          * the width slot gets size + 1.0f (0x30057795 FLD; FADD [0x3007bce0];
          * FSTP [ESP]). */
-        float trackX = (float)((long double)leftX + 15.0f);
+        float trackX = (float)((WIDE_FLOAT)leftX + 15.0f);
         display = DC;
         shader = display->scrollBar;
         float trackWidthBase =
-            (float)((long double)item->window.rect.w - 32.0f);
-        float trackWidth = (float)((long double)trackWidthBase + 1.0f);
+            (float)((WIDE_FLOAT)item->window.rect.w - 32.0f);
+        float trackWidth = (float)((WIDE_FLOAT)trackWidthBase + 1.0f);
         display->drawHandlePic(trackX, barY, trackWidth, SCROLLBAR_SIZE,
                                shader);
 
         /* 0x300577d5: right arrow at the far end of the track; y is the same
          * shared EBP again (0x300577cb PUSH EBP). */
         float rightX =
-            (float)((long double)trackWidthBase - 1.0f + trackX);
+            (float)((WIDE_FLOAT)trackWidthBase - 1.0f + trackX);
         display = DC;
         shader = display->scrollBarArrowRight;
         display->drawHandlePic(rightX, barY, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
@@ -169,8 +169,8 @@ void Item_ListBox_Paint(itemDef_t *item)
          * the right-arrow x saved into the [ESP+0x14] slot at 0x300577cc
          * (rect.x + rect.w - 17), minus another 16 and 1 (0x300577ec-0x300577f6). */
         thumb = (float)Item_ListBox_ThumbDrawPosition(item);
-        thumbMax = (long double)rightX - SCROLLBAR_SIZE - 1.0f;
-        if ((long double)thumb > thumbMax) {
+        thumbMax = (WIDE_FLOAT)rightX - SCROLLBAR_SIZE - 1.0f;
+        if ((WIDE_FLOAT)thumb > thumbMax) {
             thumb = (float)thumbMax;
         }
         /* 0x3005783f: draw the thumb. */
@@ -182,13 +182,13 @@ void Item_ListBox_Paint(itemDef_t *item)
         /* 0x30057842: begin painting elements at the current scroll top. */
         i = listBox->startPos;
         listBox->endPos = i;                 /* 0x30057847: MOV [EDI+4],EBP */
-        remaining = (float)((long double)item->window.rect.w - 2.0f);
+        remaining = (float)((WIDE_FLOAT)item->window.rect.w - 2.0f);
         /* 0x30057856: the horizontal painter only runs for a selectable list. */
         if (listBox->elementStyle != LISTBOX_ELEMENT_IMAGE) {
             return;                          /* 0x3005785d JNE -> epilogue */
         }
-        x = (float)((long double)item->window.rect.x + 1.0f); /* 0x30057865 */
-        y = (float)((long double)item->window.rect.y + 1.0f); /* 0x30057871 */
+        x = (float)((WIDE_FLOAT)item->window.rect.x + 1.0f); /* 0x30057865 */
+        y = (float)((WIDE_FLOAT)item->window.rect.y + 1.0f); /* 0x30057871 */
         if (i >= count) {                        /* 0x3005787e JGE -> epilogue */
             return;
         }
@@ -223,7 +223,7 @@ void Item_ListBox_Paint(itemDef_t *item)
              * rounded remaining is what drawPadding and the next iteration read
              * (0x3005795f/0x30057927 FLD [ESP+0x18]). */
             {
-                long double rem = (long double)remaining - listBox->elementWidth;
+                WIDE_FLOAT rem = (WIDE_FLOAT)remaining - listBox->elementWidth;
                 remaining = (float)rem;
                 if (rem < listBox->elementWidth) {
                     /* 0x3005795f: no room for another whole element -- publish the
@@ -233,7 +233,7 @@ void Item_ListBox_Paint(itemDef_t *item)
                 }
             }
             /* 0x3005793c: advance to the next element. */
-            x = (float)((long double)x + listBox->elementWidth);
+            x = (float)((WIDE_FLOAT)x + listBox->elementWidth);
             listBox->endPos =
                 coduo_int32_from_bits((uint32_t)listBox->endPos + 1u);
             i = coduo_int32_from_bits((uint32_t)i + 1u);
@@ -248,9 +248,9 @@ void Item_ListBox_Paint(itemDef_t *item)
         client_ui_compat_sync_server_list_selection(item);
 
         float barX =
-            (float)((long double)item->window.rect.w + item->window.rect.x -
+            (float)((WIDE_FLOAT)item->window.rect.w + item->window.rect.x -
                     SCROLLBAR_SIZE - 1.0f);
-        float topY = (float)((long double)item->window.rect.y + 1.0f);
+        float topY = (float)((WIDE_FLOAT)item->window.rect.y + 1.0f);
         displayContextDef_t *display = DC;
         qhandle_t shader = display->scrollBarArrowUp;
 
@@ -270,20 +270,20 @@ void Item_ListBox_Paint(itemDef_t *item)
          * Its x is the SAME EBP value computed once at 0x30057973-0x3005798f
          * (rect.x + rect.w - 16 - 1) and re-pushed at 0x300579fa; the height
          * slot gets size + 1.0f (0x300579e7 FLD; FADD [0x3007bce0]; FSTP [ESP]). */
-        float trackY = (float)((long double)topY + 15.0f);
+        float trackY = (float)((WIDE_FLOAT)topY + 15.0f);
         display = DC;
         shader = display->scrollBar;
         float trackHeightBase =
-            (float)((long double)item->window.rect.h - 32.0f);
+            (float)((WIDE_FLOAT)item->window.rect.h - 32.0f);
         float trackHeight =
-            (float)((long double)trackHeightBase + 1.0f);
+            (float)((WIDE_FLOAT)trackHeightBase + 1.0f);
         display->drawHandlePic(barX, trackY, SCROLLBAR_SIZE, trackHeight,
                                shader);
 
         /* 0x30057a2c: down arrow at the far (bottom) end of the track; x is the
          * same shared EBP again (0x30057a2b PUSH EBP). */
         float bottomY =
-            (float)((long double)trackHeightBase - 1.0f + trackY);
+            (float)((WIDE_FLOAT)trackHeightBase - 1.0f + trackY);
         display = DC;
         shader = display->scrollBarArrowDown;
         display->drawHandlePic(barX, bottomY, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
@@ -293,8 +293,8 @@ void Item_ListBox_Paint(itemDef_t *item)
          * base is the down-arrow y saved into the [ESP+0x10] slot at 0x30057a22
          * (rect.y + rect.h - 17), minus another 16 and 1 (0x30057a43-0x30057a4d). */
         thumb = (float)Item_ListBox_ThumbDrawPosition(item);
-        thumbMax = (long double)bottomY - SCROLLBAR_SIZE - 1.0f;
-        if ((long double)thumb > thumbMax) {
+        thumbMax = (WIDE_FLOAT)bottomY - SCROLLBAR_SIZE - 1.0f;
+        if ((WIDE_FLOAT)thumb > thumbMax) {
             thumb = (float)thumbMax;
         }
         /* 0x30057a84: draw the thumb (x = the shared EBP, 0x30057a83 PUSH EBP). */
@@ -303,9 +303,9 @@ void Item_ListBox_Paint(itemDef_t *item)
         display->drawHandlePic(barX, thumb, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
                                shader);
 
-        remaining = (float)((long double)item->window.rect.h - 2.0f);
-        x = (float)((long double)item->window.rect.x + 1.0f);
-        y = (float)((long double)item->window.rect.y + 1.0f);
+        remaining = (float)((WIDE_FLOAT)item->window.rect.h - 2.0f);
+        x = (float)((WIDE_FLOAT)item->window.rect.x + 1.0f);
+        y = (float)((WIDE_FLOAT)item->window.rect.y + 1.0f);
 
         /* 0x30057a90/0x30057a96: MOV EAX,[EDI+0x18]; CMP EAX,0x1 — the vertical
          * image-vs-column split keys on elementStyle (+0x18), the same field the
@@ -316,7 +316,7 @@ void Item_ListBox_Paint(itemDef_t *item)
              * bottom: startPos = min(startPos, count - round(remaining/elementH) + 1). */
             if (count != 0) {
                 int32_t visibleRows = coduo_fp_to_i32_extended(
-                    (long double)remaining / listBox->elementHeight);
+                    (WIDE_FLOAT)remaining / listBox->elementHeight);
                 int32_t maxTop = coduo_int32_from_bits(
                     (uint32_t)count - (uint32_t)visibleRows + 1u);
                 if (listBox->startPos > maxTop) {
@@ -362,20 +362,20 @@ void Item_ListBox_Paint(itemDef_t *item)
                     coduo_int32_from_bits((uint32_t)listBox->endPos + 1u);
                 {
                     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                    long double rem = (long double)remaining - listBox->elementWidth;
+                    WIDE_FLOAT rem = (WIDE_FLOAT)remaining - listBox->elementWidth;
                     remaining = (float)rem;
                     if (rem < listBox->elementHeight) {
                         /* 0x30057e02: publish the leftover run (elementHeight -
                          * remaining, rounded) and stop. */
                         listBox->drawPadding =
                             coduo_fp_to_i32_extended(
-                                (long double)listBox->elementHeight - remaining);
+                                (WIDE_FLOAT)listBox->elementHeight - remaining);
                         return;
                     }
                 }
                 /* 0x30057bb2: next row. The loop bound is the feeder count held
                  * in [esp+0x24] (stored once at entry, 0x30057717). */
-                y = (float)((long double)y + listBox->elementHeight);
+                y = (float)((WIDE_FLOAT)y + listBox->elementHeight);
                 i = coduo_int32_from_bits((uint32_t)i + 1u);
                 if (i >= count) {             /* 0x30057bbe CMP EBP,[esp+0x24] */
                     return;
@@ -386,7 +386,7 @@ void Item_ListBox_Paint(itemDef_t *item)
             /* 0x30057bd2: same startPos clamp as the simple path. */
             if (count != 0) {
                 int32_t visibleRows = coduo_fp_to_i32_extended(
-                    (long double)remaining / listBox->elementHeight);
+                    (WIDE_FLOAT)remaining / listBox->elementHeight);
                 int32_t maxTop = coduo_int32_from_bits(
                     (uint32_t)count - (uint32_t)visibleRows + 1u);
                 if (listBox->startPos > maxTop) {
@@ -424,9 +424,9 @@ void Item_ListBox_Paint(itemDef_t *item)
                              * [0x3007bce4]=2.0f), y-arg = y + 3.0f (0x30057c6d
                              * FADD 3.0f); both size args are (float)col->width. */
                             float cellSize = (float)col->width;
-                            float cellY = (float)((long double)y + 3.0f);
+                            float cellY = (float)((WIDE_FLOAT)y + 3.0f);
                             float cellX =
-                                (float)((long double)col->pos + x + 2.0f);
+                                (float)((WIDE_FLOAT)col->pos + x + 2.0f);
                             DC->drawHandlePic(cellX, cellY, cellSize,
                                                 cellSize, handle);
                         } else if (text != NULL) {
@@ -442,10 +442,10 @@ void Item_ListBox_Paint(itemDef_t *item)
                              *   limit=col->maxChars (0x30057ca4 MOV ECX,[EBX+0x4];
                              *   0x30057cab PUSH ECX), font=item->textStyle. */
                             float textY =
-                                (float)((long double)item->textaligny +
+                                (float)((WIDE_FLOAT)item->textaligny +
                                         listBox->elementHeight + y);
                             float textX =
-                                (float)((long double)col->pos +
+                                (float)((WIDE_FLOAT)col->pos +
                                         item->textalignx + x + 4.0f);
                             int32_t drawLimit = col->maxChars;
                             qboolean paintText = qtrue;
@@ -483,8 +483,8 @@ void Item_ListBox_Paint(itemDef_t *item)
                          *             adjust=font, scale=textscale,
                          *             &foreColor, text, 0, 0, font). */
                         float textY =
-                            (float)((long double)y + listBox->elementHeight);
-                        float textX = (float)((long double)x + 4.0f);
+                            (float)((WIDE_FLOAT)y + listBox->elementHeight);
+                        float textX = (float)((WIDE_FLOAT)x + 4.0f);
                         DC->drawText(
                             textX, textY,
                             item->font,
@@ -502,10 +502,10 @@ void Item_ListBox_Paint(itemDef_t *item)
                      *             rect.w - 16 - 4, elementHeight(+0x14),
                      *             &item->window.outlineColor(+0xa4)). */
                     float fillWidth =
-                        (float)((long double)item->window.rect.w -
+                        (float)((WIDE_FLOAT)item->window.rect.w -
                                 SCROLLBAR_SIZE - 4.0f);
-                    float fillX = (float)((long double)x + 2.0f);
-                    float fillY = (float)((long double)y + 2.0f);
+                    float fillX = (float)((WIDE_FLOAT)x + 2.0f);
+                    float fillY = (float)((WIDE_FLOAT)y + 2.0f);
                     DC->fillRect(fillX, fillY, fillWidth,
                                    listBox->elementHeight,
                                    item->window.outlineColor);
@@ -520,13 +520,13 @@ void Item_ListBox_Paint(itemDef_t *item)
                 {
                     /* 0x30057dc2-0x30057dcd: FSUB elementHeight, FST (keep), FCOMP
                      * [EDI+0x14] on the UNROUNDED difference (Class 8). */
-                    long double rem = (long double)remaining - listBox->elementHeight;
+                    WIDE_FLOAT rem = (WIDE_FLOAT)remaining - listBox->elementHeight;
                     remaining = (float)rem;
                     if (rem < listBox->elementHeight) {
                         /* 0x30057e02: publish the leftover run and stop. */
                         listBox->drawPadding =
                             coduo_fp_to_i32_extended(
-                                (long double)listBox->elementHeight - remaining);
+                                (WIDE_FLOAT)listBox->elementHeight - remaining);
                         return;
                     }
                 }
@@ -534,7 +534,7 @@ void Item_ListBox_Paint(itemDef_t *item)
                     coduo_int32_from_bits((uint32_t)listBox->endPos + 1u);
                 /* 0x30057dd7: next row. The loop bound is the feeder count held
                  * in a stack slot ([esp+0x24]); the row index is [esp+0x20]. */
-                y = (float)((long double)y + listBox->elementHeight);
+                y = (float)((WIDE_FLOAT)y + listBox->elementHeight);
                 i = coduo_int32_from_bits((uint32_t)i + 1u);
                 if (i >= count) {                 /* 0x30057de7 CMP; JL 0x30057c10 */
                     return;

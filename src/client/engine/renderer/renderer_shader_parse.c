@@ -2265,21 +2265,21 @@ void ParseDeform(char **text)
         ParseWaveForm(text, &deform->deformationWave);
         const WIDE_FLOAT maximumDeformation =
             MaxWaveFormDeformation(&deform->deformationWave);
-        const long double moveLengthRaw = sqrtl(
-            ((long double)deform->moveVector[0] *
-                 (long double)deform->moveVector[0] +
-             (long double)deform->moveVector[1] *
-                 (long double)deform->moveVector[1]) +
-            (long double)deform->moveVector[2] *
-                (long double)deform->moveVector[2]);
+        const WIDE_FLOAT moveLengthRaw = sqrtl(
+            ((WIDE_FLOAT)deform->moveVector[0] *
+                 (WIDE_FLOAT)deform->moveVector[0] +
+             (WIDE_FLOAT)deform->moveVector[1] *
+                 (WIDE_FLOAT)deform->moveVector[1]) +
+            (WIDE_FLOAT)deform->moveVector[2] *
+                (WIDE_FLOAT)deform->moveVector[2]);
         const float moveLength = (float)moveLengthRaw;
 
         /* 0x00500a68 stores the vector length to a float spill while the
          * bounds expansion multiplies the retained square root. */
         (void)moveLength;
         rendererParsedShader.boundsExpansion = (float)(
-            (long double)maximumDeformation * moveLengthRaw +
-            (long double)rendererParsedShader.boundsExpansion);
+            (WIDE_FLOAT)maximumDeformation * moveLengthRaw +
+            (WIDE_FLOAT)rendererParsedShader.boundsExpansion);
         deform->deformation = DEFORM_MOVE;
     } else {
         ri.Printf(
@@ -3961,7 +3961,7 @@ qboolean ParseNVRC_ConstColor(
 
     for (int32_t component = 0; component < 4; ++component) {
         token = Com_Parse(text);
-        const long double componentRaw = (long double)coduo_compat_atof(token);
+        const WIDE_FLOAT componentRaw = (WIDE_FLOAT)coduo_compat_atof(token);
         constantColors[constantIndex][component] = (float)componentRaw;
 
         /* The original accepts any nonzero atof result and also accepts a
@@ -5347,8 +5347,8 @@ qboolean ParseATIFS_ConstDefs(
 
     for (int32_t component = 0; component < 4; ++component) {
         const char *token = Com_Parse(text);
-        const long double componentRaw =
-            (long double)coduo_compat_atof(token);
+        const WIDE_FLOAT componentRaw =
+            (WIDE_FLOAT)coduo_compat_atof(token);
         definition->value[component] = (float)componentRaw;
 
         /* 0x004fcafd stores the rounded float but retains the atof result on
@@ -6689,17 +6689,17 @@ void UpdateRequiresCondition(
 
     /* 0x004f9462..0x004f9473 stores atof's result as float, but _ftol
      * consumes the retained x87 return value. */
-    const long double literalValueRaw =
-        (long double)coduo_compat_atof(literalOperand->value);
+    const WIDE_FLOAT literalValueRaw =
+        (WIDE_FLOAT)coduo_compat_atof(literalOperand->value);
     literalValue = (float)literalValueRaw;
     if (!isfinite(literalValueRaw) ||
-        literalValueRaw <= (long double)INT32_MIN - 1.0L ||
-        literalValueRaw >= (long double)INT32_MAX + 1.0L) {
+        literalValueRaw <= (WIDE_FLOAT)INT32_MIN - 1.0L ||
+        literalValueRaw >= (WIDE_FLOAT)INT32_MAX + 1.0L) {
         return;
     }
     integerValue = (int32_t)literalValueRaw;
     /* The truncated integer is compared exactly with the stored float. */
-    if ((long double)integerValue != (long double)literalValue)
+    if ((WIDE_FLOAT)integerValue != (WIDE_FLOAT)literalValue)
         return;
 
     if (dependencyOperand->dependency !=
@@ -8081,10 +8081,10 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
 
         if (Q_stricmpn(token, "q3map_sun",
                        R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-            long double intensity;
+            WIDE_FLOAT intensity;
             float azimuth;
-            long double elevation;
-            long double elevationCosine;
+            WIDE_FLOAT elevation;
+            WIDE_FLOAT elevationCosine;
 
             tr.sunLight[0] = (float)coduo_compat_atof(Com_ParseOnLine(text));
             tr.sunLight[1] = (float)coduo_compat_atof(Com_ParseOnLine(text));
@@ -8101,10 +8101,10 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
             tr.sunLight[2] = (float)(tr.sunLight[2] * intensity);
 
             azimuth = (float)(
-                (long double)coduo_compat_atof(Com_ParseOnLine(text)) *
+                (WIDE_FLOAT)coduo_compat_atof(Com_ParseOnLine(text)) *
                 degreesToRadians);
             elevation =
-                (long double)coduo_compat_atof(Com_ParseOnLine(text)) *
+                (WIDE_FLOAT)coduo_compat_atof(Com_ParseOnLine(text)) *
                 degreesToRadians;
             elevationCosine = coduo_x87_cosl(elevation);
             tr.sunDirection[0] =

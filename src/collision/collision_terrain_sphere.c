@@ -22,27 +22,27 @@ void CM_TraceSphereThroughTerrainCollide(
     traceWork_t *traceWork,
     const collisionTriangleSoup_t *terrainCollide)
 {
-    const long double cylinderHalfHeightRaw =
-        (long double)traceWork->sphere.halfheight -
+    const WIDE_FLOAT cylinderHalfHeightRaw =
+        (WIDE_FLOAT)traceWork->sphere.halfheight -
         traceWork->sphere.radius;
     float verticalSpan;
     if (terrainCollide->negativeZOnly != 0) {
         verticalSpan = (float)(
             -2.0L * cylinderHalfHeightRaw);
         traceWork->start[2] = (float)(
-            (long double)traceWork->start[2] +
+            (WIDE_FLOAT)traceWork->start[2] +
             cylinderHalfHeightRaw);
         traceWork->end[2] = (float)(
-            (long double)traceWork->end[2] +
+            (WIDE_FLOAT)traceWork->end[2] +
             cylinderHalfHeightRaw);
     } else {
         verticalSpan = (float)(
             2.0L * cylinderHalfHeightRaw);
         traceWork->start[2] = (float)(
-            (long double)traceWork->start[2] -
+            (WIDE_FLOAT)traceWork->start[2] -
             cylinderHalfHeightRaw);
         traceWork->end[2] = (float)(
-            (long double)traceWork->end[2] -
+            (WIDE_FLOAT)traceWork->end[2] -
             cylinderHalfHeightRaw);
     }
 
@@ -61,12 +61,12 @@ void CM_TraceSphereThroughTerrainCollide(
             triangle =
                 &terrainCollide
                      ->triangles[triangleIndex];
-        const long double endDistanceRaw =
-            ((long double)triangle->plane.components.normal[2] *
+        const WIDE_FLOAT endDistanceRaw =
+            ((WIDE_FLOAT)triangle->plane.components.normal[2] *
                  traceWork->end[2] +
-             (long double)triangle->plane.components.normal[1] *
+             (WIDE_FLOAT)triangle->plane.components.normal[1] *
                  traceWork->end[1]) +
-            (long double)triangle->plane.components.normal[0] *
+            (WIDE_FLOAT)triangle->plane.components.normal[0] *
                 traceWork->end[0] -
             triangle->plane.components.distance;
         if (!(endDistanceRaw < expandedRadius ||
@@ -74,12 +74,12 @@ void CM_TraceSphereThroughTerrainCollide(
                           expandedRadius)))
             continue;
 
-        const long double startDistanceRaw =
-            ((long double)triangle->plane.components.normal[1] *
+        const WIDE_FLOAT startDistanceRaw =
+            ((WIDE_FLOAT)triangle->plane.components.normal[1] *
                  traceWork->start[1] +
-             (long double)triangle->plane.components.normal[0] *
+             (WIDE_FLOAT)triangle->plane.components.normal[0] *
                  traceWork->start[0]) +
-            (long double)triangle->plane.components.normal[2] *
+            (WIDE_FLOAT)triangle->plane.components.normal[2] *
                 traceWork->start[2] -
             triangle->plane.components.distance;
         const float startDistance =
@@ -95,8 +95,8 @@ void CM_TraceSphereThroughTerrainCollide(
                   negativeExpandedRadius ||
               isunordered(startDistance,
                           negativeExpandedRadius))) {
-            const long double oppositeCapDistance =
-                (long double)verticalSpan *
+            const WIDE_FLOAT oppositeCapDistance =
+                (WIDE_FLOAT)verticalSpan *
                     triangle->plane.components.normal[2] +
                 startDistance;
             if (!(oppositeCapDistance >
@@ -111,39 +111,39 @@ void CM_TraceSphereThroughTerrainCollide(
                 1.0f /
                 triangle->plane.components.normal[2];
             const float sAtStart = (float)(
-                ((long double)triangle->svec[1] *
+                ((WIDE_FLOAT)triangle->svec[1] *
                      traceWork->start[1] +
-                 (long double)triangle->svec[0] *
+                 (WIDE_FLOAT)triangle->svec[0] *
                      traceWork->start[0]) +
-                (long double)triangle->svec[2] *
+                (WIDE_FLOAT)triangle->svec[2] *
                     traceWork->start[2] -
                 triangle->svec[3]);
             const float tAtStart = (float)(
-                ((long double)triangle->tvec[1] *
+                ((WIDE_FLOAT)triangle->tvec[1] *
                      traceWork->start[1] +
-                 (long double)triangle->tvec[0] *
+                 (WIDE_FLOAT)triangle->tvec[0] *
                      traceWork->start[0]) +
-                (long double)triangle->tvec[2] *
+                (WIDE_FLOAT)triangle->tvec[2] *
                     traceWork->start[2] -
                 triangle->tvec[3]);
 
-            const long double firstZOffset =
-                ((long double)negativeExpandedRadius -
+            const WIDE_FLOAT firstZOffset =
+                ((WIDE_FLOAT)negativeExpandedRadius -
                  startDistance) *
                 inverseNormalZ;
-            const long double firstSRaw =
+            const WIDE_FLOAT firstSRaw =
                 firstZOffset *
                     triangle->svec[2] +
                 sAtStart;
             const float firstS =
                 (float)firstSRaw;
-            const long double firstT =
+            const WIDE_FLOAT firstT =
                 firstZOffset *
                     triangle->tvec[2] +
                 tAtStart;
             if (firstSRaw >= 0.0f &&
                 firstT >= 0.0f &&
-                (long double)firstS + firstT <=
+                (WIDE_FLOAT)firstS + firstT <=
                     1.0f) {
                 traceWork->trace.normal[0] =
                     triangle->plane.components.normal[0];
@@ -157,22 +157,22 @@ void CM_TraceSphereThroughTerrainCollide(
                 return;
             }
 
-            const long double secondZOffset =
+            const WIDE_FLOAT secondZOffset =
                 !isunordered(oppositeCapDistance,
                              expandedRadius) &&
                         oppositeCapDistance <
                             expandedRadius
-                    ? (long double)verticalSpan
-                    : ((long double)expandedRadius -
+                    ? (WIDE_FLOAT)verticalSpan
+                    : ((WIDE_FLOAT)expandedRadius -
                        startDistance) *
                           inverseNormalZ;
-            const long double secondSRaw =
+            const WIDE_FLOAT secondSRaw =
                 secondZOffset *
                     triangle->svec[2] +
                 sAtStart;
             const float secondS =
                 (float)secondSRaw;
-            const long double secondT =
+            const WIDE_FLOAT secondT =
                 secondZOffset *
                     triangle->tvec[2] +
                 tAtStart;
@@ -181,7 +181,7 @@ void CM_TraceSphereThroughTerrainCollide(
              * only by ordered s < 0, t < 0, or s+t > 1 comparisons. */
             if (!(secondSRaw < 0.0f) &&
                 !(secondT < 0.0f) &&
-                !((long double)secondS + secondT >
+                !((WIDE_FLOAT)secondS + secondT >
                   1.0f)) {
                 traceWork->trace.normal[0] =
                     triangle->plane.components.normal[0];
@@ -197,8 +197,8 @@ void CM_TraceSphereThroughTerrainCollide(
             continue;
         }
 
-        long double faceFraction;
-        long double facePoint[3];
+        WIDE_FLOAT faceFraction;
+        WIDE_FLOAT facePoint[3];
         if (!isunordered(startDistance,
                          expandedRadius) &&
             startDistance < expandedRadius) {
@@ -208,7 +208,7 @@ void CM_TraceSphereThroughTerrainCollide(
             facePoint[2] = traceWork->start[2];
         } else {
             faceFraction =
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  expandedRadius) /
                 distanceDelta;
             if (!isunordered(
@@ -221,31 +221,31 @@ void CM_TraceSphereThroughTerrainCollide(
             for (int32_t axis = 0; axis < 3;
                  ++axis) {
                 facePoint[axis] =
-                    (long double)traceWork->start[axis] +
+                    (WIDE_FLOAT)traceWork->start[axis] +
                     faceFraction *
                         traceWork->delta[axis];
             }
         }
 
         const float faceS = (float)(
-            ((long double)facePoint[1] *
+            ((WIDE_FLOAT)facePoint[1] *
                  triangle->svec[1] +
-             (long double)facePoint[0] *
+             (WIDE_FLOAT)facePoint[0] *
                  triangle->svec[0]) +
-            (long double)facePoint[2] *
+            (WIDE_FLOAT)facePoint[2] *
                 triangle->svec[2] -
             triangle->svec[3]);
-        const long double faceT =
-            ((long double)facePoint[2] *
+        const WIDE_FLOAT faceT =
+            ((WIDE_FLOAT)facePoint[2] *
                  triangle->tvec[2] +
-             (long double)facePoint[1] *
+             (WIDE_FLOAT)facePoint[1] *
                  triangle->tvec[1]) +
-            (long double)facePoint[0] *
+            (WIDE_FLOAT)facePoint[0] *
                 triangle->tvec[0] -
             triangle->tvec[3];
 
         int32_t outsideMask = 0;
-        if ((long double)faceS + faceT > 1.0f)
+        if ((WIDE_FLOAT)faceS + faceT > 1.0f)
             outsideMask |= 1;
         if (faceS < 0.0f)
             outsideMask |= 2;
@@ -273,13 +273,13 @@ void CM_TraceSphereThroughTerrainCollide(
             continue;
         }
 
-        const long double radiusSquared =
-            (long double)expandedRadius *
+        const WIDE_FLOAT radiusSquared =
+            (WIDE_FLOAT)expandedRadius *
             expandedRadius;
         for (int32_t corner = 0;
              corner < CM_TRIANGLE_VERTEX_COUNT;
              ++corner) {
-            long double featureFraction;
+            WIDE_FLOAT featureFraction;
             vec3_t featureNormal;
 
             if ((outsideMask &
@@ -295,41 +295,41 @@ void CM_TraceSphereThroughTerrainCollide(
 
                 /* Keep all three differences live through the edge projections;
                  * the first binary32 stores are the projected coordinates. */
-                long double relativeStart[3];
+                WIDE_FLOAT relativeStart[3];
                 for (int32_t axis = 0;
                      axis < 3; ++axis) {
                     relativeStart[axis] =
-                        (long double)traceWork->start[axis] -
+                        (WIDE_FLOAT)traceWork->start[axis] -
                         edge->origin[axis];
                 }
                 const float radialStart0 =
                     (float)(
-                        ((long double)relativeStart[0] *
+                        ((WIDE_FLOAT)relativeStart[0] *
                              edge->radialAxes[0][0] +
-                         (long double)relativeStart[2] *
+                         (WIDE_FLOAT)relativeStart[2] *
                              edge->radialAxes[0][2]) +
-                        (long double)relativeStart[1] *
+                        (WIDE_FLOAT)relativeStart[1] *
                             edge->radialAxes[0][1]);
                 const float radialStart1 =
                     (float)(
-                        ((long double)relativeStart[0] *
+                        ((WIDE_FLOAT)relativeStart[0] *
                              edge->radialAxes[1][0] +
-                         (long double)relativeStart[2] *
+                         (WIDE_FLOAT)relativeStart[2] *
                              edge->radialAxes[1][2]) +
-                        (long double)relativeStart[1] *
+                        (WIDE_FLOAT)relativeStart[1] *
                             edge->radialAxes[1][1]);
                 const float edgeStart =
                     (float)(
-                        ((long double)relativeStart[2] *
+                        ((WIDE_FLOAT)relativeStart[2] *
                              edge->unitDirection[2] +
-                         (long double)relativeStart[1] *
+                         (WIDE_FLOAT)relativeStart[1] *
                              edge->unitDirection[1]) +
-                        (long double)relativeStart[0] *
+                        (WIDE_FLOAT)relativeStart[0] *
                             edge->unitDirection[0]);
-                const long double radialConstantRaw =
-                        (long double)radialStart1 *
+                const WIDE_FLOAT radialConstantRaw =
+                        (WIDE_FLOAT)radialStart1 *
                             radialStart1 +
-                        (long double)radialStart0 *
+                        (WIDE_FLOAT)radialStart0 *
                             radialStart0 -
                         radiusSquared;
                 const float radialConstant =
@@ -355,24 +355,24 @@ void CM_TraceSphereThroughTerrainCollide(
 
                 const float radialDelta0 =
                     (float)(
-                        ((long double)traceWork->delta[0] *
+                        ((WIDE_FLOAT)traceWork->delta[0] *
                              edge->radialAxes[0][0] +
-                         (long double)traceWork->delta[1] *
+                         (WIDE_FLOAT)traceWork->delta[1] *
                              edge->radialAxes[0][1]) +
-                        (long double)traceWork->delta[2] *
+                        (WIDE_FLOAT)traceWork->delta[2] *
                             edge->radialAxes[0][2]);
                 const float radialDelta1 =
                     (float)(
-                        ((long double)traceWork->delta[1] *
+                        ((WIDE_FLOAT)traceWork->delta[1] *
                              edge->radialAxes[1][1] +
-                         (long double)traceWork->delta[0] *
+                         (WIDE_FLOAT)traceWork->delta[0] *
                              edge->radialAxes[1][0]) +
-                        (long double)traceWork->delta[2] *
+                        (WIDE_FLOAT)traceWork->delta[2] *
                             edge->radialAxes[1][2]);
-                const long double radialLinearRaw =
-                        (long double)radialStart1 *
+                const WIDE_FLOAT radialLinearRaw =
+                        (WIDE_FLOAT)radialStart1 *
                             radialDelta1 +
-                        (long double)radialStart0 *
+                        (WIDE_FLOAT)radialStart0 *
                             radialDelta0;
                 const float radialLinear =
                     (float)radialLinearRaw;
@@ -381,13 +381,13 @@ void CM_TraceSphereThroughTerrainCollide(
                                   0.0f)))
                     continue;
 
-                const long double radialQuadratic =
-                    (long double)radialDelta1 *
+                const WIDE_FLOAT radialQuadratic =
+                    (WIDE_FLOAT)radialDelta1 *
                         radialDelta1 +
-                    (long double)radialDelta0 *
+                    (WIDE_FLOAT)radialDelta0 *
                         radialDelta0;
-                const long double discriminant =
-                    (long double)radialLinear *
+                const WIDE_FLOAT discriminant =
+                    (WIDE_FLOAT)radialLinear *
                         radialLinear -
                     radialQuadratic *
                         radialConstant;
@@ -395,7 +395,7 @@ void CM_TraceSphereThroughTerrainCollide(
                       isunordered(discriminant, 0.0L)))
                     continue;
 
-                const long double
+                const WIDE_FLOAT
                     featureFractionRaw =
                     (-sqrtl(discriminant) -
                      radialLinear) /
@@ -407,12 +407,12 @@ void CM_TraceSphereThroughTerrainCollide(
                     continue;
                 }
 
-                const long double edgeAtHit =
-                    (((long double)traceWork->delta[2] *
+                const WIDE_FLOAT edgeAtHit =
+                    (((WIDE_FLOAT)traceWork->delta[2] *
                           edge->unitDirection[2] +
-                      (long double)traceWork->delta[0] *
+                      (WIDE_FLOAT)traceWork->delta[0] *
                           edge->unitDirection[0]) +
-                     (long double)traceWork->delta[1] *
+                     (WIDE_FLOAT)traceWork->delta[1] *
                          edge->unitDirection[1]) *
                         featureFraction +
                     edgeStart;
@@ -421,15 +421,15 @@ void CM_TraceSphereThroughTerrainCollide(
                     continue;
                 }
 
-                const long double inverseRadius =
+                const WIDE_FLOAT inverseRadius =
                     1.0L / expandedRadius;
-                const long double normalAxis0 =
-                    ((long double)radialDelta0 *
+                const WIDE_FLOAT normalAxis0 =
+                    ((WIDE_FLOAT)radialDelta0 *
                          featureFraction +
                      radialStart0) *
                     inverseRadius;
                 const float normalAxis1 = (float)(
-                    ((long double)radialDelta1 *
+                    ((WIDE_FLOAT)radialDelta1 *
                          featureFraction +
                      radialStart1) *
                     inverseRadius);
@@ -439,8 +439,8 @@ void CM_TraceSphereThroughTerrainCollide(
                         normalAxis0 *
                         edge->radialAxes[0][axis]);
                     featureNormal[axis] = (float)(
-                        (long double)axis0Term +
-                        (long double)normalAxis1 *
+                        (WIDE_FLOAT)axis0Term +
+                        (WIDE_FLOAT)normalAxis1 *
                             edge->radialAxes[1][axis]);
                 }
             } else {
@@ -463,15 +463,15 @@ void CM_TraceSphereThroughTerrainCollide(
                 }
                 /* FST retains the unrounded Z difference for the first product;
                  * the other factor and subsequent uses reload its float slot. */
-                const long double relativeStartZRaw =
-                    (long double)traceWork->start[2] - vertex->position[2];
+                const WIDE_FLOAT relativeStartZRaw =
+                    (WIDE_FLOAT)traceWork->start[2] - vertex->position[2];
                 relativeStart[2] = (float)relativeStartZRaw;
-                const long double vertexConstantRaw =
+                const WIDE_FLOAT vertexConstantRaw =
                         (relativeStartZRaw *
                              relativeStart[2] +
-                         (long double)relativeStart[1] *
+                         (WIDE_FLOAT)relativeStart[1] *
                              relativeStart[1]) +
-                        (long double)relativeStart[0] *
+                        (WIDE_FLOAT)relativeStart[0] *
                             relativeStart[0] -
                         radiusSquared;
                 const float vertexConstant =
@@ -490,12 +490,12 @@ void CM_TraceSphereThroughTerrainCollide(
                     return;
                 }
 
-                const long double vertexLinearRaw =
-                        ((long double)relativeStart[1] *
+                const WIDE_FLOAT vertexLinearRaw =
+                        ((WIDE_FLOAT)relativeStart[1] *
                              traceWork->delta[1] +
-                         (long double)relativeStart[0] *
+                         (WIDE_FLOAT)relativeStart[0] *
                              traceWork->delta[0]) +
-                        (long double)relativeStart[2] *
+                        (WIDE_FLOAT)relativeStart[2] *
                             traceWork->delta[2];
                 const float vertexLinear =
                     (float)vertexLinearRaw;
@@ -504,10 +504,10 @@ void CM_TraceSphereThroughTerrainCollide(
                                   0.0f)))
                     continue;
 
-                const long double discriminant =
-                    (long double)vertexLinear *
+                const WIDE_FLOAT discriminant =
+                    (WIDE_FLOAT)vertexLinear *
                         vertexLinear -
-                    (long double)
+                    (WIDE_FLOAT)
                         traceWork
                             ->deltaLengthSquared *
                         vertexConstant;
@@ -525,12 +525,12 @@ void CM_TraceSphereThroughTerrainCollide(
                     continue;
                 }
 
-                const long double inverseRadius =
+                const WIDE_FLOAT inverseRadius =
                     1.0L / expandedRadius;
                 for (int32_t axis = 0;
                      axis < 3; ++axis) {
                     featureNormal[axis] = (float)(
-                        ((long double)traceWork
+                        ((WIDE_FLOAT)traceWork
                              ->delta[axis] *
                              featureFraction +
                          relativeStart[axis]) *

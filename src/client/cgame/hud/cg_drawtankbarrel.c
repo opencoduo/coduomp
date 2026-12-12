@@ -141,8 +141,8 @@ void CG_DrawTankBarrel(const rectDef_t *rect, int32_t stateFilter,
     /* 0x30031ecc..0x30031ee5: slid X, the shared HUD slide idiom, computed from
      * cg_hudCompassSize_vmCvar.value (0x3048c4a8), 1.0f (0x3007bce0), 112.0f (0x3007c1e0). */
     float slidX = (float)(
-        ((long double)cg_hudCompassSize_vmCvar.value - 1.0L) * 112.0L +
-        (long double)rect->x);
+        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) * 112.0L +
+        (WIDE_FLOAT)rect->x);
 
     /* 0x30031ee9..0x30031f30: build the icon quad's four {x,y} corner offsets from
      * the rect width (rect[2]) and height (rect[3]). 0.5f (0x3007bce8), 0.25f
@@ -152,10 +152,10 @@ void CG_DrawTankBarrel(const rectDef_t *rect, int32_t stateFilter,
      * In particular, FCHS precedes the stores of the negative lanes; rounding a
      * positive temporary to float first would differ under a directed x87
      * rounding mode. */
-    long double halfW = (long double)rect->w * (long double)0.5f;
-    long double quarterH = (long double)rect->h * (long double)0.25f;
-    long double threeQuarterH =
-        (long double)rect->h * (long double)0.75f;
+    WIDE_FLOAT halfW = (WIDE_FLOAT)rect->w * (WIDE_FLOAT)0.5f;
+    WIDE_FLOAT quarterH = (WIDE_FLOAT)rect->h * (WIDE_FLOAT)0.25f;
+    WIDE_FLOAT threeQuarterH =
+        (WIDE_FLOAT)rect->h * (WIDE_FLOAT)0.75f;
 
     float cornerOffsets[8];
     cornerOffsets[0] = (float)-halfW;         /* +0x18 (FST [ESP+0x2c]) */

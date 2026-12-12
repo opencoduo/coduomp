@@ -189,8 +189,8 @@ void CG_DrawPlayerWeaponNameBack(const vec3_t color, rectDef_t *rect,
         /* 0x3002ee69 FILD [width]; 0x3002ee74 FADD 36.0f -- width is FILDed straight
          * into the add (no float store), so it stays exact in 80-bit; no (float)
          * cast. Plate width = measured width + 36.0f padding. */
-        float plateWidth = (float)((long double)width +
-                                   (long double)CG_WEAPON_NAME_PLATE_PAD);
+        float plateWidth = (float)((WIDE_FLOAT)width +
+                                   (WIDE_FLOAT)CG_WEAPON_NAME_PLATE_PAD);
 
         /*
          * 0x3002ee7e..ee87 computes the right-aligned plate left edge after
@@ -200,9 +200,9 @@ void CG_DrawPlayerWeaponNameBack(const vec3_t color, rectDef_t *rect,
          * i.e. rect.right - plateWidth, so the plate hugs the rect's right edge.
          */
         {
-            float plateX = (float)(((long double)rect->w +
-                                    (long double)rect->x) -
-                                   (long double)plateWidth);
+            float plateX = (float)(((WIDE_FLOAT)rect->w +
+                                    (WIDE_FLOAT)rect->x) -
+                                   (WIDE_FLOAT)plateWidth);
 
             /* 0x3002ee8b: set the 2D draw color only after both plate
              * coordinates have been materialized. */

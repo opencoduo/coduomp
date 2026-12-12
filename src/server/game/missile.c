@@ -404,14 +404,14 @@ static int game_compat_g_missile_trace_time(const trace_t *trace, qboolean round
 {
     int32_t frameMsec = coduo_int32_from_bits(
         (uint32_t)level.time - (uint32_t)level.previousTime);
-    long double frameDuration = (long double)frameMsec;
+    WIDE_FLOAT frameDuration = (WIDE_FLOAT)frameMsec;
     int32_t elapsed;
 
     if (roundFrameMsec) {
         frameDuration = coduo_round_f32(frameDuration);
     }
     elapsed = game_compat_int32_from_long_double_trunc(
-        frameDuration * (long double)trace->fraction);
+        frameDuration * (WIDE_FLOAT)trace->fraction);
 
     return coduo_int32_from_bits((uint32_t)elapsed +
                                  (uint32_t)level.previousTime);
@@ -445,13 +445,13 @@ void G_MissileLandAngles(gentity_t *ent, trace_t *trace, float *angles,
              * double literals; the arithmetic itself stays 80-bit. */
             if (pitchDeltaAbs < 80.0f) {
                 ent->s.apos.trDelta[0] =
-                    (float)((long double)ent->s.apos.trDelta[0] *
-                            -((long double)coduo_server_rand_unit() * 0.3f +
+                    (float)((WIDE_FLOAT)ent->s.apos.trDelta[0] *
+                            -((WIDE_FLOAT)coduo_server_rand_unit() * 0.3f +
                               0.85f));
             } else {
                 ent->s.apos.trDelta[0] =
-                    (float)((long double)ent->s.apos.trDelta[0] *
-                            ((long double)coduo_server_rand_unit() * 0.3f +
+                    (float)((WIDE_FLOAT)ent->s.apos.trDelta[0] *
+                            ((WIDE_FLOAT)coduo_server_rand_unit() * 0.3f +
                              0.85f));
             }
         }
@@ -477,7 +477,7 @@ void G_MissileLandAngles(gentity_t *ent, trace_t *trace, float *angles,
          * float argument store (value-identical either way: the int is
          * 7-bit, but keep the structure faithful). */
         ent->s.apos.trDelta[0] =
-            AngleNormalize360((long double)((coduo_server_rand() & 0x7f) - 0x3f) +
+            AngleNormalize360((WIDE_FLOAT)((coduo_server_rand() & 0x7f) - 0x3f) +
                               ent->s.apos.trDelta[0]);
     }
 }
@@ -803,7 +803,7 @@ void Concussive_think(gentity_t *ent)
 {
     /* 0x5e1dd: level.time is fild'd straight into the compare with no
      * float-rounding store, so no (float) cast of level.time here. */
-    if (ent->concussiveFxEndTime < (long double)level.time) {
+    if (ent->concussiveFxEndTime < (WIDE_FLOAT)level.time) {
         ent->think = G_FreeEntity;
     }
     ent->nextthink = coduo_int32_from_bits(
@@ -829,7 +829,7 @@ void Concussive_fx(float *origin)
     /* 0x5e29b: fild level.time feeds the add directly (one rounding at
      * the final store), so level.time is not rounded to float first. */
     ent->concussiveFxEndTime =
-        (float)((long double)level.time + CONCUSSIVE_LIFETIME_MS);
+        (float)((WIDE_FLOAT)level.time + CONCUSSIVE_LIFETIME_MS);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1326,9 +1326,9 @@ gentity_t *fire_artillery(gentity_t *self, float *origin, int delay)
     game_compat_g_missile_vector_copy(start, artillery->s.pos.trBase);
     /* 0x60147: fild missileSpeed feeds the multiply directly; the integer
      * is never rounded to float, only the final store rounds. */
-    artillery->s.pos.trDelta[0] = down[0] * (long double)weaponInfo->missileSpeed;
-    artillery->s.pos.trDelta[1] = down[1] * (long double)weaponInfo->missileSpeed;
-    artillery->s.pos.trDelta[2] = down[2] * (long double)weaponInfo->missileSpeed;
+    artillery->s.pos.trDelta[0] = down[0] * (WIDE_FLOAT)weaponInfo->missileSpeed;
+    artillery->s.pos.trDelta[1] = down[1] * (WIDE_FLOAT)weaponInfo->missileSpeed;
+    artillery->s.pos.trDelta[2] = down[2] * (WIDE_FLOAT)weaponInfo->missileSpeed;
 
     game_compat_g_missile_vector_copy(start, artillery->currentOrigin);
     vectoangles(down, artillery->currentAngles);

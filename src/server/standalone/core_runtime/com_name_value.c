@@ -91,15 +91,15 @@ float Com_ParseNameValueFloat(const char *text)
         int32_t digit = *text - COM_NAME_VALUE_DIGIT_ZERO;
         if (divisor != 0) {
             /* value + fild(digit)/fild(divisor), one float store -> shim. */
-            value = (float)((long double)value +
-                            ((long double)digit / (long double)divisor));
+            value = (float)((WIDE_FLOAT)value +
+                            ((WIDE_FLOAT)digit / (WIDE_FLOAT)divisor));
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
             divisor *= COM_NAME_VALUE_DECIMAL_BASE;
         } else {
             /* value * 10.0(double) + fild(digit), one float store -> shim. */
-            value = (float)(((long double)value *
+            value = (float)(((WIDE_FLOAT)value *
                               (double)COM_NAME_VALUE_DECIMAL_BASE) +
-                             (long double)digit);
+                             (WIDE_FLOAT)digit);
         }
 
         ++text;

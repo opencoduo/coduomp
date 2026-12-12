@@ -72,7 +72,7 @@ void Item_TextField_Paint(itemDef_t *item)
         }
         display = DC;
         pulseStep = display->realTime / UI_TEXTFIELD_PULSE_PERIOD;
-        fraction = (float)((coduo_x87_sinl((long double)pulseStep) + 1.0f) *
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0f) *
                            0.5f);
         LerpColor(color, parent->focusColor, dimmed, fraction);
     } else {
@@ -98,9 +98,9 @@ void Item_TextField_Paint(itemDef_t *item)
         cursorCharacter = display->getOverstrikeMode()
             ? UI_TEXTFIELD_OVERSTRIKE_CURSOR
             : UI_TEXTFIELD_INSERT_CURSOR;
-        valueX = (float)((long double)item->textRect.w +
-                         (long double)item->textRect.x +
-                         (long double)labelGap);
+        valueX = (float)((WIDE_FLOAT)item->textRect.w +
+                         (WIDE_FLOAT)item->textRect.x +
+                         (WIDE_FLOAT)labelGap);
         paintOffset = editField->paintOffset;
         cursorColumn = coduo_int32_from_bits((uint32_t)item->cursorPos -
                                         (uint32_t)paintOffset);
@@ -112,9 +112,9 @@ void Item_TextField_Paint(itemDef_t *item)
             cursorColumn, cursorCharacter,
             editField->maxPaintChars, item->textStyle);
     } else {
-        float valueX = (float)((long double)item->textRect.w +
-                               (long double)item->textRect.x +
-                               (long double)labelGap);
+        float valueX = (float)((WIDE_FLOAT)item->textRect.w +
+                               (WIDE_FLOAT)item->textRect.x +
+                               (WIDE_FLOAT)labelGap);
         int32_t paintOffset = editField->paintOffset;
 
         display = DC;

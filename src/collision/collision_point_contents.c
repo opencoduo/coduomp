@@ -60,12 +60,12 @@ int32_t CM_PointContents(const vec3_t point, int32_t modelHandle)
              sideCount != 0;
              --sideCount, ++side) {
             const cplane_t *const plane = side->plane;
-            long double distance;
+            WIDE_FLOAT distance;
             distance =
-                ((long double)plane->normal[2] * (long double)point[2] +
-                 (long double)plane->normal[1] * (long double)point[1]) +
-                (long double)plane->normal[0] * (long double)point[0];
-            if (distance > (long double)plane->dist) {
+                ((WIDE_FLOAT)plane->normal[2] * (WIDE_FLOAT)point[2] +
+                 (WIDE_FLOAT)plane->normal[1] * (WIDE_FLOAT)point[1]) +
+                (WIDE_FLOAT)plane->normal[0] * (WIDE_FLOAT)point[0];
+            if (distance > (WIDE_FLOAT)plane->dist) {
                 outside = qtrue;
                 break;
             }
@@ -100,19 +100,19 @@ int32_t CM_TransformedPointContents(const vec3_t point, int32_t modelHandle,
         AngleVectors(angles, forward, right, up);
 
         transformed[0] = (float)(
-            ((long double)translated[2] * (long double)forward[2] +
-             (long double)translated[1] * (long double)forward[1]) +
-            (long double)translated[0] * (long double)forward[0]);
+            ((WIDE_FLOAT)translated[2] * (WIDE_FLOAT)forward[2] +
+             (WIDE_FLOAT)translated[1] * (WIDE_FLOAT)forward[1]) +
+            (WIDE_FLOAT)translated[0] * (WIDE_FLOAT)forward[0]);
         /* Windows 0x00425b04..0x00425b3c sums the right lane as (X+Z)+Y
          * and the up lane as (Y+X)+Z; only the forward lane is (Z+Y)+X. */
         transformed[1] = (float)-(
-            ((long double)translated[0] * (long double)right[0] +
-             (long double)translated[2] * (long double)right[2]) +
-            (long double)translated[1] * (long double)right[1]);
+            ((WIDE_FLOAT)translated[0] * (WIDE_FLOAT)right[0] +
+             (WIDE_FLOAT)translated[2] * (WIDE_FLOAT)right[2]) +
+            (WIDE_FLOAT)translated[1] * (WIDE_FLOAT)right[1]);
         transformed[2] = (float)(
-            ((long double)translated[1] * (long double)up[1] +
-             (long double)translated[0] * (long double)up[0]) +
-            (long double)translated[2] * (long double)up[2]);
+            ((WIDE_FLOAT)translated[1] * (WIDE_FLOAT)up[1] +
+             (WIDE_FLOAT)translated[0] * (WIDE_FLOAT)up[0]) +
+            (WIDE_FLOAT)translated[2] * (WIDE_FLOAT)up[2]);
     }
 
     return CM_PointContents(transformed, modelHandle);

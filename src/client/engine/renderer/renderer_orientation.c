@@ -66,7 +66,7 @@ void R_RotateForModelEntity(trRefEntity_t *entity,
 {
     float entityMatrix[16];
     float axisLengths[3];
-    long double viewDelta[3];
+    WIDE_FLOAT viewDelta[3];
 
     memcpy(orientation->origin, entity->e.origin,
            sizeof(orientation->origin));
@@ -93,11 +93,11 @@ void R_RotateForModelEntity(trRefEntity_t *entity,
     myGlMultMatrix(entityMatrix, viewParms->world.modelMatrix,
                    orientation->modelMatrix);
 
-    viewDelta[0] = (long double)viewParms->orientation.origin[0] -
+    viewDelta[0] = (WIDE_FLOAT)viewParms->orientation.origin[0] -
                    orientation->origin[0];
-    viewDelta[1] = (long double)viewParms->orientation.origin[1] -
+    viewDelta[1] = (WIDE_FLOAT)viewParms->orientation.origin[1] -
                    orientation->origin[1];
-    viewDelta[2] = (long double)viewParms->orientation.origin[2] -
+    viewDelta[2] = (WIDE_FLOAT)viewParms->orientation.origin[2] -
                    orientation->origin[2];
 
     orientation->viewOrigin[0] = (float)(
@@ -119,10 +119,10 @@ void R_RotateForModelEntity(trRefEntity_t *entity,
 
     for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
         const vec3_t *axis = &entity->e.axis[axisIndex];
-        const long double axisLengthRaw = sqrtl(
-            ((long double)(*axis)[2] * (long double)(*axis)[2] +
-             (long double)(*axis)[1] * (long double)(*axis)[1]) +
-            (long double)(*axis)[0] * (long double)(*axis)[0]);
+        const WIDE_FLOAT axisLengthRaw = sqrtl(
+            ((WIDE_FLOAT)(*axis)[2] * (WIDE_FLOAT)(*axis)[2] +
+             (WIDE_FLOAT)(*axis)[1] * (WIDE_FLOAT)(*axis)[1]) +
+            (WIDE_FLOAT)(*axis)[0] * (WIDE_FLOAT)(*axis)[0]);
 
         /* 0x004e3fc6 stores the length for the later uniform-scale checks,
          * while the zero test and view-origin division use the retained x87
@@ -130,7 +130,7 @@ void R_RotateForModelEntity(trRefEntity_t *entity,
         axisLengths[axisIndex] = (float)axisLengthRaw;
         if (axisLengthRaw != 0.0L) {
             orientation->viewOrigin[axisIndex] = (float)(
-                (long double)orientation->viewOrigin[axisIndex] /
+                (WIDE_FLOAT)orientation->viewOrigin[axisIndex] /
                 axisLengthRaw);
         }
     }
@@ -197,17 +197,17 @@ void R_RotateForViewer(void)
     viewerMatrix[10] = viewer->axis[2][2];
     viewerMatrix[11] = 0.0f;
     viewerMatrix[12] = (float)(-
-        (((long double)viewer->axis[0][2] * viewer->origin[2] +
-          (long double)viewer->axis[0][1] * viewer->origin[1]) +
-         (long double)viewer->axis[0][0] * viewer->origin[0]));
+        (((WIDE_FLOAT)viewer->axis[0][2] * viewer->origin[2] +
+          (WIDE_FLOAT)viewer->axis[0][1] * viewer->origin[1]) +
+         (WIDE_FLOAT)viewer->axis[0][0] * viewer->origin[0]));
     viewerMatrix[13] = (float)(-
-        (((long double)viewer->axis[1][2] * viewer->origin[2] +
-          (long double)viewer->axis[1][1] * viewer->origin[1]) +
-         (long double)viewer->axis[1][0] * viewer->origin[0]));
+        (((WIDE_FLOAT)viewer->axis[1][2] * viewer->origin[2] +
+          (WIDE_FLOAT)viewer->axis[1][1] * viewer->origin[1]) +
+         (WIDE_FLOAT)viewer->axis[1][0] * viewer->origin[0]));
     viewerMatrix[14] = (float)(-
-        (((long double)viewer->axis[2][2] * viewer->origin[2] +
-          (long double)viewer->axis[2][1] * viewer->origin[1]) +
-         (long double)viewer->axis[2][0] * viewer->origin[0]));
+        (((WIDE_FLOAT)viewer->axis[2][2] * viewer->origin[2] +
+          (WIDE_FLOAT)viewer->axis[2][1] * viewer->origin[1]) +
+         (WIDE_FLOAT)viewer->axis[2][0] * viewer->origin[0]));
     viewerMatrix[15] = 1.0f;
 
     myGlMultMatrix(viewerMatrix, rendererFlipMatrix,
@@ -226,13 +226,13 @@ void R_SetupProjection(void)
 {
     float *projection = tr.viewParms.projectionMatrix;
     float *depthHackProjection = tr.viewParms.depthHackProjectionMatrix;
-    long double yMax;
-    long double yMin;
-    long double xMax;
-    long double xMin;
-    long double width;
-    long double xScale;
-    long double yScale;
+    WIDE_FLOAT yMax;
+    WIDE_FLOAT yMin;
+    WIDE_FLOAT xMax;
+    WIDE_FLOAT xMin;
+    WIDE_FLOAT width;
+    WIDE_FLOAT xScale;
+    WIDE_FLOAT yScale;
     float height;
     float zNear;
 
@@ -240,12 +240,12 @@ void R_SetupProjection(void)
 
     zNear = r_znear->value;
     yMax = coduo_x87_tanl(
-        (long double)tr.refdef.fov_y *
-        (long double)rendererDegreesToHalfRadians);
+        (WIDE_FLOAT)tr.refdef.fov_y *
+        (WIDE_FLOAT)rendererDegreesToHalfRadians);
     yMin = -yMax;
     xMax = coduo_x87_tanl(
-        (long double)tr.refdef.fov_x *
-        (long double)rendererDegreesToHalfRadians);
+        (WIDE_FLOAT)tr.refdef.fov_x *
+        (WIDE_FLOAT)rendererDegreesToHalfRadians);
     xMin = -xMax;
     width = xMax - xMin;
     height = (float)(yMax - yMin);
@@ -267,7 +267,7 @@ void R_SetupProjection(void)
     xScale = 1.0L / width;
     projection[0] = (float)(xScale + xScale);
     projection[8] = (float)((xMin + xMax) * xScale);
-    yScale = 1.0L / (long double)height;
+    yScale = 1.0L / (WIDE_FLOAT)height;
     projection[5] = (float)(yScale + yScale);
     projection[9] = (float)((yMin + yMax) * yScale);
     projection[14] = -2.0f * zNear;
@@ -291,8 +291,8 @@ void R_SetupFrustum(void)
     orientationr_t *viewer = &tr.viewParms.orientation;
     renderer_frustum_plane_t *frustum = tr.viewParms.frustum;
     const float horizontalHalfAngle = (float)(
-        ((long double)tr.viewParms.fovX / 180.0L) *
-        (long double)rendererHalfPi);
+        ((WIDE_FLOAT)tr.viewParms.fovX / 180.0L) *
+        (WIDE_FLOAT)rendererHalfPi);
     float horizontalSin;
     float horizontalCos;
 
@@ -303,19 +303,19 @@ void R_SetupFrustum(void)
         frustum[0].normal[component] =
             viewer->axis[0][component] * horizontalSin;
         frustum[0].normal[component] = (float)(
-            (long double)viewer->axis[1][component] * horizontalCos +
+            (WIDE_FLOAT)viewer->axis[1][component] * horizontalCos +
             frustum[0].normal[component]);
 
         frustum[1].normal[component] =
             viewer->axis[0][component] * horizontalSin;
         frustum[1].normal[component] = (float)(
-            (long double)viewer->axis[1][component] * -horizontalCos +
+            (WIDE_FLOAT)viewer->axis[1][component] * -horizontalCos +
             frustum[1].normal[component]);
     }
 
     const float verticalHalfAngle = (float)(
-        ((long double)tr.viewParms.fovY / 180.0L) *
-        (long double)rendererHalfPi);
+        ((WIDE_FLOAT)tr.viewParms.fovY / 180.0L) *
+        (WIDE_FLOAT)rendererHalfPi);
     float verticalSin;
     float verticalCos;
 
@@ -326,13 +326,13 @@ void R_SetupFrustum(void)
         frustum[2].normal[component] =
             viewer->axis[0][component] * verticalSin;
         frustum[2].normal[component] = (float)(
-            (long double)viewer->axis[2][component] * verticalCos +
+            (WIDE_FLOAT)viewer->axis[2][component] * verticalCos +
             frustum[2].normal[component]);
 
         frustum[3].normal[component] =
             viewer->axis[0][component] * verticalSin;
         frustum[3].normal[component] = (float)(
-            (long double)viewer->axis[2][component] * -verticalCos +
+            (WIDE_FLOAT)viewer->axis[2][component] * -verticalCos +
             frustum[3].normal[component]);
     }
 
@@ -344,9 +344,9 @@ void R_SetupFrustum(void)
 
         plane->type = R_PLANE_NON_AXIAL;
         plane->distance = (float)(
-            ((long double)viewer->origin[2] * plane->normal[2] +
-             (long double)viewer->origin[1] * plane->normal[1]) +
-            (long double)viewer->origin[0] * plane->normal[0]);
+            ((WIDE_FLOAT)viewer->origin[2] * plane->normal[2] +
+             (WIDE_FLOAT)viewer->origin[1] * plane->normal[1]) +
+            (WIDE_FLOAT)viewer->origin[0] * plane->normal[0]);
 
         if (plane->normal[0] < 0.0f)
             signBits |= 1;
@@ -368,22 +368,22 @@ void R_MirrorPoint(const vec3_t point,
                    const orientationr_t *camera,
                    vec3_t mirroredPoint)
 {
-    const long double localX =
-        (long double)point[0] - surface->origin[0];
-    const long double localY =
-        (long double)point[1] - surface->origin[1];
-    const long double localZ =
-        (long double)point[2] - surface->origin[2];
-    const long double surface0 =
+    const WIDE_FLOAT localX =
+        (WIDE_FLOAT)point[0] - surface->origin[0];
+    const WIDE_FLOAT localY =
+        (WIDE_FLOAT)point[1] - surface->origin[1];
+    const WIDE_FLOAT localZ =
+        (WIDE_FLOAT)point[2] - surface->origin[2];
+    const WIDE_FLOAT surface0 =
         localZ * surface->axis[0][2] +
         localY * surface->axis[0][1] +
         localX * surface->axis[0][0];
 
-    long double xTerm = surface0 * camera->axis[0][0];
+    WIDE_FLOAT xTerm = surface0 * camera->axis[0][0];
     float yTerm = (float)(surface0 * camera->axis[0][1]);
     float zTerm = (float)(surface0 * camera->axis[0][2]);
 
-    const long double surface1 =
+    const WIDE_FLOAT surface1 =
         localZ * surface->axis[1][2] +
         localY * surface->axis[1][1] +
         localX * surface->axis[1][0];
@@ -391,11 +391,11 @@ void R_MirrorPoint(const vec3_t point,
     float storedX = (float)(
         xTerm + surface1 * camera->axis[1][0]);
     yTerm = (float)(
-        (long double)storedSurface1 * camera->axis[1][1] + yTerm);
+        (WIDE_FLOAT)storedSurface1 * camera->axis[1][1] + yTerm);
     zTerm = (float)(
-        (long double)storedSurface1 * camera->axis[1][2] + zTerm);
+        (WIDE_FLOAT)storedSurface1 * camera->axis[1][2] + zTerm);
 
-    const long double surface2 =
+    const WIDE_FLOAT surface2 =
         localZ * surface->axis[2][2] +
         localY * surface->axis[2][1] +
         localX * surface->axis[2][0];
@@ -407,9 +407,9 @@ void R_MirrorPoint(const vec3_t point,
 
     mirroredPoint[0] = (float)(xTerm + camera->origin[0]);
     mirroredPoint[1] = (float)(
-        (long double)storedY + camera->origin[1]);
+        (WIDE_FLOAT)storedY + camera->origin[1]);
     mirroredPoint[2] = (float)(
-        (long double)storedZ + camera->origin[2]);
+        (WIDE_FLOAT)storedZ + camera->origin[2]);
 }
 
 /* Source: CoDUOMP.exe 0x004e49a0..0x004e4a43.
@@ -429,25 +429,25 @@ void R_MirrorVector(const vec3_t vector,
     for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
         /* 0x004e49b4..0x004e4a3f retains each complete surface-axis dot in
          * x87 across the three camera-axis products. */
-        const long double axisWeight =
-            ((long double)vector[2] *
-                 (long double)surface->axis[axisIndex][2] +
-             (long double)vector[1] *
-                 (long double)surface->axis[axisIndex][1]) +
-            (long double)vector[0] *
-                (long double)surface->axis[axisIndex][0];
+        const WIDE_FLOAT axisWeight =
+            ((WIDE_FLOAT)vector[2] *
+                 (WIDE_FLOAT)surface->axis[axisIndex][2] +
+             (WIDE_FLOAT)vector[1] *
+                 (WIDE_FLOAT)surface->axis[axisIndex][1]) +
+            (WIDE_FLOAT)vector[0] *
+                (WIDE_FLOAT)surface->axis[axisIndex][0];
 
         for (int32_t coordinate = 0; coordinate < 3; ++coordinate) {
-            const long double contribution =
+            const WIDE_FLOAT contribution =
                 axisWeight *
-                (long double)camera->axis[axisIndex][coordinate];
+                (WIDE_FLOAT)camera->axis[axisIndex][coordinate];
 
             if (axisIndex == 0) {
                 mirroredVector[coordinate] = (float)contribution;
             } else {
                 mirroredVector[coordinate] = (float)(
                     contribution +
-                    (long double)mirroredVector[coordinate]);
+                    (WIDE_FLOAT)mirroredVector[coordinate]);
             }
         }
     }
@@ -532,19 +532,19 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
         R_LocalNormalToWorld(originalPlane.normal, transformedPlane.components.normal);
 
         transformedPlane.components.distance = (float)(
-            (((long double)tr.orientation.origin[2] *
+            (((WIDE_FLOAT)tr.orientation.origin[2] *
                   transformedPlane.components.normal[2] +
-              (long double)tr.orientation.origin[1] *
+              (WIDE_FLOAT)tr.orientation.origin[1] *
                   transformedPlane.components.normal[1]) +
-             (long double)tr.orientation.origin[0] *
+             (WIDE_FLOAT)tr.orientation.origin[0] *
                  transformedPlane.components.normal[0]) +
             originalPlane.distance);
         originalPlane.distance = (float)(
-            (((long double)tr.orientation.origin[2] *
+            (((WIDE_FLOAT)tr.orientation.origin[2] *
                   originalPlane.normal[2] +
-              (long double)tr.orientation.origin[1] *
+              (WIDE_FLOAT)tr.orientation.origin[1] *
                   originalPlane.normal[1]) +
-             (long double)tr.orientation.origin[0] *
+             (WIDE_FLOAT)tr.orientation.origin[0] *
                  originalPlane.normal[0]) +
             originalPlane.distance);
     } else {
@@ -557,14 +557,14 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
            sizeof(surface->axis[0]));
     PerpendicularVector(surface->axis[1], surface->axis[0]);
     surface->axis[2][0] = (float)(
-        (long double)surface->axis[0][1] * surface->axis[1][2] -
-        (long double)surface->axis[1][1] * surface->axis[0][2]);
+        (WIDE_FLOAT)surface->axis[0][1] * surface->axis[1][2] -
+        (WIDE_FLOAT)surface->axis[1][1] * surface->axis[0][2]);
     surface->axis[2][1] = (float)(
-        (long double)surface->axis[0][2] * surface->axis[1][0] -
-        (long double)surface->axis[0][0] * surface->axis[1][2]);
+        (WIDE_FLOAT)surface->axis[0][2] * surface->axis[1][0] -
+        (WIDE_FLOAT)surface->axis[0][0] * surface->axis[1][2]);
     surface->axis[2][2] = (float)(
-        (long double)surface->axis[1][1] * surface->axis[0][0] -
-        (long double)surface->axis[0][1] * surface->axis[1][0]);
+        (WIDE_FLOAT)surface->axis[1][1] * surface->axis[0][0] -
+        (WIDE_FLOAT)surface->axis[0][1] * surface->axis[1][0]);
 
     for (int32_t portalIndex = 0;
          portalIndex < tr.refdef.num_entities;
@@ -576,9 +576,9 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
             continue;
 
         planeSeparation = (float)(
-            ((long double)originalPlane.normal[2] * portal->e.origin[2] +
-             (long double)originalPlane.normal[0] * portal->e.origin[0]) +
-            (long double)originalPlane.normal[1] * portal->e.origin[1] -
+            ((WIDE_FLOAT)originalPlane.normal[2] * portal->e.origin[2] +
+             (WIDE_FLOAT)originalPlane.normal[0] * portal->e.origin[0]) +
+            (WIDE_FLOAT)originalPlane.normal[1] * portal->e.origin[1] -
             originalPlane.distance);
         if (planeSeparation > rendererPortalPlaneTolerance ||
             planeSeparation < -rendererPortalPlaneTolerance) {
@@ -611,19 +611,19 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
         }
 
         planeSeparation = (float)(
-            ((long double)transformedPlane.components.normal[2] * portal->e.origin[2] +
-             (long double)transformedPlane.components.normal[1] * portal->e.origin[1]) +
-            (long double)transformedPlane.components.normal[0] * portal->e.origin[0] -
+            ((WIDE_FLOAT)transformedPlane.components.normal[2] * portal->e.origin[2] +
+             (WIDE_FLOAT)transformedPlane.components.normal[1] * portal->e.origin[1]) +
+            (WIDE_FLOAT)transformedPlane.components.normal[0] * portal->e.origin[0] -
             transformedPlane.components.distance);
         planeSeparation = -planeSeparation;
         surface->origin[0] = (float)(
-            (long double)planeSeparation * surface->axis[0][0] +
+            (WIDE_FLOAT)planeSeparation * surface->axis[0][0] +
             portal->e.origin[0]);
         surface->origin[1] = (float)(
-            (long double)planeSeparation * surface->axis[0][1] +
+            (WIDE_FLOAT)planeSeparation * surface->axis[0][1] +
             portal->e.origin[1]);
         surface->origin[2] = (float)(
-            (long double)planeSeparation * surface->axis[0][2] +
+            (WIDE_FLOAT)planeSeparation * surface->axis[0][2] +
             portal->e.origin[2]);
 
         memcpy(camera->origin, portal->e.oldorigin, sizeof(camera->origin));
@@ -646,17 +646,17 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
                 const float frameAsFloat = (float)portal->e.frame;
 
                 rotationDegrees = (float)(
-                    ((long double)timeAsFloat /
+                    ((WIDE_FLOAT)timeAsFloat /
                      rendererMillisecondsPerSecond) *
                     frameAsFloat);
             } else {
                 /* 0x004e4f6e calls the CRT sine entry, not inline FSIN. */
                 const float oscillation = (float)coduomp_crt_sinl(
-                    (long double)timeAsFloat *
+                    (WIDE_FLOAT)timeAsFloat *
                     rendererPortalOscillationRate);
 
                 rotationDegrees = (float)(
-                    (long double)oscillation *
+                    (WIDE_FLOAT)oscillation *
                         rendererPortalOscillationAmplitude +
                     portal->e.rotation);
             }
@@ -665,14 +665,14 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
             RotatePointAroundVector(camera->axis[1], camera->axis[0],
                                     originalAxis, rotationDegrees);
             camera->axis[2][0] = (float)(
-                (long double)camera->axis[0][1] * camera->axis[1][2] -
-                (long double)camera->axis[1][1] * camera->axis[0][2]);
+                (WIDE_FLOAT)camera->axis[0][1] * camera->axis[1][2] -
+                (WIDE_FLOAT)camera->axis[1][1] * camera->axis[0][2]);
             camera->axis[2][1] = (float)(
-                (long double)camera->axis[0][2] * camera->axis[1][0] -
-                (long double)camera->axis[0][0] * camera->axis[1][2]);
+                (WIDE_FLOAT)camera->axis[0][2] * camera->axis[1][0] -
+                (WIDE_FLOAT)camera->axis[0][0] * camera->axis[1][2]);
             camera->axis[2][2] = (float)(
-                (long double)camera->axis[1][1] * camera->axis[0][0] -
-                (long double)camera->axis[0][1] * camera->axis[1][0]);
+                (WIDE_FLOAT)camera->axis[1][1] * camera->axis[0][0] -
+                (WIDE_FLOAT)camera->axis[0][1] * camera->axis[1][0]);
         } else if (portal->e.rotation != 0.0f) {
             vec3_t originalAxis;
 
@@ -680,14 +680,14 @@ qboolean R_GetPortalOrientations(int32_t entityNumber,
             RotatePointAroundVector(camera->axis[1], camera->axis[0],
                                     originalAxis, portal->e.rotation);
             camera->axis[2][0] = (float)(
-                (long double)camera->axis[0][1] * camera->axis[1][2] -
-                (long double)camera->axis[1][1] * camera->axis[0][2]);
+                (WIDE_FLOAT)camera->axis[0][1] * camera->axis[1][2] -
+                (WIDE_FLOAT)camera->axis[1][1] * camera->axis[0][2]);
             camera->axis[2][1] = (float)(
-                (long double)camera->axis[0][2] * camera->axis[1][0] -
-                (long double)camera->axis[0][0] * camera->axis[1][2]);
+                (WIDE_FLOAT)camera->axis[0][2] * camera->axis[1][0] -
+                (WIDE_FLOAT)camera->axis[0][0] * camera->axis[1][2]);
             camera->axis[2][2] = (float)(
-                (long double)camera->axis[1][1] * camera->axis[0][0] -
-                (long double)camera->axis[0][1] * camera->axis[1][0]);
+                (WIDE_FLOAT)camera->axis[1][1] * camera->axis[0][0] -
+                (WIDE_FLOAT)camera->axis[0][1] * camera->axis[1][0]);
         }
 
         *mirror = qfalse;
@@ -809,18 +809,18 @@ qboolean SurfIsOffscreen(const drawSurf_t *drawSurf)
             const float *position =
                 &tess.xyz[(int32_t)vertexIndex *
                           tess.vertexComponentCount];
-            long double viewDirection[3];
-            long double distanceSquared;
-            long double facing;
+            WIDE_FLOAT viewDirection[3];
+            WIDE_FLOAT distanceSquared;
+            WIDE_FLOAT facing;
 
             viewDirection[0] =
-                (long double)position[0] -
+                (WIDE_FLOAT)position[0] -
                 tr.viewParms.orientation.origin[0];
             viewDirection[1] =
-                (long double)position[1] -
+                (WIDE_FLOAT)position[1] -
                 tr.viewParms.orientation.origin[1];
             viewDirection[2] =
-                (long double)position[2] -
+                (WIDE_FLOAT)position[2] -
                 tr.viewParms.orientation.origin[2];
 
             distanceSquared =
@@ -845,8 +845,8 @@ qboolean SurfIsOffscreen(const drawSurf_t *drawSurf)
     if (IsMirror(entityNumber, drawSurf))
         return qfalse;
 
-    return (long double)minimumDistanceSquared >
-               (long double)tess.shader->portalRange *
+    return (WIDE_FLOAT)minimumDistanceSquared >
+               (WIDE_FLOAT)tess.shader->portalRange *
                    tess.shader->portalRange
                ? qtrue
                : qfalse;
@@ -893,11 +893,11 @@ qboolean R_MirrorViewBySurface(const drawSurf_t *drawSurf,
     newViewParms.portalPlane.normal[1] = -camera.axis[0][1];
     newViewParms.portalPlane.normal[2] = -camera.axis[0][2];
     newViewParms.portalPlane.distance = (float)(
-        ((long double)camera.origin[2] *
+        ((WIDE_FLOAT)camera.origin[2] *
              newViewParms.portalPlane.normal[2] +
-         (long double)camera.origin[1] *
+         (WIDE_FLOAT)camera.origin[1] *
              newViewParms.portalPlane.normal[1]) +
-        (long double)camera.origin[0] *
+        (WIDE_FLOAT)camera.origin[0] *
             newViewParms.portalPlane.normal[0]);
     R_SetPlaneSidesDPVS(&newViewParms.portalPlane);
 
@@ -935,9 +935,9 @@ qboolean IsMirror(int32_t entityNumber, const drawSurf_t *drawSurf)
         R_RotateForEntity(entity, &tr.viewParms, &tr.orientation);
 
         plane.distance = (float)(
-            ((long double)tr.orientation.origin[2] * plane.normal[2] +
-             (long double)tr.orientation.origin[1] * plane.normal[1]) +
-            (long double)tr.orientation.origin[0] * plane.normal[0] +
+            ((WIDE_FLOAT)tr.orientation.origin[2] * plane.normal[2] +
+             (WIDE_FLOAT)tr.orientation.origin[1] * plane.normal[1]) +
+            (WIDE_FLOAT)tr.orientation.origin[0] * plane.normal[0] +
             plane.distance);
     }
 
@@ -945,15 +945,15 @@ qboolean IsMirror(int32_t entityNumber, const drawSurf_t *drawSurf)
          portalIndex < tr.refdef.num_entities;
          ++portalIndex) {
         const trRefEntity_t *portal = &tr.refdef.entities[portalIndex];
-        long double planeSeparation;
+        WIDE_FLOAT planeSeparation;
 
         if (portal->e.reType != RT_PORTALSURFACE)
             continue;
 
         planeSeparation =
-            ((long double)plane.normal[2] * portal->e.origin[2] +
-             (long double)plane.normal[0] * portal->e.origin[0]) +
-            (long double)plane.normal[1] * portal->e.origin[1] -
+            ((WIDE_FLOAT)plane.normal[2] * portal->e.origin[2] +
+             (WIDE_FLOAT)plane.normal[0] * portal->e.origin[0]) +
+            (WIDE_FLOAT)plane.normal[1] * portal->e.origin[1] -
             plane.distance;
         if (planeSeparation > rendererPortalPlaneTolerance ||
             planeSeparation < -rendererPortalPlaneTolerance)

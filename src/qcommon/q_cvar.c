@@ -410,7 +410,7 @@ void Cvar_Toggle_f(void)
     if (argumentCount == 2) {
         const int32_t toggledValue =
             coduo_fp_to_i32_extended(
-                (long double)(localObserver != NULL ? localObserver->value : Cvar_VariableValue(name))) == 0;
+                (WIDE_FLOAT)(localObserver != NULL ? localObserver->value : Cvar_VariableValue(name))) == 0;
         (void)Cvar_Set2(
             name, va("%i", toggledValue), qfalse);
         return;
@@ -619,7 +619,7 @@ void Cvar_SetValue(const char *name, float value)
 {
     char text[32];
     const int32_t integerValue =
-        coduo_fp_to_i32_extended((long double)value);
+        coduo_fp_to_i32_extended((WIDE_FLOAT)value);
 
     if (value == (float)integerValue)
         Com_sprintf(text, sizeof(text), "%i", integerValue);

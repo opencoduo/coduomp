@@ -610,7 +610,7 @@ qboolean CastInt(VariableValue *value)
         memcpy(&floatValue, &value->payload, sizeof(floatValue));
         value->type = SCRIPT_VAR_INT;
         value->payload = coduo_fp_to_u32_extended(
-            (long double)floatValue);
+            (WIDE_FLOAT)floatValue);
         return qtrue;
     }
 

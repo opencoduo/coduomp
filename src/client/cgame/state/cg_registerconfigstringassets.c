@@ -165,10 +165,10 @@ cgame_compat_register_assets_loading_pump(void)
      * 0x3007c148=480.0f; the heavily-interleaved x87 frame is identical to
      * CG_DrawActive's.) */
     {
-        float x = (float)((long double)cgs.screenXScale * 0.0L);
-        float y = (float)((long double)cgs.screenYScale * 0.0L);
-        float w = (float)((long double)cgs.screenXScale * 640.0L);
-        float h = (float)((long double)cgs.screenYScale * 480.0L);
+        float x = (float)((WIDE_FLOAT)cgs.screenXScale * 0.0L);
+        float y = (float)((WIDE_FLOAT)cgs.screenYScale * 0.0L);
+        float w = (float)((WIDE_FLOAT)cgs.screenXScale * 640.0L);
+        float h = (float)((WIDE_FLOAT)cgs.screenYScale * 480.0L);
         trap_R_DrawStretchPic(CG_FloatBits(x), CG_FloatBits(y),
                               CG_FloatBits(w), CG_FloatBits(h),
                               CG_FloatBits(0.0f), CG_FloatBits(0.0f),  /* s1, t1 */
@@ -198,8 +198,8 @@ cgame_compat_register_assets_loading_pump(void)
          * Class 4). 0x30038ae8 FST(float) stores the rounded fraction but *keeps*
          * the 80-bit quotient, which 0x30038aec FCOMPs against 1.0f (Class 8), so
          * the clamp test must read the unrounded value. */
-        long double frac = (long double)currentHunkUsage /
-                           (long double)expectedHunkUsage;
+        WIDE_FLOAT frac = (WIDE_FLOAT)currentHunkUsage /
+                           (WIDE_FLOAT)expectedHunkUsage;
         loadFraction = (float)frac;                     /* 0x30038ae8 FST DWORD */
         if (frac > 1.0f) {                              /* 0x30038aec FCOMP 1.0; TEST 0x41 */
             loadFraction = 1.0f;                        /* 0x30038af9 store 0x3f800000 */

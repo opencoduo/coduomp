@@ -42,9 +42,9 @@ void UI_RunMenuScript(char **arguments)
     if (Q_stricmpn("StartServer", command,
                    UI_LEADING_SCRIPT_COMPARE_LIMIT) == 0) {
         if (ui_dedicated.integer == 0 &&
-            coduo_fp_to_i32_extended((long double)trap_Cvar_VariableValue(
+            coduo_fp_to_i32_extended((WIDE_FLOAT)trap_Cvar_VariableValue(
                 "sv_punkbuster")) != 0 &&
-            coduo_fp_to_i32_extended((long double)trap_Cvar_VariableValue(
+            coduo_fp_to_i32_extended((WIDE_FLOAT)trap_Cvar_VariableValue(
                 "cl_punkbuster")) == 0) {
             menuDef_t *menu = Menus_FindByName("startpb_popmenu");
             if (menu != NULL) {
@@ -278,7 +278,7 @@ stricmp_chain:
         }
         index = ui_displayServers[ui_currentServer];
         if (trap_LAN_GetServerPunkBuster(ui_netSource, index) == qtrue &&
-            coduo_fp_to_i32_extended((long double)trap_Cvar_VariableValue(
+            coduo_fp_to_i32_extended((WIDE_FLOAT)trap_Cvar_VariableValue(
                 "cl_punkbuster")) == 0) {
             Menus_OpenByName("joinpb_popmenu");
             return;
@@ -441,7 +441,7 @@ stricmp_chain:
             return;
         }
         index = coduo_fp_to_i32_extended(
-            (long double)trap_Cvar_VariableValue("cg_selectedPlayer"));
+            (WIDE_FLOAT)trap_Cvar_VariableValue("cg_selectedPlayer"));
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (index < 0) {
             Com_Printf("WARNING: orders has an invalid player selection\n");
@@ -483,7 +483,7 @@ stricmp_chain:
             return;
         }
         index = coduo_fp_to_i32_extended(
-            (long double)trap_Cvar_VariableValue("cg_selectedPlayer"));
+            (WIDE_FLOAT)trap_Cvar_VariableValue("cg_selectedPlayer"));
         if (index == ui_teamPlayerCount) {
             trap_Cmd_ExecuteText(EXEC_APPEND, value);
             trap_Cmd_ExecuteText(EXEC_APPEND, "\n");
@@ -495,7 +495,7 @@ stricmp_chain:
             return;
         }
         index = coduo_fp_to_i32_extended(
-            (long double)trap_Cvar_VariableValue("cg_selectedPlayer"));
+            (WIDE_FLOAT)trap_Cvar_VariableValue("cg_selectedPlayer"));
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (index < 0) {
             Com_Printf("WARNING: voiceOrders has an invalid player selection\n");

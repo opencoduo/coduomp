@@ -150,9 +150,9 @@ void CG_HudEmitDigits(qhandle_t hIcon /*ECX*/,
      * +-1 residue correction, i.e. it TRUNCATES toward zero (C (int) cast semantics), NOT
      * round-to-nearest; coduo_fp_to_i32_extended models that truncation. */
     int32_t charAdvance = coduo_fp_to_i32_extended(
-        (long double)charScale * (long double)CG_HUD_DIGIT_ADVANCE_SCALE);
-    int32_t drawY = coduo_fp_to_i32_extended((long double)rect->y);
-    int32_t cursorX = coduo_fp_to_i32_extended((long double)rect->x);
+        (WIDE_FLOAT)charScale * (WIDE_FLOAT)CG_HUD_DIGIT_ADVANCE_SCALE);
+    int32_t drawY = coduo_fp_to_i32_extended((WIDE_FLOAT)rect->y);
+    int32_t cursorX = coduo_fp_to_i32_extended((WIDE_FLOAT)rect->x);
 
     /* Clamp the magnitude to [-99, 999] before formatting (0x300313c5..0x300313e0). */
     if (value > CG_HUD_EMIT_VALUE_MAX) {
@@ -198,8 +198,8 @@ void CG_HudEmitDigits(qhandle_t hIcon /*ECX*/,
         /* Glyph cell height in whole pixels: trunc(charScale*32) via _ftol2
          * (0x30031440..0x3003146a; coduo_fp_to_i32_extended truncates toward zero). */
         int32_t charHeight = coduo_fp_to_i32_extended(
-            (long double)charScale *
-            (long double)CG_HUD_DIGIT_HEIGHT_SCALE);
+            (WIDE_FLOAT)charScale *
+            (WIDE_FLOAT)CG_HUD_DIGIT_HEIGHT_SCALE);
 
         /* Convert the integer virtual-screen rect into real device pixels; the texture
          * spans the whole glyph (s1=0, t1=0, s2=1, t2=1). Each integer coordinate enters
@@ -207,14 +207,14 @@ void CG_HudEmitDigits(qhandle_t hIcon /*ECX*/,
          * axis screen scale (0x3003148b/a5/b9/cc) -- no FSTP DWORD rounds the int first,
          * so no (float) casts (they would round under -std=c11); the sole rounding per
          * coordinate is the FSTP DWORD to its arg slot (0x30031496/ac/bf/d2). */
-        float px = (float)((long double)cursorX *
-                           (long double)cgs.screenXScale);
-        float py = (float)((long double)drawY *
-                           (long double)cgs.screenYScale);
-        float pw = (float)((long double)charAdvance *
-                           (long double)cgs.screenXScale);
-        float ph = (float)((long double)charHeight *
-                           (long double)cgs.screenYScale);
+        float px = (float)((WIDE_FLOAT)cursorX *
+                           (WIDE_FLOAT)cgs.screenXScale);
+        float py = (float)((WIDE_FLOAT)drawY *
+                           (WIDE_FLOAT)cgs.screenYScale);
+        float pw = (float)((WIDE_FLOAT)charAdvance *
+                           (WIDE_FLOAT)cgs.screenXScale);
+        float ph = (float)((WIDE_FLOAT)charHeight *
+                           (WIDE_FLOAT)cgs.screenYScale);
 
         trap_R_DrawStretchPic(CG_FloatBits(px), CG_FloatBits(py),
                               CG_FloatBits(pw), CG_FloatBits(ph),

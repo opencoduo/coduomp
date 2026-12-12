@@ -24,15 +24,15 @@ void CreateRotationMatrix(const vec3_t angles, axis_t matrix)
 
 void RotatePoint(vec3_t point, const axis_t matrix)
 {
-    const long double x = (long double)point[0];
-    const long double y = (long double)point[1];
-    const long double z = (long double)point[2];
+    const WIDE_FLOAT x = (WIDE_FLOAT)point[0];
+    const WIDE_FLOAT y = (WIDE_FLOAT)point[1];
+    const WIDE_FLOAT z = (WIDE_FLOAT)point[2];
 
     for (int32_t row = 0; row < 3; ++row) {
         point[row] = (float)(
-            (z * (long double)matrix[row][2] +
-             y * (long double)matrix[row][1]) +
-            x * (long double)matrix[row][0]);
+            (z * (WIDE_FLOAT)matrix[row][2] +
+             y * (WIDE_FLOAT)matrix[row][1]) +
+            x * (WIDE_FLOAT)matrix[row][0]);
     }
 }
 

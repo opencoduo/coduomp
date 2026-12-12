@@ -50,9 +50,9 @@ float flrand(float minimum, float maximum)
     randomValue = (float)(sharedRandSeed >> SHARED_RANDOM_RESULT_SHIFT);
 
     return (float)(
-        (((long double)maximum - (long double)minimum) *
-         (long double)randomValue / 32768.0L) +
-        (long double)minimum);
+        (((WIDE_FLOAT)maximum - (WIDE_FLOAT)minimum) *
+         (WIDE_FLOAT)randomValue / 32768.0L) +
+        (WIDE_FLOAT)minimum);
 }
 
 int32_t irand(int32_t minimum, int32_t maximum)

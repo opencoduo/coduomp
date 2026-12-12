@@ -1,6 +1,7 @@
 #ifndef QCOMMON_COM_PARSE_H
 #define QCOMMON_COM_PARSE_H
 
+#include "compat/coduo_x87_eval.h"
 #include "q_shared_types.h"
 
 #include <stdint.h>
@@ -42,7 +43,7 @@ qboolean Com_SkipBracedSection(char **data, int32_t depth);
 void Com_SkipRestOfLine(char **data);
 char *Com_ParseRestOfLine(char **data);
 
-long double Com_ParseFloat(char **data);
+WIDE_FLOAT Com_ParseFloat(char **data);
 
 int32_t Com_ParseInt(char **data);
 void Com_Parse1DMatrix(char **data, int32_t x, float *matrix);

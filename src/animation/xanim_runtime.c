@@ -41,23 +41,23 @@ xanim_rate_frequency_t XAnimGetAverageRateFrequency(uint32_t nodeIndex)
             float weight = payload->currentWeight;
 
             if (weight != 0.0f) {
-                const long double frequency =
-                    (long double)XAnimGetAverageRateFrequency(childIndex);
+                const WIDE_FLOAT frequency =
+                    (WIDE_FLOAT)XAnimGetAverageRateFrequency(childIndex);
 
-                if (frequency != (long double)0.0f) {
+                if (frequency != (WIDE_FLOAT)0.0f) {
                     weightSum += weight;
                     frequencySum = (float)(
-                        (long double)frequencySum +
-                        (frequency * (long double)payload->rateScale) *
-                            (long double)weight);
+                        (WIDE_FLOAT)frequencySum +
+                        (frequency * (WIDE_FLOAT)payload->rateScale) *
+                            (WIDE_FLOAT)weight);
                 }
             }
         }
     }
 
     return weightSum != 0.0f
-        ? (double)((long double)frequencySum /
-                   (long double)weightSum)
+        ? (double)((WIDE_FLOAT)frequencySum /
+                   (WIDE_FLOAT)weightSum)
         : 0.0f;
 }
 
@@ -245,21 +245,21 @@ void XAnimUpdateClientInfoSyncInternal(uint32_t nodeIndex,
     }
 
     /* Windows keeps the frame time plus epsilon wide through this comparison. */
-    if ((long double)primary->weightBlendTimeRemaining <
-        (long double)xanim_evalTime + (long double)XANIM_BLEND_TIME_EPSILON) {
+    if ((WIDE_FLOAT)primary->weightBlendTimeRemaining <
+        (WIDE_FLOAT)xanim_evalTime + (WIDE_FLOAT)XANIM_BLEND_TIME_EPSILON) {
         primary->currentWeight = primary->targetWeight;
         primary->weightBlendTimeRemaining = 0.0f;
     } else {
         /* 0x00498a6c..0x00498a81 divides before multiplying, stores the
          * result at 0x00498a7e, and compares the retained x87 value. */
-        const long double currentWeightRaw =
-            (((long double)primary->targetWeight -
-              (long double)primary->currentWeight) /
-             (long double)primary->weightBlendTimeRemaining) *
-                (long double)xanim_evalTime +
-            (long double)primary->currentWeight;
+        const WIDE_FLOAT currentWeightRaw =
+            (((WIDE_FLOAT)primary->targetWeight -
+              (WIDE_FLOAT)primary->currentWeight) /
+             (WIDE_FLOAT)primary->weightBlendTimeRemaining) *
+                (WIDE_FLOAT)xanim_evalTime +
+            (WIDE_FLOAT)primary->currentWeight;
         primary->currentWeight = (float)currentWeightRaw;
-        if (currentWeightRaw < (long double)XANIM_WEIGHT_EPSILON) {
+        if (currentWeightRaw < (WIDE_FLOAT)XANIM_WEIGHT_EPSILON) {
             primary->currentWeight =
                 primary->targetWeight * XANIM_BLEND_TIME_EPSILON;
         }
@@ -327,21 +327,21 @@ void XAnimUpdateClientInfoInternal(uint32_t nodeIndex, float delta,
     }
 
     /* Windows keeps the frame time plus epsilon wide through this comparison. */
-    if ((long double)primary->weightBlendTimeRemaining <
-        (long double)xanim_evalTime + (long double)XANIM_BLEND_TIME_EPSILON) {
+    if ((WIDE_FLOAT)primary->weightBlendTimeRemaining <
+        (WIDE_FLOAT)xanim_evalTime + (WIDE_FLOAT)XANIM_BLEND_TIME_EPSILON) {
         primary->currentWeight = primary->targetWeight;
         primary->weightBlendTimeRemaining = 0.0f;
     } else {
         /* 0x00498c8b..0x00498ca0 is the same retained blend chain as the
          * standalone primary-weight update. */
-        const long double currentWeightRaw =
-            (((long double)primary->targetWeight -
-              (long double)primary->currentWeight) /
-             (long double)primary->weightBlendTimeRemaining) *
-                (long double)xanim_evalTime +
-            (long double)primary->currentWeight;
+        const WIDE_FLOAT currentWeightRaw =
+            (((WIDE_FLOAT)primary->targetWeight -
+              (WIDE_FLOAT)primary->currentWeight) /
+             (WIDE_FLOAT)primary->weightBlendTimeRemaining) *
+                (WIDE_FLOAT)xanim_evalTime +
+            (WIDE_FLOAT)primary->currentWeight;
         primary->currentWeight = (float)currentWeightRaw;
-        if (currentWeightRaw < (long double)XANIM_WEIGHT_EPSILON) {
+        if (currentWeightRaw < (WIDE_FLOAT)XANIM_WEIGHT_EPSILON) {
             primary->currentWeight =
                 primary->targetWeight * XANIM_BLEND_TIME_EPSILON;
         }
@@ -365,26 +365,26 @@ void XAnimUpdateClientInfoInternal(uint32_t nodeIndex, float delta,
             entry->payload.leafAsset->data.xanimParts;
         /* 0x00498d4b..0x00498d64 stores the time step but retains its x87
          * value for the add and all wrap/clamp decisions. */
-        const long double timeStepRaw =
-            ((long double)record->frequency *
-             (long double)primary->rateScale) *
-            (long double)delta;
+        const WIDE_FLOAT timeStepRaw =
+            ((WIDE_FLOAT)record->frequency *
+             (WIDE_FLOAT)primary->rateScale) *
+            (WIDE_FLOAT)delta;
         xanim_evalTimeStep = (float)timeStepRaw;
-        long double currentTimeRaw =
-            timeStepRaw + (long double)primary->time;
+        WIDE_FLOAT currentTimeRaw =
+            timeStepRaw + (WIDE_FLOAT)primary->time;
         int16_t currentFrame = primary->cycleCount;
 
-        if ((long double)1.0f <= currentTimeRaw) {
+        if ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
             /* 0x00498d71 reads loadedRecord+0x02, the loop flag. The adjacent
              * +0x03 flag denotes delta-motion data and must not control time
              * wrapping. */
             if (record->looped == 0) {
-                currentTimeRaw = (long double)1.0f;
+                currentTimeRaw = (WIDE_FLOAT)1.0f;
             } else {
                 do {
-                    currentTimeRaw -= (long double)1.0f;
+                    currentTimeRaw -= (WIDE_FLOAT)1.0f;
                     ++currentFrame;
-                } while ((long double)1.0f <= currentTimeRaw);
+                } while ((WIDE_FLOAT)1.0f <= currentTimeRaw);
             }
         }
 
@@ -428,24 +428,24 @@ void XAnimUpdateClientInfoInternal(uint32_t nodeIndex, float delta,
 
     /* 0x00498ea3..0x00498ec1 retains this independently computed step across
      * its float store and the following add/wrap chain. */
-    const long double timeStepRaw =
-        ((long double)XAnimGetAverageRateFrequency(nodeIndex) *
-         (long double)primary->rateScale) *
-        (long double)delta;
+    const WIDE_FLOAT timeStepRaw =
+        ((WIDE_FLOAT)XAnimGetAverageRateFrequency(nodeIndex) *
+         (WIDE_FLOAT)primary->rateScale) *
+        (WIDE_FLOAT)delta;
     xanim_evalTimeStep = (float)timeStepRaw;
-    long double currentTimeRaw =
-        timeStepRaw + (long double)primary->time;
+    WIDE_FLOAT currentTimeRaw =
+        timeStepRaw + (WIDE_FLOAT)primary->time;
     int16_t currentFrame = primary->cycleCount;
 
-    if ((long double)1.0f <= currentTimeRaw) {
+    if ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
         if ((entry->payload.parent.flags &
              XANIM_PROPERTY_NON_LOOP_SYNC) == 0) {
             do {
-                currentTimeRaw -= (long double)1.0f;
+                currentTimeRaw -= (WIDE_FLOAT)1.0f;
                 ++currentFrame;
-            } while ((long double)1.0f <= currentTimeRaw);
+            } while ((WIDE_FLOAT)1.0f <= currentTimeRaw);
         } else {
-            currentTimeRaw = (long double)1.0f;
+            currentTimeRaw = (WIDE_FLOAT)1.0f;
         }
     }
 
@@ -482,21 +482,21 @@ void XAnimUpdateServerInfoSyncInternal(uint32_t nodeIndex)
     secondary->oldTime = secondary->time;
     secondary->oldCycleCount = secondary->cycleCount;
     /* Windows keeps the frame time plus epsilon wide through this comparison. */
-    if ((long double)secondary->weightBlendTimeRemaining <
-        (long double)xanim_evalTime + (long double)XANIM_BLEND_TIME_EPSILON) {
+    if ((WIDE_FLOAT)secondary->weightBlendTimeRemaining <
+        (WIDE_FLOAT)xanim_evalTime + (WIDE_FLOAT)XANIM_BLEND_TIME_EPSILON) {
         secondary->currentWeight = secondary->targetWeight;
         secondary->weightBlendTimeRemaining = 0.0f;
     } else {
         /* 0x004991b0..0x004991c9 divides before multiplying and compares the
          * retained result after storing its float copy at 0x004991c3. */
-        const long double currentWeightRaw =
-            (((long double)secondary->targetWeight -
-              (long double)secondary->currentWeight) /
-             (long double)secondary->weightBlendTimeRemaining) *
-                (long double)xanim_evalTime +
-            (long double)secondary->currentWeight;
+        const WIDE_FLOAT currentWeightRaw =
+            (((WIDE_FLOAT)secondary->targetWeight -
+              (WIDE_FLOAT)secondary->currentWeight) /
+             (WIDE_FLOAT)secondary->weightBlendTimeRemaining) *
+                (WIDE_FLOAT)xanim_evalTime +
+            (WIDE_FLOAT)secondary->currentWeight;
         secondary->currentWeight = (float)currentWeightRaw;
-        if (currentWeightRaw < (long double)XANIM_WEIGHT_EPSILON) {
+        if (currentWeightRaw < (WIDE_FLOAT)XANIM_WEIGHT_EPSILON) {
             secondary->currentWeight =
                 secondary->targetWeight * XANIM_BLEND_TIME_EPSILON;
         }
@@ -567,13 +567,13 @@ float XAnimGetServerNotifyFracSyncTotal(XAnimInfo *node,
 
             if (childNode->states[1].currentWeight != 0.0f &&
                 childNode->states[1].targetWeight != 0.0f) {
-                const long double childFraction =
-                    (long double)XAnimGetServerNotifyFracSyncTotal(
+                const WIDE_FLOAT childFraction =
+                    (WIDE_FLOAT)XAnimGetServerNotifyFracSyncTotal(
                         childNode,
                         &xanim_currentTree->sourceTree
                              ->entries[childIndex]);
 
-                if (childFraction < (long double)earliest) {
+                if (childFraction < (WIDE_FLOAT)earliest) {
                     earliest = (float)childFraction;
                 }
             }
@@ -609,33 +609,33 @@ xanim_notify_fraction_t XAnimFindServerNoteTrack(uint32_t nodeIndex,
         XAnimParts *record =
             entry->payload.leafAsset->data.xanimParts;
         const float timeStep = (float)(
-            ((long double)record->frequency *
-             (long double)secondary->rateScale) *
-            (long double)delta);
+            ((WIDE_FLOAT)record->frequency *
+             (WIDE_FLOAT)secondary->rateScale) *
+            (WIDE_FLOAT)delta);
 
         if (timeStep == 0.0f) {
             return 1.0f;
         }
 
-        long double currentTimeRaw =
-            (long double)secondary->oldTime +
-            (long double)timeStep;
+        WIDE_FLOAT currentTimeRaw =
+            (WIDE_FLOAT)secondary->oldTime +
+            (WIDE_FLOAT)timeStep;
         int16_t currentFrame = secondary->oldCycleCount;
         /* 0x004994d8 reads loadedRecord+0x02, the loop flag. */
         if (record->looped == 0) {
-            if ((long double)1.0f <= currentTimeRaw) {
-                currentTimeRaw = (long double)1.0f;
+            if ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+                currentTimeRaw = (WIDE_FLOAT)1.0f;
             }
         } else {
-            while ((long double)1.0f <= currentTimeRaw) {
-                currentTimeRaw -= (long double)1.0f;
+            while ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+                currentTimeRaw -= (WIDE_FLOAT)1.0f;
                 ++currentFrame;
             }
         }
 
-        if ((long double)((int32_t)currentFrame -
+        if ((WIDE_FLOAT)((int32_t)currentFrame -
                           (int32_t)secondary->cycleCount) <
-            (long double)secondary->time - currentTimeRaw) {
+            (WIDE_FLOAT)secondary->time - currentTimeRaw) {
             return 1.0f;
         }
 
@@ -672,30 +672,30 @@ xanim_notify_fraction_t XAnimFindServerNoteTrack(uint32_t nodeIndex,
     }
 
     const float timeStep = (float)(
-        ((long double)XAnimGetAverageRateFrequency(nodeIndex) *
-         (long double)secondary->rateScale) *
-        (long double)delta);
+        ((WIDE_FLOAT)XAnimGetAverageRateFrequency(nodeIndex) *
+         (WIDE_FLOAT)secondary->rateScale) *
+        (WIDE_FLOAT)delta);
     if (timeStep == 0.0f) {
         return 1.0f;
     }
 
-    long double currentTimeRaw =
-        (long double)secondary->oldTime +
-        (long double)timeStep;
+    WIDE_FLOAT currentTimeRaw =
+        (WIDE_FLOAT)secondary->oldTime +
+        (WIDE_FLOAT)timeStep;
     int16_t currentFrame = secondary->oldCycleCount;
     if ((entry->payload.parent.flags &
          XANIM_PROPERTY_NON_LOOP_SYNC) == 0) {
-        while ((long double)1.0f <= currentTimeRaw) {
-            currentTimeRaw -= (long double)1.0f;
+        while ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+            currentTimeRaw -= (WIDE_FLOAT)1.0f;
             ++currentFrame;
         }
-    } else if ((long double)1.0f <= currentTimeRaw) {
-        currentTimeRaw = (long double)1.0f;
+    } else if ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+        currentTimeRaw = (WIDE_FLOAT)1.0f;
     }
 
-    if ((long double)((int32_t)currentFrame -
+    if ((WIDE_FLOAT)((int32_t)currentFrame -
                       (int32_t)secondary->cycleCount) <
-        (long double)secondary->time - currentTimeRaw) {
+        (WIDE_FLOAT)secondary->time - currentTimeRaw) {
         return 1.0f;
     }
 
@@ -870,35 +870,35 @@ void XAnimUpdateServerInfoInternal(uint32_t nodeIndex, float delta,
             entry->payload.leafAsset->data.xanimParts;
         /* 0x00499b1b..0x00499bb4 retains this complete x87 chain through
          * every clamp, wrap, and the frame-window comparison. */
-        long double currentTimeRaw =
-            (((long double)record->frequency *
-              (long double)secondary->rateScale) *
-             (long double)delta) +
-            (long double)secondary->oldTime;
+        WIDE_FLOAT currentTimeRaw =
+            (((WIDE_FLOAT)record->frequency *
+              (WIDE_FLOAT)secondary->rateScale) *
+             (WIDE_FLOAT)delta) +
+            (WIDE_FLOAT)secondary->oldTime;
         int16_t currentFrame = secondary->oldCycleCount;
 
         /* 0x00499b1e reads loadedRecord+0x02, the loop flag. */
         if (record->looped == 0) {
-            if ((long double)1.0f <= currentTimeRaw) {
-                currentTimeRaw = (long double)1.0f;
-            } else if (currentTimeRaw <= (long double)0.0f) {
+            if ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+                currentTimeRaw = (WIDE_FLOAT)1.0f;
+            } else if (currentTimeRaw <= (WIDE_FLOAT)0.0f) {
                 return;
             }
         } else {
-            while (currentTimeRaw < (long double)0.0f) {
-                currentTimeRaw += (long double)1.0f;
+            while (currentTimeRaw < (WIDE_FLOAT)0.0f) {
+                currentTimeRaw += (WIDE_FLOAT)1.0f;
                 --currentFrame;
             }
-            while ((long double)1.0f <= currentTimeRaw) {
-                currentTimeRaw -= (long double)1.0f;
+            while ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+                currentTimeRaw -= (WIDE_FLOAT)1.0f;
                 ++currentFrame;
             }
         }
 
         /* An unordered comparison takes the update path, as in the shipped
          * fcompp/test ah,0x41 sequence. */
-        if (!((long double)secondary->time - currentTimeRaw >
-              (long double)((int32_t)currentFrame -
+        if (!((WIDE_FLOAT)secondary->time - currentTimeRaw >
+              (WIDE_FLOAT)((int32_t)currentFrame -
                             (int32_t)secondary->cycleCount))) {
             float currentTime = (float)currentTimeRaw;
             if (allowNotify) {
@@ -925,32 +925,32 @@ void XAnimUpdateServerInfoInternal(uint32_t nodeIndex, float delta,
 
     /* 0x00499c1e..0x00499ccd likewise leaves the synchronized-node time on
      * the x87 stack until its final decision/store. */
-    long double currentTimeRaw =
-        ((long double)XAnimGetAverageRateFrequency(nodeIndex) *
-         (long double)secondary->rateScale) *
-            (long double)delta +
-        (long double)secondary->oldTime;
+    WIDE_FLOAT currentTimeRaw =
+        ((WIDE_FLOAT)XAnimGetAverageRateFrequency(nodeIndex) *
+         (WIDE_FLOAT)secondary->rateScale) *
+            (WIDE_FLOAT)delta +
+        (WIDE_FLOAT)secondary->oldTime;
     int16_t currentFrame = secondary->oldCycleCount;
 
     if ((entry->payload.parent.flags &
          XANIM_PROPERTY_NON_LOOP_SYNC) == 0) {
-        while (currentTimeRaw < (long double)0.0f) {
-            currentTimeRaw += (long double)1.0f;
+        while (currentTimeRaw < (WIDE_FLOAT)0.0f) {
+            currentTimeRaw += (WIDE_FLOAT)1.0f;
             --currentFrame;
         }
-        while ((long double)1.0f <= currentTimeRaw) {
-            currentTimeRaw -= (long double)1.0f;
+        while ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+            currentTimeRaw -= (WIDE_FLOAT)1.0f;
             ++currentFrame;
         }
-    } else if ((long double)1.0f <= currentTimeRaw) {
-        currentTimeRaw = (long double)1.0f;
-    } else if (currentTimeRaw <= (long double)0.0f) {
+    } else if ((WIDE_FLOAT)1.0f <= currentTimeRaw) {
+        currentTimeRaw = (WIDE_FLOAT)1.0f;
+    } else if (currentTimeRaw <= (WIDE_FLOAT)0.0f) {
         return;
     }
 
     /* An unordered comparison takes the update path here as well. */
-    if (!((long double)secondary->time - currentTimeRaw >
-          (long double)((int32_t)currentFrame -
+    if (!((WIDE_FLOAT)secondary->time - currentTimeRaw >
+          (WIDE_FLOAT)((int32_t)currentFrame -
                         (int32_t)secondary->cycleCount))) {
         float currentTime = (float)currentTimeRaw;
         xanim_evalCurrentTime = currentTime;
@@ -1068,7 +1068,7 @@ void XAnimClearGoalWeightKnobInternal(XAnimTree *tree,
             /* 0x0049b707..0x0049b720 rounds the subtraction to binary32,
              * then clears that stored value's IEEE-754 sign bit. */
             float signedDifference = (float)(
-                (long double)weight - (long double)currentWeight);
+                (WIDE_FLOAT)weight - (WIDE_FLOAT)currentWeight);
             uint32_t differenceBits;
             memcpy(&differenceBits, &signedDifference,
                    sizeof(differenceBits));
@@ -1086,10 +1086,10 @@ void XAnimClearGoalWeightKnobInternal(XAnimTree *tree,
 
     /* 0x0049b8ec..0x0049b8f4 stores this product for child calls, while its
      * retained x87 value controls the epsilon clamp. */
-    const long double siblingBlendTimeRaw =
-        (long double)maxWeight * (long double)blendTime;
+    const WIDE_FLOAT siblingBlendTimeRaw =
+        (WIDE_FLOAT)maxWeight * (WIDE_FLOAT)blendTime;
     float siblingBlendTime = (float)siblingBlendTimeRaw;
-    if (siblingBlendTimeRaw < (long double)XANIM_BLEND_TIME_EPSILON) {
+    if (siblingBlendTimeRaw < (WIDE_FLOAT)XANIM_BLEND_TIME_EPSILON) {
         siblingBlendTime = 0.0f;
     }
 
@@ -1276,8 +1276,8 @@ int32_t XAnimSetGoalWeightInternal(uint32_t animIndex, float weight,
      * float, then retains the following product across its field store and
      * epsilon comparison. */
     float signedWeightDifference = (float)(
-        (long double)weight -
-        (long double)payload->currentWeight);
+        (WIDE_FLOAT)weight -
+        (WIDE_FLOAT)payload->currentWeight);
     uint32_t weightDifferenceBits;
     memcpy(&weightDifferenceBits, &signedWeightDifference,
            sizeof(weightDifferenceBits));
@@ -1285,10 +1285,10 @@ int32_t XAnimSetGoalWeightInternal(uint32_t animIndex, float weight,
     float weightDifference;
     memcpy(&weightDifference, &weightDifferenceBits,
            sizeof(weightDifference));
-    const long double blendRemainingRaw =
-        (long double)weightDifference * (long double)blendTime;
+    const WIDE_FLOAT blendRemainingRaw =
+        (WIDE_FLOAT)weightDifference * (WIDE_FLOAT)blendTime;
     payload->weightBlendTimeRemaining = (float)blendRemainingRaw;
-    if (blendRemainingRaw < (long double)XANIM_BLEND_TIME_EPSILON) {
+    if (blendRemainingRaw < (WIDE_FLOAT)XANIM_BLEND_TIME_EPSILON) {
         payload->weightBlendTimeRemaining = 0.0f;
         payload->currentWeight = weight;
     } else if (payload->currentWeight == 0.0f) {
@@ -1437,11 +1437,11 @@ qboolean DObjUpdateServerInfo(DObj *obj, float serverTime,
 
     /* 0x0049ad95..0x0049ada3 stores the call argument as float, but compares
      * serverTime against the retained product-plus-epsilon value. */
-    const long double notifyWindowEndRaw =
-        (long double)notifyFraction * (long double)serverTime +
-        (long double)XANIM_BLEND_TIME_EPSILON;
+    const WIDE_FLOAT notifyWindowEndRaw =
+        (WIDE_FLOAT)notifyFraction * (WIDE_FLOAT)serverTime +
+        (WIDE_FLOAT)XANIM_BLEND_TIME_EPSILON;
     float notifyWindowEnd = (float)notifyWindowEndRaw;
-    if (!((long double)serverTime >= notifyWindowEndRaw)) {
+    if (!((WIDE_FLOAT)serverTime >= notifyWindowEndRaw)) {
         XAnimUpdateServerInfoInternal(0, serverTime, qtrue);
         return qfalse;
     }

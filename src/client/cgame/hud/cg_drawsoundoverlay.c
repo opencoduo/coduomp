@@ -163,8 +163,8 @@ void CG_DrawSoundOverlay(void)
          *               height/48 = 16/48 constant-folded);
          * each argument rounded once at its FSTP (0x3001aeaa..0x3001aec9). */
         {
-            long double invX =
-                (long double)1.0f / (long double)cgs.screenXScale;
+            WIDE_FLOAT invX =
+                (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenXScale;
 
             /* The inlined helper still initializes its unused local-white
              * fallback before selecting the nonnull shared white pointer. */
@@ -175,17 +175,17 @@ void CG_DrawSoundOverlay(void)
             localWhite[3] = 1.0f;
 
             float invXf = (float)invX;                     /* FST 0x3001ae70 */
-            long double xArgRaw = invX + invX;
-            long double invYRaw =
-                (long double)1.0f / (long double)cgs.screenYScale;
+            WIDE_FLOAT xArgRaw = invX + invX;
+            WIDE_FLOAT invYRaw =
+                (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenYScale;
             float invYf = (float)invYRaw;                  /* FSTP 0x3001ae82 */
-            long double sumArgRaw =
-                ((long double)y + (long double)12.8f) *
-                (long double)invYf;
-            long double widthArgRaw =
-                (long double)invXf * (long double)8.0f;
-            long double scaleArgRaw =
-                (long double)invYf * (long double)(1.0f / 3.0f);
+            WIDE_FLOAT sumArgRaw =
+                ((WIDE_FLOAT)y + (WIDE_FLOAT)12.8f) *
+                (WIDE_FLOAT)invYf;
+            WIDE_FLOAT widthArgRaw =
+                (WIDE_FLOAT)invXf * (WIDE_FLOAT)8.0f;
+            WIDE_FLOAT scaleArgRaw =
+                (WIDE_FLOAT)invYf * (WIDE_FLOAT)(1.0f / 3.0f);
 
             /* 0x3001aeaa..0x3001aec9: FXCH makes the outgoing binary32 stores
              * occur in width, scale, y-sum, x order. */
@@ -209,8 +209,8 @@ void CG_DrawSoundOverlay(void)
 
         /* The next y remains live in ST0 through the index/pointer increments and
          * loop comparison, and is rounded only immediately before the back edge. */
-        long double nextYRaw =
-            (long double)y + (long double)CG_SNDINFO_LINE_STEP;
+        WIDE_FLOAT nextYRaw =
+            (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SNDINFO_LINE_STEP;
         i = coduo_int32_from_bits((uint32_t)i + 1u);
         ++ch;
         qboolean anotherChannel = i < count;

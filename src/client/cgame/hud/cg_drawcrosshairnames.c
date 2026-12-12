@@ -124,7 +124,7 @@ void CG_DrawCrosshairNames(void)
         // 0x3001a6f8 FILD feeds FMUL 0.01 directly (no FSTP DWORD), so the health
         // is not rounded to float first. It remains live in x87 through both
         // clamps, the 0.5 comparison, and the selected color calculation.
-        long double frac = (long double)cg.crosshairHealth * 0.01f;
+        WIDE_FLOAT frac = (WIDE_FLOAT)cg.crosshairHealth * 0.01f;
         if (frac > 1.0f) {
             frac = 1.0f;
         } else if (frac < 0.0f) {
@@ -142,7 +142,7 @@ void CG_DrawCrosshairNames(void)
             color[0] = 1.0f;                  // 0x3001a759 MOV [ESP+8],1.0
             color[1] = (float)(frac + frac);  // 0x3001a757 FADD ST0,ST0; FSTP [ESP+0xc]
         } else {
-            long double red = 1.0L - frac;
+            WIDE_FLOAT red = 1.0L - frac;
             color[0] = (float)(red + red);   // 0x3001a745 FSUB; FADD ST0,ST0
             color[1] = 1.0f;                 // 0x3001a777 MOV [ESP+0xc],1.0
         }
@@ -154,7 +154,7 @@ void CG_DrawCrosshairNames(void)
     }
 
     // 0x3001a77f..0x3001a793: alpha = crosshairFadeAlpha * 0.6.
-    color[3] = (float)((long double)fade[3] * 0.6f);
+    color[3] = (float)((WIDE_FLOAT)fade[3] * 0.6f);
 
     // 0x3001a782..0x3001a7a9: draw the name centered via CG_R_TEXT_PAINT (2D text draw).
     // The push order proves the slot mapping:

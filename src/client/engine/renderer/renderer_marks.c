@@ -60,17 +60,17 @@ void R_ChopPolyBehindPlane(
 
     for (pointIndex = 0; pointIndex < inPointCount; ++pointIndex) {
         const renderer_mark_clip_vertex_t *point = &inPoints[pointIndex];
-        const long double distanceRaw =
-            ((long double)point->xyz[2] * planeNormal[2] +
-             (long double)point->xyz[0] * planeNormal[0]) +
-            (long double)point->xyz[1] * planeNormal[1] -
-            (long double)planeDistance;
+        const WIDE_FLOAT distanceRaw =
+            ((WIDE_FLOAT)point->xyz[2] * planeNormal[2] +
+             (WIDE_FLOAT)point->xyz[0] * planeNormal[0]) +
+            (WIDE_FLOAT)point->xyz[1] * planeNormal[1] -
+            (WIDE_FLOAT)planeDistance;
         renderer_mark_plane_side_t side;
 
         distances[pointIndex] = (float)distanceRaw;
-        if (distanceRaw > (long double)epsilon)
+        if (distanceRaw > (WIDE_FLOAT)epsilon)
             side = R_MARK_SIDE_FRONT;
-        else if (distanceRaw < -(long double)epsilon)
+        else if (distanceRaw < -(WIDE_FLOAT)epsilon)
             side = R_MARK_SIDE_BACK;
         else
             side = R_MARK_SIDE_ON;
@@ -118,21 +118,21 @@ void R_ChopPolyBehindPlane(
             /* Keep the distance difference and intersection fraction live
              * through all five interpolations; only the output fields round
              * to float. */
-            const long double denominator =
-                (long double)distances[pointIndex] - distances[pointIndex + 1];
-            const long double fraction = denominator == 0.0L
+            const WIDE_FLOAT denominator =
+                (WIDE_FLOAT)distances[pointIndex] - distances[pointIndex + 1];
+            const WIDE_FLOAT fraction = denominator == 0.0L
                 ? 0.0L
-                : (long double)distances[pointIndex] / denominator;
+                : (WIDE_FLOAT)distances[pointIndex] / denominator;
             int32_t component;
 
             for (component = 0; component < 3; ++component) {
                 outPoint->xyz[component] = (float)(
-                    ((long double)nextPoint->xyz[component] - point->xyz[component]) *
+                    ((WIDE_FLOAT)nextPoint->xyz[component] - point->xyz[component]) *
                         fraction + point->xyz[component]);
             }
             for (component = 0; component < 2; ++component) {
                 outPoint->lightmapCoords[component] = (float)(
-                    ((long double)nextPoint->lightmapCoords[component] -
+                    ((WIDE_FLOAT)nextPoint->lightmapCoords[component] -
                         point->lightmapCoords[component]) * fraction +
                     point->lightmapCoords[component]);
             }

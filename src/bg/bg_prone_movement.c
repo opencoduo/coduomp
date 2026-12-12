@@ -48,16 +48,16 @@ int32_t BG_CheckProneTurned(playerState_t *ps, float yaw,
     float checkYaw;
     float proneLength;
 
-    fraction = (float)((long double)PM_FloatAbs(delta) / 240.0L);
+    fraction = (float)((WIDE_FLOAT)PM_FloatAbs(delta) / 240.0L);
     {
         const volatile float complement =
-            (float)(1.0L - (long double)fraction);
+            (float)(1.0L - (WIDE_FLOAT)fraction);
         checkYaw = AngleNormalize360Accurate((float)(
-            (long double)yaw -
-            (long double)complement * (long double)delta));
+            (WIDE_FLOAT)yaw -
+            (WIDE_FLOAT)complement * (WIDE_FLOAT)delta));
         proneLength = (float)(
-            (long double)complement * 60.0L +
-            (long double)fraction * 45.0L);
+            (WIDE_FLOAT)complement * 60.0L +
+            (WIDE_FLOAT)fraction * 45.0L);
     }
 
     return BG_CheckProne(
@@ -110,18 +110,18 @@ void PM_UpdatePronePitch(void)
 
         if (delta != 0.0f) {
             const volatile float maxStep =
-                (float)((long double)pml.frametime * 70.0L);
-            if ((long double)PM_FloatAbs(delta) >
-                (long double)maxStep) {
-                const long double updateStep = (long double)maxStep;
+                (float)((WIDE_FLOAT)pml.frametime * 70.0L);
+            if ((WIDE_FLOAT)PM_FloatAbs(delta) >
+                (WIDE_FLOAT)maxStep) {
+                const WIDE_FLOAT updateStep = (WIDE_FLOAT)maxStep;
                 pm->ps->proneDirectionPitch = (float)(
-                    (long double)pm->ps->proneDirectionPitch +
-                    (long double)PM_FloatSign(delta) *
+                    (WIDE_FLOAT)pm->ps->proneDirectionPitch +
+                    (WIDE_FLOAT)PM_FloatSign(delta) *
                         updateStep);
             } else {
                 pm->ps->proneDirectionPitch = (float)(
-                    (long double)pm->ps->proneDirectionPitch +
-                    (long double)delta);
+                    (WIDE_FLOAT)pm->ps->proneDirectionPitch +
+                    (WIDE_FLOAT)delta);
             }
             pm->ps->proneDirectionPitch = AngleNormalize180Accurate(
                 pm->ps->proneDirectionPitch);
@@ -139,18 +139,18 @@ void PM_UpdatePronePitch(void)
 
         if (delta != 0.0f) {
             const volatile float maxStep =
-                (float)((long double)pml.frametime * 70.0L);
-            if ((long double)PM_FloatAbs(delta) >
-                (long double)maxStep) {
-                const long double updateStep = (long double)maxStep;
+                (float)((WIDE_FLOAT)pml.frametime * 70.0L);
+            if ((WIDE_FLOAT)PM_FloatAbs(delta) >
+                (WIDE_FLOAT)maxStep) {
+                const WIDE_FLOAT updateStep = (WIDE_FLOAT)maxStep;
                 pm->ps->proneTorsoPitch = (float)(
-                    (long double)pm->ps->proneTorsoPitch +
-                    (long double)PM_FloatSign(delta) *
+                    (WIDE_FLOAT)pm->ps->proneTorsoPitch +
+                    (WIDE_FLOAT)PM_FloatSign(delta) *
                         updateStep);
             } else {
                 pm->ps->proneTorsoPitch = (float)(
-                    (long double)pm->ps->proneTorsoPitch +
-                    (long double)delta);
+                    (WIDE_FLOAT)pm->ps->proneTorsoPitch +
+                    (WIDE_FLOAT)delta);
             }
             pm->ps->proneTorsoPitch = AngleNormalize180Accurate(
                 pm->ps->proneTorsoPitch);

@@ -32,24 +32,24 @@ qboolean BoxDistSqrdExceeds(const vec3_t mins, const vec3_t maxs,
     }
 
     for (int32_t component = 0; component < 3; ++component) {
-        const long double sideProduct =
-            (long double)minDelta[component] *
-            (long double)maxDelta[component];
+        const WIDE_FLOAT sideProduct =
+            (WIDE_FLOAT)minDelta[component] *
+            (WIDE_FLOAT)maxDelta[component];
         const qboolean sameSide = !(sideProduct <= 0.0L);
 
         if (sameSide != qfalse) {
             const float minDeltaSquared = (float)(
-                (long double)minDelta[component] *
-                (long double)minDelta[component]);
+                (WIDE_FLOAT)minDelta[component] *
+                (WIDE_FLOAT)minDelta[component]);
             const float maxDeltaSquared = (float)(
-                (long double)maxDelta[component] *
-                (long double)maxDelta[component]);
+                (WIDE_FLOAT)maxDelta[component] *
+                (WIDE_FLOAT)maxDelta[component]);
             const float selected =
                 maxDeltaSquared < minDeltaSquared
                     ? maxDeltaSquared
                     : minDeltaSquared;
-            accumulated = (float)((long double)accumulated +
-                                  (long double)selected);
+            accumulated = (float)((WIDE_FLOAT)accumulated +
+                                  (WIDE_FLOAT)selected);
         }
     }
 

@@ -33,8 +33,8 @@ void PM_SetWaterLevel(void)
 
     point[0] = pm->ps->psOrigin[0];
     point[1] = pm->ps->psOrigin[1];
-    point[2] = (float)((long double)pm->ps->psOrigin[2] +
-                       (long double)pm->ps->playerMins[2] +
+    point[2] = (float)((WIDE_FLOAT)pm->ps->psOrigin[2] +
+                       (WIDE_FLOAT)pm->ps->playerMins[2] +
                        PM_WATER_BOTTOM_EPSILON);
 
     contents = pm->pointContents(point, pm->ps->psClientNum,
@@ -48,17 +48,17 @@ void PM_SetWaterLevel(void)
      * signed-dword FISTP.  The shared compatibility conversion preserves that
      * already-adjudicated platform ABI without changing the arithmetic. */
     height = coduo_fp_to_i32_extended(
-        (long double)pm->ps->viewHeightCurrent -
-        (long double)pm->ps->playerMins[2]);
+        (WIDE_FLOAT)pm->ps->viewHeightCurrent -
+        (WIDE_FLOAT)pm->ps->playerMins[2]);
 
     pm->watertype = (uint8_t)contents;
     pm->waterlevel = 1;
 
     /* Windows adds height / 2, then the origin, then the mins
      * (0x3000a82a..0x3000a844). */
-    point[2] = (float)((long double)(height / 2) +
-                       (long double)pm->ps->psOrigin[2] +
-                       (long double)pm->ps->playerMins[2]);
+    point[2] = (float)((WIDE_FLOAT)(height / 2) +
+                       (WIDE_FLOAT)pm->ps->psOrigin[2] +
+                       (WIDE_FLOAT)pm->ps->playerMins[2]);
     contents = pm->pointContents(point, pm->ps->psClientNum,
                                  CONTENTS_WATER);
     if (contents == 0) {
@@ -66,9 +66,9 @@ void PM_SetWaterLevel(void)
     }
 
     pm->waterlevel = 2;
-    point[2] = (float)((long double)pm->ps->psOrigin[2] +
-                       (long double)pm->ps->playerMins[2] +
-                       (long double)height);
+    point[2] = (float)((WIDE_FLOAT)pm->ps->psOrigin[2] +
+                       (WIDE_FLOAT)pm->ps->playerMins[2] +
+                       (WIDE_FLOAT)height);
     contents = pm->pointContents(point, pm->ps->psClientNum,
                                  CONTENTS_WATER);
     if (contents != 0) {

@@ -1,6 +1,7 @@
 #ifndef CODUOMP_RENDERER_BACKEND_H
 #define CODUOMP_RENDERER_BACKEND_H
 
+#include "compat/coduo_x87_eval.h"
 #include "compat/coduo_layout.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -5546,8 +5547,8 @@ void RB_MakeNormalVectors(const vec3_t normal, vec3_t tangent,
                           vec3_t bitangent);
 void RB_ComputeTexCoords(shaderStage_t *stage);
 const float *TableForFunc(shader_wave_func_t function);
-long double EvalWaveForm(const waveForm_t *waveform);
-long double EvalWaveFormClamped(const waveForm_t *waveform);
+WIDE_FLOAT EvalWaveForm(const waveForm_t *waveform);
+WIDE_FLOAT EvalWaveFormClamped(const waveForm_t *waveform);
 void RB_CalcColorFromEntity(uint8_t colors[][4]);
 void RB_CalcColorFromOneMinusEntity(uint8_t colors[][4]);
 void RB_CalcAlphaFromEntity(uint8_t colors[][4]);

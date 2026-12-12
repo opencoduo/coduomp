@@ -45,15 +45,15 @@ void CM_PositionTest(
     /* Windows 0x004266fa..0x004267b5 keeps the X and Y minimum sums and the
      * X maximum sum on the x87 stack; the remaining start+extent sums are
      * stored as binary32 before the one-unit padding is applied. */
-    const float minZ = (float)((long double)traceWork->start[2] + traceWork->mins[2]);
-    const float maxY = (float)((long double)traceWork->start[1] + traceWork->maxs[1]);
-    const float maxZ = (float)((long double)traceWork->start[2] + traceWork->maxs[2]);
-    leafWork.mins[0] = (float)(((long double)traceWork->start[0] + traceWork->mins[0]) - 1.0L);
-    leafWork.mins[1] = (float)(((long double)traceWork->start[1] + traceWork->mins[1]) - 1.0L);
-    leafWork.mins[2] = (float)((long double)minZ - 1.0L);
-    leafWork.maxs[0] = (float)(((long double)traceWork->start[0] + traceWork->maxs[0]) + 1.0L);
-    leafWork.maxs[1] = (float)((long double)maxY + 1.0L);
-    leafWork.maxs[2] = (float)((long double)maxZ + 1.0L);
+    const float minZ = (float)((WIDE_FLOAT)traceWork->start[2] + traceWork->mins[2]);
+    const float maxY = (float)((WIDE_FLOAT)traceWork->start[1] + traceWork->maxs[1]);
+    const float maxZ = (float)((WIDE_FLOAT)traceWork->start[2] + traceWork->maxs[2]);
+    leafWork.mins[0] = (float)(((WIDE_FLOAT)traceWork->start[0] + traceWork->mins[0]) - 1.0L);
+    leafWork.mins[1] = (float)(((WIDE_FLOAT)traceWork->start[1] + traceWork->mins[1]) - 1.0L);
+    leafWork.mins[2] = (float)((WIDE_FLOAT)minZ - 1.0L);
+    leafWork.maxs[0] = (float)(((WIDE_FLOAT)traceWork->start[0] + traceWork->maxs[0]) + 1.0L);
+    leafWork.maxs[1] = (float)((WIDE_FLOAT)maxY + 1.0L);
+    leafWork.maxs[2] = (float)((WIDE_FLOAT)maxZ + 1.0L);
     leafWork.lastLeaf = 0;
     leafWork.storeLeafs = CM_StoreLeafs;
 
@@ -104,9 +104,9 @@ void CM_TraceThroughTree(
         const collisionNode_t *const node =
             &cm_nodes[nodeNum];
         const cplane_t *const plane = node->plane;
-        long double startDistanceRaw;
+        WIDE_FLOAT startDistanceRaw;
         float endDistance;
-        long double offsetRaw;
+        WIDE_FLOAT offsetRaw;
         const float nonAxialOffset = 2048.0f;
         const float planePadding = 1.0f;
         const float splitEpsilon = 0.125f;
@@ -115,20 +115,20 @@ void CM_TraceThroughTree(
          * before the child comparisons and split calculations. */
         if (plane->type < 3) {
             startDistanceRaw =
-                (long double)currentStart[plane->type] -
+                (WIDE_FLOAT)currentStart[plane->type] -
                 plane->dist;
-            endDistance = (float)((long double)currentEnd[plane->type] - plane->dist);
+            endDistance = (float)((WIDE_FLOAT)currentEnd[plane->type] - plane->dist);
             offsetRaw = traceWork->maxs[plane->type];
         } else {
             startDistanceRaw =
-                (((long double)plane->normal[1] * currentStart[1] +
-                  (long double)plane->normal[2] * currentStart[2]) +
-                 (long double)plane->normal[0] * currentStart[0]) -
+                (((WIDE_FLOAT)plane->normal[1] * currentStart[1] +
+                  (WIDE_FLOAT)plane->normal[2] * currentStart[2]) +
+                 (WIDE_FLOAT)plane->normal[0] * currentStart[0]) -
                 plane->dist;
             endDistance = (float)(
-                (((long double)plane->normal[1] * currentEnd[1] +
-                  (long double)plane->normal[2] * currentEnd[2]) +
-                 (long double)plane->normal[0] * currentEnd[0]) -
+                (((WIDE_FLOAT)plane->normal[1] * currentEnd[1] +
+                  (WIDE_FLOAT)plane->normal[2] * currentEnd[2]) +
+                 (WIDE_FLOAT)plane->normal[0] * currentEnd[0]) -
                 plane->dist);
             offsetRaw =
                 traceWork->isPoint == qfalse
@@ -137,30 +137,30 @@ void CM_TraceThroughTree(
         }
 
         if (startDistanceRaw >= offsetRaw + planePadding &&
-            (long double)endDistance >= offsetRaw + planePadding) {
+            (WIDE_FLOAT)endDistance >= offsetRaw + planePadding) {
             nodeNum = node->children[0];
             continue;
         }
 
         if (startDistanceRaw < -offsetRaw - planePadding &&
-            (long double)endDistance < -offsetRaw - planePadding) {
+            (WIDE_FLOAT)endDistance < -offsetRaw - planePadding) {
             nodeNum = node->children[1];
             continue;
         }
 
         int32_t side;
-        long double firstFractionRaw;
+        WIDE_FLOAT firstFractionRaw;
         float secondFraction;
 
         /* The reciprocal and near-child fraction remain wide. The far-child
          * fraction is rounded before the near-child call. */
-        if (startDistanceRaw < (long double)endDistance) {
-            const long double inverseDistanceRaw = 1.0L / (startDistanceRaw - endDistance);
+        if (startDistanceRaw < (WIDE_FLOAT)endDistance) {
+            const WIDE_FLOAT inverseDistanceRaw = 1.0L / (startDistanceRaw - endDistance);
             side = 1;
             secondFraction = (float)((startDistanceRaw + offsetRaw + splitEpsilon) * inverseDistanceRaw);
             firstFractionRaw = (startDistanceRaw - offsetRaw + splitEpsilon) * inverseDistanceRaw;
-        } else if ((long double)endDistance < startDistanceRaw) {
-            const long double inverseDistanceRaw = 1.0L / (startDistanceRaw - endDistance);
+        } else if ((WIDE_FLOAT)endDistance < startDistanceRaw) {
+            const WIDE_FLOAT inverseDistanceRaw = 1.0L / (startDistanceRaw - endDistance);
             side = 0;
             secondFraction = (float)((startDistanceRaw - offsetRaw - splitEpsilon) * inverseDistanceRaw);
             firstFractionRaw = (startDistanceRaw + offsetRaw + splitEpsilon) * inverseDistanceRaw;
@@ -176,13 +176,13 @@ void CM_TraceThroughTree(
             firstFractionRaw = 1.0L;
 
         /* Both child intervals consume the same stored fraction span. */
-        const float fractionSpan = (float)((long double)endFraction - startFraction);
-        const float firstMidFraction = (float)((long double)startFraction + fractionSpan * firstFractionRaw);
+        const float fractionSpan = (float)((WIDE_FLOAT)endFraction - startFraction);
+        const float firstMidFraction = (float)((WIDE_FLOAT)startFraction + fractionSpan * firstFractionRaw);
         vec3_t mid;
         for (int32_t axis = 0; axis < 3; ++axis) {
             mid[axis] = (float)(
-                (long double)currentStart[axis] +
-                ((long double)currentEnd[axis] - currentStart[axis]) * firstFractionRaw);
+                (WIDE_FLOAT)currentStart[axis] +
+                ((WIDE_FLOAT)currentEnd[axis] - currentStart[axis]) * firstFractionRaw);
         }
 
         CM_TraceThroughTree(
@@ -196,11 +196,11 @@ void CM_TraceThroughTree(
             secondFraction = 1.0f;
 
         const float secondMidFraction = (float)(
-            (long double)startFraction + (long double)fractionSpan * secondFraction);
+            (WIDE_FLOAT)startFraction + (WIDE_FLOAT)fractionSpan * secondFraction);
         for (int32_t axis = 0; axis < 3; ++axis) {
             mid[axis] = (float)(
-                (long double)currentStart[axis] +
-                ((long double)currentEnd[axis] - currentStart[axis]) * secondFraction);
+                (WIDE_FLOAT)currentStart[axis] +
+                ((WIDE_FLOAT)currentEnd[axis] - currentStart[axis]) * secondFraction);
         }
 
         nodeNum = node->children[side ^ 1];
@@ -231,14 +231,14 @@ int32_t CM_SightTraceThroughTree(
         &cm_nodes[nodeNum];
     const cplane_t *const plane =
         node->plane;
-    long double startDistanceRaw;
+    WIDE_FLOAT startDistanceRaw;
     float endDistance;
-    long double offsetRaw;
+    WIDE_FLOAT offsetRaw;
     const float nonAxialOffset = 2048.0f;
 
     if (plane->type < 3) {
         startDistanceRaw =
-            (long double)start[plane->type] -
+            (WIDE_FLOAT)start[plane->type] -
             plane->dist;
         endDistance =
             end[plane->type] -
@@ -247,14 +247,14 @@ int32_t CM_SightTraceThroughTree(
             traceWork->maxs[plane->type];
     } else {
         startDistanceRaw =
-            ((long double)plane->normal[1] * start[1] +
-             (long double)plane->normal[2] * start[2]) +
-            (long double)plane->normal[0] * start[0] -
+            ((WIDE_FLOAT)plane->normal[1] * start[1] +
+             (WIDE_FLOAT)plane->normal[2] * start[2]) +
+            (WIDE_FLOAT)plane->normal[0] * start[0] -
             plane->dist;
         endDistance = (float)(
-            ((long double)plane->normal[1] * end[1] +
-             (long double)plane->normal[2] * end[2]) +
-            (long double)plane->normal[0] * end[0] -
+            ((WIDE_FLOAT)plane->normal[1] * end[1] +
+             (WIDE_FLOAT)plane->normal[2] * end[2]) +
+            (WIDE_FLOAT)plane->normal[0] * end[0] -
             plane->dist);
         offsetRaw =
             traceWork->isPoint == qfalse
@@ -263,7 +263,7 @@ int32_t CM_SightTraceThroughTree(
     }
 
     if (startDistanceRaw >= offsetRaw + 1.0f &&
-        (long double)endDistance >=
+        (WIDE_FLOAT)endDistance >=
             offsetRaw + 1.0f) {
         return CM_SightTraceThroughTree(
             traceWork, node->children[0],
@@ -272,7 +272,7 @@ int32_t CM_SightTraceThroughTree(
     }
 
     if (startDistanceRaw < -1.0f - offsetRaw &&
-        (long double)endDistance <
+        (WIDE_FLOAT)endDistance <
             -1.0f - offsetRaw) {
         return CM_SightTraceThroughTree(
             traceWork, node->children[1],
@@ -282,11 +282,11 @@ int32_t CM_SightTraceThroughTree(
 
     int32_t side;
     float firstFraction;
-    long double secondFractionRaw;
+    WIDE_FLOAT secondFractionRaw;
     const float splitEpsilon = 0.125f;
     if (startDistanceRaw <
-        (long double)endDistance) {
-        const long double inverseDistanceRaw =
+        (WIDE_FLOAT)endDistance) {
+        const WIDE_FLOAT inverseDistanceRaw =
             1.0f /
             (startDistanceRaw - endDistance);
         side = 1;
@@ -298,9 +298,9 @@ int32_t CM_SightTraceThroughTree(
             (startDistanceRaw - offsetRaw +
              splitEpsilon) *
             inverseDistanceRaw;
-    } else if ((long double)endDistance <
+    } else if ((WIDE_FLOAT)endDistance <
                startDistanceRaw) {
-        const long double inverseDistanceRaw =
+        const WIDE_FLOAT inverseDistanceRaw =
             1.0f /
             (startDistanceRaw - endDistance);
         side = 0;
@@ -325,14 +325,14 @@ int32_t CM_SightTraceThroughTree(
 
     /* 0x429a52..0x429a68: the fraction span is stored once and reloaded for
      * both child fractions; each product and start sum stays wide. */
-    const float fractionSpan = (float)((long double)endFraction - startFraction);
-    const float secondMidFraction = (float)((long double)fractionSpan * secondFractionRaw + startFraction);
+    const float fractionSpan = (float)((WIDE_FLOAT)endFraction - startFraction);
+    const float secondMidFraction = (float)((WIDE_FLOAT)fractionSpan * secondFractionRaw + startFraction);
     vec3_t mid;
     for (int32_t axis = 0; axis < 3;
          ++axis) {
         mid[axis] = (float)(
-            (long double)start[axis] +
-            ((long double)end[axis] -
+            (WIDE_FLOAT)start[axis] +
+            ((WIDE_FLOAT)end[axis] -
              start[axis]) *
                 secondFractionRaw);
     }
@@ -352,10 +352,10 @@ int32_t CM_SightTraceThroughTree(
 
     /* 0x429ab0..0x429afc: the clamped fraction stays live through the
      * three endpoint lanes and the stored-span child fraction. */
-    const float firstMidFraction = (float)((long double)fractionSpan * firstFraction + startFraction);
+    const float firstMidFraction = (float)((WIDE_FLOAT)fractionSpan * firstFraction + startFraction);
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        mid[axis] = (float)(((long double)end[axis] - start[axis]) * firstFraction + start[axis]);
+        mid[axis] = (float)(((WIDE_FLOAT)end[axis] - start[axis]) * firstFraction + start[axis]);
     }
 
     return CM_SightTraceThroughTree(

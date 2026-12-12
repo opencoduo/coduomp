@@ -45,11 +45,11 @@ static qboolean ui_compat_is_graphics_value_slider(const itemDef_t *item)
  * Item_Slider_HandleKey             0x30054880  0x400163e0
  * Item_Slider_Paint                 0x30056c80  0x400187e0
  */
-long double Item_Slider_ThumbPosition(itemDef_t *item)
+WIDE_FLOAT Item_Slider_ThumbPosition(itemDef_t *item)
 {
     editFieldDef_t *editField;
     float origin;
-    long double value;
+    WIDE_FLOAT value;
 
     switch (item->typeValidated) {
     case ITEM_TYPE_TEXT:
@@ -76,28 +76,28 @@ long double Item_Slider_ThumbPosition(itemDef_t *item)
     if (item->text != NULL) {
         /* 0x30052ddd..0x30052def: the text extent sum stays wide through the
          * gap addition; only the origin is stored. */
-        origin = (float)((long double)item->textRect.w + item->textRect.x + UI_SLIDER_TEXT_GAP);
+        origin = (float)((WIDE_FLOAT)item->textRect.w + item->textRect.x + UI_SLIDER_TEXT_GAP);
     } else {
         origin = item->window.rect.x;
     }
 
     value = DC->getCVarValue(item->cvar);
-    if (value < (long double)editField->minVal) {
+    if (value < (WIDE_FLOAT)editField->minVal) {
         value = editField->minVal;
-    } else if (value > (long double)editField->maxVal) {
+    } else if (value > (WIDE_FLOAT)editField->maxVal) {
         value = editField->maxVal;
     }
 
-    return ((value - (long double)editField->minVal) /
-            ((long double)editField->maxVal -
-             (long double)editField->minVal)) *
+    return ((value - (WIDE_FLOAT)editField->minVal) /
+            ((WIDE_FLOAT)editField->maxVal -
+             (WIDE_FLOAT)editField->minVal)) *
                UI_SLIDER_USABLE_WIDTH +
-           (long double)origin + UI_SLIDER_THUMB_CENTER;
+           (WIDE_FLOAT)origin + UI_SLIDER_THUMB_CENTER;
 }
 
 int32_t Item_Slider_OverSlider(itemDef_t *item, float x, float y)
 {
-    const long double left =
+    const WIDE_FLOAT left =
         Item_Slider_ThumbPosition(item) - UI_SLIDER_THUMB_HALF_WIDTH;
     const float top =
         item->window.rect.y - UI_SLIDER_THUMB_TOP_OFFSET;
@@ -105,10 +105,10 @@ int32_t Item_Slider_OverSlider(itemDef_t *item, float x, float y)
     /* ui 0x400149bd..0x40014a03, cgame 0x30052e6d..0x30052eb3: each bound accepts only on an ordered compare
      * (x >= left, x <= left + 10, y >= top, top + 20 >= y), so an unordered
      * coordinate misses the thumb; the bottom edge is the unrounded top + 20. */
-    if ((long double)x >= left &&
-        (long double)x <= left + UI_SLIDER_THUMB_WIDTH &&
+    if ((WIDE_FLOAT)x >= left &&
+        (WIDE_FLOAT)x <= left + UI_SLIDER_THUMB_WIDTH &&
         y >= top &&
-        (long double)y <= (long double)top + UI_SLIDER_THUMB_HEIGHT) {
+        (WIDE_FLOAT)y <= (WIDE_FLOAT)top + UI_SLIDER_THUMB_HEIGHT) {
         return UI_SLIDER_THUMB_REGION;
     }
     return 0;
@@ -118,7 +118,7 @@ qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key)
 {
     editFieldDef_t *editField;
     float origin;
-    long double value;
+    WIDE_FLOAT value;
 
     if ((item->window.flags & WINDOW_HASFOCUS) == 0 ||
         item->cvar == NULL ||
@@ -145,7 +145,7 @@ qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key)
     }
     if (item->text != NULL) {
         /* 0x30054906..0x30054918: as in Item_Slider_ThumbPosition. */
-        origin = (float)((long double)item->textRect.w + item->textRect.x + UI_SLIDER_TEXT_GAP);
+        origin = (float)((WIDE_FLOAT)item->textRect.w + item->textRect.x + UI_SLIDER_TEXT_GAP);
     } else {
         origin = item->window.rect.x;
     }
@@ -155,11 +155,11 @@ qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key)
         return qfalse;
     }
 
-    value = (long double)editField->minVal +
-            (((long double)(float)DC->cursorx - (long double)origin) *
-             (long double)(1.0f / (float)UI_SLIDER_TRACK_WIDTH)) *
-            ((long double)editField->maxVal -
-             (long double)editField->minVal);
+    value = (WIDE_FLOAT)editField->minVal +
+            (((WIDE_FLOAT)(float)DC->cursorx - (WIDE_FLOAT)origin) *
+             (WIDE_FLOAT)(1.0f / (float)UI_SLIDER_TRACK_WIDTH)) *
+            ((WIDE_FLOAT)editField->maxVal -
+             (WIDE_FLOAT)editField->minVal);
     DC->setCVar(item->cvar, va("%f", (double)value));
     return qtrue;
 }
@@ -182,7 +182,7 @@ void Item_Slider_Paint(itemDef_t *item)
         int32_t component;
         const int32_t phase = DC->realTime / UI_SLIDER_PULSE_PERIOD;
         const float fraction =
-            (float)((coduo_x87_sinl((long double)phase) + 1.0L) * 0.5L);
+            (float)((coduo_x87_sinl((WIDE_FLOAT)phase) + 1.0L) * 0.5L);
 
         for (component = 0; component < 4; ++component) {
             dimmed[component] = parent->focusColor[component] * 0.8f;
@@ -198,8 +198,8 @@ void Item_Slider_Paint(itemDef_t *item)
     rectY = item->window.rect.y;
     if (item->text != NULL) {
         Item_Text_Paint(item);
-        trackX = (float)((long double)item->textRect.w +
-                         (long double)item->textRect.x +
+        trackX = (float)((WIDE_FLOAT)item->textRect.w +
+                         (WIDE_FLOAT)item->textRect.x +
                          UI_SLIDER_TEXT_GAP);
     } else {
         trackX = item->window.rect.x;
@@ -217,9 +217,9 @@ void Item_Slider_Paint(itemDef_t *item)
     }
 
     {
-        const long double thumbX = Item_Slider_ThumbPosition(item);
-        const long double thumbY =
-            (long double)rectY - UI_SLIDER_THUMB_TOP_OFFSET;
+        const WIDE_FLOAT thumbX = Item_Slider_ThumbPosition(item);
+        const WIDE_FLOAT thumbY =
+            (WIDE_FLOAT)rectY - UI_SLIDER_THUMB_TOP_OFFSET;
         displayContextDef_t *display = DC;
         const qhandle_t sliderThumb = display->sliderThumb;
 

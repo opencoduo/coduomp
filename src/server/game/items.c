@@ -303,9 +303,9 @@ static char game_compat_registered_items_config_char(int value)
 static float game_compat_item_random_settled_height(void)
 {
     /* Stock 0x566a8: fild rand /DENOM * 0.5f + 0.5f, one float store. */
-    return (float)((long double)coduo_server_rand_unit() *
-                       (long double)ITEM_BOUNCE_SETTLE_RANDOM_Z +
-                   (long double)ITEM_BOUNCE_SETTLE_MIN_Z);
+    return (float)((WIDE_FLOAT)coduo_server_rand_unit() *
+                       (WIDE_FLOAT)ITEM_BOUNCE_SETTLE_RANDOM_Z +
+                   (WIDE_FLOAT)ITEM_BOUNCE_SETTLE_MIN_Z);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: names the Linux gentity +0x17e item auto-touch
@@ -718,15 +718,15 @@ static void game_compat_drop_weapon_default_ammo(int clipIndex, int *ammoCount, 
     /* Stock (v+1.0)*0.5 rounded once to float; (clipSize-1) fild'd raw *
      * ammoScale; ammoCount fild'd raw * (v*0.5+0.25) -> shim chains. */
     float ammoScale =
-        (float)(((long double)coduo_server_rand_unit() + 1.0L) * 0.5L);
+        (float)(((WIDE_FLOAT)coduo_server_rand_unit() + 1.0L) * 0.5L);
 
     *ammoCount = Game_RoundAmmoCount(
-                     (float)((long double)(clipSize - 1) *
-                             (long double)ammoScale)) +
+                     (float)((WIDE_FLOAT)(clipSize - 1) *
+                             (WIDE_FLOAT)ammoScale)) +
                  1;
     *clipCount = Game_RoundAmmoCount(
-        (float)((long double)*ammoCount *
-                ((long double)coduo_server_rand_unit() * 0.5L + 0.25L)));
+        (float)((WIDE_FLOAT)*ammoCount *
+                ((WIDE_FLOAT)coduo_server_rand_unit() * 0.5L + 0.25L)));
     *ammoCount -= *clipCount;
 }
 
@@ -929,10 +929,10 @@ static int game_compat_pickup_weapon_random_count(int weapon)
         static const double roundingBias = 0x1p-30;
         int32_t randomValue = coduo_crt_rand();
         int32_t clipMultiplier = clipSize - 1;
-        float storedCount = (float)(((long double)randomValue * randomScale + randomOffset) * clipMultiplier * countScale);
+        float storedCount = (float)(((WIDE_FLOAT)randomValue * randomScale + randomOffset) * clipMultiplier * countScale);
 
         /* The 15-bit random factor keeps the rounded count within int32_t. */
-        return coduo_fp_round_to_i32_extended((long double)storedCount + roundingBias) + 1;
+        return coduo_fp_round_to_i32_extended((WIDE_FLOAT)storedCount + roundingBias) + 1;
     }
 
     if (maxAmmo < 0) {
@@ -2087,9 +2087,9 @@ void BG_SetupWeaponInfo(void)
 }
 
 /* VERIFIED_DECOMPILER(0x300e3, 400e3_FUN_000400e3.c, VERIFY-PACKET-WEAPON-GETTERS-2026-06-17): DATAFLOW_VERIFIED - float absolute value promoted to long double return checked against current decompiler output. */
-long double BG_FloatAbs(float value)
+WIDE_FLOAT BG_FloatAbs(float value)
 {
-    return (long double)fabsf(value);
+    return (WIDE_FLOAT)fabsf(value);
 }
 
 /* VERIFIED_DECOMPILER(0x33c28, 43c28_BG_WeaponAmmo.c, VERIFY-ITEMS-WEAPON-PM-2026-06-17): DATAFLOW_VERIFIED; ammo/clip index calls and client ammo-plus-clip field loads checked against current decompiler output. */

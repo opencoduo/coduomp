@@ -60,7 +60,7 @@ void CG_DrawCenterString(void) {
      * 0x300191ea: CG_FadeColor(startMsec = cg.centerPrintTime, totalMsec = fadeMs)
      * returns the static fade color, or NULL once the message has fully expired. */
     fadeMs = coduo_fp_to_i32_extended(
-        (long double)cg_centertime_vmCvar.value * (long double)1000.0f);
+        (WIDE_FLOAT)cg_centertime_vmCvar.value * (WIDE_FLOAT)1000.0f);
     color = CG_FadeColor(cg.centerPrintTime, fadeMs);
     if (color == NULL) {
         /* 0x300191f7: expired -> clear the queue and stop. */
@@ -74,8 +74,8 @@ void CG_DrawCenterString(void) {
 
     /* 0x30019220: text scale = cg.centerPrintCharWidth * 0.03125
      * (1/32, 0x3007bf3c). The integer enters the FMUL directly via FILD. */
-    scale = (float)((long double)cg.centerPrintCharWidth *
-                    (long double)0.03125f);
+    scale = (float)((WIDE_FLOAT)cg.centerPrintCharWidth *
+                    (WIDE_FLOAT)0.03125f);
 
     s = cg.centerPrint; /* 0x30019226 ESI = &cg.centerPrint[0] */
 
@@ -89,13 +89,13 @@ void CG_DrawCenterString(void) {
      * (FILD cg.centerPrintY; FILD charHeight; FMUL 0.5; FIMUL cg.centerPrintLines;
      *  FSUBP; FSUB charHeight; -> yBaseline. FMUL 1.2 (0x3007bf38) -> lineStep.) */
     yBaseline = (float)(
-        (long double)cg.centerPrintY -
-        ((long double)charHeight * (long double)0.5f) *
-            (long double)cg.centerPrintLines -
-        (long double)charHeight); /* FILD cg.centerPrintY (0x30019256) / FIMUL
+        (WIDE_FLOAT)cg.centerPrintY -
+        ((WIDE_FLOAT)charHeight * (WIDE_FLOAT)0.5f) *
+            (WIDE_FLOAT)cg.centerPrintLines -
+        (WIDE_FLOAT)charHeight); /* FILD cg.centerPrintY (0x30019256) / FIMUL
                                * cg.centerPrintLines (0x30019276): both integers
                                * enter the chain exact, no float round/cast. */
-    lineStep = (float)((long double)charHeight * (long double)1.2f);
+    lineStep = (float)((WIDE_FLOAT)charHeight * (WIDE_FLOAT)1.2f);
 
     /* 0x30019290: draw each line. */
     for (;;) {
@@ -123,7 +123,7 @@ void CG_DrawCenterString(void) {
         /* 0x300192ed..0x300192fa: horizontal center. centeredX = (640 - width)*0.5.
          * (FILD width (0x300192dd); FSUBR 640.0 (0x3007bf34); FMUL 0.5
          * (0x3007bce8).) width is FILD'd straight into the FSUBR, no float cast. */
-        centeredX = (float)((640.0L - (long double)textWidth) * 0.5L);
+        centeredX = (float)((640.0L - (WIDE_FLOAT)textWidth) * 0.5L);
 
         /* 0x3001930d: draw the line.
          * trap(54, centeredX, yBaseline, 0, scale, color, line, 0, 0, 3). */
@@ -137,7 +137,7 @@ void CG_DrawCenterString(void) {
                       0, 0, 3);
 
         /* 0x30019313: advance to the next line's baseline. */
-        yBaseline = (float)((long double)yBaseline + (long double)lineStep);
+        yBaseline = (float)((WIDE_FLOAT)yBaseline + (WIDE_FLOAT)lineStep);
 
         /* 0x3001931b..0x30019332: skip the just-drawn line's remaining characters.
          * If it began with NUL -> done. If it began with '\n' -> handled below.

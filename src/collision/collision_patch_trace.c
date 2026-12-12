@@ -56,13 +56,13 @@ static qboolean coduomp_position_test_sphere_patch(const traceWork_t *traceWork,
                 planeDist = -planeDist;
             }
 
-            const long double offsetDistance = ((long double)planeX * sphereOffset[0] +
-                                                (long double)planeZ * sphereOffset[2]) +
-                                               (long double)planeY * sphereOffset[1];
+            const WIDE_FLOAT offsetDistance = ((WIDE_FLOAT)planeX * sphereOffset[0] +
+                                                (WIDE_FLOAT)planeZ * sphereOffset[2]) +
+                                               (WIDE_FLOAT)planeY * sphereOffset[1];
             const float *const supportPoint = offsetDistance > 0.0L ? negativeSupportPoint : positiveSupportPoint;
-            const long double distance = ((long double)planeZ * supportPoint[2] + (long double)planeY * supportPoint[1]) +
-                                         (long double)planeX * supportPoint[0] -
-                                         ((long double)planeDist + traceWork->sphere.radius);
+            const WIDE_FLOAT distance = ((WIDE_FLOAT)planeZ * supportPoint[2] + (WIDE_FLOAT)planeY * supportPoint[1]) +
+                                         (WIDE_FLOAT)planeX * supportPoint[0] -
+                                         ((WIDE_FLOAT)planeDist + traceWork->sphere.radius);
 
             if (distance > 0.0L) {
                 outside = qtrue;
@@ -131,35 +131,35 @@ qboolean CM_PositionTestInPatchCollide(
                 plane[3] = sourcePlane->dist;
             }
 
-            long double distance;
+            WIDE_FLOAT distance;
             if (traceWork->sphere.use != qfalse) {
-                const long double offsetDistance =
-                    ((long double)plane[0] *
+                const WIDE_FLOAT offsetDistance =
+                    ((WIDE_FLOAT)plane[0] *
                          traceWork->sphere.offset[0] +
-                     (long double)plane[2] *
+                     (WIDE_FLOAT)plane[2] *
                          traceWork->sphere.offset[2]) +
-                    (long double)plane[1] *
+                    (WIDE_FLOAT)plane[1] *
                         traceWork->sphere.offset[1];
                 /* Windows 0x004215a7..0x004215da and 0x004216c2..0x004216f5
                  * keep the start +/- sphere-offset point on the x87 stack. */
-                long double supportPoint[3];
+                WIDE_FLOAT supportPoint[3];
                 for (int32_t axis = 0; axis < 3;
                      ++axis) {
                     supportPoint[axis] =
                         offsetDistance > 0.0L
-                            ? (long double)traceWork->start[axis] -
+                            ? (WIDE_FLOAT)traceWork->start[axis] -
                                   traceWork->sphere.offset[axis]
-                            : (long double)traceWork->start[axis] +
+                            : (WIDE_FLOAT)traceWork->start[axis] +
                                   traceWork->sphere.offset[axis];
                 }
                 distance =
-                    ((long double)plane[2] *
+                    ((WIDE_FLOAT)plane[2] *
                          supportPoint[2] +
-                     (long double)plane[1] *
+                     (WIDE_FLOAT)plane[1] *
                          supportPoint[1]) +
-                    (long double)plane[0] *
+                    (WIDE_FLOAT)plane[0] *
                         supportPoint[0] -
-                    ((long double)plane[3] +
+                    ((WIDE_FLOAT)plane[3] +
                      traceWork->sphere.radius);
             } else {
                 const vec3_t supportOffset = {
@@ -170,25 +170,25 @@ qboolean CM_PositionTestInPatchCollide(
                     traceWork
                         ->offsets[sourcePlane->signbits][2]
                 };
-                const long double supportDistance =
-                    ((long double)plane[2] *
+                const WIDE_FLOAT supportDistance =
+                    ((WIDE_FLOAT)plane[2] *
                          supportOffset[2] +
-                     (long double)plane[1] *
+                     (WIDE_FLOAT)plane[1] *
                          supportOffset[1]) +
-                    (long double)plane[0] *
+                    (WIDE_FLOAT)plane[0] *
                         supportOffset[0];
-                const long double expandedDistance =
+                const WIDE_FLOAT expandedDistance =
                     facetPlaneIndex < 0
-                        ? (long double)plane[3] -
+                        ? (WIDE_FLOAT)plane[3] -
                               supportDistance
-                        : (long double)plane[3] +
+                        : (WIDE_FLOAT)plane[3] +
                               fabsl(supportDistance);
                 distance =
-                    ((long double)plane[2] *
+                    ((WIDE_FLOAT)plane[2] *
                          traceWork->start[2] +
-                     (long double)plane[1] *
+                     (WIDE_FLOAT)plane[1] *
                          traceWork->start[1]) +
-                    (long double)plane[0] *
+                    (WIDE_FLOAT)plane[0] *
                         traceWork->start[0] -
                     expandedDistance;
             }
@@ -234,28 +234,28 @@ void CM_TracePointThroughPatchCollide(
             traceWork->offsets[plane->signbits][1],
             traceWork->offsets[plane->signbits][2]
         };
-        const long double offsetDistance =
-            ((long double)plane->normal[2] *
+        const WIDE_FLOAT offsetDistance =
+            ((WIDE_FLOAT)plane->normal[2] *
                  supportOffset[2] +
-             (long double)plane->normal[0] *
+             (WIDE_FLOAT)plane->normal[0] *
                  supportOffset[0]) +
-            (long double)plane->normal[1] *
+            (WIDE_FLOAT)plane->normal[1] *
                 supportOffset[1];
         const float startDistance = (float)(
-            ((long double)plane->normal[0] *
+            ((WIDE_FLOAT)plane->normal[0] *
                  traceWork->start[0] +
-             (long double)plane->normal[1] *
+             (WIDE_FLOAT)plane->normal[1] *
                  traceWork->start[1]) +
-            (long double)plane->normal[2] *
+            (WIDE_FLOAT)plane->normal[2] *
                 traceWork->start[2] -
             plane->dist +
             offsetDistance);
-        const long double endDistance =
-            ((long double)plane->normal[2] *
+        const WIDE_FLOAT endDistance =
+            ((WIDE_FLOAT)plane->normal[2] *
                  traceWork->end[2] +
-             (long double)plane->normal[0] *
+             (WIDE_FLOAT)plane->normal[0] *
                  traceWork->end[0]) +
-            (long double)plane->normal[1] *
+            (WIDE_FLOAT)plane->normal[1] *
                 traceWork->end[1] -
             plane->dist +
             offsetDistance;
@@ -263,14 +263,14 @@ void CM_TracePointThroughPatchCollide(
         planeFrontFacing[planeIndex] =
             startDistance > 0.0f ||
             isunordered(startDistance, 0.0f);
-        if ((long double)startDistance ==
+        if ((WIDE_FLOAT)startDistance ==
             endDistance) {
             planeIntersections[planeIndex] =
                 99999.0f;
         } else {
-            const long double intersection =
-                (long double)startDistance /
-                ((long double)startDistance -
+            const WIDE_FLOAT intersection =
+                (WIDE_FLOAT)startDistance /
+                ((WIDE_FLOAT)startDistance -
                  endDistance);
             planeIntersections[planeIndex] =
                 intersection > 0.0L ||
@@ -338,32 +338,32 @@ void CM_TracePointThroughPatchCollide(
             traceWork
                 ->offsets[surfacePlane->signbits][2]
         };
-        const long double offsetDistance =
-            ((long double)surfacePlane->normal[2] *
+        const WIDE_FLOAT offsetDistance =
+            ((WIDE_FLOAT)surfacePlane->normal[2] *
                  supportOffset[2] +
-             (long double)surfacePlane->normal[0] *
+             (WIDE_FLOAT)surfacePlane->normal[0] *
                  supportOffset[0]) +
-            (long double)surfacePlane->normal[1] *
+            (WIDE_FLOAT)surfacePlane->normal[1] *
                 supportOffset[1];
-        const long double startDistance =
-            ((long double)surfacePlane->normal[1] *
+        const WIDE_FLOAT startDistance =
+            ((WIDE_FLOAT)surfacePlane->normal[1] *
                  traceWork->start[1] +
-             (long double)surfacePlane->normal[2] *
+             (WIDE_FLOAT)surfacePlane->normal[2] *
                  traceWork->start[2]) +
-            (long double)surfacePlane->normal[0] *
+            (WIDE_FLOAT)surfacePlane->normal[0] *
                 traceWork->start[0] -
             surfacePlane->dist +
             offsetDistance;
-        const long double endDistance =
-            ((long double)surfacePlane->normal[0] *
+        const WIDE_FLOAT endDistance =
+            ((WIDE_FLOAT)surfacePlane->normal[0] *
                  traceWork->end[0] +
-             (long double)surfacePlane->normal[1] *
+             (WIDE_FLOAT)surfacePlane->normal[1] *
                  traceWork->end[1]) +
-            (long double)surfacePlane->normal[2] *
+            (WIDE_FLOAT)surfacePlane->normal[2] *
                 traceWork->end[2] -
             surfacePlane->dist +
             offsetDistance;
-        const long double fraction =
+        const WIDE_FLOAT fraction =
             (startDistance - 0.125f) /
             (startDistance - endDistance);
 
@@ -408,28 +408,28 @@ qboolean CM_SightTracePointThroughPatchCollide(
             traceWork->offsets[plane->signbits][1],
             traceWork->offsets[plane->signbits][2]
         };
-        const long double offsetDistance =
-            ((long double)plane->normal[2] *
+        const WIDE_FLOAT offsetDistance =
+            ((WIDE_FLOAT)plane->normal[2] *
                  supportOffset[2] +
-             (long double)plane->normal[0] *
+             (WIDE_FLOAT)plane->normal[0] *
                  supportOffset[0]) +
-            (long double)plane->normal[1] *
+            (WIDE_FLOAT)plane->normal[1] *
                 supportOffset[1];
         const float startDistance = (float)(
-            ((long double)plane->normal[0] *
+            ((WIDE_FLOAT)plane->normal[0] *
                  traceWork->start[0] +
-             (long double)plane->normal[1] *
+             (WIDE_FLOAT)plane->normal[1] *
                  traceWork->start[1]) +
-            (long double)plane->normal[2] *
+            (WIDE_FLOAT)plane->normal[2] *
                 traceWork->start[2] -
             plane->dist +
             offsetDistance);
-        const long double endDistance =
-            ((long double)plane->normal[2] *
+        const WIDE_FLOAT endDistance =
+            ((WIDE_FLOAT)plane->normal[2] *
                  traceWork->end[2] +
-             (long double)plane->normal[0] *
+             (WIDE_FLOAT)plane->normal[0] *
                  traceWork->end[0]) +
-            (long double)plane->normal[1] *
+            (WIDE_FLOAT)plane->normal[1] *
                 traceWork->end[1] -
             plane->dist +
             offsetDistance;
@@ -437,14 +437,14 @@ qboolean CM_SightTracePointThroughPatchCollide(
         planeFrontFacing[planeIndex] =
             startDistance > 0.0f ||
             isunordered(startDistance, 0.0f);
-        if ((long double)startDistance ==
+        if ((WIDE_FLOAT)startDistance ==
             endDistance) {
             planeIntersections[planeIndex] =
                 99999.0f;
         } else {
-            const long double intersection =
-                (long double)startDistance /
-                ((long double)startDistance -
+            const WIDE_FLOAT intersection =
+                (WIDE_FLOAT)startDistance /
+                ((WIDE_FLOAT)startDistance -
                  endDistance);
             planeIntersections[planeIndex] =
                 intersection > 0.0L ||
@@ -509,39 +509,39 @@ qboolean CM_SightTracePointThroughPatchCollide(
             traceWork
                 ->offsets[surfacePlane->signbits][2]
         };
-        const long double offsetDistance =
-            ((long double)surfacePlane->normal[2] *
+        const WIDE_FLOAT offsetDistance =
+            ((WIDE_FLOAT)surfacePlane->normal[2] *
                  supportOffset[2] +
-             (long double)surfacePlane->normal[0] *
+             (WIDE_FLOAT)surfacePlane->normal[0] *
                  supportOffset[0]) +
-            (long double)surfacePlane->normal[1] *
+            (WIDE_FLOAT)surfacePlane->normal[1] *
                 supportOffset[1];
         const float startDistance = (float)(
-            ((long double)surfacePlane->normal[1] *
+            ((WIDE_FLOAT)surfacePlane->normal[1] *
                  traceWork->start[1] +
-             (long double)surfacePlane->normal[2] *
+             (WIDE_FLOAT)surfacePlane->normal[2] *
                  traceWork->start[2]) +
-            (long double)surfacePlane->normal[0] *
+            (WIDE_FLOAT)surfacePlane->normal[0] *
                 traceWork->start[0] -
             surfacePlane->dist +
             offsetDistance);
-        const long double endDistance =
-            ((long double)surfacePlane->normal[0] *
+        const WIDE_FLOAT endDistance =
+            ((WIDE_FLOAT)surfacePlane->normal[0] *
                  traceWork->end[0] +
-             (long double)surfacePlane->normal[1] *
+             (WIDE_FLOAT)surfacePlane->normal[1] *
                  traceWork->end[1]) +
-            (long double)surfacePlane->normal[2] *
+            (WIDE_FLOAT)surfacePlane->normal[2] *
                 traceWork->end[2] -
             surfacePlane->dist +
             offsetDistance;
-        const long double distanceDelta =
-            (long double)startDistance -
+        const WIDE_FLOAT distanceDelta =
+            (WIDE_FLOAT)startDistance -
             endDistance;
         if (!(distanceDelta > 0.0L))
             continue;
 
-        const long double fraction =
-            ((long double)startDistance - 0.125f) /
+        const WIDE_FLOAT fraction =
+            ((WIDE_FLOAT)startDistance - 0.125f) /
             distanceDelta;
         if (fraction < 1.0L)
             return qfalse;
@@ -620,14 +620,14 @@ void CM_TraceThroughPatchCollide(
             vec3_t expandedEnd;
             if (traceWork->sphere.use != qfalse) {
                 plane[3] =
-                    (float)((long double)plane[3] +
+                    (float)((WIDE_FLOAT)plane[3] +
                             traceWork->sphere.radius);
-                const long double offsetDistance =
-                    ((long double)plane[0] *
+                const WIDE_FLOAT offsetDistance =
+                    ((WIDE_FLOAT)plane[0] *
                          traceWork->sphere.offset[0] +
-                     (long double)plane[2] *
+                     (WIDE_FLOAT)plane[2] *
                          traceWork->sphere.offset[2]) +
-                    (long double)plane[1] *
+                    (WIDE_FLOAT)plane[1] *
                         traceWork->sphere.offset[1];
                 for (int32_t axis = 0; axis < 3;
                      ++axis) {
@@ -656,18 +656,18 @@ void CM_TraceThroughPatchCollide(
                     traceWork
                         ->offsets[sourcePlane->signbits][2]
                 };
-                const long double supportDistance =
-                    ((long double)plane[2] *
+                const WIDE_FLOAT supportDistance =
+                    ((WIDE_FLOAT)plane[2] *
                          supportOffset[2] +
-                     (long double)plane[1] *
+                     (WIDE_FLOAT)plane[1] *
                          supportOffset[1]) +
-                    (long double)plane[0] *
+                    (WIDE_FLOAT)plane[0] *
                         supportOffset[0];
                 plane[3] = (float)(
                     facetPlaneIndex < 0
-                        ? (long double)plane[3] -
+                        ? (WIDE_FLOAT)plane[3] -
                               supportDistance
-                        : (long double)plane[3] +
+                        : (WIDE_FLOAT)plane[3] +
                               fabsl(supportDistance));
                 memcpy(expandedStart, traceWork->start,
                        sizeof(expandedStart));
@@ -772,14 +772,14 @@ qboolean CM_SightTraceThroughPatchCollide(
             vec3_t expandedEnd;
             if (traceWork->sphere.use != qfalse) {
                 plane[3] =
-                    (float)((long double)plane[3] +
+                    (float)((WIDE_FLOAT)plane[3] +
                             traceWork->sphere.radius);
-                const long double offsetDistance =
-                    ((long double)plane[0] *
+                const WIDE_FLOAT offsetDistance =
+                    ((WIDE_FLOAT)plane[0] *
                          traceWork->sphere.offset[0] +
-                     (long double)plane[2] *
+                     (WIDE_FLOAT)plane[2] *
                          traceWork->sphere.offset[2]) +
-                    (long double)plane[1] *
+                    (WIDE_FLOAT)plane[1] *
                         traceWork->sphere.offset[1];
                 for (int32_t axis = 0; axis < 3;
                      ++axis) {
@@ -808,18 +808,18 @@ qboolean CM_SightTraceThroughPatchCollide(
                     traceWork
                         ->offsets[sourcePlane->signbits][2]
                 };
-                const long double supportDistance =
-                    ((long double)plane[2] *
+                const WIDE_FLOAT supportDistance =
+                    ((WIDE_FLOAT)plane[2] *
                          supportOffset[2] +
-                     (long double)plane[1] *
+                     (WIDE_FLOAT)plane[1] *
                          supportOffset[1]) +
-                    (long double)plane[0] *
+                    (WIDE_FLOAT)plane[0] *
                         supportOffset[0];
                 plane[3] = (float)(
                     facetPlaneIndex < 0
-                        ? (long double)plane[3] -
+                        ? (WIDE_FLOAT)plane[3] -
                               supportDistance
-                        : (long double)plane[3] +
+                        : (WIDE_FLOAT)plane[3] +
                               fabsl(supportDistance));
                 memcpy(expandedStart, traceWork->start,
                        sizeof(expandedStart));
@@ -866,14 +866,14 @@ qboolean CM_CheckFacetPlane(
     *hit = qfalse;
 
     const float startDistance = (float)(
-        ((long double)plane[2] * start[2] +
-         (long double)plane[1] * start[1]) +
-        (long double)plane[0] * start[0] -
+        ((WIDE_FLOAT)plane[2] * start[2] +
+         (WIDE_FLOAT)plane[1] * start[1]) +
+        (WIDE_FLOAT)plane[0] * start[0] -
         plane[3]);
     const float endDistance = (float)(
-        ((long double)plane[2] * end[2] +
-         (long double)plane[1] * end[1]) +
-        (long double)plane[0] * end[0] -
+        ((WIDE_FLOAT)plane[2] * end[2] +
+         (WIDE_FLOAT)plane[1] * end[1]) +
+        (WIDE_FLOAT)plane[0] * end[0] -
         plane[3]);
 
     if (startDistance > 0.0f &&
@@ -888,9 +888,9 @@ qboolean CM_CheckFacetPlane(
     }
 
     if (startDistance > endDistance) {
-        long double fraction =
-            ((long double)startDistance - 0.125f) /
-            ((long double)startDistance - endDistance);
+        WIDE_FLOAT fraction =
+            ((WIDE_FLOAT)startDistance - 0.125f) /
+            ((WIDE_FLOAT)startDistance - endDistance);
         if (fraction < 0.0L)
             fraction = 0.0L;
         if (fraction > *enterFraction) {
@@ -898,9 +898,9 @@ qboolean CM_CheckFacetPlane(
             *hit = qtrue;
         }
     } else {
-        long double fraction =
-            ((long double)startDistance + 0.125f) /
-            ((long double)startDistance - endDistance);
+        WIDE_FLOAT fraction =
+            ((WIDE_FLOAT)startDistance + 0.125f) /
+            ((WIDE_FLOAT)startDistance - endDistance);
         if (fraction > 1.0L)
             fraction = 1.0L;
         if (fraction < *leaveFraction)

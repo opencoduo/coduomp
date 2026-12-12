@@ -24,16 +24,16 @@
  * coordinate path.  A nonzero integer is converted with signed FILD; zero means
  * use the descriptor's float default at +0x28. */
 // Source RVA: 0x30029900
-long double CG_HudElemShaderDimension(int32_t value, const cgAlignedDrawItem *item)
+WIDE_FLOAT CG_HudElemShaderDimension(int32_t value, const cgAlignedDrawItem *item)
 {
     /* Both exits return the live x87 value directly; neither has an m64 store.
      * Use the established raw-ST0 carrier so a native caller does not introduce
      * a double rounding that is absent at 0x3002990c/0x30029914. */
-    return value != 0 ? (long double)value : (long double)item->fontHeight;
+    return value != 0 ? (WIDE_FLOAT)value : (WIDE_FLOAT)item->fontHeight;
 }
 
 // Source RVA: 0x30029920
-long double CG_HudElemShaderWidth(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemShaderWidth(const hudElem_t *elem,
                               const cgAlignedDrawItem *item)
 {
     /*
@@ -41,9 +41,9 @@ long double CG_HudElemShaderWidth(const hudElem_t *elem,
      * the signed int exactly (FILD); otherwise use base->baseValue.
      * This is the animation's end value.
      */
-    long double endValue;
+    WIDE_FLOAT endValue;
     if (elem->width != 0) {
-        endValue = (long double)elem->width;
+        endValue = (WIDE_FLOAT)elem->width;
     } else {
         endValue = item->fontHeight;
     }
@@ -70,9 +70,9 @@ long double CG_HudElemShaderWidth(const hudElem_t *elem,
      * 0x30029951..0x30029960: startValue = anim->startValue. If nonzero, convert
      * the signed int exactly; otherwise use base->baseValue.
      */
-    long double startValue;
+    WIDE_FLOAT startValue;
     if (elem->scaleFromWidth != 0) {
-        startValue = (long double)elem->scaleFromWidth;
+        startValue = (WIDE_FLOAT)elem->scaleFromWidth;
     } else {
         startValue = item->fontHeight;
     }
@@ -90,7 +90,7 @@ long double CG_HudElemShaderWidth(const hudElem_t *elem,
      * / FADDP) evaluates startValue + (endValue - startValue) * fraction with
      * that subtraction done before the multiply, leaving the result in ST0.
      */
-    const long double fraction =
-        (1.0f / (long double)duration) * (long double)elapsed;
+    const WIDE_FLOAT fraction =
+        (1.0f / (WIDE_FLOAT)duration) * (WIDE_FLOAT)elapsed;
     return startValue + (endValue - startValue) * fraction;
 }

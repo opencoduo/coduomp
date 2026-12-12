@@ -354,7 +354,7 @@ void NET_OpenIP(void)
         Cvar_Get("net_port", va("%i", SYS_NET_DEFAULT_PORT), 0);
 #if defined(__x86_64__)
     int32_t basePort =
-        CODUO_X87_TRUNCATE_I32((long double)netPort->value);
+        CODUO_X87_TRUNCATE_I32((WIDE_FLOAT)netPort->value);
 #else
     int32_t basePort = (int32_t)netPort->value;
 #endif

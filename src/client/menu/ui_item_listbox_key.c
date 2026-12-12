@@ -75,8 +75,8 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key, qboolean force)
     maxScroll = Item_ListBox_MaxScroll(item);
     page = coduo_fp_to_i32_extended(
         (item->window.flags & WINDOW_HORIZONTAL)
-            ? (long double)item->window.rect.w / listBox->elementWidth
-            : (long double)item->window.rect.h / listBox->elementHeight);
+            ? (WIDE_FLOAT)item->window.rect.w / listBox->elementWidth
+            : (WIDE_FLOAT)item->window.rect.h / listBox->elementHeight);
 
     /* 0x30053527..0x3005368e: direction keys are orientation-specific. */
     if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {

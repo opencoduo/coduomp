@@ -966,16 +966,16 @@ void set_cl_punkbuster(const char *value)
 void CL_DrawLogo(void)
 {
     const int32_t elapsed = cls.realtime - cls.logoStartTime;
-    long double alpha;
+    WIDE_FLOAT alpha;
 
     if (elapsed < cls.logoFadeInDuration) {
-        alpha = (long double)elapsed /
-                (long double)cls.logoFadeInDuration;
+        alpha = (WIDE_FLOAT)elapsed /
+                (WIDE_FLOAT)cls.logoFadeInDuration;
     } else if (elapsed >
                cls.logoTotalDuration - cls.logoFadeOutDuration) {
         alpha =
-            (long double)(cls.logoTotalDuration - elapsed) /
-            (long double)cls.logoFadeOutDuration;
+            (WIDE_FLOAT)(cls.logoTotalDuration - elapsed) /
+            (WIDE_FLOAT)cls.logoFadeOutDuration;
     } else {
         alpha = 1.0f;
     }
@@ -992,11 +992,11 @@ void CL_DrawLogo(void)
     const float width = (float)cls.rendererConfig.vidWidth;
     const float height = (float)cls.rendererConfig.vidHeight;
     const float splitY = (float)(
-        ((long double)cls.rendererConfig.vidHeight +
-         (long double)cls.rendererConfig.vidHeight) *
-        (long double)0.3333333432674408f);
+        ((WIDE_FLOAT)cls.rendererConfig.vidHeight +
+         (WIDE_FLOAT)cls.rendererConfig.vidHeight) *
+        (WIDE_FLOAT)0.3333333432674408f);
     const float bottomHeight =
-        (float)((long double)height - (long double)splitY);
+        (float)((WIDE_FLOAT)height - (WIDE_FLOAT)splitY);
 
     rendererExports.SetColor(color);
     rendererExports.StretchPic(

@@ -39,7 +39,7 @@ void CG_FxTest(void)
         /* 0x3003f4e1..0x3003f4f4: atof's live x87 result is multiplied by the
          * binary64 1000.0 operand and passed directly to MSVC _ftol2. */
         cg.periodicEffectInterval = coduo_fp_to_i32_extended(
-            (long double)coduo_compat_atof(g_textScratchBuffer) * 1000.0L);
+            (WIDE_FLOAT)coduo_compat_atof(g_textScratchBuffer) * 1000.0L);
     } else {
         cg.periodicEffectInterval = 0;
     }

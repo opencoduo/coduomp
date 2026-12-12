@@ -669,10 +669,10 @@ char *Com_ParseRestOfLine(char **data)
  * to binary32 and reloads it before returning. The wider Windows host carrier
  * preserves that proved difference without changing the i386 ST0 ABI.
  */
-long double Com_ParseFloat(char **data)
+WIDE_FLOAT Com_ParseFloat(char **data)
 {
     char *token = Com_Parse(data);
-    return token[0] == '\0' ? 0.0L : (long double)coduo_compat_atof(token);
+    return token[0] == '\0' ? 0.0L : (WIDE_FLOAT)coduo_compat_atof(token);
 }
 
 /* Source: CoDUOMP.exe 0x0044f060..0x0044f0aa, recovered from an executable

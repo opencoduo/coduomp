@@ -141,16 +141,16 @@ void CG_HudEmitIconOrValue(qhandle_t hIcon /*ECX*/,
     int32_t textWidth = trap_R_Text_Width(valueText, drawParamA, drawParamB, 0);
 
     /* y = rect.h + rect.y (FLD [EBX+0xc]; FADD [EBX+4]). */
-    float drawY = (float)((long double)rect->h +
-                          (long double)rect->y);
+    float drawY = (float)((WIDE_FLOAT)rect->h +
+                          (WIDE_FLOAT)rect->y);
 
     /* Centered x = rect.x + 0.5f * (rect.w - textWidth)
      * (FILD width; FSUBR [EBX+8]; FMUL 0.5f (0x3007bce8); FADD [EBX]). textWidth
      * enters via a bare FILD (0x30030ff5) straight into the FSUBR with no FSTP
      * DWORD, so it stays exact in 80-bit -- no (float) cast (that would round). */
     float centerX = (float)(
-        (long double)rect->x +
-        ((long double)rect->w - (long double)textWidth) * 0.5L);
+        (WIDE_FLOAT)rect->x +
+        ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)textWidth) * 0.5L);
 
     /* trap_R_Text_Paint slot mapping (proven from the push order 0x30030fdf..0x30031004):
      *   a0 = centerX (float bits), a1 = drawY (float bits),

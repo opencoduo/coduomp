@@ -218,9 +218,9 @@ void NetProf_UpdateStatistics(netProfileStream_t *profile)
                 profile->bytesPerSecond = 0;
             } else {
                 profile->bytesPerSecond = coduo_fp_to_i32_extended(
-                    (long double)totalBytes /
-                    ((long double)elapsedMilliseconds *
-                     (long double)net_profileMillisecondsToSeconds));
+                    (WIDE_FLOAT)totalBytes /
+                    ((WIDE_FLOAT)elapsedMilliseconds *
+                     (WIDE_FLOAT)net_profileMillisecondsToSeconds));
             }
             profile->lastRateCalcTime = (int32_t)Sys_Milliseconds();
         }

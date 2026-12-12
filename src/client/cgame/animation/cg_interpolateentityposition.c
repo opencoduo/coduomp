@@ -80,17 +80,17 @@ void CG_InterpolateEntityPosition(centity_t *entity /* ESI */)
     BG_EvaluateTrajectory(&state->currentState.pos, cg.snap->serverTime, posA);          /* 0x30021bce */
     BG_EvaluateTrajectory(&state->nextState.pos, cg.nextSnap->serverTime, posB);  /* 0x30021be5 */
     entity->lerpOrigin[0] = (float)(
-        ((long double)posB[0] - (long double)posA[0]) *
-            (long double)frac +
-        (long double)posA[0]);                                  /* +0x208 */
+        ((WIDE_FLOAT)posB[0] - (WIDE_FLOAT)posA[0]) *
+            (WIDE_FLOAT)frac +
+        (WIDE_FLOAT)posA[0]);                                  /* +0x208 */
     entity->lerpOrigin[1] = (float)(
-        ((long double)posB[1] - (long double)posA[1]) *
-            (long double)frac +
-        (long double)posA[1]);                                  /* +0x20c */
+        ((WIDE_FLOAT)posB[1] - (WIDE_FLOAT)posA[1]) *
+            (WIDE_FLOAT)frac +
+        (WIDE_FLOAT)posA[1]);                                  /* +0x20c */
     entity->lerpOrigin[2] = (float)(
-        ((long double)posB[2] - (long double)posA[2]) *
-            (long double)frac +
-        (long double)posA[2]);                                  /* +0x210 */
+        ((WIDE_FLOAT)posB[2] - (WIDE_FLOAT)posA[2]) *
+            (WIDE_FLOAT)frac +
+        (WIDE_FLOAT)posA[2]);                                  /* +0x210 */
 
     /* 0x30021c33..0x30021c98: blend the angles via short-way LerpAngle. Evaluate
      * currentState.apos and nextState.apos at the same two snapshot times, reusing

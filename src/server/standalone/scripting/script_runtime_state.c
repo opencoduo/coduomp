@@ -12,7 +12,7 @@ qboolean FUN_080aa918(void)
     return qfalse;
 }
 
-long double FUN_080b085c(float value)
+WIDE_FLOAT FUN_080b085c(float value)
 {
-    return (long double)fabsf(value);
+    return (WIDE_FLOAT)fabsf(value);
 }

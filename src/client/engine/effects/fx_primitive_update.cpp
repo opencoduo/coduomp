@@ -243,10 +243,10 @@ void CTail::CalcNewEndpoint()
      * at the float store; the bolted path feeds the unrounded endpoint into an
      * inlined z, y, x axis transform (0x004a2d4e..0x004a2dc2,
      * 0x004a2dcc..0x004a2e00). */
-    long double endpoint[3];
+    WIDE_FLOAT endpoint[3];
     for (int component = 0; component < 3; ++component) {
         endpoint[component] =
-            static_cast<long double>(direction[component]) * currentLength +
+            static_cast<WIDE_FLOAT>(direction[component]) * currentLength +
             origin[component];
     }
 
@@ -319,7 +319,7 @@ qboolean CCylinder::Update()
         vec3_t endpoint;
         for (int component = 0; component < 3; ++component) {
             endpoint[component] = static_cast<float>(
-                static_cast<long double>(renderEntity.axis[0][component]) *
+                static_cast<WIDE_FLOAT>(renderEntity.axis[0][component]) *
                     currentLength +
                 origin[component]);
         }
@@ -329,7 +329,7 @@ qboolean CCylinder::Update()
         for (int component = 0; component < 3; ++component) {
             renderEntity.origin[component] = origin[component];
             renderEntity.oldorigin[component] = static_cast<float>(
-                static_cast<long double>(renderEntity.axis[0][component]) *
+                static_cast<WIDE_FLOAT>(renderEntity.axis[0][component]) *
                     currentLength +
                 origin[component]);
         }
@@ -350,14 +350,14 @@ void CParticle::UpdateVelocity()
     /* Retail keeps the scaled frame time, each acceleration product and sum,
      * and the settle-test sum on the x87 stack (0x004a1700..0x004a1798,
      * 0x004a1859..0x004a187b). */
-    const long double elapsedScale =
-        static_cast<long double>(fxFrameTime) * velocityTimeScale;
+    const WIDE_FLOAT elapsedScale =
+        static_cast<WIDE_FLOAT>(fxFrameTime) * velocityTimeScale;
 
     if ((flags & velocityGoalMask) == 0U) {
         for (int component = 0; component < 3; ++component) {
             particleVelocity[component] = static_cast<float>(
                 elapsedScale * acceleration[component] +
-                static_cast<long double>(particleVelocity[component]));
+                static_cast<WIDE_FLOAT>(particleVelocity[component]));
         }
         return;
     }
@@ -366,7 +366,7 @@ void CParticle::UpdateVelocity()
     for (int component = 0; component < 3; ++component) {
         nextVelocity[component] = static_cast<float>(
             elapsedScale * acceleration[component] +
-            static_cast<long double>(particleVelocity[component]));
+            static_cast<WIDE_FLOAT>(particleVelocity[component]));
     }
 
     for (int component = 0; component < 3; ++component) {
@@ -374,11 +374,11 @@ void CParticle::UpdateVelocity()
         if ((flags & componentFlag) == 0U) {
             continue;
         }
-        const long double previousDelta =
-            static_cast<long double>(velocityGoal[component]) -
+        const WIDE_FLOAT previousDelta =
+            static_cast<WIDE_FLOAT>(velocityGoal[component]) -
             particleVelocity[component];
-        const long double currentDelta =
-            static_cast<long double>(velocityGoal[component]) -
+        const WIDE_FLOAT currentDelta =
+            static_cast<WIDE_FLOAT>(velocityGoal[component]) -
             nextVelocity[component];
         if (currentDelta * previousDelta < 0.0L) {
             nextVelocity[component] = velocityGoal[component];
@@ -386,10 +386,10 @@ void CParticle::UpdateVelocity()
         }
     }
 
-    const long double deltaSquared =
-        static_cast<long double>(acceleration[2]) * acceleration[2] +
-        static_cast<long double>(acceleration[1]) * acceleration[1] +
-        static_cast<long double>(acceleration[0]) * acceleration[0];
+    const WIDE_FLOAT deltaSquared =
+        static_cast<WIDE_FLOAT>(acceleration[2]) * acceleration[2] +
+        static_cast<WIDE_FLOAT>(acceleration[1]) * acceleration[1] +
+        static_cast<WIDE_FLOAT>(acceleration[0]) * acceleration[0];
     if (deltaSquared < settledDeltaSquared) {
         flags &= ~velocityGoalMask;
     }
@@ -507,14 +507,14 @@ void CParticle::UpdateAlpha()
     if ((flags & FX_EFFECT_FLAG_USE_ALPHA_CHANNEL) != 0U) {
         renderEntity.shaderRGBA[3] =
             static_cast<uint8_t>(coduo_fp_to_i32_extended(
-                static_cast<long double>(alpha) * 255.0L));
+                static_cast<WIDE_FLOAT>(alpha) * 255.0L));
     } else {
         for (int component = 0; component < 3; ++component) {
             renderEntity.shaderRGBA[component] = static_cast<uint8_t>(
                 coduo_fp_to_i32_extended(
-                    static_cast<long double>(
+                    static_cast<WIDE_FLOAT>(
                         renderEntity.shaderRGBA[component]) *
-                    static_cast<long double>(alpha)));
+                    static_cast<WIDE_FLOAT>(alpha)));
         }
         renderEntity.shaderRGBA[3] = 255;
     }
@@ -535,21 +535,21 @@ void CParticle::UpdateRotation()
      * goal against the unrounded new rate after its float store
      * (0x004a20c0..0x004a211a, 0x004a2174..0x004a21ab). */
     renderEntity.rotation = static_cast<float>(
-        static_cast<long double>(fxFrameTime) * rotationVelocity *
+        static_cast<WIDE_FLOAT>(fxFrameTime) * rotationVelocity *
             rotationTimeScale +
-        static_cast<long double>(renderEntity.rotation));
+        static_cast<WIDE_FLOAT>(renderEntity.rotation));
 
     if ((flags & FX_EFFECT_FLAG_ROTATION_GOAL) != 0U) {
         const float previousVelocity = rotationVelocity;
-        const long double nextVelocity =
-            static_cast<long double>(fxFrameTime) * accelerationTimeScale *
+        const WIDE_FLOAT nextVelocity =
+            static_cast<WIDE_FLOAT>(fxFrameTime) * accelerationTimeScale *
                 rotationAcceleration +
-            static_cast<long double>(previousVelocity);
+            static_cast<WIDE_FLOAT>(previousVelocity);
         rotationVelocity = static_cast<float>(nextVelocity);
-        const long double currentDelta =
-            static_cast<long double>(rotationGoal) - nextVelocity;
-        const long double previousDelta =
-            static_cast<long double>(rotationGoal) - previousVelocity;
+        const WIDE_FLOAT currentDelta =
+            static_cast<WIDE_FLOAT>(rotationGoal) - nextVelocity;
+        const WIDE_FLOAT previousDelta =
+            static_cast<WIDE_FLOAT>(rotationGoal) - previousVelocity;
         if (currentDelta * previousDelta < 0.0L) {
             rotationVelocity = rotationGoal;
             rotationAcceleration = 0.0f;
@@ -561,14 +561,14 @@ void CParticle::UpdateRotation()
     if (rotationAcceleration > accelerationEpsilon ||
         rotationAcceleration < -accelerationEpsilon) {
         rotationVelocity = static_cast<float>(
-            static_cast<long double>(fxFrameTime) * accelerationTimeScale *
+            static_cast<WIDE_FLOAT>(fxFrameTime) * accelerationTimeScale *
                 rotationAcceleration +
-            static_cast<long double>(rotationVelocity));
+            static_cast<WIDE_FLOAT>(rotationVelocity));
     } else {
         rotationVelocity = static_cast<float>(
-            (1.0L - static_cast<long double>(fxFrameTime) *
+            (1.0L - static_cast<WIDE_FLOAT>(fxFrameTime) *
                         velocityDampingScale) *
-            static_cast<long double>(rotationVelocity));
+            static_cast<WIDE_FLOAT>(rotationVelocity));
     }
 }
 
@@ -584,7 +584,7 @@ void CEmitter::UpdateAngles()
     const float frameTime = static_cast<float>(fxFrameTime);
     for (int component = 0; component < 3; ++component) {
         angles[component] = static_cast<float>(
-            static_cast<long double>(frameTime) * 0.009999999776482582f *
+            static_cast<WIDE_FLOAT>(frameTime) * 0.009999999776482582f *
                 angularVelocity[component] +
             angles[component]);
     }
@@ -730,12 +730,12 @@ qboolean CEmitter::Update()
             previousEmitOrigin[component] =
                 emitterOrigin[component] + emitterBoltOrigin[component];
             sampleOrigin[component] = static_cast<float>(
-                static_cast<long double>(sampleSeconds) * emitterVelocity[component] +
-                static_cast<long double>(halfSampleSecondsSquared) * acceleration[component] +
+                static_cast<WIDE_FLOAT>(sampleSeconds) * emitterVelocity[component] +
+                static_cast<WIDE_FLOAT>(halfSampleSecondsSquared) * acceleration[component] +
                 emitterOrigin[component]);
             if (boltFrame.frame != nullptr) {
                 sampleOrigin[component] = static_cast<float>(
-                    static_cast<long double>(sampleSeconds) * boltMotion[component] +
+                    static_cast<WIDE_FLOAT>(sampleSeconds) * boltMotion[component] +
                     sampleOrigin[component]);
             }
         }
@@ -746,10 +746,10 @@ qboolean CEmitter::Update()
                 previousEmitOrigin[component] - sampleOrigin[component];
         }
         /* 0x004a3607..0x004a362c compares the unstored squared length. */
-        const long double displacementSquared =
-            static_cast<long double>(displacement[2]) * displacement[2] +
-            static_cast<long double>(displacement[1]) * displacement[1] +
-            static_cast<long double>(displacement[0]) * displacement[0];
+        const WIDE_FLOAT displacementSquared =
+            static_cast<WIDE_FLOAT>(displacement[2]) * displacement[2] +
+            static_cast<WIDE_FLOAT>(displacement[1]) * displacement[1] +
+            static_cast<WIDE_FLOAT>(displacement[0]) * displacement[0];
         if (displacementSquared < densitySquared) {
             candidateTime += sampleMilliseconds;
             continue;
@@ -763,9 +763,9 @@ qboolean CEmitter::Update()
             vec3_t worldSampleOrigin;
             for (int component = 0; component < 3; ++component) {
                 worldSampleOrigin[component] = static_cast<float>(
-                    ((static_cast<long double>(sampleOrigin[2]) * currentBoltOrientation->axis[2][component] +
-                      static_cast<long double>(sampleOrigin[1]) * currentBoltOrientation->axis[1][component]) +
-                     static_cast<long double>(sampleOrigin[0]) * currentBoltOrientation->axis[0][component]) +
+                    ((static_cast<WIDE_FLOAT>(sampleOrigin[2]) * currentBoltOrientation->axis[2][component] +
+                      static_cast<WIDE_FLOAT>(sampleOrigin[1]) * currentBoltOrientation->axis[1][component]) +
+                     static_cast<WIDE_FLOAT>(sampleOrigin[0]) * currentBoltOrientation->axis[0][component]) +
                     currentBoltOrientation->origin[component]);
             }
             fxScheduler.PlayEffect(emitterEffectId, worldSampleOrigin, renderEntity.axis, &boltFrame.frame->boltInfo);
@@ -776,17 +776,17 @@ qboolean CEmitter::Update()
         /* Retail sums the acceleration squares in 0, 1, 2 order, and keeps
          * each sum wide until its float store (0x004a3717..0x004a37c3). */
         const float accelerationSquared = static_cast<float>(
-            static_cast<long double>(acceleration[0]) * acceleration[0] +
-            static_cast<long double>(acceleration[1]) * acceleration[1] +
-            static_cast<long double>(acceleration[2]) * acceleration[2]);
+            static_cast<WIDE_FLOAT>(acceleration[0]) * acceleration[0] +
+            static_cast<WIDE_FLOAT>(acceleration[1]) * acceleration[1] +
+            static_cast<WIDE_FLOAT>(acceleration[2]) * acceleration[2]);
         const float velocityDotAcceleration = static_cast<float>(
-            static_cast<long double>(emitterVelocity[2]) * acceleration[2] +
-            static_cast<long double>(emitterVelocity[1]) * acceleration[1] +
-            static_cast<long double>(emitterVelocity[0]) * acceleration[0]);
+            static_cast<WIDE_FLOAT>(emitterVelocity[2]) * acceleration[2] +
+            static_cast<WIDE_FLOAT>(emitterVelocity[1]) * acceleration[1] +
+            static_cast<WIDE_FLOAT>(emitterVelocity[0]) * acceleration[0]);
         const float velocitySquared = static_cast<float>(
-            static_cast<long double>(emitterVelocity[0]) * emitterVelocity[0] +
-            static_cast<long double>(emitterVelocity[1]) * emitterVelocity[1] +
-            static_cast<long double>(emitterVelocity[2]) * emitterVelocity[2]);
+            static_cast<WIDE_FLOAT>(emitterVelocity[0]) * emitterVelocity[0] +
+            static_cast<WIDE_FLOAT>(emitterVelocity[1]) * emitterVelocity[1] +
+            static_cast<WIDE_FLOAT>(emitterVelocity[2]) * emitterVelocity[2]);
 
         const float sampleSecondsSquared =
             sampleSeconds * sampleSeconds;
@@ -798,22 +798,22 @@ qboolean CEmitter::Update()
          * until their float stores; the rounding adds the 2^-30 qword to the
          * unstored float and converts with FISTP (0x004a37eb..0x004a3878). */
         const float distanceDerivative = static_cast<float>(
-            static_cast<long double>(sampleSecondsCubed) * accelerationSquared +
-            static_cast<long double>(sampleSecondsSquared) * velocityDotAcceleration * newtonCrossTerm +
-            static_cast<long double>(sampleSeconds) * velocitySquared * 2.0f);
+            static_cast<WIDE_FLOAT>(sampleSecondsCubed) * accelerationSquared +
+            static_cast<WIDE_FLOAT>(sampleSecondsSquared) * velocityDotAcceleration * newtonCrossTerm +
+            static_cast<WIDE_FLOAT>(sampleSeconds) * velocitySquared * 2.0f);
 
         int32_t committedDelta = sampleDelta;
         float committedSeconds = sampleSeconds;
         if (distanceDerivative != 0.0f) {
             const float distanceError = static_cast<float>(
-                static_cast<long double>(sampleSecondsFourth) * accelerationSquared * newtonAccelerationTerm +
-                static_cast<long double>(sampleSecondsCubed) * velocityDotAcceleration +
-                static_cast<long double>(sampleSecondsSquared) * velocitySquared -
+                static_cast<WIDE_FLOAT>(sampleSecondsFourth) * accelerationSquared * newtonAccelerationTerm +
+                static_cast<WIDE_FLOAT>(sampleSecondsCubed) * velocityDotAcceleration +
+                static_cast<WIDE_FLOAT>(sampleSecondsSquared) * velocitySquared -
                 densitySquared);
             const float correctionMilliseconds = static_cast<float>(
-                static_cast<long double>(distanceError) / distanceDerivative * millisecondsPerSecond);
+                static_cast<WIDE_FLOAT>(distanceError) / distanceDerivative * millisecondsPerSecond);
             const int32_t correction = coduo_x87_fistp_i32(
-                static_cast<long double>(correctionMilliseconds) + fistpBias);
+                static_cast<WIDE_FLOAT>(correctionMilliseconds) + fistpBias);
             committedDelta = sampleDelta - correction;
 
             const int32_t sampledTime =
@@ -829,8 +829,8 @@ qboolean CEmitter::Update()
             /* 0x004a38d2..0x004a392e: the same wide sample-origin sum. */
             for (int component = 0; component < 3; ++component) {
                 sampleOrigin[component] = static_cast<float>(
-                    static_cast<long double>(committedSeconds) * emitterVelocity[component] +
-                    static_cast<long double>(committedHalfSecondsSquared) * acceleration[component] +
+                    static_cast<WIDE_FLOAT>(committedSeconds) * emitterVelocity[component] +
+                    static_cast<WIDE_FLOAT>(committedHalfSecondsSquared) * acceleration[component] +
                     emitterOrigin[component]);
             }
         }
@@ -839,10 +839,10 @@ qboolean CEmitter::Update()
         for (int component = 0; component < 3; ++component) {
             emitterOrigin[component] = sampleOrigin[component];
             emitterVelocity[component] = static_cast<float>(
-                static_cast<long double>(committedSeconds) * acceleration[component] +
+                static_cast<WIDE_FLOAT>(committedSeconds) * acceleration[component] +
                 emitterVelocity[component]);
             emitterBoltOrigin[component] = static_cast<float>(
-                static_cast<long double>(committedSeconds) * boltMotion[component] +
+                static_cast<WIDE_FLOAT>(committedSeconds) * boltMotion[component] +
                 emitterBoltOrigin[component]);
         }
         lastEmitTime += committedDelta;
@@ -851,13 +851,13 @@ qboolean CEmitter::Update()
 
         /* The signed random, variance product and density sum stay on the
          * x87 stack until the float store (0x004a3a0e..0x004a3a41). */
-        constexpr long double randomUnit = 1.0L / 32768.0L;
-        const long double randomSigned =
-            static_cast<long double>(coduo_crt_rand()) *
+        constexpr WIDE_FLOAT randomUnit = 1.0L / 32768.0L;
+        const WIDE_FLOAT randomSigned =
+            static_cast<WIDE_FLOAT>(coduo_crt_rand()) *
                 randomUnit * 2.0L - 1.0L;
         currentDensity = static_cast<float>(
-            randomSigned * static_cast<long double>(variance) +
-            static_cast<long double>(density));
+            randomSigned * static_cast<WIDE_FLOAT>(variance) +
+            static_cast<WIDE_FLOAT>(density));
         densitySquared = currentDensity * currentDensity;
     } while (candidateTime < fxCurrentTime);
 
@@ -874,13 +874,13 @@ void CDecal::RotatePoints()
     constexpr float degreesPerHalfTurn = 180.0f;
     const float frameTime = static_cast<float>(fxFrameTime);
     const float firstAngle = static_cast<float>(
-        static_cast<long double>(frameTime) * angularVelocity[1] * timeScale *
+        static_cast<WIDE_FLOAT>(frameTime) * angularVelocity[1] * timeScale *
         pi / degreesPerHalfTurn);
     float firstSin;
     float firstCos;
     coduo_x87_sincosf(firstAngle, &firstSin, &firstCos);
     const float secondAngle = static_cast<float>(
-        static_cast<long double>(frameTime) * angularVelocity[0] * timeScale *
+        static_cast<WIDE_FLOAT>(frameTime) * angularVelocity[0] * timeScale *
         pi / degreesPerHalfTurn);
     float secondSin;
     float secondCos;
@@ -902,19 +902,19 @@ void CDecal::RotatePoints()
         const float z = points[pointIndex][2];
         vec3_t rotated;
         rotated[0] = static_cast<float>(
-            static_cast<long double>(xy) * y +
-            static_cast<long double>(xz) * z +
-            static_cast<long double>(firstCos) * x);
+            static_cast<WIDE_FLOAT>(xy) * y +
+            static_cast<WIDE_FLOAT>(xz) * z +
+            static_cast<WIDE_FLOAT>(firstCos) * x);
         rotated[1] = static_cast<float>(
-            static_cast<long double>(yy) * y +
-            static_cast<long double>(yz) * z -
-            static_cast<long double>(firstSin) * x);
+            static_cast<WIDE_FLOAT>(yy) * y +
+            static_cast<WIDE_FLOAT>(yz) * z -
+            static_cast<WIDE_FLOAT>(firstSin) * x);
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         /* The Z row has no X contribution; adding X shears the polygon on
          * every update, including when both angular velocities are zero. */
         rotated[2] = static_cast<float>(
-            -static_cast<long double>(secondSin) * y +
-            static_cast<long double>(secondCos) * z);
+            -static_cast<WIDE_FLOAT>(secondSin) * y +
+            static_cast<WIDE_FLOAT>(secondCos) * z);
         for (int component = 0; component < 3; ++component) {
             points[pointIndex][component] = rotated[component];
         }
@@ -953,13 +953,13 @@ qboolean CDecal::Update()
 
     /* 0x005b9f30 = 0x3bd4fdf3. */
     constexpr float angularDampingScale = 0.0064999996684491634f;
-    const long double damping =
-        1.0L - static_cast<long double>(fxFrameTime) *
-                   static_cast<long double>(angularDampingScale);
+    const WIDE_FLOAT damping =
+        1.0L - static_cast<WIDE_FLOAT>(fxFrameTime) *
+                   static_cast<WIDE_FLOAT>(angularDampingScale);
     for (int component = 0; component < 3; ++component) {
         angularVelocity[component] = static_cast<float>(
             damping *
-            static_cast<long double>(angularVelocity[component]));
+            static_cast<WIDE_FLOAT>(angularVelocity[component]));
     }
     return qtrue;
 }

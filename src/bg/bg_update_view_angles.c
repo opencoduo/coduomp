@@ -40,7 +40,7 @@ enum {
 /* Repeated inline ANGLE2SHORT/SHORT2ANGLE and wrapping delta-angle sequences. */
 #define PM_ANGLE_TO_SHORT(angle_) \
     ((uint16_t)((uint32_t)coduo_fp_to_i32_extended(                         \
-        (long double)(angle_) * (long double)PM_ANGLE2SHORT_SCALE) & 0xffffu))
+        (WIDE_FLOAT)(angle_) * (WIDE_FLOAT)PM_ANGLE2SHORT_SCALE) & 0xffffu))
 #define PM_SHORT_TO_ANGLE(angle_) \
     ((float)(uint16_t)(angle_) * PM_SHORT2ANGLE_SCALE)
 #define PM_ADD_DELTA_ANGLE(ps_, axis_, angle_) do {                         \
@@ -68,8 +68,8 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
             int16_t packed = (int16_t)((uint16_t)ps->deltaAngles[1] +
                                        (uint16_t)cmd->angles[1]);
             ps->stats[STAT_DEAD_YAW] = coduo_fp_to_i32_extended(
-                (long double)(float)packed *
-                (long double)PM_SHORT2ANGLE_SCALE);
+                (WIDE_FLOAT)(float)packed *
+                (WIDE_FLOAT)PM_SHORT2ANGLE_SCALE);
         }
         PM_UpdateLean(ps, cmd, traceFunc);
         return;
@@ -173,14 +173,14 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
         coduo_x87_sincosf(pitch, &sinPitch, &cosPitch);
         /* The direction products round to binary32 before the line scale and
          * origin add. Explicit stores preserve that boundary on x87 hosts. */
-        volatile float forwardX = (float)((long double)cosPitch * (long double)cosYaw);
-        volatile float forwardY = (float)((long double)cosPitch * (long double)sinYaw);
-        end[0] = (float)((long double)start[0] +
-                         (long double)forwardX * (long double)PM_PRONE_DEBUG_LINE_LENGTH);
-        end[1] = (float)((long double)start[1] +
-                         (long double)forwardY * (long double)PM_PRONE_DEBUG_LINE_LENGTH);
-        end[2] = (float)((long double)start[2] -
-                         (long double)sinPitch * (long double)PM_PRONE_DEBUG_LINE_LENGTH);
+        volatile float forwardX = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)cosYaw);
+        volatile float forwardY = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)sinYaw);
+        end[0] = (float)((WIDE_FLOAT)start[0] +
+                         (WIDE_FLOAT)forwardX * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
+        end[1] = (float)((WIDE_FLOAT)start[1] +
+                         (WIDE_FLOAT)forwardY * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
+        end[2] = (float)((WIDE_FLOAT)start[2] -
+                         (WIDE_FLOAT)sinPitch * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
         bg_compat_pmove_debug_line(start, end);
         bg_compat_pmove_debug_arc(
             start,
@@ -225,9 +225,9 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
                 for (;;) {
                     uint16_t remainingShort = (uint16_t)(
                         (uint32_t)coduo_fp_to_i32_extended(
-                            ((long double)ps->proneDirection -
-                             (long double)candidate) *
-                            (long double)PM_ANGLE2SHORT_SCALE) &
+                            ((WIDE_FLOAT)ps->proneDirection -
+                             (WIDE_FLOAT)candidate) *
+                            (WIDE_FLOAT)PM_ANGLE2SHORT_SCALE) &
                         0xffffu);
                     float remaining = PM_SHORT_TO_ANGLE(remainingShort);
                     float step;
@@ -359,8 +359,8 @@ candidate_search_done:
         if (fabsf(previousCorrection) <= 1.0f) {
             float commandCorrection = AngleNormalize180(
                 commandYaw - ps->viewAngles[1]);
-            if ((long double)commandCorrection *
-                    (long double)previousCorrection >
+            if ((WIDE_FLOAT)commandCorrection *
+                    (WIDE_FLOAT)previousCorrection >
                 0.0L) {
                 float softened = previousCorrection * 0.98000002f;
                 ps->viewAngles[1] = AngleNormalize360Accurate(ps->viewAngles[1] + softened);

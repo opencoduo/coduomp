@@ -82,15 +82,15 @@ void CG_DebugCircleEx(const vec3_t center, int flag, float radius,
      * float angleStep but KEEPS the 80-bit chain on st0, and the FCOMP against
      * 0.0f tests that unrounded value — so the sign test reads the long double
      * chain, not the float store. */
-    long double angleStepFull =
-        ((long double)endAngle - (long double)startAngle) *
-        (long double)CG_DEBUG_CIRCLE_STEP_SCALE;
+    WIDE_FLOAT angleStepFull =
+        ((WIDE_FLOAT)endAngle - (WIDE_FLOAT)startAngle) *
+        (WIDE_FLOAT)CG_DEBUG_CIRCLE_STEP_SCALE;
     angleStep = (float)angleStepFull;
     if (angleStepFull < 0.0f) {             /* FCOMP 0.0; TEST AH,5; JP-not-taken */
-        startAngle = (float)((long double)startAngle - (long double)360.0f);
+        startAngle = (float)((WIDE_FLOAT)startAngle - (WIDE_FLOAT)360.0f);
         angleStep = (float)(
-            ((long double)endAngle - (long double)startAngle) *
-            (long double)CG_DEBUG_CIRCLE_STEP_SCALE);
+            ((WIDE_FLOAT)endAngle - (WIDE_FLOAT)startAngle) *
+            (WIDE_FLOAT)CG_DEBUG_CIRCLE_STEP_SCALE);
     }
 
     /* 0x3001dbf0..0x3001dc57: build the 16 ring points. No (float) cast on i:
@@ -100,21 +100,21 @@ void CG_DebugCircleEx(const vec3_t center, int flag, float radius,
      * correct there. Two functions apart, opposite answers.) */
     for (i = 0; i < CG_DEBUG_CIRCLE_POINTS; i++) {
         float angle = (float)(
-            ((long double)i * (long double)angleStep +
-             (long double)startAngle) *
-            (long double)CG_DEBUG_CIRCLE_ANGLE_SCALE_A *
-            (long double)CG_DEBUG_CIRCLE_ANGLE_SCALE_B);
+            ((WIDE_FLOAT)i * (WIDE_FLOAT)angleStep +
+             (WIDE_FLOAT)startAngle) *
+            (WIDE_FLOAT)CG_DEBUG_CIRCLE_ANGLE_SCALE_A *
+            (WIDE_FLOAT)CG_DEBUG_CIRCLE_ANGLE_SCALE_B);
         /* FSINCOS stores cosine first and sine second into binary32 scratch. */
         {
             float sine;
             float cosine;
             coduo_x87_sincosf(angle, &sine, &cosine);
-            long double xOffset = (long double)radius * (long double)cosine;
+            WIDE_FLOAT xOffset = (WIDE_FLOAT)radius * (WIDE_FLOAT)cosine;
             /* 0x3001dc30..0x3001dc43 copies Z while xOffset remains live. */
             pts[i][2] = center[2];
-            pts[i][0] = (float)(xOffset + (long double)center[0]);
-            pts[i][1] = (float)((long double)radius * (long double)sine +
-                                (long double)center[1]);
+            pts[i][0] = (float)(xOffset + (WIDE_FLOAT)center[0]);
+            pts[i][1] = (float)((WIDE_FLOAT)radius * (WIDE_FLOAT)sine +
+                                (WIDE_FLOAT)center[1]);
         }
     }
 

@@ -46,11 +46,11 @@ void gunrandom(float *x, float *y)
     magnitudeRandom =
         (int32_t)((gunrandomSeed >> 16) & MSVC_RAND_MAXIMUM);
 
-    angle = (float)((long double)(float)angleRandom / randomDivisor *
+    angle = (float)((WIDE_FLOAT)(float)angleRandom / randomDivisor *
                     fullCircleDegrees);
     magnitude =
-        (float)((long double)(float)magnitudeRandom / randomDivisor);
-    angle = (float)((long double)angle * pi / degreesPerHalfCircle);
+        (float)((WIDE_FLOAT)(float)magnitudeRandom / randomDivisor);
+    angle = (float)((WIDE_FLOAT)angle * pi / degreesPerHalfCircle);
     {
         float sine;
         float cosine;
@@ -58,7 +58,7 @@ void gunrandom(float *x, float *y)
         /* 0x400012ac: the DLL performs one FSINCOS and stores cosine to the
          * first local, sine to the second before the two scaled stores. */
         coduo_x87_sincosf(angle, &sine, &cosine);
-        *x = (float)((long double)cosine * magnitude);
-        *y = (float)((long double)sine * magnitude);
+        *x = (float)((WIDE_FLOAT)cosine * magnitude);
+        *y = (float)((WIDE_FLOAT)sine * magnitude);
     }
 }

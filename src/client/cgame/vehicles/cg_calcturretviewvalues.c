@@ -118,10 +118,10 @@ void CG_CalcTurretViewValues(void)
     for (int axis = 0; axis < 3; ++axis) {
         float deltaInteger = (float)coduo_int32_from_bits(
             (uint32_t)cg.predictedPlayerState.deltaAngles[axis]);
-        float deltaScale = (float)((long double)deltaInteger *
-                                   (long double)CG_SHORT_TO_ANGLE_SCALE);
+        float deltaScale = (float)((WIDE_FLOAT)deltaInteger *
+                                   (WIDE_FLOAT)CG_SHORT_TO_ANGLE_SCALE);
         adjustedAngles[axis] = (float)(
-            (long double)cg.refdefViewAngles[axis] - (long double)deltaScale);
+            (WIDE_FLOAT)cg.refdefViewAngles[axis] - (WIDE_FLOAT)deltaScale);
     }
     /* Stage 2 (0x30041729/0x3004173d/0x30041752): here the DLL DOES call
      * AngleSubtract (= a - b then AngleNormalize180Accurate). */
@@ -144,8 +144,8 @@ void CG_CalcTurretViewValues(void)
         phase = CG_TURRET_OSCILLATION_PERIOD - phase;
     }
     float phaseInteger = (float)phase;
-    float phaseScale = (float)((long double)phaseInteger /
-                               (long double)(float)CG_TURRET_OSCILLATION_HALF_PERIOD);
+    float phaseScale = (float)((WIDE_FLOAT)phaseInteger /
+                               (WIDE_FLOAT)(float)CG_TURRET_OSCILLATION_HALF_PERIOD);
 
     if (!CG_DObjGetWorldTagMatrix(dobj, "tag_player", cent,
                                          &tagPlayerMatrix)) {
@@ -163,22 +163,22 @@ void CG_CalcTurretViewValues(void)
         float kick = phaseScale * CG_TURRET_FORWARD_KICK_SCALE;
         /* 0x30041871..0x300418a3: the kick lane adds the cleared delta (FADD 0.0f)
          * before its store. */
-        displacement[0] = (float)((long double)kick * tagPlayerMatrix.axis[0][0] + 0.0f);
-        displacement[1] = (float)((long double)kick * tagPlayerMatrix.axis[0][1] + 0.0f);
-        displacement[2] = (float)((long double)kick * tagPlayerMatrix.axis[0][2] + 0.0f);
+        displacement[0] = (float)((WIDE_FLOAT)kick * tagPlayerMatrix.axis[0][0] + 0.0f);
+        displacement[1] = (float)((WIDE_FLOAT)kick * tagPlayerMatrix.axis[0][1] + 0.0f);
+        displacement[2] = (float)((WIDE_FLOAT)kick * tagPlayerMatrix.axis[0][2] + 0.0f);
     }
 
     /* 0x300418a7..0x3004194b: each sway product stays on the x87 stack into
      * its FADD; only the accumulated lane is stored. */
-    displacement[0] = (float)((long double)tagPlayerMatrix.axis[0][0] * cg_turretViewSwayOffset[0] + displacement[0]);
-    displacement[1] = (float)((long double)tagPlayerMatrix.axis[0][1] * cg_turretViewSwayOffset[0] + displacement[1]);
-    displacement[2] = (float)((long double)tagPlayerMatrix.axis[0][2] * cg_turretViewSwayOffset[0] + displacement[2]);
-    displacement[0] = (float)((long double)tagPlayerMatrix.axis[1][0] * cg_turretViewSwayOffset[1] + displacement[0]);
-    displacement[1] = (float)((long double)tagPlayerMatrix.axis[1][1] * cg_turretViewSwayOffset[1] + displacement[1]);
-    displacement[2] = (float)((long double)tagPlayerMatrix.axis[1][2] * cg_turretViewSwayOffset[1] + displacement[2]);
-    displacement[0] = (float)((long double)tagPlayerMatrix.axis[2][0] * -cg_turretViewSwayOffset[2] + displacement[0]);
-    displacement[1] = (float)((long double)tagPlayerMatrix.axis[2][1] * -cg_turretViewSwayOffset[2] + displacement[1]);
-    displacement[2] = (float)((long double)tagPlayerMatrix.axis[2][2] * -cg_turretViewSwayOffset[2] + displacement[2]);
+    displacement[0] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[0][0] * cg_turretViewSwayOffset[0] + displacement[0]);
+    displacement[1] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[0][1] * cg_turretViewSwayOffset[0] + displacement[1]);
+    displacement[2] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[0][2] * cg_turretViewSwayOffset[0] + displacement[2]);
+    displacement[0] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[1][0] * cg_turretViewSwayOffset[1] + displacement[0]);
+    displacement[1] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[1][1] * cg_turretViewSwayOffset[1] + displacement[1]);
+    displacement[2] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[1][2] * cg_turretViewSwayOffset[1] + displacement[2]);
+    displacement[0] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[2][0] * -cg_turretViewSwayOffset[2] + displacement[0]);
+    displacement[1] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[2][1] * -cg_turretViewSwayOffset[2] + displacement[1]);
+    displacement[2] = (float)((WIDE_FLOAT)tagPlayerMatrix.axis[2][2] * -cg_turretViewSwayOffset[2] + displacement[2]);
 
     cg.refdef.vieworg[0] += displacement[0];
     cg.refdef.vieworg[1] += displacement[1];
@@ -192,20 +192,20 @@ void CG_CalcTurretViewValues(void)
          * the binary never rounds it to a float slot, so it must not be a float local.
          * The (float)rand cast is real (FILD;FSTP DWORD;FLD DWORD @0x300419aa..be). */
         float pitchRandomInteger = (float)coduo_crt_rand();
-        long double pitchRandom =
-            ((long double)pitchRandomInteger /
-             (long double)CG_RANDOM_SIGNED_DENOMINATOR) * 2.0L - 1.0L;
+        WIDE_FLOAT pitchRandom =
+            ((WIDE_FLOAT)pitchRandomInteger /
+             (WIDE_FLOAT)CG_RANDOM_SIGNED_DENOMINATOR) * 2.0L - 1.0L;
         cg.refdefViewAngles[0] = (float)(
-            pitchRandom * (long double)weapon->vertViewJitter +
-            (long double)cg.refdefViewAngles[0]);
+            pitchRandom * (WIDE_FLOAT)weapon->vertViewJitter +
+            (WIDE_FLOAT)cg.refdefViewAngles[0]);
 
         float yawRandomInteger = (float)coduo_crt_rand();
-        long double yawRandom =
-            ((long double)yawRandomInteger /
-             (long double)CG_RANDOM_SIGNED_DENOMINATOR) * 2.0L - 1.0L;
+        WIDE_FLOAT yawRandom =
+            ((WIDE_FLOAT)yawRandomInteger /
+             (WIDE_FLOAT)CG_RANDOM_SIGNED_DENOMINATOR) * 2.0L - 1.0L;
         cg.refdefViewAngles[1] = (float)(
-            yawRandom * (long double)weapon->horizViewJitter +
-            (long double)cg.refdefViewAngles[1]);
+            yawRandom * (WIDE_FLOAT)weapon->horizViewJitter +
+            (WIDE_FLOAT)cg.refdefViewAngles[1]);
     }
 
 }

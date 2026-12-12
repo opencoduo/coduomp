@@ -431,12 +431,12 @@ void NumberValue(const char *string, int32_t subtype,
              * stack through the add, and each step is stored as binary64. */
             volatile double storedValue;
             if (divisor == 0) {
-                storedValue = (double)((long double)numberValue * 10.0L +
-                                       (long double)(*string - '0'));
+                storedValue = (double)((WIDE_FLOAT)numberValue * 10.0L +
+                                       (WIDE_FLOAT)(*string - '0'));
             } else {
-                storedValue = (double)((long double)(*string - '0') /
-                                           (long double)divisor +
-                                       (long double)numberValue);
+                storedValue = (double)((WIDE_FLOAT)(*string - '0') /
+                                           (WIDE_FLOAT)divisor +
+                                       (WIDE_FLOAT)numberValue);
                 divisor *= 10;
             }
             numberValue = storedValue;

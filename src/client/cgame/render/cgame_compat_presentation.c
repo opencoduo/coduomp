@@ -245,9 +245,9 @@ void cgame_compat_tile_clear(void)
 void cgame_compat_configure_screen_scales(void)
 {
     const float stockXScale = (float)(
-        (long double)cgs.glconfig.vidWidth * (long double)(1.0f / 640.0f));
+        (WIDE_FLOAT)cgs.glconfig.vidWidth * (WIDE_FLOAT)(1.0f / 640.0f));
     const float stockYScale = (float)(
-        (long double)cgs.glconfig.vidHeight * (long double)(1.0f / 480.0f));
+        (WIDE_FLOAT)cgs.glconfig.vidHeight * (WIDE_FLOAT)(1.0f / 480.0f));
 
     cgs.screenYScale = stockYScale;
     if (cgame_compat_uses_classic_aspect() == qfalse &&
@@ -629,7 +629,7 @@ void cgame_compat_draw_optical_letterbox(float alpha)
  * composition owns the complete fitted canvas, so its improved endpoint is
  * the canvas edge. Narrow and classic presentations retain the recovered
  * endpoint. */
-long double cgame_compat_optical_canvas_right(long double stockViewRight)
+WIDE_FLOAT cgame_compat_optical_canvas_right(WIDE_FLOAT stockViewRight)
 {
     const float sideWidth =
         cgame_compat_virtual_side_width() * cgs.screenYScale;
@@ -637,7 +637,7 @@ long double cgame_compat_optical_canvas_right(long double stockViewRight)
     if (sideWidth <= 0.0f)
         return stockViewRight;
 
-    return (long double)cgs.glconfig.vidWidth - (long double)sideWidth;
+    return (WIDE_FLOAT)cgs.glconfig.vidWidth - (WIDE_FLOAT)sideWidth;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: clip one stock optical-overlay primitive to the
@@ -700,27 +700,27 @@ void cgame_compat_draw_physical_quad_pic(
  * canvas; convert the direct horizontal view angle so the reticle cross stays
  * square. Narrow, classic, and Fit Screen presentations return the live angle
  * unchanged. */
-long double cgame_compat_spread_fov_x(void)
+WIDE_FLOAT cgame_compat_spread_fov_x(void)
 {
-    const long double classicAspect = 4.0L / 3.0L;
-    long double aspect;
-    long double halfAngle;
-    long double tangent;
+    const WIDE_FLOAT classicAspect = 4.0L / 3.0L;
+    WIDE_FLOAT aspect;
+    WIDE_FLOAT halfAngle;
+    WIDE_FLOAT tangent;
 
     if (cgameCompatAspectMode.integer != CODUOMP_ASPECT_MODE_WIDESCREEN ||
         cg.refdef.width <= 0 || cg.refdef.height <= 0) {
         return cg.refdef.fov_x;
     }
 
-    aspect = (long double)cg.refdef.width / (long double)cg.refdef.height;
+    aspect = (WIDE_FLOAT)cg.refdef.width / (WIDE_FLOAT)cg.refdef.height;
     if (aspect <= classicAspect)
         return cg.refdef.fov_x;
 
-    halfAngle = (long double)cg.refdef.fov_x * (long double)DEG_TO_HALF_RAD;
+    halfAngle = (WIDE_FLOAT)cg.refdef.fov_x * (WIDE_FLOAT)DEG_TO_HALF_RAD;
     tangent = coduo_x87_tanl(halfAngle);
     return coduo_x87_atan2l(
                tangent * classicAspect / aspect, 1.0L) *
-           (long double)HALF_RAD_TO_DEG;
+           (WIDE_FLOAT)HALF_RAD_TO_DEG;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: convert a CG_CalcCrosshairPosition horizontal
@@ -740,8 +740,8 @@ float cgame_compat_projected_canvas_x(float projectedX)
         return projectedX;
     }
 
-    return (float)((long double)projectedX * (long double)cg.refdef.width /
-                   (640.0L * (long double)cgs.screenXScale));
+    return (float)((WIDE_FLOAT)projectedX * (WIDE_FLOAT)cg.refdef.width /
+                   (640.0L * (WIDE_FLOAT)cgs.screenXScale));
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: the connection's own client identity decides

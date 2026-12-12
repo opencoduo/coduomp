@@ -45,7 +45,7 @@ int64_t CoduoLibm_FloatToInt64(double value)
     uint32_t residualBits;
     int64_t rounded;
 
-    long double x = (long double)value;
+    WIDE_FLOAT x = (WIDE_FLOAT)value;
 
     valueBits = CoduoLibm_Float32Bits((float)x);
 
@@ -57,16 +57,16 @@ int64_t CoduoLibm_FloatToInt64(double value)
 #else
     {
 #if CODUO_X87_MATH_AVAILABLE
-        const long double nearest = coduomp_x87_round(x);
+        const WIDE_FLOAT nearest = coduomp_x87_round(x);
 #else
-        const long double nearest = rintl(x);
+        const WIDE_FLOAT nearest = rintl(x);
 #endif
         rounded = nearest >= -9223372036854775808.0L && nearest < 9223372036854775808.0L
             ? (int64_t)nearest : INT64_MIN;
     }
 #endif
 
-    residualBits = CoduoLibm_Float32Bits((float)(x - (long double)rounded));
+    residualBits = CoduoLibm_Float32Bits((float)(x - (WIDE_FLOAT)rounded));
 
     /* 0x20069cab: when the low dword is zero and the high dword carries no
      * magnitude bits, n is either 0 or the x87 indefinite value; both are

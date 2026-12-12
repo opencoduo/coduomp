@@ -48,32 +48,32 @@ void CM_TestCapsuleInCapsule(
 
     /* The lower cap's X offset stays live through the center subtraction;
      * its Y and Z coordinates have already been stored as floats. */
-    const long double startOffsetMinXRaw =
-        (long double)traceWork->start[0] - traceWork->sphere.offset[0];
+    const WIDE_FLOAT startOffsetMinXRaw =
+        (WIDE_FLOAT)traceWork->start[0] - traceWork->sphere.offset[0];
     const float startOffsetMinY = traceWork->start[1] - traceWork->sphere.offset[1];
     const float startOffsetMinZ = traceWork->start[2] - traceWork->sphere.offset[2];
 
     /* Radius selection retains the X extent, and the expanded radius is
      * squared before its first float store. */
-    const long double boxMaxXRaw = (long double)cm_boxModel.maxs[0] - boxCenter[0];
+    const WIDE_FLOAT boxMaxXRaw = (WIDE_FLOAT)cm_boxModel.maxs[0] - boxCenter[0];
     const float boxMaxZ = cm_boxModel.maxs[2] - boxCenter[2];
-    const long double capsuleRadiusRaw = boxMaxXRaw > boxMaxZ ? boxMaxZ : boxMaxXRaw;
-    const float verticalSpan = (float)((long double)boxMaxZ - capsuleRadiusRaw);
-    const long double expandedRadiusRaw = capsuleRadiusRaw + traceWork->sphere.radius;
+    const WIDE_FLOAT capsuleRadiusRaw = boxMaxXRaw > boxMaxZ ? boxMaxZ : boxMaxXRaw;
+    const float verticalSpan = (float)((WIDE_FLOAT)boxMaxZ - capsuleRadiusRaw);
+    const WIDE_FLOAT expandedRadiusRaw = capsuleRadiusRaw + traceWork->sphere.radius;
     const float radiusSquared = (float)(expandedRadiusRaw * expandedRadiusRaw);
 
-    const long double maxDeltaXRaw = (long double)boxCenter[0] - startOffsetMax[0];
-    const long double maxDeltaYRaw = (long double)boxCenter[1] - startOffsetMax[1];
-    const float minDeltaX = (float)((long double)boxCenter[0] - startOffsetMinXRaw);
-    const long double minDeltaYRaw = (long double)boxCenter[1] - startOffsetMinY;
+    const WIDE_FLOAT maxDeltaXRaw = (WIDE_FLOAT)boxCenter[0] - startOffsetMax[0];
+    const WIDE_FLOAT maxDeltaYRaw = (WIDE_FLOAT)boxCenter[1] - startOffsetMax[1];
+    const float minDeltaX = (float)((WIDE_FLOAT)boxCenter[0] - startOffsetMinXRaw);
+    const WIDE_FLOAT minDeltaYRaw = (WIDE_FLOAT)boxCenter[1] - startOffsetMinY;
     float capZ = boxCenter[2] + verticalSpan;
 
     for (int32_t cap = 0; cap < 2; ++cap) {
-        const long double deltaX = cap == 0 ? maxDeltaXRaw : minDeltaX;
-        const long double deltaY = cap == 0 ? maxDeltaYRaw : minDeltaYRaw;
-        const long double deltaZ =
-            (long double)capZ - (cap == 0 ? startOffsetMax[2] : startOffsetMinZ);
-        const long double distanceSquared =
+        const WIDE_FLOAT deltaX = cap == 0 ? maxDeltaXRaw : minDeltaX;
+        const WIDE_FLOAT deltaY = cap == 0 ? maxDeltaYRaw : minDeltaYRaw;
+        const WIDE_FLOAT deltaZ =
+            (WIDE_FLOAT)capZ - (cap == 0 ? startOffsetMax[2] : startOffsetMinZ);
+        const WIDE_FLOAT distanceSquared =
             (deltaZ * deltaZ + deltaY * deltaY) + deltaX * deltaX;
         if (distanceSquared < radiusSquared) {
             traceWork->trace.allsolid = qtrue;
@@ -88,11 +88,11 @@ void CM_TestCapsuleInCapsule(
     const float maxDeltaX = (float)maxDeltaXRaw;
     const float maxDeltaY = (float)maxDeltaYRaw;
     for (int32_t cap = 0; cap < 2; ++cap) {
-        const long double deltaX = cap == 0 ? maxDeltaX : minDeltaX;
-        const long double deltaY = cap == 0 ? maxDeltaY : minDeltaYRaw;
-        const long double deltaZ =
-            (long double)capZ - (cap == 0 ? startOffsetMax[2] : startOffsetMinZ);
-        const long double distanceSquared =
+        const WIDE_FLOAT deltaX = cap == 0 ? maxDeltaX : minDeltaX;
+        const WIDE_FLOAT deltaY = cap == 0 ? maxDeltaY : minDeltaYRaw;
+        const WIDE_FLOAT deltaZ =
+            (WIDE_FLOAT)capZ - (cap == 0 ? startOffsetMax[2] : startOffsetMinZ);
+        const WIDE_FLOAT distanceSquared =
             (deltaZ * deltaZ + deltaY * deltaY) + deltaX * deltaX;
         if (distanceSquared < radiusSquared) {
             traceWork->trace.allsolid = qtrue;
@@ -101,15 +101,15 @@ void CM_TestCapsuleInCapsule(
         }
     }
 
-    const long double startZDelta =
-        (long double)traceWork->start[2] - boxCenter[2];
-    const long double cylinderHalfHeight =
-        (long double)verticalSpan +
+    const WIDE_FLOAT startZDelta =
+        (WIDE_FLOAT)traceWork->start[2] - boxCenter[2];
+    const WIDE_FLOAT cylinderHalfHeight =
+        (WIDE_FLOAT)verticalSpan +
         traceWork->sphere.halfheight -
         traceWork->sphere.radius;
     if (startZDelta <= cylinderHalfHeight &&
         -cylinderHalfHeight <= startZDelta) {
-        const long double distanceSquared =
+        const WIDE_FLOAT distanceSquared =
             maxDeltaYRaw * maxDeltaYRaw + maxDeltaXRaw * maxDeltaXRaw;
         if (distanceSquared < radiusSquared) {
             traceWork->trace.allsolid = qtrue;
@@ -133,13 +133,13 @@ void CM_TestBoundingBoxInCapsule(
     /* Recentring consumes each live center; only the resulting extents and
      * trace endpoints are rounded to floats. */
     for (int32_t axis = 0; axis < 3; ++axis) {
-        const long double centerRaw =
-            ((long double)cm_boxModel.mins[axis] +
+        const WIDE_FLOAT centerRaw =
+            ((WIDE_FLOAT)cm_boxModel.mins[axis] +
              cm_boxModel.maxs[axis]) *
             0.5L;
-        boxMaxsFromCenter[axis] = (float)((long double)cm_boxModel.maxs[axis] - centerRaw);
-        traceWork->start[axis] = (float)((long double)traceWork->start[axis] - centerRaw);
-        traceWork->end[axis] = (float)((long double)traceWork->end[axis] - centerRaw);
+        boxMaxsFromCenter[axis] = (float)((WIDE_FLOAT)cm_boxModel.maxs[axis] - centerRaw);
+        traceWork->start[axis] = (float)((WIDE_FLOAT)traceWork->start[axis] - centerRaw);
+        traceWork->end[axis] = (float)((WIDE_FLOAT)traceWork->end[axis] - centerRaw);
     }
 
     traceWork->sphere.use = qtrue;
@@ -178,22 +178,22 @@ qboolean CM_TraceSphereThroughSphere(
         start[2] - sphereOrigin[2]
     };
 
-    const long double combinedRadiusRaw =
-        (long double)sphereRadius +
+    const WIDE_FLOAT combinedRadiusRaw =
+        (WIDE_FLOAT)sphereRadius +
         traceWork->sphere.radius;
     const float radiusSquared = (float)(
         combinedRadiusRaw * combinedRadiusRaw);
     /* 0x0042733a..0x0042735e accumulates Z + Y + X, stores the distance as
      * float, and compares the retained x87 result against zero. */
-    const long double startDistanceMinusRadiusRaw =
-        (((long double)delta[2] * (long double)delta[2] +
-          (long double)delta[1] * (long double)delta[1]) +
-         (long double)delta[0] * (long double)delta[0]) -
-        (long double)radiusSquared;
+    const WIDE_FLOAT startDistanceMinusRadiusRaw =
+        (((WIDE_FLOAT)delta[2] * (WIDE_FLOAT)delta[2] +
+          (WIDE_FLOAT)delta[1] * (WIDE_FLOAT)delta[1]) +
+         (WIDE_FLOAT)delta[0] * (WIDE_FLOAT)delta[0]) -
+        (WIDE_FLOAT)radiusSquared;
     const float startDistanceMinusRadius =
         (float)startDistanceMinusRadiusRaw;
 
-    if (startDistanceMinusRadiusRaw <= (long double)0.0f) {
+    if (startDistanceMinusRadiusRaw <= (WIDE_FLOAT)0.0f) {
         traceWork->trace.fraction = 0.0f;
         traceWork->trace.startsolid = qtrue;
         VectorNormalize2(
@@ -202,13 +202,13 @@ qboolean CM_TraceSphereThroughSphere(
             cm_boxBrush->contents;
 
         /* Endpoint differences remain wide through the allsolid test. */
-        const long double endDeltaX = (long double)end[0] - sphereOrigin[0];
-        const long double endDeltaY = (long double)end[1] - sphereOrigin[1];
-        const long double endDeltaZ = (long double)end[2] - sphereOrigin[2];
-        const long double endDistanceSquaredRaw =
+        const WIDE_FLOAT endDeltaX = (WIDE_FLOAT)end[0] - sphereOrigin[0];
+        const WIDE_FLOAT endDeltaY = (WIDE_FLOAT)end[1] - sphereOrigin[1];
+        const WIDE_FLOAT endDeltaZ = (WIDE_FLOAT)end[2] - sphereOrigin[2];
+        const WIDE_FLOAT endDistanceSquaredRaw =
             (endDeltaZ * endDeltaZ + endDeltaY * endDeltaY) + endDeltaX * endDeltaX;
         if (endDistanceSquaredRaw <=
-            (long double)radiusSquared) {
+            (WIDE_FLOAT)radiusSquared) {
             traceWork->trace.allsolid = qtrue;
         }
         return qfalse;
@@ -216,20 +216,20 @@ qboolean CM_TraceSphereThroughSphere(
 
     /* 0x004273df..0x00427407 likewise accumulates Z + Y + X and tests the
      * retained dot product after saving its float copy. */
-    const long double deltaDotRaw =
-        ((long double)delta[2] * (long double)traceWork->delta[2] +
-         (long double)delta[1] * (long double)traceWork->delta[1]) +
-        (long double)delta[0] * (long double)traceWork->delta[0];
+    const WIDE_FLOAT deltaDotRaw =
+        ((WIDE_FLOAT)delta[2] * (WIDE_FLOAT)traceWork->delta[2] +
+         (WIDE_FLOAT)delta[1] * (WIDE_FLOAT)traceWork->delta[1]) +
+        (WIDE_FLOAT)delta[0] * (WIDE_FLOAT)traceWork->delta[0];
     const float deltaDot = (float)deltaDotRaw;
-    if (deltaDotRaw >= (long double)0.0f)
+    if (deltaDotRaw >= (WIDE_FLOAT)0.0f)
         return qtrue;
 
-    const long double discriminantRaw =
-        (long double)deltaDot * (long double)deltaDot -
-        (long double)traceWork->deltaLengthSquared *
-            (long double)startDistanceMinusRadius;
+    const WIDE_FLOAT discriminantRaw =
+        (WIDE_FLOAT)deltaDot * (WIDE_FLOAT)deltaDot -
+        (WIDE_FLOAT)traceWork->deltaLengthSquared *
+            (WIDE_FLOAT)startDistanceMinusRadius;
     const float discriminant = (float)discriminantRaw;
-    if (discriminantRaw < (long double)0.0f)
+    if (discriminantRaw < (WIDE_FLOAT)0.0f)
         return qtrue;
 
     vec3_t normal;
@@ -237,26 +237,26 @@ qboolean CM_TraceSphereThroughSphere(
         VectorNormalize2(delta, normal);
     /* 0x00427448..0x0042746a retains both quotients across the base-fraction
      * float store, then adds them and compares the wide enter fraction. */
-    const long double epsilonFractionRaw =
-        (long double)startDistance * (long double)0.125f /
-        (long double)deltaDot;
-    const long double baseFractionRaw =
-        (-(long double)deltaDot -
+    const WIDE_FLOAT epsilonFractionRaw =
+        (WIDE_FLOAT)startDistance * (WIDE_FLOAT)0.125f /
+        (WIDE_FLOAT)deltaDot;
+    const WIDE_FLOAT baseFractionRaw =
+        (-(WIDE_FLOAT)deltaDot -
          sqrt((double)discriminant)) /
-        (long double)traceWork->deltaLengthSquared;
+        (WIDE_FLOAT)traceWork->deltaLengthSquared;
     const float baseFraction = (float)baseFractionRaw;
-    const long double enterFractionRaw =
+    const WIDE_FLOAT enterFractionRaw =
         baseFractionRaw + epsilonFractionRaw;
     const float enterFraction = (float)enterFractionRaw;
     (void)baseFraction;
 
     if (!(enterFractionRaw <
-          (long double)traceWork->trace.fraction)) {
+          (WIDE_FLOAT)traceWork->trace.fraction)) {
         return qtrue;
     }
 
     traceWork->trace.fraction =
-        enterFractionRaw > (long double)0.0f
+        enterFractionRaw > (WIDE_FLOAT)0.0f
             ? enterFraction
             : 0.0f;
     for (int32_t axis = 0; axis < 3; ++axis) {
@@ -286,26 +286,26 @@ qboolean CM_TraceCylinderThroughCylinder(
             cylinderOrigin[1],
         0.0f
     };
-    const long double startDeltaZRaw =
-        (long double)traceWork->start[2] -
+    const WIDE_FLOAT startDeltaZRaw =
+        (WIDE_FLOAT)traceWork->start[2] -
         cylinderOrigin[2];
 
-    const long double combinedRadiusRaw =
-        (long double)cylinderRadius +
+    const WIDE_FLOAT combinedRadiusRaw =
+        (WIDE_FLOAT)cylinderRadius +
         traceWork->sphere.radius;
     const float radialStartDistance = (float)(
-        (long double)startDelta[1] * startDelta[1] +
-        (long double)startDelta[0] * startDelta[0] -
+        (WIDE_FLOAT)startDelta[1] * startDelta[1] +
+        (WIDE_FLOAT)startDelta[0] * startDelta[0] -
         combinedRadiusRaw * combinedRadiusRaw);
 
     if (radialStartDistance <= 0.0f) {
         /* Windows 0x00427540..0x00427550 rounds only the complete
          * (halfheight - radius) + cylinderHalfHeight sum. */
         const float expandedHalfHeight = (float)(
-            ((long double)traceWork->sphere.halfheight -
-             (long double)traceWork->sphere.radius) +
-            (long double)cylinderHalfHeight);
-        if ((long double)expandedHalfHeight <
+            ((WIDE_FLOAT)traceWork->sphere.halfheight -
+             (WIDE_FLOAT)traceWork->sphere.radius) +
+            (WIDE_FLOAT)cylinderHalfHeight);
+        if ((WIDE_FLOAT)expandedHalfHeight <
                 startDeltaZRaw ||
             startDeltaZRaw <
                 -expandedHalfHeight) {
@@ -326,8 +326,8 @@ qboolean CM_TraceCylinderThroughCylinder(
         startDelta[1] =
             traceWork->end[1] -
             cylinderOrigin[1];
-        const long double endDeltaZRaw =
-            (long double)traceWork->end[2] -
+        const WIDE_FLOAT endDeltaZRaw =
+            (WIDE_FLOAT)traceWork->end[2] -
             cylinderOrigin[2];
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (endDeltaZRaw <=
@@ -341,29 +341,29 @@ qboolean CM_TraceCylinderThroughCylinder(
 
     /* 0x004275ec..0x0042760b stores this dot product but compares the
      * retained x87 sum. */
-    const long double radialDeltaDotRaw =
-        (long double)startDelta[1] *
-            (long double)traceWork->delta[1] +
-        (long double)startDelta[0] *
-            (long double)traceWork->delta[0];
+    const WIDE_FLOAT radialDeltaDotRaw =
+        (WIDE_FLOAT)startDelta[1] *
+            (WIDE_FLOAT)traceWork->delta[1] +
+        (WIDE_FLOAT)startDelta[0] *
+            (WIDE_FLOAT)traceWork->delta[0];
     const float radialDeltaDot = (float)radialDeltaDotRaw;
-    if (radialDeltaDotRaw >= (long double)0.0f)
+    if (radialDeltaDotRaw >= (WIDE_FLOAT)0.0f)
         return qtrue;
 
     /* Windows 0x00427611..0x00427621 keeps both squares live and rounds
      * only their sum. */
     const float radialDeltaLengthSquared = (float)(
-        (long double)traceWork->delta[0] *
-            (long double)traceWork->delta[0] +
-        (long double)traceWork->delta[1] *
-            (long double)traceWork->delta[1]);
-    const long double discriminantRaw =
-        (long double)radialDeltaDot *
-            (long double)radialDeltaDot -
-        (long double)radialDeltaLengthSquared *
-            (long double)radialStartDistance;
+        (WIDE_FLOAT)traceWork->delta[0] *
+            (WIDE_FLOAT)traceWork->delta[0] +
+        (WIDE_FLOAT)traceWork->delta[1] *
+            (WIDE_FLOAT)traceWork->delta[1]);
+    const WIDE_FLOAT discriminantRaw =
+        (WIDE_FLOAT)radialDeltaDot *
+            (WIDE_FLOAT)radialDeltaDot -
+        (WIDE_FLOAT)radialDeltaLengthSquared *
+            (WIDE_FLOAT)radialStartDistance;
     const float discriminant = (float)discriminantRaw;
-    if (discriminantRaw < (long double)0.0f)
+    if (discriminantRaw < (WIDE_FLOAT)0.0f)
         return qtrue;
 
     startDelta[2] = 0.0f;
@@ -373,33 +373,33 @@ qboolean CM_TraceCylinderThroughCylinder(
     const float epsilonFraction =
         startLength * 0.125f /
         radialDeltaDot;
-    const long double baseFractionRaw =
-        (-(long double)radialDeltaDot -
+    const WIDE_FLOAT baseFractionRaw =
+        (-(WIDE_FLOAT)radialDeltaDot -
          sqrt((double)discriminant)) /
-        (long double)radialDeltaLengthSquared;
-    const long double hitFractionRaw =
-        baseFractionRaw + (long double)epsilonFraction;
+        (WIDE_FLOAT)radialDeltaLengthSquared;
+    const WIDE_FLOAT hitFractionRaw =
+        baseFractionRaw + (WIDE_FLOAT)epsilonFraction;
     const float hitFraction = (float)hitFractionRaw;
 
     /* 0x00427689 stores hitFraction for the later Z calculation while the
      * retained sum controls the current-fraction rejection. */
-    if (!((long double)traceWork->trace.fraction >
+    if (!((WIDE_FLOAT)traceWork->trace.fraction >
           hitFractionRaw)) {
         return qtrue;
     }
 
     /* 0x0042769e..0x004276d5 retains both values through the two height
      * comparisons; hitFraction itself is reloaded from its float copy. */
-    const long double expandedHalfHeightRaw =
-        ((long double)traceWork->sphere.halfheight -
-         (long double)traceWork->sphere.radius) +
-        (long double)cylinderHalfHeight;
-    const long double zAtHitRaw =
-        (((long double)hitFraction -
-          (long double)epsilonFraction) *
-             (long double)traceWork->delta[2] +
-         (long double)traceWork->start[2]) -
-        (long double)cylinderOrigin[2];
+    const WIDE_FLOAT expandedHalfHeightRaw =
+        ((WIDE_FLOAT)traceWork->sphere.halfheight -
+         (WIDE_FLOAT)traceWork->sphere.radius) +
+        (WIDE_FLOAT)cylinderHalfHeight;
+    const WIDE_FLOAT zAtHitRaw =
+        (((WIDE_FLOAT)hitFraction -
+          (WIDE_FLOAT)epsilonFraction) *
+             (WIDE_FLOAT)traceWork->delta[2] +
+         (WIDE_FLOAT)traceWork->start[2]) -
+        (WIDE_FLOAT)cylinderOrigin[2];
     if (expandedHalfHeightRaw < zAtHitRaw ||
         zAtHitRaw < -expandedHalfHeightRaw) {
         return qtrue;
@@ -429,14 +429,14 @@ void CM_TraceCapsuleThroughCapsule(
     /* Windows 0x00427740..0x004277eb compares the unrounded padded
      * capsule bounds. */
     for (int32_t axis = 0; axis < 3; ++axis) {
-        if ((long double)traceWork->bounds[0][axis] >
-            (long double)cm_boxModel.maxs[axis] + 1.0L) {
+        if ((WIDE_FLOAT)traceWork->bounds[0][axis] >
+            (WIDE_FLOAT)cm_boxModel.maxs[axis] + 1.0L) {
             return;
         }
     }
     for (int32_t axis = 0; axis < 3; ++axis) {
-        if ((long double)cm_boxModel.mins[axis] - 1.0L >
-            (long double)traceWork->bounds[1][axis]) {
+        if ((WIDE_FLOAT)cm_boxModel.mins[axis] - 1.0L >
+            (WIDE_FLOAT)traceWork->bounds[1][axis]) {
             return;
         }
     }
@@ -447,7 +447,7 @@ void CM_TraceCapsuleThroughCapsule(
     vec3_t endOffsetMin;
     vec3_t capsuleCenter;
     vec3_t capsuleMaxsFromCenter;
-    long double startOffsetMinZRaw = 0.0L;
+    WIDE_FLOAT startOffsetMinZRaw = 0.0L;
     for (int32_t axis = 0; axis < 3; ++axis) {
         startOffsetMax[axis] =
             traceWork->start[axis] +
@@ -456,8 +456,8 @@ void CM_TraceCapsuleThroughCapsule(
             /* 0x00427839 stores this subtraction but retains it until the
              * first cap-order comparison at 0x0042793b. */
             startOffsetMinZRaw =
-                (long double)traceWork->start[axis] -
-                (long double)traceWork->sphere.offset[axis];
+                (WIDE_FLOAT)traceWork->start[axis] -
+                (WIDE_FLOAT)traceWork->sphere.offset[axis];
             startOffsetMin[axis] = (float)startOffsetMinZRaw;
         } else {
             startOffsetMin[axis] =
@@ -483,17 +483,17 @@ void CM_TraceCapsuleThroughCapsule(
 
     /* 0x0042788b..0x004278f9 stores center X but retains it through the X
      * extent and radius selection. Y and Z centers are explicitly rounded. */
-    const long double capsuleCenterXRaw =
-        ((long double)cm_boxModel.mins[0] +
-         (long double)cm_boxModel.maxs[0]) *
-        (long double)0.5f;
+    const WIDE_FLOAT capsuleCenterXRaw =
+        ((WIDE_FLOAT)cm_boxModel.mins[0] +
+         (WIDE_FLOAT)cm_boxModel.maxs[0]) *
+        (WIDE_FLOAT)0.5f;
     capsuleCenter[0] = (float)capsuleCenterXRaw;
-    const long double capsuleMaxXRaw =
-        (long double)cm_boxModel.maxs[0] - capsuleCenterXRaw;
+    const WIDE_FLOAT capsuleMaxXRaw =
+        (WIDE_FLOAT)cm_boxModel.maxs[0] - capsuleCenterXRaw;
     capsuleMaxsFromCenter[0] = (float)capsuleMaxXRaw;
-    const long double capsuleRadiusRaw =
-        (long double)capsuleMaxsFromCenter[2] < capsuleMaxXRaw
-            ? (long double)capsuleMaxsFromCenter[2]
+    const WIDE_FLOAT capsuleRadiusRaw =
+        (WIDE_FLOAT)capsuleMaxsFromCenter[2] < capsuleMaxXRaw
+            ? (WIDE_FLOAT)capsuleMaxsFromCenter[2]
             : capsuleMaxXRaw;
     const float capsuleRadius = (float)capsuleRadiusRaw;
     const float capsuleHalfHeight =
@@ -512,7 +512,7 @@ void CM_TraceCapsuleThroughCapsule(
             capsuleHalfHeight
     };
 
-    if ((long double)topSphereOrigin[2] <
+    if ((WIDE_FLOAT)topSphereOrigin[2] <
         startOffsetMinZRaw) {
         if (CM_TraceSphereThroughSphere(
                 traceWork, startOffsetMin,
@@ -575,32 +575,32 @@ void CM_TraceBoundingBoxThroughCapsule(
     /* 0x00427a53..0x00427aa3 retains the X/Y center sums through each extent
      * and endpoint subtraction. The Z center is explicitly float-rounded. */
     for (int32_t axis = 0; axis < 2; ++axis) {
-        const long double centerRaw =
-            ((long double)cm_boxModel.mins[axis] +
-             (long double)cm_boxModel.maxs[axis]) *
-            (long double)0.5f;
+        const WIDE_FLOAT centerRaw =
+            ((WIDE_FLOAT)cm_boxModel.mins[axis] +
+             (WIDE_FLOAT)cm_boxModel.maxs[axis]) *
+            (WIDE_FLOAT)0.5f;
         capsuleCenter[axis] = (float)centerRaw;
         capsuleMaxsFromCenter[axis] = (float)(
-            (long double)cm_boxModel.maxs[axis] - centerRaw);
+            (WIDE_FLOAT)cm_boxModel.maxs[axis] - centerRaw);
         traceWork->start[axis] = (float)(
-            (long double)traceWork->start[axis] - centerRaw);
+            (WIDE_FLOAT)traceWork->start[axis] - centerRaw);
         traceWork->end[axis] = (float)(
-            (long double)traceWork->end[axis] - centerRaw);
+            (WIDE_FLOAT)traceWork->end[axis] - centerRaw);
     }
     capsuleCenter[2] =
         (cm_boxModel.mins[2] + cm_boxModel.maxs[2]) * 0.5f;
-    const long double capsuleMaxZRaw =
-        (long double)cm_boxModel.maxs[2] -
-        (long double)capsuleCenter[2];
+    const WIDE_FLOAT capsuleMaxZRaw =
+        (WIDE_FLOAT)cm_boxModel.maxs[2] -
+        (WIDE_FLOAT)capsuleCenter[2];
     capsuleMaxsFromCenter[2] = (float)capsuleMaxZRaw;
     traceWork->start[2] -= capsuleCenter[2];
     traceWork->end[2] -= capsuleCenter[2];
 
     traceWork->sphere.use = qtrue;
-    const long double capsuleRadiusRaw =
-        capsuleMaxZRaw < (long double)capsuleMaxsFromCenter[0]
+    const WIDE_FLOAT capsuleRadiusRaw =
+        capsuleMaxZRaw < (WIDE_FLOAT)capsuleMaxsFromCenter[0]
             ? capsuleMaxZRaw
-            : (long double)capsuleMaxsFromCenter[0];
+            : (WIDE_FLOAT)capsuleMaxsFromCenter[0];
     traceWork->sphere.radius = (float)capsuleRadiusRaw;
     traceWork->sphere.halfheight = (float)capsuleMaxZRaw;
     traceWork->sphere.offset[0] = 0.0f;
@@ -636,13 +636,13 @@ qboolean CM_SightTraceSphereThroughSphere(
         start[1] - sphereOrigin[1],
         start[2] - sphereOrigin[2]
     };
-    const long double combinedRadiusRaw =
-        (long double)sphereRadius +
+    const WIDE_FLOAT combinedRadiusRaw =
+        (WIDE_FLOAT)sphereRadius +
         traceWork->sphere.radius;
     const float startDistanceMinusRadius = (float)(
-        (((long double)delta[2] * delta[2] +
-          (long double)delta[1] * delta[1]) +
-         (long double)delta[0] * delta[0]) -
+        (((WIDE_FLOAT)delta[2] * delta[2] +
+          (WIDE_FLOAT)delta[1] * delta[1]) +
+         (WIDE_FLOAT)delta[0] * delta[0]) -
         combinedRadiusRaw * combinedRadiusRaw);
 
     if (startDistanceMinusRadius <= 0.0f)
@@ -650,20 +650,20 @@ qboolean CM_SightTraceSphereThroughSphere(
 
     /* 0x4291a4..0x4291cc stores the Z + Y + X dot product as float but
      * tests the retained x87 sum. */
-    const long double deltaDotRaw =
-        ((long double)traceWork->delta[2] * (long double)delta[2] +
-         (long double)traceWork->delta[1] * (long double)delta[1]) +
-        (long double)traceWork->delta[0] * (long double)delta[0];
+    const WIDE_FLOAT deltaDotRaw =
+        ((WIDE_FLOAT)traceWork->delta[2] * (WIDE_FLOAT)delta[2] +
+         (WIDE_FLOAT)traceWork->delta[1] * (WIDE_FLOAT)delta[1]) +
+        (WIDE_FLOAT)traceWork->delta[0] * (WIDE_FLOAT)delta[0];
     const float deltaDot = (float)deltaDotRaw;
     if (deltaDotRaw >= 0.0L)
         return qtrue;
 
     const float deltaLengthSquared =
         traceWork->deltaLengthSquared;
-    const long double discriminantRaw =
-        (long double)deltaDot * (long double)deltaDot -
-        (long double)deltaLengthSquared *
-            (long double)startDistanceMinusRadius;
+    const WIDE_FLOAT discriminantRaw =
+        (WIDE_FLOAT)deltaDot * (WIDE_FLOAT)deltaDot -
+        (WIDE_FLOAT)deltaLengthSquared *
+            (WIDE_FLOAT)startDistanceMinusRadius;
     const float discriminant = (float)discriminantRaw;
     if (discriminantRaw < 0.0L)
         return qtrue;
@@ -673,15 +673,15 @@ qboolean CM_SightTraceSphereThroughSphere(
         VectorNormalize2(delta, normal);
     const float epsilonNumerator =
         deltaDot * 0.125f;
-    const long double epsilonFractionRaw =
-        (long double)epsilonNumerator /
-        (long double)startDistance;
-    const long double baseFractionRaw =
-        (-(long double)deltaDot -
+    const WIDE_FLOAT epsilonFractionRaw =
+        (WIDE_FLOAT)epsilonNumerator /
+        (WIDE_FLOAT)startDistance;
+    const WIDE_FLOAT baseFractionRaw =
+        (-(WIDE_FLOAT)deltaDot -
          sqrt((double)discriminant)) /
-        (long double)deltaLengthSquared;
+        (WIDE_FLOAT)deltaLengthSquared;
     const float baseFraction = (float)baseFractionRaw;
-    const long double enterFractionRaw =
+    const WIDE_FLOAT enterFractionRaw =
         baseFractionRaw + epsilonFractionRaw;
     (void)baseFraction;
 
@@ -710,20 +710,20 @@ qboolean CM_SightTraceCylinderThroughCylinder(
             cylinderOrigin[1],
         0.0f
     };
-    const long double startDeltaZRaw =
-        (long double)traceWork->start[2] -
+    const WIDE_FLOAT startDeltaZRaw =
+        (WIDE_FLOAT)traceWork->start[2] -
         cylinderOrigin[2];
-    const long double combinedRadiusRaw =
-        (long double)cylinderRadius +
+    const WIDE_FLOAT combinedRadiusRaw =
+        (WIDE_FLOAT)cylinderRadius +
         traceWork->sphere.radius;
     const float radialStartDistance = (float)(
-        (long double)startDelta[1] * startDelta[1] +
-        (long double)startDelta[0] * startDelta[0] -
+        (WIDE_FLOAT)startDelta[1] * startDelta[1] +
+        (WIDE_FLOAT)startDelta[0] * startDelta[0] -
         combinedRadiusRaw * combinedRadiusRaw);
 
     if (radialStartDistance <= 0.0f) {
-        const long double expandedHalfHeightRaw =
-            ((long double)traceWork->sphere.halfheight -
+        const WIDE_FLOAT expandedHalfHeightRaw =
+            ((WIDE_FLOAT)traceWork->sphere.halfheight -
              traceWork->sphere.radius) +
             cylinderHalfHeight;
         if (expandedHalfHeightRaw <
@@ -735,22 +735,22 @@ qboolean CM_SightTraceCylinderThroughCylinder(
         return qfalse;
     }
 
-    const long double radialDeltaDotRaw =
-        (long double)traceWork->delta[1] *
-            (long double)startDelta[1] +
-        (long double)traceWork->delta[0] *
-            (long double)startDelta[0];
+    const WIDE_FLOAT radialDeltaDotRaw =
+        (WIDE_FLOAT)traceWork->delta[1] *
+            (WIDE_FLOAT)startDelta[1] +
+        (WIDE_FLOAT)traceWork->delta[0] *
+            (WIDE_FLOAT)startDelta[0];
     const float radialDeltaDot = (float)radialDeltaDotRaw;
     if (radialDeltaDotRaw >= 0.0L)
         return qtrue;
 
     const float deltaLengthSquared =
         traceWork->deltaLengthSquared;
-    const long double discriminantRaw =
-        (long double)radialDeltaDot *
-            (long double)radialDeltaDot -
-        (long double)deltaLengthSquared *
-            (long double)radialStartDistance;
+    const WIDE_FLOAT discriminantRaw =
+        (WIDE_FLOAT)radialDeltaDot *
+            (WIDE_FLOAT)radialDeltaDot -
+        (WIDE_FLOAT)deltaLengthSquared *
+            (WIDE_FLOAT)radialStartDistance;
     const float discriminant = (float)discriminantRaw;
     if (discriminantRaw < 0.0L)
         return qtrue;
@@ -763,15 +763,15 @@ qboolean CM_SightTraceCylinderThroughCylinder(
     const float epsilonNumerator =
         radialDeltaDot * 0.125f;
     const float epsilonFraction = (float)(
-        (long double)epsilonNumerator /
-        (long double)radialStartLength);
-    const long double baseFractionRaw =
-        (-(long double)radialDeltaDot -
+        (WIDE_FLOAT)epsilonNumerator /
+        (WIDE_FLOAT)radialStartLength);
+    const WIDE_FLOAT baseFractionRaw =
+        (-(WIDE_FLOAT)radialDeltaDot -
          sqrt((double)discriminant)) /
-        (long double)deltaLengthSquared;
-    const long double hitFractionRaw =
+        (WIDE_FLOAT)deltaLengthSquared;
+    const WIDE_FLOAT hitFractionRaw =
         baseFractionRaw +
-        (long double)epsilonFraction;
+        (WIDE_FLOAT)epsilonFraction;
     const float hitFraction = (float)hitFractionRaw;
 
     if (!(hitFractionRaw <
@@ -779,16 +779,16 @@ qboolean CM_SightTraceCylinderThroughCylinder(
         return qtrue;
     }
 
-    const long double expandedHalfHeightRaw =
-        ((long double)traceWork->sphere.halfheight -
-         (long double)traceWork->sphere.radius) +
-        (long double)cylinderHalfHeight;
-    const long double zAtHitRaw =
-        (((long double)hitFraction -
-          (long double)epsilonFraction) *
-             (long double)traceWork->delta[2] +
-         (long double)traceWork->start[2]) -
-        (long double)cylinderOrigin[2];
+    const WIDE_FLOAT expandedHalfHeightRaw =
+        ((WIDE_FLOAT)traceWork->sphere.halfheight -
+         (WIDE_FLOAT)traceWork->sphere.radius) +
+        (WIDE_FLOAT)cylinderHalfHeight;
+    const WIDE_FLOAT zAtHitRaw =
+        (((WIDE_FLOAT)hitFraction -
+          (WIDE_FLOAT)epsilonFraction) *
+             (WIDE_FLOAT)traceWork->delta[2] +
+         (WIDE_FLOAT)traceWork->start[2]) -
+        (WIDE_FLOAT)cylinderOrigin[2];
     if (expandedHalfHeightRaw < zAtHitRaw ||
         zAtHitRaw < -expandedHalfHeightRaw) {
         return qtrue;
@@ -810,15 +810,15 @@ int32_t CM_SightTraceCapsuleThroughCapsule(
      * capsule bounds. */
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        if ((long double)traceWork->bounds[0][axis] >
-            (long double)cm_boxModel.maxs[axis] + 1.0L) {
+        if ((WIDE_FLOAT)traceWork->bounds[0][axis] >
+            (WIDE_FLOAT)cm_boxModel.maxs[axis] + 1.0L) {
             return 0;
         }
     }
     for (int32_t axis = 0; axis < 3;
          ++axis) {
-        if ((long double)traceWork->bounds[1][axis] <
-            (long double)cm_boxModel.mins[axis] - 1.0L) {
+        if ((WIDE_FLOAT)traceWork->bounds[1][axis] <
+            (WIDE_FLOAT)cm_boxModel.mins[axis] - 1.0L) {
             return 0;
         }
     }
@@ -827,7 +827,7 @@ int32_t CM_SightTraceCapsuleThroughCapsule(
     vec3_t startOffsetMin;
     vec3_t endOffsetMax;
     vec3_t endOffsetMin;
-    long double startOffsetMinZRaw = 0.0L;
+    WIDE_FLOAT startOffsetMinZRaw = 0.0L;
     for (int32_t axis = 0; axis < 3;
          ++axis) {
         startOffsetMax[axis] =
@@ -835,8 +835,8 @@ int32_t CM_SightTraceCapsuleThroughCapsule(
             traceWork->sphere.offset[axis];
         if (axis == 2) {
             startOffsetMinZRaw =
-                (long double)traceWork->start[axis] -
-                (long double)traceWork->sphere.offset[axis];
+                (WIDE_FLOAT)traceWork->start[axis] -
+                (WIDE_FLOAT)traceWork->sphere.offset[axis];
             startOffsetMin[axis] =
                 (float)startOffsetMinZRaw;
         } else {
@@ -864,20 +864,20 @@ int32_t CM_SightTraceCapsuleThroughCapsule(
             cm_boxModel.maxs[axis] -
             capsuleCenter[axis];
     }
-    const long double capsuleCenterXRaw =
-        ((long double)cm_boxModel.mins[0] +
-         (long double)cm_boxModel.maxs[0]) *
+    const WIDE_FLOAT capsuleCenterXRaw =
+        ((WIDE_FLOAT)cm_boxModel.mins[0] +
+         (WIDE_FLOAT)cm_boxModel.maxs[0]) *
         0.5L;
     capsuleCenter[0] = (float)capsuleCenterXRaw;
-    const long double capsuleMaxXRaw =
-        (long double)cm_boxModel.maxs[0] -
+    const WIDE_FLOAT capsuleMaxXRaw =
+        (WIDE_FLOAT)cm_boxModel.maxs[0] -
         capsuleCenterXRaw;
     capsuleMaxsFromCenter[0] =
         (float)capsuleMaxXRaw;
-    const long double capsuleRadiusRaw =
-        (long double)capsuleMaxsFromCenter[2] <
+    const WIDE_FLOAT capsuleRadiusRaw =
+        (WIDE_FLOAT)capsuleMaxsFromCenter[2] <
                 capsuleMaxXRaw
-            ? (long double)capsuleMaxsFromCenter[2]
+            ? (WIDE_FLOAT)capsuleMaxsFromCenter[2]
             : capsuleMaxXRaw;
     const float capsuleRadius =
         (float)capsuleRadiusRaw;
@@ -898,7 +898,7 @@ int32_t CM_SightTraceCapsuleThroughCapsule(
             capsuleHalfHeight
     };
 
-    if ((long double)topSphereOrigin[2] <
+    if ((WIDE_FLOAT)topSphereOrigin[2] <
         startOffsetMinZRaw) {
         if (CM_SightTraceSphereThroughSphere(
                 traceWork, startOffsetMin,
@@ -966,39 +966,39 @@ int32_t CM_SightTraceBoundingBoxThroughCapsule(
     vec3_t capsuleMaxsFromCenter;
     for (int32_t axis = 0; axis < 2;
          ++axis) {
-        const long double centerRaw =
-            ((long double)cm_boxModel.mins[axis] +
-             (long double)cm_boxModel.maxs[axis]) *
+        const WIDE_FLOAT centerRaw =
+            ((WIDE_FLOAT)cm_boxModel.mins[axis] +
+             (WIDE_FLOAT)cm_boxModel.maxs[axis]) *
             0.5L;
         capsuleCenter[axis] = (float)centerRaw;
         if (axis == 0) {
             capsuleMaxsFromCenter[axis] = (float)(
-                (long double)cm_boxModel.maxs[axis] -
+                (WIDE_FLOAT)cm_boxModel.maxs[axis] -
                 centerRaw);
         }
         traceWork->start[axis] = (float)(
-            (long double)traceWork->start[axis] -
+            (WIDE_FLOAT)traceWork->start[axis] -
             centerRaw);
         traceWork->end[axis] = (float)(
-            (long double)traceWork->end[axis] -
+            (WIDE_FLOAT)traceWork->end[axis] -
             centerRaw);
     }
     capsuleCenter[2] =
         (cm_boxModel.mins[2] +
          cm_boxModel.maxs[2]) * 0.5f;
-    const long double capsuleMaxZRaw =
-        (long double)cm_boxModel.maxs[2] -
-        (long double)capsuleCenter[2];
+    const WIDE_FLOAT capsuleMaxZRaw =
+        (WIDE_FLOAT)cm_boxModel.maxs[2] -
+        (WIDE_FLOAT)capsuleCenter[2];
     capsuleMaxsFromCenter[2] =
         (float)capsuleMaxZRaw;
     traceWork->start[2] -= capsuleCenter[2];
     traceWork->end[2] -= capsuleCenter[2];
 
-    const long double capsuleRadiusRaw =
+    const WIDE_FLOAT capsuleRadiusRaw =
         capsuleMaxZRaw <
-                (long double)capsuleMaxsFromCenter[0]
+                (WIDE_FLOAT)capsuleMaxsFromCenter[0]
             ? capsuleMaxZRaw
-            : (long double)capsuleMaxsFromCenter[0];
+            : (WIDE_FLOAT)capsuleMaxsFromCenter[0];
 
     traceWork->sphere.use = qtrue;
     traceWork->sphere.radius =

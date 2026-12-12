@@ -2,6 +2,7 @@
 #define CLIENT_RECOVERED_H
 
 
+#include "compat/coduo_x87_eval.h"
 #include "compat/coduo_layout.h"
 #include "compat/coduo_int32_bits.h"
 #include "compat/coduo_native_x87.h"
@@ -53,15 +54,15 @@ float CG_HudElemStringWidth(const char *text,
 /* The two lerp leaves return raw ST0 values. long double is the project's
  * register-carrier convention; their dispatchers consume the value before any
  * float store (FADD at 0x30029a06; FCOM at 0x30029a5a). */
-long double CG_HudElemShaderWidth(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemShaderWidth(const hudElem_t *elem,
                                   const cgAlignedDrawItem *item);
-long double CG_HudElemShaderHeight(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemShaderHeight(const hudElem_t *elem,
                                    const cgAlignedDrawItem *item);
-long double CG_HudElemShaderDimension(int32_t value,
+WIDE_FLOAT CG_HudElemShaderDimension(int32_t value,
                                       const cgAlignedDrawItem *item);
-long double CG_HudElemWidth(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemWidth(const hudElem_t *elem,
                             const cgAlignedDrawItem *item);
-long double CG_HudElemHeight(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemHeight(const hudElem_t *elem,
                              const cgAlignedDrawItem *item);
 void CG_PoissonDiskSample(vec2_t out, const vec2_t ref, float minDist);
 void CG_AddLightningBeam(const centity_t *src);
@@ -75,7 +76,7 @@ void CG_DrawScriptUsage(void);
 qboolean CG_DrawFollowingMessage(void);
 void CG_DrawExpiringIconGrid(void);
 void CG_DrawDebugOverlays(void);
-long double CG_CubicInterpolate(float t, float p0, float p1, float p2, float p3);
+WIDE_FLOAT CG_CubicInterpolate(float t, float p0, float p1, float p2, float p3);
 void CG_UpdateFlameTime(void);
 int SortStringPtrsCaseInsensitive(const void *a, const void *b);
 void CG_TransitionSnapshot(void);
@@ -215,7 +216,7 @@ void CG_FeederSelection(float feederID, int32_t index);
 void CG_RunMenuScript(char **args);
 qboolean CG_OwnerDrawVisible(int32_t flags);
 void CG_GetTeamColor(vec4_t color);
-long double CG_Cvar_Get(const char *name);
+WIDE_FLOAT CG_Cvar_Get(const char *name);
 /*
  * CG_GetTranslatedLocationString (0x300310b0) — resolve the localized display text
  * for a map location by its location index. Inlines CG_ConfigString at
@@ -2799,7 +2800,7 @@ void cgame_compat_expand_native_server_hud_shader(
     const cgAlignedDrawItem *item, const struct hudElem_s *elem,
     float *drawX, float *drawWidth);
 void cgame_compat_draw_optical_letterbox(float alpha);
-long double cgame_compat_optical_canvas_right(long double stockViewRight);
+WIDE_FLOAT cgame_compat_optical_canvas_right(WIDE_FLOAT stockViewRight);
 void cgame_compat_draw_letterboxed_optical_pic(
     float x, float y, float width, float height,
     float s1, float t1, float s2, float t2, int32_t shaderHandle);
@@ -2807,7 +2808,7 @@ void cgame_compat_draw_physical_quad_pic(
     float x, float y, float width, float height,
     float s1, float t1, float s2, float t2,
     float angleDegrees, int32_t shaderHandle);
-long double cgame_compat_spread_fov_x(void);
+WIDE_FLOAT cgame_compat_spread_fov_x(void);
 float cgame_compat_projected_canvas_x(float projectedX);
 void CG_BuildLockedViewRefdef(void);
 qboolean CG_CalcViewProjection(void);
@@ -2919,8 +2920,8 @@ cgame_compat_read_target_i32_index(const int32_t *base, int32_t index)
 static inline int32_t CG_RoundToNearest(float coord)
 {
     /* FLD float coord; FADD double eps; FISTP dword -> round-to-nearest int. */
-    long double sum =
-        (long double)coord + (long double)(double)CG_FTOL_EPSILON;
+    WIDE_FLOAT sum =
+        (WIDE_FLOAT)coord + (WIDE_FLOAT)(double)CG_FTOL_EPSILON;
     return coduo_x87_fistp_i32(sum);
 }
 
@@ -5812,9 +5813,9 @@ qboolean CG_KeyEvent(int32_t key, qboolean down);
  * caller stores their results to item->x/item->y (+0x00/+0x04). Compiler
  * register-argument helpers (EAX = node, ESI = item; no stack args, plain RET).
  */
-long double CG_HudElemX(const hudElem_t *node,
+WIDE_FLOAT CG_HudElemX(const hudElem_t *node,
                         const cgAlignedDrawItem *item);
-long double CG_HudElemY(const hudElem_t *node,
+WIDE_FLOAT CG_HudElemY(const hudElem_t *node,
                         const cgAlignedDrawItem *item);
 
 /*
@@ -6691,7 +6692,7 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
  * FMULs it by 14.5f, both before any rounding (Class 7). The five callers that
  * store the result straight to a float slot are unaffected (float widens
  * exactly, then their store rounds once). */
-long double CG_FlameGetSizeRate(flameChunk_t *f);
+WIDE_FLOAT CG_FlameGetSizeRate(flameChunk_t *f);
 
 /* CG_AdvanceFlameChunkSize (0x30025c60) — advance a flame chunk's radius
  * (+0xe4) toward its target startSpeedBits (+0x5c) at the rate from CG_FlameGetSizeRate,
@@ -7645,7 +7646,7 @@ qboolean CG_GetWeapReticleZoom(float *outFrac);
 
 /* CG_DrawWeapReticle (0x300195e0) — draw the active ADS overlay/reticle and
  * return the complementary ordinary-crosshair alpha. */
-long double CG_DrawWeapReticle(void);
+WIDE_FLOAT CG_DrawWeapReticle(void);
 
 /*
  * CG_PredictPlayerState_Internal (0x30035800) - replay the buffered usercmd window

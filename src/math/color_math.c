@@ -42,11 +42,11 @@ uint32_t ColorBytes3(float red, float green, float blue)
 {
     const double scale = (double)(float)COLOR_BYTE_SCALE;
     const uint32_t redByte =
-        (uint8_t)coduo_fp_to_i32_extended((long double)((double)red * scale));
+        (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)((double)red * scale));
     const uint32_t greenByte =
-        (uint8_t)coduo_fp_to_i32_extended((long double)((double)green * scale));
+        (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)((double)green * scale));
     const uint32_t blueByte =
-        (uint8_t)coduo_fp_to_i32_extended((long double)((double)blue * scale));
+        (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)((double)blue * scale));
 
     return redByte | (greenByte << COLOR_GREEN_SHIFT) |
            (blueByte << COLOR_BLUE_SHIFT) |
@@ -57,13 +57,13 @@ uint32_t ColorBytes4(float red, float green, float blue, float alpha)
 {
     const double scale = (double)(float)COLOR_BYTE_SCALE;
     const uint32_t redByte =
-        (uint8_t)coduo_fp_to_i32_extended((long double)((double)red * scale));
+        (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)((double)red * scale));
     const uint32_t greenByte =
-        (uint8_t)coduo_fp_to_i32_extended((long double)((double)green * scale));
+        (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)((double)green * scale));
     const uint32_t blueByte =
-        (uint8_t)coduo_fp_to_i32_extended((long double)((double)blue * scale));
+        (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)((double)blue * scale));
     const uint32_t alphaByte =
-        (uint8_t)coduo_fp_to_i32_extended((long double)((double)alpha * scale));
+        (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)((double)alpha * scale));
 
     return redByte | (greenByte << COLOR_GREEN_SHIFT) |
            (blueByte << COLOR_BLUE_SHIFT) |
@@ -95,9 +95,9 @@ float NormalizeColor(const vec3_t input, vec3_t output)
         output[1] = 0.0f;
         output[0] = 0.0f;
     } else {
-        output[0] = (float)((long double)input[0] / (long double)maximum);
-        output[1] = (float)((long double)input[1] / (long double)maximum);
-        output[2] = (float)((long double)input[2] / (long double)maximum);
+        output[0] = (float)((WIDE_FLOAT)input[0] / (WIDE_FLOAT)maximum);
+        output[1] = (float)((WIDE_FLOAT)input[1] / (WIDE_FLOAT)maximum);
+        output[2] = (float)((WIDE_FLOAT)input[2] / (WIDE_FLOAT)maximum);
     }
     return maximum;
 }
@@ -132,10 +132,10 @@ float ColorNormalize(const vec3_t input, vec3_t output)
     }
 
     {
-        const float scale = (float)(1.0L / (long double)maximum);
-        output[0] = (float)((long double)input[0] * (long double)scale);
-        output[1] = (float)((long double)input[1] * (long double)scale);
-        output[2] = (float)((long double)input[2] * (long double)scale);
+        const float scale = (float)(1.0L / (WIDE_FLOAT)maximum);
+        output[0] = (float)((WIDE_FLOAT)input[0] * (WIDE_FLOAT)scale);
+        output[1] = (float)((WIDE_FLOAT)input[1] * (WIDE_FLOAT)scale);
+        output[2] = (float)((WIDE_FLOAT)input[2] * (WIDE_FLOAT)scale);
     }
     return maximum;
 }

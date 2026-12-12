@@ -24,59 +24,59 @@ void R_TransformDlights(int32_t lightCount, renderer_light_t *lights,
             /* 0x004c5f8c..0x004c5fda reloads the three binary32 position
              * components for each dot product. */
             light->transformedPosition[0] = (float)(
-                ((long double)light->position[0] *
-                     (long double)orientation->axis[0][0] +
-                 (long double)light->position[2] *
-                     (long double)orientation->axis[0][2]) +
-                (long double)light->position[1] *
-                    (long double)orientation->axis[0][1]);
+                ((WIDE_FLOAT)light->position[0] *
+                     (WIDE_FLOAT)orientation->axis[0][0] +
+                 (WIDE_FLOAT)light->position[2] *
+                     (WIDE_FLOAT)orientation->axis[0][2]) +
+                (WIDE_FLOAT)light->position[1] *
+                    (WIDE_FLOAT)orientation->axis[0][1]);
             light->transformedPosition[1] = (float)(
-                ((long double)light->position[0] *
-                     (long double)orientation->axis[1][0] +
-                 (long double)light->position[2] *
-                     (long double)orientation->axis[1][2]) +
-                (long double)light->position[1] *
-                    (long double)orientation->axis[1][1]);
+                ((WIDE_FLOAT)light->position[0] *
+                     (WIDE_FLOAT)orientation->axis[1][0] +
+                 (WIDE_FLOAT)light->position[2] *
+                     (WIDE_FLOAT)orientation->axis[1][2]) +
+                (WIDE_FLOAT)light->position[1] *
+                    (WIDE_FLOAT)orientation->axis[1][1]);
             light->transformedPosition[2] = (float)(
-                ((long double)light->position[2] *
-                     (long double)orientation->axis[2][2] +
-                 (long double)light->position[1] *
-                     (long double)orientation->axis[2][1]) +
-                (long double)light->position[0] *
-                    (long double)orientation->axis[2][0]);
+                ((WIDE_FLOAT)light->position[2] *
+                     (WIDE_FLOAT)orientation->axis[2][2] +
+                 (WIDE_FLOAT)light->position[1] *
+                     (WIDE_FLOAT)orientation->axis[2][1]) +
+                (WIDE_FLOAT)light->position[0] *
+                    (WIDE_FLOAT)orientation->axis[2][0]);
         } else {
             /* 0x004c5f42..0x004c5fda retains all three subtractions in x87
              * registers through the three stores. */
-            const long double localPosition[3] = {
-                (long double)light->position[0] -
-                    (long double)orientation->origin[0],
-                (long double)light->position[1] -
-                    (long double)orientation->origin[1],
-                (long double)light->position[2] -
-                    (long double)orientation->origin[2]
+            const WIDE_FLOAT localPosition[3] = {
+                (WIDE_FLOAT)light->position[0] -
+                    (WIDE_FLOAT)orientation->origin[0],
+                (WIDE_FLOAT)light->position[1] -
+                    (WIDE_FLOAT)orientation->origin[1],
+                (WIDE_FLOAT)light->position[2] -
+                    (WIDE_FLOAT)orientation->origin[2]
             };
 
             light->transformedPosition[0] = (float)(
                 (localPosition[2] *
-                     (long double)orientation->axis[0][2] +
+                     (WIDE_FLOAT)orientation->axis[0][2] +
                  localPosition[0] *
-                     (long double)orientation->axis[0][0]) +
+                     (WIDE_FLOAT)orientation->axis[0][0]) +
                 localPosition[1] *
-                    (long double)orientation->axis[0][1]);
+                    (WIDE_FLOAT)orientation->axis[0][1]);
             light->transformedPosition[1] = (float)(
                 (localPosition[2] *
-                     (long double)orientation->axis[1][2] +
+                     (WIDE_FLOAT)orientation->axis[1][2] +
                  localPosition[0] *
-                     (long double)orientation->axis[1][0]) +
+                     (WIDE_FLOAT)orientation->axis[1][0]) +
                 localPosition[1] *
-                    (long double)orientation->axis[1][1]);
+                    (WIDE_FLOAT)orientation->axis[1][1]);
             light->transformedPosition[2] = (float)(
                 (localPosition[2] *
-                     (long double)orientation->axis[2][2] +
+                     (WIDE_FLOAT)orientation->axis[2][2] +
                  localPosition[1] *
-                     (long double)orientation->axis[2][1]) +
+                     (WIDE_FLOAT)orientation->axis[2][1]) +
                 localPosition[0] *
-                    (long double)orientation->axis[2][0]);
+                    (WIDE_FLOAT)orientation->axis[2][0]);
         }
     }
 }
@@ -102,11 +102,11 @@ uint32_t R_CullDlightsForBox(const vec3_t boundsMin,
 
             dlightBits &= ~lightBit;
             for (int32_t axis = 0; axis < 3; ++axis) {
-                const long double high =
-                    (long double)light->transformedPosition[axis] +
+                const WIDE_FLOAT high =
+                    (WIDE_FLOAT)light->transformedPosition[axis] +
                     light->radius;
-                const long double low =
-                    (long double)light->transformedPosition[axis] -
+                const WIDE_FLOAT low =
+                    (WIDE_FLOAT)light->transformedPosition[axis] -
                     light->radius;
                 if (high <= boundsMin[axis] || low >= boundsMax[axis]) {
                     overlaps = qfalse;
@@ -148,11 +148,11 @@ uint32_t R_DlightTris(renderer_lit_surface_t *surface,
             continue;
 
         for (int32_t axis = 0; axis < 3; ++axis) {
-            const long double high =
-                (long double)light->transformedPosition[axis] +
+            const WIDE_FLOAT high =
+                (WIDE_FLOAT)light->transformedPosition[axis] +
                 light->radius;
-            const long double low =
-                (long double)light->transformedPosition[axis] -
+            const WIDE_FLOAT low =
+                (WIDE_FLOAT)light->transformedPosition[axis] -
                 light->radius;
             if (high <= surface->bounds[0][axis] ||
                 low >= surface->bounds[1][axis]) {

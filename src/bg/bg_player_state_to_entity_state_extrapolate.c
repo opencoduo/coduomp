@@ -46,7 +46,7 @@ void BG_PlayerStateToEntityStateExtrapolate(playerState_t *ps,
 
     /* 0x300069e5..0x300069eb is a direct FILD/FSTP. Unlike the non-
      * extrapolating sibling, this body does not fold values above 128. */
-    es->clientInfoLeanYawPayload = (float)(long double)ps->movementDir;
+    es->clientInfoLeanYawPayload = (float)(WIDE_FLOAT)ps->movementDir;
     es->eFlags = ps->entityStateFlags;
 
     /* Publish one pending predictable-event parm through the direct event
@@ -210,10 +210,10 @@ void BG_PlayerStateToEntityStateExtrapolate(playerState_t *ps,
         int32_t elapsed =
             coduo_int32_from_bits((uint32_t)ps->commandTime -
                              (uint32_t)ps->viewHeightLerpTime);
-        float elapsedFloat = (float)(long double)elapsed;
-        float durationFloat = (float)(long double)duration;
+        float elapsedFloat = (float)(WIDE_FLOAT)elapsed;
+        float durationFloat = (float)(WIDE_FLOAT)duration;
         float fraction =
-            (float)((long double)elapsedFloat / (long double)durationFloat);
+            (float)((WIDE_FLOAT)elapsedFloat / (WIDE_FLOAT)durationFloat);
 
         if (fraction < 0.0f) {
             fraction = 0.0f;

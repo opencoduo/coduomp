@@ -33,7 +33,7 @@ void UI_DrawHandicap(const rectDef_t *rect, int32_t font, float scale,
 
     /* 0x40009a54 calls _ftol2 and consumes its low dword. */
     labelIndex =
-        coduo_fp_to_i32_extended((long double)handicap) / UI_HANDICAP_STEP;
+        coduo_fp_to_i32_extended((WIDE_FLOAT)handicap) / UI_HANDICAP_STEP;
     trap_R_Text_Paint(rect->x, rect->y, font, scale, color,
                       ui_handicapLabels[21 - labelIndex], 0, 0, textStyle);
 }

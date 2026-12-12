@@ -116,7 +116,7 @@ float CG_DrawScoreboard_ListColumnHeaders(float startY, float widthScale,
              * (0x30036dbc, no FSTP) and the zero branch FLDs 0.0f (0x30036dc5), and
              * both fall into the shared FADD xCursor at 0x30036dee. The only
              * rounding is drawX's FSTP DWORD at 0x30036e00 -- hence long double. */
-            long double xInCell;
+            WIDE_FLOAT xInCell;
 
             /* 0x30036d8b CMP [ESI+mode],2; JNZ -> the zero-offset branch. */
             if (col->mode == CG_SB_COLUMN_MODE_MEASURED) {
@@ -134,9 +134,9 @@ float CG_DrawScoreboard_ListColumnHeaders(float startY, float widthScale,
                  * FISUB is an INTEGER subtract, so textWidth is NOT rounded to float
                  * first (no (float) cast; the int stays exact in 80-bit as x87 does). */
                 xInCell =
-                    (long double)widthScale *
-                        (long double)col->widthFraction -
-                    (long double)textWidth;
+                    (WIDE_FLOAT)widthScale *
+                        (WIDE_FLOAT)col->widthFraction -
+                    (WIDE_FLOAT)textWidth;
             } else {
                 /* 0x30036dc5 FLD [0x3007bcec] = 0.0f. */
                 xInCell = 0.0f;
@@ -144,8 +144,8 @@ float CG_DrawScoreboard_ListColumnHeaders(float startY, float widthScale,
 
             /* 0x30036dcb FLD arg0(startY); 0x30036dd1 FADD [0x3007c010]=10.5f. */
             float drawY = (float)(
-                (long double)startY +
-                (long double)CG_SB_HEADER_Y_OFFSET);
+                (WIDE_FLOAT)startY +
+                (WIDE_FLOAT)CG_SB_HEADER_Y_OFFSET);
 
             /* 0x30036dee FADD [ESP+0x8] => in-cell offset plus running cursor. */
             float drawX = xInCell + xCursor;
@@ -168,9 +168,9 @@ float CG_DrawScoreboard_ListColumnHeaders(float startY, float widthScale,
          * entry, via post-incremented index / base-0x10 displacement);
          * 0x30036e28 FADD xCursor; FSTP xCursor. */
         xCursor = (float)(
-            (long double)widthScale *
-                (long double)col->widthFraction +
-            (long double)xCursor);
+            (WIDE_FLOAT)widthScale *
+                (WIDE_FLOAT)col->widthFraction +
+            (WIDE_FLOAT)xCursor);
     }
 
     /* 0x30036e36 FLD arg0(startY); 0x30036e3b FADD [0x3007c0a0]=14.0f; RET (st0). */

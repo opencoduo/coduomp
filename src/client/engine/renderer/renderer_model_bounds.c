@@ -84,24 +84,24 @@ void R_GetXModelBounds(const DObj *obj, const axis_t transform,
         for (int32_t vertexIndex = 0;
              vertexIndex < surface->vertexCount; ++vertexIndex) {
             const vec3_t *vertex = &surfaceVertices[vertexIndex];
-            const long double transformedRaw[3] = {
-                ((long double)(*vertex)[0] * transform[0][0] +
-                 (long double)(*vertex)[2] * transform[2][0]) +
-                (long double)(*vertex)[1] * transform[1][0],
-                ((long double)(*vertex)[2] * transform[2][1] +
-                 (long double)(*vertex)[1] * transform[1][1]) +
-                (long double)(*vertex)[0] * transform[0][1],
-                ((long double)(*vertex)[2] * transform[2][2] +
-                 (long double)(*vertex)[1] * transform[1][2]) +
-                (long double)(*vertex)[0] * transform[0][2]
+            const WIDE_FLOAT transformedRaw[3] = {
+                ((WIDE_FLOAT)(*vertex)[0] * transform[0][0] +
+                 (WIDE_FLOAT)(*vertex)[2] * transform[2][0]) +
+                (WIDE_FLOAT)(*vertex)[1] * transform[1][0],
+                ((WIDE_FLOAT)(*vertex)[2] * transform[2][1] +
+                 (WIDE_FLOAT)(*vertex)[1] * transform[1][1]) +
+                (WIDE_FLOAT)(*vertex)[0] * transform[0][1],
+                ((WIDE_FLOAT)(*vertex)[2] * transform[2][2] +
+                 (WIDE_FLOAT)(*vertex)[1] * transform[1][2]) +
+                (WIDE_FLOAT)(*vertex)[0] * transform[0][2]
             };
 
             for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
                 if (transformedRaw[axisIndex] <
-                    (long double)mins[axisIndex]) {
+                    (WIDE_FLOAT)mins[axisIndex]) {
                     mins[axisIndex] = (float)transformedRaw[axisIndex];
                 }
-                if ((long double)maxs[axisIndex] <
+                if ((WIDE_FLOAT)maxs[axisIndex] <
                     transformedRaw[axisIndex]) {
                     maxs[axisIndex] = (float)transformedRaw[axisIndex];
                 }

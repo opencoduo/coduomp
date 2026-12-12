@@ -222,9 +222,9 @@ void PM_Weapon_AddFiringAimSpreadScale(void)
 
     /* Both original x87 bodies retain multiply/add through the binary32 store. */
     ps->aimSpreadScale = (float)(
-        (long double)pml.weaponInfo->fireAimSpreadScale *
-            (long double)PM_AIM_SPREAD_SCALE_MAX +
-        (long double)ps->aimSpreadScale);
+        (WIDE_FLOAT)pml.weaponInfo->fireAimSpreadScale *
+            (WIDE_FLOAT)PM_AIM_SPREAD_SCALE_MAX +
+        (WIDE_FLOAT)ps->aimSpreadScale);
     if (ps->aimSpreadScale > PM_AIM_SPREAD_SCALE_MAX) {
         ps->aimSpreadScale = PM_AIM_SPREAD_SCALE_MAX;
     }

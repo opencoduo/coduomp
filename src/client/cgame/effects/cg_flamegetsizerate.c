@@ -47,7 +47,7 @@
 // 0.0011111111 (0x3007be00 == 1/900).
 #define CG_FLAME_INPUT_SCALE 0.0011111111380159855f
 
-long double CG_FlameGetSizeRate(flameChunk_t *f /* ESI */)
+WIDE_FLOAT CG_FlameGetSizeRate(flameChunk_t *f /* ESI */)
 {
     // 30023b70..30023b98: scaleClamped = (soundAmpRate < 1.0f) ? soundAmpRate : 1.0f.
     // FLD soundAmpRate; FCOMP 1.0f; FNSTSW; TEST AH,0x5; JP takes the >= branch
@@ -75,11 +75,11 @@ long double CG_FlameGetSizeRate(flameChunk_t *f /* ESI */)
         // (into A). The shared provider receives the live base, then applies
         // the CRT's own input stores and CPU dispatch. Its wide result retains
         // the x87 return or promotes the already-rounded SSE2 return.
-        long double cubed =
-            coduomp_math_powl((long double)f->driftSpeed * CG_FLAME_INPUT_SCALE, 3.0L);
+        WIDE_FLOAT cubed =
+            coduomp_math_powl((WIDE_FLOAT)f->driftSpeed * CG_FLAME_INPUT_SCALE, 3.0L);
 
         // 30023bbd: FADD ST0,ST0 => 2 * cubed.
-        long double doubled = cubed + cubed;
+        WIDE_FLOAT doubled = cubed + cubed;
 
         // 30023bbf..30023bd2: clientMatches =
         // (f->ownerInfoIndex == cg.snap->ps.psClientNum) ? 1 : 0. After SUB,
@@ -96,25 +96,25 @@ long double CG_FlameGetSizeRate(flameChunk_t *f /* ESI */)
         // 30023be7 -- so neither the (float) nor the (double) cast belongs here.
         // The only rounding on this path is the FSTP double at 30023be9.
         A = (double)(doubled +
-            ((long double)clientMatches *
-                 (long double)CG_FLAME_CLIENT_FLAG_COEF +
-             (long double)CG_FLAME_RATE_BIAS));
+            ((WIDE_FLOAT)clientMatches *
+                 (WIDE_FLOAT)CG_FLAME_CLIENT_FLAG_COEF +
+             (WIDE_FLOAT)CG_FLAME_RATE_BIAS));
     }
 
     // 30023bed..30023bf8: B = startSpeedBits / (endTime - spawnTime).
     // startSpeedBits (+0x5c) holds float bits here and is promoted to the x87
     // stack as a float; endTime (+0x50) and spawnTime (+0x48) are doubles.
-    long double lifeSpan =
-        (long double)f->endTime - (long double)f->spawnTime;
+    WIDE_FLOAT lifeSpan =
+        (WIDE_FLOAT)f->endTime - (WIDE_FLOAT)f->spawnTime;
     double B = (double)(
-        (long double)CG_FloatFromBits(f->startSpeedBits) / lifeSpan);
+        (WIDE_FLOAT)CG_FloatFromBits(f->startSpeedBits) / lifeSpan);
 
     // 30023bfc..30023c02: C = 1.0f - scaleClamped. The difference is never
     // stored: FLD 1.0f / FSUB m32 feeds the pow helper's ST(1) directly, so it
     // must stay at register precision (a float local would insert a rounding
     // the DLL does not perform). powl below keeps C 80-bit into the call.
-    long double C =
-        (long double)CG_FLAME_RATE_SCALE_MAX - (long double)scaleClamped;
+    WIDE_FLOAT C =
+        (WIDE_FLOAT)CG_FLAME_RATE_SCALE_MAX - (WIDE_FLOAT)scaleClamped;
 
     // 30023c05..30023c1e: result = pow(C, 2.0) * B + B / A.
     // pow(C,2.0): C raw in ST(1), 2.0 (0x3007bde8) in ST(0); _CIpow leaves the
@@ -122,6 +122,6 @@ long double CG_FlameGetSizeRate(flameChunk_t *f /* ESI */)
     // it back unrounded (no store in the tail). The shared provider owns the
     // CRT's input stores and dispatch; long double keeps its selected result
     // and the following arithmetic live through the source return boundary.
-    return coduomp_math_powl(C, 2.0L) * (long double)B +
-           (long double)B / (long double)A;
+    return coduomp_math_powl(C, 2.0L) * (WIDE_FLOAT)B +
+           (WIDE_FLOAT)B / (WIDE_FLOAT)A;
 }

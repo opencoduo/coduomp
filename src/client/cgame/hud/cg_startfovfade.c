@@ -50,12 +50,12 @@ void CG_Fade(int32_t startTime, int32_t durationMs, int32_t numerator255)
 {
     /* The numerator's FILD occurs first and remains live while the integer state
      * is published. ADD is target-dword wrapping and precedes durationMs' store. */
-    long double startValueRaw = (long double)numerator255;
+    WIDE_FLOAT startValueRaw = (WIDE_FLOAT)numerator255;
     cgs.scrFadeStartTime = startTime;
     int32_t endTime = coduo_int32_from_bits(
         (uint32_t)startTime + (uint32_t)durationMs);
     cgs.scrFadeDuration = durationMs;
-    startValueRaw *= (long double)CG_FOV_FADE_BYTE_SCALE;
+    startValueRaw *= (WIDE_FLOAT)CG_FOV_FADE_BYTE_SCALE;
     int32_t now = cg.time;
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     qboolean expired = endTime <= now;

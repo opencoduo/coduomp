@@ -28,10 +28,10 @@ void VectorPolar(vec3_t output, float radius, float angle)
     coduo_x87_sincosf(angle, &firstSine, &firstCosine);
     coduo_x87_sincosf(angle, &secondSine, &secondCosine);
 
-    output[0] = (float)((long double)secondCosine *
-                        (long double)firstCosine * (long double)radius);
-    output[1] = (float)((long double)secondCosine *
-                        (long double)firstSine * (long double)radius);
+    output[0] = (float)((WIDE_FLOAT)secondCosine *
+                        (WIDE_FLOAT)firstCosine * (WIDE_FLOAT)radius);
+    output[1] = (float)((WIDE_FLOAT)secondCosine *
+                        (WIDE_FLOAT)firstSine * (WIDE_FLOAT)radius);
     output[2] =
-        (float)((long double)secondSine * (long double)radius);
+        (float)((WIDE_FLOAT)secondSine * (WIDE_FLOAT)radius);
 }

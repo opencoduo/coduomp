@@ -54,13 +54,13 @@ qboolean CG_CalcViewProjection(void)
      * in fovX. (Instruction 0x300402b1 CALL 0x3003ffc0, then 0x300402c4 FLD ST2
      * re-reads this returned value after the two FILDs pushed W and H above it.)
      */
-    long double fovX = (long double)CG_GetViewFov();
+    WIDE_FLOAT fovX = (WIDE_FLOAT)CG_GetViewFov();
 
     /* Screen (3D-view) dimensions, converted int -> float (FILD). */
-    long double viewHeightCurrent =
-        (long double)coduo_int32_from_bits(cg.refdef.height); /* FILD [0x30487a84] */
-    long double viewWidth =
-        (long double)coduo_int32_from_bits(cg.refdef.width);  /* FILD [0x30487a80] */
+    WIDE_FLOAT viewHeightCurrent =
+        (WIDE_FLOAT)coduo_int32_from_bits(cg.refdef.height); /* FILD [0x30487a84] */
+    WIDE_FLOAT viewWidth =
+        (WIDE_FLOAT)coduo_int32_from_bits(cg.refdef.width);  /* FILD [0x30487a80] */
     /*
      * Vertical FOV from horizontal FOV and aspect. Exactly the x87 sequence:
      *   FMUL pi/360   -> halfFovX radians
@@ -69,11 +69,11 @@ qboolean CG_CalcViewProjection(void)
      *   FPATAN        -> atan2(viewHeightCurrent, viewWidth / tan(halfFovX))
      *   FMUL 360/pi   -> * 360/pi  => vertical FOV in degrees
      */
-    long double halfFovX = fovX * (long double)DEG_TO_HALF_RAD;
-    long double tangent = coduo_x87_tanl(halfFovX);
-    long double fovY = coduo_x87_atan2l(
+    WIDE_FLOAT halfFovX = fovX * (WIDE_FLOAT)DEG_TO_HALF_RAD;
+    WIDE_FLOAT tangent = coduo_x87_tanl(halfFovX);
+    WIDE_FLOAT fovY = coduo_x87_atan2l(
         viewHeightCurrent, viewWidth / tangent) *
-        (long double)HALF_RAD_TO_DEG;
+        (WIDE_FLOAT)HALF_RAD_TO_DEG;
 
     /*
      * First mark-render pass. If it drew (nonzero), set the flag bit and pulse
@@ -85,9 +85,9 @@ qboolean CG_CalcViewProjection(void)
      */
     int32_t markFlags = (int32_t)cg.refdef.rdflags;            /* 0x300402eb MOV EAX,[..ac4] */
     int32_t drewFirst;
-    long double termA = fovY; /* st0 at 0x30040315 (fovY, possibly pulsed) */
-    long double termB = fovX; /* st1 at 0x30040315 (fovX, possibly pulsed) */
-    long double sensitivityFov = fovX;
+    WIDE_FLOAT termA = fovY; /* st0 at 0x30040315 (fovY, possibly pulsed) */
+    WIDE_FLOAT termB = fovX; /* st1 at 0x30040315 (fovX, possibly pulsed) */
+    WIDE_FLOAT sensitivityFov = fovX;
 
     if (CG_PointContents(MARK_VIEWORG_ARG, MARK_EXCLUDE_NONE,
                                     MARK_PASS_MASK) != 0) {   /* 0x300402e1 CALL, 0x300402e9 TEST */
@@ -95,9 +95,9 @@ qboolean CG_CalcViewProjection(void)
          * intermediate float store, so drop the explicit (float) cast: under
          * -std=c11 it would round cg.time (a ms clock that passes 2^24) where the
          * DLL keeps it exact in 80-bit. */
-        long double pulse = coduo_x87_sinl(
-            (long double)cg.time *
-            (long double)PULSE_RATE_2500MS);
+        WIDE_FLOAT pulse = coduo_x87_sinl(
+            (WIDE_FLOAT)cg.time *
+            (WIDE_FLOAT)PULSE_RATE_2500MS);
         markFlags |= RDF_DRAW_SKYBOX;                       /* 0x300402fd OR EAX,0x20 */
         termB = fovX + pulse;                                 /* 0x3004030a FADDP ST3,ST0 */
         termA = fovY - pulse;                                 /* 0x3004030c FSUBP */
@@ -132,7 +132,7 @@ qboolean CG_CalcViewProjection(void)
     cg.refdef.fov_y = (float)termA;               /* 0x3004034c FSTP [..a8c] */
     cg.zoomSensitivity = (float)(
         sensitivityFov /
-        (long double)cg_fov_vmCvar.value); /* COMPATIBILITY_PATCH */
+        (WIDE_FLOAT)cg_fov_vmCvar.value); /* COMPATIBILITY_PATCH */
 
     return drewFirst ? qtrue : qfalse;                        /* 0x30040349 MOV EAX,ESI */
 }

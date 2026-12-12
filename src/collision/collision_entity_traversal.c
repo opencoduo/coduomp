@@ -67,34 +67,34 @@ void CM_ClipMoveToEntities_r(
     } else {
         int32_t side;
         float enterFraction;
-        long double leaveFractionRaw;
+        WIDE_FLOAT leaveFractionRaw;
 
         if (startDistance < endDistance) {
-            const long double inverseDistanceRaw =
+            const WIDE_FLOAT inverseDistanceRaw =
                 1.0L /
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  endDistance);
             side = 1;
             enterFraction = (float)(
-                ((long double)startDistance +
+                ((WIDE_FLOAT)startDistance +
                  radius) *
                 inverseDistanceRaw);
             leaveFractionRaw =
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  radius) *
                 inverseDistanceRaw;
         } else if (endDistance < startDistance) {
-            const long double inverseDistanceRaw =
+            const WIDE_FLOAT inverseDistanceRaw =
                 1.0L /
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  endDistance);
             side = 0;
             enterFraction = (float)(
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  radius) *
                 inverseDistanceRaw);
             leaveFractionRaw =
-                ((long double)startDistance +
+                ((WIDE_FLOAT)startDistance +
                  radius) *
                 inverseDistanceRaw;
         } else {
@@ -107,25 +107,25 @@ void CM_ClipMoveToEntities_r(
             leaveFractionRaw = 1.0L;
 
         vec3_t middle = {
-            (float)((long double)start[0] +
-                    ((long double)end[0] -
+            (float)((WIDE_FLOAT)start[0] +
+                    ((WIDE_FLOAT)end[0] -
                      start[0]) *
                         leaveFractionRaw),
-            (float)((long double)start[1] +
-                    ((long double)end[1] -
+            (float)((WIDE_FLOAT)start[1] +
+                    ((WIDE_FLOAT)end[1] -
                      start[1]) *
                         leaveFractionRaw),
-            (float)((long double)start[2] +
-                    ((long double)end[2] -
+            (float)((WIDE_FLOAT)start[2] +
+                    ((WIDE_FLOAT)end[2] -
                      start[2]) *
                         leaveFractionRaw)
         };
         const float fractionSpan = (float)(
-            (long double)endFraction -
+            (WIDE_FLOAT)endFraction -
             startFraction);
         const float leaveMiddleFraction = (float)(
-            (long double)startFraction +
-            (long double)fractionSpan *
+            (WIDE_FLOAT)startFraction +
+            (WIDE_FLOAT)fractionSpan *
                 leaveFractionRaw);
 
         CM_ClipMoveToEntities_r(
@@ -137,23 +137,23 @@ void CM_ClipMoveToEntities_r(
             enterFraction = 0.0f;
 
         middle[0] = (float)(
-            (long double)start[0] +
-            ((long double)end[0] -
+            (WIDE_FLOAT)start[0] +
+            ((WIDE_FLOAT)end[0] -
              start[0]) *
                 enterFraction);
         middle[1] = (float)(
-            (long double)start[1] +
-            ((long double)end[1] -
+            (WIDE_FLOAT)start[1] +
+            ((WIDE_FLOAT)end[1] -
              start[1]) *
                 enterFraction);
         middle[2] = (float)(
-            (long double)start[2] +
-            ((long double)end[2] -
+            (WIDE_FLOAT)start[2] +
+            ((WIDE_FLOAT)end[2] -
              start[2]) *
                 enterFraction);
         const float enterMiddleFraction = (float)(
-            (long double)startFraction +
-            (long double)fractionSpan *
+            (WIDE_FLOAT)startFraction +
+            (WIDE_FLOAT)fractionSpan *
                 enterFraction);
 
         CM_ClipMoveToEntities_r(
@@ -222,34 +222,34 @@ int32_t CM_ClipSightTraceToEntities_r(
     } else {
         int32_t side;
         float enterFraction;
-        long double leaveFractionRaw;
+        WIDE_FLOAT leaveFractionRaw;
 
         if (startDistance < endDistance) {
-            const long double inverseDistanceRaw =
+            const WIDE_FLOAT inverseDistanceRaw =
                 1.0L /
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  endDistance);
             side = 1;
             enterFraction = (float)(
-                ((long double)startDistance +
+                ((WIDE_FLOAT)startDistance +
                  radius) *
                 inverseDistanceRaw);
             leaveFractionRaw =
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  radius) *
                 inverseDistanceRaw;
         } else if (endDistance < startDistance) {
-            const long double inverseDistanceRaw =
+            const WIDE_FLOAT inverseDistanceRaw =
                 1.0L /
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  endDistance);
             side = 0;
             enterFraction = (float)(
-                ((long double)startDistance -
+                ((WIDE_FLOAT)startDistance -
                  radius) *
                 inverseDistanceRaw);
             leaveFractionRaw =
-                ((long double)startDistance +
+                ((WIDE_FLOAT)startDistance +
                  radius) *
                 inverseDistanceRaw;
         } else {
@@ -262,25 +262,25 @@ int32_t CM_ClipSightTraceToEntities_r(
             leaveFractionRaw = 1.0L;
 
         vec3_t middle = {
-            (float)((long double)start[0] +
-                    ((long double)end[0] -
+            (float)((WIDE_FLOAT)start[0] +
+                    ((WIDE_FLOAT)end[0] -
                      start[0]) *
                         leaveFractionRaw),
-            (float)((long double)start[1] +
-                    ((long double)end[1] -
+            (float)((WIDE_FLOAT)start[1] +
+                    ((WIDE_FLOAT)end[1] -
                      start[1]) *
                         leaveFractionRaw),
-            (float)((long double)start[2] +
-                    ((long double)end[2] -
+            (float)((WIDE_FLOAT)start[2] +
+                    ((WIDE_FLOAT)end[2] -
                      start[2]) *
                         leaveFractionRaw)
         };
         const float fractionSpan = (float)(
-            (long double)endFraction -
+            (WIDE_FLOAT)endFraction -
             startFraction);
         const float leaveMiddleFraction = (float)(
-            (long double)startFraction +
-            (long double)fractionSpan *
+            (WIDE_FLOAT)startFraction +
+            (WIDE_FLOAT)fractionSpan *
                 leaveFractionRaw);
 
         hit = CM_ClipSightTraceToEntities_r(
@@ -294,23 +294,23 @@ int32_t CM_ClipSightTraceToEntities_r(
             enterFraction = 0.0f;
 
         middle[0] = (float)(
-            (long double)start[0] +
-            ((long double)end[0] -
+            (WIDE_FLOAT)start[0] +
+            ((WIDE_FLOAT)end[0] -
              start[0]) *
                 enterFraction);
         middle[1] = (float)(
-            (long double)start[1] +
-            ((long double)end[1] -
+            (WIDE_FLOAT)start[1] +
+            ((WIDE_FLOAT)end[1] -
              start[1]) *
                 enterFraction);
         middle[2] = (float)(
-            (long double)start[2] +
-            ((long double)end[2] -
+            (WIDE_FLOAT)start[2] +
+            ((WIDE_FLOAT)end[2] -
              start[2]) *
                 enterFraction);
         const float enterMiddleFraction = (float)(
-            (long double)startFraction +
-            (long double)fractionSpan *
+            (WIDE_FLOAT)startFraction +
+            (WIDE_FLOAT)fractionSpan *
                 enterFraction);
 
         hit = CM_ClipSightTraceToEntities_r(
@@ -364,11 +364,11 @@ void CM_PointTraceToEntities_r(
     }
 
     const int32_t axis = sector->axis;
-    const long double startDistanceRaw =
-        (long double)start[axis] -
+    const WIDE_FLOAT startDistanceRaw =
+        (WIDE_FLOAT)start[axis] -
         sector->dist;
     const float endDistance = (float)(
-        (long double)end[axis] -
+        (WIDE_FLOAT)end[axis] -
         sector->dist);
 
     if (startDistanceRaw >= 0.0L &&
@@ -384,25 +384,25 @@ void CM_PointTraceToEntities_r(
             startFraction, endFraction,
             start, end);
     } else {
-        const long double splitFractionRaw =
+        const WIDE_FLOAT splitFractionRaw =
             startDistanceRaw /
             (startDistanceRaw - endDistance);
         const float middleFraction = (float)(
-            (long double)startFraction +
-            ((long double)endFraction -
+            (WIDE_FLOAT)startFraction +
+            ((WIDE_FLOAT)endFraction -
              startFraction) *
                 splitFractionRaw);
         vec3_t middle = {
-            (float)((long double)start[0] +
-                    ((long double)end[0] -
+            (float)((WIDE_FLOAT)start[0] +
+                    ((WIDE_FLOAT)end[0] -
                      start[0]) *
                         splitFractionRaw),
-            (float)((long double)start[1] +
-                    ((long double)end[1] -
+            (float)((WIDE_FLOAT)start[1] +
+                    ((WIDE_FLOAT)end[1] -
                      start[1]) *
                         splitFractionRaw),
-            (float)((long double)start[2] +
-                    ((long double)end[2] -
+            (float)((WIDE_FLOAT)start[2] +
+                    ((WIDE_FLOAT)end[2] -
                      start[2]) *
                         splitFractionRaw)
         };
@@ -456,11 +456,11 @@ int32_t CM_PointSightTraceToEntities_r(
     }
 
     const int32_t axis = sector->axis;
-    const long double startDistanceRaw =
-        (long double)start[axis] -
+    const WIDE_FLOAT startDistanceRaw =
+        (WIDE_FLOAT)start[axis] -
         sector->dist;
     const float endDistance = (float)(
-        (long double)end[axis] -
+        (WIDE_FLOAT)end[axis] -
         sector->dist);
     int32_t hit;
 
@@ -477,25 +477,25 @@ int32_t CM_PointSightTraceToEntities_r(
             startFraction, endFraction,
             start, end);
     } else {
-        const long double splitFractionRaw =
+        const WIDE_FLOAT splitFractionRaw =
             startDistanceRaw /
             (startDistanceRaw - endDistance);
         const float middleFraction = (float)(
-            (long double)startFraction +
-            ((long double)endFraction -
+            (WIDE_FLOAT)startFraction +
+            ((WIDE_FLOAT)endFraction -
              startFraction) *
                 splitFractionRaw);
         vec3_t middle = {
-            (float)((long double)start[0] +
-                    ((long double)end[0] -
+            (float)((WIDE_FLOAT)start[0] +
+                    ((WIDE_FLOAT)end[0] -
                      start[0]) *
                         splitFractionRaw),
-            (float)((long double)start[1] +
-                    ((long double)end[1] -
+            (float)((WIDE_FLOAT)start[1] +
+                    ((WIDE_FLOAT)end[1] -
                      start[1]) *
                         splitFractionRaw),
-            (float)((long double)start[2] +
-                    ((long double)end[2] -
+            (float)((WIDE_FLOAT)start[2] +
+                    ((WIDE_FLOAT)end[2] -
                      start[2]) *
                         splitFractionRaw)
         };

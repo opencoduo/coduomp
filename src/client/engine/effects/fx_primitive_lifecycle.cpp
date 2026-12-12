@@ -62,7 +62,7 @@ void CElectricity::Initialize()
 
     /* Retail truncates the unrounded x87 product (0x004a2859..0x004a2868). */
     renderEntity.frame = static_cast<int32_t>(
-        static_cast<long double>(coduo_crt_rand()) *
+        static_cast<WIDE_FLOAT>(coduo_crt_rand()) *
         kRandomUnit * kRandomFrameScale);
     renderEntity.electricityEndTime =
         static_cast<float>(timeEnd - timeStart + fxLastTime);
@@ -218,13 +218,13 @@ void CEmitter::RandomizeDensity()
 {
     /* Retail keeps the signed random, variance product and density sum on the
      * x87 stack and rounds once at the float store (0x004a0909..0x004a0926). */
-    constexpr long double randomUnit = 3.0517578125e-05L;
-    const long double randomSigned =
-        static_cast<long double>(coduo_crt_rand()) *
+    constexpr WIDE_FLOAT randomUnit = 3.0517578125e-05L;
+    const WIDE_FLOAT randomSigned =
+        static_cast<WIDE_FLOAT>(coduo_crt_rand()) *
             randomUnit * 2.0L - 1.0L;
     currentDensity = static_cast<float>(
-        randomSigned * static_cast<long double>(variance) +
-        static_cast<long double>(density));
+        randomSigned * static_cast<WIDE_FLOAT>(variance) +
+        static_cast<WIDE_FLOAT>(density));
 }
 
 /* Source: CoDUOMP.exe 0x004af320..0x004af353.
@@ -395,41 +395,41 @@ void CDecal::Init()
 
     /* The factory and archive loader validate pointCount against the owned
      * CDecal arrays before this initializer can run. */
-    long double originRaw[3] = {0.0L, 0.0L, 0.0L};
+    WIDE_FLOAT originRaw[3] = {0.0L, 0.0L, 0.0L};
     for (int32_t pointIndex = 0; pointIndex < pointCount; ++pointIndex) {
         for (int component = 0; component < 3; ++component) {
             originRaw[component] +=
-                static_cast<long double>(points[pointIndex][component]);
+                static_cast<WIDE_FLOAT>(points[pointIndex][component]);
         }
     }
 
     /* X retains the extended reciprocal. Y and Z reload its float value,
      * and the accumulated Z coordinate is also stored as float first. */
     const float summedZ = static_cast<float>(originRaw[2]);
-    const long double inversePointCountRaw = 1.0L / static_cast<long double>(pointCount);
+    const WIDE_FLOAT inversePointCountRaw = 1.0L / static_cast<WIDE_FLOAT>(pointCount);
     const float inversePointCount = static_cast<float>(inversePointCountRaw);
     origin[0] = static_cast<float>(originRaw[0] * inversePointCountRaw);
-    origin[1] = static_cast<float>(originRaw[1] * static_cast<long double>(inversePointCount));
-    origin[2] = static_cast<float>(static_cast<long double>(summedZ) * inversePointCount);
+    origin[1] = static_cast<float>(originRaw[1] * static_cast<WIDE_FLOAT>(inversePointCount));
+    origin[2] = static_cast<float>(static_cast<WIDE_FLOAT>(summedZ) * inversePointCount);
 
     float radiusSquared = 0.0f;
     for (int32_t pointIndex = 0; pointIndex < pointCount; ++pointIndex) {
         points[pointIndex][0] = static_cast<float>(
-            static_cast<long double>(points[pointIndex][0]) -
-            static_cast<long double>(origin[0]));
+            static_cast<WIDE_FLOAT>(points[pointIndex][0]) -
+            static_cast<WIDE_FLOAT>(origin[0]));
         points[pointIndex][1] = static_cast<float>(
-            static_cast<long double>(points[pointIndex][1]) -
-            static_cast<long double>(origin[1]));
-        const long double zRaw =
-            static_cast<long double>(points[pointIndex][2]) -
-            static_cast<long double>(origin[2]);
+            static_cast<WIDE_FLOAT>(points[pointIndex][1]) -
+            static_cast<WIDE_FLOAT>(origin[1]));
+        const WIDE_FLOAT zRaw =
+            static_cast<WIDE_FLOAT>(points[pointIndex][2]) -
+            static_cast<WIDE_FLOAT>(origin[2]);
         points[pointIndex][2] = static_cast<float>(zRaw);
         const float pointRadiusSquared = static_cast<float>(
             zRaw * zRaw +
-            static_cast<long double>(points[pointIndex][1]) *
-                static_cast<long double>(points[pointIndex][1]) +
-            static_cast<long double>(points[pointIndex][0]) *
-                static_cast<long double>(points[pointIndex][0]));
+            static_cast<WIDE_FLOAT>(points[pointIndex][1]) *
+                static_cast<WIDE_FLOAT>(points[pointIndex][1]) +
+            static_cast<WIDE_FLOAT>(points[pointIndex][0]) *
+                static_cast<WIDE_FLOAT>(points[pointIndex][0]));
         if (pointRadiusSquared > radiusSquared) {
             radiusSquared = pointRadiusSquared;
         }
@@ -465,12 +465,12 @@ void CFlash::Init()
     }
 
     const float distance = VectorNormalize(direction);
-    const long double facing =
-        static_cast<long double>(fxCullPlanes[0].normal[2]) * direction[2] +
-        static_cast<long double>(fxCullPlanes[0].normal[1]) * direction[1] +
-        static_cast<long double>(fxCullPlanes[0].normal[0]) * direction[0];
+    const WIDE_FLOAT facing =
+        static_cast<WIDE_FLOAT>(fxCullPlanes[0].normal[2]) * direction[2] +
+        static_cast<WIDE_FLOAT>(fxCullPlanes[0].normal[1]) * direction[1] +
+        static_cast<WIDE_FLOAT>(fxCullPlanes[0].normal[0]) * direction[0];
 
-    long double attenuation;
+    WIDE_FLOAT attenuation;
     if (distance > 600.0f) {
         attenuation = 0.0L;
     /* 0x004a4de5..0x004a4df0 takes this path for greater, equal, or
@@ -486,17 +486,17 @@ void CFlash::Init()
 
     /* 0x005b9d68 = 0x363a69dc, mathematically 1 / (600 * 600). */
     attenuation *=
-        1.0L - static_cast<long double>(distance) *
-                   static_cast<long double>(distance) *
-                   static_cast<long double>(2.7777778086601757e-06f);
+        1.0L - static_cast<WIDE_FLOAT>(distance) *
+                   static_cast<WIDE_FLOAT>(distance) *
+                   static_cast<WIDE_FLOAT>(2.7777778086601757e-06f);
 
     for (int component = 0; component < 3; ++component) {
         colorStart[component] = static_cast<float>(
             attenuation *
-            static_cast<long double>(colorStart[component]));
+            static_cast<WIDE_FLOAT>(colorStart[component]));
         colorEnd[component] = static_cast<float>(
             attenuation *
-            static_cast<long double>(colorEnd[component]));
+            static_cast<WIDE_FLOAT>(colorEnd[component]));
     }
 }
 

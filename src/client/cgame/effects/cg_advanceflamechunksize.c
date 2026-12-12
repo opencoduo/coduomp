@@ -39,7 +39,7 @@ void CG_AdvanceFlameChunkSize(flameChunk_t *f /* EAX */, int32_t flameTime)
         // 30025c78 FST float [ESI+0x64] stores a ROUNDED copy to sizeRate but
         // KEEPS the unrounded ST0, which the FMULP at 30025c88 then consumes --
         // so `rate` is long double and only f->sizeRate rounds (the FST).
-        long double rate = CG_FlameGetSizeRate(f);
+        WIDE_FLOAT rate = CG_FlameGetSizeRate(f);
         f->sizeRate = rate;                          // FST float [ESI+0x64]
 
         // 30025c7b..30025c8a: newRadius = radius + rate*((flameTime - spawnTimeCopy)
@@ -50,8 +50,8 @@ void CG_AdvanceFlameChunkSize(flameChunk_t *f /* EAX */, int32_t flameTime)
         // 30025c90 FST float [ESI+0xe4] stores newRadius ROUNDED to radius but
         // KEEPS the unrounded ST0, which the FCOMP at 30025c96 compares -- so
         // newRadius is long double and only f->radius rounds (the FST).
-        long double newRadius = f->radius
-                  + rate * (((long double)flameTime - f->spawnTimeCopy)
+        WIDE_FLOAT newRadius = f->radius
+                  + rate * (((WIDE_FLOAT)flameTime - f->spawnTimeCopy)
                             * f->soundAmpRate);
         f->radius = newRadius;                       // FST float [ESI+0xe4]
 

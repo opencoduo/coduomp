@@ -1,6 +1,7 @@
 #ifndef SOUND_SYSTEM_H
 #define SOUND_SYSTEM_H
 
+#include "compat/coduo_x87_eval.h"
 #include "../q_shared.h"
 #include "qcommon/sound_types.h"
 #include "sound/alias/sound_alias.h"
@@ -442,7 +443,7 @@ void UpdateEAXListener(const vec3_t origin);
 void MSS_SetListener(int32_t time, const vec3_t origin, const axis_t axis);
 void MSS_GetListener(axis_t axis, vec3_t origin, int32_t *time);
 void MSS_InitChannels(void);
-long double MSS_Attenuate(float distance, float minimumDistance,
+WIDE_FLOAT MSS_Attenuate(float distance, float minimumDistance,
                           float maximumDistance);
 void MSS_GetCurrent3DPosition(int32_t effectId, const vec3_t localOffset,
                               vec3_t worldPosition);

@@ -30,7 +30,7 @@ void CG_SetNextSnap(snapshot_t *snap)
         int32_t numerator = coduo_wrap_sub_i32(cg.time, cg.snap->serverTime);
         int32_t denominator = coduo_int32_from_bits(
             (uint32_t)snap->serverTime - (uint32_t)cg.snap->serverTime);
-        long double frac = (long double)numerator / (long double)denominator;
+        WIDE_FLOAT frac = (WIDE_FLOAT)numerator / (WIDE_FLOAT)denominator;
         cg.frameInterpolation = (float)frac;
         if (frac < 0.0f) {
             cg.frameInterpolation = 0.0f;

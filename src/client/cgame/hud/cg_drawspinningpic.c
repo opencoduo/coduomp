@@ -48,19 +48,19 @@ void CG_DrawSpinningPic(const rectDef_t *rect, qhandle_t hShader,
                         const float *color)
 {
     // 0x3002f913..0x3002f927  FLD [EAX]; FSUB -25; FMUL scale; FSUB 25; FSTP [ESP+0xc]
-    float x = (float)((((long double)rect->x -
-                        (long double)HUD_SPIN_X_PRE) *
-                       (long double)cg_hudCompassSize_vmCvar.value) -
-                      (long double)HUD_SPIN_X_POST);
+    float x = (float)((((WIDE_FLOAT)rect->x -
+                        (WIDE_FLOAT)HUD_SPIN_X_PRE) *
+                       (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value) -
+                      (WIDE_FLOAT)HUD_SPIN_X_POST);
 
     // 0x3002f92b..0x3002f954  ((rect.y-345)*scale + 345) - (scale-1)*160
-    long double yAnchor = (((long double)rect->y -
-                            (long double)HUD_SPIN_Y_ANCHOR) *
-                           (long double)cg_hudCompassSize_vmCvar.value) +
-                          (long double)HUD_SPIN_Y_ANCHOR;
-    long double ySlide = ((long double)cg_hudCompassSize_vmCvar.value -
-                          (long double)HUD_SCALE_ONE) *
-                         (long double)HUD_SPIN_Y_SLIDE;
+    WIDE_FLOAT yAnchor = (((WIDE_FLOAT)rect->y -
+                            (WIDE_FLOAT)HUD_SPIN_Y_ANCHOR) *
+                           (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value) +
+                          (WIDE_FLOAT)HUD_SPIN_Y_ANCHOR;
+    WIDE_FLOAT ySlide = ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value -
+                          (WIDE_FLOAT)HUD_SCALE_ONE) *
+                         (WIDE_FLOAT)HUD_SPIN_Y_SLIDE;
     float y = (float)(yAnchor - ySlide);
 
     // 0x3002f958..0x3002f961  FLD scale; FMUL [EAX+8]; FSTP [ESP+4]

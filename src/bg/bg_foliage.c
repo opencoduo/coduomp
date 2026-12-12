@@ -35,8 +35,8 @@ void PM_FoliageSounds(void)
     vec3_t maxs;
     trace_t trace;
 
-    if ((long double)speed <
-        (long double)bg_foliagesnd_minspeed.integer) {
+    if ((WIDE_FLOAT)speed <
+        (WIDE_FLOAT)bg_foliagesnd_minspeed.integer) {
         if (coduo_int32_from_bits(
                 (uint32_t)pm->ps->foliageSoundTime +
                 (uint32_t)bg_foliagesnd_resetinterval.integer) <
@@ -47,17 +47,17 @@ void PM_FoliageSounds(void)
     }
 
     {
-        long double fraction =
-            ((long double)speed -
-             (long double)bg_foliagesnd_minspeed.integer) /
-            (long double)speedRange;
+        WIDE_FLOAT fraction =
+            ((WIDE_FLOAT)speed -
+             (WIDE_FLOAT)bg_foliagesnd_minspeed.integer) /
+            (WIDE_FLOAT)speedRange;
 
-        if (fraction > (long double)PM_FOLIAGE_FRACTION_MAX) {
-            fraction = (long double)PM_FOLIAGE_FRACTION_MAX;
+        if (fraction > (WIDE_FLOAT)PM_FOLIAGE_FRACTION_MAX) {
+            fraction = (WIDE_FLOAT)PM_FOLIAGE_FRACTION_MAX;
         }
         interval = coduo_fp_to_i32_extended(
-            (long double)intervalRange * fraction +
-            (long double)slowInterval);
+            (WIDE_FLOAT)intervalRange * fraction +
+            (WIDE_FLOAT)slowInterval);
     }
 
     if (coduo_int32_from_bits((uint32_t)pm->ps->foliageSoundTime +

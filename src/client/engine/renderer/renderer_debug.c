@@ -177,7 +177,7 @@ void RB_AddPlumeStrings(void)
             (uint32_t)plume->startTime);
         const int32_t doubledElapsed =
             (int32_t)((uint32_t)elapsed * 2U);
-        long double sway;
+        WIDE_FLOAT sway;
         vec3_t labelOrigin;
 
         if (elapsed < 0 || elapsed > plume->duration) {
@@ -190,29 +190,29 @@ void RB_AddPlumeStrings(void)
         if (doubledElapsed > plume->duration) {
             plume->color[3] = (float)(
                 2.0L -
-                ((long double)elapsed * 2.0L) /
-                    (long double)plume->duration);
+                ((WIDE_FLOAT)elapsed * 2.0L) /
+                    (WIDE_FLOAT)plume->duration);
         }
 
         /* 0x004e715b..0x004e71b4: the FSIN operand, the sway product and the
          * elapsed time stay on the x87 stack; only the three label lanes are
          * stored. */
         sway = coduo_x87_sinl(
-                   (long double)elapsed *
-                       (long double)R_PLUME_SWAY_RADIANS_PER_MILLISECOND +
-                   (long double)plumeIndex) *
-               (long double)R_PLUME_SWAY_DISTANCE;
+                   (WIDE_FLOAT)elapsed *
+                       (WIDE_FLOAT)R_PLUME_SWAY_RADIANS_PER_MILLISECOND +
+                   (WIDE_FLOAT)plumeIndex) *
+               (WIDE_FLOAT)R_PLUME_SWAY_DISTANCE;
         labelOrigin[0] = (float)(
-            (long double)tr.refdef.viewaxis[1][0] * sway +
-            (long double)plume->origin[0]);
+            (WIDE_FLOAT)tr.refdef.viewaxis[1][0] * sway +
+            (WIDE_FLOAT)plume->origin[0]);
         labelOrigin[1] = (float)(
-            (long double)tr.refdef.viewaxis[1][1] * sway +
-            (long double)plume->origin[1]);
+            (WIDE_FLOAT)tr.refdef.viewaxis[1][1] * sway +
+            (WIDE_FLOAT)plume->origin[1]);
         labelOrigin[2] = (float)(
-            ((long double)tr.refdef.viewaxis[1][2] * sway +
-             (long double)plume->origin[2]) +
-            (long double)elapsed *
-                (long double)R_PLUME_RISE_UNITS_PER_MILLISECOND);
+            ((WIDE_FLOAT)tr.refdef.viewaxis[1][2] * sway +
+             (WIDE_FLOAT)plume->origin[2]) +
+            (WIDE_FLOAT)elapsed *
+                (WIDE_FLOAT)R_PLUME_RISE_UNITS_PER_MILLISECOND);
 
         R_AddDebugString(labelOrigin, plume->color, 0.5f,
                          va("%i", plume->labelValue));
@@ -657,26 +657,26 @@ void R_AddScaledDebugString(const vec3_t origin, const vec4_t color,
                             const char *text)
 {
     vec3_t viewDirection;
-    long double distance;
-    long double viewDot;
+    WIDE_FLOAT distance;
+    WIDE_FLOAT viewDot;
     float scale;
 
     viewDirection[0] = origin[0] - tr.viewParms.orientation.origin[0];
     viewDirection[1] = origin[1] - tr.viewParms.orientation.origin[1];
     viewDirection[2] = origin[2] - tr.viewParms.orientation.origin[2];
-    distance = (long double)VectorNormalize(viewDirection);
+    distance = (WIDE_FLOAT)VectorNormalize(viewDirection);
     /* The x87 body accumulates Z, then Y, then X before subtracting the
      * collinearity bias. Preserve that exact association across hosts. */
     viewDot =
-        ((long double)viewDirection[2] *
-             (long double)tr.viewParms.orientation.axis[0][2] +
-         (long double)viewDirection[1] *
-             (long double)tr.viewParms.orientation.axis[0][1]) +
-        (long double)viewDirection[0] *
-            (long double)tr.viewParms.orientation.axis[0][0];
+        ((WIDE_FLOAT)viewDirection[2] *
+             (WIDE_FLOAT)tr.viewParms.orientation.axis[0][2] +
+         (WIDE_FLOAT)viewDirection[1] *
+             (WIDE_FLOAT)tr.viewParms.orientation.axis[0][1]) +
+        (WIDE_FLOAT)viewDirection[0] *
+            (WIDE_FLOAT)tr.viewParms.orientation.axis[0][0];
     scale = (float)(
         distance *
-        (viewDot - (long double)R_SCALED_DEBUG_VIEW_DOT_BIAS));
+        (viewDot - (WIDE_FLOAT)R_SCALED_DEBUG_VIEW_DOT_BIAS));
     if (scale < 1.0f)
         scale = 1.0f;
 

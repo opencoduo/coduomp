@@ -17,9 +17,9 @@ void BG_CalculateWeaponPosition_BaseAngles(pm_weapon_angle_state_t *state,
 
     if (weapon->adsEnabled != 0) {
         angles[0] = (float)(
-            (long double)weapon->adsPitchOffset *
-                (long double)ps->adsFraction +
-            (long double)angles[0]);
+            (WIDE_FLOAT)weapon->adsPitchOffset *
+                (WIDE_FLOAT)ps->adsFraction +
+            (WIDE_FLOAT)angles[0]);
     }
     BG_CalculateWeaponPosition_BasePosition_angles(state, angles);
 }

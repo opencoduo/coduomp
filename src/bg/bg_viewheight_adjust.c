@@ -36,7 +36,7 @@ void PM_ViewHeightAdjust(void)
         return;
     }
 
-    if ((long double)ps->viewHeightCurrent == (long double)target &&
+    if ((WIDE_FLOAT)ps->viewHeightCurrent == (WIDE_FLOAT)target &&
         ps->viewHeightLerpTime == 0) {
         return;
     }
@@ -47,22 +47,22 @@ void PM_ViewHeightAdjust(void)
         ps->viewHeightLerpTime = 0;
         ps = move->ps; /* 0x3000aaf8 reload after clearing the lerp timer. */
         qboolean moveUp =
-            ((long double)target > (long double)ps->viewHeightCurrent);
+            ((WIDE_FLOAT)target > (WIDE_FLOAT)ps->viewHeightCurrent);
         /* The target/current comparison is issued before this load. step stays
          * live in st0 through the branch-specific FADD/FSUBR. */
-        long double step = (long double)pml.frametime * 180.0f;
+        WIDE_FLOAT step = (WIDE_FLOAT)pml.frametime * 180.0f;
         if (moveUp) {
-            long double adjusted = step + ps->viewHeightCurrent;
+            WIDE_FLOAT adjusted = step + ps->viewHeightCurrent;
             ps->viewHeightCurrent = (float)adjusted;
             ps = move->ps;
-            if ((long double)target <= (long double)ps->viewHeightCurrent) {
+            if ((WIDE_FLOAT)target <= (WIDE_FLOAT)ps->viewHeightCurrent) {
                 ps->viewHeightCurrent = (float)target;
             }
         } else {
-            long double adjusted = (long double)ps->viewHeightCurrent - step;
+            WIDE_FLOAT adjusted = (WIDE_FLOAT)ps->viewHeightCurrent - step;
             ps->viewHeightCurrent = (float)adjusted;
             ps = move->ps;
-            if ((long double)target >= (long double)ps->viewHeightCurrent) {
+            if ((WIDE_FLOAT)target >= (WIDE_FLOAT)ps->viewHeightCurrent) {
                 ps->viewHeightCurrent = (float)target;
             }
         }
@@ -111,7 +111,7 @@ void PM_ViewHeightAdjust(void)
                 table = pmViewHeightLerpStanding;
             }
 
-            long double height =
+            WIDE_FLOAT height =
                 PM_ViewHeightTableLerp(percent, table, &originAdjust);
             playerState_t *heightPs = move->ps;
             heightPs->viewHeightCurrent = (float)height;
@@ -119,8 +119,8 @@ void PM_ViewHeightAdjust(void)
             /* FABS is on the 80-bit diff and FCOMP is against (double)0.05f
              * (0x3007c240 == 0.05f widened, so the value is 0.05f); fabsl keeps the
              * diff unrounded to match the inline FABS at 0x3000ac65. */
-            long double adjustmentDelta =
-                (long double)ps->viewHeightLerpPosAdj - originAdjust;
+            WIDE_FLOAT adjustmentDelta =
+                (WIDE_FLOAT)ps->viewHeightLerpPosAdj - originAdjust;
             if (fabsl(adjustmentDelta) > 0.05f) {
                 vec3_t savedVelocity;
                 vec3_t direction;
@@ -130,8 +130,8 @@ void PM_ViewHeightAdjust(void)
                 float speedRounded;
 
                 savedVelocity[0] = ps->velocity[0];
-                long double speed =
-                    (long double)originAdjust - ps->viewHeightLerpPosAdj;
+                WIDE_FLOAT speed =
+                    (WIDE_FLOAT)originAdjust - ps->viewHeightLerpPosAdj;
                 savedVelocity[1] = ps->velocity[1];
                 savedVelocity[2] = ps->velocity[2];
                 if (ps->groundEntityNum == ENTITYNUM_NONE) {
@@ -144,13 +144,13 @@ void PM_ViewHeightAdjust(void)
                 speedRounded = (float)speed;   /* FSTP float [ESP+0x18] */
                 VectorNormalize(direction);
                 ps->velocity[0] =
-                    (float)((long double)direction[0] * speedRounded);
+                    (float)((WIDE_FLOAT)direction[0] * speedRounded);
                 playerState_t *velocityYPs = move->ps;
                 velocityYPs->velocity[1] =
-                    (float)((long double)direction[1] * speedRounded);
+                    (float)((WIDE_FLOAT)direction[1] * speedRounded);
                 playerState_t *velocityZPs = move->ps;
                 velocityZPs->velocity[2] =
-                    (float)((long double)direction[2] * speedRounded);
+                    (float)((WIDE_FLOAT)direction[2] * speedRounded);
                 PM_StepSlideMove(1);
                 move = pm; /* 0x3000ad04 callback-boundary reload. */
                 playerState_t *restoreXPs = move->ps;
@@ -225,7 +225,7 @@ void PM_ViewHeightAdjust(void)
             int32_t reversedLerpTarget = ps->viewHeightLerpTarget;
             int32_t duration = PM_GetViewHeightLerpTime(
                 ps, reversedLerpTarget, reversedLerpDown);
-            long double reversedElapsed = (long double)duration * percent;
+            WIDE_FLOAT reversedElapsed = (WIDE_FLOAT)duration * percent;
             reversedElapsed *= 0.01f;
             int32_t elapsed = coduo_fp_to_i32_extended(reversedElapsed);
 
@@ -251,7 +251,7 @@ void PM_ViewHeightAdjust(void)
     }
 
     target = ps->viewHeightTarget; /* 0x3000aecb uses the live target. */
-    if ((long double)ps->viewHeightCurrent == (long double)target) {
+    if ((WIDE_FLOAT)ps->viewHeightCurrent == (WIDE_FLOAT)target) {
         return;
     }
 
@@ -262,21 +262,21 @@ void PM_ViewHeightAdjust(void)
         ps->viewHeightLerpDown = 1;
         ps = move->ps;
         int32_t crouchHeight = ps->crouchViewHeight;
-        if ((long double)crouchHeight < (long double)ps->viewHeightCurrent) {
+        if ((WIDE_FLOAT)crouchHeight < (WIDE_FLOAT)ps->viewHeightCurrent) {
             ps->viewHeightLerpTarget = crouchHeight;
         } else {
             ps->viewHeightLerpTarget = ps->proneViewHeight;
         }
     } else if (target == ps->crouchViewHeight) {
         ps->viewHeightLerpDown =
-            ((long double)target < (long double)ps->viewHeightCurrent) ? 1 : 0;
+            ((WIDE_FLOAT)target < (WIDE_FLOAT)ps->viewHeightCurrent) ? 1 : 0;
         ps = move->ps;
         ps->viewHeightLerpTarget = ps->crouchViewHeight;
     } else if (target == ps->standViewHeight) {
         ps->viewHeightLerpDown = 0;
         ps = move->ps;
         int32_t crouchHeight = ps->crouchViewHeight;
-        if ((long double)crouchHeight > (long double)ps->viewHeightCurrent) {
+        if ((WIDE_FLOAT)crouchHeight > (WIDE_FLOAT)ps->viewHeightCurrent) {
             ps->viewHeightLerpTarget = crouchHeight;
         } else {
             ps->viewHeightLerpTarget = ps->standViewHeight;

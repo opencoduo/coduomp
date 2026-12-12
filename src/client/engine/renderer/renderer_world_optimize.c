@@ -137,15 +137,15 @@ void LittleVertices_T2T2C4V3(
 
         if (lightmapPlacement != NULL) {
             surface->lightmapCoords[vertexIndex][0] = (float)(
-                (long double)lightmapPlacement->sScale *
-                    (long double)
+                (WIDE_FLOAT)lightmapPlacement->sScale *
+                    (WIDE_FLOAT)
                         surface->lightmapCoords[vertexIndex][0] +
-                (long double)lightmapPlacement->sOffset);
+                (WIDE_FLOAT)lightmapPlacement->sOffset);
             surface->lightmapCoords[vertexIndex][1] = (float)(
-                (long double)lightmapPlacement->tScale *
-                    (long double)
+                (WIDE_FLOAT)lightmapPlacement->tScale *
+                    (WIDE_FLOAT)
                         surface->lightmapCoords[vertexIndex][1] +
-                (long double)lightmapPlacement->tOffset);
+                (WIDE_FLOAT)lightmapPlacement->tOffset);
         }
 
         memcpy(surface->colors[vertexIndex], source->color,

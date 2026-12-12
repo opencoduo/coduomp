@@ -29,27 +29,27 @@ enum {
 void CM_ProjectPointOntoLine(const vec3_t point, const vec3_t linePoint,
                              const vec3_t lineDirection, vec3_t projected)
 {
-    const long double deltaX =
-        (long double)point[0] - (long double)linePoint[0];
-    const long double deltaY =
-        (long double)point[1] - (long double)linePoint[1];
-    const long double deltaZ =
-        (long double)point[2] - (long double)linePoint[2];
+    const WIDE_FLOAT deltaX =
+        (WIDE_FLOAT)point[0] - (WIDE_FLOAT)linePoint[0];
+    const WIDE_FLOAT deltaY =
+        (WIDE_FLOAT)point[1] - (WIDE_FLOAT)linePoint[1];
+    const WIDE_FLOAT deltaZ =
+        (WIDE_FLOAT)point[2] - (WIDE_FLOAT)linePoint[2];
 
     for (int32_t axis = 0; axis < CM_VECTOR_AXIS_COUNT; ++axis) {
-        const long double dot =
-            (deltaZ * (long double)lineDirection[2] +
-             deltaY * (long double)lineDirection[1]) +
-            deltaX * (long double)lineDirection[0];
+        const WIDE_FLOAT dot =
+            (deltaZ * (WIDE_FLOAT)lineDirection[2] +
+             deltaY * (WIDE_FLOAT)lineDirection[1]) +
+            deltaX * (WIDE_FLOAT)lineDirection[0];
         projected[axis] = (float)(
-            dot * (long double)lineDirection[axis] +
-            (long double)linePoint[axis]);
+            dot * (WIDE_FLOAT)lineDirection[axis] +
+            (WIDE_FLOAT)linePoint[axis]);
     }
 }
 
 /* The endpoint scan and strict nearest-endpoint choice agree.  Windows keeps
  * the selected point deltas and (Z+Y)+X squared sum live through return. */
-long double CM_DistanceSquaredPointToSegment(const vec3_t point,
+WIDE_FLOAT CM_DistanceSquaredPointToSegment(const vec3_t point,
                                              const vec3_t start,
                                              const vec3_t end,
                                              const vec3_t direction)
@@ -70,33 +70,33 @@ long double CM_DistanceSquaredPointToSegment(const vec3_t point,
     const float *endpoint;
     if (axis < CM_VECTOR_AXIS_COUNT) {
         endpoint =
-            fabsl((long double)projected[axis] -
-                  (long double)start[axis]) <
-                    fabsl((long double)projected[axis] -
-                          (long double)end[axis])
+            fabsl((WIDE_FLOAT)projected[axis] -
+                  (WIDE_FLOAT)start[axis]) <
+                    fabsl((WIDE_FLOAT)projected[axis] -
+                          (WIDE_FLOAT)end[axis])
                 ? start
                 : end;
     } else {
         endpoint = projected;
     }
 
-    const long double deltaX =
-        (long double)point[0] - (long double)endpoint[0];
-    const long double deltaY =
-        (long double)point[1] - (long double)endpoint[1];
-    const long double deltaZ =
-        (long double)point[2] - (long double)endpoint[2];
+    const WIDE_FLOAT deltaX =
+        (WIDE_FLOAT)point[0] - (WIDE_FLOAT)endpoint[0];
+    const WIDE_FLOAT deltaY =
+        (WIDE_FLOAT)point[1] - (WIDE_FLOAT)endpoint[1];
+    const WIDE_FLOAT deltaZ =
+        (WIDE_FLOAT)point[2] - (WIDE_FLOAT)endpoint[2];
     return (deltaZ * deltaZ + deltaY * deltaY) + deltaX * deltaX;
 }
 
-long double CM_DistanceSquared(const vec3_t start, const vec3_t end)
+WIDE_FLOAT CM_DistanceSquared(const vec3_t start, const vec3_t end)
 {
-    const long double deltaX =
-        (long double)end[0] - (long double)start[0];
-    const long double deltaY =
-        (long double)end[1] - (long double)start[1];
-    const long double deltaZ =
-        (long double)end[2] - (long double)start[2];
+    const WIDE_FLOAT deltaX =
+        (WIDE_FLOAT)end[0] - (WIDE_FLOAT)start[0];
+    const WIDE_FLOAT deltaY =
+        (WIDE_FLOAT)end[1] - (WIDE_FLOAT)start[1];
+    const WIDE_FLOAT deltaZ =
+        (WIDE_FLOAT)end[2] - (WIDE_FLOAT)start[2];
     return (deltaZ * deltaZ + deltaY * deltaY) + deltaX * deltaX;
 }
 
@@ -104,7 +104,7 @@ long double CM_DistanceSquared(const vec3_t start, const vec3_t end)
  * 0x00425fb0..0x00425ff5 keeps value*0.5 and both Newton results live on the
  * x87 stack, forming each step as y * (1.5 - (y*y) * half).  Linux spills the
  * half-value and both Newton results as binary32. */
-long double CM_FastSqrt(float value)
+WIDE_FLOAT CM_FastSqrt(float value)
 {
     uint32_t bits;
     float inverseRoot;
@@ -113,11 +113,11 @@ long double CM_FastSqrt(float value)
            ((bits >> 1) | (bits & CM_FLOAT_SIGN_BIT));
     memcpy(&inverseRoot, &bits, sizeof(inverseRoot));
 
-    const long double half = (long double)value * 0.5L;
-    const long double seed = (long double)inverseRoot;
-    const long double first = seed * (1.5L - (seed * seed) * half);
-    const long double refined = first * (1.5L - (first * first) * half);
-    return (long double)value * refined;
+    const WIDE_FLOAT half = (WIDE_FLOAT)value * 0.5L;
+    const WIDE_FLOAT seed = (WIDE_FLOAT)inverseRoot;
+    const WIDE_FLOAT first = seed * (1.5L - (seed * seed) * half);
+    const WIDE_FLOAT refined = first * (1.5L - (first * first) * half);
+    return (WIDE_FLOAT)value * refined;
 }
 
 #undef CM_FLOAT_SIGN_BIT

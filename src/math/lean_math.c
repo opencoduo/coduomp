@@ -36,13 +36,13 @@ float GetLeanFraction(float fraction)
 #if   defined(__i386__) && (defined(__GNUC__) || defined(__clang__))
     return (2.0f - fabsf(fraction)) * fraction;
 #else
-    return (float)((2.0L - (long double)fabsf(fraction)) * (long double)fraction);
+    return (float)((2.0L - (WIDE_FLOAT)fabsf(fraction)) * (WIDE_FLOAT)fraction);
 #endif
 }
 
 float UnGetLeanFraction(float fraction)
 {
-    return (float)(1.0L - coduo_x87_sqrtl(1.0L - (long double)fraction));
+    return (float)(1.0L - coduo_x87_sqrtl(1.0L - (WIDE_FLOAT)fraction));
 }
 
 void AddLeanToPosition(vec3_t position, float yaw, float leanFraction,
@@ -63,7 +63,7 @@ void AddLeanToPosition(vec3_t position, float yaw, float leanFraction,
     AngleVectors(angles, NULL, right, NULL);
 
     lean *= side;
-    position[0] = (float)((long double)right[0] * (long double)lean + (long double)position[0]);
-    position[1] = (float)((long double)right[1] * (long double)lean + (long double)position[1]);
-    position[2] = (float)((long double)right[2] * (long double)lean + (long double)position[2]);
+    position[0] = (float)((WIDE_FLOAT)right[0] * (WIDE_FLOAT)lean + (WIDE_FLOAT)position[0]);
+    position[1] = (float)((WIDE_FLOAT)right[1] * (WIDE_FLOAT)lean + (WIDE_FLOAT)position[1]);
+    position[2] = (float)((WIDE_FLOAT)right[2] * (WIDE_FLOAT)lean + (WIDE_FLOAT)position[2]);
 }

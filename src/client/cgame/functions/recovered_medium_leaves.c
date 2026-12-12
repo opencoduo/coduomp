@@ -61,13 +61,13 @@ void CG_FlameLerpVec(const vec3_t from, const vec3_t to, float fraction,
      * fraction*to[k] add -- two roundings per component, in this order.
      * 0x30023b20..0x30023b26: 1.0f - fraction is itself unrounded, and each
      * fraction*to[k] product feeds its FADD without a store (0x30023b3e..0x30023b5f). */
-    long double inverse = 1.0L - (long double)fraction;
+    WIDE_FLOAT inverse = 1.0L - (WIDE_FLOAT)fraction;
     out[0] = (float)(inverse * from[0]);
     out[1] = (float)(inverse * from[1]);
     out[2] = (float)(inverse * from[2]);
-    out[0] = (float)((long double)fraction * to[0] + out[0]);
-    out[1] = (float)((long double)fraction * to[1] + out[1]);
-    out[2] = (float)((long double)fraction * to[2] + out[2]);
+    out[0] = (float)((WIDE_FLOAT)fraction * to[0] + out[0]);
+    out[1] = (float)((WIDE_FLOAT)fraction * to[1] + out[1]);
+    out[2] = (float)((WIDE_FLOAT)fraction * to[2] + out[2]);
 }
 
 qboolean CG_CheckDrawScoreboardLine(int32_t *line, float y,
@@ -80,7 +80,7 @@ qboolean CG_CheckDrawScoreboardLine(int32_t *line, float y,
         *line = coduo_int32_from_bits((uint32_t)*line + 1u);
         return qfalse;
     }
-    long double bottom = (long double)y + (long double)height;
+    WIDE_FLOAT bottom = (WIDE_FLOAT)y + (WIDE_FLOAT)height;
     /* TEST AH,0x41 takes the draw path for ordered <= and unordered. */
     if (!(bottom > 432.0f)) {
         *line = coduo_int32_from_bits((uint32_t)*line + 1u);

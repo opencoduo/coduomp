@@ -60,7 +60,7 @@ void UI_DisplayDownloadInfo(int32_t font, const char *downloadName,
          * losing precision once a download passes 2^24 bytes. The scaled
          * quotient keeps the low dword of _ftol2 (0x40010856). */
         progressWidth = coduo_fp_to_i32_extended(
-            ((long double)downloadCount / downloadSize) * 640.0f);
+            ((WIDE_FLOAT)downloadCount / downloadSize) * 640.0f);
         fillColor[0] = 1.0f;
         fillColor[1] = 0.0f;
         fillColor[2] = 0.0f;

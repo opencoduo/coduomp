@@ -99,14 +99,14 @@ void CG_DrawTeamInfo(void)
          * into the FSUBR with no FSTP DWORD, so the implicit int->float conversion
          * stays exact; no (float) cast (it would round age under -std=c11, and age is
          * a live cg.time delta that can exceed 2^24). */
-        long double left =
-            (long double)cg_chatTime_vmCvar.value -
-            (long double)age;  /* 0x300187e5..0x300187e9 */
+        WIDE_FLOAT left =
+            (WIDE_FLOAT)cg_chatTime_vmCvar.value -
+            (WIDE_FLOAT)age;  /* 0x300187e5..0x300187e9 */
         float alpha;
         if (left > 200.0f) {                  /* FCOM [0x3007bf44] = 0x43480000 = 200.0f */
             alpha = 1.0f;                     /* 0x300187fe base+0xc = 1.0 */
         } else {
-            long double alphaChain = left * 0.005f; /* FMUL [0x3007bf40] = 0.005f (1/200) */
+            WIDE_FLOAT alphaChain = left * 0.005f; /* FMUL [0x3007bf40] = 0.005f (1/200) */
             alpha = (float)alphaChain;        /* 0x30018818 FST [ESP+0xc] (no pop) */
             if (alphaChain <= 0.0f) {         /* 0x3001881c..0x30018827: gone -> skip */
                 i = coduo_int32_from_bits((uint32_t)i - 1u);
@@ -139,11 +139,11 @@ void CG_DrawTeamInfo(void)
         int32_t yBar = coduo_int32_from_bits(
             (uint32_t)fromTop * 10u + 84u);                   /* 0x3001889f/0x300188b5 LEA */
         float barColor[4];                                    /* base+0x28..0x34, RGBA */
-        barColor[0] = (float)((long double)lineColor[0] * 0.25L); /* 0x3001888d/0x3001888f */
-        barColor[1] = (float)((long double)lineColor[1] * 0.25L); /* 0x300188aa */
-        barColor[2] = (float)((long double)lineColor[2] * 0.25L); /* 0x300188c1/0x300188c7 */
-        barColor[3] = (float)((long double)alpha *
-                              (long double)0.6f);             /* 0x300188d4/0x300188d8 */
+        barColor[0] = (float)((WIDE_FLOAT)lineColor[0] * 0.25L); /* 0x3001888d/0x3001888f */
+        barColor[1] = (float)((WIDE_FLOAT)lineColor[1] * 0.25L); /* 0x300188aa */
+        barColor[2] = (float)((WIDE_FLOAT)lineColor[2] * 0.25L); /* 0x300188c1/0x300188c7 */
+        barColor[3] = (float)((WIDE_FLOAT)alpha *
+                              (WIDE_FLOAT)0.6f);             /* 0x300188d4/0x300188d8 */
 
         int32_t textWidth = coduo_int32_from_bits((uint32_t)cgame_syscall(
             CG_R_TEXT_WIDTH, (intptr_t)line,
@@ -160,13 +160,13 @@ void CG_DrawTeamInfo(void)
         // rect coords are screen-scaled: x = 0, y = yBar*sys, w = width*sxs,
         // h = 10.0*sys.
         qhandle_t hudColorBar = cgs.media.hudColorBar;        /* 0x3001890c [0x3044b6c0] */
-        float barH = (float)((long double)cgs.screenYScale * 10.0L); /* 0x30018912..18 */
-        float barW = (float)((long double)cgs.screenXScale *
-                             (long double)barWidth);           /* 0x30018937..3d */
-        float barY = (float)((long double)cgs.screenYScale *
-                             (long double)(float)yBar);        /* 0x30018945..4b */
-        float barX = (float)((long double)cgs.screenXScale *
-                             (long double)compatLeftX);
+        float barH = (float)((WIDE_FLOAT)cgs.screenYScale * 10.0L); /* 0x30018912..18 */
+        float barW = (float)((WIDE_FLOAT)cgs.screenXScale *
+                             (WIDE_FLOAT)barWidth);           /* 0x30018937..3d */
+        float barY = (float)((WIDE_FLOAT)cgs.screenYScale *
+                             (WIDE_FLOAT)(float)yBar);        /* 0x30018945..4b */
+        float barX = (float)((WIDE_FLOAT)cgs.screenXScale *
+                             (WIDE_FLOAT)compatLeftX);
         trap_R_DrawStretchPic(CG_FloatBits(barX), CG_FloatBits(barY),
                               CG_FloatBits(barW), CG_FloatBits(barH),
                               0, 0,                            /* s1=0, t1=0 */

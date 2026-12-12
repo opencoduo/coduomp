@@ -99,8 +99,8 @@ void CG_DrawDamageDirectionIndicators(void)
             return;
         }
         CG_CalcCrosshairPosition(&sx, &sy);
-        sx = (float)((long double)sx + (long double)320.0f);
-        sy = (float)((long double)sy + (long double)240.0f);
+        sx = (float)((WIDE_FLOAT)sx + (WIDE_FLOAT)320.0f);
+        sy = (float)((WIDE_FLOAT)sy + (WIDE_FLOAT)240.0f);
     } else {
         /* No overlay: anchor at plain screen center. */
         sx = 320.0f;
@@ -112,8 +112,8 @@ void CG_DrawDamageDirectionIndicators(void)
      * also the original's: both -h values, both +h values, both top values, then
      * both bottom values. */
     float cornerOffsets[8];
-    long double hRaw =
-        (long double)cg_hudDamageIconWidth_vmCvar.value * 0.5L;
+    WIDE_FLOAT hRaw =
+        (WIDE_FLOAT)cg_hudDamageIconWidth_vmCvar.value * 0.5L;
     float negativeH = (float)-hRaw;
     cornerOffsets[6] = negativeH;
     cornerOffsets[0] = negativeH;
@@ -125,9 +125,9 @@ void CG_DrawDamageDirectionIndicators(void)
     cornerOffsets[3] = yTop;
     cornerOffsets[1] = yTop;
 
-    long double yBottomRaw =
-        (long double)cg_hudDamageIconHeight_vmCvar.value
-        + (long double)cg_hudDamageIconOffset_vmCvar.value;
+    WIDE_FLOAT yBottomRaw =
+        (WIDE_FLOAT)cg_hudDamageIconHeight_vmCvar.value
+        + (WIDE_FLOAT)cg_hudDamageIconOffset_vmCvar.value;
     float yBottom = (float)yBottomRaw;
     cornerOffsets[7] = yBottom;
     cornerOffsets[5] = yBottom;
@@ -153,8 +153,8 @@ void CG_DrawDamageDirectionIndicators(void)
 
         /* Rotate the icon by the attacker direction relative to the current view. */
         float yaw = (float)(
-            (long double)vectoyaw(cg.refdef.viewaxis[0])
-            - (long double)ind->yaw);
+            (WIDE_FLOAT)vectoyaw(cg.refdef.viewaxis[0])
+            - (WIDE_FLOAT)ind->yaw);
 
         /* alpha = 2 - 2*elapsed/duration, held at a max of 1.0 (full for the first
          * half of the lifetime, then linear fade to 0). 0x3001aa8d FILD elapsed /
@@ -163,9 +163,9 @@ void CG_DrawDamageDirectionIndicators(void)
          * alpha bit-identical here, since the clamp target equals the round
          * boundary; the raw value is kept live for the original unordered-aware
          * max comparison.) */
-        long double alphaWide =
-            2.0L - ((long double)elapsed + (long double)elapsed) /
-                       (long double)duration;
+        WIDE_FLOAT alphaWide =
+            2.0L - ((WIDE_FLOAT)elapsed + (WIDE_FLOAT)elapsed) /
+                       (WIDE_FLOAT)duration;
         float alpha;
         if (alphaWide > 1.0L) {
             alpha = 1.0f;

@@ -53,8 +53,8 @@ void Item_Paint(itemDef_t *item)
         float halfHeight = item->window.rectClient.h * 0.5f;
         /* 0x300582e1..0x300582f9: each centre sum stays wide through the
          * subtraction; only the offsets are stored. */
-        float x = (float)((long double)halfWidth + item->window.rectClient.x - item->window.rectEffects.x);
-        float y = (float)((long double)halfHeight + item->window.rectClient.y - item->window.rectEffects.y);
+        float x = (float)((WIDE_FLOAT)halfWidth + item->window.rectClient.x - item->window.rectEffects.x);
+        float y = (float)((WIDE_FLOAT)halfHeight + item->window.rectClient.y - item->window.rectEffects.y);
         float cosine;
         float sine;
 
@@ -64,10 +64,10 @@ void Item_Paint(itemDef_t *item)
          * sine store. The adapter is explicit hardware x87 on Intel. */
         coduo_x87_sincosf(ITEM_ORBIT_STEP_RADIANS, &sine, &cosine);
         item->window.rectClient.x = (float)(
-            (long double)cosine * x - (long double)sine * y +
+            (WIDE_FLOAT)cosine * x - (WIDE_FLOAT)sine * y +
             item->window.rectEffects.x - halfWidth);
         item->window.rectClient.y = (float)(
-            (long double)cosine * y + (long double)sine * x +
+            (WIDE_FLOAT)cosine * y + (WIDE_FLOAT)sine * x +
             item->window.rectEffects.y - halfHeight);
         Item_UpdatePosition(item);
         }
@@ -95,7 +95,7 @@ void Item_Paint(itemDef_t *item)
         if (item->window.rectClient.x == item->window.rectEffects.x) {
             finished++;
         } else if (item->window.rectClient.x < item->window.rectEffects.x) {
-            long double v = (long double)item->window.rectClient.x +
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.x +
                             item->window.rectEffects2.x;
             item->window.rectClient.x = (float)v;
             if (v > item->window.rectEffects.x) {
@@ -103,7 +103,7 @@ void Item_Paint(itemDef_t *item)
                 finished++;
             }
         } else {
-            long double v = (long double)item->window.rectClient.x -
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.x -
                             item->window.rectEffects2.x;
             item->window.rectClient.x = (float)v;
             if (v < item->window.rectEffects.x) {
@@ -115,7 +115,7 @@ void Item_Paint(itemDef_t *item)
         if (item->window.rectClient.y == item->window.rectEffects.y) {
             finished++;
         } else if (item->window.rectClient.y < item->window.rectEffects.y) {
-            long double v = (long double)item->window.rectClient.y +
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.y +
                             item->window.rectEffects2.y;
             item->window.rectClient.y = (float)v;
             if (v > item->window.rectEffects.y) {
@@ -123,7 +123,7 @@ void Item_Paint(itemDef_t *item)
                 finished++;
             }
         } else {
-            long double v = (long double)item->window.rectClient.y -
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.y -
                             item->window.rectEffects2.y;
             item->window.rectClient.y = (float)v;
             if (v < item->window.rectEffects.y) {
@@ -135,7 +135,7 @@ void Item_Paint(itemDef_t *item)
         if (item->window.rectClient.w == item->window.rectEffects.w) {
             finished++;
         } else if (item->window.rectClient.w < item->window.rectEffects.w) {
-            long double v = (long double)item->window.rectClient.w +
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.w +
                             item->window.rectEffects2.w;
             item->window.rectClient.w = (float)v;
             if (v > item->window.rectEffects.w) {
@@ -143,7 +143,7 @@ void Item_Paint(itemDef_t *item)
                 finished++;
             }
         } else {
-            long double v = (long double)item->window.rectClient.w -
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.w -
                             item->window.rectEffects2.w;
             item->window.rectClient.w = (float)v;
             if (v < item->window.rectEffects.w) {
@@ -155,7 +155,7 @@ void Item_Paint(itemDef_t *item)
         if (item->window.rectClient.h == item->window.rectEffects.h) {
             finished++;
         } else if (item->window.rectClient.h < item->window.rectEffects.h) {
-            long double v = (long double)item->window.rectClient.h +
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.h +
                             item->window.rectEffects2.h;
             item->window.rectClient.h = (float)v;
             if (v > item->window.rectEffects.h) {
@@ -163,7 +163,7 @@ void Item_Paint(itemDef_t *item)
                 finished++;
             }
         } else {
-            long double v = (long double)item->window.rectClient.h -
+            WIDE_FLOAT v = (WIDE_FLOAT)item->window.rectClient.h -
                             item->window.rectEffects2.h;
             item->window.rectClient.h = (float)v;
             if (v < item->window.rectEffects.h) {

@@ -91,7 +91,7 @@ void CG_InterpolatePlayerState(qboolean grabAngles)
     int32_t sinceSnap = coduo_wrap_sub_i32(cg.time, snap->serverTime);
     int32_t snapSpan = coduo_int32_from_bits(
         (uint32_t)next->serverTime - (uint32_t)snap->serverTime);
-    float t = (float)((long double)sinceSnap / (long double)snapSpan);
+    float t = (float)((WIDE_FLOAT)sinceSnap / (WIDE_FLOAT)snapSpan);
 
     /* bobCycle: wrap the next value up by 256 when it is below the current one,
      * then snap + (int)((next - snap) * t). Q_rint (_ftol2) TRUNCATES toward zero. */
@@ -103,16 +103,16 @@ void CG_InterpolatePlayerState(qboolean grabAngles)
         int32_t bobDelta = coduo_int32_from_bits(
             (uint32_t)nextBob - (uint32_t)snap->ps.bobCycle);
         int32_t bobStep = coduo_fp_to_i32_extended(
-            (long double)bobDelta * (long double)t);
+            (WIDE_FLOAT)bobDelta * (WIDE_FLOAT)t);
         out->bobCycle = coduo_int32_from_bits(
             (uint32_t)snap->ps.bobCycle + (uint32_t)bobStep);
     }
 
     /* Interpolate ps.aimSpreadScale into its predicted-player-state field. */
     cg.predictedPlayerState.aimSpreadScale =
-        (float)(((long double)next->ps.aimSpreadScale -
-                 (long double)snap->ps.aimSpreadScale) * (long double)t +
-                (long double)snap->ps.aimSpreadScale);
+        (float)(((WIDE_FLOAT)next->ps.aimSpreadScale -
+                 (WIDE_FLOAT)snap->ps.aimSpreadScale) * (WIDE_FLOAT)t +
+                (WIDE_FLOAT)snap->ps.aimSpreadScale);
 
     /* origin[3], velocity[3], and (only when not grabbing angles) viewangles[3]
      * are interpolated together in one 3-iteration loop.
@@ -121,9 +121,9 @@ void CG_InterpolatePlayerState(qboolean grabAngles)
      *   velocity -> predictedPlayerState.velocity (0x304831e4) */
     for (int32_t i = 0; i < 3; i++) {
         cg.predictedPlayerState.psOrigin[i] =
-            (float)(((long double)next->ps.psOrigin[i] -
-                     (long double)snap->ps.psOrigin[i]) * (long double)t +
-                    (long double)snap->ps.psOrigin[i]);
+            (float)(((WIDE_FLOAT)next->ps.psOrigin[i] -
+                     (WIDE_FLOAT)snap->ps.psOrigin[i]) * (WIDE_FLOAT)t +
+                    (WIDE_FLOAT)snap->ps.psOrigin[i]);
 
         /* 0x300355d4..0x300355ff: the view-angle call is interleaved between
          * this component's origin and velocity stores. */
@@ -133,26 +133,26 @@ void CG_InterpolatePlayerState(qboolean grabAngles)
         }
 
         out->velocity[i] =
-            (float)(((long double)next->ps.velocity[i] -
-                     (long double)snap->ps.velocity[i]) * (long double)t +
-                    (long double)snap->ps.velocity[i]);
+            (float)(((WIDE_FLOAT)next->ps.velocity[i] -
+                     (WIDE_FLOAT)snap->ps.velocity[i]) * (WIDE_FLOAT)t +
+                    (WIDE_FLOAT)snap->ps.velocity[i]);
     }
 
     /* viewHeightCurrent -> cg.predictedPlayerState.viewHeightCurrent (0x304832bc). */
     cg.predictedPlayerState.viewHeightCurrent =
-        (float)(((long double)next->ps.viewHeightCurrent -
-                 (long double)snap->ps.viewHeightCurrent) * (long double)t +
-                (long double)snap->ps.viewHeightCurrent);
+        (float)(((WIDE_FLOAT)next->ps.viewHeightCurrent -
+                 (WIDE_FLOAT)snap->ps.viewHeightCurrent) * (WIDE_FLOAT)t +
+                (WIDE_FLOAT)snap->ps.viewHeightCurrent);
 
     /* leanFraction -> shared interpolated global at 0x30483208. */
     cg.predictedPlayerState.leanFraction =
-        (float)(((long double)next->ps.leanFraction -
-                 (long double)snap->ps.leanFraction) * (long double)t +
-                (long double)snap->ps.leanFraction);
+        (float)(((WIDE_FLOAT)next->ps.leanFraction -
+                 (WIDE_FLOAT)snap->ps.leanFraction) * (WIDE_FLOAT)t +
+                (WIDE_FLOAT)snap->ps.leanFraction);
 
     /* adsFraction -> cg.predictedPlayerState.adsFraction (0x304832a4). */
     cg.predictedPlayerState.adsFraction =
-        (float)(((long double)next->ps.adsFraction -
-                 (long double)snap->ps.adsFraction) * (long double)t +
-                (long double)snap->ps.adsFraction);
+        (float)(((WIDE_FLOAT)next->ps.adsFraction -
+                 (WIDE_FLOAT)snap->ps.adsFraction) * (WIDE_FLOAT)t +
+                (WIDE_FLOAT)snap->ps.adsFraction);
 }

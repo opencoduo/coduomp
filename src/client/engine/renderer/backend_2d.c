@@ -505,8 +505,8 @@ const void *RB_StretchPicRotate(const stretch_pic_rotate_command_t *command)
     float radians;
     float sine;
     float cosine;
-    long double sineWidthRaw;
-    long double cosineWidthRaw;
+    WIDE_FLOAT sineWidthRaw;
+    WIDE_FLOAT cosineWidthRaw;
     float negativeSineHeight;
     float cosineHeight;
     int32_t baseVertex;
@@ -569,15 +569,15 @@ const void *RB_StretchPicRotate(const stretch_pic_rotate_command_t *command)
     /* Exact float32 constants at 0x005b9ca8 and 0x005b9da8. The original
      * performs both multiplications on the x87 stack before the single
      * float store at 0x004bff44 that feeds FSINCOS. */
-    radians = (float)(((long double)command->angleDegrees * 3.1415927410125732f) *
+    radians = (float)(((WIDE_FLOAT)command->angleDegrees * 3.1415927410125732f) *
                       0.0055555556900799274f);
     coduo_x87_sincosf(radians, &sine, &cosine);
     /* 0x4bff5e..0x4c0023 retains these products across all four vertex
      * constructions; only the left/lower intermediates are stored. */
     sineWidthRaw =
-        (long double)sine * (long double)halfWidth;
+        (WIDE_FLOAT)sine * (WIDE_FLOAT)halfWidth;
     cosineWidthRaw =
-        (long double)cosine * (long double)halfWidth;
+        (WIDE_FLOAT)cosine * (WIDE_FLOAT)halfWidth;
     /* 0x4bff75..0x4bff92: the FCHS lands on sine*halfHeight; the height
      * products pair as {-sin*hh, +cos*hh}. A prior pass swapped the sine and
      * cosine roles across both axes, which rendered every quad at 90-angle
@@ -588,32 +588,32 @@ const void *RB_StretchPicRotate(const stretch_pic_rotate_command_t *command)
     cosineHeight = cosine * halfHeight;
 
     xyzOffset = baseVertex * tess.vertexComponentCount;
-    const long double leftXRaw =
-        (long double)centerX - cosineWidthRaw;
+    const WIDE_FLOAT leftXRaw =
+        (WIDE_FLOAT)centerX - cosineWidthRaw;
     const float leftX = (float)leftXRaw;
-    const long double lowerYRaw =
-        (long double)centerY - sineWidthRaw;
+    const WIDE_FLOAT lowerYRaw =
+        (WIDE_FLOAT)centerY - sineWidthRaw;
     const float lowerY = (float)lowerYRaw;
     tess.xyz[xyzOffset + 0] = (float)(
-        leftXRaw - (long double)negativeSineHeight);
+        leftXRaw - (WIDE_FLOAT)negativeSineHeight);
     tess.xyz[xyzOffset + 1] = (float)(
-        lowerYRaw - (long double)cosineHeight);
+        lowerYRaw - (WIDE_FLOAT)cosineHeight);
     tess.xyz[xyzOffset + 2] = 0.0f;
     xyzOffset += 3;
     tess.xyz[xyzOffset + 0] = (float)(
-        (cosineWidthRaw + (long double)centerX) -
-        (long double)negativeSineHeight);
+        (cosineWidthRaw + (WIDE_FLOAT)centerX) -
+        (WIDE_FLOAT)negativeSineHeight);
     tess.xyz[xyzOffset + 1] = (float)(
-        ((long double)centerY + sineWidthRaw) -
-        (long double)cosineHeight);
+        ((WIDE_FLOAT)centerY + sineWidthRaw) -
+        (WIDE_FLOAT)cosineHeight);
     tess.xyz[xyzOffset + 2] = 0.0f;
     xyzOffset += 3;
     tess.xyz[xyzOffset + 0] = (float)(
-        ((long double)negativeSineHeight + cosineWidthRaw) +
-        (long double)centerX);
+        ((WIDE_FLOAT)negativeSineHeight + cosineWidthRaw) +
+        (WIDE_FLOAT)centerX);
     tess.xyz[xyzOffset + 1] = (float)(
-        ((long double)cosineHeight + sineWidthRaw) +
-        (long double)centerY);
+        ((WIDE_FLOAT)cosineHeight + sineWidthRaw) +
+        (WIDE_FLOAT)centerY);
     tess.xyz[xyzOffset + 2] = 0.0f;
     xyzOffset += 3;
     tess.xyz[xyzOffset + 0] =

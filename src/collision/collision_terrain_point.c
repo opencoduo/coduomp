@@ -36,12 +36,12 @@ void CM_TracePointThroughTerrainCollide(
                 &terrainCollide
                      ->triangles[triangleIndex];
 
-        const long double endDistanceRaw =
-            ((long double)triangle->plane.components.normal[1] *
+        const WIDE_FLOAT endDistanceRaw =
+            ((WIDE_FLOAT)triangle->plane.components.normal[1] *
                  traceWork->end[1] +
-             (long double)triangle->plane.components.normal[0] *
+             (WIDE_FLOAT)triangle->plane.components.normal[0] *
                  traceWork->end[0]) +
-            (long double)triangle->plane.components.normal[2] *
+            (WIDE_FLOAT)triangle->plane.components.normal[2] *
                 traceWork->end[2] -
             triangle->plane.components.distance;
         const float endDistance =
@@ -51,12 +51,12 @@ void CM_TracePointThroughTerrainCollide(
             continue;
         }
 
-        const long double startDistanceRaw =
-            ((long double)triangle->plane.components.normal[2] *
+        const WIDE_FLOAT startDistanceRaw =
+            ((WIDE_FLOAT)triangle->plane.components.normal[2] *
                  traceWork->start[2] +
-             (long double)triangle->plane.components.normal[1] *
+             (WIDE_FLOAT)triangle->plane.components.normal[1] *
                  traceWork->start[1]) +
-            (long double)triangle->plane.components.normal[0] *
+            (WIDE_FLOAT)triangle->plane.components.normal[0] *
                 traceWork->start[0] -
             triangle->plane.components.distance;
         const float startDistance =
@@ -66,11 +66,11 @@ void CM_TracePointThroughTerrainCollide(
             continue;
         }
 
-        const long double distanceDelta =
-            (long double)startDistance -
+        const WIDE_FLOAT distanceDelta =
+            (WIDE_FLOAT)startDistance -
             endDistance;
-        const long double enterFractionRaw =
-            ((long double)startDistance - 0.125f) /
+        const WIDE_FLOAT enterFractionRaw =
+            ((WIDE_FLOAT)startDistance - 0.125f) /
             distanceDelta;
         const float enterFraction =
             (float)enterFractionRaw;
@@ -84,30 +84,30 @@ void CM_TracePointThroughTerrainCollide(
             continue;
         }
 
-        const long double planeFraction =
-            (long double)startDistance /
+        const WIDE_FLOAT planeFraction =
+            (WIDE_FLOAT)startDistance /
             distanceDelta;
         vec3_t hitPoint;
         for (int32_t axis = 0; axis < 2;
              ++axis) {
             hitPoint[axis] = (float)(
-                (long double)traceWork->start[axis] +
+                (WIDE_FLOAT)traceWork->start[axis] +
                 planeFraction *
                     traceWork->delta[axis]);
         }
-        const long double hitPointZRaw =
-            (long double)traceWork->start[2] +
+        const WIDE_FLOAT hitPointZRaw =
+            (WIDE_FLOAT)traceWork->start[2] +
             planeFraction * traceWork->delta[2];
         hitPoint[2] = (float)hitPointZRaw;
 
         /* Windows 0x00424879..0x0042488e and 0x004248b3..0x004248cc sum
          * both coordinates as (Z+Y)+X. */
-        const long double sCoordinateRaw =
+        const WIDE_FLOAT sCoordinateRaw =
             (hitPointZRaw *
                  triangle->svec[2] +
-             (long double)hitPoint[1] *
+             (WIDE_FLOAT)hitPoint[1] *
                  triangle->svec[1]) +
-            (long double)hitPoint[0] *
+            (WIDE_FLOAT)hitPoint[0] *
                 triangle->svec[0] -
             triangle->svec[3];
         const float sCoordinate =
@@ -127,12 +127,12 @@ void CM_TracePointThroughTerrainCollide(
             continue;
         }
 
-        const long double tCoordinate =
-            ((long double)hitPoint[2] *
+        const WIDE_FLOAT tCoordinate =
+            ((WIDE_FLOAT)hitPoint[2] *
                  triangle->tvec[2] +
-             (long double)hitPoint[1] *
+             (WIDE_FLOAT)hitPoint[1] *
                  triangle->tvec[1]) +
-            (long double)hitPoint[0] *
+            (WIDE_FLOAT)hitPoint[0] *
                 triangle->tvec[0] -
             triangle->tvec[3];
         if ((!isunordered(
@@ -141,10 +141,10 @@ void CM_TracePointThroughTerrainCollide(
              tCoordinate <
                  CM_TERRAIN_TRIANGLE_COORDINATE_MIN) ||
             (!isunordered(
-                 (long double)sCoordinate +
+                 (WIDE_FLOAT)sCoordinate +
                      tCoordinate,
                  CM_TERRAIN_TRIANGLE_COORDINATE_MAX) &&
-             (long double)sCoordinate +
+             (WIDE_FLOAT)sCoordinate +
                      tCoordinate >
                  CM_TERRAIN_TRIANGLE_COORDINATE_MAX)) {
             continue;

@@ -112,8 +112,8 @@ void CG_DrawTankBody(const rectDef_t *rect, int32_t stateFilter,
      * The slid X (0x3007bce0 = 1.0f, 0x3007c1e0 = 112.0f) is evaluated before the
      * color call in the machine code but is only consumed by the draw below. */
     float slidX = (float)(
-        ((long double)cg_hudCompassSize_vmCvar.value - 1.0L) * 112.0L +
-        (long double)rect->x);
+        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) * 112.0L +
+        (WIDE_FLOAT)rect->x);
     trap_R_SetColor(color);
 
     /* 0x30031dd9..0x30031df9: draw the tag quad, sliding in from slidX and rotated

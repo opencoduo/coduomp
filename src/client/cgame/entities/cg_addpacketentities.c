@@ -72,7 +72,7 @@ void CG_AddPacketEntities(void)
              * cg.frametime; FMUL 0.001f; trap(0x98, dObjHandle, dtSeconds). */
             float frameMilliseconds = (float)cg.frametime;
             float dtSeconds = (float)(
-                (long double)frameMilliseconds * (long double)0.001f);
+                (WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
             trap_DObjAdvanceServerTime(dObjHandle, dtSeconds);
 
             /* 3001f883: re-read cg.nextSnap->entities[i].number into EDI, then
@@ -104,8 +104,8 @@ void CG_AddPacketEntities(void)
         /* Each FILD result is first rounded through the shared float scratch.
          * The first FDIV result remains live on x87 through the six zero stores. */
         float spin0AsFloat = (float)spin0;
-        long double yaw0Carrier =
-            (long double)spin0AsFloat / (long double)4095.0f;
+        WIDE_FLOAT yaw0Carrier =
+            (WIDE_FLOAT)spin0AsFloat / (WIDE_FLOAT)4095.0f;
 
         /* 3001f901: cg.shakeExternAmplitude cleared to 0 (MOV [0x3048b5c0],EBP with
          * EBP==0). Consumed by CG_CalcViewShake (0x3001b550), which merges it as an
@@ -126,13 +126,13 @@ void CG_AddPacketEntities(void)
         {
             float spin1AsFloat = (float)spin1;
             o1->angles[1] = (float)(
-                (long double)spin1AsFloat / (long double)2048.0f);
+                (WIDE_FLOAT)spin1AsFloat / (WIDE_FLOAT)2048.0f);
         }
         /* 3001f95b/3001f965: o2.angles.yaw = spin2 / 1024.0f. */
         {
             float spin2AsFloat = (float)spin2;
             o2->angles[1] = (float)(
-                (long double)spin2AsFloat / (long double)1024.0f);
+                (WIDE_FLOAT)spin2AsFloat / (WIDE_FLOAT)1024.0f);
         }
 
         /* 3001f96b: AngleVectors(o0.angles, forward=o0.forward, right=tmp,
@@ -142,25 +142,25 @@ void CG_AddPacketEntities(void)
         {
             vec3_t right;
             AngleVectors(o0->angles, o0->forward, right, o0->up);
-            o0->negRight[0] = (float)(0.0L - (long double)right[0]);
-            o0->negRight[1] = (float)(0.0L - (long double)right[1]);
-            o0->negRight[2] = (float)(0.0L - (long double)right[2]);
+            o0->negRight[0] = (float)(0.0L - (WIDE_FLOAT)right[0]);
+            o0->negRight[1] = (float)(0.0L - (WIDE_FLOAT)right[1]);
+            o0->negRight[2] = (float)(0.0L - (WIDE_FLOAT)right[2]);
         }
         /* 3001f9b3: same for record 1. */
         {
             vec3_t right;
             AngleVectors(o1->angles, o1->forward, right, o1->up);
-            o1->negRight[0] = (float)(0.0L - (long double)right[0]);
-            o1->negRight[1] = (float)(0.0L - (long double)right[1]);
-            o1->negRight[2] = (float)(0.0L - (long double)right[2]);
+            o1->negRight[0] = (float)(0.0L - (WIDE_FLOAT)right[0]);
+            o1->negRight[1] = (float)(0.0L - (WIDE_FLOAT)right[1]);
+            o1->negRight[2] = (float)(0.0L - (WIDE_FLOAT)right[2]);
         }
         /* 3001f9fb: same for record 2. */
         {
             vec3_t right;
             AngleVectors(o2->angles, o2->forward, right, o2->up);
-            o2->negRight[0] = (float)(0.0L - (long double)right[0]);
-            o2->negRight[1] = (float)(0.0L - (long double)right[1]);
-            o2->negRight[2] = (float)(0.0L - (long double)right[2]);
+            o2->negRight[0] = (float)(0.0L - (WIDE_FLOAT)right[0]);
+            o2->negRight[1] = (float)(0.0L - (WIDE_FLOAT)right[1]);
+            o2->negRight[2] = (float)(0.0L - (WIDE_FLOAT)right[2]);
         }
     }
 
@@ -192,7 +192,7 @@ void CG_AddPacketEntities(void)
             /* 3001fa79: advance by cg.frametime seconds (same idiom as loop 1). */
             float frameMilliseconds = (float)cg.frametime;
             float dtSeconds = (float)(
-                (long double)frameMilliseconds * (long double)0.001f);
+                (WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
             trap_DObjAdvanceServerTime(dObjHandle, dtSeconds);
             /* 3001faa2: CG_SetGunHandFromNotetracks(cg.nextSnap->ps.psClientNum). */
             CG_SetGunHandFromNotetracks(cg.nextSnap->ps.psClientNum);

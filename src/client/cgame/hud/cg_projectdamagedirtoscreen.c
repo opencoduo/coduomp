@@ -68,8 +68,8 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
      * conversion or FSINCOS block starts. */
     float yawDegrees = cg.effectProjAngleYaw;
     float pitchDegrees = cg.effectProjAnglePitch;
-    float yawRad = (float)((long double)yawDegrees *
-                           (long double)CG_DEG2RAD);
+    float yawRad = (float)((WIDE_FLOAT)yawDegrees *
+                           (WIDE_FLOAT)CG_DEG2RAD);
 
     /* 0x30019382..0x300193eb: yaw FSINCOS first, then pitch FSINCOS. Each
      * stores cosine before sine. */
@@ -78,13 +78,13 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
     float sinPitch;
     float cosPitch;
     coduo_x87_sincosf(yawRad, &sinYaw, &cosYaw);
-    float pitchRad = (float)((long double)pitchDegrees *
-                             (long double)CG_DEG2RAD);
+    float pitchRad = (float)((WIDE_FLOAT)pitchDegrees *
+                             (WIDE_FLOAT)CG_DEG2RAD);
     coduo_x87_sincosf(pitchRad, &sinPitch, &cosPitch);
 
     vec3_t fwd;
-    fwd[0] = (float)((long double)cosPitch * (long double)cosYaw);
-    fwd[1] = (float)((long double)cosPitch * (long double)sinYaw);
+    fwd[0] = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)cosYaw);
+    fwd[1] = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)sinYaw);
     fwd[2] = -sinPitch;           /* 0x30019403: FCHS(sinPitch) -> t2c */
 
     /* 0x3001940d..0x3001942f: depth = dot(fwd, cg.refdef.viewaxis[0]).
@@ -93,9 +93,9 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
      * once (FSTP at 0x3001942f). FADD is not associative, so the (z+y)+x
      * grouping is reproduced literally rather than written left-to-right. */
     float depth = (float)(
-        ((long double)cg.refdef.viewaxis[0][2] * (long double)fwd[2] +
-         (long double)cg.refdef.viewaxis[0][1] * (long double)fwd[1]) +
-        (long double)cg.refdef.viewaxis[0][0] * (long double)fwd[0]);
+        ((WIDE_FLOAT)cg.refdef.viewaxis[0][2] * (WIDE_FLOAT)fwd[2] +
+         (WIDE_FLOAT)cg.refdef.viewaxis[0][1] * (WIDE_FLOAT)fwd[1]) +
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][0] * (WIDE_FLOAT)fwd[0]);
 
     /* 0x30019433..0x30019470: gate — behind the view plane, or a non-positive
      * projection scale, zeroes both outputs. */
@@ -109,17 +109,17 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
          * never rounded to float (hence long double, not float). tanX by
          * contrast IS genuinely rounded -- FSTP DWORD at 0x300194a9 followed by
          * a reload of the same slot at 0x300194ad -- so it stays `float`. */
-        long double sx =
-            ((long double)cg.refdef.viewaxis[1][2] * (long double)fwd[2] +
-             (long double)cg.refdef.viewaxis[1][1] * (long double)fwd[1]) +
-            (long double)cg.refdef.viewaxis[1][0] * (long double)fwd[0];
-        long double tanXRaw = coduomp_crt_tanl(
-            (long double)cg.refdef.fov_x * (long double)CG_DEG2RAD_HALF);
+        WIDE_FLOAT sx =
+            ((WIDE_FLOAT)cg.refdef.viewaxis[1][2] * (WIDE_FLOAT)fwd[2] +
+             (WIDE_FLOAT)cg.refdef.viewaxis[1][1] * (WIDE_FLOAT)fwd[1]) +
+            (WIDE_FLOAT)cg.refdef.viewaxis[1][0] * (WIDE_FLOAT)fwd[0];
+        WIDE_FLOAT tanXRaw = coduomp_crt_tanl(
+            (WIDE_FLOAT)cg.refdef.fov_x * (WIDE_FLOAT)CG_DEG2RAD_HALF);
         float tanX = (float)tanXRaw;
-        long double denominatorX =
-            (long double)tanX * (long double)depth;
+        WIDE_FLOAT denominatorX =
+            (WIDE_FLOAT)tanX * (WIDE_FLOAT)depth;
         *outX = (float)((sx / denominatorX) *
-                        (long double)-(float)CG_PROJ_SCREEN_HALF_W);
+                        (WIDE_FLOAT)-(float)CG_PROJ_SCREEN_HALF_W);
         /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): keep the projected
          * aim point on the weapon direction when the picture canvas is
          * narrower than the native widescreen world view. */
@@ -129,17 +129,17 @@ void CG_CalcCrosshairPosition(float *outX, float *outY)
          * (FADDP at 0x300194d3 then 0x300194df). */
         /* sy: register-held like sx (consumed by the FDIVP at 0x300194fe);
          * tanY genuinely rounded (FSTP 0x300194f2 + reload 0x300194f6). */
-        long double sy =
-            ((long double)cg.refdef.viewaxis[2][2] * (long double)fwd[2] +
-             (long double)cg.refdef.viewaxis[2][1] * (long double)fwd[1]) +
-            (long double)cg.refdef.viewaxis[2][0] * (long double)fwd[0];
-        long double tanYRaw = coduomp_crt_tanl(
-            (long double)cg.refdef.fov_y * (long double)CG_DEG2RAD_HALF);
+        WIDE_FLOAT sy =
+            ((WIDE_FLOAT)cg.refdef.viewaxis[2][2] * (WIDE_FLOAT)fwd[2] +
+             (WIDE_FLOAT)cg.refdef.viewaxis[2][1] * (WIDE_FLOAT)fwd[1]) +
+            (WIDE_FLOAT)cg.refdef.viewaxis[2][0] * (WIDE_FLOAT)fwd[0];
+        WIDE_FLOAT tanYRaw = coduomp_crt_tanl(
+            (WIDE_FLOAT)cg.refdef.fov_y * (WIDE_FLOAT)CG_DEG2RAD_HALF);
         float tanY = (float)tanYRaw;
-        long double denominatorY =
-            (long double)tanY * (long double)depth;
+        WIDE_FLOAT denominatorY =
+            (WIDE_FLOAT)tanY * (WIDE_FLOAT)depth;
         *outY = (float)((sy / denominatorY) *
-                        (long double)-(float)CG_PROJ_SCREEN_HALF_H);
+                        (WIDE_FLOAT)-(float)CG_PROJ_SCREEN_HALF_H);
     } else {
         /* 0x3001950c/0x30019512: MOV [EDI],0 / MOV [ESI],0. */
         *outX = 0.0f;

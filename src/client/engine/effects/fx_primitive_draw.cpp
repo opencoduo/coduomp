@@ -144,7 +144,7 @@ void CFlash::Draw()
         }
         renderEntity.shaderRGBA[component] =
             static_cast<uint8_t>(coduo_fp_to_i32_extended(
-                static_cast<long double>(color) * 255.0L));
+                static_cast<WIDE_FLOAT>(color) * 255.0L));
     }
     renderEntity.shaderRGBA[3] = 255;
 

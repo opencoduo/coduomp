@@ -78,8 +78,8 @@ void CG_ShellShockCalcVibrate(int32_t duration,
      * The FILD/FIDIV quotient (0x3003c66f) is never stored — it feeds the
      * smoothstep chain straight from st0, so frac stays long double. */
     int32_t divisor = params->blurDivisor;
-    long double frac = (remaining < divisor)
-                     ? remaining / (long double)divisor  /* FILD rem / FIDIV divisor (0x3003c66f): both exact, no float store */
+    WIDE_FLOAT frac = (remaining < divisor)
+                     ? remaining / (WIDE_FLOAT)divisor  /* FILD rem / FIDIV divisor (0x3003c66f): both exact, no float store */
                      : 1.0f;
 
     /* smoothstep(frac) * scale — the displacement magnitude this frame.
@@ -90,15 +90,15 @@ void CG_ShellShockCalcVibrate(int32_t duration,
     /* Phase advances with elapsed time; split into integer row + fractional weight.
      * iphase = floor(phase) via subtracting ~0.5 in double precision then rounding
      * to nearest (x87 default rounding), matching FLD double 0x3007bdb8 / FISTP. */
-    float phase = (long double)elapsed * params->blurRate;  /* FILD elapsed (0x3003c68e), exact; one round at the phase FSTP (0x3003c695) */
+    float phase = (WIDE_FLOAT)elapsed * params->blurRate;  /* FILD elapsed (0x3003c68e), exact; one round at the phase FSTP (0x3003c695) */
     /* long double form: the FSUB result goes straight from the x87 stack into
      * FISTP (0x3003c6ab) with no double store — same idiom as
      * Script_BiasedRoundToInt (0x3003b4b0). w likewise stays in st (0x3003c6b6,
      * no store) all the way through both cubics. */
-    const long double biasedPhase =
-        (long double)phase - (long double)(double)0.4999999990686774;
+    const WIDE_FLOAT biasedPhase =
+        (WIDE_FLOAT)phase - (WIDE_FLOAT)(double)0.4999999990686774;
     int32_t iphase = coduo_x87_fistp_i32(biasedPhase);
-    long double w = phase - iphase;  /* FILD iphase (0x3003c6b2), exact; result never stored (rides st into both cubics) */
+    WIDE_FLOAT w = phase - iphase;  /* FILD iphase (0x3003c6b2), exact; result never stored (rides st into both cubics) */
 
     /* Table row index: 61*duration jitters the base row per shellshock length. */
     int32_t index = (int32_t)(((uint32_t)duration * 61u +
@@ -109,26 +109,26 @@ void CG_ShellShockCalcVibrate(int32_t duration,
      * A/B/C/D dependency graph in this function: the DLL has no helper call and
      * leaves w live on the x87 stack across both calculations. */
     {
-        const long double a = row[0][0];
-        const long double b = row[1][0];
-        const long double c = row[2][0];
-        const long double d = row[3][0];
-        const long double A = ((d - c) + b) - a;
-        const long double B = (a - b) - A;
-        const long double C = B + A * w;
-        const long double D = C * w + (c - a);
+        const WIDE_FLOAT a = row[0][0];
+        const WIDE_FLOAT b = row[1][0];
+        const WIDE_FLOAT c = row[2][0];
+        const WIDE_FLOAT d = row[3][0];
+        const WIDE_FLOAT A = ((d - c) + b) - a;
+        const WIDE_FLOAT B = (a - b) - A;
+        const WIDE_FLOAT C = B + A * w;
+        const WIDE_FLOAT D = C * w + (c - a);
 
         cg.shellshockScreenBlurX = (D * w + b) * intensity;
     }
     {
-        const long double a = row[0][1];
-        const long double b = row[1][1];
-        const long double c = row[2][1];
-        const long double d = row[3][1];
-        const long double A = ((d - c) + b) - a;
-        const long double B = (a - b) - A;
-        const long double C = B + A * w;
-        const long double D = C * w + (c - a);
+        const WIDE_FLOAT a = row[0][1];
+        const WIDE_FLOAT b = row[1][1];
+        const WIDE_FLOAT c = row[2][1];
+        const WIDE_FLOAT d = row[3][1];
+        const WIDE_FLOAT A = ((d - c) + b) - a;
+        const WIDE_FLOAT B = (a - b) - A;
+        const WIDE_FLOAT C = B + A * w;
+        const WIDE_FLOAT D = C * w + (c - a);
 
         cg.shellshockScreenBlurY = (D * w + b) * intensity;
     }

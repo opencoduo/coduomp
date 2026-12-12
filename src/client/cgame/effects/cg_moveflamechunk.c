@@ -71,20 +71,20 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
          * leading float gates have passed (0x30025ddf). */
         cgFlameInfo_t *info = &cg_flameInfo[chunk->ownerInfoIndex];
         double elapsedF8 = (double)(
-            ((long double)flameTime -
-             (long double)chunk->endTimeCopy3) *
-            (long double)0.001); /* [ESP+0x30] */
+            ((WIDE_FLOAT)flameTime -
+             (WIDE_FLOAT)chunk->endTimeCopy3) *
+            (WIDE_FLOAT)0.001); /* [ESP+0x30] */
         /* 0x30025e0e is FMUL m32 (c330 = float 1800.0f), so the product is built
          * from a float operand and only widened by the FST double [ESP+0x28] at
          * 0x30025e14. (1800 is exact in both widths; form follows the bytes.) */
-        long double bcScaledRaw =
-            (long double)chunk->alpha * (long double)1800.0f;
+        WIDE_FLOAT bcScaledRaw =
+            (WIDE_FLOAT)chunk->alpha * (WIDE_FLOAT)1800.0f;
         double bcScaled = (double)bcScaledRaw;                         /* [ESP+0x28] */
         /* x is NEVER stored: both paths keep it in st0 through the optional
          * 0.35 multiply and the elapsedF8 multiply, and the only rounding is
          * the FSTP float of -x as the call argument (0x30025fa7). A double
          * local would insert per-step roundings the DLL does not perform. */
-        long double x;
+        WIDE_FLOAT x;
         flameChunk_t *ownerChunk = info->ownerChunk; /* [EAX+0x300ab790], saved [ESP+0x58] */
 
         if (ownerChunk != NULL &&
@@ -104,12 +104,12 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
              * x87 stack, so these stay long double (BoxOnPlaneSide precedent).
              * Only the distB*0.05f product gets a ROUNDED float copy (FST
              * [ESP+0x58] at 0x30025f1d), reloaded when it wins the max. */
-            long double distA, distB, metricFull, metric;
-            long double posDiff0, posDiff1, posDiff2;
+            WIDE_FLOAT distA, distB, metricFull, metric;
+            WIDE_FLOAT posDiff0, posDiff1, posDiff2;
             float metricMem;         /* the rounded [ESP+0x58] copy */
             double ramp;             /* genuinely spilled to a double slot
                                       * ([ESP+0x18], FSTP at 0x30025f72) */
-            long double result;      /* _CIpow leaves ST0 raw; the FSUBR 1.0 /
+            WIDE_FLOAT result;      /* _CIpow leaves ST0 raw; the FSUBR 1.0 /
                                       * FMUL bcScaled below consume it with no
                                       * store, so result stays 80-bit (powl) */
             int i;
@@ -126,13 +126,13 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                 fwd[i] = AngleNormalize180(fwd[i]); /* in place (push offsets the FSTP) */
             /* Inline FSQRT chains; FADDP order is (z^2 + y^2) + x^2. */
             distA = coduo_x87_sqrtl(
-                (long double)fwd[2] * fwd[2] +
-                (long double)fwd[1] * fwd[1] +
-                (long double)fwd[0] * fwd[0]);
+                (WIDE_FLOAT)fwd[2] * fwd[2] +
+                (WIDE_FLOAT)fwd[1] * fwd[1] +
+                (WIDE_FLOAT)fwd[0] * fwd[0]);
 
-            posDiff0 = (long double)chunk->emitOrigin[0] - ownerChunk->emitOrigin[0];
-            posDiff1 = (long double)chunk->emitOrigin[1] - ownerChunk->emitOrigin[1];
-            posDiff2 = (long double)chunk->emitOrigin[2] - ownerChunk->emitOrigin[2];
+            posDiff0 = (WIDE_FLOAT)chunk->emitOrigin[0] - ownerChunk->emitOrigin[0];
+            posDiff1 = (WIDE_FLOAT)chunk->emitOrigin[1] - ownerChunk->emitOrigin[1];
+            posDiff2 = (WIDE_FLOAT)chunk->emitOrigin[2] - ownerChunk->emitOrigin[2];
             distB = coduo_x87_sqrtl(
                 posDiff2 * posDiff2 + posDiff1 * posDiff1 +
                 posDiff0 * posDiff0);
@@ -192,9 +192,9 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
             /* Gate 2: elapsed = flameTime - field_80 must exceed 20.0. The
              * difference is never stored (FILD/FSUB feed FCOMP 20.0 directly at
              * 0x30026001), so it stays at register precision. */
-            long double elapsed80 =
-                (long double)flameTime -
-                (long double)chunk->driftStartTime;
+            WIDE_FLOAT elapsed80 =
+                (WIDE_FLOAT)flameTime -
+                (WIDE_FLOAT)chunk->driftStartTime;
             if (elapsed80 > 20.0) {
                 float origin[3];         /* [ESP+0x44] */
 
@@ -276,10 +276,10 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                         chunk->posCopy[1] = cg_flameDamageTrace.endpos[1];
                         chunk->posCopy[2] = cg_flameDamageTrace.endpos[2];
                         chunk->endTimeCopy = (double)(
-                            (long double)chunk->endTimeCopy +
-                            ((long double)futureTime -
-                             (long double)chunk->endTimeCopy) * /* FILD @0x3002613a */
-                            (long double)cg_flameDamageTrace.fraction);
+                            (WIDE_FLOAT)chunk->endTimeCopy +
+                            ((WIDE_FLOAT)futureTime -
+                             (WIDE_FLOAT)chunk->endTimeCopy) * /* FILD @0x3002613a */
+                            (WIDE_FLOAT)cg_flameDamageTrace.fraction);
                         CG_ComputeFlameChunkOrigin(chunk, flameTime, origin);
 
                         if ((double)flameTime < chunk->endTimeCopy) {
@@ -419,7 +419,7 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                                                      * (float) cast on rand()) and each chain runs
                                                      * unbroken to a single FSTP. double locals
                                                      * would insert roundings the DLL lacks. */
-                                                    long double r0, r1, r3;
+                                                    WIDE_FLOAT r0, r1, r3;
                                                     child->spawnTime = (double)cg_flameTime;
 
                                                     /* end time field_50 = field_48 + r0 +
@@ -430,33 +430,33 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                                                      * (0x3007bee4 @0x30026499), the sibling term
                                                      * is FMUL m64 double 2000.0 (0x3007c300
                                                      * @0x300264b9). */
-                                                    r0 = (long double)coduo_crt_rand() *
-                                                         (long double)3.0517578125e-05f *
-                                                         (long double)2000.0f;
+                                                    r0 = (WIDE_FLOAT)coduo_crt_rand() *
+                                                         (WIDE_FLOAT)3.0517578125e-05f *
+                                                         (WIDE_FLOAT)2000.0f;
                                                     child->endTime = (double)(
                                                         r0 +
-                                                        ((long double)1.0 +
-                                                         (long double)0.5 *
-                                                            ((long double)1.0 -
-                                                             fabsl((long double)
+                                                        ((WIDE_FLOAT)1.0 +
+                                                         (WIDE_FLOAT)0.5 *
+                                                            ((WIDE_FLOAT)1.0 -
+                                                             fabsl((WIDE_FLOAT)
                                                                  cg_flameDamageTrace.normal[2]))) *
-                                                            (long double)2000.0 +
-                                                        (long double)child->spawnTime);
+                                                            (WIDE_FLOAT)2000.0 +
+                                                        (WIDE_FLOAT)child->spawnTime);
 
                                                     /* With p < 0.3, seed field_18 =
                                                      * Q_rint(lerp(field_48, field_50, r2)),
                                                      * r2 = rand()/32768*0.45 + 0.25. */
-                                                    r1 = (long double)coduo_crt_rand() *
-                                                         (long double)3.0517578125e-05f;
+                                                    r1 = (WIDE_FLOAT)coduo_crt_rand() *
+                                                         (WIDE_FLOAT)3.0517578125e-05f;
                                                     if (r1 < 0.3) {
                                                         /* FMUL 0x3007c174 / FADD 0x3007be58 are FLOAT
                                                          * (DWORD) loads: 0.45f and 0.25f, not the double
                                                          * literals (0.45f != 0.45). */
-                                                        long double r2 =
-                                                            (long double)coduo_crt_rand() *
-                                                                (long double)3.0517578125e-05f *
-                                                                (long double)0.45f +
-                                                            (long double)0.25f;
+                                                        WIDE_FLOAT r2 =
+                                                            (WIDE_FLOAT)coduo_crt_rand() *
+                                                                (WIDE_FLOAT)3.0517578125e-05f *
+                                                                (WIDE_FLOAT)0.45f +
+                                                            (WIDE_FLOAT)0.25f;
                                                         /* The _ftol2 at 0x30026517 converts the RAW st0
                                                          * sum -- nothing stores it, so no (float) cast.
                                                          * (The FST float [ESP+0x58] at 0x30026511 is a
@@ -465,25 +465,25 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                                                          * unrounded st0 and no float read of that slot
                                                          * follows.) */
                                                         child->emitScatterIndex = (uint32_t)coduo_fp_to_i32_extended(
-                                                            (long double)child->spawnTime +
-                                                                ((long double)child->endTime -
-                                                                 (long double)child->spawnTime) * r2);
+                                                            (WIDE_FLOAT)child->spawnTime +
+                                                                ((WIDE_FLOAT)child->endTime -
+                                                                 (WIDE_FLOAT)child->spawnTime) * r2);
                                                     }
 
                                                     /* field_138 = 150.0 / (field_50 - field_48). */
                                                     child->lifeRate = (double)(
                                                         150.0L /
-                                                        ((long double)child->endTime -
-                                                         (long double)child->spawnTime));
+                                                        ((WIDE_FLOAT)child->endTime -
+                                                         (WIDE_FLOAT)child->spawnTime));
                                                     /* field_130 = cg_flameTime +
                                                      *   r3*(field_50-field_48)*field_138. */
-                                                    r3 = (long double)coduo_crt_rand() *
-                                                         (long double)3.0517578125e-05f;
+                                                    r3 = (WIDE_FLOAT)coduo_crt_rand() *
+                                                         (WIDE_FLOAT)3.0517578125e-05f;
                                                     child->lifeStartTime = (double)(
-                                                        r3 * ((long double)child->endTime -
-                                                              (long double)child->spawnTime) *
-                                                            (long double)child->lifeRate +
-                                                        (long double)cg_flameTime);
+                                                        r3 * ((WIDE_FLOAT)child->endTime -
+                                                              (WIDE_FLOAT)child->spawnTime) *
+                                                            (WIDE_FLOAT)child->lifeRate +
+                                                        (WIDE_FLOAT)cg_flameTime);
                                                 }
                                             }
                                         }

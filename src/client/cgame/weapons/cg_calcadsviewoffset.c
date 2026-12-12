@@ -59,17 +59,17 @@ void CG_CalcAdsViewOffset(const vec3_t pos)
              * The trailing FSTP ST0 (0x30045201) pops the leftover adsFraction.
              */
             cg.adsViewOffset[0] =
-                (float)(((long double)pos[0] -
-                         (long double)cg.refdef.vieworg[0]) *
-                        (long double)cg.predictedPlayerState.adsFraction);
+                (float)(((WIDE_FLOAT)pos[0] -
+                         (WIDE_FLOAT)cg.refdef.vieworg[0]) *
+                        (WIDE_FLOAT)cg.predictedPlayerState.adsFraction);
             cg.adsViewOffset[1] =
-                (float)(((long double)pos[1] -
-                         (long double)cg.refdef.vieworg[1]) *
-                        (long double)cg.predictedPlayerState.adsFraction);
+                (float)(((WIDE_FLOAT)pos[1] -
+                         (WIDE_FLOAT)cg.refdef.vieworg[1]) *
+                        (WIDE_FLOAT)cg.predictedPlayerState.adsFraction);
             cg.adsViewOffset[2] =
-                (float)(((long double)pos[2] -
-                         (long double)cg.refdef.vieworg[2]) *
-                        (long double)cg.predictedPlayerState.adsFraction);
+                (float)(((WIDE_FLOAT)pos[2] -
+                         (WIDE_FLOAT)cg.refdef.vieworg[2]) *
+                        (WIDE_FLOAT)cg.predictedPlayerState.adsFraction);
             return;
         }
         /* 0x30045204: FSTP ST0 pops the adsFraction copy before zeroing. */

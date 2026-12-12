@@ -106,8 +106,8 @@ void CG_DrawBlueScore(rectDef_t *obj /* EBX */,
      * slot). keyedResult is subtracted as an INTEGER straight into the 80-bit chain
      * -- no FSTP DWORD rounds it first, so no (float) cast (that would round). */
     float coordB =
-        (float)(((long double)obj->w + (long double)obj->x) -
-                (long double)keyedResult);
+        (float)(((WIDE_FLOAT)obj->w + (WIDE_FLOAT)obj->x) -
+                (WIDE_FLOAT)keyedResult);
 
     /*
      * cgame_syscall(CG_R_TEXT_PAINT, bits(coordB), bits(coordA), arg0, arg1, arg2,

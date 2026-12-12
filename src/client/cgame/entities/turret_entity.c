@@ -110,7 +110,7 @@ void CG_AddCEntity_ET11(centity_t *cent /* EBX */)
     /* 0x3001ecf9/0x3001ecff: X remains live in x87 across the REP clear, while
      * Y is independently captured as a raw dword for the later oldorigin copy.
      * Z is deliberately not read until after the clear. */
-    long double xCarrier = (long double)cent->lerpOrigin[0];
+    WIDE_FLOAT xCarrier = (WIDE_FLOAT)cent->lerpOrigin[0];
     uint32_t yBits;
     memcpy(&yBits, &cent->lerpOrigin[1], sizeof(yBits));
 
@@ -120,7 +120,7 @@ void CG_AddCEntity_ET11(centity_t *cent /* EBX */)
     /* 0x3001ecf9..0x3001ed5e: reproduce the interleaved raw copies and the one
      * x87 Z addition. The original publishes renderfx only after those stores. */
     re.origin[0] = (float)xCarrier;
-    long double yCarrier = (long double)cent->lerpOrigin[1];
+    WIDE_FLOAT yCarrier = (WIDE_FLOAT)cent->lerpOrigin[1];
     re.origin[1] = (float)yCarrier;
     uint32_t zBits;
     memcpy(&zBits, &cent->lerpOrigin[2], sizeof(zBits));
@@ -133,7 +133,7 @@ void CG_AddCEntity_ET11(centity_t *cent /* EBX */)
     memcpy(&xBits, &cent->lerpOrigin[0], sizeof(xBits));
     memcpy(&re.oldorigin[0], &xBits, sizeof(xBits));
     re.lightingOrigin[2] = (float)(
-        (long double)re.origin[2] + (long double)CG_ET11_LIGHTING_Z_OFFSET);
+        (WIDE_FLOAT)re.origin[2] + (WIDE_FLOAT)CG_ET11_LIGHTING_Z_OFFSET);
     re.renderfx = RF_LIGHTING_ORIGIN;
 
     /* 0x3001ed4c/0x3001ed52/0x3001ed66: axis = AnglesToAxisNegRight(re.axis,

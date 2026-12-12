@@ -151,10 +151,10 @@ void CG_DrawActive(int32_t stereoView)
         {
             /* 0x3001c21e..0x3001c26f evaluates and stores h, w, y, then x,
              * reloading the scale global for each product. */
-            float h = (float)((long double)cgs.screenYScale * 480.0L);
-            float w = (float)((long double)cgs.screenXScale * 640.0L);
-            float y = (float)((long double)cgs.screenYScale * 0.0L);
-            float x = (float)((long double)cgs.screenXScale * 0.0L);
+            float h = (float)((WIDE_FLOAT)cgs.screenYScale * 480.0L);
+            float w = (float)((WIDE_FLOAT)cgs.screenXScale * 640.0L);
+            float y = (float)((WIDE_FLOAT)cgs.screenYScale * 0.0L);
+            float x = (float)((WIDE_FLOAT)cgs.screenXScale * 0.0L);
             uint32_t xb, yb, wb, hb, one, zero;
             /* reinterpret the floats as their 32-bit words (the syscall slots) */
             memcpy(&xb, &x, 4);
@@ -204,8 +204,8 @@ void CG_DrawActive(int32_t stereoView)
              * The quotient is then kept UNROUNDED in st0 across the clamp
              * compare: FST [ESP+0x8] (0x3001c2da) stores the float copy WITHOUT
              * popping, and FCOMP 1.0 (0x3001c2de) tests the 80-bit value. */
-            long double loadQuotient =
-                (long double)currentHunkUsage / expectedHunkUsage; /* 0x3001c2cf FILD; 0x3001c2d6 FIDIV */
+            WIDE_FLOAT loadQuotient =
+                (WIDE_FLOAT)currentHunkUsage / expectedHunkUsage; /* 0x3001c2cf FILD; 0x3001c2d6 FIDIV */
             loadFraction = (float)loadQuotient;            /* 0x3001c2da FST (no pop) */
             if (loadQuotient > 1.0f) {                     /* 0x3001c2de FCOMP 1.0; test 0x41 / JNE */
                 loadFraction = 1.0f;                       /* 0x3001c2eb store 0x3f800000 */
@@ -257,19 +257,19 @@ void CG_DrawActive(int32_t stereoView)
 
         /* If there is a separation, shift the origin along viewaxis[1] by -sep. */
         if (stereoSep != 0.0f) {                           /* 0x3001c38b..0x3001c3b9 FUCOMPP 0.0 / JNP */
-            long double negSep = -(long double)stereoSep;  /* 0x3001c3bb FLD [ESP+8]; FCHS */
+            WIDE_FLOAT negSep = -(WIDE_FLOAT)stereoSep;  /* 0x3001c3bb FLD [ESP+8]; FCHS */
             cg.refdef.vieworg[0] = (float)(
-                (long double)cg.refdef.viewaxis[1][0] *
+                (WIDE_FLOAT)cg.refdef.viewaxis[1][0] *
                     negSep +
-                (long double)cg.refdef.vieworg[0]); /* 0x3001c3c1..0x3001c3cf */
+                (WIDE_FLOAT)cg.refdef.vieworg[0]); /* 0x3001c3c1..0x3001c3cf */
             cg.refdef.vieworg[1] = (float)(
-                (long double)cg.refdef.viewaxis[1][1] *
+                (WIDE_FLOAT)cg.refdef.viewaxis[1][1] *
                     negSep +
-                (long double)cg.refdef.vieworg[1]); /* 0x3001c3d5..0x3001c3e3 */
+                (WIDE_FLOAT)cg.refdef.vieworg[1]); /* 0x3001c3d5..0x3001c3e3 */
             cg.refdef.vieworg[2] = (float)(
-                (long double)cg.refdef.viewaxis[1][2] *
+                (WIDE_FLOAT)cg.refdef.viewaxis[1][2] *
                     negSep +
-                (long double)cg.refdef.vieworg[2]); /* 0x3001c3e9..0x3001c3f5 */
+                (WIDE_FLOAT)cg.refdef.vieworg[2]); /* 0x3001c3e9..0x3001c3f5 */
         }
 
         /* Set the refdef skybox-portal-active bit (0x10), then clear it again only when

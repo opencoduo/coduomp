@@ -28,13 +28,13 @@
 
 /* NOT_FROM_ORIGINAL_SOURCE: native-x87 carrier for the repeated original
  * Windows random-range expression. */
-static long double bg_compat_weapon_recoil_range(float minimum,
+static WIDE_FLOAT bg_compat_weapon_recoil_range(float minimum,
                                                   float maximum)
 {
-    return (long double)minimum +
-           (long double)coduo_server_rand() *
-               (long double)(1.0f / 32768.0f) *
-               ((long double)maximum - (long double)minimum);
+    return (WIDE_FLOAT)minimum +
+           (WIDE_FLOAT)coduo_server_rand() *
+               (WIDE_FLOAT)(1.0f / 32768.0f) *
+               ((WIDE_FLOAT)maximum - (WIDE_FLOAT)minimum);
 }
 
 void BG_WeaponFireRecoil(playerState_t *ps, vec2_t recoilVelocity,
@@ -43,7 +43,7 @@ void BG_WeaponFireRecoil(playerState_t *ps, vec2_t recoilVelocity,
     const weaponInfo_t *weaponInfo = bg_weaponInfos[ps->currentWeapon];
     const float adsFraction = ps->adsFraction;
 
-    long double viewKickYaw;
+    WIDE_FLOAT viewKickYaw;
     float viewKickPitch;
 
     if (adsFraction == 1.0f) {
@@ -64,9 +64,9 @@ void BG_WeaponFireRecoil(playerState_t *ps, vec2_t recoilVelocity,
 
     viewKick[0] = -viewKickPitch;
     viewKick[1] = (float)viewKickYaw;
-    viewKick[2] = (float)(viewKickYaw * (long double)-0.5f);
+    viewKick[2] = (float)(viewKickYaw * (WIDE_FLOAT)-0.5f);
 
-    long double recoilYaw;
+    WIDE_FLOAT recoilYaw;
     float recoilPitch;
     if (adsFraction > 0.0f) {
         recoilPitch = (float)bg_compat_weapon_recoil_range(
@@ -84,8 +84,8 @@ void BG_WeaponFireRecoil(playerState_t *ps, vec2_t recoilVelocity,
             weaponInfo->fireRecoilHipYawMax);
     }
 
-    recoilVelocity[0] = (float)((long double)recoilPitch +
-                                (long double)recoilVelocity[0]);
+    recoilVelocity[0] = (float)((WIDE_FLOAT)recoilPitch +
+                                (WIDE_FLOAT)recoilVelocity[0]);
     recoilVelocity[1] = (float)(recoilYaw +
-                                (long double)recoilVelocity[1]);
+                                (WIDE_FLOAT)recoilVelocity[1]);
 }

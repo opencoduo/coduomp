@@ -35,7 +35,7 @@ qboolean RE_PickShader(const vec3_t start, const vec3_t direction,
     for (int32_t component = 0; component < 3; ++component) {
         /* 0x004f0a17..0x004f0a5e adds the unstored product. */
         end[component] = (float)(
-            (long double)direction[component] * R_PICK_SHADER_TRACE_DISTANCE +
+            (WIDE_FLOAT)direction[component] * R_PICK_SHADER_TRACE_DISTANCE +
             start[component]);
     }
 

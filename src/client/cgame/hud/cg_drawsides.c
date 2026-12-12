@@ -46,18 +46,18 @@ void CG_DrawSides(float x, float y, float width, float height, float size)
 {
     /* 0x3001c8e0 loads X scale, then snapshots the first shader handle before
      * completing and storing the first product. */
-    long double xScaleForX = (long double)cgs.screenXScale;
+    WIDE_FLOAT xScaleForX = (WIDE_FLOAT)cgs.screenXScale;
     qhandle_t firstShader = cgs.media.whiteShader;
-    float xs = (float)(xScaleForX * (long double)x);
-    float ys = (float)((long double)cgs.screenYScale * (long double)y);
+    float xs = (float)(xScaleForX * (WIDE_FLOAT)x);
+    float ys = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
     /* ws is the one scaled term the DLL never stores to a float slot: it is kept
      * in st(0) as the extended intermediate and consumed by (xs + ws) - ss at
      * 0x3001c956 (FADD ST0,ST1). A float local would round it where the DLL does
      * not, so ws is long double. xs/ys/hs/ss ARE spilled to float
      * (0x3001c8f2/0x3001c90b/0x3001c929/0x3001c93c) and stay float. */
-    long double ws = (long double)cgs.screenXScale * (long double)width;
-    float hs = (float)((long double)cgs.screenYScale * (long double)height);
-    float ss = (float)((long double)cgs.screenXScale * (long double)size);
+    WIDE_FLOAT ws = (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)width;
+    float hs = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)height);
+    float ss = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)size);
 
     /* left vertical bar */
     trap_R_DrawStretchPic(CG_FloatBits(xs),
@@ -72,9 +72,9 @@ void CG_DrawSides(float x, float y, float width, float height, float size)
 
     /* right vertical bar, at the scaled right edge minus one bar width */
     {
-        long double rightBase = (long double)xs;
+        WIDE_FLOAT rightBase = (WIDE_FLOAT)xs;
         qhandle_t secondShader = cgs.media.whiteShader;
-        float right = (float)((rightBase + ws) - (long double)ss);
+        float right = (float)((rightBase + ws) - (WIDE_FLOAT)ss);
         trap_R_DrawStretchPic(CG_FloatBits(right),
                           CG_FloatBits(ys),
                           CG_FloatBits(ss),

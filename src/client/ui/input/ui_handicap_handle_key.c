@@ -30,7 +30,7 @@ qboolean UI_Handicap_HandleKey(int32_t flags, float *special, int32_t key)
     }
 
     /* 0x4000b27a calls _ftol2 and consumes its low dword. */
-    value = coduo_fp_to_i32_extended((long double)handicap);
+    value = coduo_fp_to_i32_extended((WIDE_FLOAT)handicap);
     value += key == K_MOUSE2 ? -UI_HANDICAP_STEP : UI_HANDICAP_STEP;
     if (value > UI_HANDICAP_MAXIMUM) {
         value = UI_HANDICAP_MINIMUM;

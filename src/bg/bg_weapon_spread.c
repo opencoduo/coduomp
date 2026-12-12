@@ -29,7 +29,7 @@ enum {
  * public body consequently retains the original float return boundary.
  */
 
-long double BG_GetMinSpreadForWeapon(const playerState_t *ps, int32_t weapon,
+WIDE_FLOAT BG_GetMinSpreadForWeapon(const playerState_t *ps, int32_t weapon,
                                      int32_t time, int32_t isAds)
 {
     const weaponInfo_t *weaponInfo = bg_weaponInfos[weapon];
@@ -48,12 +48,12 @@ long double BG_GetMinSpreadForWeapon(const playerState_t *ps, int32_t weapon,
     if ((WIDE_FLOAT)ps->viewHeightLerpTarget == (WIDE_FLOAT)ps->viewHeightCurrent ||
         lerpStartTime == 0) {
         if ((ps->playerStateFlags & PMF_PRONE) != 0) {
-            return (long double)prone;
+            return (WIDE_FLOAT)prone;
         }
         if ((ps->playerStateFlags & PMF_DUCKED) != 0) {
-            return (long double)crouched;
+            return (WIDE_FLOAT)crouched;
         }
-        return (long double)standing;
+        return (WIDE_FLOAT)standing;
     }
 
     fromViewHeight = ps->viewHeightLerpTarget;
@@ -70,8 +70,8 @@ long double BG_GetMinSpreadForWeapon(const playerState_t *ps, int32_t weapon,
     elapsed = coduo_int32_from_bits(
         (uint32_t)time - (uint32_t)lerpStartTime);
 
-    long double fraction =
-        (long double)elapsed / (long double)duration;
+    WIDE_FLOAT fraction =
+        (WIDE_FLOAT)elapsed / (WIDE_FLOAT)duration;
 
     if (fraction < 0.0L) {
         fraction = 0.0L;
@@ -80,8 +80,8 @@ long double BG_GetMinSpreadForWeapon(const playerState_t *ps, int32_t weapon,
     }
 
 #define BG_WINDOWS_SPREAD_LERP(from, to)                                  \
-    ((long double)(from) + fraction *                                    \
-        ((long double)(to) - (long double)(from)))
+    ((WIDE_FLOAT)(from) + fraction *                                    \
+        ((WIDE_FLOAT)(to) - (WIDE_FLOAT)(from)))
 
     if (fromViewHeight == ps->proneViewHeight) {
         return BG_WINDOWS_SPREAD_LERP(crouched, prone);

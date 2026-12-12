@@ -61,9 +61,9 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
 
     cgame_syscall(CG_GET_GLCONFIG, &cgs.glconfig);
     cgs.screenXScale = (float)(
-        (long double)cgs.glconfig.vidWidth * (long double)(1.0f / 640.0f));
+        (WIDE_FLOAT)cgs.glconfig.vidWidth * (WIDE_FLOAT)(1.0f / 640.0f));
     cgs.screenYScale = (float)(
-        (long double)cgs.glconfig.vidHeight * (long double)(1.0f / 480.0f));
+        (WIDE_FLOAT)cgs.glconfig.vidHeight * (WIDE_FLOAT)(1.0f / 480.0f));
     /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): keep the recovered
      * assignments above intact, then let the isolated presentation interface
      * select the proportional centered-canvas scale for native widescreen. */
@@ -87,8 +87,8 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     /* 0x3002e080..0x3002e09b: MSVC rand returns 0..32767. The x87 code
      * multiplies by 1/32768, doubles, then subtracts 1. */
     cgs.initialRandomValue = (float)(
-        (long double)coduo_crt_rand() *
-        (long double)(1.0f / 32768.0f) * 2.0L - 1.0L);
+        (WIDE_FLOAT)coduo_crt_rand() *
+        (WIDE_FLOAT)(1.0f / 32768.0f) * 2.0L - 1.0L);
 
     CG_ParseServerinfo();
     CG_ParseWolfinfo();

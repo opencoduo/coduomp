@@ -108,7 +108,7 @@ int32_t ThreadInfoCompare(const void *left, const void *right)
     return result;
 }
 
-long double Scr_GetEntryUsage(script_variable_type_t type,
+WIDE_FLOAT Scr_GetEntryUsage(script_variable_type_t type,
                               VariableUnion value)
 {
     uint16_t object = (uint16_t)value.payload;
@@ -119,7 +119,7 @@ long double Scr_GetEntryUsage(script_variable_type_t type,
         /* Stock 0x80a940f adds 1.0 to the fild-exact count (no float cast).
          * CoDUOMP.exe 0x004868c6..0x004868d2 returns the quotient in st(0)
          * without a binary32 store. */
-        return (long double)Scr_GetObjectUsage(object) /
+        return (WIDE_FLOAT)Scr_GetObjectUsage(object) /
                (script_variableNodes[object].payload.halves.valueOrRefCount + 1.0f);
     }
 
@@ -130,7 +130,7 @@ long double Scr_GetEntryUsage(script_variable_type_t type,
  * store.  The long-double carrier preserves that unspilled x87 result for the
  * native evaluation. Windows likewise performs the expression without an
  * intervening binary32 spill and defines the maintained behavior. */
-long double
+WIDE_FLOAT
 Scr_GetEntryUsageForNode(script_variable_node_t *node)
 {
     return 1.0f + Scr_GetEntryUsage(
@@ -252,8 +252,8 @@ void Scr_DumpScriptThreads(void)
         script_usage_stack_signature_t *signature = &signatures[first];
         int32_t next = first;
         int32_t count = 0;
-        long double variableUsage = 0.0L;
-        long double endonUsage = 0.0L;
+        WIDE_FLOAT variableUsage = 0.0L;
+        WIDE_FLOAT endonUsage = 0.0L;
 
         do {
             variableUsage += signatures[next].variableUsage;

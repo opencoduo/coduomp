@@ -113,14 +113,14 @@ void CG_DrawSkyBoxPortal(void)
         }
 
         cg.refdef.fov_x = CG_GetViewFov();
-        long double tangent = coduo_x87_tanl(
-            (long double)cg.refdef.fov_x *
-            (long double)DEG_TO_HALF_RAD);
+        WIDE_FLOAT tangent = coduo_x87_tanl(
+            (WIDE_FLOAT)cg.refdef.fov_x *
+            (WIDE_FLOAT)DEG_TO_HALF_RAD);
         cg.refdef.fov_y = (float)(coduo_x87_atan2l(
-            (long double)coduo_int32_from_bits((uint32_t)cg.refdef.height),
-            (long double)coduo_int32_from_bits((uint32_t)cg.refdef.width) /
+            (WIDE_FLOAT)coduo_int32_from_bits((uint32_t)cg.refdef.height),
+            (WIDE_FLOAT)coduo_int32_from_bits((uint32_t)cg.refdef.width) /
                 tangent) *
-            (long double)HALF_RAD_TO_DEG);
+            (WIDE_FLOAT)HALF_RAD_TO_DEG);
         cg.refdef.rdflags |= RDF_SKYBOX_PORTAL | RDF_SKYBOX_PORTAL_ACTIVE;
     } else {
         cg.refdef.rdflags &= ~(uint32_t)RDF_SKYBOX_PORTAL_ACTIVE;

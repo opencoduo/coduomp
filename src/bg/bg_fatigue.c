@@ -58,9 +58,9 @@ void PM_UpdateFatigue(void)
 
         ps->lastSprintTime = pm->command.commandTime;
         ps->fatigueScale = (float)(
-            (long double)ps->fatigueScale -
-            (long double)pml.msec * (long double)0.001f *
-                (long double)pm_sprintFatigue);
+            (WIDE_FLOAT)ps->fatigueScale -
+            (WIDE_FLOAT)pml.msec * (WIDE_FLOAT)0.001f *
+                (WIDE_FLOAT)pm_sprintFatigue);
 
         if (ps->fatigueScale < 0.5f) {
             PM_AddEvent(EV_FATIGUE_LAST_SOUND);
@@ -82,9 +82,9 @@ void PM_UpdateFatigue(void)
         }
 
         ps->fatigueScale = (float)(
-            (long double)ps->fatigueScale +
-            (long double)pml.msec * (long double)0.001f *
-                (long double)pm_fatigueRegen);
+            (WIDE_FLOAT)ps->fatigueScale +
+            (WIDE_FLOAT)pml.msec * (WIDE_FLOAT)0.001f *
+                (WIDE_FLOAT)pm_fatigueRegen);
 
         if (ps->fatigueScale >= 1.0f) {
             ps->fatigueScale = 1.0f;

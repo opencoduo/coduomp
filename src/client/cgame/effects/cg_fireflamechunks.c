@@ -216,14 +216,14 @@ void CG_AddFlameChunks(void)
                      * CALL directly), so it stays 80-bit; pow's ST0 return IS rounded, to
                      * FLOAT (FSTP/FLD m32 @0x30027ed3/ed7) — a double `curve` would round
                      * twice. */
-                    long double curveBase = (long double)1.0f
-                        - (long double)cur->driftSpeed / (long double)900.0f;
+                    WIDE_FLOAT curveBase = (WIDE_FLOAT)1.0f
+                        - (WIDE_FLOAT)cur->driftSpeed / (WIDE_FLOAT)900.0f;
                     /* base (curveBase) kept 80-bit into _CIpow (no store @0x30027eb6..ec8);
                      * powl keeps base+result 80-bit as the bytes require. Exponent is the
                      * DOUBLE (double)0.8f (0x3007c3e0=0x3FE99999A0000000); (long double)0.8f
                      * preserves exactly that value (0.8f widens exact). Result IS rounded to
                      * float (FSTP m32 @0x30027ed3), so the single (float) narrowing stays. */
-                    float curve = (float)coduomp_math_powl(curveBase, (long double)0.8f);
+                    float curve = (float)coduomp_math_powl(curveBase, (WIDE_FLOAT)0.8f);
                     /* 0x30027ed3..0x30027ee9: t = curve + (1.0f - field_e8), single. */
                     float t = curve + (1.0f - cur->lifeFraction);
                     /* 0x30027eed..0x30027f1c: field_148 = clamp01(t) with the two-sided
@@ -325,10 +325,10 @@ void CG_AddFlameChunks(void)
                              *     -> CG_MoveFlameChunk(child, flameTime). */
                             {
                                 int32_t rt = coduo_fp_to_i32_extended(
-                                    (long double)cur->lifeStartTime); /* 0x30027fe9: FLD m64; no m32 spill */
+                                    (WIDE_FLOAT)cur->lifeStartTime); /* 0x30027fe9: FLD m64; no m32 spill */
                                 CG_AdvanceFlameChunkSize(child, rt);        /* 0x30027ff7, EAX=child */
                                 rt = coduo_fp_to_i32_extended(
-                                    (long double)cur->lifeStartTime);       /* 0x30027ffc: second FLD m64 */
+                                    (WIDE_FLOAT)cur->lifeStartTime);       /* 0x30027ffc: second FLD m64 */
                                 CG_MoveFlameChunk(child, rt);       /* 0x3002800c */
                             }
 
@@ -363,24 +363,24 @@ void CG_AddFlameChunks(void)
                                     #define FLAME_JITTER_SAMPLE(dst)                                    \
                                         do {                                                            \
                                             float rf_ = (float)coduo_crt_rand();                                  \
-                                            long double a_ = (2.0f * (rf_ / FLAME_RAND_DIVISOR)         \
+                                            WIDE_FLOAT a_ = (2.0f * (rf_ / FLAME_RAND_DIVISOR)         \
                                                               - 1.0f) * 0.15f;                          \
-                                            long double p_ = coduomp_math_powl(1.0L - cur->lifeFraction, 3.0L); \
+                                            WIDE_FLOAT p_ = coduomp_math_powl(1.0L - cur->lifeFraction, 3.0L); \
                                             (dst) = (a_ + p_ * 1.5L                                      \
-                                                     - ((long double)cur->driftSpeed / 900.0f) * 0.0f)   \
-                                                    * (long double)(double)0.3f; /* c3d8 */               \
+                                                     - ((WIDE_FLOAT)cur->driftSpeed / 900.0f) * 0.0f)   \
+                                                    * (WIDE_FLOAT)(double)0.3f; /* c3d8 */               \
                                         } while (0)
                                     /* s1/s2 are never stored: each jitter chain feeds its
                                      * FCOMP directly (0x30028088 / 0x30028102) at register
                                      * precision. Only the third chain (or the selected
                                      * constant) is rounded, by the FSTP double at 0x30028179
                                      * into sizeDelta. */
-                                    long double s1;
+                                    WIDE_FLOAT s1;
                                     FLAME_JITTER_SAMPLE(s1);                 /* chain 1 @0x30028026 */
                                     if (s1 < 0.0) {                          /* 0x30028088 FCOMP 0.0(bcf0) */
                                         sizeDelta = 0.0;                     /* 0x30028095 */
                                     } else {
-                                        long double s2;
+                                        WIDE_FLOAT s2;
                                         FLAME_JITTER_SAMPLE(s2);             /* chain 2 @0x300280a0 */
                                         if (s2 > (double)0.8f) {             /* 0x30028102 FCOMP c3e0=(double)0.8f */
                                             sizeDelta = (double)0.8f;        /* 0x3002810f */
@@ -593,19 +593,19 @@ void CG_AddFlameChunks(void)
                                          * through m32, which is exact) — the ONLY rounding is
                                          * the final FSTP into driftDir[i]. */
                                         {
-                                            long double s = (float)coduo_crt_rand() / FLAME_RAND_DIVISOR
+                                            WIDE_FLOAT s = (float)coduo_crt_rand() / FLAME_RAND_DIVISOR
                                                       * 0.45f + 0.25f;                     /* 0x30028696 */
                                             child->driftDir[0] = child->driftDir[0]
                                                 + s * (1.0f - fabsf(cur->centerOffset[2])) * forward[0]; /* [esp+0x60] */
                                         }
                                         {
-                                            long double s = (float)coduo_crt_rand() / FLAME_RAND_DIVISOR
+                                            WIDE_FLOAT s = (float)coduo_crt_rand() / FLAME_RAND_DIVISOR
                                                       * 0.45f + 0.25f;                     /* 0x300286e1 */
                                             child->driftDir[1] = child->driftDir[1]
                                                 + s * (1.0f - fabsf(cur->centerOffset[2])) * forward[1]; /* [esp+0x64] */
                                         }
                                         {
-                                            long double s = (float)coduo_crt_rand() / FLAME_RAND_DIVISOR
+                                            WIDE_FLOAT s = (float)coduo_crt_rand() / FLAME_RAND_DIVISOR
                                                       * 0.45f + 0.25f;                     /* 0x30028730 */
                                             child->driftDir[2] = child->driftDir[2]
                                                 + s * (1.0f - fabsf(cur->centerOffset[2])) * forward[2]; /* [esp+0x68] */
@@ -650,9 +650,9 @@ void CG_AddFlameChunks(void)
                                          * (no store), so each statement is ONE rounding — a
                                          * double temp would insert a rounding the DLL lacks. */
                                         child->spawnTime = child->spawnTime
-                                            - (coduomp_math_powl((long double)cur->lifeFraction, 0.5L) + 1.0) * sizeDelta; /* 0x30028884; base FLD m32 @0x30028869, result raw (FADD @0x3002887a) */
+                                            - (coduomp_math_powl((WIDE_FLOAT)cur->lifeFraction, 0.5L) + 1.0) * sizeDelta; /* 0x30028884; base FLD m32 @0x30028869, result raw (FADD @0x3002887a) */
                                         child->endTime = child->endTime
-                                            - (coduomp_math_powl((long double)cur->lifeFraction, 0.5L) + 1.0) * sizeDelta; /* 0x300288a5; base FLD m32 @0x3002888a, result raw (FADD @0x3002889b) */
+                                            - (coduomp_math_powl((WIDE_FLOAT)cur->lifeFraction, 0.5L) + 1.0) * sizeDelta; /* 0x300288a5; base FLD m32 @0x3002888a, result raw (FADD @0x3002889b) */
                                     }
                                 }
 
@@ -698,19 +698,19 @@ void CG_AddFlameChunks(void)
                                          * FSTP float [EBP+0xa8] @0x30028a45 — ONE rounding.
                                          * All operands are `float ptr`, incl. -2.25f (c380). */
                                         float pInv = (1.0f - (float)coduomp_math_powl(
-                                                          (long double)cur->driftSpeed / 900.0f, 2.0L)
+                                                          (WIDE_FLOAT)cur->driftSpeed / 900.0f, 2.0L)
                                                           + 1.0f) * 0.0f;                     /* [esp+0x14] */
                                         float rf = (float)coduo_crt_rand();
                                         float radiusPow = (float)coduomp_math_powl(
-                                            (long double)child->radius / 290.0f, 2.0L);
+                                            (WIDE_FLOAT)child->radius / 290.0f, 2.0L);
                                         float lifePow = (float)coduomp_math_powl(
-                                            (long double)cur->lifeFraction, 1.0L);
-                                        long double acc =
-                                            (long double)rf / FLAME_RAND_DIVISOR * 3.0f + pInv;
-                                        acc += (long double)radiusPow * 16.0f;
-                                        acc += (long double)lifePow * 10.0f;
+                                            (WIDE_FLOAT)cur->lifeFraction, 1.0L);
+                                        WIDE_FLOAT acc =
+                                            (WIDE_FLOAT)rf / FLAME_RAND_DIVISOR * 3.0f + pInv;
+                                        acc += (WIDE_FLOAT)radiusPow * 16.0f;
+                                        acc += (WIDE_FLOAT)lifePow * 10.0f;
                                         child->expansionRate = (float)(acc
-                                            * ((long double)cur->expansionRate / 60.0f)
+                                            * ((WIDE_FLOAT)cur->expansionRate / 60.0f)
                                             * -2.25f);                                         /* c380 */
                                     }
                                     /* 0x30028a4b..0x30028ab0: field_60 =
@@ -728,12 +728,12 @@ void CG_AddFlameChunks(void)
                                         float rf = (float)coduo_crt_rand();
                                         float powF = (float)coduomp_math_powl(
                                             1.0L - cur->lifeFraction, 5.0L);
-                                        long double left =
-                                            ((long double)rf / FLAME_RAND_DIVISOR) * 0.0
-                                            + (long double)powF * 0.5f
-                                            + (long double)(double)0.2f;
-                                        long double right =
-                                            (long double)child->smokeDensityRate * 0.25f
+                                        WIDE_FLOAT left =
+                                            ((WIDE_FLOAT)rf / FLAME_RAND_DIVISOR) * 0.0
+                                            + (WIDE_FLOAT)powF * 0.5f
+                                            + (WIDE_FLOAT)(double)0.2f;
+                                        WIDE_FLOAT right =
+                                            (WIDE_FLOAT)child->smokeDensityRate * 0.25f
                                             + 105.0f;
                                         child->smokeDensityRate = (float)(
                                             left * right * 0.75f);                    /* be38 */
@@ -783,7 +783,7 @@ void CG_AddFlameChunks(void)
                                         float powF = (float)coduomp_math_powl(
                                             1.0L - cur->lifeFraction, 2.0L);
                                         child->spawnScale = (float)(
-                                            (long double)powF * 0.65f + 0.35f);
+                                            (WIDE_FLOAT)powF * 0.65f + 0.35f);
                                     }
                                     /* 0x30028bb1..0x30028be7: if the parent belongs to the local player
                                      * (field_34 == cg.snap->ps.psClientNum) field_94 =
@@ -816,11 +816,11 @@ void CG_AddFlameChunks(void)
                                      * divided threshold live below the later
                                      * _CIpow operands on the x87 stack. */
                                     float gateRand = (float)coduo_crt_rand();
-                                    long double gateThreshold =
-                                        (long double)gateRand / FLAME_RAND_DIVISOR;
+                                    WIDE_FLOAT gateThreshold =
+                                        (WIDE_FLOAT)gateRand / FLAME_RAND_DIVISOR;
                                     float gate = (float)coduomp_math_powl(
-                                        (long double)cur->driftSpeed / 900.0f, 2.0L);
-                                    if ((long double)gate * w3c * w4c > gateThreshold) {
+                                        (WIDE_FLOAT)cur->driftSpeed / 900.0f, 2.0L);
+                                    if ((WIDE_FLOAT)gate * w3c * w4c > gateThreshold) {
                                         int32_t smokeSeed = coduo_crt_rand() % 6;   /* 0x30028cb7 idiv 6 -> [esp+0x18] */
                                         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
                                         flameChunk_t *smoke = CG_SpawnFlameChunk((flameChunk_t *)0);
@@ -884,8 +884,8 @@ void CG_AddFlameChunks(void)
                                          *   (2*(rand/32768) - 1) * 25.0f(be98) + 180.0f(bd50). */
                                         {
                                             float rf = (float)coduo_crt_rand();
-                                            long double roll = (2.0f
-                                                * ((long double)rf / FLAME_RAND_DIVISOR) - 1.0f)
+                                            WIDE_FLOAT roll = (2.0f
+                                                * ((WIDE_FLOAT)rf / FLAME_RAND_DIVISOR) - 1.0f)
                                                 * 25.0f + 180.0f;
                                             smoke->radiusBaseA = (float)roll;
                                         }
@@ -897,10 +897,10 @@ void CG_AddFlameChunks(void)
                                          *   (rand/32768)*2600.0(c340) + parent->lifeStartTime + 1600.0(c398). */
                                         {
                                             float rf = (float)coduo_crt_rand();
-                                            long double endTime =
-                                                ((long double)rf / FLAME_RAND_DIVISOR)
+                                            WIDE_FLOAT endTime =
+                                                ((WIDE_FLOAT)rf / FLAME_RAND_DIVISOR)
                                                 * 2600.0
-                                                + (long double)cur->lifeStartTime
+                                                + (WIDE_FLOAT)cur->lifeStartTime
                                                 + 1600.0;
                                             smoke->endTime = (double)endTime;
                                         }
@@ -915,10 +915,10 @@ void CG_AddFlameChunks(void)
                                          *   the double directly into ST0; there is no m32 spill. */
                                         {
                                             int32_t st = coduo_fp_to_i32_extended(
-                                                (long double)cur->lifeStartTime); /* 0x30028ec3 */
+                                                (WIDE_FLOAT)cur->lifeStartTime); /* 0x30028ec3 */
                                             CG_AdvanceFlameChunkSize(smoke, st);        /* 0x30028ed1 */
                                             st = coduo_fp_to_i32_extended(
-                                                (long double)cur->lifeStartTime); /* 0x30028ed6 */
+                                                (WIDE_FLOAT)cur->lifeStartTime); /* 0x30028ed6 */
                                             CG_MoveFlameChunk(smoke, st);       /* 0x30028ee6 */
                                         }
                                     }
@@ -962,10 +962,10 @@ finalize_child:
                             /* The square sum is never stored: the FADDP at 0x30028fac
                              * hands an inline FSQRT its argument raw in ST0, followed by
                              * one float rounding at 0x30028fb3. */
-                            long double distSquared =
-                                (long double)ddz * (long double)ddz
-                                + (long double)ddy * (long double)ddy
-                                + (long double)ddx * (long double)ddx;
+                            WIDE_FLOAT distSquared =
+                                (WIDE_FLOAT)ddz * (WIDE_FLOAT)ddz
+                                + (WIDE_FLOAT)ddy * (WIDE_FLOAT)ddy
+                                + (WIDE_FLOAT)ddx * (WIDE_FLOAT)ddx;
                             float dist = (float)coduomp_crt_sqrtl(distSquared);
 
                             /* 0x30028fb7..0x30028fd8: clamp dist up to 2.0f. */

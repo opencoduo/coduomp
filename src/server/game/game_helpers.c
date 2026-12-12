@@ -261,7 +261,7 @@ int Game_RoundAmmoCount(float value)
      * converts with FISTP m32 under round-to-nearest; NaN or out-of-range
      * gives INT32_MIN. */
     static const double roundingBias = 0x1p-30;
-    return coduo_fp_round_to_i32_extended((long double)value + roundingBias);
+    return coduo_fp_round_to_i32_extended((WIDE_FLOAT)value + roundingBias);
 }
 
 /* 0x56e4a FUN_00066e4a */
@@ -273,7 +273,7 @@ int G_CompareActivateEntScores(const void *lhs, const void *rhs)
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     return game_compat_int32_from_long_double_trunc(
-        (long double)a->score - (long double)b->score);
+        (WIDE_FLOAT)a->score - (WIDE_FLOAT)b->score);
 }
 
 /* ------------------------------------------------------------------ */

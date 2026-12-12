@@ -217,17 +217,17 @@ const void *RB_BlendSavedScreen(
          * is 0.01^(elapsed/duration), fading toward 0.01 as the level ramps
          * down. 0x004c0d55..0x004c0d7a retains the pow result through the
          * clamp and multiplication, then performs the sole binary32 spill. */
-        long double blendRaw = coduomp_math_powl(
-            (long double)blendBase,
-            (long double)elapsed / (long double)command->duration);
+        WIDE_FLOAT blendRaw = coduomp_math_powl(
+            (WIDE_FLOAT)blendBase,
+            (WIDE_FLOAT)elapsed / (WIDE_FLOAT)command->duration);
         renderer_rgba8_t color = {
             .components = {255, 255, 255, 0}
         };
 
-        if (blendRaw > (long double)0.9900000095367432f)
-            blendRaw = (long double)0.9900000095367432f;
+        if (blendRaw > (WIDE_FLOAT)0.9900000095367432f)
+            blendRaw = (WIDE_FLOAT)0.9900000095367432f;
         const float blend = (float)(
-            blendRaw * (long double)255.0f);
+            blendRaw * (WIDE_FLOAT)255.0f);
         /* 0x004c0d82..0x004c0d98: binary64 bias add, FISTP m32 under
          * round-to-nearest, then the low byte is stored. */
         color.components[3] =
@@ -276,33 +276,33 @@ void RB_ShowImages(void)
 
         /* 0x004c0aad begins these dimensions only after the sheet-image
          * rejection and RB_BeginSurface side effects above. */
-        long double widthRaw =
-            (long double)glConfig.vidWidth *
-            (long double)columnScale;
-        long double heightRaw =
-            (long double)glConfig.vidHeight *
-            (long double)rowScale;
+        WIDE_FLOAT widthRaw =
+            (WIDE_FLOAT)glConfig.vidWidth *
+            (WIDE_FLOAT)columnScale;
+        WIDE_FLOAT heightRaw =
+            (WIDE_FLOAT)glConfig.vidHeight *
+            (WIDE_FLOAT)rowScale;
         const int32_t column = imageIndex % 32;
         const int32_t row = imageIndex / 32;
         const float x = (float)(
-            (long double)column * widthRaw);
-        const long double yRaw =
-            (long double)row * heightRaw;
+            (WIDE_FLOAT)column * widthRaw);
+        const WIDE_FLOAT yRaw =
+            (WIDE_FLOAT)row * heightRaw;
         const float y = (float)yRaw;
 
         if (r_showImages->integer == 2) {
             widthRaw =
-                (widthRaw * (long double)image->uploadWidth) *
-                (long double)imageSizeScale;
+                (widthRaw * (WIDE_FLOAT)image->uploadWidth) *
+                (WIDE_FLOAT)imageSizeScale;
             heightRaw =
-                (heightRaw * (long double)image->uploadHeight) *
-                (long double)imageSizeScale;
+                (heightRaw * (WIDE_FLOAT)image->uploadHeight) *
+                (WIDE_FLOAT)imageSizeScale;
         }
 
         /* 0x4c0b3d..0x4c0bfb keeps Y, width, and height on the x87 stack;
          * X was explicitly rounded before the right-edge addition. */
         const float right = (float)(
-            (long double)x + widthRaw);
+            (WIDE_FLOAT)x + widthRaw);
         const float bottom = (float)(
             yRaw + heightRaw);
 
@@ -411,8 +411,8 @@ const void *RB_SwapBuffers(const swapBuffersCommand_t *command)
                     (uint32_t)stencilValues[pixelIndex]);
             }
             backEnd.pc.overdrawSum = (float)(
-                (long double)backEnd.pc.overdrawSum +
-                (long double)stencilSum);
+                (WIDE_FLOAT)backEnd.pc.overdrawSum +
+                (WIDE_FLOAT)stencilSum);
             ri.Hunk_FreeTempMemory(stencilValues);
         }
 

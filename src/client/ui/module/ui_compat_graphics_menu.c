@@ -269,20 +269,20 @@ static qboolean ui_compat_graphics_aspects_equal(
 static float ui_compat_default_fov_for_aspect(
     const ui_compat_aspect_t *aspect)
 {
-    const long double classicAspect = 4.0L / 3.0L;
-    const long double outputAspect =
-        (long double)aspect->width /
-        ((long double)aspect->height * aspect->pixelAspect);
-    const long double halfAngle =
-        (long double)uiCompatMinimumFov * uiCompatDegreesToHalfRadians;
-    const long double tangent = coduo_x87_tanl(halfAngle);
-    long double fov = coduo_x87_atan2l(
+    const WIDE_FLOAT classicAspect = 4.0L / 3.0L;
+    const WIDE_FLOAT outputAspect =
+        (WIDE_FLOAT)aspect->width /
+        ((WIDE_FLOAT)aspect->height * aspect->pixelAspect);
+    const WIDE_FLOAT halfAngle =
+        (WIDE_FLOAT)uiCompatMinimumFov * uiCompatDegreesToHalfRadians;
+    const WIDE_FLOAT tangent = coduo_x87_tanl(halfAngle);
+    WIDE_FLOAT fov = coduo_x87_atan2l(
                           tangent * outputAspect / classicAspect, 1.0L) *
                       uiCompatHalfRadiansToDegrees;
 
-    if (fov < (long double)uiCompatMinimumFov)
+    if (fov < (WIDE_FLOAT)uiCompatMinimumFov)
         fov = uiCompatMinimumFov;
-    if (fov > (long double)uiCompatMaximumFov)
+    if (fov > (WIDE_FLOAT)uiCompatMaximumFov)
         fov = uiCompatMaximumFov;
     return (float)fov;
 }

@@ -468,7 +468,7 @@ void SV_SendClientMessages(void)
         return;
     }
 
-    long double compressedBytes = 0.0L;
+    WIDE_FLOAT compressedBytes = 0.0L;
     float uncompressedBytes = 0.0f;
     for (int32_t sampleIndex = 0;
         sampleIndex <
@@ -477,26 +477,26 @@ void SV_SendClientMessages(void)
         sv_compressedBpsWindow[sampleIndex] =
             sv_compressedBpsWindow[sampleIndex + 1];
         compressedBytes +=
-            (long double)sv_compressedBpsWindow[sampleIndex];
+            (WIDE_FLOAT)sv_compressedBpsWindow[sampleIndex];
 
         sv_uncompressedBpsWindow[sampleIndex] =
             sv_uncompressedBpsWindow[sampleIndex + 1];
         uncompressedBytes = (float)(
-            (long double)uncompressedBytes +
-            (long double)sv_uncompressedBpsWindow[sampleIndex]);
+            (WIDE_FLOAT)uncompressedBytes +
+            (WIDE_FLOAT)sv_uncompressedBpsWindow[sampleIndex]);
     }
 
     sv_compressedBpsWindow[
         SERVER_AVERAGE_BPS_WINDOW_COUNT - 1] =
         sv_totalBytesSentThisFrame;
-    compressedBytes += (long double)sv_totalBytesSentThisFrame;
+    compressedBytes += (WIDE_FLOAT)sv_totalBytesSentThisFrame;
 
     sv_uncompressedBpsWindow[
         SERVER_AVERAGE_BPS_WINDOW_COUNT - 1] =
         sv_totalUncompressedBytesThisFrame;
     uncompressedBytes = (float)(
-        (long double)uncompressedBytes +
-        (long double)sv_totalUncompressedBytesThisFrame);
+        (WIDE_FLOAT)uncompressedBytes +
+        (WIDE_FLOAT)sv_totalUncompressedBytesThisFrame);
 
     if (sv_totalBytesSentThisFrame >=
         sv_compressedBpsMax) {
@@ -520,17 +520,17 @@ void SV_SendClientMessages(void)
     /* 0x00466eaf..0x00466f27 keeps both scaled byte totals and the current
      * compression ratio on the x87 stack through all seven variadic
      * arguments. Only the running ratio sum is rounded to float. */
-    const long double uncompressedBytesRaw =
-        (long double)uncompressedBytes *
-        (long double)0.05000000074505806f;
-    const long double compressedBytesRaw =
-        compressedBytes * (long double)0.05000000074505806f;
-    const long double compressionRatioRaw =
-        ((long double)1.0f -
+    const WIDE_FLOAT uncompressedBytesRaw =
+        (WIDE_FLOAT)uncompressedBytes *
+        (WIDE_FLOAT)0.05000000074505806f;
+    const WIDE_FLOAT compressedBytesRaw =
+        compressedBytes * (WIDE_FLOAT)0.05000000074505806f;
+    const WIDE_FLOAT compressionRatioRaw =
+        ((WIDE_FLOAT)1.0f -
          compressedBytesRaw / uncompressedBytesRaw) *
-        (long double)100.0f;
+        (WIDE_FLOAT)100.0f;
     sv_averageCompressionRatioSum = (float)(
-        (long double)sv_averageCompressionRatioSum +
+        (WIDE_FLOAT)sv_averageCompressionRatioSum +
         compressionRatioRaw);
     ++sv_averageCompressionRatioCount;
 
@@ -539,12 +539,12 @@ void SV_SendClientMessages(void)
         "ubps(%2.0f) upk(%i) cr(%2.2f) "
         "acr(%2.2f)\n",
         (double)(compressedBytesRaw /
-                 (long double)sentClientCount),
+                 (WIDE_FLOAT)sentClientCount),
         (double)compressedBytesRaw,
         sv_compressedBpsMax,
         (double)uncompressedBytesRaw,
         sv_uncompressedBpsMax,
         (double)compressionRatioRaw,
-        (double)((long double)sv_averageCompressionRatioSum /
-                 (long double)sv_averageCompressionRatioCount));
+        (double)((WIDE_FLOAT)sv_averageCompressionRatioSum /
+                 (WIDE_FLOAT)sv_averageCompressionRatioCount));
 }

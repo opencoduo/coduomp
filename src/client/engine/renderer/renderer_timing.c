@@ -12,8 +12,8 @@ float R_UpdateOverTime(float currentValue, float targetValue,
         if (riseTime <= 0)
             return targetValue;
 
-        const long double candidate =
-            (long double)elapsedTime / riseTime + currentValue;
+        const WIDE_FLOAT candidate =
+            (WIDE_FLOAT)elapsedTime / riseTime + currentValue;
         currentValue = (float)candidate;
         if (candidate > targetValue)
             return targetValue;
@@ -21,9 +21,9 @@ float R_UpdateOverTime(float currentValue, float targetValue,
         if (fallTime <= 0)
             return targetValue;
 
-        const long double candidate =
-            (long double)currentValue -
-            (long double)elapsedTime / fallTime;
+        const WIDE_FLOAT candidate =
+            (WIDE_FLOAT)currentValue -
+            (WIDE_FLOAT)elapsedTime / fallTime;
         currentValue = (float)candidate;
         if (candidate < targetValue)
             return targetValue;

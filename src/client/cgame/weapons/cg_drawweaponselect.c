@@ -126,9 +126,9 @@ void CG_DrawWeaponSelect(void)
                 /* frameMsec enters via a bare FILD fed straight into FMUL 0.01f
                  * (0x30046d29 FILD; 0x30046d2d FMUL), so drop the (float) cast
                  * (Class 4). */
-                long double scaleRaw =
-                    (long double)*scale -
-                    (long double)frameMsec * (long double)0.01f;
+                WIDE_FLOAT scaleRaw =
+                    (WIDE_FLOAT)*scale -
+                    (WIDE_FLOAT)frameMsec * (WIDE_FLOAT)0.01f;
                 *scale = (float)scaleRaw; /* [0x3007bdb4] */
                 if (scaleRaw < 0.0L)
                     *scale = 0.0f;
@@ -149,9 +149,9 @@ void CG_DrawWeaponSelect(void)
             if (*scale < 1.0f && frameMsec != 0) {
                 /* Bare FILD into FMUL 0.01f (0x30046dbf FILD; 0x30046dc3 FMUL);
                  * drop the (float) cast (Class 4). */
-                long double scaleRaw =
-                    (long double)*scale +
-                    (long double)frameMsec * (long double)0.01f;
+                WIDE_FLOAT scaleRaw =
+                    (WIDE_FLOAT)*scale +
+                    (WIDE_FLOAT)frameMsec * (WIDE_FLOAT)0.01f;
                 *scale = (float)scaleRaw;
                 if (scaleRaw > 1.0L)
                     *scale = 1.0f;
@@ -220,18 +220,18 @@ void CG_DrawWeaponSelect(void)
                     if (cg_weaponSelectTransition != 0.0f) {
                         /* Bare FILD into FMUL 0.006666667f (0x30046f2f FILD;
                          * 0x30046f33 FMUL); drop the (float) cast (Class 4). */
-                        long double step =
-                            (long double)frameMsec *
-                            (long double)0.006666667f;
+                        WIDE_FLOAT step =
+                            (WIDE_FLOAT)frameMsec *
+                            (WIDE_FLOAT)0.006666667f;
                         if (cg_weaponSelectTransition < 0.0f) {
-                            long double transitionRaw =
-                                (long double)cg_weaponSelectTransition + step;
+                            WIDE_FLOAT transitionRaw =
+                                (WIDE_FLOAT)cg_weaponSelectTransition + step;
                             cg_weaponSelectTransition = (float)transitionRaw;
                             if (transitionRaw > 0.0L)
                                 cg_weaponSelectTransition = 0.0f;
                         } else {
-                            long double transitionRaw =
-                                (long double)cg_weaponSelectTransition - step;
+                            WIDE_FLOAT transitionRaw =
+                                (WIDE_FLOAT)cg_weaponSelectTransition - step;
                             cg_weaponSelectTransition = (float)transitionRaw;
                             if (transitionRaw < 0.0L)
                                 cg_weaponSelectTransition = 0.0f;
@@ -244,12 +244,12 @@ void CG_DrawWeaponSelect(void)
                  * pos[0]=8 (the strip row), pos[1]=iconHeight+10 (first alt
                  * row), each further row 34 lower ([0x3007bf20]; the mcode
                  * builds it with a 4-unrolled loop + remainder). */
-                long double iconHeightRaw =
-                    ((long double)*scale + 1.0L) * 32.0L;
+                WIDE_FLOAT iconHeightRaw =
+                    ((WIDE_FLOAT)*scale + 1.0L) * 32.0L;
                 float iconHeight = (float)iconHeightRaw;
-                long double iconWidthRaw;
+                WIDE_FLOAT iconWidthRaw;
                 if (weaponInfo->wideListIcon) {
-                    iconWidthRaw = (long double)iconHeight * 2.0L;
+                    iconWidthRaw = (WIDE_FLOAT)iconHeight * 2.0L;
                 } else {
                     iconWidthRaw = iconHeightRaw;
                 }
@@ -258,7 +258,7 @@ void CG_DrawWeaponSelect(void)
                 pos[1] = iconHeight + 10.0f; /* [0x3007bda4] */
                 int32_t posIndex = 2;
                 if (count >= 6) {
-                    long double posRaw = (long double)pos[1];
+                    WIDE_FLOAT posRaw = (WIDE_FLOAT)pos[1];
                     for (; posIndex < 6; ++posIndex) {
                         posRaw += 34.0L;
                         pos[posIndex] = (float)posRaw;
@@ -271,7 +271,7 @@ void CG_DrawWeaponSelect(void)
                  * common "back up half the expanded slot width" term both
                  * draw paths center on. */
                 float iconHalfBack =
-                    (float)(iconWidthRaw * (long double)-0.5f);
+                    (float)(iconWidthRaw * (WIDE_FLOAT)-0.5f);
 
                 /* 0x30047031..0x300471bc: draw the alt chain, dim (current
                  * gray color), stopping at the selected weapon. Sizes are
@@ -281,10 +281,10 @@ void CG_DrawWeaponSelect(void)
                      w = bg_weaponInfos[w]->altWeapon) {
                     weaponInfo_t *altInfo = bg_weaponInfos[w];          /* 0x30047048 */
                     cgWeaponInfo_t *altCgInfo = &cg_weaponInfos[w];  /* 0x30047051 */
-                    long double drawWidthRaw =
+                    WIDE_FLOAT drawWidthRaw =
                         altInfo->wideListIcon ? 64.0L : 32.0L;
                     float drawHeight = 32.0f; /* 0x30047066: [ESP+0x14]=0x42000000 */
-                    long double yRaw;
+                    WIDE_FLOAT yRaw;
 
                     if (cg_weaponSelectTransition != 0.0f) {
                         /* 0x30047091..0x300470c7: slide row: lerp from pos[1]
@@ -298,10 +298,10 @@ void CG_DrawWeaponSelect(void)
                                 ? CG_WEAPON_SELECT_DIRECTION_BACKWARD
                                 : CG_WEAPON_SELECT_DIRECTION_FORWARD;
                         int32_t target = (1 + dir) % count;
-                        yRaw = (long double)pos[1] -
-                               ((long double)pos[1] -
-                                (long double)pos[target]) *
-                                   (long double)shift;
+                        yRaw = (WIDE_FLOAT)pos[1] -
+                               ((WIDE_FLOAT)pos[1] -
+                                (WIDE_FLOAT)pos[target]) *
+                                   (WIDE_FLOAT)shift;
 
                         /* 0x300470cb..0x30047110: while sliding toward the
                          * strip (transition > 0, or the two-weapon chain's
@@ -310,8 +310,8 @@ void CG_DrawWeaponSelect(void)
                          * (FMULP ST3 scales the width, FMUL 32 the height). */
                         if (cg_weaponSelectTransition > 0.0f
                             || (count == 2 && cg_weaponSelectTransition < 0.0f)) {
-                            long double growRaw =
-                                (long double)shift * (long double)*scale +
+                            WIDE_FLOAT growRaw =
+                                (WIDE_FLOAT)shift * (WIDE_FLOAT)*scale +
                                 1.0L;
                             drawWidthRaw *= growRaw;
                             drawHeight = (float)(growRaw * 32.0L);
@@ -329,16 +329,16 @@ void CG_DrawWeaponSelect(void)
                     cgame_syscall(
                         CG_R_DRAWSTRETCHPIC,
                         CG_FloatBits((float)(
-                            ((long double)x + (long double)iconHalfBack -
+                            ((WIDE_FLOAT)x + (WIDE_FLOAT)iconHalfBack -
                              drawWidthRaw * 0.5L) *
-                            (long double)cgs.screenXScale)),
+                            (WIDE_FLOAT)cgs.screenXScale)),
                         CG_FloatBits((float)(
-                            yRaw * (long double)cgs.screenYScale)),
+                            yRaw * (WIDE_FLOAT)cgs.screenYScale)),
                         CG_FloatBits((float)(
-                            drawWidthRaw * (long double)cgs.screenXScale)),
+                            drawWidthRaw * (WIDE_FLOAT)cgs.screenXScale)),
                         CG_FloatBits((float)(
-                            (long double)drawHeight *
-                            (long double)cgs.screenYScale)),
+                            (WIDE_FLOAT)drawHeight *
+                            (WIDE_FLOAT)cgs.screenYScale)),
                         CG_FloatBits(0.0f), CG_FloatBits(0.0f),
                         CG_FloatBits(1.0f), CG_FloatBits(1.0f),
                         (intptr_t)altCgInfo->hudIconShader);
@@ -372,12 +372,12 @@ void CG_DrawWeaponSelect(void)
                     float targetPos = target < 0 ? color[3] : pos[target];
                     /* 0x3004722c..0x3004724f: the difference and its product
                      * stay on the x87 stack until the ySel store. */
-                    ySel = (float)((long double)pos[0] -
-                                   ((long double)pos[0] - (long double)targetPos) * (long double)shift);
+                    ySel = (float)((WIDE_FLOAT)pos[0] -
+                                   ((WIDE_FLOAT)pos[0] - (WIDE_FLOAT)targetPos) * (WIDE_FLOAT)shift);
                     /* 0x30047253..0x30047264: the selected icon shrinks from
                      * the expanded size as it slides away: factor
                      * 1 + (1-|transition|)*scale, one x87 chain stored once. */
-                    growSel = (float)((1.0L - (long double)shift) * (long double)*scale + 1.0L);
+                    growSel = (float)((1.0L - (WIDE_FLOAT)shift) * (WIDE_FLOAT)*scale + 1.0L);
                 } else {
                     /* 0x30047270..0x30047281 */
                     ySel = pos[0];
@@ -390,7 +390,7 @@ void CG_DrawWeaponSelect(void)
                 float selHeight = growSel * 32.0f;
                 /* 0x300472ae..0x300472ca: x + iconHalfBack stays on the x87
                  * stack into the half-width subtraction. */
-                CG_DrawPic((float)((long double)x + (long double)iconHalfBack - (long double)selWidth * 0.5L), ySel,
+                CG_DrawPic((float)((WIDE_FLOAT)x + (WIDE_FLOAT)iconHalfBack - (WIDE_FLOAT)selWidth * 0.5L), ySel,
                            selWidth, selHeight,
                            (qhandle_t)cgWeaponInfo->hudIconShader);
 

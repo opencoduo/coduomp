@@ -69,12 +69,12 @@ void CG_DebugCircle(const vec3_t dir, const vec3_t center, float radius,
      * Stored at [ESP+0x34/0x38/0x3c].
      */
     vec3_t up;
-    up[0] = (float)((long double)forward[1] * (long double)right[2] -
-                    (long double)forward[2] * (long double)right[1]);
-    up[1] = (float)((long double)forward[2] * (long double)right[0] -
-                    (long double)forward[0] * (long double)right[2]);
-    up[2] = (float)((long double)forward[0] * (long double)right[1] -
-                    (long double)forward[1] * (long double)right[0]);
+    up[0] = (float)((WIDE_FLOAT)forward[1] * (WIDE_FLOAT)right[2] -
+                    (WIDE_FLOAT)forward[2] * (WIDE_FLOAT)right[1]);
+    up[1] = (float)((WIDE_FLOAT)forward[2] * (WIDE_FLOAT)right[0] -
+                    (WIDE_FLOAT)forward[0] * (WIDE_FLOAT)right[2]);
+    up[2] = (float)((WIDE_FLOAT)forward[0] * (WIDE_FLOAT)right[1] -
+                    (WIDE_FLOAT)forward[1] * (WIDE_FLOAT)right[0]);
 
     /*
      * 0x3001da74..0x3001db10: generate 16 points evenly spaced around the circle.
@@ -98,26 +98,26 @@ void CG_DebugCircle(const vec3_t dir, const vec3_t center, float radius,
         int i;
         for (i = 0; i < 16; i++) {
             float indexAsFloat = (float)i;          /* FILD/FSTP at 0x3001da74 */
-            float angle = (float)((long double)indexAsFloat *
-                                  (long double)0.39269909f);
+            float angle = (float)((WIDE_FLOAT)indexAsFloat *
+                                  (WIDE_FLOAT)0.39269909f);
             float sine;
             float cosine;
             coduo_x87_sincosf(angle, &sine, &cosine);
             /* 0x3001daa0..0x3001dac5 scales and stores sine first, then cosine. */
-            float s = (float)((long double)sine * (long double)radius);
-            float c = (float)((long double)cosine * (long double)radius);
+            float s = (float)((WIDE_FLOAT)sine * (WIDE_FLOAT)radius);
+            float c = (float)((WIDE_FLOAT)cosine * (WIDE_FLOAT)radius);
             /* FADDP sums the two products FIRST, then FADD center[k]
              * (0x3001dac9..0x3001db0d) — the association is part of the
              * rounding behavior, so center[k] is added last. */
             points[i][0] = (float)(
-                (long double)right[0] * (long double)c +
-                (long double)up[0] * (long double)s + (long double)center[0]);
+                (WIDE_FLOAT)right[0] * (WIDE_FLOAT)c +
+                (WIDE_FLOAT)up[0] * (WIDE_FLOAT)s + (WIDE_FLOAT)center[0]);
             points[i][1] = (float)(
-                (long double)right[1] * (long double)c +
-                (long double)up[1] * (long double)s + (long double)center[1]);
+                (WIDE_FLOAT)right[1] * (WIDE_FLOAT)c +
+                (WIDE_FLOAT)up[1] * (WIDE_FLOAT)s + (WIDE_FLOAT)center[1]);
             points[i][2] = (float)(
-                (long double)right[2] * (long double)c +
-                (long double)up[2] * (long double)s + (long double)center[2]);
+                (WIDE_FLOAT)right[2] * (WIDE_FLOAT)c +
+                (WIDE_FLOAT)up[2] * (WIDE_FLOAT)s + (WIDE_FLOAT)center[2]);
         }
     }
 

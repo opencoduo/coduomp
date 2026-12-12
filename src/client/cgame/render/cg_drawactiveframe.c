@@ -210,16 +210,16 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
      * unordered values fall through and are multiplied just like C !=. */
     if (cg.shellshockMouseSensitivityScale != 0.0f) {
         shellshockBlend = (float)(
-            (long double)shellshockBlend *
-            (long double)cg.shellshockMouseSensitivityScale);
+            (WIDE_FLOAT)shellshockBlend *
+            (WIDE_FLOAT)cg.shellshockMouseSensitivityScale);
     }
 
-    viewAngleOffset[0] = (float)((long double)cg.adsViewErrorAngles[0] +
-                                 (long double)cg.viewKickAngles[0]);
-    viewAngleOffset[1] = (float)((long double)cg.adsViewErrorAngles[1] +
-                                 (long double)cg.viewKickAngles[1]);
-    viewAngleOffset[2] = (float)((long double)cg.adsViewErrorAngles[2] +
-                                 (long double)cg.viewKickAngles[2]);
+    viewAngleOffset[0] = (float)((WIDE_FLOAT)cg.adsViewErrorAngles[0] +
+                                 (WIDE_FLOAT)cg.viewKickAngles[0]);
+    viewAngleOffset[1] = (float)((WIDE_FLOAT)cg.adsViewErrorAngles[1] +
+                                 (WIDE_FLOAT)cg.viewKickAngles[1]);
+    viewAngleOffset[2] = (float)((WIDE_FLOAT)cg.adsViewErrorAngles[2] +
+                                 (WIDE_FLOAT)cg.viewKickAngles[2]);
 
     trap_SetUserCmdAimValues(viewAngleOffset);
     trap_SetUserCmdValue(cg_weaponSelect_vmCvar.integer, shellshockBlend);

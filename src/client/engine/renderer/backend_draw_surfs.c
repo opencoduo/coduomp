@@ -263,13 +263,13 @@ void RB_RenderDrawSurfList(const drawSurf_t *drawSurfs,
                 backEnd.currentEntity = entity;
                 /* 0x4bee0c..0x4bee4e stores the entity-relative time but
                  * retains it for the shader offset subtraction. */
-                const long double entityTimeRaw =
-                    (long double)originalFloatTime -
-                    (long double)entity->e.shaderTime;
+                const WIDE_FLOAT entityTimeRaw =
+                    (WIDE_FLOAT)originalFloatTime -
+                    (WIDE_FLOAT)entity->e.shaderTime;
                 backEnd.refdef.floatTime = (float)entityTimeRaw;
                 tess.shaderTime = (float)(
                     entityTimeRaw -
-                    (long double)shader->timeOffset);
+                    (WIDE_FLOAT)shader->timeOffset);
 
                 if ((shader->flags & SHADER_FLAG_ENTITY_MERGABLE) != 0) {
                     backEnd.orientation = backEnd.viewParms.world;

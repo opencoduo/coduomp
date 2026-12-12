@@ -92,9 +92,9 @@ void PM_Jump(float jumpHeight)
      * st0 through the optional FDIVP and the FSQRT with NO intervening float store
      * (FSTP [velocity[2]] @ 0x30008cde is the only rounding), so launchEnergy is
      * long double and gravity feeds a bare FILD (no (float) cast). */
-    long double launchEnergy =
-        (long double)launchGravity *
-        ((long double)jumpHeight + (long double)jumpHeight);
+    WIDE_FLOAT launchEnergy =
+        (WIDE_FLOAT)launchGravity *
+        ((WIDE_FLOAT)jumpHeight + (WIDE_FLOAT)jumpHeight);
 
     if ((launchFlags & PMF_WALLJUMP) != 0 &&
         launchPs->pmTime <= 1800) {

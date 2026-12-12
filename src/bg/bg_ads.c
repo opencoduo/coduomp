@@ -221,14 +221,14 @@ void PM_UpdateAimDownSightLerp(void)
         ps->adsFraction = wantAds != qfalse ? 1.0f : 0.0f;
     } else if (wantAds != qfalse) {
         ps->adsFraction = (float)(
-            (long double)ps->adsFraction +
-            (long double)pml.msec *
-                (long double)weaponInfo->adsFireDelayRate);
+            (WIDE_FLOAT)ps->adsFraction +
+            (WIDE_FLOAT)pml.msec *
+                (WIDE_FLOAT)weaponInfo->adsFireDelayRate);
     } else {
         ps->adsFraction = (float)(
-            (long double)ps->adsFraction -
-            (long double)pml.msec *
-                (long double)weaponInfo->adsFireDelayOutRate);
+            (WIDE_FLOAT)ps->adsFraction -
+            (WIDE_FLOAT)pml.msec *
+                (WIDE_FLOAT)weaponInfo->adsFireDelayOutRate);
     }
 
     if (ps->adsFraction >= 1.0f) {

@@ -97,9 +97,9 @@ void CG_OffsetThirdPersonView(void)
     {
         const float negativeRange = -cg_thirdPersonRange_vmCvar.value;
 
-        camera[0] = (float)((long double)negativeRange * forward[0] + camera[0]);
-        camera[1] = (float)((long double)negativeRange * forward[1] + camera[1]);
-        camera[2] = (float)((long double)negativeRange * forward[2] + camera[2]);
+        camera[0] = (float)((WIDE_FLOAT)negativeRange * forward[0] + camera[0]);
+        camera[1] = (float)((WIDE_FLOAT)negativeRange * forward[1] + camera[1]);
+        camera[2] = (float)((WIDE_FLOAT)negativeRange * forward[2] + camera[2]);
     }
 
     CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, camera,
@@ -113,7 +113,7 @@ void CG_OffsetThirdPersonView(void)
         camera[1] = trace.endpos[1];
         /* 0x3003f827..0x3003f861: 1 - fraction, the lift multiply and the
          * endpos add form one x87 chain with a single binary32 store. */
-        camera[2] = (float)((1.0L - (long double)trace.fraction) * CG_THIRD_PERSON_COLLISION_LIFT + trace.endpos[2]);
+        camera[2] = (float)((1.0L - (WIDE_FLOAT)trace.fraction) * CG_THIRD_PERSON_COLLISION_LIFT + trace.endpos[2]);
 
         CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, camera,
                            traceMaxs, &trace,
@@ -152,8 +152,8 @@ void CG_OffsetThirdPersonView(void)
      * not rounded to float); the x87 adapter keeps the argument in ST0 and the
      * store to horizontalDistance (0x3003f94c FSTP DWORD) is the only rounding. */
     horizontalDistance = (float)coduomp_crt_sqrtl(
-        (long double)focusPoint[0] * focusPoint[0] +
-        (long double)focusPoint[1] * focusPoint[1]);
+        (WIDE_FLOAT)focusPoint[0] * focusPoint[0] +
+        (WIDE_FLOAT)focusPoint[1] * focusPoint[1]);
     if (horizontalDistance < CG_THIRD_PERSON_MIN_HORIZONTAL_DISTANCE) {
         horizontalDistance = CG_THIRD_PERSON_MIN_HORIZONTAL_DISTANCE;
     }
@@ -161,7 +161,7 @@ void CG_OffsetThirdPersonView(void)
         /* _CIatan2 consumes both float loads in x87 precision, then the
          * original explicitly rounds its result to float before scaling. */
         float pitchRadians = (float)coduomp_crt_atan2l(
-            (long double)focusPoint[2], (long double)horizontalDistance);
+            (WIDE_FLOAT)focusPoint[2], (WIDE_FLOAT)horizontalDistance);
         cg.refdefViewAngles[0] =
             pitchRadians * CG_NEGATIVE_RADIANS_TO_DEGREES;
     }

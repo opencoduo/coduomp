@@ -1,6 +1,7 @@
 #ifndef BG_PMOVE_H
 #define BG_PMOVE_H
 
+#include "compat/coduo_x87_eval.h"
 #include "bg_animation.h"
 #include "bg_movement.h"
 #include "qcommon/entity_state_types.h"
@@ -46,8 +47,8 @@ void PM_trace(trace_t *results, const vec3_t start, const vec3_t mins,
 float PM_CmdScale(const usercmd_t *command);
 float PM_CmdScale_Walk(const usercmd_t *command);
 void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel);
-long double PM_GetSlowdownFriction(void);
-long double PM_GetJumpFactor(void);
+WIDE_FLOAT PM_GetSlowdownFriction(void);
+WIDE_FLOAT PM_GetJumpFactor(void);
 void PM_Friction(void);
 void PM_Jump(float jumpHeight);
 qboolean PM_CheckJump(void);
@@ -177,12 +178,12 @@ void PM_SetProneMovementOverride(void);
 /* Original BG/viewheight dependencies used by the shared pmove cluster. */
 int32_t BG_ExecuteCommand(playerState_t *ps, int32_t stateIndex,
                           int32_t moveType, qboolean restartSame);
-long double PM_GetViewHeightLerp(int32_t fromViewheight,
+WIDE_FLOAT PM_GetViewHeightLerp(int32_t fromViewheight,
                                  int32_t toViewheight);
 int32_t PM_GetViewHeightLerpTime(const playerState_t *ps,
                                  int32_t fromViewheight,
                                  int32_t viewHeightLerpDown);
-long double PM_ViewHeightTableLerp(int32_t percent,
+WIDE_FLOAT PM_ViewHeightTableLerp(int32_t percent,
                                    const pmLerpEntry_t *table,
                                    float *outOriginAdjust);
 void PM_ViewHeightAdjust(void);

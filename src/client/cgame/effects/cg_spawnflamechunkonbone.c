@@ -119,11 +119,11 @@ void CG_SpawnFlameChunkOnBone(centity_t *slot, const vec3_t pos,
      * trajectory timestamps. field_48 = spawn time; field_50 = spawn time +
      * 2*durationMsec (the chunk's end/expire time). Both doubles. */
     chunk->ownerClientNum = chunk->ownerInfoIndex;
-    long double spawnTimeWide =
-        (long double)cg_flameTime;
+    WIDE_FLOAT spawnTimeWide =
+        (WIDE_FLOAT)cg_flameTime;
     chunk->spawnTime = (double)spawnTimeWide;
     chunk->endTime = (double)(
-        (long double)durationMsec * 2.0L + spawnTimeWide);
+        (WIDE_FLOAT)durationMsec * 2.0L + spawnTimeWide);
 
     /* 0x30023e32: with no explicit position, skip the position-transform entirely
      * (field_70/74/78 are left as CG_SpawnFlameChunk initialized them). */
@@ -186,25 +186,25 @@ void CG_SpawnFlameChunkOnBone(centity_t *slot, const vec3_t pos,
              * consumed unrounded via FMUL ST2/ST3/ST4, so it must not be a float
              * local. Each dot product's FADDP chain order is
              * (col2*dz + col1*dy) + col0*dx, not row-major. */
-            long double dx =
-                (long double)pos[0] - (long double)world.origin[0];
+            WIDE_FLOAT dx =
+                (WIDE_FLOAT)pos[0] - (WIDE_FLOAT)world.origin[0];
             float dy = (float)(
-                (long double)pos[1] - (long double)world.origin[1]);
+                (WIDE_FLOAT)pos[1] - (WIDE_FLOAT)world.origin[1]);
             float dz = (float)(
-                (long double)pos[2] - (long double)world.origin[2]);
+                (WIDE_FLOAT)pos[2] - (WIDE_FLOAT)world.origin[2]);
 
-            long double localX =
-                (long double)world.axis[0][2] * (long double)dz +
-                (long double)world.axis[0][1] * (long double)dy +
-                (long double)world.axis[0][0] * dx;
-            long double localY =
-                (long double)world.axis[1][2] * (long double)dz +
-                (long double)world.axis[1][1] * (long double)dy +
-                (long double)world.axis[1][0] * dx;
-            long double localZ =
-                (long double)world.axis[2][2] * (long double)dz +
-                (long double)world.axis[2][1] * (long double)dy +
-                (long double)world.axis[2][0] * dx;
+            WIDE_FLOAT localX =
+                (WIDE_FLOAT)world.axis[0][2] * (WIDE_FLOAT)dz +
+                (WIDE_FLOAT)world.axis[0][1] * (WIDE_FLOAT)dy +
+                (WIDE_FLOAT)world.axis[0][0] * dx;
+            WIDE_FLOAT localY =
+                (WIDE_FLOAT)world.axis[1][2] * (WIDE_FLOAT)dz +
+                (WIDE_FLOAT)world.axis[1][1] * (WIDE_FLOAT)dy +
+                (WIDE_FLOAT)world.axis[1][0] * dx;
+            WIDE_FLOAT localZ =
+                (WIDE_FLOAT)world.axis[2][2] * (WIDE_FLOAT)dz +
+                (WIDE_FLOAT)world.axis[2][1] * (WIDE_FLOAT)dy +
+                (WIDE_FLOAT)world.axis[2][0] * dx;
 
             /* 0x30023f3e rounds Z into a temporary first; X and Y are then
              * stored from their still-extended x87 values, followed by Z's raw
@@ -226,16 +226,16 @@ position_ready:
     /* 0x30023f64..0x30023fa9: finalize the lifetime/scale fields and stamp the
      * drift-start timestamp (field_80). field_138 is the chunk life-rate
      * (2*count) / (field_50 - field_48); field_130 is stamped with cg_flameTime. */
-    long double driftStartWide =
-        (long double)cg_flameTime;
+    WIDE_FLOAT driftStartWide =
+        (WIDE_FLOAT)cg_flameTime;
     int32_t originFlameTime = cg_flameTime;
     chunk->driftStartTime = (double)driftStartWide;    /* 0x30023f77: FST QWORD (non-pop) */
     chunk->soundAmpRate = 1.0f;                       /* 0x30023f85: MOV [EBX+0xb8],0x3f800000 */
     chunk->lifeFraction = 0.0f;                       /* 0x30023f8f: MOV [EBX+0xe8],0 */
     chunk->lifeRate = (double)(
-        ((long double)count + (long double)count) /
-        ((long double)chunk->endTime -
-         (long double)chunk->spawnTime));
+        ((WIDE_FLOAT)count + (WIDE_FLOAT)count) /
+        ((WIDE_FLOAT)chunk->endTime -
+         (WIDE_FLOAT)chunk->spawnTime));
     chunk->lifeStartTime = (double)driftStartWide;
 
     /* 0x30023faf: compute the chunk's initial world origin (into field_d8 vec3),

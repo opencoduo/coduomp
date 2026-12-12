@@ -34,7 +34,7 @@ void BG_CalculateWeaponPosition_BasePosition_angles(
      * (0x30014f17 FDIVP) and the ADS fade (0x3001513e..0x30015140) stay on
      * the x87 stack through their compares and multiplies, so it is long
      * double (a float local would insert roundings the DLL does not have). */
-    long double fraction;
+    WIDE_FLOAT fraction;
     float target[3] = { 0.0f, 0.0f, 0.0f };
     int i;
 
@@ -59,10 +59,10 @@ void BG_CalculateWeaponPosition_BasePosition_angles(
      * rotation vector. ADS removes this base-position rotation linearly. */
     if (state->speed > threshold &&
         ps->weaponState != WEAPON_STATE_RELOADING) {
-        fraction = ((long double)state->speed -
-                    (long double)threshold) /
-                   ((long double)ps->speed -
-                    (long double)threshold);
+        fraction = ((WIDE_FLOAT)state->speed -
+                    (WIDE_FLOAT)threshold) /
+                   ((WIDE_FLOAT)ps->speed -
+                    (WIDE_FLOAT)threshold);
         if (fraction < 0.0f) {
             fraction = 0.0f;
         } else if (fraction > 1.0f) {
@@ -77,7 +77,7 @@ void BG_CalculateWeaponPosition_BasePosition_angles(
     if (ps->adsFraction != 0.0f) {
         /* 0x30015028..0x3001502e: 1-ads stays in ST0 unrounded across the
          * three FMUL/FSTP pairs -- long double, not float. */
-        long double hipFraction = 1.0f - (long double)ps->adsFraction;
+        WIDE_FLOAT hipFraction = 1.0f - (WIDE_FLOAT)ps->adsFraction;
         target[0] *= hipFraction;
         target[1] *= hipFraction;
         target[2] *= hipFraction;
@@ -92,21 +92,21 @@ void BG_CalculateWeaponPosition_BasePosition_angles(
     for (i = 0; i < 3; ++i) {
         float current = (*moveOffset)[i];
         float rate;
-        long double delta;
+        WIDE_FLOAT delta;
         float limit;
 
         if (current == target[i]) {
             continue;
         }
 
-        rate = ((long double)ps->viewHeightCurrent ==
-                (long double)ps->proneViewHeight)
+        rate = ((WIDE_FLOAT)ps->viewHeightCurrent ==
+                (WIDE_FLOAT)ps->proneViewHeight)
              ? weapon->posProneRotRate
              : weapon->posRotRate;
         /* delta stays on the x87 stack unrounded from the FMUL chain at
          * 0x3001507b..0x30015092 through the FADD at 0x300150c0/0x300150ec;
          * only the limit is spilled to a float slot ([ESP+0x10]). */
-        delta = ((long double)target[i] - current) * rate * state->frameTime;
+        delta = ((WIDE_FLOAT)target[i] - current) * rate * state->frameTime;
 
         /* 0x3001509e/0x300150a0: the direction branch keys on current vs
          * target (unordered joins the negative path, as `<` does here). */
@@ -115,10 +115,10 @@ void BG_CalculateWeaponPosition_BasePosition_angles(
             if (delta < limit) {
                 delta = limit;                   /* 0x300150ba: min step up */
             }
-            long double currentWide =
-                (long double)current + delta;
+            WIDE_FLOAT currentWide =
+                (WIDE_FLOAT)current + delta;
             current = (float)currentWide;        /* FADD [ECX]; FST [ECX] */
-            if (currentWide > (long double)target[i]) {
+            if (currentWide > (WIDE_FLOAT)target[i]) {
                 current = target[i];             /* 0x300150fb: overshoot snap */
             }
         } else {
@@ -126,10 +126,10 @@ void BG_CalculateWeaponPosition_BasePosition_angles(
             if (delta > limit) {
                 delta = limit;                   /* 0x300150e6: min step down */
             }
-            long double currentWide =
-                (long double)current + delta;
+            WIDE_FLOAT currentWide =
+                (WIDE_FLOAT)current + delta;
             current = (float)currentWide;
-            if (currentWide < (long double)target[i]) {
+            if (currentWide < (WIDE_FLOAT)target[i]) {
                 current = target[i];
             }
         }
@@ -145,7 +145,7 @@ void BG_CalculateWeaponPosition_BasePosition_angles(
     } else if (ps->adsFraction < 0.5f) {
         /* 0x3001513e FADD ST0,ST0: the doubling is ads+ads (no 2.0 constant),
          * and the fade stays in ST0 unrounded across the three FMULs. */
-        fraction = 1.0f - ((long double)ps->adsFraction + ps->adsFraction);
+        fraction = 1.0f - ((WIDE_FLOAT)ps->adsFraction + ps->adsFraction);
         angles[0] += (*moveOffset)[0] * fraction;
         angles[1] += (*moveOffset)[1] * fraction;
         angles[2] += (*moveOffset)[2] * fraction;

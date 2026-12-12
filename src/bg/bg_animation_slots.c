@@ -137,7 +137,7 @@ static float bg_compat_initial_loop_time(const clientInfo_t *ci, int duration)
     const WIDE_FLOAT phase =
         (WIDE_FLOAT)(bg_compat_animation_time() % duration) / duration +
         (WIDE_FLOAT)ci->clientNum * 0.36f;
-    const int32_t phaseInteger = coduo_fp_to_i32_extended((long double)phase);
+    const int32_t phaseInteger = coduo_fp_to_i32_extended((WIDE_FLOAT)phase);
     return (float)(phase - phaseInteger);
 }
 

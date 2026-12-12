@@ -136,8 +136,8 @@ void CG_PlayerSprites(centity_t *cent)
         if ((eFlags & EF_HEADICON_TALKING) != 0) {
             CG_PlayerFloatSprite(cent, cgs.media.balloonShader,
                                  coduo_fp_to_i32_extended(
-                                     (long double)size -
-                                     (long double)CG_TALKBALLOON_SIZE_BIAS),
+                                     (WIDE_FLOAT)size -
+                                     (WIDE_FLOAT)CG_TALKBALLOON_SIZE_BIAS),
                                  0);
         }
     }

@@ -132,9 +132,9 @@ void CG_PredictPlayerState(void)
      * FMUL [0x3007be44] = 0x40c90fdb = 6.2831855f.) */
     int32_t randomPhase = coduo_crt_rand();
     phase = (float)(
-        (long double)randomPhase *
-        (long double)3.0517578e-05f *
-        (long double)6.2831855f);
+        (WIDE_FLOAT)randomPhase *
+        (WIDE_FLOAT)3.0517578e-05f *
+        (WIDE_FLOAT)6.2831855f);
 
     /* FSINCOS: st(0)=cos(phase), st(1)=sin(phase). */
     coduo_x87_sincosf(phase, &sinPhase, &cosPhase);
@@ -142,11 +142,11 @@ void CG_PredictPlayerState(void)
     /* Advance the x/y accumulators, wrapping each back into [0,360) with AngleMod.
      * x uses sin, y uses cos (proven by the FSTP store order after FSINCOS). */
     float nextErrorX = (float)(
-        (long double)sinPhase * (long double)magnitude +
-        (long double)cg.adsViewErrorAngles[0]);
+        (WIDE_FLOAT)sinPhase * (WIDE_FLOAT)magnitude +
+        (WIDE_FLOAT)cg.adsViewErrorAngles[0]);
     cg.adsViewErrorAngles[0] = AngleNormalize360(nextErrorX);
     float nextErrorY = (float)(
-        (long double)cosPhase * (long double)magnitude +
-        (long double)cg.adsViewErrorAngles[1]);
+        (WIDE_FLOAT)cosPhase * (WIDE_FLOAT)magnitude +
+        (WIDE_FLOAT)cg.adsViewErrorAngles[1]);
     cg.adsViewErrorAngles[1] = AngleNormalize360(nextErrorY);
 }

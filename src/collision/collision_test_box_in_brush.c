@@ -36,24 +36,24 @@ void CM_TestBoxInBrush(
     if (traceWork->sphere.use != qfalse) {
         while (sideCount != 0) {
             const cplane_t *const plane = side->plane;
-            const long double planeDistRaw =
-                (long double)plane->dist +
+            const WIDE_FLOAT planeDistRaw =
+                (WIDE_FLOAT)plane->dist +
                 traceWork->sphere.radius;
-            const long double sphereOffsetRaw =
-                ((long double)plane->normal[1] *
+            const WIDE_FLOAT sphereOffsetRaw =
+                ((WIDE_FLOAT)plane->normal[1] *
                      traceWork->sphere.offset[1] +
-                 (long double)plane->normal[0] *
+                 (WIDE_FLOAT)plane->normal[0] *
                      traceWork->sphere.offset[0]) +
-                (long double)plane->normal[2] *
+                (WIDE_FLOAT)plane->normal[2] *
                     traceWork->sphere.offset[2];
-            long double testPoint[3];
+            WIDE_FLOAT testPoint[3];
 
             if (sphereOffsetRaw > 0.0L) {
                 for (int32_t axis = 0;
                      axis < 3;
                      ++axis) {
                     testPoint[axis] =
-                        (long double)traceWork->start[axis] -
+                        (WIDE_FLOAT)traceWork->start[axis] -
                         traceWork->sphere.offset[axis];
                 }
             } else {
@@ -61,12 +61,12 @@ void CM_TestBoxInBrush(
                      axis < 3;
                      ++axis) {
                     testPoint[axis] =
-                        (long double)traceWork->start[axis] +
+                        (WIDE_FLOAT)traceWork->start[axis] +
                         traceWork->sphere.offset[axis];
                 }
             }
 
-            const long double distanceRaw =
+            const WIDE_FLOAT distanceRaw =
                 (testPoint[0] * plane->normal[0] +
                  testPoint[2] * plane->normal[2]) +
                 testPoint[1] * plane->normal[1] -
@@ -82,20 +82,20 @@ void CM_TestBoxInBrush(
             const cplane_t *const plane = side->plane;
             const float *const offset =
                 traceWork->offsets[plane->signbits];
-            const long double planeDistRaw =
-                (long double)plane->dist -
-                (((long double)offset[2] *
+            const WIDE_FLOAT planeDistRaw =
+                (WIDE_FLOAT)plane->dist -
+                (((WIDE_FLOAT)offset[2] *
                       plane->normal[2] +
-                  (long double)offset[0] *
+                  (WIDE_FLOAT)offset[0] *
                       plane->normal[0]) +
-                 (long double)offset[1] *
+                 (WIDE_FLOAT)offset[1] *
                      plane->normal[1]);
-            const long double distanceRaw =
-                ((long double)traceWork->start[1] *
+            const WIDE_FLOAT distanceRaw =
+                ((WIDE_FLOAT)traceWork->start[1] *
                      plane->normal[1] +
-                 (long double)traceWork->start[0] *
+                 (WIDE_FLOAT)traceWork->start[0] *
                      plane->normal[0]) +
-                (long double)traceWork->start[2] *
+                (WIDE_FLOAT)traceWork->start[2] *
                     plane->normal[2] -
                 planeDistRaw;
             if (distanceRaw > 0.0L)

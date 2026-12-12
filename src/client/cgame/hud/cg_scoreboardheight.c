@@ -52,7 +52,7 @@ float CG_ScoreboardHeight(int32_t *lineCount)
     // the sole caller's FCOMPP at 0x30037ba7 with no store), but `height` is
     // always a sum of exact small integers (10/66/28/12*n, all < 2^24), so that
     // rounding is provably a no-op -- the shared `float` decl is correct.
-    long double height = (float)SB_EMPTY_HEIGHT;
+    WIDE_FLOAT height = (float)SB_EMPTY_HEIGHT;
     *lineCount = 0;
 
     // 0x30036e5c..0x30036e6e: if either scored team (AXIS or ALLIES) has any

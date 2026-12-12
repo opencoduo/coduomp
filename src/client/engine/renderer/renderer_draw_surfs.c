@@ -54,12 +54,12 @@ float R_GetLodDist(const trRefEntity_t *entity)
      * binary32 spill before the square root. It rounds the distance before
      * applying scale/bias, then rounds again before the optional division. */
     lodDistance = (float)coduomp_crt_sqrtl(
-        ((long double)delta[2] * delta[2] +
-         (long double)delta[1] * delta[1]) +
-        (long double)delta[0] * delta[0]);
+        ((WIDE_FLOAT)delta[2] * delta[2] +
+         (WIDE_FLOAT)delta[1] * delta[1]) +
+        (WIDE_FLOAT)delta[0] * delta[0]);
     lodDistance = (float)(
-        (long double)lodDistance * tr.viewParms.lodScale +
-        (long double)tr.viewParms.lodBias);
+        (WIDE_FLOAT)lodDistance * tr.viewParms.lodScale +
+        (WIDE_FLOAT)tr.viewParms.lodBias);
     if (entity->e.nonNormalizedAxes != 0.0f)
         lodDistance /= entity->e.nonNormalizedAxes;
     return lodDistance;

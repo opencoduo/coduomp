@@ -30,7 +30,7 @@ void Com_Printf(const char *format, ...);
 int32_t Script_RoundToNearestInt(float value)
 {
     const double bias = 9.313225746154785e-10;
-    const long double biased = (long double)value + (long double)bias;
+    const WIDE_FLOAT biased = (WIDE_FLOAT)value + (WIDE_FLOAT)bias;
 
     return coduo_x87_fistp_i32(biased);
 }
@@ -180,11 +180,11 @@ int32_t PM_SlideMove(int32_t gravity)
         memcpy(&endVelocity[2], &ps->velocity[2], sizeof(float));
         memcpy(&endVelocity[1], &ps->velocity[1], sizeof(float));
         /* endVelocity[2] = ps->velocity[2] - ps->gravity * pml.frametime */
-        endVelocity[2] = (float)((long double)ps->velocity[2]
-            - (long double)gravityFloat * (long double)pml.frametime);
+        endVelocity[2] = (float)((WIDE_FLOAT)ps->velocity[2]
+            - (WIDE_FLOAT)gravityFloat * (WIDE_FLOAT)pml.frametime);
         /* ps->velocity[2] = (endVelocity[2] + ps->velocity[2]) * 0.5f  (0x3007bce8) */
-        ps->velocity[2] = (float)(((long double)endVelocity[2]
-            + (long double)ps->velocity[2]) * (long double)0.5f);
+        ps->velocity[2] = (float)(((WIDE_FLOAT)endVelocity[2]
+            + (WIDE_FLOAT)ps->velocity[2]) * (WIDE_FLOAT)0.5f);
         memcpy(&primal_velocity[2], &endVelocity[2], sizeof(float));
 
         if (pml.groundPlane) {                            /* 0x3000e9cd CMP [0x305395b0]; JZ */
@@ -217,14 +217,14 @@ int32_t PM_SlideMove(int32_t gravity)
     for (bumpcount = 0; bumpcount < PM_SLIDEMOVE_MAX_BUMPS; ++bumpcount) {
         /* end = ps->psOrigin + time_left * ps->velocity */
         ps = (playerState_t *)move->ps;
-        end[0] = (float)((long double)time_left * (long double)ps->velocity[0]
-            + (long double)ps->psOrigin[0]);
+        end[0] = (float)((WIDE_FLOAT)time_left * (WIDE_FLOAT)ps->velocity[0]
+            + (WIDE_FLOAT)ps->psOrigin[0]);
         ps = (playerState_t *)move->ps;
-        end[1] = (float)((long double)time_left * (long double)ps->velocity[1]
-            + (long double)ps->psOrigin[1]);
+        end[1] = (float)((WIDE_FLOAT)time_left * (WIDE_FLOAT)ps->velocity[1]
+            + (WIDE_FLOAT)ps->psOrigin[1]);
         ps = (playerState_t *)move->ps;
-        end[2] = (float)((long double)time_left * (long double)ps->velocity[2]
-            + (long double)ps->psOrigin[2]);
+        end[2] = (float)((WIDE_FLOAT)time_left * (WIDE_FLOAT)ps->velocity[2]
+            + (WIDE_FLOAT)ps->psOrigin[2]);
 
         /* PM_trace(&trace, start = ps->psOrigin, move->mins, move->maxs, end,
          *          passEntityNum = ps->psClientNum, traceType = move->traceMask).
@@ -246,9 +246,9 @@ int32_t PM_SlideMove(int32_t gravity)
         }
 
         {
-            long double traceFraction = (long double)trace.fraction;
+            WIDE_FLOAT traceFraction = (WIDE_FLOAT)trace.fraction;
             move = pm;                          /* 0x3000eaec */
-            if (traceFraction > (long double)0.0f) {
+            if (traceFraction > (WIDE_FLOAT)0.0f) {
             /* Moved some distance: commit the traced endpoint as the new origin. */
                 ps = (playerState_t *)move->ps;
                 memcpy(&ps->psOrigin[0], &trace.endpos[0], sizeof(float));
@@ -287,8 +287,8 @@ int32_t PM_SlideMove(int32_t gravity)
         }
 
         /* time_left -= time_left * trace.fraction */
-        time_left = (float)((long double)time_left
-            - (long double)trace.fraction * (long double)time_left);
+        time_left = (float)((WIDE_FLOAT)time_left
+            - (WIDE_FLOAT)trace.fraction * (WIDE_FLOAT)time_left);
 
         if (numplanes >= PM_SLIDEMOVE_MAX_CLIP_PLANES) { /* 0x3000eb79 CMP ESI,8; JGE f1a2 */
             /* Too many planes: bail. With debug >= 2 print MAX_CLIP_PLANES, then
@@ -315,11 +315,11 @@ int32_t PM_SlideMove(int32_t gravity)
                 /* Dot summed x,z,y (FADDP order 0x3000eba0..ebbf) and compared
                  * UNROUNDED on the x87 stack (no float store before the FCOMP),
                  * so it must stay inline in the compare. */
-                long double samePlaneDot =
-                    ((long double)trace.normal[2] * (long double)planes[i][2]
-                     + (long double)trace.normal[0] * (long double)planes[i][0])
-                    + (long double)trace.normal[1] * (long double)planes[i][1];
-                if (samePlaneDot > (long double)PM_SLIDEMOVE_SAME_PLANE_DOT) {
+                WIDE_FLOAT samePlaneDot =
+                    ((WIDE_FLOAT)trace.normal[2] * (WIDE_FLOAT)planes[i][2]
+                     + (WIDE_FLOAT)trace.normal[0] * (WIDE_FLOAT)planes[i][0])
+                    + (WIDE_FLOAT)trace.normal[1] * (WIDE_FLOAT)planes[i][1];
+                if (samePlaneDot > (WIDE_FLOAT)PM_SLIDEMOVE_SAME_PLANE_DOT) {
                     matched = i;
                     break;
                 }
@@ -336,14 +336,14 @@ int32_t PM_SlideMove(int32_t gravity)
                     move = pm;                  /* 0x3000ec11 */
                 }
                 ps = (playerState_t *)move->ps;
-                ps->velocity[0] = (float)((long double)trace.normal[0]
-                    + (long double)ps->velocity[0]);
+                ps->velocity[0] = (float)((WIDE_FLOAT)trace.normal[0]
+                    + (WIDE_FLOAT)ps->velocity[0]);
                 ps = (playerState_t *)move->ps;
-                ps->velocity[1] = (float)((long double)trace.normal[1]
-                    + (long double)ps->velocity[1]);
+                ps->velocity[1] = (float)((WIDE_FLOAT)trace.normal[1]
+                    + (WIDE_FLOAT)ps->velocity[1]);
                 ps = (playerState_t *)move->ps;
-                ps->velocity[2] = (float)((long double)trace.normal[2]
-                    + (long double)ps->velocity[2]);
+                ps->velocity[2] = (float)((WIDE_FLOAT)trace.normal[2]
+                    + (WIDE_FLOAT)ps->velocity[2]);
                 continue;                                 /* 0x3000ec4c JL f10d: next bump */
             }
         }
@@ -366,9 +366,9 @@ int32_t PM_SlideMove(int32_t gravity)
                 /* Summed x,z,y (FADDP order 0x3000ec97..ecaa), one rounding at
                  * the [ESP+0x18] store. */
                 float into = (float)(
-                    ((long double)planes[i][0] * (long double)ps->velocity[0]
-                     + (long double)planes[i][2] * (long double)ps->velocity[2])
-                    + (long double)ps->velocity[1] * (long double)planes[i][1]);
+                    ((WIDE_FLOAT)planes[i][0] * (WIDE_FLOAT)ps->velocity[0]
+                     + (WIDE_FLOAT)planes[i][2] * (WIDE_FLOAT)ps->velocity[2])
+                    + (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)planes[i][1]);
                 /* TEST AH,1 accepts both below and unordered x87 outcomes. */
                 if (!(into >= PM_SLIDEMOVE_INTO_PLANE_EPS)) {
                     offending = i;                        /* 0x3000ecd6 stores i (EDX) to [ESP+0x58] */
@@ -397,41 +397,41 @@ int32_t PM_SlideMove(int32_t gravity)
                  * (FADDP order 0x3000ed00..ed21). */
                 ps = (playerState_t *)move->ps;             /* 0x3000ecfd */
                 float dot = (float)(
-                    ((long double)ps->velocity[2] * (long double)planes[i][2]
-                     + (long double)ps->velocity[0] * (long double)planes[i][0])
-                    + (long double)ps->velocity[1] * (long double)planes[i][1]);
+                    ((WIDE_FLOAT)ps->velocity[2] * (WIDE_FLOAT)planes[i][2]
+                     + (WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)planes[i][0])
+                    + (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)planes[i][1]);
                 /* 0x3000ed2b..ed4a: JP (dot >= 0) -> FDIV 1.001; fall-through
                  * (dot < 0) -> FMUL 1.001 — canonical Q3 backoff scaling. */
                 float backoff = (dot < 0.0f)
-                    ? (float)((long double)dot * (long double)PM_OVERCLIP)
-                    : (float)((long double)dot / (long double)PM_OVERCLIP);
+                    ? (float)((WIDE_FLOAT)dot * (WIDE_FLOAT)PM_OVERCLIP)
+                    : (float)((WIDE_FLOAT)dot / (WIDE_FLOAT)PM_OVERCLIP);
 
                 /* Each backoff*plane product is spilled to a float slot
                  * ([ESP+0x14]) before the subtract — two roundings per lane. */
                 float scaled;
-                scaled = (float)((long double)backoff * (long double)planes[i][0]);
-                clipVelocity[0] = (float)((long double)ps->velocity[0] - (long double)scaled);
-                scaled = (float)((long double)backoff * (long double)planes[i][1]);
-                clipVelocity[1] = (float)((long double)ps->velocity[1] - (long double)scaled);
-                scaled = (float)((long double)backoff * (long double)planes[i][2]);
-                clipVelocity[2] = (float)((long double)ps->velocity[2] - (long double)scaled);
+                scaled = (float)((WIDE_FLOAT)backoff * (WIDE_FLOAT)planes[i][0]);
+                clipVelocity[0] = (float)((WIDE_FLOAT)ps->velocity[0] - (WIDE_FLOAT)scaled);
+                scaled = (float)((WIDE_FLOAT)backoff * (WIDE_FLOAT)planes[i][1]);
+                clipVelocity[1] = (float)((WIDE_FLOAT)ps->velocity[1] - (WIDE_FLOAT)scaled);
+                scaled = (float)((WIDE_FLOAT)backoff * (WIDE_FLOAT)planes[i][2]);
+                clipVelocity[2] = (float)((WIDE_FLOAT)ps->velocity[2] - (WIDE_FLOAT)scaled);
 
                 /* endClipVelocity = endVelocity clipped by the same plane. */
                 {
                     float dotE = (float)(
-                        ((long double)endVelocity[0] * (long double)planes[i][0]
-                         + (long double)endVelocity[1] * (long double)planes[i][1])
-                        + (long double)endVelocity[2] * (long double)planes[i][2]);
+                        ((WIDE_FLOAT)endVelocity[0] * (WIDE_FLOAT)planes[i][0]
+                         + (WIDE_FLOAT)endVelocity[1] * (WIDE_FLOAT)planes[i][1])
+                        + (WIDE_FLOAT)endVelocity[2] * (WIDE_FLOAT)planes[i][2]);
                     /* 0x3000edaf..edce: same FMUL(neg)/FDIV(non-neg) select. */
                     float backoffE = (dotE < 0.0f)
-                        ? (float)((long double)dotE * (long double)PM_OVERCLIP)
-                        : (float)((long double)dotE / (long double)PM_OVERCLIP);
-                    scaled = (float)((long double)backoffE * (long double)planes[i][0]);
-                    endClipVelocity[0] = (float)((long double)endVelocity[0] - (long double)scaled);
-                    scaled = (float)((long double)backoffE * (long double)planes[i][1]);
-                    endClipVelocity[1] = (float)((long double)endVelocity[1] - (long double)scaled);
-                    scaled = (float)((long double)backoffE * (long double)planes[i][2]);
-                    endClipVelocity[2] = (float)((long double)endVelocity[2] - (long double)scaled);
+                        ? (float)((WIDE_FLOAT)dotE * (WIDE_FLOAT)PM_OVERCLIP)
+                        : (float)((WIDE_FLOAT)dotE / (WIDE_FLOAT)PM_OVERCLIP);
+                    scaled = (float)((WIDE_FLOAT)backoffE * (WIDE_FLOAT)planes[i][0]);
+                    endClipVelocity[0] = (float)((WIDE_FLOAT)endVelocity[0] - (WIDE_FLOAT)scaled);
+                    scaled = (float)((WIDE_FLOAT)backoffE * (WIDE_FLOAT)planes[i][1]);
+                    endClipVelocity[1] = (float)((WIDE_FLOAT)endVelocity[1] - (WIDE_FLOAT)scaled);
+                    scaled = (float)((WIDE_FLOAT)backoffE * (WIDE_FLOAT)planes[i][2]);
+                    endClipVelocity[2] = (float)((WIDE_FLOAT)endVelocity[2] - (WIDE_FLOAT)scaled);
                 }
             }
 
@@ -454,64 +454,64 @@ int32_t PM_SlideMove(int32_t gravity)
                 /* Slide the clipped velocity along the second plane too (OVERCLIP). */
                 {
                     float dot2 = (float)(
-                        ((long double)clipVelocity[0] * (long double)planes[j][0]
-                         + (long double)clipVelocity[1] * (long double)planes[j][1])
-                        + (long double)clipVelocity[2] * (long double)planes[j][2]);
+                        ((WIDE_FLOAT)clipVelocity[0] * (WIDE_FLOAT)planes[j][0]
+                         + (WIDE_FLOAT)clipVelocity[1] * (WIDE_FLOAT)planes[j][1])
+                        + (WIDE_FLOAT)clipVelocity[2] * (WIDE_FLOAT)planes[j][2]);
                     /* 0x3000ee93..eeb2: FMUL(neg)/FDIV(non-neg) select. */
                     float backoff2 = (dot2 < 0.0f)
-                        ? (float)((long double)dot2 * (long double)PM_OVERCLIP)
-                        : (float)((long double)dot2 / (long double)PM_OVERCLIP);
+                        ? (float)((WIDE_FLOAT)dot2 * (WIDE_FLOAT)PM_OVERCLIP)
+                        : (float)((WIDE_FLOAT)dot2 / (WIDE_FLOAT)PM_OVERCLIP);
                     /* backoff2*plane spilled to [ESP+0x14] before each subtract. */
                     float scaled2;
-                    scaled2 = (float)((long double)backoff2 * (long double)planes[j][0]);
-                    clipVelocity[0] = (float)((long double)clipVelocity[0] - (long double)scaled2);
-                    scaled2 = (float)((long double)backoff2 * (long double)planes[j][1]);
-                    clipVelocity[1] = (float)((long double)clipVelocity[1] - (long double)scaled2);
-                    scaled2 = (float)((long double)backoff2 * (long double)planes[j][2]);
-                    clipVelocity[2] = (float)((long double)clipVelocity[2] - (long double)scaled2);
+                    scaled2 = (float)((WIDE_FLOAT)backoff2 * (WIDE_FLOAT)planes[j][0]);
+                    clipVelocity[0] = (float)((WIDE_FLOAT)clipVelocity[0] - (WIDE_FLOAT)scaled2);
+                    scaled2 = (float)((WIDE_FLOAT)backoff2 * (WIDE_FLOAT)planes[j][1]);
+                    clipVelocity[1] = (float)((WIDE_FLOAT)clipVelocity[1] - (WIDE_FLOAT)scaled2);
+                    scaled2 = (float)((WIDE_FLOAT)backoff2 * (WIDE_FLOAT)planes[j][2]);
+                    clipVelocity[2] = (float)((WIDE_FLOAT)clipVelocity[2] - (WIDE_FLOAT)scaled2);
 
                     /* The end velocity is clipped by its OWN dot against
                      * planes[j], not by backoff2 (0x3000eefa..ef12 computes
                      * endClipVelocity . planes[j] into [ESP+0x10]). */
                     {
                         float dotE2 = (float)(
-                            ((long double)endClipVelocity[0] * (long double)planes[j][0]
-                             + (long double)endClipVelocity[1] * (long double)planes[j][1])
-                            + (long double)endClipVelocity[2] * (long double)planes[j][2]);
+                            ((WIDE_FLOAT)endClipVelocity[0] * (WIDE_FLOAT)planes[j][0]
+                             + (WIDE_FLOAT)endClipVelocity[1] * (WIDE_FLOAT)planes[j][1])
+                            + (WIDE_FLOAT)endClipVelocity[2] * (WIDE_FLOAT)planes[j][2]);
                         /* 0x3000ef26..ef39: FMUL(neg)/FDIV(non-neg) select. */
                         float backoffE2 = (dotE2 < 0.0f)
-                            ? (float)((long double)dotE2 * (long double)PM_OVERCLIP)
-                            : (float)((long double)dotE2 / (long double)PM_OVERCLIP);
+                            ? (float)((WIDE_FLOAT)dotE2 * (WIDE_FLOAT)PM_OVERCLIP)
+                            : (float)((WIDE_FLOAT)dotE2 / (WIDE_FLOAT)PM_OVERCLIP);
                         /* backoffE2*plane spilled to [ESP+0x14] per lane. */
                         float scaledE2;
-                        scaledE2 = (float)((long double)backoffE2 * (long double)planes[j][0]);
-                        endClipVelocity[0] = (float)((long double)endClipVelocity[0] - (long double)scaledE2);
-                        scaledE2 = (float)((long double)backoffE2 * (long double)planes[j][1]);
-                        endClipVelocity[1] = (float)((long double)endClipVelocity[1] - (long double)scaledE2);
-                        scaledE2 = (float)((long double)backoffE2 * (long double)planes[j][2]);
-                        endClipVelocity[2] = (float)((long double)endClipVelocity[2] - (long double)scaledE2);
+                        scaledE2 = (float)((WIDE_FLOAT)backoffE2 * (WIDE_FLOAT)planes[j][0]);
+                        endClipVelocity[0] = (float)((WIDE_FLOAT)endClipVelocity[0] - (WIDE_FLOAT)scaledE2);
+                        scaledE2 = (float)((WIDE_FLOAT)backoffE2 * (WIDE_FLOAT)planes[j][1]);
+                        endClipVelocity[1] = (float)((WIDE_FLOAT)endClipVelocity[1] - (WIDE_FLOAT)scaledE2);
+                        scaledE2 = (float)((WIDE_FLOAT)backoffE2 * (WIDE_FLOAT)planes[j][2]);
+                        endClipVelocity[2] = (float)((WIDE_FLOAT)endClipVelocity[2] - (WIDE_FLOAT)scaledE2);
                     }
                 }
 
                 /* If the twice-clipped velocity still moves into the FIRST plane,
                  * go to the crossproduct (edge-slide) solution. Compared
                  * UNROUNDED (no float store before the FCOMP) — keep inline. */
-                long double firstPlaneDot =
-                    ((long double)clipVelocity[0] * (long double)planes[i][0]
-                     + (long double)clipVelocity[1] * (long double)planes[i][1])
-                    + (long double)clipVelocity[2] * (long double)planes[i][2];
-                if (firstPlaneDot >= (long double)0.0f) {
+                WIDE_FLOAT firstPlaneDot =
+                    ((WIDE_FLOAT)clipVelocity[0] * (WIDE_FLOAT)planes[i][0]
+                     + (WIDE_FLOAT)clipVelocity[1] * (WIDE_FLOAT)planes[i][1])
+                    + (WIDE_FLOAT)clipVelocity[2] * (WIDE_FLOAT)planes[i][2];
+                if (firstPlaneDot >= (WIDE_FLOAT)0.0f) {
                     continue;
                 }
 
                 /* dir = normalize( planes[i] x planes[j] ), then slide velocity
                  * onto that edge: velocity = dir * (dir . velocity). */
-                dir[0] = (float)((long double)planes[i][1] * (long double)planes[j][2]
-                    - (long double)planes[i][2] * (long double)planes[j][1]);
-                dir[1] = (float)((long double)planes[i][2] * (long double)planes[j][0]
-                    - (long double)planes[i][0] * (long double)planes[j][2]);
-                dir[2] = (float)((long double)planes[i][0] * (long double)planes[j][1]
-                    - (long double)planes[i][1] * (long double)planes[j][0]);
+                dir[0] = (float)((WIDE_FLOAT)planes[i][1] * (WIDE_FLOAT)planes[j][2]
+                    - (WIDE_FLOAT)planes[i][2] * (WIDE_FLOAT)planes[j][1]);
+                dir[1] = (float)((WIDE_FLOAT)planes[i][2] * (WIDE_FLOAT)planes[j][0]
+                    - (WIDE_FLOAT)planes[i][0] * (WIDE_FLOAT)planes[j][2]);
+                dir[2] = (float)((WIDE_FLOAT)planes[i][0] * (WIDE_FLOAT)planes[j][1]
+                    - (WIDE_FLOAT)planes[i][1] * (WIDE_FLOAT)planes[j][0]);
                 VectorNormalize(dir);                     /* 0x3000efe6 CALL 0x30049700; FSTP ST0 */
 
                 {
@@ -519,21 +519,21 @@ int32_t PM_SlideMove(int32_t gravity)
                      * at the [ESP+0x10] store. */
                     ps = (playerState_t *)move->ps;         /* 0x3000efed */
                     float d = (float)(
-                        ((long double)dir[1] * (long double)ps->velocity[1]
-                         + (long double)dir[2] * (long double)ps->velocity[2])
-                        + (long double)dir[0] * (long double)ps->velocity[0]);
-                    clipVelocity[0] = (float)((long double)d * (long double)dir[0]);
-                    clipVelocity[1] = (float)((long double)d * (long double)dir[1]);
-                    clipVelocity[2] = (float)((long double)d * (long double)dir[2]);
+                        ((WIDE_FLOAT)dir[1] * (WIDE_FLOAT)ps->velocity[1]
+                         + (WIDE_FLOAT)dir[2] * (WIDE_FLOAT)ps->velocity[2])
+                        + (WIDE_FLOAT)dir[0] * (WIDE_FLOAT)ps->velocity[0]);
+                    clipVelocity[0] = (float)((WIDE_FLOAT)d * (WIDE_FLOAT)dir[0]);
+                    clipVelocity[1] = (float)((WIDE_FLOAT)d * (WIDE_FLOAT)dir[1]);
+                    clipVelocity[2] = (float)((WIDE_FLOAT)d * (WIDE_FLOAT)dir[2]);
 
                     {
                         float dE = (float)(
-                            ((long double)endVelocity[0] * (long double)dir[0]
-                             + (long double)endVelocity[1] * (long double)dir[1])
-                            + (long double)endVelocity[2] * (long double)dir[2]);
-                        endClipVelocity[0] = (float)((long double)dE * (long double)dir[0]);
-                        endClipVelocity[1] = (float)((long double)dE * (long double)dir[1]);
-                        endClipVelocity[2] = (float)((long double)dE * (long double)dir[2]);
+                            ((WIDE_FLOAT)endVelocity[0] * (WIDE_FLOAT)dir[0]
+                             + (WIDE_FLOAT)endVelocity[1] * (WIDE_FLOAT)dir[1])
+                            + (WIDE_FLOAT)endVelocity[2] * (WIDE_FLOAT)dir[2]);
+                        endClipVelocity[0] = (float)((WIDE_FLOAT)dE * (WIDE_FLOAT)dir[0]);
+                        endClipVelocity[1] = (float)((WIDE_FLOAT)dE * (WIDE_FLOAT)dir[1]);
+                        endClipVelocity[2] = (float)((WIDE_FLOAT)dE * (WIDE_FLOAT)dir[2]);
                     }
                 }
 
@@ -755,23 +755,23 @@ void PM_StepSlideMove(int32_t gravity)
             flags = ps->playerStateFlags;                                // 0x3000f307
             if (flags & PMF_WALLJUMP) {                // 0x3000f30a (JZ f36f)
                 // 0x3000f30f: ceiling on the take-off height for a jump-step.
-                float ceiling = (float)((long double)ps->jumpOriginZ
-                    + (long double)39.0f);
+                float ceiling = (float)((WIDE_FLOAT)ps->jumpOriginZ
+                    + (WIDE_FLOAT)39.0f);
                 // 0x3000f320 FCOMP; TEST AH,5; JP f36f: startOrigin.z >= ceiling
                 // takes the low-check path (no jump step here).
                 if (startOrigin[2] < ceiling) {
                     stepUpReach = 18.0f;                      // 0x3000f32f
                     // 0x3000f33d FCOMP ceiling; TEST AH,0x41 (<=); JNZ f365.
-                    long double startPlusStep = (long double)startOrigin[2]
-                        + (long double)18.0f;
+                    WIDE_FLOAT startPlusStep = (WIDE_FLOAT)startOrigin[2]
+                        + (WIDE_FLOAT)18.0f;
                     /* TEST AH,0x41 takes less, equal, and unordered. */
-                    if (!(startPlusStep > (long double)ceiling)) {
+                    if (!(startPlusStep > (WIDE_FLOAT)ceiling)) {
                         airStepFlag = 1;                      // 0x3000f365
                     } else {
                         // 0x3000f348: room left under the ceiling.
-                        long double stepUpReachRaw =
-                            (long double)ceiling -
-                            (long double)startOrigin[2];
+                        WIDE_FLOAT stepUpReachRaw =
+                            (WIDE_FLOAT)ceiling -
+                            (WIDE_FLOAT)startOrigin[2];
                         stepUpReach = (float)stepUpReachRaw; // FST [ESP+0x1c] keeps st0
                         // 0x3000f354 FCOMP 1.0; TEST AH,5; JNP f9fa: room < 1.0
                         // means there is not enough clean step room -> bail.
@@ -808,10 +808,10 @@ void PM_StepSlideMove(int32_t gravity)
     memcpy(&afterVelocity[0], &ps->velocity[0], sizeof(float));
     memcpy(&afterVelocity[1], &ps->velocity[1], sizeof(float));
     memcpy(&afterVelocity[2], &ps->velocity[2], sizeof(float));
-    float moveDeltaX = (float)((long double)afterOrigin[0]
-        - (long double)startOrigin[0]);
-    float moveDeltaY = (float)((long double)afterOrigin[1]
-        - (long double)startOrigin[1]);
+    float moveDeltaX = (float)((WIDE_FLOAT)afterOrigin[0]
+        - (WIDE_FLOAT)startOrigin[0]);
+    float moveDeltaY = (float)((WIDE_FLOAT)afterOrigin[1]
+        - (WIDE_FLOAT)startOrigin[1]);
 
     // stepHeight ([ESP+0x18]) is 0.0 from entry (0x3000f241) unless the step-up
     // path below sets it.
@@ -822,8 +822,8 @@ void PM_StepSlideMove(int32_t gravity)
         memcpy(&stepUpDest[0], &startOrigin[0], sizeof(float));
         memcpy(&stepUpDest[1], &startOrigin[1], sizeof(float));
         // Windows forms (stepUpReach + start Z) + 1 (0x3000f3d9..0x3000f3ff).
-        stepUpDest[2] = (float)(((long double)stepUpReach
-            + (long double)startOrigin[2]) + (long double)1.0f);
+        stepUpDest[2] = (float)(((WIDE_FLOAT)stepUpReach
+            + (WIDE_FLOAT)startOrigin[2]) + (WIDE_FLOAT)1.0f);
 
         ps = move->ps;
         PM_trace(&trace, startOrigin, move->mins, move->maxs, stepUpDest,
@@ -833,9 +833,9 @@ void PM_StepSlideMove(int32_t gravity)
         // keeps the UNROUNDED chain on st0 for the FCOMP 1.0 at 0x3000f443, so
         // the compare recomputes the expression instead of reading the rounded
         // local.
-        long double stepHeightRaw =
-            ((long double)stepUpReach + 1.0L) *
-                (long double)trace.fraction -
+        WIDE_FLOAT stepHeightRaw =
+            ((WIDE_FLOAT)stepUpReach + 1.0L) *
+                (WIDE_FLOAT)trace.fraction -
             1.0L;
         stepHeight = (float)stepHeightRaw;
         /* JP also selects this path for an unordered x87 comparison. */
@@ -849,8 +849,8 @@ void PM_StepSlideMove(int32_t gravity)
             ps = move->ps;
             memcpy(&ps->psOrigin[1], &stepUpDest[1], sizeof(float));
             ps = move->ps;
-            ps->psOrigin[2] = (float)((long double)startOrigin[2]
-                + (long double)stepHeight);
+            ps->psOrigin[2] = (float)((WIDE_FLOAT)startOrigin[2]
+                + (WIDE_FLOAT)stepHeight);
             ps = move->ps;
             memcpy(&ps->velocity[0], &startVelocity[0], sizeof(float));
             ps = move->ps;
@@ -890,11 +890,11 @@ void PM_StepSlideMove(int32_t gravity)
         ps = move->ps;
         memcpy(&downTarget[1], &ps->psOrigin[1], sizeof(float));
         ps = move->ps;
-        downTarget[2] = (float)((long double)ps->psOrigin[2]
-            - (long double)stepHeight);
+        downTarget[2] = (float)((WIDE_FLOAT)ps->psOrigin[2]
+            - (WIDE_FLOAT)stepHeight);
         if (groundStep != 0) {
-            downTarget[2] = (float)((long double)downTarget[2]
-                - (long double)9.0f);
+            downTarget[2] = (float)((WIDE_FLOAT)downTarget[2]
+                - (WIDE_FLOAT)9.0f);
         }
 
         ps = move->ps;
@@ -929,9 +929,9 @@ void PM_StepSlideMove(int32_t gravity)
         // 1.0 (trace reached the far end): when a real step was taken, back the
         // origin down by the step height.
         {
-            long double downFraction = (long double)trace.fraction;
+            WIDE_FLOAT downFraction = (WIDE_FLOAT)trace.fraction;
             move = pm;                               /* 0x3000f5a6 */
-            if (downFraction < (long double)1.0f) {
+            if (downFraction < (WIDE_FLOAT)1.0f) {
                 ps = move->ps;
                 memcpy(&ps->psOrigin[0], &trace.endpos[0], sizeof(float));
                 ps = move->ps;
@@ -942,8 +942,8 @@ void PM_StepSlideMove(int32_t gravity)
                 PM_ClipVelocity(ps->velocity, trace.normal, ps->velocity, 1.001f);
             } else if (stepHeight != 0.0f) {                  // 0x3000f5f1..f602
                 ps = move->ps;
-                ps->psOrigin[2] = (float)((long double)ps->psOrigin[2]
-                    - (long double)stepHeight);
+                ps->psOrigin[2] = (float)((WIDE_FLOAT)ps->psOrigin[2]
+                    - (WIDE_FLOAT)stepHeight);
             }
         }
     }
@@ -963,15 +963,15 @@ step_finish:
         // the commit-plain-slide path at f66c. The step is "kept" (fall-through to
         // f649) only when it moved MORE along the velocity than the plain slide:
         // lhs > rhs.
-        long double keptStepDot =
-            ((long double)ps->psOrigin[0] - (long double)startOrigin[0])
-                * (long double)ps->velocity[0]
-            + ((long double)ps->psOrigin[1] - (long double)startOrigin[1])
-                * (long double)ps->velocity[1];
-        long double plainSlideDot =
-            ((long double)moveDeltaX * (long double)ps->velocity[0]
-             + (long double)moveDeltaY * (long double)ps->velocity[1])
-            + (long double)PM_STEP_MIN_MOVE_SQ;
+        WIDE_FLOAT keptStepDot =
+            ((WIDE_FLOAT)ps->psOrigin[0] - (WIDE_FLOAT)startOrigin[0])
+                * (WIDE_FLOAT)ps->velocity[0]
+            + ((WIDE_FLOAT)ps->psOrigin[1] - (WIDE_FLOAT)startOrigin[1])
+                * (WIDE_FLOAT)ps->velocity[1];
+        WIDE_FLOAT plainSlideDot =
+            ((WIDE_FLOAT)moveDeltaX * (WIDE_FLOAT)ps->velocity[0]
+             + (WIDE_FLOAT)moveDeltaY * (WIDE_FLOAT)ps->velocity[1])
+            + (WIDE_FLOAT)PM_STEP_MIN_MOVE_SQ;
         /* C0 is set for rhs < lhs and for unordered; both keep the step. */
         if (!(keptStepDot <= plainSlideDot)) {
             // 0x3000f649: air-step case — validate against the take-off ceiling.
@@ -979,10 +979,10 @@ step_finish:
                 // 0x3000f655..f65e: the sum is compared UNROUNDED (FLD/FADD
                 // straight into FCOMP psOrigin.z, no store); TEST AH,0x41; JP
                 // f7a4: JP taken when (jumpOriginZ+39) > psOrigin.z.
-                long double jumpCeiling = (long double)ps->jumpOriginZ
-                    + (long double)39.0f;
+                WIDE_FLOAT jumpCeiling = (WIDE_FLOAT)ps->jumpOriginZ
+                    + (WIDE_FLOAT)39.0f;
                 /* JP selects greater and unordered outcomes. */
-                if (!(jumpCeiling <= (long double)ps->psOrigin[2])) {
+                if (!(jumpCeiling <= (WIDE_FLOAT)ps->psOrigin[2])) {
                     goto after_commit;                        // 0x3000f7a4
                 }
             } else {
@@ -1024,8 +1024,8 @@ step_finish:
         ps = move->ps;
         memcpy(&downTarget2[1], &ps->psOrigin[1], sizeof(float));
         ps = move->ps;
-        downTarget2[2] = (float)((long double)ps->psOrigin[2]
-            - (long double)9.0f);
+        downTarget2[2] = (float)((WIDE_FLOAT)ps->psOrigin[2]
+            - (WIDE_FLOAT)9.0f);
 
         ps = move->ps;
         PM_trace(&trace, ps->psOrigin, move->mins, move->maxs, downTarget2,
@@ -1035,9 +1035,9 @@ step_finish:
         // Only apply the corrective down step when the trace was blocked before the
         // full drop (fraction < 1.0).
         {
-            long double correctiveFraction = (long double)trace.fraction;
+            WIDE_FLOAT correctiveFraction = (WIDE_FLOAT)trace.fraction;
             move = pm;                              /* 0x3000f73c */
-            if (correctiveFraction < (long double)1.0f) {
+            if (correctiveFraction < (WIDE_FLOAT)1.0f) {
                 ps = move->ps;
                 memcpy(&ps->psOrigin[0], &trace.endpos[0], sizeof(float));
                 ps = move->ps;
@@ -1061,18 +1061,18 @@ after_commit:
         ps = move->ps;
         // 0x3000f7b2: (psOrigin.z - afterOrigin.z) <= 0 => nothing to clamp.
         // FCOMP 0.0; TEST AH,0x41 (<=); JNZ f841.
-        long double raisedBy = (long double)ps->psOrigin[2]
-            - (long double)afterOrigin[2];
-        if (!(raisedBy > (long double)0.0f)) {
+        WIDE_FLOAT raisedBy = (WIDE_FLOAT)ps->psOrigin[2]
+            - (WIDE_FLOAT)afterOrigin[2];
+        if (!(raisedBy > (WIDE_FLOAT)0.0f)) {
             goto no_step_used;
         }
         // 0x3000f7c6: slack = jumpOriginZ + 39 - psOrigin.z, compared vs 0.1.
         // The slack chain is NEVER stored: FLD/FADD/FSUB straight into FCOM
         // 0.1f, and the retained st0 feeds the sqrt chain — so both uses
         // recompute the expression (bit-identical, same memory operands).
-        long double slack = ((long double)ps->jumpOriginZ
-            + (long double)39.0f) - (long double)ps->psOrigin[2];
-        if (slack < (long double)0.1f) { // FCOM 0.1; TEST AH,0x5; JP f7ea (>=/unordered)
+        WIDE_FLOAT slack = ((WIDE_FLOAT)ps->jumpOriginZ
+            + (WIDE_FLOAT)39.0f) - (WIDE_FLOAT)ps->psOrigin[2];
+        if (slack < (WIDE_FLOAT)0.1f) { // FCOM 0.1; TEST AH,0x5; JP f7ea (>=/unordered)
             // 0x3000f7df/f7e1: too little slack -> zero the vertical velocity.
             ps->velocity[2] = 0.0f;
         } else {
@@ -1080,7 +1080,7 @@ after_commit:
             // runs on the raw 80-bit product (bare FILD gravity, FADD ST0,ST0
             // on the unrounded slack), rounded only at the FSTP [ESP+0x10].
             float launchZ = (float)sqrtl(
-                (long double)ps->gravity * (slack + slack));
+                (WIDE_FLOAT)ps->gravity * (slack + slack));
             // 0x3000f7f9: only clamp when the current vertical velocity exceeds it.
             // FCOMP launchZ; TEST AH,0x41 (<=); JNZ f841.
             if (!(ps->velocity[2] > launchZ)) {
@@ -1120,8 +1120,8 @@ no_step_used:
     // signed compares) instead of reading back the rounded local.
     move = pm;                                       /* 0x3000f873 */
     ps = move->ps;
-    long double stepZRaw =
-        (long double)ps->psOrigin[2] - (long double)afterOrigin[2];
+    WIDE_FLOAT stepZRaw =
+        (WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)afterOrigin[2];
     float stepZ = (float)stepZRaw;                            // FST [ESP+0x10]
     if (!(stepZRaw > 0.5L || stepZRaw < -0.5L)) {
         return;                                               // 0x3000f893
@@ -1162,8 +1162,8 @@ no_step_used:
     // velocity components (a step-smoothing kick).
     ps = move->ps;
     {
-        float shift = (float)((long double)ps->psOrigin[2]
-            - (long double)startOrigin[2]);
+        float shift = (float)((WIDE_FLOAT)ps->psOrigin[2]
+            - (WIDE_FLOAT)startOrigin[2]);
         // AND [ESP+0x10],0x7fffffff => |shift|
         uint32_t bits;
         float absShift;
@@ -1179,14 +1179,14 @@ no_step_used:
         // The scale chain is NEVER stored (0x3000f953..f984). FLD ST0 duplicates
         // one retained x87 value for the first two lanes; the third multiply
         // consumes the original value.
-        long double scale = (((long double)1.0f
-            - (long double)absShift / (long double)stepUpReach)
-            * (long double)0.8f) + (long double)0.19999999f;
-        ps->velocity[0] = (float)(scale * (long double)ps->velocity[0]);
+        WIDE_FLOAT scale = (((WIDE_FLOAT)1.0f
+            - (WIDE_FLOAT)absShift / (WIDE_FLOAT)stepUpReach)
+            * (WIDE_FLOAT)0.8f) + (WIDE_FLOAT)0.19999999f;
+        ps->velocity[0] = (float)(scale * (WIDE_FLOAT)ps->velocity[0]);
         ps = move->ps;
-        ps->velocity[1] = (float)(scale * (long double)ps->velocity[1]);
+        ps->velocity[1] = (float)(scale * (WIDE_FLOAT)ps->velocity[1]);
         ps = move->ps;
-        ps->velocity[2] = (float)(scale * (long double)ps->velocity[2]);
+        ps->velocity[2] = (float)(scale * (WIDE_FLOAT)ps->velocity[2]);
     }
 
     // 0x3000f987..0x3000f993: |stepInt| must exceed 3 to bother with a footstep.
@@ -1213,8 +1213,8 @@ no_step_used:
     }
     int32_t prevBobCycle = ps->bobCycle;                      // [EBX+0x8] -> ESI
     // _ftol2 truncates the live x87 sum, then the result is masked to a byte.
-    long double bobStep = ((long double)half * (long double)1.25f
-        + (long double)7.0f) + (long double)prevBobCycle;
+    WIDE_FLOAT bobStep = ((WIDE_FLOAT)half * (WIDE_FLOAT)1.25f
+        + (WIDE_FLOAT)7.0f) + (WIDE_FLOAT)prevBobCycle;
     int32_t newBob = coduo_fp_to_i32_extended(bobStep) & 255;
     ps->bobCycle = newBob;
 

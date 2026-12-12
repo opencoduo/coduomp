@@ -78,17 +78,17 @@
 #define MATRIX43_STORE3(destination, a, b, c, d, e, f)                        \
     do {                                                                      \
         (destination) = (float)(                                              \
-            ((long double)(a) * (long double)(b) +                           \
-             (long double)(c) * (long double)(d)) +                          \
-            (long double)(e) * (long double)(f));                            \
+            ((WIDE_FLOAT)(a) * (WIDE_FLOAT)(b) +                           \
+             (WIDE_FLOAT)(c) * (WIDE_FLOAT)(d)) +                          \
+            (WIDE_FLOAT)(e) * (WIDE_FLOAT)(f));                            \
     } while (0)
 #define MATRIX43_STORE4(destination, a, b, c, d, e, f, translation)           \
     do {                                                                      \
         (destination) = (float)(                                              \
-            (((long double)(a) * (long double)(b) +                          \
-              (long double)(c) * (long double)(d)) +                         \
-             (long double)(e) * (long double)(f)) +                          \
-            (long double)(translation));                                     \
+            (((WIDE_FLOAT)(a) * (WIDE_FLOAT)(b) +                          \
+              (WIDE_FLOAT)(c) * (WIDE_FLOAT)(d)) +                         \
+             (WIDE_FLOAT)(e) * (WIDE_FLOAT)(f)) +                          \
+            (WIDE_FLOAT)(translation));                                     \
     } while (0)
 
 void MatrixMultiply43(const matrix43_t *left, const matrix43_t *right,

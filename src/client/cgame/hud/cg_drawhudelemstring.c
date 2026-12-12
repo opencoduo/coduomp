@@ -100,7 +100,7 @@ _Static_assert(offsetof(hudElem_t, alignY) == 0x18, "hudElem.alignY @ +0x18");
  * not perform. The decl is local to this file (no header prototype, no callers
  * in the tree), so the retype is contained here. */
 // Source RVA: 0x30029f30
-long double CG_HudElemAlignY(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemAlignY(const hudElem_t *elem,
                              const cgAlignedDrawItem *item, float fontHeight)
 {
     float half;
@@ -114,16 +114,16 @@ long double CG_HudElemAlignY(const hudElem_t *elem,
 
     switch (elem->alignY) {
     case HUDELEM_ALIGN_START:
-        return (long double)item->y;
+        return (WIDE_FLOAT)item->y;
     case HUDELEM_ALIGN_CENTER:
-        return ((long double)item->height - (long double)fontHeight) *
-                   (long double)half +
-               (long double)item->y;
+        return ((WIDE_FLOAT)item->height - (WIDE_FLOAT)fontHeight) *
+                   (WIDE_FLOAT)half +
+               (WIDE_FLOAT)item->y;
     case HUDELEM_ALIGN_END:
-        return (long double)item->height + (long double)item->y -
-               (long double)fontHeight;
+        return (WIDE_FLOAT)item->height + (WIDE_FLOAT)item->y -
+               (WIDE_FLOAT)fontHeight;
     default:
-        return (long double)zero;
+        return (WIDE_FLOAT)zero;
     }
 }
 
@@ -141,24 +141,24 @@ void CG_DrawHudElemString(cgAlignedDrawItem *item, hudElem_t *elem,
      * st0 and falls into the SHARED FADD item->fontHeight (0x30029fb1), with the ONLY
      * rounding at the single FSTP into the argument slot (0x30029fbd). A float
      * `coord` would round twice (once per branch, once at the +=). */
-    long double coord;
+    WIDE_FLOAT coord;
     switch (elem->alignY) {
     case HUDELEM_ALIGN_START:                      /* alignMode == 0 */
-        coord = (long double)item->y;             /* 0x30029fab FLD, no store */
+        coord = (WIDE_FLOAT)item->y;             /* 0x30029fab FLD, no store */
         break;
     case HUDELEM_ALIGN_CENTER:                     /* alignMode == 1 */
-        coord = ((long double)item->height - (long double)item->fontHeight) *
-                (long double)half + (long double)item->y;   /* 0x30029f9a..fa6 */
+        coord = ((WIDE_FLOAT)item->height - (WIDE_FLOAT)item->fontHeight) *
+                (WIDE_FLOAT)half + (WIDE_FLOAT)item->y;   /* 0x30029f9a..fa6 */
         break;
     case HUDELEM_ALIGN_END:                        /* alignMode == 2 */
-        coord = (long double)item->height + (long double)item->y -
-                (long double)item->fontHeight;                   /* 0x30029f8f..f95 */
+        coord = (WIDE_FLOAT)item->height + (WIDE_FLOAT)item->y -
+                (WIDE_FLOAT)item->fontHeight;                   /* 0x30029f8f..f95 */
         break;
     default:
-        coord = (long double)zero;                 /* 0x30029f87 FLD, no store */
+        coord = (WIDE_FLOAT)zero;                 /* 0x30029f87 FLD, no store */
         break;
     }
-    coord += (long double)item->fontHeight;             /* shared FADD [EAX+0x28] at merge */
+    coord += (WIDE_FLOAT)item->fontHeight;             /* shared FADD [EAX+0x28] at merge */
 
     /* forward the coordinate through a syscall dword as its 32-bit float bits.
      * The FSTP at 0x30029fbd is the single round-to-float of the whole chain. */

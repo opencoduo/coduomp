@@ -152,9 +152,9 @@ static void RB_TransformRigidVertex(
     vec3_t outPosition, vec3_t outNormal)
 {
     outPosition[0] = (float)(
-        (((long double)vertex->position[1] * matrix->axis[1][0] +
-          (long double)vertex->position[0] * matrix->axis[0][0]) +
-         (long double)vertex->position[2] * matrix->axis[2][0]) +
+        (((WIDE_FLOAT)vertex->position[1] * matrix->axis[1][0] +
+          (WIDE_FLOAT)vertex->position[0] * matrix->axis[0][0]) +
+         (WIDE_FLOAT)vertex->position[2] * matrix->axis[2][0]) +
         matrix->origin[0]);
 #if defined(__APPLE__) && defined(__aarch64__)
     /* NOT_FROM_ORIGINAL_SOURCE: Apple ARM64 evaluates the machine-code-proven
@@ -174,21 +174,21 @@ static void RB_TransformRigidVertex(
     vst1_f32(&outPosition[1], vcvt_f32_f64(positionYZ));
 #else
     outPosition[1] = (float)(
-        (((long double)vertex->position[1] * matrix->axis[1][1] +
-          (long double)vertex->position[2] * matrix->axis[2][1]) +
-         (long double)vertex->position[0] * matrix->axis[0][1]) +
+        (((WIDE_FLOAT)vertex->position[1] * matrix->axis[1][1] +
+          (WIDE_FLOAT)vertex->position[2] * matrix->axis[2][1]) +
+         (WIDE_FLOAT)vertex->position[0] * matrix->axis[0][1]) +
         matrix->origin[1]);
     outPosition[2] = (float)(
-        (((long double)vertex->position[1] * matrix->axis[1][2] +
-          (long double)vertex->position[2] * matrix->axis[2][2]) +
-         (long double)vertex->position[0] * matrix->axis[0][2]) +
+        (((WIDE_FLOAT)vertex->position[1] * matrix->axis[1][2] +
+          (WIDE_FLOAT)vertex->position[2] * matrix->axis[2][2]) +
+         (WIDE_FLOAT)vertex->position[0] * matrix->axis[0][2]) +
         matrix->origin[2]);
 #endif
 
     outNormal[0] = (float)(
-        ((long double)vertex->normal[1] * matrix->axis[1][0] +
-         (long double)vertex->normal[0] * matrix->axis[0][0]) +
-        (long double)vertex->normal[2] * matrix->axis[2][0]);
+        ((WIDE_FLOAT)vertex->normal[1] * matrix->axis[1][0] +
+         (WIDE_FLOAT)vertex->normal[0] * matrix->axis[0][0]) +
+        (WIDE_FLOAT)vertex->normal[2] * matrix->axis[2][0]);
 #if defined(__APPLE__) && defined(__aarch64__)
     float64x2_t normalYZ = vmulq_n_f64(
         vcvt_f64_f32(vld1_f32(&matrix->axis[0][1])), vertex->normal[0]);
@@ -203,13 +203,13 @@ static void RB_TransformRigidVertex(
     vst1_f32(&outNormal[1], vcvt_f32_f64(normalYZ));
 #else
     outNormal[1] = (float)(
-        ((long double)vertex->normal[0] * matrix->axis[0][1] +
-         (long double)vertex->normal[2] * matrix->axis[2][1]) +
-        (long double)vertex->normal[1] * matrix->axis[1][1]);
+        ((WIDE_FLOAT)vertex->normal[0] * matrix->axis[0][1] +
+         (WIDE_FLOAT)vertex->normal[2] * matrix->axis[2][1]) +
+        (WIDE_FLOAT)vertex->normal[1] * matrix->axis[1][1]);
     outNormal[2] = (float)(
-        ((long double)vertex->normal[0] * matrix->axis[0][2] +
-         (long double)vertex->normal[2] * matrix->axis[2][2]) +
-        (long double)vertex->normal[1] * matrix->axis[1][2]);
+        ((WIDE_FLOAT)vertex->normal[0] * matrix->axis[0][2] +
+         (WIDE_FLOAT)vertex->normal[2] * matrix->axis[2][2]) +
+        (WIDE_FLOAT)vertex->normal[1] * matrix->axis[1][2]);
 #endif
 }
 
@@ -263,13 +263,13 @@ static void coduomp_accumulate_weighted_point_x87_order(
     const XSurfaceWeightedPoint *point,
     const DObjSkelMat *matrix, vec3_t outPosition)
 {
-    const long double transformedX =
-        (((long double)point->blend.position[1] * matrix->axis[1][0] +
-          (long double)point->blend.position[2] * matrix->axis[2][0]) +
-         (long double)point->blend.position[0] * matrix->axis[0][0]) +
-        (long double)matrix->origin[0];
+    const WIDE_FLOAT transformedX =
+        (((WIDE_FLOAT)point->blend.position[1] * matrix->axis[1][0] +
+          (WIDE_FLOAT)point->blend.position[2] * matrix->axis[2][0]) +
+         (WIDE_FLOAT)point->blend.position[0] * matrix->axis[0][0]) +
+        (WIDE_FLOAT)matrix->origin[0];
     outPosition[0] = (float)(
-        transformedX * point->weight + (long double)outPosition[0]);
+        transformedX * point->weight + (WIDE_FLOAT)outPosition[0]);
 #if defined(__APPLE__) && defined(__aarch64__)
     /* NOT_FROM_ORIGINAL_SOURCE: Darwin arm64 long double is IEEE binary64,
      * so the original Y/Z x87 operation graphs can share two binary64 lanes
@@ -295,18 +295,18 @@ static void coduomp_accumulate_weighted_point_x87_order(
     vst1_f32(&outPosition[1], vcvt_f32_f64(transformedYZ));
 #else
     for (int32_t component = 1; component < 3; ++component) {
-        const long double transformed =
-            (((long double)point->blend.position[0] *
+        const WIDE_FLOAT transformed =
+            (((WIDE_FLOAT)point->blend.position[0] *
                   matrix->axis[0][component] +
-              (long double)point->blend.position[1] *
+              (WIDE_FLOAT)point->blend.position[1] *
                   matrix->axis[1][component]) +
-             (long double)point->blend.position[2] *
+             (WIDE_FLOAT)point->blend.position[2] *
                  matrix->axis[2][component]) +
-            (long double)matrix->origin[component];
+            (WIDE_FLOAT)matrix->origin[component];
 
         outPosition[component] = (float)(
             transformed * point->weight +
-            (long double)outPosition[component]);
+            (WIDE_FLOAT)outPosition[component]);
     }
 #endif
 }
@@ -329,21 +329,21 @@ void RB_SetModelMatrixForRigidSurface(
      * destination float store, including the translation term. */
     for (int32_t row = 0; row < 3; ++row) {
         result[row] = (float)(
-            ((long double)modelMatrix[row] * boneMatrix->axis[0][0] +
-             (long double)modelMatrix[8 + row] * boneMatrix->axis[0][2]) +
-            (long double)modelMatrix[4 + row] * boneMatrix->axis[0][1]);
+            ((WIDE_FLOAT)modelMatrix[row] * boneMatrix->axis[0][0] +
+             (WIDE_FLOAT)modelMatrix[8 + row] * boneMatrix->axis[0][2]) +
+            (WIDE_FLOAT)modelMatrix[4 + row] * boneMatrix->axis[0][1]);
         result[4 + row] = (float)(
-            ((long double)modelMatrix[row] * boneMatrix->axis[1][0] +
-             (long double)modelMatrix[4 + row] * boneMatrix->axis[1][1]) +
-            (long double)modelMatrix[8 + row] * boneMatrix->axis[1][2]);
+            ((WIDE_FLOAT)modelMatrix[row] * boneMatrix->axis[1][0] +
+             (WIDE_FLOAT)modelMatrix[4 + row] * boneMatrix->axis[1][1]) +
+            (WIDE_FLOAT)modelMatrix[8 + row] * boneMatrix->axis[1][2]);
         result[8 + row] = (float)(
-            ((long double)modelMatrix[row] * boneMatrix->axis[2][0] +
-             (long double)modelMatrix[4 + row] * boneMatrix->axis[2][1]) +
-            (long double)modelMatrix[8 + row] * boneMatrix->axis[2][2]);
+            ((WIDE_FLOAT)modelMatrix[row] * boneMatrix->axis[2][0] +
+             (WIDE_FLOAT)modelMatrix[4 + row] * boneMatrix->axis[2][1]) +
+            (WIDE_FLOAT)modelMatrix[8 + row] * boneMatrix->axis[2][2]);
         result[12 + row] = (float)(
-            (((long double)modelMatrix[row] * boneMatrix->origin[0] +
-              (long double)modelMatrix[4 + row] * boneMatrix->origin[1]) +
-             (long double)modelMatrix[8 + row] * boneMatrix->origin[2]) +
+            (((WIDE_FLOAT)modelMatrix[row] * boneMatrix->origin[0] +
+              (WIDE_FLOAT)modelMatrix[4 + row] * boneMatrix->origin[1]) +
+             (WIDE_FLOAT)modelMatrix[8 + row] * boneMatrix->origin[2]) +
             modelMatrix[12 + row]);
     }
     result[3] = 0.0f;

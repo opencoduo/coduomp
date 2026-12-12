@@ -36,13 +36,13 @@
 
 #define Q_DIRECTION_DEGREES(y, x, scale)                                    \
     ((float)((coduomp_crt_atan2l((WIDE_FLOAT)(y), (WIDE_FLOAT)(x)) *         \
-              (long double)(scale)) /                                       \
-             (long double)Q_DIRECTION_PI))
+              (WIDE_FLOAT)(scale)) /                                       \
+             (WIDE_FLOAT)Q_DIRECTION_PI))
 #define Q_DIRECTION_HORIZONTAL(x, y)                                        \
-    ((float)coduomp_crt_sqrtl((long double)(x) * (long double)(x) +          \
-                            (long double)(y) * (long double)(y)))
+    ((float)coduomp_crt_sqrtl((WIDE_FLOAT)(x) * (WIDE_FLOAT)(x) +          \
+                            (WIDE_FLOAT)(y) * (WIDE_FLOAT)(y)))
 #define Q_DIRECTION_WRAP(value)                                             \
-    ((float)((long double)(value) + 360.0L))
+    ((float)((WIDE_FLOAT)(value) + 360.0L))
 
 float vectoyaw(const vec3_t direction)
 {

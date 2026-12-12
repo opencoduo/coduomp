@@ -97,8 +97,8 @@ void CG_DrawSpectatorMessage(void)
      * FSUBR 640.0f; FMUL 0.5f; FSTP -- width is loaded straight into the FSUBR with
      * no FSTP DWORD, so the implicit int->float conversion must stay exact (no
      * (float) cast, which would round width under -std=c11). */
-    float x = (float)(((long double)CG_SPEC_SCREEN_WIDTH -
-                       (long double)width) * (long double)CG_SPEC_HALF);
+    float x = (float)(((WIDE_FLOAT)CG_SPEC_SCREEN_WIDTH -
+                       (WIDE_FLOAT)width) * (WIDE_FLOAT)CG_SPEC_HALF);
 
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(x),

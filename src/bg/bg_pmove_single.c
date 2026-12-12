@@ -306,8 +306,8 @@ void PmoveSingle(pmove_t *move)
     pml.previousVelocity[1] = ps->velocity[1];
     ps = move->ps;
     float previousVelocityZ = ps->velocity[2];
-    pml.frametime = (float)((long double)pml.msec *
-                            (long double)PM_MS_TO_SEC);
+    pml.frametime = (float)((WIDE_FLOAT)pml.msec *
+                            (WIDE_FLOAT)PM_MS_TO_SEC);
     pml.previousVelocity[2] = previousVelocityZ;
 
     ps = move->ps;
@@ -532,32 +532,32 @@ pm_default_tail:
          * the velocity[0] rebuild (FMUL ST1 @ 0x3000e6d2) with no store -- asymmetric,
          * so dx is long double while dy/dz stay float. moveSq/velSq/lhs/rhs are all
          * register-carried into the FCOMPP (0x3000e6b7), never stored to a float slot. */
-        const long double dx = (long double)p->psOrigin[0] -
-                               (long double)pml.previousOrigin[0];
-        const float dy = (float)((long double)p->psOrigin[1] -
-                                 (long double)pml.previousOrigin[1]);
-        const float dz = (float)((long double)p->psOrigin[2] -
-                                 (long double)pml.previousOrigin[2]);
-        const long double moveSq =
-            ((long double)dz * dz + (long double)dy * dy) + dx * dx;
-        const long double lhs = moveSq /
-            ((long double)pml.frametime * (long double)pml.frametime);
-        const long double velSq =
-            ((long double)p->velocity[0] * p->velocity[0] +
-             (long double)p->velocity[1] * p->velocity[1]) +
-            (long double)p->velocity[2] * p->velocity[2];
-        const long double rhs = velSq * (long double)PM_VEL_QUARTER;
+        const WIDE_FLOAT dx = (WIDE_FLOAT)p->psOrigin[0] -
+                               (WIDE_FLOAT)pml.previousOrigin[0];
+        const float dy = (float)((WIDE_FLOAT)p->psOrigin[1] -
+                                 (WIDE_FLOAT)pml.previousOrigin[1]);
+        const float dz = (float)((WIDE_FLOAT)p->psOrigin[2] -
+                                 (WIDE_FLOAT)pml.previousOrigin[2]);
+        const WIDE_FLOAT moveSq =
+            ((WIDE_FLOAT)dz * dz + (WIDE_FLOAT)dy * dy) + dx * dx;
+        const WIDE_FLOAT lhs = moveSq /
+            ((WIDE_FLOAT)pml.frametime * (WIDE_FLOAT)pml.frametime);
+        const WIDE_FLOAT velSq =
+            ((WIDE_FLOAT)p->velocity[0] * p->velocity[0] +
+             (WIDE_FLOAT)p->velocity[1] * p->velocity[1]) +
+            (WIDE_FLOAT)p->velocity[2] * p->velocity[2];
+        const WIDE_FLOAT rhs = velSq * (WIDE_FLOAT)PM_VEL_QUARTER;
 
         if (lhs < rhs) {
-            long double inverseFrame =
-                (long double)PM_ONE / (long double)pml.frametime;
+            WIDE_FLOAT inverseFrame =
+                (WIDE_FLOAT)PM_ONE / (WIDE_FLOAT)pml.frametime;
             p->velocity[0] = (float)(inverseFrame * dx);
             p = notifyPm->ps;
-            inverseFrame = (long double)PM_ONE / (long double)pml.frametime;
-            p->velocity[1] = (float)(inverseFrame * (long double)dy);
+            inverseFrame = (WIDE_FLOAT)PM_ONE / (WIDE_FLOAT)pml.frametime;
+            p->velocity[1] = (float)(inverseFrame * (WIDE_FLOAT)dy);
             p = notifyPm->ps;
-            inverseFrame = (long double)PM_ONE / (long double)pml.frametime;
-            p->velocity[2] = (float)(inverseFrame * (long double)dz);
+            inverseFrame = (WIDE_FLOAT)PM_ONE / (WIDE_FLOAT)pml.frametime;
+            p->velocity[2] = (float)(inverseFrame * (WIDE_FLOAT)dz);
         }
 
         /* 0x3000e707 reloads ps through the retained 0x3000e647 move pointer;

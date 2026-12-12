@@ -67,21 +67,21 @@ void CG_OffsetLMG(float dist)
      * forward[i]*dist + vieworg[i]; P is stashed on the x87 stack and, after the
      * fa recovery below, stored to 0x30487a90/94/98.)
      */
-    long double p0 =
-        (long double)cg.refdef.viewaxis[0][0] * dist + cg.refdef.vieworg[0];
-    long double p1 =
-        (long double)cg.refdef.viewaxis[0][1] * dist + cg.refdef.vieworg[1];
-    long double p2 =
-        (long double)cg.refdef.viewaxis[0][2] * dist + cg.refdef.vieworg[2];
+    WIDE_FLOAT p0 =
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][0] * dist + cg.refdef.vieworg[0];
+    WIDE_FLOAT p1 =
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][1] * dist + cg.refdef.vieworg[1];
+    WIDE_FLOAT p2 =
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][2] * dist + cg.refdef.vieworg[2];
     float storedP2 = (float)p2;
 
     /* The compiler recovers the forward components from sums sharing the live
      * P accumulators. Only the Y/Z sums are spilled before subtraction. */
-    float recoveredX = (float)(((long double)fa[0] + p0) - p0);
-    float faPlusP1 = (float)((long double)fa[1] + p1);
-    long double recoveredY = (long double)faPlusP1 - p1;
-    float faPlusP2 = (float)((long double)fa[2] + p2);
-    float recoveredZ = (float)((long double)faPlusP2 - storedP2);
+    float recoveredX = (float)(((WIDE_FLOAT)fa[0] + p0) - p0);
+    float faPlusP1 = (float)((WIDE_FLOAT)fa[1] + p1);
+    WIDE_FLOAT recoveredY = (WIDE_FLOAT)faPlusP1 - p1;
+    float faPlusP2 = (float)((WIDE_FLOAT)fa[2] + p2);
+    float recoveredZ = (float)((WIDE_FLOAT)faPlusP2 - storedP2);
 
     cg.refdef.vieworg[0] = (float)p0;
     cg.refdef.vieworg[1] = (float)p1;
@@ -93,9 +93,9 @@ void CG_OffsetLMG(float dist)
      * reusing the P accumulators on the x87 stack). Net result is just fa[i], so
      * the horizontal length and pitch are computed directly from the axis.
      */
-    long double len = coduo_x87_sqrtl(
+    WIDE_FLOAT len = coduo_x87_sqrtl(
         recoveredY * recoveredY +
-        (long double)recoveredX * recoveredX);
+        (WIDE_FLOAT)recoveredX * recoveredX);
     if (len < 1.0f) {            /* FCOM 1.0f @0x3007bce0; clamp when len < 1.0f */
         len = 1.0f;
     }

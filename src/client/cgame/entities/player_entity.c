@@ -197,19 +197,19 @@ void CG_Player(centity_t *cent)
     memcpy(&originZ, &originZBits, sizeof originZ);
     if ((modelInfo->eFlags & CG_PLAYER_LIGHTOFS_FLAG40) != 0)
         re.lightingOrigin[2] = (float)(
-            (long double)originZ +
-            (long double)modelInfo->fTorsoHeight +
-            (long double)12.0f);  /* FADD [0x3007bdc4] */
+            (WIDE_FLOAT)originZ +
+            (WIDE_FLOAT)modelInfo->fTorsoHeight +
+            (WIDE_FLOAT)12.0f);  /* FADD [0x3007bdc4] */
     else if ((modelInfo->eFlags & CG_PLAYER_LIGHTOFS_FLAG20) != 0)
         re.lightingOrigin[2] = (float)(
-            (long double)originZ +
-            (long double)modelInfo->fTorsoHeight +
-            (long double)20.0f);  /* FADD [0x3007be04] */
+            (WIDE_FLOAT)originZ +
+            (WIDE_FLOAT)modelInfo->fTorsoHeight +
+            (WIDE_FLOAT)20.0f);  /* FADD [0x3007be04] */
     else
         re.lightingOrigin[2] = (float)(
-            (long double)originZ +
-            (long double)modelInfo->fTorsoHeight +
-            (long double)32.0f);  /* FADD [0x3007bdd0] */
+            (WIDE_FLOAT)originZ +
+            (WIDE_FLOAT)modelInfo->fTorsoHeight +
+            (WIDE_FLOAT)32.0f);  /* FADD [0x3007bdd0] */
 
     re.oldorigin[0] = originX;
     re.oldorigin[1] = originY;

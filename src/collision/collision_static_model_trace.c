@@ -51,25 +51,25 @@ void CM_TraceStaticModel(worldSectorAreaLink_t *areaLink,
     vec3_t localEnd;
 
     for (int32_t axis = 0; axis < 3; ++axis) {
-        offsetStart[axis] = (float)((long double)start[axis] -
+        offsetStart[axis] = (float)((WIDE_FLOAT)start[axis] -
                                     areaLink->origin[axis]);
-        offsetEnd[axis] = (float)((long double)end[axis] -
+        offsetEnd[axis] = (float)((WIDE_FLOAT)end[axis] -
                                   areaLink->origin[axis]);
     }
     for (int32_t lane = 0; lane < 3; ++lane) {
         localStart[lane] = (float)(
-            ((long double)offsetStart[2] *
+            ((WIDE_FLOAT)offsetStart[2] *
                  areaLink->inverseAxis[2][lane] +
-             (long double)offsetStart[1] *
+             (WIDE_FLOAT)offsetStart[1] *
                  areaLink->inverseAxis[1][lane]) +
-            (long double)offsetStart[0] *
+            (WIDE_FLOAT)offsetStart[0] *
                 areaLink->inverseAxis[0][lane]);
         localEnd[lane] = (float)(
-            ((long double)offsetEnd[2] *
+            ((WIDE_FLOAT)offsetEnd[2] *
                  areaLink->inverseAxis[2][lane] +
-             (long double)offsetEnd[1] *
+             (WIDE_FLOAT)offsetEnd[1] *
                  areaLink->inverseAxis[1][lane]) +
-            (long double)offsetEnd[0] *
+            (WIDE_FLOAT)offsetEnd[0] *
                 areaLink->inverseAxis[0][lane]);
     }
 
@@ -81,19 +81,19 @@ void CM_TraceStaticModel(worldSectorAreaLink_t *areaLink,
     localTrace.entityNum = ENTITYNUM_WORLD;
     vec3_t delta;
     for (int32_t axis = 0; axis < 3; ++axis) {
-        delta[axis] = (float)((long double)end[axis] - start[axis]);
+        delta[axis] = (float)((WIDE_FLOAT)end[axis] - start[axis]);
         localTrace.endpos[axis] = (float)(
-            (long double)delta[axis] * localTrace.fraction + start[axis]);
+            (WIDE_FLOAT)delta[axis] * localTrace.fraction + start[axis]);
     }
 
     vec3_t worldNormal;
     for (int32_t row = 0; row < 3; ++row) {
         worldNormal[row] = (float)(
-            ((long double)localTrace.normal[2] *
+            ((WIDE_FLOAT)localTrace.normal[2] *
                  areaLink->inverseAxis[row][2] +
-             (long double)localTrace.normal[1] *
+             (WIDE_FLOAT)localTrace.normal[1] *
                  areaLink->inverseAxis[row][1]) +
-            (long double)localTrace.normal[0] *
+            (WIDE_FLOAT)localTrace.normal[0] *
                 areaLink->inverseAxis[row][0]);
     }
     (void)VectorNormalize(worldNormal);
@@ -114,22 +114,22 @@ void CM_PointTraceStaticModels_r(cmPointTraceStaticModelsWork_t *work,
     }
 
     const int32_t axis = sector->axis;
-    const long double startDistance =
-        (long double)start[axis] - sector->dist;
+    const WIDE_FLOAT startDistance =
+        (WIDE_FLOAT)start[axis] - sector->dist;
     const float endDistance =
-        (float)((long double)end[axis] - sector->dist);
+        (float)((WIDE_FLOAT)end[axis] - sector->dist);
     if (!(startDistance >= 0.0L) || !(endDistance >= 0.0f)) {
         if (!(startDistance <= 0.0L) || !(endDistance <= 0.0f)) {
-            const long double splitFraction =
+            const WIDE_FLOAT splitFraction =
                 startDistance / (startDistance - endDistance);
             const float middleFraction = (float)(
-                (long double)startFraction +
-                ((long double)endFraction - startFraction) * splitFraction);
+                (WIDE_FLOAT)startFraction +
+                ((WIDE_FLOAT)endFraction - startFraction) * splitFraction);
             vec3_t middle;
             for (int32_t lane = 0; lane < 3; ++lane) {
                 middle[lane] = (float)(
-                    (long double)start[lane] +
-                    ((long double)end[lane] - start[lane]) * splitFraction);
+                    (WIDE_FLOAT)start[lane] +
+                    ((WIDE_FLOAT)end[lane] - start[lane]) * splitFraction);
             }
             const int32_t side = startDistance < 0.0L ? 1 : 0;
             CM_PointTraceStaticModels_r(work, sector->children[side],
@@ -176,15 +176,15 @@ void CM_PointTraceStaticModels(trace_t *trace, const vec3_t start,
     if (
         work.trace.fraction < trace->fraction
     ) {
-        const long double deltaX = (long double)end[0] - start[0];
-        const long double deltaY = (long double)end[1] - start[1];
-        const float deltaZ = (float)((long double)end[2] - start[2]);
-        work.trace.endpos[0] = (float)((long double)start[0] +
+        const WIDE_FLOAT deltaX = (WIDE_FLOAT)end[0] - start[0];
+        const WIDE_FLOAT deltaY = (WIDE_FLOAT)end[1] - start[1];
+        const float deltaZ = (float)((WIDE_FLOAT)end[2] - start[2]);
+        work.trace.endpos[0] = (float)((WIDE_FLOAT)start[0] +
                                       deltaX * work.trace.fraction);
-        work.trace.endpos[1] = (float)((long double)start[1] +
+        work.trace.endpos[1] = (float)((WIDE_FLOAT)start[1] +
                                       deltaY * work.trace.fraction);
-        work.trace.endpos[2] = (float)((long double)start[2] +
-                                      (long double)deltaZ *
+        work.trace.endpos[2] = (float)((WIDE_FLOAT)start[2] +
+                                      (WIDE_FLOAT)deltaZ *
                                           work.trace.fraction);
         *trace = work.trace;
     }
@@ -200,10 +200,10 @@ qboolean CM_SightTraceStaticModels_r(
     }
 
     const int32_t axis = sector->axis;
-    const long double startDistance =
-        (long double)start[axis] - sector->dist;
+    const WIDE_FLOAT startDistance =
+        (WIDE_FLOAT)start[axis] - sector->dist;
     const float endDistance =
-        (float)((long double)end[axis] - sector->dist);
+        (float)((WIDE_FLOAT)end[axis] - sector->dist);
     if (startDistance >= 0.0L && endDistance >= 0.0f) {
         if (CM_SightTraceStaticModels_r(work, sector->children[0],
                                         startFraction, endFraction,
@@ -217,16 +217,16 @@ qboolean CM_SightTraceStaticModels_r(
             return qfalse;
         }
     } else {
-        const long double splitFraction =
+        const WIDE_FLOAT splitFraction =
             startDistance / (startDistance - endDistance);
         const float middleFraction = (float)(
-            (long double)startFraction +
-            ((long double)endFraction - startFraction) * splitFraction);
+            (WIDE_FLOAT)startFraction +
+            ((WIDE_FLOAT)endFraction - startFraction) * splitFraction);
         vec3_t middle;
         for (int32_t lane = 0; lane < 3; ++lane) {
             middle[lane] = (float)(
-                (long double)start[lane] +
-                ((long double)end[lane] - start[lane]) * splitFraction);
+                (WIDE_FLOAT)start[lane] +
+                ((WIDE_FLOAT)end[lane] - start[lane]) * splitFraction);
         }
         const int32_t side = startDistance < 0.0L ? 1 : 0;
         if (CM_SightTraceStaticModels_r(work, sector->children[side],

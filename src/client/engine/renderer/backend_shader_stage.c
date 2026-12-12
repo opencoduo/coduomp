@@ -390,14 +390,14 @@ void DeformText(const char *text)
      * up axis. Preserve its multiply/subtract graph rather than replacing the
      * mathematically-zero terms with a literal. */
     const float normalZTimesZero =
-        (float)((long double)(*normal)[2] * 0.0L);
+        (float)((WIDE_FLOAT)(*normal)[2] * 0.0L);
     vec3_t left = {
-        (float)((long double)(*normal)[1] * -1.0L -
-                (long double)normalZTimesZero),
-        (float)((long double)normalZTimesZero -
-                (long double)(*normal)[0] * -1.0L),
-        (float)((long double)(*normal)[0] * 0.0L -
-                (long double)(*normal)[1] * 0.0L)
+        (float)((WIDE_FLOAT)(*normal)[1] * -1.0L -
+                (WIDE_FLOAT)normalZTimesZero),
+        (float)((WIDE_FLOAT)normalZTimesZero -
+                (WIDE_FLOAT)(*normal)[0] * -1.0L),
+        (float)((WIDE_FLOAT)(*normal)[0] * 0.0L -
+                (WIDE_FLOAT)(*normal)[1] * 0.0L)
     };
     vec3_t up;
     vec3_t advance;
@@ -476,12 +476,12 @@ void GlobalPositionToLocal(const vec3_t world, vec3_t local)
 {
     /* 0x00521fc0..0x00522033 retains all three x87 subtraction results
      * across the complete unrolled transform and rounds only each output. */
-    const long double translatedX =
-        (long double)world[0] - backEnd.orientation.origin[0];
-    const long double translatedY =
-        (long double)world[1] - backEnd.orientation.origin[1];
-    const long double translatedZ =
-        (long double)world[2] - backEnd.orientation.origin[2];
+    const WIDE_FLOAT translatedX =
+        (WIDE_FLOAT)world[0] - backEnd.orientation.origin[0];
+    const WIDE_FLOAT translatedY =
+        (WIDE_FLOAT)world[1] - backEnd.orientation.origin[1];
+    const WIDE_FLOAT translatedZ =
+        (WIDE_FLOAT)world[2] - backEnd.orientation.origin[2];
 
     for (int32_t component = 0; component < 3; ++component) {
         local[component] = (float)(
@@ -586,23 +586,23 @@ void AutospriteDeform(void)
         /* 0x005221f3..0x0052225b retains all three center deltas, the square
          * root, and the 0.707 scale in x87 registers until each left/up
          * component is stored. */
-        const long double deltaX =
-            (long double)vertices[0] - (long double)center[0];
-        const long double deltaY =
-            (long double)vertices[1] - (long double)center[1];
-        const long double deltaZ =
-            (long double)vertices[2] - (long double)center[2];
-        const long double halfSide =
+        const WIDE_FLOAT deltaX =
+            (WIDE_FLOAT)vertices[0] - (WIDE_FLOAT)center[0];
+        const WIDE_FLOAT deltaY =
+            (WIDE_FLOAT)vertices[1] - (WIDE_FLOAT)center[1];
+        const WIDE_FLOAT deltaZ =
+            (WIDE_FLOAT)vertices[2] - (WIDE_FLOAT)center[2];
+        const WIDE_FLOAT halfSide =
             sqrtl((deltaZ * deltaZ + deltaY * deltaY) +
                   deltaX * deltaX) *
-            (long double)diagonalToHalfSide;
+            (WIDE_FLOAT)diagonalToHalfSide;
 
-        left[0] = (float)((long double)viewLeft[0] * halfSide);
-        left[1] = (float)((long double)viewLeft[1] * halfSide);
-        left[2] = (float)((long double)viewLeft[2] * halfSide);
-        up[0] = (float)((long double)viewUp[0] * halfSide);
-        up[1] = (float)((long double)viewUp[1] * halfSide);
-        up[2] = (float)((long double)viewUp[2] * halfSide);
+        left[0] = (float)((WIDE_FLOAT)viewLeft[0] * halfSide);
+        left[1] = (float)((WIDE_FLOAT)viewLeft[1] * halfSide);
+        left[2] = (float)((WIDE_FLOAT)viewLeft[2] * halfSide);
+        up[0] = (float)((WIDE_FLOAT)viewUp[0] * halfSide);
+        up[1] = (float)((WIDE_FLOAT)viewUp[1] * halfSide);
+        up[2] = (float)((WIDE_FLOAT)viewUp[2] * halfSide);
 
         if (backEnd.viewParms.isMirror != qfalse) {
             left[0] = -left[0];
@@ -617,20 +617,20 @@ void AutospriteDeform(void)
              * reciprocal through all six scale-and-store operations. Unlike
              * the center delta above, 0x0052229a..0x005222a8 sums the axis
              * squares as (X*X + Y*Y) + Z*Z. */
-            const long double axisX = (long double)(*entityAxis)[0];
-            const long double axisY = (long double)(*entityAxis)[1];
-            const long double axisZ = (long double)(*entityAxis)[2];
-            const long double axisLength =
+            const WIDE_FLOAT axisX = (WIDE_FLOAT)(*entityAxis)[0];
+            const WIDE_FLOAT axisY = (WIDE_FLOAT)(*entityAxis)[1];
+            const WIDE_FLOAT axisZ = (WIDE_FLOAT)(*entityAxis)[2];
+            const WIDE_FLOAT axisLength =
                 sqrtl((axisX * axisX + axisY * axisY) + axisZ * axisZ);
-            const long double inverseAxisLength =
+            const WIDE_FLOAT inverseAxisLength =
                 axisLength == 0.0L ? 0.0L : 1.0L / axisLength;
 
-            left[0] = (float)((long double)left[0] * inverseAxisLength);
-            left[1] = (float)((long double)left[1] * inverseAxisLength);
-            left[2] = (float)((long double)left[2] * inverseAxisLength);
-            up[0] = (float)((long double)up[0] * inverseAxisLength);
-            up[1] = (float)((long double)up[1] * inverseAxisLength);
-            up[2] = (float)((long double)up[2] * inverseAxisLength);
+            left[0] = (float)((WIDE_FLOAT)left[0] * inverseAxisLength);
+            left[1] = (float)((WIDE_FLOAT)left[1] * inverseAxisLength);
+            left[2] = (float)((WIDE_FLOAT)left[2] * inverseAxisLength);
+            up[0] = (float)((WIDE_FLOAT)up[0] * inverseAxisLength);
+            up[1] = (float)((WIDE_FLOAT)up[1] * inverseAxisLength);
+            up[2] = (float)((WIDE_FLOAT)up[2] * inverseAxisLength);
         }
 
         RB_AddQuadStampExt(center, left, up,
@@ -747,12 +747,12 @@ void Autosprite2Deform(void)
         /* Keep both products live until the cross-product component is
          * stored; rounding them separately can erase a near-parallel axis. */
         vec3_t perpendicular = {
-            (float)((long double)centerDelta[1] * viewForward[2] -
-                    (long double)centerDelta[2] * viewForward[1]),
-            (float)((long double)centerDelta[2] * viewForward[0] -
-                    (long double)centerDelta[0] * viewForward[2]),
-            (float)((long double)centerDelta[0] * viewForward[1] -
-                    (long double)centerDelta[1] * viewForward[0])
+            (float)((WIDE_FLOAT)centerDelta[1] * viewForward[2] -
+                    (WIDE_FLOAT)centerDelta[2] * viewForward[1]),
+            (float)((WIDE_FLOAT)centerDelta[2] * viewForward[0] -
+                    (WIDE_FLOAT)centerDelta[0] * viewForward[2]),
+            (float)((WIDE_FLOAT)centerDelta[0] * viewForward[1] -
+                    (WIDE_FLOAT)centerDelta[1] * viewForward[0])
         };
 
         (void)VectorNormalize(perpendicular);
@@ -765,30 +765,30 @@ void Autosprite2Deform(void)
         const float negativeSecondHalfLength = -secondHalfLength;
 
         shortestMinus[0] =
-            (float)((long double)negativeShortestHalfLength * perpendicular[0] + shortestCenter[0]);
+            (float)((WIDE_FLOAT)negativeShortestHalfLength * perpendicular[0] + shortestCenter[0]);
         shortestMinus[1] =
-            (float)((long double)negativeShortestHalfLength * perpendicular[1] + shortestCenter[1]);
+            (float)((WIDE_FLOAT)negativeShortestHalfLength * perpendicular[1] + shortestCenter[1]);
         shortestMinus[2] =
-            (float)((long double)negativeShortestHalfLength * perpendicular[2] + shortestCenter[2]);
+            (float)((WIDE_FLOAT)negativeShortestHalfLength * perpendicular[2] + shortestCenter[2]);
         shortestPlus[0] =
-            (float)((long double)perpendicular[0] * shortestHalfLength + shortestCenter[0]);
+            (float)((WIDE_FLOAT)perpendicular[0] * shortestHalfLength + shortestCenter[0]);
         shortestPlus[1] =
-            (float)((long double)perpendicular[1] * shortestHalfLength + shortestCenter[1]);
+            (float)((WIDE_FLOAT)perpendicular[1] * shortestHalfLength + shortestCenter[1]);
         shortestPlus[2] =
-            (float)((long double)perpendicular[2] * shortestHalfLength + shortestCenter[2]);
+            (float)((WIDE_FLOAT)perpendicular[2] * shortestHalfLength + shortestCenter[2]);
 
         secondPlus[0] =
-            (float)((long double)perpendicular[0] * secondHalfLength + secondCenter[0]);
+            (float)((WIDE_FLOAT)perpendicular[0] * secondHalfLength + secondCenter[0]);
         secondPlus[1] =
-            (float)((long double)perpendicular[1] * secondHalfLength + secondCenter[1]);
+            (float)((WIDE_FLOAT)perpendicular[1] * secondHalfLength + secondCenter[1]);
         secondPlus[2] =
-            (float)((long double)perpendicular[2] * secondHalfLength + secondCenter[2]);
+            (float)((WIDE_FLOAT)perpendicular[2] * secondHalfLength + secondCenter[2]);
         secondMinus[0] =
-            (float)((long double)negativeSecondHalfLength * perpendicular[0] + secondCenter[0]);
+            (float)((WIDE_FLOAT)negativeSecondHalfLength * perpendicular[0] + secondCenter[0]);
         secondMinus[1] =
-            (float)((long double)negativeSecondHalfLength * perpendicular[1] + secondCenter[1]);
+            (float)((WIDE_FLOAT)negativeSecondHalfLength * perpendicular[1] + secondCenter[1]);
         secondMinus[2] =
-            (float)((long double)negativeSecondHalfLength * perpendicular[2] + secondCenter[2]);
+            (float)((WIDE_FLOAT)negativeSecondHalfLength * perpendicular[2] + secondCenter[2]);
     }
 }
 
@@ -815,16 +815,16 @@ void RB_CalcDiffuseColor(uint8_t colors[][4])
     for (int32_t vertexIndex = 0;
          vertexIndex < tess.vertexCount; ++vertexIndex) {
         const vec3_t *normal = &tess.stageNormals[vertexIndex];
-        const long double incidenceWide =
-            ((long double)entity->lightDir[2] *
-                 (long double)(*normal)[2] +
-             (long double)entity->lightDir[0] *
-                 (long double)(*normal)[0]) +
-            (long double)entity->lightDir[1] *
-                (long double)(*normal)[1];
+        const WIDE_FLOAT incidenceWide =
+            ((WIDE_FLOAT)entity->lightDir[2] *
+                 (WIDE_FLOAT)(*normal)[2] +
+             (WIDE_FLOAT)entity->lightDir[0] *
+                 (WIDE_FLOAT)(*normal)[0]) +
+            (WIDE_FLOAT)entity->lightDir[1] *
+                (WIDE_FLOAT)(*normal)[1];
         const float incidence = (float)incidenceWide;
 
-        if (incidenceWide <= (long double)0.0f) {
+        if (incidenceWide <= (WIDE_FLOAT)0.0f) {
             memcpy(colors[vertexIndex], &entity->ambientLightInt,
                    sizeof(entity->ambientLightInt));
             continue;
@@ -832,9 +832,9 @@ void RB_CalcDiffuseColor(uint8_t colors[][4])
 
         for (int32_t component = 0; component < 3; ++component) {
             const float colorValue = (float)(
-                (long double)incidence *
-                    (long double)entity->directedLight[component] +
-                (long double)entity->ambientLight[component]);
+                (WIDE_FLOAT)incidence *
+                    (WIDE_FLOAT)entity->directedLight[component] +
+                (WIDE_FLOAT)entity->ambientLight[component]);
             /* 0x00523be2..0x00523bea: float store, reload, FISTP m32 under
              * round-to-nearest; only the signed upper bound is clamped. */
             int32_t colorComponent = RB_X87RoundFloatToInt(colorValue);
@@ -868,32 +868,32 @@ void RB_CalcSpecularAlpha(uint8_t colors[][4])
 
         VectorNormalizeFast(incident);
 
-        const long double incidenceRaw =
-            ((long double)incident[2] * (*normal)[2] +
-             (long double)incident[1] * (*normal)[1]) +
-            (long double)incident[0] * (*normal)[0];
-        const long double reflectedXRaw =
-            incidenceRaw * (long double)(*normal)[0] * 2.0L -
-            (long double)incident[0];
-        const long double reflectedYRaw =
-            incidenceRaw * (long double)(*normal)[1] * 2.0L -
-            (long double)incident[1];
-        const long double reflectedZRaw =
-            incidenceRaw * (long double)(*normal)[2] * 2.0L -
-            (long double)incident[2];
+        const WIDE_FLOAT incidenceRaw =
+            ((WIDE_FLOAT)incident[2] * (*normal)[2] +
+             (WIDE_FLOAT)incident[1] * (*normal)[1]) +
+            (WIDE_FLOAT)incident[0] * (*normal)[0];
+        const WIDE_FLOAT reflectedXRaw =
+            incidenceRaw * (WIDE_FLOAT)(*normal)[0] * 2.0L -
+            (WIDE_FLOAT)incident[0];
+        const WIDE_FLOAT reflectedYRaw =
+            incidenceRaw * (WIDE_FLOAT)(*normal)[1] * 2.0L -
+            (WIDE_FLOAT)incident[1];
+        const WIDE_FLOAT reflectedZRaw =
+            incidenceRaw * (WIDE_FLOAT)(*normal)[2] * 2.0L -
+            (WIDE_FLOAT)incident[2];
 
-        const long double viewXRaw =
-            (long double)backEnd.orientation.viewOrigin[0] -
-            (long double)position[0];
+        const WIDE_FLOAT viewXRaw =
+            (WIDE_FLOAT)backEnd.orientation.viewOrigin[0] -
+            (WIDE_FLOAT)position[0];
         const float viewY =
             backEnd.orientation.viewOrigin[1] - position[1];
-        const long double viewZRaw =
-            (long double)backEnd.orientation.viewOrigin[2] -
-            (long double)position[2];
+        const WIDE_FLOAT viewZRaw =
+            (WIDE_FLOAT)backEnd.orientation.viewOrigin[2] -
+            (WIDE_FLOAT)position[2];
         const float viewZ = (float)viewZRaw;
         const float viewLengthSquared = (float)(
-            (viewZRaw * (long double)viewZ +
-             (long double)viewY * (long double)viewY) +
+            (viewZRaw * (WIDE_FLOAT)viewZ +
+             (WIDE_FLOAT)viewY * (WIDE_FLOAT)viewY) +
             viewXRaw * viewXRaw);
         uint32_t inverseBits;
         float inverseEstimate;
@@ -905,22 +905,22 @@ void RB_CalcSpecularAlpha(uint8_t colors[][4])
         inverseBits = 0x5f3759dfU - shiftedBits;
         memcpy(&inverseEstimate, &inverseBits, sizeof(inverseEstimate));
 
-        const long double inverseViewLengthRaw =
-            (long double)inverseEstimate *
-            (1.5L - (long double)viewLengthSquared * 0.5L *
-                        (long double)inverseEstimate *
-                        (long double)inverseEstimate);
+        const WIDE_FLOAT inverseViewLengthRaw =
+            (WIDE_FLOAT)inverseEstimate *
+            (1.5L - (WIDE_FLOAT)viewLengthSquared * 0.5L *
+                        (WIDE_FLOAT)inverseEstimate *
+                        (WIDE_FLOAT)inverseEstimate);
         const float specularDot = (float)(
-            (((long double)viewZ * reflectedZRaw +
-              (long double)viewY * reflectedYRaw) +
+            (((WIDE_FLOAT)viewZ * reflectedZRaw +
+              (WIDE_FLOAT)viewY * reflectedYRaw) +
              viewXRaw * reflectedXRaw) * inverseViewLengthRaw);
         int32_t alpha;
 
         if (specularDot < 0.0f) {
             alpha = 0;
         } else {
-            const long double squaredRaw =
-                (long double)specularDot * (long double)specularDot;
+            const WIDE_FLOAT squaredRaw =
+                (WIDE_FLOAT)specularDot * (WIDE_FLOAT)specularDot;
             alpha = (int32_t)(squaredRaw * squaredRaw * 255.0L);
             if (alpha > UINT8_MAX)
                 alpha = UINT8_MAX;
@@ -1193,37 +1193,37 @@ void RB_MakeNormalVectors(const vec3_t normal, vec3_t tangent,
 
     if (normal[0] > -1.0f) {
         inverse = (float)(
-            (long double)1.0f /
-            ((long double)normal[0] + 1.0f));
+            (WIDE_FLOAT)1.0f /
+            ((WIDE_FLOAT)normal[0] + 1.0f));
         shared = (float)(
-            (long double)normal[1] * normal[2] * inverse);
+            (WIDE_FLOAT)normal[1] * normal[2] * inverse);
 
         tangent[0] = normal[1];
         tangent[1] = (float)(
-            (long double)normal[1] * normal[1] * inverse - 1.0f);
+            (WIDE_FLOAT)normal[1] * normal[1] * inverse - 1.0f);
         tangent[2] = shared;
         bitangent[0] = normal[2];
         bitangent[1] = shared;
         /* Retail spills normal[2]^2 * inverse to a float slot before the
          * subtraction (0x004ea1d7..0x004ea1e3, 0x004ea1fe..0x004ea207). */
         bitangent[2] = (float)(
-            coduo_round_f32((long double)normal[2] * normal[2] * inverse) - 1.0f);
+            coduo_round_f32((WIDE_FLOAT)normal[2] * normal[2] * inverse) - 1.0f);
         return;
     }
 
     inverse = (float)(
-        (long double)1.0f /
-        ((long double)normal[2] + 1.0f));
+        (WIDE_FLOAT)1.0f /
+        ((WIDE_FLOAT)normal[2] + 1.0f));
     shared = (float)(
-        (long double)normal[0] * normal[1] * inverse);
+        (WIDE_FLOAT)normal[0] * normal[1] * inverse);
 
     tangent[0] = -shared;
     tangent[1] = (float)(
-        (long double)1.0f -
-        (long double)normal[1] * normal[1] * inverse);
+        (WIDE_FLOAT)1.0f -
+        (WIDE_FLOAT)normal[1] * normal[1] * inverse);
     tangent[2] = -normal[1];
     bitangent[0] = (float)(
-        (long double)normal[0] * normal[0] * inverse - 1.0f);
+        (WIDE_FLOAT)normal[0] * normal[0] * inverse - 1.0f);
     bitangent[1] = shared;
     bitangent[2] = normal[0];
 }
@@ -1257,15 +1257,15 @@ const float *TableForFunc(shader_wave_func_t function)
 /* Source: CoDUOMP.exe 0x00521440..0x0052147c.
  * Name: exact same-module Mac symbol EvalWaveForm. The table coordinate is
  * stored as float before the original current-rounding-mode x87 FISTP. */
-long double EvalWaveForm(const waveForm_t *waveform)
+WIDE_FLOAT EvalWaveForm(const waveForm_t *waveform)
 {
     const float *waveTable = TableForFunc(waveform->func);
     const float tableCoordinate = (float)(
-        ((long double)tess.shaderTime * waveform->frequency +
+        ((WIDE_FLOAT)tess.shaderTime * waveform->frequency +
          waveform->phase) * 1024.0f);
     const int32_t tableIndex =
         RB_X87RoundFloatToInt(tableCoordinate) & 1023;
-    return (long double)waveTable[tableIndex] * waveform->amplitude +
+    return (WIDE_FLOAT)waveTable[tableIndex] * waveform->amplitude +
            waveform->base;
 }
 
@@ -1273,16 +1273,16 @@ long double EvalWaveForm(const waveForm_t *waveform)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00521480_005214e9.mcode.
  * Name: exact same-module Mac symbol EvalWaveFormClamped. The Windows x87
  * comparisons leave NaN unchanged while clamping ordinary values to [0, 1]. */
-long double EvalWaveFormClamped(const waveForm_t *waveform)
+WIDE_FLOAT EvalWaveFormClamped(const waveForm_t *waveform)
 {
     const float *waveTable = TableForFunc(waveform->func);
     const float tableCoordinate = (float)(
-        ((long double)tess.shaderTime * waveform->frequency +
+        ((WIDE_FLOAT)tess.shaderTime * waveform->frequency +
          waveform->phase) * 1024.0f);
     const int32_t tableIndex =
         RB_X87RoundFloatToInt(tableCoordinate) & 1023;
-    const long double value =
-        (long double)waveTable[tableIndex] * waveform->amplitude +
+    const WIDE_FLOAT value =
+        (WIDE_FLOAT)waveTable[tableIndex] * waveform->amplitude +
         waveform->base;
 
     if (value < 0.0f)
@@ -1368,21 +1368,21 @@ void RB_CalcAlphaFromOneMinusEntity(uint8_t colors[][4])
 void RB_CalcWaveColor(const waveForm_t *waveform,
                       uint8_t colors[][4])
 {
-    long double value;
+    WIDE_FLOAT value;
 
     if (waveform->func == SHADER_WAVE_NOISE) {
         value = Com_NoiseGet4f(
                     0.0f, 0.0f, 0.0f,
-                    (float)(((long double)tess.shaderTime + waveform->phase) * waveform->frequency)) *
+                    (float)(((WIDE_FLOAT)tess.shaderTime + waveform->phase) * waveform->frequency)) *
                     waveform->amplitude +
                 waveform->base;
     } else {
         const float *waveTable = TableForFunc(waveform->func);
         const float tableCoordinate = (float)(
-            ((long double)tess.shaderTime * waveform->frequency + waveform->phase) * 1024.0L);
+            ((WIDE_FLOAT)tess.shaderTime * waveform->frequency + waveform->phase) * 1024.0L);
         const int32_t tableIndex = RB_X87RoundFloatToInt(tableCoordinate) & 1023;
 
-        value = ((long double)waveTable[tableIndex] * waveform->amplitude +
+        value = ((WIDE_FLOAT)waveTable[tableIndex] * waveform->amplitude +
                  waveform->base) * tr.identityLight;
     }
 
@@ -1486,8 +1486,8 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 } else {
                     colors[vertexIndex][component] = (uint8_t)
                         coduo_fp_to_u32_extended(
-                            (long double)inverse *
-                            (long double)tr.identityLight);
+                            (WIDE_FLOAT)inverse *
+                            (WIDE_FLOAT)tr.identityLight);
                 }
             }
         }
@@ -1600,23 +1600,23 @@ void RB_ComputeColors(const shaderStage_t *stage)
                 (uint32_t)vertexIndex *
                 (uint32_t)tess.vertexComponentCount;
             const float *position = &tess.xyz[componentOffset];
-            const long double viewDeltaRaw[3] = {
-                (long double)position[0] -
-                    (long double)backEnd.viewParms.orientation.origin[0],
-                (long double)position[1] -
-                    (long double)backEnd.viewParms.orientation.origin[1],
-                (long double)position[2] -
-                    (long double)backEnd.viewParms.orientation.origin[2]
+            const WIDE_FLOAT viewDeltaRaw[3] = {
+                (WIDE_FLOAT)position[0] -
+                    (WIDE_FLOAT)backEnd.viewParms.orientation.origin[0],
+                (WIDE_FLOAT)position[1] -
+                    (WIDE_FLOAT)backEnd.viewParms.orientation.origin[1],
+                (WIDE_FLOAT)position[2] -
+                    (WIDE_FLOAT)backEnd.viewParms.orientation.origin[2]
             };
             /* 0x004ec200..0x004ec248 carries all three subtractions, the
              * square root, and the quotient in x87 precision through the
              * first clamp comparison, while also storing the quotient as
              * float for the remaining path. */
-            const long double alphaRaw = sqrtl(
+            const WIDE_FLOAT alphaRaw = sqrtl(
                 (viewDeltaRaw[2] * viewDeltaRaw[2] +
                  viewDeltaRaw[1] * viewDeltaRaw[1]) +
                 viewDeltaRaw[0] * viewDeltaRaw[0]) /
-                (long double)tess.shader->portalRange;
+                (WIDE_FLOAT)tess.shader->portalRange;
             float alpha = (float)alphaRaw;
 
             if (alphaRaw < 0.0L)
@@ -1760,7 +1760,7 @@ void RB_CalcDeformVertexes(const deformStage_t *deform)
             1024.0);
         const int32_t tableIndex = RB_X87RoundFloatToInt(tableCoordinate) & 1023;
         const float displacement = (float)(
-            (long double)waveTable[tableIndex] * deform->deformationWave.amplitude +
+            (WIDE_FLOAT)waveTable[tableIndex] * deform->deformationWave.amplitude +
             deform->deformationWave.base);
 
         for (int32_t vertexIndex = 0;
@@ -1771,11 +1771,11 @@ void RB_CalcDeformVertexes(const deformStage_t *deform)
             /* 0x0052160d stores the Z delta to binary32; the X and Y
              * products remain live until their position additions. */
             const float zDisplacement = (float)(
-                (long double)displacement * tess.stageNormals[vertexIndex][2]);
+                (WIDE_FLOAT)displacement * tess.stageNormals[vertexIndex][2]);
             position[0] = (float)(
-                (long double)displacement * tess.stageNormals[vertexIndex][0] + position[0]);
+                (WIDE_FLOAT)displacement * tess.stageNormals[vertexIndex][0] + position[0]);
             position[1] = (float)(
-                (long double)displacement * tess.stageNormals[vertexIndex][1] + position[1]);
+                (WIDE_FLOAT)displacement * tess.stageNormals[vertexIndex][1] + position[1]);
             position[2] += zDisplacement;
         }
         return;
@@ -1794,8 +1794,8 @@ void RB_CalcDeformVertexes(const deformStage_t *deform)
                  (double)deform->deformationWave.frequency) *
             1024.0);
         const int32_t tableIndex = RB_X87RoundFloatToInt(tableCoordinate) & 1023;
-        const long double displacement =
-            (long double)waveTable[tableIndex] * deform->deformationWave.amplitude +
+        const WIDE_FLOAT displacement =
+            (WIDE_FLOAT)waveTable[tableIndex] * deform->deformationWave.amplitude +
             deform->deformationWave.base;
 
         /* 0x005216a1..0x005216d0 retains the wave result, then stores the
@@ -1826,15 +1826,15 @@ void RB_CalcFlapVertexes(const deformStage_t *deform,
             1024.0);
         const int32_t tableIndex = RB_X87RoundFloatToInt(tableCoordinate) & 1023;
         const float displacement = (float)(
-            (long double)waveTable[tableIndex] * deform->deformationWave.amplitude +
+            (WIDE_FLOAT)waveTable[tableIndex] * deform->deformationWave.amplitude +
             deform->deformationWave.base);
 
         for (int32_t vertexIndex = 0;
              vertexIndex < tess.vertexCount; ++vertexIndex) {
             /* 0x00521775 keeps the texture-coordinate product live; only
              * the Y and Z deltas are stored before the position additions. */
-            const long double scaledDisplacement =
-                (long double)displacement *
+            const WIDE_FLOAT scaledDisplacement =
+                (WIDE_FLOAT)displacement *
                 tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
                               [vertexIndex][textureCoordinateAxis];
             float *position =
@@ -1862,8 +1862,8 @@ void RB_CalcFlapVertexes(const deformStage_t *deform,
                  (double)deform->deformationWave.frequency) *
             1024.0);
         const int32_t tableIndex = RB_X87RoundFloatToInt(tableCoordinate) & 1023;
-        const long double displacement =
-            ((long double)waveTable[tableIndex] * deform->deformationWave.amplitude +
+        const WIDE_FLOAT displacement =
+            ((WIDE_FLOAT)waveTable[tableIndex] * deform->deformationWave.amplitude +
              deform->deformationWave.base) *
             tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
                           [vertexIndex][textureCoordinateAxis];
@@ -1894,13 +1894,13 @@ void RB_CalcDeformSyncNormals(const deformStage_t *deform)
         vec3_t *normal = &tess.stageNormals[vertexIndex];
         /* 0x005218b0..0x005218d9 sums Z+X+Y and retains that x87 value
          * through all three slope-factor calculations. */
-        const long double normalSum =
-            ((long double)(*normal)[2] + (long double)(*normal)[0]) +
-            (long double)(*normal)[1];
+        const WIDE_FLOAT normalSum =
+            ((WIDE_FLOAT)(*normal)[2] + (WIDE_FLOAT)(*normal)[0]) +
+            (WIDE_FLOAT)(*normal)[1];
         const vec3_t slopeFactors = {
-            (float)(1.0L - normalSum * (long double)(*normal)[0]),
-            (float)(1.0L - normalSum * (long double)(*normal)[1]),
-            (float)(1.0L - normalSum * (long double)(*normal)[2])
+            (float)(1.0L - normalSum * (WIDE_FLOAT)(*normal)[0]),
+            (float)(1.0L - normalSum * (WIDE_FLOAT)(*normal)[1]),
+            (float)(1.0L - normalSum * (WIDE_FLOAT)(*normal)[2])
         };
         const float tableCoordinate = (float)(
             (((double)position[2] + (double)position[1] +
@@ -1913,21 +1913,21 @@ void RB_CalcDeformSyncNormals(const deformStage_t *deform)
         const int32_t tableIndex = RB_X87RoundFloatToInt(tableCoordinate);
         /* 0x0052191e..0x00521957 retains the table difference and complete
          * scaled slope through the three component updates. */
-        const long double slope =
-            -(((long double)waveTable[(tableIndex + 1) & 1023] -
-               (long double)waveTable[tableIndex & 1023]) *
-              (long double)deform->deformationWave.amplitude * 1024.0L *
-              (long double)deform->deformationSpread);
+        const WIDE_FLOAT slope =
+            -(((WIDE_FLOAT)waveTable[(tableIndex + 1) & 1023] -
+               (WIDE_FLOAT)waveTable[tableIndex & 1023]) *
+              (WIDE_FLOAT)deform->deformationWave.amplitude * 1024.0L *
+              (WIDE_FLOAT)deform->deformationSpread);
 
         (*normal)[0] = (float)(
-            (long double)slopeFactors[0] * slope +
-            (long double)(*normal)[0]);
+            (WIDE_FLOAT)slopeFactors[0] * slope +
+            (WIDE_FLOAT)(*normal)[0]);
         (*normal)[1] = (float)(
-            (long double)slopeFactors[1] * slope +
-            (long double)(*normal)[1]);
+            (WIDE_FLOAT)slopeFactors[1] * slope +
+            (WIDE_FLOAT)(*normal)[1]);
         (*normal)[2] = (float)(
-            (long double)slopeFactors[2] * slope +
-            (long double)(*normal)[2]);
+            (WIDE_FLOAT)slopeFactors[2] * slope +
+            (WIDE_FLOAT)(*normal)[2]);
         VectorNormalizeFast(*normal);
     }
 
@@ -1960,7 +1960,7 @@ void RB_CalcDeformNormals(const deformStage_t *deform)
             deform->deformationWave.amplitude;
         (*normal)[1] +=
             Com_NoiseGet4f(
-                (float)((long double)position[0] * positionScale + 100.0L),
+                (float)((WIDE_FLOAT)position[0] * positionScale + 100.0L),
                 position[1] * positionScale,
                 position[2] * positionScale,
                 (float)((double)tess.shaderTime *
@@ -1968,7 +1968,7 @@ void RB_CalcDeformNormals(const deformStage_t *deform)
             deform->deformationWave.amplitude;
         (*normal)[2] +=
             Com_NoiseGet4f(
-                (float)((long double)position[0] * positionScale + 200.0L),
+                (float)((WIDE_FLOAT)position[0] * positionScale + 200.0L),
                 position[1] * positionScale,
                 position[2] * positionScale,
                 (float)((double)tess.shaderTime *
@@ -1991,35 +1991,35 @@ void RB_CalcBulgeVertexes(const deformStage_t *deform)
     const float millisecondsToSeconds = 0.0010000000474974513f;
     const float waveTableStepsPerRadian = 162.97465515136719f;
     const float timePhase = (float)(
-        (long double)backEnd.refdef.time *
-        (long double)deform->bulgeSpeed *
-        (long double)millisecondsToSeconds);
+        (WIDE_FLOAT)backEnd.refdef.time *
+        (WIDE_FLOAT)deform->bulgeSpeed *
+        (WIDE_FLOAT)millisecondsToSeconds);
 
     for (int32_t vertexIndex = 0;
          vertexIndex < tess.vertexCount; ++vertexIndex) {
-        const long double tableCoordinate =
-            ((long double)deform->bulgeWidth *
-                 (long double)tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
+        const WIDE_FLOAT tableCoordinate =
+            ((WIDE_FLOAT)deform->bulgeWidth *
+                 (WIDE_FLOAT)tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
                                             [vertexIndex][0] +
-             (long double)timePhase) *
-            (long double)waveTableStepsPerRadian;
+             (WIDE_FLOAT)timePhase) *
+            (WIDE_FLOAT)waveTableStepsPerRadian;
         const uint32_t tableIndex =
             coduo_fp_to_u32_extended(tableCoordinate) & 1023u;
-        const long double deformation =
-            (long double)tr.sinTable[tableIndex] *
-            (long double)deform->bulgeHeight;
+        const WIDE_FLOAT deformation =
+            (WIDE_FLOAT)tr.sinTable[tableIndex] *
+            (WIDE_FLOAT)deform->bulgeHeight;
         float *position =
             &tess.xyz[vertexIndex * tess.vertexComponentCount];
 
         position[0] = (float)(
             deformation * tess.stageNormals[vertexIndex][0] +
-            (long double)position[0]);
+            (WIDE_FLOAT)position[0]);
         position[1] = (float)(
             deformation * tess.stageNormals[vertexIndex][1] +
-            (long double)position[1]);
+            (WIDE_FLOAT)position[1]);
         position[2] = (float)(
             deformation * tess.stageNormals[vertexIndex][2] +
-            (long double)position[2]);
+            (WIDE_FLOAT)position[2]);
     }
 }
 
@@ -2030,15 +2030,15 @@ void RB_CalcMoveVertexes(const deformStage_t *deform)
 {
     const float *waveTable = TableForFunc(deform->deformationWave.func);
     const float tableCoordinate = (float)(
-        ((long double)tess.shaderTime *
-             (long double)deform->deformationWave.frequency +
-         (long double)deform->deformationWave.phase) * 1024.0L);
+        ((WIDE_FLOAT)tess.shaderTime *
+             (WIDE_FLOAT)deform->deformationWave.frequency +
+         (WIDE_FLOAT)deform->deformationWave.phase) * 1024.0L);
     const int32_t tableIndex =
         RB_X87RoundFloatToInt(tableCoordinate) & 1023;
-    const long double deformation =
-        (long double)waveTable[tableIndex] *
-            (long double)deform->deformationWave.amplitude +
-        (long double)deform->deformationWave.base;
+    const WIDE_FLOAT deformation =
+        (WIDE_FLOAT)waveTable[tableIndex] *
+            (WIDE_FLOAT)deform->deformationWave.amplitude +
+        (WIDE_FLOAT)deform->deformationWave.base;
     const vec3_t move = {
         (float)(deformation * deform->moveVector[0]),
         (float)(deformation * deform->moveVector[1]),
@@ -2167,8 +2167,8 @@ void RB_CalcTransformTexCoords(const texModInfo_t *texMod,
 {
     for (int32_t vertexIndex = 0;
          vertexIndex < tess.vertexCount; ++vertexIndex) {
-        const long double oldS = textureCoords[vertexIndex][0];
-        const long double oldT = textureCoords[vertexIndex][1];
+        const WIDE_FLOAT oldS = textureCoords[vertexIndex][0];
+        const WIDE_FLOAT oldT = textureCoords[vertexIndex][1];
 
         textureCoords[vertexIndex][0] = (float)(
             oldS * texMod->matrix[0][0] +
@@ -2205,15 +2205,15 @@ void RB_CalcStretchTexCoords(const waveForm_t *waveform,
     /* 0x005214fa..0x0052150e retains the x87 multiply/add/multiply result
      * until the single binary32 store used by FISTP. */
     const float tableCoordinate = (float)(
-        ((long double)tess.shaderTime * waveform->frequency +
+        ((WIDE_FLOAT)tess.shaderTime * waveform->frequency +
          waveform->phase) * 1024.0f);
     const int32_t tableIndex = RB_X87RoundFloatToInt(tableCoordinate) & 1023;
-    const long double stretch =
-        (long double)1.0f /
-        ((long double)waveTable[tableIndex] * waveform->amplitude +
+    const WIDE_FLOAT stretch =
+        (WIDE_FLOAT)1.0f /
+        ((WIDE_FLOAT)waveTable[tableIndex] * waveform->amplitude +
          waveform->base);
-    const long double translate =
-        (long double)0.5f - stretch * 0.5f;
+    const WIDE_FLOAT translate =
+        (WIDE_FLOAT)0.5f - stretch * 0.5f;
     texModInfo_t transform = {0};
 
     transform.matrix[0][0] = (float)stretch;
@@ -2231,32 +2231,32 @@ void RB_CalcTurbulentTexCoords(const waveForm_t *waveform,
                                vec2_t textureCoords[])
 {
     const float phase = (float)(
-        (long double)tess.shaderTime * (long double)waveform->frequency +
-        (long double)waveform->phase);
+        (WIDE_FLOAT)tess.shaderTime * (WIDE_FLOAT)waveform->frequency +
+        (WIDE_FLOAT)waveform->phase);
 
     for (int32_t vertexIndex = 0;
          vertexIndex < tess.vertexCount; ++vertexIndex) {
         const float *position =
             &tess.xyz[vertexIndex * tess.vertexComponentCount];
-        const long double sTableCoordinate =
-            (((long double)position[2] + (long double)position[0]) *
-                 0x1p-10L + (long double)phase) * 1024.0L;
-        const long double tTableCoordinate =
-            ((long double)position[1] * 0x1p-10L +
-             (long double)phase) * 1024.0L;
+        const WIDE_FLOAT sTableCoordinate =
+            (((WIDE_FLOAT)position[2] + (WIDE_FLOAT)position[0]) *
+                 0x1p-10L + (WIDE_FLOAT)phase) * 1024.0L;
+        const WIDE_FLOAT tTableCoordinate =
+            ((WIDE_FLOAT)position[1] * 0x1p-10L +
+             (WIDE_FLOAT)phase) * 1024.0L;
         const uint32_t sTableIndex =
             coduo_fp_to_u32_extended(sTableCoordinate) & 1023u;
         const uint32_t tTableIndex =
             coduo_fp_to_u32_extended(tTableCoordinate) & 1023u;
 
         textureCoords[vertexIndex][0] = (float)(
-            (long double)tr.sinTable[sTableIndex] *
-                (long double)waveform->amplitude +
-            (long double)textureCoords[vertexIndex][0]);
+            (WIDE_FLOAT)tr.sinTable[sTableIndex] *
+                (WIDE_FLOAT)waveform->amplitude +
+            (WIDE_FLOAT)textureCoords[vertexIndex][0]);
         textureCoords[vertexIndex][1] = (float)(
-            (long double)tr.sinTable[tTableIndex] *
-                (long double)waveform->amplitude +
-            (long double)textureCoords[vertexIndex][1]);
+            (WIDE_FLOAT)tr.sinTable[tTableIndex] *
+                (WIDE_FLOAT)waveform->amplitude +
+            (WIDE_FLOAT)textureCoords[vertexIndex][1]);
     }
 }
 
@@ -2268,17 +2268,17 @@ void RB_CalcRotateTexCoords(float rotateSpeed, vec2_t textureCoords[])
     const float tableStepsPerDegree = 2.8444445133209229f;
     const uint32_t angle =
         coduo_fp_to_u32_extended(
-            -(long double)tess.shaderTime *
-            (long double)rotateSpeed *
-            (long double)tableStepsPerDegree);
+            -(WIDE_FLOAT)tess.shaderTime *
+            (WIDE_FLOAT)rotateSpeed *
+            (WIDE_FLOAT)tableStepsPerDegree);
     const float sine = tr.sinTable[angle & 1023u];
     /* ADD EAX,0x100 at 0x00523557 wraps in 32 bits before the table mask. */
     const float cosine =
         tr.sinTable[(angle + 256u) & 1023u];
     const float cosineHalf =
-        (float)((long double)cosine * 0.5L);
+        (float)((WIDE_FLOAT)cosine * 0.5L);
     const float sineHalf =
-        (float)((long double)sine * 0.5L);
+        (float)((WIDE_FLOAT)sine * 0.5L);
     texModInfo_t transform = {0};
 
     transform.matrix[0][0] = cosine;
@@ -2286,9 +2286,9 @@ void RB_CalcRotateTexCoords(float rotateSpeed, vec2_t textureCoords[])
     transform.matrix[1][0] = -sine;
     transform.matrix[1][1] = cosine;
     transform.translate[0] = (float)(
-        (0.5L - (long double)cosineHalf) + (long double)sineHalf);
+        (0.5L - (WIDE_FLOAT)cosineHalf) + (WIDE_FLOAT)sineHalf);
     transform.translate[1] = (float)(
-        (0.5L - (long double)sineHalf) - (long double)cosineHalf);
+        (0.5L - (WIDE_FLOAT)sineHalf) - (WIDE_FLOAT)cosineHalf);
     RB_CalcTransformTexCoords(&transform, textureCoords);
 }
 
@@ -2311,14 +2311,14 @@ void RB_CalcEnvironmentTexCoords(vec2_t textureCoords[])
 
         VectorNormalizeFast(vertexToEye);
 
-        const long double dot =
-            (((long double)vertexToEye[0] *
+        const WIDE_FLOAT dot =
+            (((WIDE_FLOAT)vertexToEye[0] *
                   tess.stageNormals[vertexIndex][0] +
-              (long double)vertexToEye[1] *
+              (WIDE_FLOAT)vertexToEye[1] *
                   tess.stageNormals[vertexIndex][1]) +
-             (long double)vertexToEye[2] *
+             (WIDE_FLOAT)vertexToEye[2] *
                  tess.stageNormals[vertexIndex][2]);
-        const long double reflectedY =
+        const WIDE_FLOAT reflectedY =
             (dot * tess.stageNormals[vertexIndex][1]) * 2.0L -
             vertexToEye[1];
         const float reflectedZ = (float)(
@@ -2328,7 +2328,7 @@ void RB_CalcEnvironmentTexCoords(vec2_t textureCoords[])
         textureCoords[vertexIndex][0] =
             (float)((reflectedY + 1.0L) * 0.5L);
         textureCoords[vertexIndex][1] =
-            (float)(0.5L - (long double)reflectedZ * 0.5L);
+            (float)(0.5L - (WIDE_FLOAT)reflectedZ * 0.5L);
     }
 }
 
@@ -2380,19 +2380,19 @@ void RB_CalcCubeMapReflectionTexCoords(vec3_t textureCoords[])
          vertexIndex < tess.vertexCount; ++vertexIndex) {
         const float *position =
             &tess.xyz[vertexIndex * tess.vertexComponentCount];
-        const long double vertexToEyeX =
-            (long double)backEnd.orientation.viewOrigin[0] - position[0];
-        const long double vertexToEyeY =
-            (long double)backEnd.orientation.viewOrigin[1] - position[1];
+        const WIDE_FLOAT vertexToEyeX =
+            (WIDE_FLOAT)backEnd.orientation.viewOrigin[0] - position[0];
+        const WIDE_FLOAT vertexToEyeY =
+            (WIDE_FLOAT)backEnd.orientation.viewOrigin[1] - position[1];
         const float vertexToEyeZ = (float)(
-            (long double)backEnd.orientation.viewOrigin[2] - position[2]);
-        const long double dot =
+            (WIDE_FLOAT)backEnd.orientation.viewOrigin[2] - position[2]);
+        const WIDE_FLOAT dot =
             ((vertexToEyeY * tess.stageNormals[vertexIndex][1] +
               vertexToEyeX * tess.stageNormals[vertexIndex][0]) +
-             (long double)vertexToEyeZ *
+             (WIDE_FLOAT)vertexToEyeZ *
                  tess.stageNormals[vertexIndex][2]);
-        const long double doubledDot = dot + dot;
-        const long double reflectedX =
+        const WIDE_FLOAT doubledDot = dot + dot;
+        const WIDE_FLOAT reflectedX =
             doubledDot * tess.stageNormals[vertexIndex][0];
         const float reflectedY = (float)(
             doubledDot * tess.stageNormals[vertexIndex][1]);
@@ -2402,9 +2402,9 @@ void RB_CalcCubeMapReflectionTexCoords(vec3_t textureCoords[])
         textureCoords[vertexIndex][0] =
             (float)(reflectedX - vertexToEyeX);
         textureCoords[vertexIndex][1] =
-            (float)((long double)reflectedY - vertexToEyeY);
+            (float)((WIDE_FLOAT)reflectedY - vertexToEyeY);
         textureCoords[vertexIndex][2] =
-            (float)((long double)reflectedZ - vertexToEyeZ);
+            (float)((WIDE_FLOAT)reflectedZ - vertexToEyeZ);
     }
 }
 
@@ -2416,7 +2416,7 @@ void RB_CalcCubeMapReflectionTexCoords(vec3_t textureCoords[])
 void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[])
 {
     const renderer_light_t *light = backEnd.currentLight;
-    long double localLightPosition[3];
+    WIDE_FLOAT localLightPosition[3];
     vec3_t transformedLightPosition;
 
     if (light->position[3] == 0.0f) {
@@ -2426,11 +2426,11 @@ void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[])
     } else {
         /* 0x00522f9e..0x00522fb0: the three differences stay on the x87 stack. */
         localLightPosition[0] =
-            (long double)light->position[0] - backEnd.orientation.origin[0];
+            (WIDE_FLOAT)light->position[0] - backEnd.orientation.origin[0];
         localLightPosition[1] =
-            (long double)light->position[1] - backEnd.orientation.origin[1];
+            (WIDE_FLOAT)light->position[1] - backEnd.orientation.origin[1];
         localLightPosition[2] =
-            (long double)light->position[2] - backEnd.orientation.origin[2];
+            (WIDE_FLOAT)light->position[2] - backEnd.orientation.origin[2];
     }
 
     for (int32_t axis = 0; axis < 3; ++axis) {
@@ -2439,11 +2439,11 @@ void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[])
          * result as (Z*axisZ + Y*axisY) + X*axisX before its float store. */
         transformedLightPosition[axis] = (float)(
             (localLightPosition[2] *
-                 (long double)backEnd.orientation.axis[axis][2] +
+                 (WIDE_FLOAT)backEnd.orientation.axis[axis][2] +
              localLightPosition[1] *
-                 (long double)backEnd.orientation.axis[axis][1]) +
+                 (WIDE_FLOAT)backEnd.orientation.axis[axis][1]) +
             localLightPosition[0] *
-                (long double)backEnd.orientation.axis[axis][0]);
+                (WIDE_FLOAT)backEnd.orientation.axis[axis][0]);
     }
 
     for (int32_t vertexIndex = 0;
@@ -2468,7 +2468,7 @@ void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[])
 void RB_CalcCubeMapLightHalfAngleTexCoords(vec3_t textureCoords[])
 {
     const renderer_light_t *light = backEnd.currentLight;
-    long double localLightPosition[3];
+    WIDE_FLOAT localLightPosition[3];
     vec3_t transformedLightPosition;
 
     if (light->position[3] == 0.0f) {
@@ -2478,11 +2478,11 @@ void RB_CalcCubeMapLightHalfAngleTexCoords(vec3_t textureCoords[])
     } else {
         /* 0x00523093..0x005230a5: the three differences stay on the x87 stack. */
         localLightPosition[0] =
-            (long double)light->position[0] - backEnd.orientation.origin[0];
+            (WIDE_FLOAT)light->position[0] - backEnd.orientation.origin[0];
         localLightPosition[1] =
-            (long double)light->position[1] - backEnd.orientation.origin[1];
+            (WIDE_FLOAT)light->position[1] - backEnd.orientation.origin[1];
         localLightPosition[2] =
-            (long double)light->position[2] - backEnd.orientation.origin[2];
+            (WIDE_FLOAT)light->position[2] - backEnd.orientation.origin[2];
     }
 
     for (int32_t axis = 0; axis < 3; ++axis) {
@@ -2491,11 +2491,11 @@ void RB_CalcCubeMapLightHalfAngleTexCoords(vec3_t textureCoords[])
          * vector generator before rounding each transformed component. */
         transformedLightPosition[axis] = (float)(
             (localLightPosition[2] *
-                 (long double)backEnd.orientation.axis[axis][2] +
+                 (WIDE_FLOAT)backEnd.orientation.axis[axis][2] +
              localLightPosition[1] *
-                 (long double)backEnd.orientation.axis[axis][1]) +
+                 (WIDE_FLOAT)backEnd.orientation.axis[axis][1]) +
             localLightPosition[0] *
-                (long double)backEnd.orientation.axis[axis][0]);
+                (WIDE_FLOAT)backEnd.orientation.axis[axis][0]);
     }
 
     for (int32_t vertexIndex = 0;
@@ -2599,21 +2599,21 @@ static void RB_CalcTriangleTangent(uint16_t index0, uint16_t index1,
         &tess.xyz[(int32_t)index1 * tess.vertexComponentCount];
     const float *position2 =
         &tess.xyz[(int32_t)index2 * tess.vertexComponentCount];
-    const long double t0 =
+    const WIDE_FLOAT t0 =
         tess.texCoords[R_TESS_BASE_TEXCOORD_SET][index0][1];
-    const long double t1 =
+    const WIDE_FLOAT t1 =
         tess.texCoords[R_TESS_BASE_TEXCOORD_SET][index1][1];
-    const long double t2 =
+    const WIDE_FLOAT t2 =
         tess.texCoords[R_TESS_BASE_TEXCOORD_SET][index2][1];
-    const long double weight0 = t1 - t2;
-    const long double weight1 = t2 - t0;
-    const long double weight2 = t0 - t1;
+    const WIDE_FLOAT weight0 = t1 - t2;
+    const WIDE_FLOAT weight1 = t2 - t0;
+    const WIDE_FLOAT weight2 = t0 - t1;
 
     for (int32_t axis = 0; axis < 3; ++axis) {
         tangent[axis] = (float)(
-            weight0 * (long double)position0[axis] +
-            weight1 * (long double)position1[axis] +
-            weight2 * (long double)position2[axis]);
+            weight0 * (WIDE_FLOAT)position0[axis] +
+            weight1 * (WIDE_FLOAT)position1[axis] +
+            weight2 * (WIDE_FLOAT)position2[axis]);
     }
     VectorNormalizeFast(tangent);
 }
@@ -2698,7 +2698,7 @@ void RB_CalcCubeMapBumpmapFrameTexCoords(vec3_t textureCoords[])
 
     for (int32_t vertexIndex = 0;
          vertexIndex < tess.vertexCount; ++vertexIndex) {
-        const long double source[3] = {
+        const WIDE_FLOAT source[3] = {
             textureCoords[vertexIndex][0],
             textureCoords[vertexIndex][1],
             textureCoords[vertexIndex][2]
@@ -2706,25 +2706,25 @@ void RB_CalcCubeMapBumpmapFrameTexCoords(vec3_t textureCoords[])
 
         textureCoords[vertexIndex][0] = (float)(
             (source[2] *
-                 (long double)tess.stageTangents[vertexIndex][2] +
+                 (WIDE_FLOAT)tess.stageTangents[vertexIndex][2] +
              source[0] *
-                 (long double)tess.stageTangents[vertexIndex][0]) +
+                 (WIDE_FLOAT)tess.stageTangents[vertexIndex][0]) +
             source[1] *
-                (long double)tess.stageTangents[vertexIndex][1]);
+                (WIDE_FLOAT)tess.stageTangents[vertexIndex][1]);
         textureCoords[vertexIndex][1] = (float)(
             (source[2] *
-                 (long double)tess.stageBitangents[vertexIndex][2] +
+                 (WIDE_FLOAT)tess.stageBitangents[vertexIndex][2] +
              source[1] *
-                 (long double)tess.stageBitangents[vertexIndex][1]) +
+                 (WIDE_FLOAT)tess.stageBitangents[vertexIndex][1]) +
             source[0] *
-                (long double)tess.stageBitangents[vertexIndex][0]);
+                (WIDE_FLOAT)tess.stageBitangents[vertexIndex][0]);
         textureCoords[vertexIndex][2] = (float)(
             (source[1] *
-                 (long double)tess.stageNormals[vertexIndex][1] +
+                 (WIDE_FLOAT)tess.stageNormals[vertexIndex][1] +
              source[2] *
-                 (long double)tess.stageNormals[vertexIndex][2]) +
+                 (WIDE_FLOAT)tess.stageNormals[vertexIndex][2]) +
             source[0] *
-                (long double)tess.stageNormals[vertexIndex][0]);
+                (WIDE_FLOAT)tess.stageNormals[vertexIndex][0]);
     }
 }
 
@@ -2797,13 +2797,13 @@ void RB_ComputeTexCoords(shaderStage_t *stage)
                 /* 0x004ec830..0x004ec864: products and sums stay on the x87
                  * stack until each coordinate store. */
                 textureCoords[vertexIndex][0] = (float)(
-                    (long double)position[0] * bundle->tcGenVectors[0][0] +
-                    (long double)position[1] * bundle->tcGenVectors[0][1] +
-                    (long double)position[2] * bundle->tcGenVectors[0][2]);
+                    (WIDE_FLOAT)position[0] * bundle->tcGenVectors[0][0] +
+                    (WIDE_FLOAT)position[1] * bundle->tcGenVectors[0][1] +
+                    (WIDE_FLOAT)position[2] * bundle->tcGenVectors[0][2]);
                 textureCoords[vertexIndex][1] = (float)(
-                    (long double)position[0] * bundle->tcGenVectors[1][0] +
-                    (long double)position[1] * bundle->tcGenVectors[1][1] +
-                    (long double)position[2] * bundle->tcGenVectors[1][2]);
+                    (WIDE_FLOAT)position[0] * bundle->tcGenVectors[1][0] +
+                    (WIDE_FLOAT)position[1] * bundle->tcGenVectors[1][1] +
+                    (WIDE_FLOAT)position[2] * bundle->tcGenVectors[1][2]);
             }
             break;
         }
@@ -2998,16 +2998,16 @@ int32_t RB_BuildDlightArrays(
             (uint32_t)vertexIndex *
             (uint32_t)tess.vertexComponentCount;
         const float *position = &tess.xyz[componentOffset];
-        const long double lightDeltaRaw[3] = {
-            (long double)light->transformedPosition[0] -
-                (long double)position[0],
-            (long double)light->transformedPosition[1] -
-                (long double)position[1],
-            (long double)light->transformedPosition[2] -
-                (long double)position[2]
+        const WIDE_FLOAT lightDeltaRaw[3] = {
+            (WIDE_FLOAT)light->transformedPosition[0] -
+                (WIDE_FLOAT)position[0],
+            (WIDE_FLOAT)light->transformedPosition[1] -
+                (WIDE_FLOAT)position[1],
+            (WIDE_FLOAT)light->transformedPosition[2] -
+                (WIDE_FLOAT)position[2]
         };
-        long double projectedSRaw;
-        long double projectedTRaw;
+        WIDE_FLOAT projectedSRaw;
+        WIDE_FLOAT projectedTRaw;
         float projectedDepth;
         uint8_t clip = 0;
         float intensity;
@@ -3023,25 +3023,25 @@ int32_t RB_BuildDlightArrays(
              * the bitangent and normal projections reload rounded Z. */
             projectedSRaw =
                 (lightDeltaRaw[2] *
-                     (long double)tess.stageTangents[vertexIndex][2] +
-                 (long double)lightDeltaX *
-                     (long double)tess.stageTangents[vertexIndex][0]) +
-                (long double)lightDeltaY *
-                    (long double)tess.stageTangents[vertexIndex][1];
+                     (WIDE_FLOAT)tess.stageTangents[vertexIndex][2] +
+                 (WIDE_FLOAT)lightDeltaX *
+                     (WIDE_FLOAT)tess.stageTangents[vertexIndex][0]) +
+                (WIDE_FLOAT)lightDeltaY *
+                    (WIDE_FLOAT)tess.stageTangents[vertexIndex][1];
             projectedTRaw =
-                ((long double)lightDeltaZ *
-                     (long double)tess.stageBitangents[vertexIndex][2] +
-                 (long double)lightDeltaY *
-                     (long double)tess.stageBitangents[vertexIndex][1]) +
-                (long double)lightDeltaX *
-                    (long double)tess.stageBitangents[vertexIndex][0];
+                ((WIDE_FLOAT)lightDeltaZ *
+                     (WIDE_FLOAT)tess.stageBitangents[vertexIndex][2] +
+                 (WIDE_FLOAT)lightDeltaY *
+                     (WIDE_FLOAT)tess.stageBitangents[vertexIndex][1]) +
+                (WIDE_FLOAT)lightDeltaX *
+                    (WIDE_FLOAT)tess.stageBitangents[vertexIndex][0];
             projectedDepth = (float)(
-                ((long double)lightDeltaY *
-                     (long double)tess.stageNormals[vertexIndex][1] +
-                 (long double)lightDeltaZ *
-                     (long double)tess.stageNormals[vertexIndex][2]) +
-                (long double)lightDeltaX *
-                    (long double)tess.stageNormals[vertexIndex][0]);
+                ((WIDE_FLOAT)lightDeltaY *
+                     (WIDE_FLOAT)tess.stageNormals[vertexIndex][1] +
+                 (WIDE_FLOAT)lightDeltaZ *
+                     (WIDE_FLOAT)tess.stageNormals[vertexIndex][2]) +
+                (WIDE_FLOAT)lightDeltaX *
+                    (WIDE_FLOAT)tess.stageNormals[vertexIndex][0]);
         } else {
             /* 0x004ebba5..0x004ebbbe retains the X/Y subtractions through
              * texture projection and rounds only the stored depth. */
@@ -3050,10 +3050,10 @@ int32_t RB_BuildDlightArrays(
             projectedDepth = (float)lightDeltaRaw[2];
         }
 
-        const long double textureSRaw =
-            projectedSRaw * (long double)inverseRadius + 0.5L;
-        const long double textureTRaw =
-            projectedTRaw * (long double)inverseRadius + 0.5L;
+        const WIDE_FLOAT textureSRaw =
+            projectedSRaw * (WIDE_FLOAT)inverseRadius + 0.5L;
+        const WIDE_FLOAT textureTRaw =
+            projectedTRaw * (WIDE_FLOAT)inverseRadius + 0.5L;
         textureCoords[vertexIndex][0] = (float)textureSRaw;
         textureCoords[vertexIndex][1] = (float)textureTRaw;
         backEnd.pc.dlightVertexCount = (int32_t)(
@@ -3295,8 +3295,8 @@ image_t *RB_GetAnimatedImage(textureBundle_t *bundle,
         return bundle->image[0];
 
     const float scaledFrame = (float)(
-        ((long double)tess.shaderTime * bundle->imageAnimationSpeed) *
-        (long double)(float)RB_ANIMATION_FRAME_SCALE);
+        ((WIDE_FLOAT)tess.shaderTime * bundle->imageAnimationSpeed) *
+        (WIDE_FLOAT)(float)RB_ANIMATION_FRAME_SCALE);
     int32_t imageIndex =
         RB_X87RoundFloatToInt(scaledFrame) >> RB_ANIMATION_FRAME_FRACTION_BITS;
     if (imageIndex < 0)

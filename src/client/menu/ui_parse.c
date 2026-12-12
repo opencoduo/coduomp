@@ -178,7 +178,7 @@ qboolean PC_Float_Parse(int32_t sourceHandle, float *destination)
     }
 
     if (negative) {
-        *destination = (float)(-(long double)token.floatValue);
+        *destination = (float)(-(WIDE_FLOAT)token.floatValue);
     } else {
         memcpy(destination, &token.floatValue, sizeof(*destination));
     }
@@ -221,7 +221,7 @@ qboolean PC_Color_Parse(int32_t sourceHandle, vec4_t destination)
         if (!PC_Float_Parse(sourceHandle, &value))
             return qfalse;
         /* Retail performs an x87 load/store rather than a raw dword copy. */
-        destination[component] = (float)(long double)value;
+        destination[component] = (float)(WIDE_FLOAT)value;
     }
     return qtrue;
 }

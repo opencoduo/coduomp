@@ -1,6 +1,7 @@
 #ifndef CODUOMP_CLIENT_CGAME_H
 #define CODUOMP_CLIENT_CGAME_H
 
+#include "compat/coduo_x87_eval.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -614,7 +615,7 @@ void CL_CubemapShot_f(void);
 void Com_WriteLocalizedSoundAliasFiles(void);
 void CL_InitRenderer(void);
 void CL_StartHunkUsers(void);
-long double CL_KeyState(clKeyButton_t *button);
+WIDE_FLOAT CL_KeyState(clKeyButton_t *button);
 void CL_AdjustAngles(void);
 void CL_CmdButtons(usercmd_t *command);
 void CL_KeyMove(usercmd_t *command);

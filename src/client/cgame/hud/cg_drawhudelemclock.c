@@ -126,18 +126,18 @@ void CG_DrawHudElemClock(cgAlignedDrawItem *item, hudElem_t *elem)
     uint32_t bams;
     if (periodMs != 0) {
         float periodRounded = (float)periodMs; /* FILD then FSTP m32 at 0x3002a0b8 */
-        long double bamsRaw =
-            ((long double)timerValue * (long double)360.0f) /
-            (long double)periodRounded * (long double)182.04445f;
+        WIDE_FLOAT bamsRaw =
+            ((WIDE_FLOAT)timerValue * (WIDE_FLOAT)360.0f) /
+            (WIDE_FLOAT)periodRounded * (WIDE_FLOAT)182.04445f;
         bams = (uint32_t)coduo_fp_to_i32_extended(bamsRaw) & 0xffffu;
     } else {
-        long double bamsRaw =
-            (long double)timerValue * (long double)1.0922667f;
+        WIDE_FLOAT bamsRaw =
+            (WIDE_FLOAT)timerValue * (WIDE_FLOAT)1.0922667f;
         bams = (uint32_t)coduo_fp_to_i32_extended(bamsRaw) & 0xffffu;
     }
     float bamsRounded = (float)(int32_t)bams; /* FILD then FSTP m32 */
-    float angle = (float)((long double)bamsRounded *
-                          (long double)0.0054931641f); /* bams -> degrees */
+    float angle = (float)((WIDE_FLOAT)bamsRounded *
+                          (WIDE_FLOAT)0.0054931641f); /* bams -> degrees */
 
     /*
      * 3002a114..a12a: interpolate the element's animated size.
@@ -157,12 +157,12 @@ void CG_DrawHudElemClock(cgAlignedDrawItem *item, hudElem_t *elem)
         yTop = item->y;
         break;
     case HUDELEM_ALIGN_CENTER: /* 1: a154 — (item->height - sizeH)*0.5 + item->y */
-        yTop = (float)(((long double)item->height - (long double)sizeH) *
-                        (long double)0.5f + (long double)item->y);
+        yTop = (float)(((WIDE_FLOAT)item->height - (WIDE_FLOAT)sizeH) *
+                        (WIDE_FLOAT)0.5f + (WIDE_FLOAT)item->y);
         break;
     case HUDELEM_ALIGN_END:    /* 2: a140 — item->height + item->y - sizeH */
-        yTop = (float)((long double)item->height + (long double)item->y -
-                        (long double)sizeH);
+        yTop = (float)((WIDE_FLOAT)item->height + (WIDE_FLOAT)item->y -
+                        (WIDE_FLOAT)sizeH);
         break;
     default:                   /* >=3: a13c — yTop = 0 */
         yTop = 0.0f;

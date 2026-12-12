@@ -16,7 +16,7 @@ enum {
 void UI_Update(const char *name)
 {
     int32_t value = coduo_fp_to_i32_extended(
-        (long double)trap_Cvar_VariableValue(name));
+        (WIDE_FLOAT)trap_Cvar_VariableValue(name));
 
     if (name == NULL) {
         return;

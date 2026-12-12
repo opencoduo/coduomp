@@ -81,9 +81,9 @@ qboolean CG_CalcViewValues(void)
     {
         float bobByte = (float)(cg.predictedPlayerState.bobCycle & 255);
         cg.bobCyclePhase = (float)(
-            ((long double)bobByte / (long double)CG_BOB_CYCLE_DIVISOR) *
-            (long double)CG_BOB_PHASE_TWO_PI +
-            (long double)CG_BOB_PHASE_TWO_PI);
+            ((WIDE_FLOAT)bobByte / (WIDE_FLOAT)CG_BOB_CYCLE_DIVISOR) *
+            (WIDE_FLOAT)CG_BOB_PHASE_TWO_PI +
+            (WIDE_FLOAT)CG_BOB_PHASE_TWO_PI);
 
         if ((cg.predictedPlayerState.playerStateFlags &
              CG_VIEW_BOB_VERTICAL_SPEED_FLAG) != 0) {
@@ -100,8 +100,8 @@ qboolean CG_CalcViewValues(void)
              * the store to cg.xyspeed (0x30041b96 FSTP DWORD) is the only
              * rounding to float. sqrtf would round the argument first. */
             cg.xyspeed = (float)coduomp_crt_sqrtl(
-                (long double)vy * (long double)vy +
-                (long double)vx * (long double)vx);
+                (WIDE_FLOAT)vy * (WIDE_FLOAT)vy +
+                (WIDE_FLOAT)vx * (WIDE_FLOAT)vx);
         }
     }
 
@@ -119,16 +119,16 @@ qboolean CG_CalcViewValues(void)
         int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.predictedErrorTime);
         float elapsedFloat = (float)elapsed;
         float decay = (float)(
-            ((long double)cg_errordecay_vmCvar.value -
-             (long double)elapsedFloat) /
-            (long double)cg_errordecay_vmCvar.value);
+            ((WIDE_FLOAT)cg_errordecay_vmCvar.value -
+             (WIDE_FLOAT)elapsedFloat) /
+            (WIDE_FLOAT)cg_errordecay_vmCvar.value);
 
         if (decay > 0.0f && decay < 1.0f) {
             /* Each scaled error stays wide until it has been added to the
              * origin; only the resulting coordinate is rounded to float. */
-            cg.refdef.vieworg[0] = (float)((long double)cg.predictedError[0] * decay + cg.refdef.vieworg[0]);
-            cg.refdef.vieworg[1] = (float)((long double)cg.predictedError[1] * decay + cg.refdef.vieworg[1]);
-            cg.refdef.vieworg[2] = (float)((long double)cg.predictedError[2] * decay + cg.refdef.vieworg[2]);
+            cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)cg.predictedError[0] * decay + cg.refdef.vieworg[0]);
+            cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)cg.predictedError[1] * decay + cg.refdef.vieworg[1]);
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.predictedError[2] * decay + cg.refdef.vieworg[2]);
         } else {
             cg.predictedErrorTime = 0;
         }

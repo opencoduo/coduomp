@@ -61,18 +61,18 @@
 void CG_UpdateHudSpinAngle(void)
 {
     /* 0x3001d3a3..0x3001d3e3: target = BAMS-fold of (cg.refdefViewAngles[1] - baseTime). */
-    long double targetRaw =
-        ((long double)cg.refdefViewAngles[1] - (long double)cg.hudSpinBaseTime) *
-        (long double)ANGLE2SHORT;
+    WIDE_FLOAT targetRaw =
+        ((WIDE_FLOAT)cg.refdefViewAngles[1] - (WIDE_FLOAT)cg.hudSpinBaseTime) *
+        (WIDE_FLOAT)ANGLE2SHORT;
     int32_t targetInteger = coduo_fp_to_i32_extended(targetRaw);
     int32_t now = cg.time; /* 0x3001d3bb MOV ECX,[cg.time] */
     uint32_t targetPacked = (uint32_t)targetInteger & 0xffffu;
-    long double targetPackedCarrier = (long double)(int32_t)targetPacked;
+    WIDE_FLOAT targetPackedCarrier = (WIDE_FLOAT)(int32_t)targetPacked;
     int32_t prev = cg_hudSpinPrevTime;       /* 0x3001d3ce MOV EAX,[prevTime] */
     qboolean clockAppearsBackwards = prev > now;
     float targetPackedFloat = (float)targetPackedCarrier;
-    float target = (float)((long double)targetPackedFloat *
-                           (long double)SHORT2ANGLE);
+    float target = (float)((WIDE_FLOAT)targetPackedFloat *
+                           (WIDE_FLOAT)SHORT2ANGLE);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     /* 0x3001d3d3/0x3001d3e7: if the signed clock appears to run backwards, snap. */
@@ -121,12 +121,12 @@ void CG_UpdateHudSpinAngle(void)
 
         /* 0x3001d458..0x3001d46a: the integer is rounded to float before scaling. */
         float stepMsFloat = (float)step_ms;
-        float stepSec = (float)((long double)stepMsFloat * (long double)MS_PER_SEC);
+        float stepSec = (float)((WIDE_FLOAT)stepMsFloat * (WIDE_FLOAT)MS_PER_SEC);
 
         /* 0x3001d46e..0x3001d494: settle test. If the element is essentially at rest
          * (|delta| < 0.25 AND |vel| < 1.0), snap the angle to the target and stop. */
-        if (fabsl((long double)delta) < (long double)SETTLE_DELTA &&
-            fabsl((long double)cg.hudSpinVel) < (long double)SETTLE_VEL) {
+        if (fabsl((WIDE_FLOAT)delta) < (WIDE_FLOAT)SETTLE_DELTA &&
+            fabsl((WIDE_FLOAT)cg.hudSpinVel) < (WIDE_FLOAT)SETTLE_VEL) {
             /* 0x3001d694: vel := 0; angle := target (EBP held the entry `target`). */
             cg.hudSpinVel = 0.0f;
             cg.hudSpinAngle = target;
@@ -135,14 +135,14 @@ void CG_UpdateHudSpinAngle(void)
 
         /* 0x3001d49a..0x3001d4ef: advance the angle by vel*stepSec + delta, folded to
          * (-180, 180]; this becomes the new working delta. */
-        long double foldedRaw =
-            (((long double)cg.hudSpinVel * (long double)stepSec) +
-             (long double)delta) * (long double)ANGLE2SHORT;
+        WIDE_FLOAT foldedRaw =
+            (((WIDE_FLOAT)cg.hudSpinVel * (WIDE_FLOAT)stepSec) +
+             (WIDE_FLOAT)delta) * (WIDE_FLOAT)ANGLE2SHORT;
         uint32_t foldedPacked =
             (uint32_t)coduo_fp_to_i32_extended(foldedRaw) & 0xffffu;
         float foldedPackedFloat = (float)(int32_t)foldedPacked;
         float foldedDelta =
-            (float)((long double)foldedPackedFloat * (long double)SHORT2ANGLE);
+            (float)((WIDE_FLOAT)foldedPackedFloat * (WIDE_FLOAT)SHORT2ANGLE);
         if (foldedDelta > ANGLE_HALF) {
             foldedDelta -= ANGLE_FULL;       /* 0x3001d4e3..0x3001d4ed */
         }
@@ -153,21 +153,21 @@ void CG_UpdateHudSpinAngle(void)
         if (foldedDelta > 0.0f) {
             /* 0x3001d50a..0x3001d51a: still ahead of target -> decelerate. */
             cg.hudSpinVel = (float)(
-                (long double)cg.hudSpinVel -
-                (long double)stepSec * (long double)MS_PER_SEC_INV);
+                (WIDE_FLOAT)cg.hudSpinVel -
+                (WIDE_FLOAT)stepSec * (WIDE_FLOAT)MS_PER_SEC_INV);
         } else if (foldedDelta < 0.0f) {
             /* 0x3001d51c/0x3001d52d..0x3001d537: behind target -> accelerate. */
             cg.hudSpinVel = (float)(
-                (long double)cg.hudSpinVel +
-                (long double)stepSec * (long double)MS_PER_SEC_INV);
+                (WIDE_FLOAT)cg.hudSpinVel +
+                (WIDE_FLOAT)stepSec * (WIDE_FLOAT)MS_PER_SEC_INV);
         }
         /* else foldedDelta == 0: 0x3001d52b JP skips the +/- adjustment. */
 
         /* 0x3001d543..0x3001d555: vel -= 2 * (vel * stepSec)  ==  vel*(1 - 2*stepSec). */
         cg.hudSpinVel = (float)(
-            (long double)cg.hudSpinVel -
-            (long double)SPRING_DAMP *
-                ((long double)cg.hudSpinVel * (long double)stepSec));
+            (WIDE_FLOAT)cg.hudSpinVel -
+            (WIDE_FLOAT)SPRING_DAMP *
+                ((WIDE_FLOAT)cg.hudSpinVel * (WIDE_FLOAT)stepSec));
 
         /* 0x3001d55b..0x3001d613: overshoot/zero-crossing handling, keyed on the signs
          * of vel and delta (both compared against 0). */
@@ -176,13 +176,13 @@ void CG_UpdateHudSpinAngle(void)
              * damping vel *= (1 - 3.5*stepSec). */
             if (foldedDelta > 0.0f) {
                 cg.hudSpinVel = (float)(
-                    (long double)cg.hudSpinVel -
-                    (long double)OVERSHOOT_DAMP *
-                        ((long double)cg.hudSpinVel * (long double)stepSec));
+                    (WIDE_FLOAT)cg.hudSpinVel -
+                    (WIDE_FLOAT)OVERSHOOT_DAMP *
+                        ((WIDE_FLOAT)cg.hudSpinVel * (WIDE_FLOAT)stepSec));
             }
             /* 0x3001d59b..0x3001d5c4: nudge vel down by stepSec; clamp to 0 on cross. */
             cg.hudSpinVel = (float)(
-                (long double)cg.hudSpinVel - (long double)stepSec);
+                (WIDE_FLOAT)cg.hudSpinVel - (WIDE_FLOAT)stepSec);
             if (cg.hudSpinVel < 0.0f) {
                 cg.hudSpinVel = 0.0f;
             }
@@ -190,13 +190,13 @@ void CG_UpdateHudSpinAngle(void)
             /* 0x3001d5c9..0x3001d5e4: if vel and delta share the (-) sign, extra damping. */
             if (foldedDelta < 0.0f) {
                 cg.hudSpinVel = (float)(
-                    (long double)cg.hudSpinVel -
-                    (long double)OVERSHOOT_DAMP *
-                        ((long double)cg.hudSpinVel * (long double)stepSec));
+                    (WIDE_FLOAT)cg.hudSpinVel -
+                    (WIDE_FLOAT)OVERSHOOT_DAMP *
+                        ((WIDE_FLOAT)cg.hudSpinVel * (WIDE_FLOAT)stepSec));
             }
             /* 0x3001d5ea..0x3001d613: nudge vel up by stepSec; clamp to 0 on cross. */
             cg.hudSpinVel = (float)(
-                (long double)cg.hudSpinVel + (long double)stepSec);
+                (WIDE_FLOAT)cg.hudSpinVel + (WIDE_FLOAT)stepSec);
             if (cg.hudSpinVel > 0.0f) {
                 cg.hudSpinVel = 0.0f;
             }
@@ -215,12 +215,12 @@ void CG_UpdateHudSpinAngle(void)
 finish:
     /* 0x3001d659..0x3001d68a: no store separates FADD/FMUL from Q_rint. */
     {
-        long double finalRaw =
-            ((long double)delta + (long double)target) * (long double)ANGLE2SHORT;
+        WIDE_FLOAT finalRaw =
+            ((WIDE_FLOAT)delta + (WIDE_FLOAT)target) * (WIDE_FLOAT)ANGLE2SHORT;
         uint32_t finalPacked =
             (uint32_t)coduo_fp_to_i32_extended(finalRaw) & 0xffffu;
         float finalPackedFloat = (float)(int32_t)finalPacked;
         cg.hudSpinAngle =
-            (float)((long double)finalPackedFloat * (long double)SHORT2ANGLE);
+            (float)((WIDE_FLOAT)finalPackedFloat * (WIDE_FLOAT)SHORT2ANGLE);
     }
 }

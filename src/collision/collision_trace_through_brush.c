@@ -49,43 +49,43 @@ void CM_TraceThroughBrush(
             /* 0x426af0..0x426aff and 0x426e80..0x426e8c keep the bound
              * difference and signed product wide until this binary32 store. */
             const float startDistance = (float)(
-                ((long double)traceWork->start[axis] -
+                ((WIDE_FLOAT)traceWork->start[axis] -
                  brushBounds[axis]) *
                     sign -
                 workOffset);
-            const long double endDistanceRaw =
-                ((long double)traceWork->end[axis] -
+            const WIDE_FLOAT endDistanceRaw =
+                ((WIDE_FLOAT)traceWork->end[axis] -
                  brushBounds[axis]) *
                     sign -
                 workOffset;
 
             if (startDistance > 0.0f) {
                 const float fractionDelta = (float)(
-                    (long double)startDistance -
+                    (WIDE_FLOAT)startDistance -
                     endDistanceRaw);
 
                 if (endDistanceRaw > 0.0L) {
                     if (fractionDelta <= 0.0f ||
                         endDistanceRaw >=
-                            (long double)enterEpsilon) {
+                            (WIDE_FLOAT)enterEpsilon) {
                         return;
                     }
                     allSolid = qfalse;
                 }
 
-                const long double enterLimitRaw =
-                    (long double)startDistance -
+                const WIDE_FLOAT enterLimitRaw =
+                    (WIDE_FLOAT)startDistance -
                     enterEpsilon;
-                if ((long double)enterFraction *
+                if ((WIDE_FLOAT)enterFraction *
                         fractionDelta <
                     enterLimitRaw) {
                     /* 0x00426b8d/0x00426de4 stores the quotient as the next
                      * enter fraction, but compares the retained x87 value. */
-                    const long double enterCandidate =
+                    const WIDE_FLOAT enterCandidate =
                         enterLimitRaw /
                         fractionDelta;
                     enterFraction = (float)enterCandidate;
-                    if ((long double)leaveFraction <=
+                    if ((WIDE_FLOAT)leaveFraction <=
                         enterCandidate) {
                         return;
                     }
@@ -102,16 +102,16 @@ void CM_TraceThroughBrush(
                         boundsPass * 3 + axis];
                 hitSide = &axialSide;
             } else if (endDistanceRaw > 0.0L) {
-                const long double fractionDeltaRaw =
-                    (long double)startDistance -
+                const WIDE_FLOAT fractionDeltaRaw =
+                    (WIDE_FLOAT)startDistance -
                     endDistanceRaw;
 
                 allSolid = qfalse;
-                if ((long double)leaveFraction *
+                if ((WIDE_FLOAT)leaveFraction *
                         fractionDeltaRaw <
                     startDistance) {
                     leaveFraction = (float)(
-                        (long double)startDistance /
+                        (WIDE_FLOAT)startDistance /
                         fractionDeltaRaw);
                     if (leaveFraction <=
                         enterFraction) {
@@ -129,20 +129,20 @@ void CM_TraceThroughBrush(
          --sideCount, ++side) {
         const cplane_t *const plane = side->plane;
         float startDistance;
-        long double endDistanceRaw;
+        WIDE_FLOAT endDistanceRaw;
 
         if (traceWork->sphere.use != qfalse) {
-            const long double planeDistanceRaw =
-                (long double)plane->dist +
+            const WIDE_FLOAT planeDistanceRaw =
+                (WIDE_FLOAT)plane->dist +
                 traceWork->sphere.radius;
-            const long double sphereOffsetRaw =
-                ((long double)plane->normal[2] *
+            const WIDE_FLOAT sphereOffsetRaw =
+                ((WIDE_FLOAT)plane->normal[2] *
                       traceWork->sphere.offset[2] +
-                  (long double)plane->normal[0] *
+                  (WIDE_FLOAT)plane->normal[0] *
                       traceWork->sphere.offset[0]) +
-                (long double)plane->normal[1] *
+                (WIDE_FLOAT)plane->normal[1] *
                     traceWork->sphere.offset[1];
-            long double start[3];
+            WIDE_FLOAT start[3];
             vec3_t end;
 
             if (sphereOffsetRaw > 0.0L) {
@@ -150,7 +150,7 @@ void CM_TraceThroughBrush(
                      axis < 3;
                      ++axis) {
                     start[axis] =
-                        (long double)traceWork->start[axis] -
+                        (WIDE_FLOAT)traceWork->start[axis] -
                         traceWork->sphere.offset[axis];
                     end[axis] =
                         traceWork->end[axis] -
@@ -161,7 +161,7 @@ void CM_TraceThroughBrush(
                      axis < 3;
                      ++axis) {
                     start[axis] =
-                        (long double)traceWork->start[axis] +
+                        (WIDE_FLOAT)traceWork->start[axis] +
                         traceWork->sphere.offset[axis];
                     end[axis] =
                         traceWork->end[axis] +
@@ -175,69 +175,69 @@ void CM_TraceThroughBrush(
                 start[0] * plane->normal[0] -
                 planeDistanceRaw);
             endDistanceRaw =
-                ((long double)end[2] *
+                ((WIDE_FLOAT)end[2] *
                      plane->normal[2] +
-                 (long double)end[1] *
+                 (WIDE_FLOAT)end[1] *
                      plane->normal[1]) +
-                (long double)end[0] *
+                (WIDE_FLOAT)end[0] *
                     plane->normal[0] -
                 planeDistanceRaw;
         } else {
             const float *const offset =
                 traceWork->offsets[plane->signbits];
-            const long double planeDistanceRaw =
-                (long double)plane->dist -
-                (((long double)offset[2] *
+            const WIDE_FLOAT planeDistanceRaw =
+                (WIDE_FLOAT)plane->dist -
+                (((WIDE_FLOAT)offset[2] *
                       plane->normal[2] +
-                  (long double)offset[0] *
+                  (WIDE_FLOAT)offset[0] *
                       plane->normal[0]) +
-                 (long double)offset[1] *
+                 (WIDE_FLOAT)offset[1] *
                      plane->normal[1]);
             startDistance = (float)(
-                ((long double)traceWork->start[1] *
+                ((WIDE_FLOAT)traceWork->start[1] *
                      plane->normal[1] +
-                 (long double)traceWork->start[0] *
+                 (WIDE_FLOAT)traceWork->start[0] *
                      plane->normal[0]) +
-                (long double)traceWork->start[2] *
+                (WIDE_FLOAT)traceWork->start[2] *
                     plane->normal[2] -
                 planeDistanceRaw);
             endDistanceRaw =
-                ((long double)traceWork->end[1] *
+                ((WIDE_FLOAT)traceWork->end[1] *
                      plane->normal[1] +
-                 (long double)traceWork->end[2] *
+                 (WIDE_FLOAT)traceWork->end[2] *
                      plane->normal[2]) +
-                (long double)traceWork->end[0] *
+                (WIDE_FLOAT)traceWork->end[0] *
                     plane->normal[0] -
                 planeDistanceRaw;
         }
 
         if (startDistance > 0.0f) {
             const float fractionDelta = (float)(
-                (long double)startDistance -
+                (WIDE_FLOAT)startDistance -
                 endDistanceRaw);
 
             if (endDistanceRaw > 0.0L) {
                 if (fractionDelta <= 0.0f ||
                     endDistanceRaw >=
-                        (long double)enterEpsilon) {
+                        (WIDE_FLOAT)enterEpsilon) {
                     return;
                 }
                 allSolid = qfalse;
             }
 
-            const long double enterLimitRaw =
-                (long double)startDistance -
+            const WIDE_FLOAT enterLimitRaw =
+                (WIDE_FLOAT)startDistance -
                 enterEpsilon;
-            if ((long double)enterFraction *
+            if ((WIDE_FLOAT)enterFraction *
                     fractionDelta <
                 enterLimitRaw) {
                 /* 0x00426f17/0x004270e4 follows the same retained quotient
                  * rule for arbitrary brush sides. */
-                const long double enterCandidate =
+                const WIDE_FLOAT enterCandidate =
                     enterLimitRaw /
                     fractionDelta;
                 enterFraction = (float)enterCandidate;
-                if ((long double)leaveFraction <=
+                if ((WIDE_FLOAT)leaveFraction <=
                     enterCandidate) {
                     return;
                 }
@@ -247,16 +247,16 @@ void CM_TraceThroughBrush(
 
             hitSide = side;
         } else if (endDistanceRaw > 0.0L) {
-            const long double fractionDeltaRaw =
-                (long double)startDistance -
+            const WIDE_FLOAT fractionDeltaRaw =
+                (WIDE_FLOAT)startDistance -
                 endDistanceRaw;
 
             allSolid = qfalse;
-            if ((long double)leaveFraction *
+            if ((WIDE_FLOAT)leaveFraction *
                     fractionDeltaRaw <
                 startDistance) {
                 leaveFraction = (float)(
-                    (long double)startDistance /
+                    (WIDE_FLOAT)startDistance /
                     fractionDeltaRaw);
                 if (leaveFraction <=
                     enterFraction) {

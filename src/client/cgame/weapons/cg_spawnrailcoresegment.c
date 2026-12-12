@@ -52,7 +52,7 @@ void CG_SpawnRailCoreSegment(const vec3_t start, const vec3_t end,
      * The x87 divide operates on the float-rounded lifetime (FILD -> FSTP dword). */
     float lifetime = (float)coduo_int32_from_bits(
         (uint32_t)cg_railTrailTime_vmCvar.integer);
-    le->lifeRate = (float)(1.0L / (long double)lifetime);
+    le->lifeRate = (float)(1.0L / (WIDE_FLOAT)lifetime);
 
     /* 300430ec MOV [EAX+0x50],0x7: le->refEntity.reType = RT_RAIL_CORE. */
     le->refEntity.reType = RT_RAIL_CORE;
@@ -62,7 +62,7 @@ void CG_SpawnRailCoreSegment(const vec3_t start, const vec3_t end,
      * le->refEntity.shaderTime = (float)cg.time / 1000.0f (ms -> seconds). */
     float timeMilliseconds = (float)cg.time;
     le->refEntity.shaderTime = (float)(
-        (long double)timeMilliseconds / 1000.0L);
+        (WIDE_FLOAT)timeMilliseconds / 1000.0L);
 
     /* 30043107 MOV ECX,[cgs.media.railCoreShader]; 3004310d MOV [EAX+0xb8],ECX:
      * le->refEntity.spriteShaderHandle = cgs.media.railCoreShader (registered "railCore"). */

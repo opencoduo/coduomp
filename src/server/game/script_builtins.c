@@ -3284,8 +3284,8 @@ static void Scr_SetFog(const char *caller, float nearDistance,
                 (double)red,
                 (double)green,
                 (double)blue,
-                (double)((long double)transitionSeconds *
-                         (long double)SCRIPT_SECONDS_TO_MILLISECONDS)));
+                (double)((WIDE_FLOAT)transitionSeconds *
+                         (WIDE_FLOAT)SCRIPT_SECONDS_TO_MILLISECONDS)));
 }
 
 /* VERIFIED_DECOMPILER(0x6ce1e, 7ce1e_script_func_setcullfog.c, VERIFY-SCRIPT-BUILTINS-FX-TEAM-2026-06-17): DATAFLOW_VERIFIED; count error fallthrough, six float reads, density constant, and Scr_SetFog argument order checked against current decompiler output. */
@@ -3564,8 +3564,8 @@ void script_func_getteamplayersalive(void)
 static int game_compat_script_biased_seconds_to_milliseconds(float seconds)
 {
     return Script_BiasedRoundToInt(
-        (float)((long double)SCRIPT_SECONDS_TO_MILLISECONDS *
-                (long double)seconds));
+        (float)((WIDE_FLOAT)SCRIPT_SECONDS_TO_MILLISECONDS *
+                (WIDE_FLOAT)seconds));
 }
 
 /* VERIFIED_DECOMPILER(0x6d8dd, 7d8dd_script_func_earthquake.c, VERIFY-SCRIPT-BUILTINS-EARTHQUAKE-ADMIN-2026-06-17): DATAFLOW_VERIFIED; float/second-to-ms parameter order, temp-event type 201, angles2 earthquake offsets +0x68/+0x70/+0x6c, and void return checked against current decompiler output. */
@@ -3632,8 +3632,8 @@ void GScr_ShellShock(uint32_t scriptObject)
          * intermediate float store), then one rounding to double at the
          * vararg slot. */
         Scr_ParamError(1, va(SCRIPT_SHELLSHOCK_DURATION_ERROR,
-                             (double)((long double)duration *
-                                      (long double)
+                             (double)((WIDE_FLOAT)duration *
+                                      (WIDE_FLOAT)
                                           SCRIPT_SHELLSHOCK_SECONDS_PER_MS)));
     }
 

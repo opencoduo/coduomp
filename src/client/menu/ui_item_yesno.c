@@ -35,9 +35,9 @@ qboolean Item_YesNo_HandleKey(itemDef_t *item, int32_t key)
     cursorY = (float)DC->cursory;
     /* 0x30053a0b..0x30053a36: the far edges stay wide into FCOM. */
     if (!(cursorX >= item->window.rect.x &&
-          (long double)cursorX <= (long double)item->window.rect.x + item->window.rect.w &&
+          (WIDE_FLOAT)cursorX <= (WIDE_FLOAT)item->window.rect.x + item->window.rect.w &&
           cursorY >= item->window.rect.y &&
-          (long double)cursorY <= (long double)item->window.rect.y + item->window.rect.h) ||
+          (WIDE_FLOAT)cursorY <= (WIDE_FLOAT)item->window.rect.y + item->window.rect.h) ||
         (item->window.flags & WINDOW_HASFOCUS) == 0 ||
         item->cvar == NULL) {
         return qfalse;
@@ -78,7 +78,7 @@ void Item_YesNo_Paint(itemDef_t *item)
             dimmed[component] = parent->focusColor[component] * 0.8f;
         }
         pulseStep = display->realTime / UI_YESNO_PULSE_PERIOD;
-        fraction = (float)((coduo_x87_sinl((long double)pulseStep) + 1.0L) *
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0L) *
                            0.5L);
         LerpColor(color, parent->focusColor, dimmed, fraction);
     } else {
@@ -92,8 +92,8 @@ void Item_YesNo_Paint(itemDef_t *item)
         value == 0.0f ? "EXE_NO" : "EXE_YES");
     if (item->text != NULL) {
         Item_Text_Paint(item);
-        x = (float)((long double)item->textRect.w +
-                    (long double)item->textRect.x + UI_YESNO_VALUE_GAP);
+        x = (float)((WIDE_FLOAT)item->textRect.w +
+                    (WIDE_FLOAT)item->textRect.x + UI_YESNO_VALUE_GAP);
     } else {
         x = item->textRect.x;
     }

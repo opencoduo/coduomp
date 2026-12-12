@@ -24,23 +24,23 @@ float LerpAngle(float from, float to, float fraction)
 {
     float target = to;
 
-    long double difference = (long double)to - (long double)from;
+    WIDE_FLOAT difference = (WIDE_FLOAT)to - (WIDE_FLOAT)from;
 
     if (difference > 180.0L) {
-        target = (float)((long double)to - 360.0L);
+        target = (float)((WIDE_FLOAT)to - 360.0L);
     }
 
-    difference = (long double)target - (long double)from;
+    difference = (WIDE_FLOAT)target - (WIDE_FLOAT)from;
     if (difference < -180.0L) {
-        target = (float)((long double)target + 360.0L);
+        target = (float)((WIDE_FLOAT)target + 360.0L);
     }
 
-    difference = (long double)target - (long double)from;
+    difference = (WIDE_FLOAT)target - (WIDE_FLOAT)from;
     /* Preserve the original separate FMUL then FADD operation graph.  On an
      * x87 target this carrier remains subject to the ambient PC=53/PC=64
      * control word; it does not impose a platform-specific C type. */
-    volatile long double product = difference * (long double)fraction;
-    return (float)(product + (long double)from);
+    volatile WIDE_FLOAT product = difference * (WIDE_FLOAT)fraction;
+    return (float)(product + (WIDE_FLOAT)from);
 }
 
 /*

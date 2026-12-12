@@ -58,17 +58,17 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
      * dot in st0 and consumes it with FSUBR (0x300085ef) without storing it, so
      * it is carried long double (a `float currentspeed` would round where the DLL
      * does not). */
-    long double currentspeed =
-        (long double)ps->velocity[2] * (long double)wishdir[2] +
-        (long double)ps->velocity[1] * (long double)wishdir[1] +
-        (long double)wishdir[0] * (long double)ps->velocity[0];
+    WIDE_FLOAT currentspeed =
+        (WIDE_FLOAT)ps->velocity[2] * (WIDE_FLOAT)wishdir[2] +
+        (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)wishdir[1] +
+        (WIDE_FLOAT)wishdir[0] * (WIDE_FLOAT)ps->velocity[0];
 
     /* 0x300085ef FSUBR [ESP+0xc]: addspeed = wishspeed - currentspeed, left in
      * st0. 0x300085f3 FST float ptr [ESP+4] stores a ROUNDED copy (kept, reloaded
      * by the clamps below) while 0x300085f7 FCOMP tests the UNROUNDED st0 against
      * 0.0f -- Class 8 FST-keep. addspeedRaw carries the unrounded value for the
      * gate; addspeed is the rounded copy the clamps use. */
-    long double addspeedRaw = wishspeed - currentspeed;
+    WIDE_FLOAT addspeedRaw = wishspeed - currentspeed;
     float addspeed = (float)addspeedRaw;
     if (addspeedRaw <= 0.0f)
         return;
@@ -82,9 +82,9 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
      * opposite, ordered-less-than case so NaN is not replaced by 100. */
     if (wishspeed < 100.0f)
         accelSpeedBase = 100.0f;
-    long double accelspeed =
-        (long double)accelSpeedBase * (long double)pml.frametime *
-        (long double)accel;
+    WIDE_FLOAT accelspeed =
+        (WIDE_FLOAT)accelSpeedBase * (WIDE_FLOAT)pml.frametime *
+        (WIDE_FLOAT)accel;
 
     if (accelspeed > addspeed)
         accelspeed = addspeed;
@@ -93,7 +93,7 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
      * (groundEntityNum == ENTITYNUM_NONE) skips this. */
     if (ps->groundEntityNum != ENTITYNUM_NONE) {
         accelspeed = accelspeed *
-            (1.0L / (long double)ps->friction);
+            (1.0L / (WIDE_FLOAT)ps->friction);
     }
     /* 0x30008657 performs this second clamp on both the grounded and airborne
      * paths; only the friction divide itself is conditional. */

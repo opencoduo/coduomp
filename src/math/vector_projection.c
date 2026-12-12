@@ -75,21 +75,21 @@ void ProjectPointOntoVector(const vec3_t point, const vec3_t lineStart,
     float projection;
 
     for (int32_t lane = 0; lane < 3; ++lane) {
-        pointDelta[lane] = (float)((long double)point[lane] -
+        pointDelta[lane] = (float)((WIDE_FLOAT)point[lane] -
                                    lineStart[lane]);
-        direction[lane] = (float)((long double)lineEnd[lane] -
+        direction[lane] = (float)((WIDE_FLOAT)lineEnd[lane] -
                                   lineStart[lane]);
     }
 
     (void)VectorNormalize(direction);
 
     projection = (float)(
-        ((long double)direction[2] * pointDelta[2] +
-         (long double)direction[1] * pointDelta[1]) +
-        (long double)direction[0] * pointDelta[0]);
+        ((WIDE_FLOAT)direction[2] * pointDelta[2] +
+         (WIDE_FLOAT)direction[1] * pointDelta[1]) +
+        (WIDE_FLOAT)direction[0] * pointDelta[0]);
     for (int32_t lane = 0; lane < 3; ++lane) {
         projected[lane] = (float)(
-            (long double)lineStart[lane] +
-            (long double)projection * direction[lane]);
+            (WIDE_FLOAT)lineStart[lane] +
+            (WIDE_FLOAT)projection * direction[lane]);
     }
 }
