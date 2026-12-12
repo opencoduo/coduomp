@@ -396,8 +396,8 @@ void CIN_DrawCinematic(int32_t handle)
 
     if (cinematic->letterBox != qfalse) {
         const float barHeight = (float)(
-            (long double)cls.rendererConfig.vidHeight *
-            (long double)CIN_LETTERBOX_HEIGHT_FRACTION);
+            (WIDE_FLOAT)cls.rendererConfig.vidHeight *
+            (WIDE_FLOAT)CIN_LETTERBOX_HEIGHT_FRACTION);
         rendererExports.SetColor(colorBlack);
         rendererExports.StretchPic(
             0.0f, 0.0f, width, barHeight,
@@ -1283,7 +1283,7 @@ void RoQ_init(void)
 {
     cinematic_t *const cinematic = &cinematics[currentCinematicHandle];
     int32_t scaledTime = CL_ScaledMilliseconds();
-    scaledTime = coduo_fp_to_i32_extended((long double)scaledTime * (long double)com_timescale->value);
+    scaledTime = coduo_fp_to_i32_extended((WIDE_FLOAT)scaledTime * (WIDE_FLOAT)com_timescale->value);
 
     cinematic->startTime = scaledTime;
     cinematic->currentTime = scaledTime;
@@ -1571,7 +1571,7 @@ void RoQInterrupt(void)
                     return;
                 setupQuad(0, 0);
                 int32_t scaledTime = CL_ScaledMilliseconds();
-                scaledTime = coduo_fp_to_i32_extended((long double)scaledTime * (long double)com_timescale->value);
+                scaledTime = coduo_fp_to_i32_extended((WIDE_FLOAT)scaledTime * (WIDE_FLOAT)com_timescale->value);
                 cinematic = &cinematics[currentCinematicHandle];
                 cinematic->currentTime = scaledTime;
                 cinematic->startTime = scaledTime;

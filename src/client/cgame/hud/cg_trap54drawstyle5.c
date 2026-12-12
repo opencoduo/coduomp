@@ -6,7 +6,7 @@
 void CG_Trap54DrawStyle5(const vec4_t color, int32_t x, float y,
                          const char *string)
 {
-    float yAdjusted = (float)(((long double)y + 16.0L) - 2.0L);
+    float yAdjusted = (float)(((WIDE_FLOAT)y + 16.0L) - 2.0L);
     cgame_syscall(CG_R_TEXT_PAINT, x, CG_FloatBits(yAdjusted),
                   5, CG_FloatBits(1.0f / 3.0f), (intptr_t)color,
                   (intptr_t)string,

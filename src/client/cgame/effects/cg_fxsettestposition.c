@@ -8,14 +8,14 @@ void CG_FxSetTestPosition(void)
 {
     enum { FX_TEST_DISTANCE = 100 };
 
-    long double positionX =
-        (long double)cg.refdef.viewaxis[0][0] * FX_TEST_DISTANCE +
+    WIDE_FLOAT positionX =
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][0] * FX_TEST_DISTANCE +
         cg.refdef.vieworg[0];
-    long double positionY =
-        (long double)cg.refdef.viewaxis[0][1] * FX_TEST_DISTANCE +
+    WIDE_FLOAT positionY =
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][1] * FX_TEST_DISTANCE +
         cg.refdef.vieworg[1];
-    long double positionZ =
-        (long double)cg.refdef.viewaxis[0][2] * FX_TEST_DISTANCE +
+    WIDE_FLOAT positionZ =
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][2] * FX_TEST_DISTANCE +
         cg.refdef.vieworg[2];
 
     cg.periodicEffectOrigin[0] = (float)positionX;

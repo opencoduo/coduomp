@@ -31,7 +31,7 @@ float AngleMod(float angle)
     float packedFloat;
 
     packed = coduo_fp_to_i32_extended(
-        (long double)angle * (long double)angleToShort);
+        (WIDE_FLOAT)angle * (WIDE_FLOAT)angleToShort);
     packed &= ANGLE_MOD_MASK;
     packedFloat = (float)packed;
     return (float)((double)packedFloat * shortToAngle);

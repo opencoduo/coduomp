@@ -107,44 +107,44 @@ void RB_SurfaceSprite(void)
         float sine;
 
         coduo_x87_sincosf(radians, &sine, &cosine);
-        const long double leftCosineRaw =
-            (long double)cosine * (long double)entity->radius;
-        const long double leftNegativeSineRaw =
-            -(long double)sine * (long double)entity->radius;
+        const WIDE_FLOAT leftCosineRaw =
+            (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius;
+        const WIDE_FLOAT leftNegativeSineRaw =
+            -(WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius;
         const float leftNegativeSine = (float)leftNegativeSineRaw;
-        const long double upCosineRaw =
-            (long double)cosine * (long double)entity->radius2;
-        const long double upSineRaw =
-            (long double)sine * (long double)entity->radius2;
+        const WIDE_FLOAT upCosineRaw =
+            (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius2;
+        const WIDE_FLOAT upSineRaw =
+            (WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius2;
         const float upSine = (float)upSineRaw;
 
         /* 0x004f1543..0x004f15a8 retains cosine*radius for all three basis
          * products. The negative-sine product remains live only for X after
          * its 0x004f1579 float store; Y/Z reload the rounded copy. */
         left[0] = (float)(
-            leftNegativeSineRaw * (long double)viewAxis[2][0] +
-            leftCosineRaw * (long double)viewAxis[1][0]);
+            leftNegativeSineRaw * (WIDE_FLOAT)viewAxis[2][0] +
+            leftCosineRaw * (WIDE_FLOAT)viewAxis[1][0]);
         left[1] = (float)(
-            (long double)leftNegativeSine * (long double)viewAxis[2][1] +
-            (long double)(float)(leftCosineRaw *
-                                 (long double)viewAxis[1][1]));
+            (WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)viewAxis[2][1] +
+            (WIDE_FLOAT)(float)(leftCosineRaw *
+                                 (WIDE_FLOAT)viewAxis[1][1]));
         left[2] = (float)(
-            (long double)leftNegativeSine * (long double)viewAxis[2][2] +
-            (long double)(float)(leftCosineRaw *
-                                 (long double)viewAxis[1][2]));
+            (WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)viewAxis[2][2] +
+            (WIDE_FLOAT)(float)(leftCosineRaw *
+                                 (WIDE_FLOAT)viewAxis[1][2]));
 
         /* 0x004f15ac..0x004f160e is the matching radius2 chain. */
         up[0] = (float)(
-            upSineRaw * (long double)viewAxis[1][0] +
-            upCosineRaw * (long double)viewAxis[2][0]);
+            upSineRaw * (WIDE_FLOAT)viewAxis[1][0] +
+            upCosineRaw * (WIDE_FLOAT)viewAxis[2][0]);
         up[1] = (float)(
-            (long double)upSine * (long double)viewAxis[1][1] +
-            (long double)(float)(upCosineRaw *
-                                 (long double)viewAxis[2][1]));
+            (WIDE_FLOAT)upSine * (WIDE_FLOAT)viewAxis[1][1] +
+            (WIDE_FLOAT)(float)(upCosineRaw *
+                                 (WIDE_FLOAT)viewAxis[2][1]));
         up[2] = (float)(
-            (long double)upSine * (long double)viewAxis[1][2] +
-            (long double)(float)(upCosineRaw *
-                                 (long double)viewAxis[2][2]));
+            (WIDE_FLOAT)upSine * (WIDE_FLOAT)viewAxis[1][2] +
+            (WIDE_FLOAT)(float)(upCosineRaw *
+                                 (WIDE_FLOAT)viewAxis[2][2]));
     }
 
     if (backEnd.viewParms.isMirror != qfalse) {
@@ -187,15 +187,15 @@ void RB_SurfaceOrientedQuad(void)
         float sine;
 
         coduo_x87_sincosf(radians, &sine, &cosine);
-        const long double leftCosineRaw =
-            (long double)cosine * (long double)entity->radius;
-        const long double leftNegativeSineRaw =
-            -(long double)sine * (long double)entity->radius;
+        const WIDE_FLOAT leftCosineRaw =
+            (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius;
+        const WIDE_FLOAT leftNegativeSineRaw =
+            -(WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius;
         const float leftNegativeSine = (float)leftNegativeSineRaw;
-        const long double upCosineRaw =
-            (long double)cosine * (long double)entity->radius2;
-        const long double upSineRaw =
-            (long double)sine * (long double)entity->radius2;
+        const WIDE_FLOAT upCosineRaw =
+            (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius2;
+        const WIDE_FLOAT upSineRaw =
+            (WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius2;
         const float upSine = (float)upSineRaw;
 
         /* 0x004f1732..0x004f178a follows the sprite chain against the
@@ -203,31 +203,31 @@ void RB_SurfaceOrientedQuad(void)
          * stored as a float (0x004f1746) before the wide negative-sine term
          * is added to it (0x004f176e). */
         left[0] = (float)(
-            leftNegativeSineRaw * (long double)basisUp[0] +
-            (long double)(float)(leftCosineRaw *
-                                 (long double)basisRight[0]));
+            leftNegativeSineRaw * (WIDE_FLOAT)basisUp[0] +
+            (WIDE_FLOAT)(float)(leftCosineRaw *
+                                 (WIDE_FLOAT)basisRight[0]));
         left[1] = (float)(
-            (long double)leftNegativeSine * (long double)basisUp[1] +
-            (long double)(float)(leftCosineRaw *
-                                 (long double)basisRight[1]));
+            (WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)basisUp[1] +
+            (WIDE_FLOAT)(float)(leftCosineRaw *
+                                 (WIDE_FLOAT)basisRight[1]));
         left[2] = (float)(
-            (long double)leftNegativeSine * (long double)basisUp[2] +
-            (long double)(float)(leftCosineRaw *
-                                 (long double)basisRight[2]));
+            (WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)basisUp[2] +
+            (WIDE_FLOAT)(float)(leftCosineRaw *
+                                 (WIDE_FLOAT)basisRight[2]));
 
         /* 0x004f178e..0x004f17ec retains upSine only for X after its
          * 0x004f17bc float store. */
         up[0] = (float)(
-            upSineRaw * (long double)basisRight[0] +
-            upCosineRaw * (long double)basisUp[0]);
+            upSineRaw * (WIDE_FLOAT)basisRight[0] +
+            upCosineRaw * (WIDE_FLOAT)basisUp[0]);
         up[1] = (float)(
-            (long double)upSine * (long double)basisRight[1] +
-            (long double)(float)(upCosineRaw *
-                                 (long double)basisUp[1]));
+            (WIDE_FLOAT)upSine * (WIDE_FLOAT)basisRight[1] +
+            (WIDE_FLOAT)(float)(upCosineRaw *
+                                 (WIDE_FLOAT)basisUp[1]));
         up[2] = (float)(
-            (long double)upSine * (long double)basisRight[2] +
-            (long double)(float)(upCosineRaw *
-                                 (long double)basisUp[2]));
+            (WIDE_FLOAT)upSine * (WIDE_FLOAT)basisRight[2] +
+            (WIDE_FLOAT)(float)(upCosineRaw *
+                                 (WIDE_FLOAT)basisUp[2]));
     }
 
     if (backEnd.viewParms.isMirror != qfalse) {
@@ -591,11 +591,11 @@ void RB_SurfaceCylinder(void)
 
     /* 0x004f2752..0x004f2772 stores the reciprocal as sideFraction and
      * multiplies the retained x87 quotient by 2*pi for angleStep. */
-    const long double sideFractionRaw =
-        1.0L / (long double)sideCount;
+    const WIDE_FLOAT sideFractionRaw =
+        1.0L / (WIDE_FLOAT)sideCount;
     sideFraction = (float)sideFractionRaw;
     angleStep = (float)(
-        sideFractionRaw * (long double)RB_CYLINDER_TWO_PI);
+        sideFractionRaw * (WIDE_FLOAT)RB_CYLINDER_TWO_PI);
     for (int32_t sideIndex = 0; sideIndex < sideCount; ++sideIndex) {
         const float angle = (float)sideIndex * angleStep;
         float sine;
@@ -858,8 +858,8 @@ void RB_SurfaceRailRings(void)
 
     length = VectorNormalize(direction);
     MakeNormalVectors(direction, right, up);
-    const long double rawSegmentCount =
-        (long double)length / r_railSegmentLength->value;
+    const WIDE_FLOAT rawSegmentCount =
+        (WIDE_FLOAT)length / r_railSegmentLength->value;
     segmentCount = coduo_fp_to_i32_extended(rawSegmentCount);
     if (segmentCount <= 0)
         segmentCount = 1;

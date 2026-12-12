@@ -27,14 +27,14 @@ void NormalToLatLong(const vec3_t normal, uint8_t encoded[2])
         return;
     }
 
-    const long double longitude =
+    const WIDE_FLOAT longitude =
         coduomp_crt_atan2l((WIDE_FLOAT)normal[1], (WIDE_FLOAT)normal[0]) *
-        (long double)degrees / (long double)pi * (long double)byteScale;
+        (WIDE_FLOAT)degrees / (WIDE_FLOAT)pi * (WIDE_FLOAT)byteScale;
     /* Retail calls the CRT acos entry and scales its live result
      * (0x434b06..0x434b17). */
-    const long double latitude =
+    const WIDE_FLOAT latitude =
         coduomp_crt_acosl((double)normal[2]) *
-        (long double)degrees / (long double)pi * (long double)byteScale;
+        (WIDE_FLOAT)degrees / (WIDE_FLOAT)pi * (WIDE_FLOAT)byteScale;
     encoded[1] = coduo_fp_to_u8_extended(longitude);
     encoded[0] = coduo_fp_to_u8_extended(latitude);
 }

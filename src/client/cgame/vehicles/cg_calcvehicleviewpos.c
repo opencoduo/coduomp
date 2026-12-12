@@ -136,8 +136,8 @@ void CG_CalcVehicleViewPos(void)
         if (oscInt > 50) {
             oscInt = 100 - oscInt;
         }
-        float oscFactor = (float)((long double)oscInt *
-                                  (long double)0.019999999552965164f);
+        float oscFactor = (float)((WIDE_FLOAT)oscInt *
+                                  (WIDE_FLOAT)0.019999999552965164f);
         /* Bare FILD @0x300409b0 feeds FMUL 0x3007c2b8 directly; the only
          * binary32 rounding is the FSTP into the oscFactor stack slot. */
 
@@ -153,36 +153,36 @@ void CG_CalcVehicleViewPos(void)
         cg.refdef.vieworg[2] = primaryMat.origin[2];
 
         /* offs[] = rotated view offset. Two producing branches, then a common blend. */
-        long double offsX;
-        long double offsY;
+        WIDE_FLOAT offsX;
+        WIDE_FLOAT offsY;
         float offsZ;
         if (!CG_DObjGetWorldTagMatrix(dobj, "tag_secondary_view",
                                              cent, &secondaryMat)) {
             /* Branch A (no tag_secondary_view): offs[i] =
              *   up[i]*6.5 + (right[i]*0.0 + fwd[i]*(-20.0)).
              *   0x3007c2b4=-20.0, 0x3007c2b0=6.5, 0x3007bcec=0.0. */
-            long double txm20 = (long double)primaryMat.axis[0][0] * -20.0L;
-            long double tym20 = (long double)primaryMat.axis[0][1] * -20.0L;
-            float tzm20 = (float)((long double)primaryMat.axis[0][2] * -20.0L);
-            float cx = (float)((long double)primaryMat.axis[1][0] * 0.0L + txm20);
-            float cy = (float)((long double)primaryMat.axis[1][1] * 0.0L + tym20);
-            float cz = (float)((long double)primaryMat.axis[1][2] * 0.0L +
-                               (long double)tzm20);
-            offsX = (long double)primaryMat.axis[2][0] * 6.5L +
-                    (long double)cx;
-            offsY = (long double)primaryMat.axis[2][1] * 6.5L +
-                    (long double)cy;
-            offsZ = (float)((long double)primaryMat.axis[2][2] * 6.5L +
-                            (long double)cz);
+            WIDE_FLOAT txm20 = (WIDE_FLOAT)primaryMat.axis[0][0] * -20.0L;
+            WIDE_FLOAT tym20 = (WIDE_FLOAT)primaryMat.axis[0][1] * -20.0L;
+            float tzm20 = (float)((WIDE_FLOAT)primaryMat.axis[0][2] * -20.0L);
+            float cx = (float)((WIDE_FLOAT)primaryMat.axis[1][0] * 0.0L + txm20);
+            float cy = (float)((WIDE_FLOAT)primaryMat.axis[1][1] * 0.0L + tym20);
+            float cz = (float)((WIDE_FLOAT)primaryMat.axis[1][2] * 0.0L +
+                               (WIDE_FLOAT)tzm20);
+            offsX = (WIDE_FLOAT)primaryMat.axis[2][0] * 6.5L +
+                    (WIDE_FLOAT)cx;
+            offsY = (WIDE_FLOAT)primaryMat.axis[2][1] * 6.5L +
+                    (WIDE_FLOAT)cy;
+            offsZ = (float)((WIDE_FLOAT)primaryMat.axis[2][2] * 6.5L +
+                            (WIDE_FLOAT)cz);
         } else {
             /* Branch B (tag_secondary_view present): offs[i] = secondary.trans[i] -
              * primary.trans[i]. */
-            offsX = (long double)secondaryMat.origin[0] -
-                    (long double)primaryMat.origin[0];
-            offsY = (long double)secondaryMat.origin[1] -
-                    (long double)primaryMat.origin[1];
-            offsZ = (float)((long double)secondaryMat.origin[2] -
-                            (long double)primaryMat.origin[2]);
+            offsX = (WIDE_FLOAT)secondaryMat.origin[0] -
+                    (WIDE_FLOAT)primaryMat.origin[0];
+            offsY = (WIDE_FLOAT)secondaryMat.origin[1] -
+                    (WIDE_FLOAT)primaryMat.origin[1];
+            offsZ = (float)((WIDE_FLOAT)secondaryMat.origin[2] -
+                            (WIDE_FLOAT)primaryMat.origin[2]);
         }
 
         /* Optional lean/recoil: when cg.snap->ps.entityStateFlags bit 0x200 is set
@@ -190,11 +190,11 @@ void CG_CalcVehicleViewPos(void)
          * 0x3007bf50 = -0.5. */
         if ((cg.snap->ps.entityStateFlags & CG_VEHICLE_VIEW_SWAY_FLAG) != 0 &&
             cent->currentState.hudTagMask == 0) {
-            long double half = (long double)oscFactor * -0.5L;
-            offsX += (long double)primaryMat.axis[0][0] * half;
-            offsY += (long double)primaryMat.axis[0][1] * half;
-            offsZ = (float)((long double)offsZ +
-                            (long double)primaryMat.axis[0][2] * half);
+            WIDE_FLOAT half = (WIDE_FLOAT)oscFactor * -0.5L;
+            offsX += (WIDE_FLOAT)primaryMat.axis[0][0] * half;
+            offsY += (WIDE_FLOAT)primaryMat.axis[0][1] * half;
+            offsZ = (float)((WIDE_FLOAT)offsZ +
+                            (WIDE_FLOAT)primaryMat.axis[0][2] * half);
         }
 
         /* Rotate offs by the smoothed weapon-sway rotation scalars and add to
@@ -212,35 +212,35 @@ void CG_CalcVehicleViewPos(void)
         float nspa2 = -cg_vehicleViewSwayOffset[2];
 
         /* Pass 1: fwd*spa0 + offs (FADD into the offs stack slots). */
-        float rx = (float)((long double)primaryMat.axis[0][0] *
-                           (long double)spa0 + offsX);
+        float rx = (float)((WIDE_FLOAT)primaryMat.axis[0][0] *
+                           (WIDE_FLOAT)spa0 + offsX);
         /* 0x30040b55..0x30040b8f: the Y lane is not stored; it stays on the
          * x87 stack into the pass-2 FADD at 0x30040bd1. */
-        long double ry = (long double)primaryMat.axis[0][1] *
-                         (long double)spa0 + offsY;
-        long double rz = (long double)primaryMat.axis[0][2] *
-                         (long double)spa0 + (long double)offsZ;
+        WIDE_FLOAT ry = (WIDE_FLOAT)primaryMat.axis[0][1] *
+                         (WIDE_FLOAT)spa0 + offsY;
+        WIDE_FLOAT rz = (WIDE_FLOAT)primaryMat.axis[0][2] *
+                         (WIDE_FLOAT)spa0 + (WIDE_FLOAT)offsZ;
         /* Pass 2: + right*spa1. */
-        float sx = (float)((long double)primaryMat.axis[1][0] *
-                           (long double)spa1 + (long double)rx);
-        float sy = (float)((long double)primaryMat.axis[1][1] *
-                           (long double)spa1 + ry);
-        long double sz = (long double)primaryMat.axis[1][2] *
-                         (long double)spa1 + rz;
+        float sx = (float)((WIDE_FLOAT)primaryMat.axis[1][0] *
+                           (WIDE_FLOAT)spa1 + (WIDE_FLOAT)rx);
+        float sy = (float)((WIDE_FLOAT)primaryMat.axis[1][1] *
+                           (WIDE_FLOAT)spa1 + ry);
+        WIDE_FLOAT sz = (WIDE_FLOAT)primaryMat.axis[1][2] *
+                         (WIDE_FLOAT)spa1 + rz;
         /* Pass 3: + up*(-spa2). */
-        float dispX = (float)((long double)primaryMat.axis[2][0] *
-                              (long double)nspa2 + (long double)sx);
-        float dispY = (float)((long double)primaryMat.axis[2][1] *
-                              (long double)nspa2 + (long double)sy);
-        long double dispZ = (long double)primaryMat.axis[2][2] *
-                            (long double)nspa2 + sz;
+        float dispX = (float)((WIDE_FLOAT)primaryMat.axis[2][0] *
+                              (WIDE_FLOAT)nspa2 + (WIDE_FLOAT)sx);
+        float dispY = (float)((WIDE_FLOAT)primaryMat.axis[2][1] *
+                              (WIDE_FLOAT)nspa2 + (WIDE_FLOAT)sy);
+        WIDE_FLOAT dispZ = (WIDE_FLOAT)primaryMat.axis[2][2] *
+                            (WIDE_FLOAT)nspa2 + sz;
 
-        cg.refdef.vieworg[0] = (float)((long double)dispX +
-                                      (long double)cg.refdef.vieworg[0]);
-        cg.refdef.vieworg[1] = (float)((long double)dispY +
-                                      (long double)cg.refdef.vieworg[1]);
+        cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)dispX +
+                                      (WIDE_FLOAT)cg.refdef.vieworg[0]);
+        cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)dispY +
+                                      (WIDE_FLOAT)cg.refdef.vieworg[1]);
         cg.refdef.vieworg[2] = (float)(dispZ +
-                                      (long double)cg.refdef.vieworg[2]);
+                                      (WIDE_FLOAT)cg.refdef.vieworg[2]);
 
         /* View angles from the primary basis. */
         vec3_t viewAngles;
@@ -268,15 +268,15 @@ void CG_CalcVehicleViewPos(void)
             float fabsDelta = fabsf(angleDelta);
             if (fabsDelta > (double)0.4f) { /* 0x3007c2a8 == 0x3fd99999a0000000 == (double)0.4f, NOT double 0.4 */
                 const float bams = 0.0054931640625f; /* 0x3007bd5c = 0x3bb40000 (360/65536) */
-                viewAngles[0] = (float)((long double)viewAngles[0] -
-                    (long double)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[0]) *
-                    (long double)bams); /* bare FILD @0x30040c83 -> FMUL bams */
-                viewAngles[1] = (float)((long double)viewAngles[1] -
-                    (long double)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[1]) *
-                    (long double)bams); /* bare FILD @0x30040ca1 */
+                viewAngles[0] = (float)((WIDE_FLOAT)viewAngles[0] -
+                    (WIDE_FLOAT)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[0]) *
+                    (WIDE_FLOAT)bams); /* bare FILD @0x30040c83 -> FMUL bams */
+                viewAngles[1] = (float)((WIDE_FLOAT)viewAngles[1] -
+                    (WIDE_FLOAT)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[1]) *
+                    (WIDE_FLOAT)bams); /* bare FILD @0x30040ca1 */
                 viewAngles[2] = (float)(-
-                    ((long double)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[2]) *
-                     (long double)bams)); /* bare FILD @0x30040cb5; FCHS @0x30040cc1 */
+                    ((WIDE_FLOAT)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[2]) *
+                     (WIDE_FLOAT)bams)); /* bare FILD @0x30040cb5; FCHS @0x30040cc1 */
                 trap_VehViewAngleDelta(viewAngles);
             }
         }
@@ -357,15 +357,15 @@ void CG_CalcVehicleViewPos(void)
                 /* 0x30040e69..0x30040eed: only the Z forward product and the
                  * X partial sum are stored; the X/Y forward products and the
                  * Y/Z partial sums stay on the x87 stack until the final FSTPs. */
-                long double txm = (long double)primaryMat.axis[0][0] * -200.0L;
-                long double tym = (long double)primaryMat.axis[0][1] * -200.0L;
-                float tzm = (float)((long double)primaryMat.axis[0][2] * -200.0L);
-                float cx = (float)((long double)primaryMat.axis[1][0] * 0.0L + txm);
-                long double cy = (long double)primaryMat.axis[1][1] * 0.0L + tym;
-                long double cz = (long double)primaryMat.axis[1][2] * 0.0L + (long double)tzm;
-                deltaVec[0] = (float)((long double)primaryMat.axis[2][0] * 32.0L + (long double)cx);
-                deltaVec[1] = (float)((long double)primaryMat.axis[2][1] * 32.0L + cy);
-                deltaVec[2] = (float)((long double)primaryMat.axis[2][2] * 32.0L + cz);
+                WIDE_FLOAT txm = (WIDE_FLOAT)primaryMat.axis[0][0] * -200.0L;
+                WIDE_FLOAT tym = (WIDE_FLOAT)primaryMat.axis[0][1] * -200.0L;
+                float tzm = (float)((WIDE_FLOAT)primaryMat.axis[0][2] * -200.0L);
+                float cx = (float)((WIDE_FLOAT)primaryMat.axis[1][0] * 0.0L + txm);
+                WIDE_FLOAT cy = (WIDE_FLOAT)primaryMat.axis[1][1] * 0.0L + tym;
+                WIDE_FLOAT cz = (WIDE_FLOAT)primaryMat.axis[1][2] * 0.0L + (WIDE_FLOAT)tzm;
+                deltaVec[0] = (float)((WIDE_FLOAT)primaryMat.axis[2][0] * 32.0L + (WIDE_FLOAT)cx);
+                deltaVec[1] = (float)((WIDE_FLOAT)primaryMat.axis[2][1] * 32.0L + cy);
+                deltaVec[2] = (float)((WIDE_FLOAT)primaryMat.axis[2][2] * 32.0L + cz);
             }
 
             /* 0x30040eef..0x30040f71: express deltaVec in the primary tag basis.
@@ -373,17 +373,17 @@ void CG_CalcVehicleViewPos(void)
              * retaining extended precision until the final FSTP. */
             vec3_t tagSpaceDelta;
             tagSpaceDelta[0] = (float)(
-                (long double)deltaVec[2] * (long double)primaryMat.axis[0][2] +
-                (long double)deltaVec[1] * (long double)primaryMat.axis[0][1] +
-                (long double)deltaVec[0] * (long double)primaryMat.axis[0][0]);
+                (WIDE_FLOAT)deltaVec[2] * (WIDE_FLOAT)primaryMat.axis[0][2] +
+                (WIDE_FLOAT)deltaVec[1] * (WIDE_FLOAT)primaryMat.axis[0][1] +
+                (WIDE_FLOAT)deltaVec[0] * (WIDE_FLOAT)primaryMat.axis[0][0]);
             tagSpaceDelta[1] = (float)(
-                (long double)deltaVec[2] * (long double)primaryMat.axis[1][2] +
-                (long double)deltaVec[1] * (long double)primaryMat.axis[1][1] +
-                (long double)deltaVec[0] * (long double)primaryMat.axis[1][0]);
+                (WIDE_FLOAT)deltaVec[2] * (WIDE_FLOAT)primaryMat.axis[1][2] +
+                (WIDE_FLOAT)deltaVec[1] * (WIDE_FLOAT)primaryMat.axis[1][1] +
+                (WIDE_FLOAT)deltaVec[0] * (WIDE_FLOAT)primaryMat.axis[1][0]);
             tagSpaceDelta[2] = (float)(
-                (long double)deltaVec[2] * (long double)primaryMat.axis[2][2] +
-                (long double)deltaVec[1] * (long double)primaryMat.axis[2][1] +
-                (long double)deltaVec[0] * (long double)primaryMat.axis[2][0]);
+                (WIDE_FLOAT)deltaVec[2] * (WIDE_FLOAT)primaryMat.axis[2][2] +
+                (WIDE_FLOAT)deltaVec[1] * (WIDE_FLOAT)primaryMat.axis[2][1] +
+                (WIDE_FLOAT)deltaVec[0] * (WIDE_FLOAT)primaryMat.axis[2][0]);
 
             /* 0x30040f0b/11/25 installs the primary tag translation before the
              * orientation conversion and displacement rebuild. */
@@ -400,38 +400,38 @@ void CG_CalcVehicleViewPos(void)
              * view basis. */
             vec3_t displacement;
             float displacementXBase = (float)(
-                (long double)viewAxis[1][0] * (long double)tagSpaceDelta[1] +
-                (long double)viewAxis[0][0] * (long double)tagSpaceDelta[0]);
+                (WIDE_FLOAT)viewAxis[1][0] * (WIDE_FLOAT)tagSpaceDelta[1] +
+                (WIDE_FLOAT)viewAxis[0][0] * (WIDE_FLOAT)tagSpaceDelta[0]);
             /* 0x30040fb3..0x30040fc2: the Y partial sum is not stored. */
-            long double displacementYBase =
-                (long double)viewAxis[1][1] * (long double)tagSpaceDelta[1] +
-                (long double)viewAxis[0][1] * (long double)tagSpaceDelta[0];
+            WIDE_FLOAT displacementYBase =
+                (WIDE_FLOAT)viewAxis[1][1] * (WIDE_FLOAT)tagSpaceDelta[1] +
+                (WIDE_FLOAT)viewAxis[0][1] * (WIDE_FLOAT)tagSpaceDelta[0];
             float displacementZBase = (float)(
-                (long double)viewAxis[0][2] * (long double)tagSpaceDelta[0]);
+                (WIDE_FLOAT)viewAxis[0][2] * (WIDE_FLOAT)tagSpaceDelta[0]);
             displacement[0] = (float)(
-                (long double)viewAxis[2][0] * (long double)tagSpaceDelta[2] +
-                (long double)displacementXBase);
+                (WIDE_FLOAT)viewAxis[2][0] * (WIDE_FLOAT)tagSpaceDelta[2] +
+                (WIDE_FLOAT)displacementXBase);
             displacement[1] = (float)(
-                (long double)viewAxis[2][1] * (long double)tagSpaceDelta[2] +
+                (WIDE_FLOAT)viewAxis[2][1] * (WIDE_FLOAT)tagSpaceDelta[2] +
                 displacementYBase);
             /* 0x30040fc4..0x30041004: the right term joins the stored Z base
              * first; the up term is added to that live sum. */
             displacement[2] = (float)(
-                (long double)viewAxis[2][2] * (long double)tagSpaceDelta[2] +
-                ((long double)viewAxis[1][2] * (long double)tagSpaceDelta[1] +
-                 (long double)displacementZBase));
+                (WIDE_FLOAT)viewAxis[2][2] * (WIDE_FLOAT)tagSpaceDelta[2] +
+                ((WIDE_FLOAT)viewAxis[1][2] * (WIDE_FLOAT)tagSpaceDelta[1] +
+                 (WIDE_FLOAT)displacementZBase));
 
             if (stFilter == VEHICLE_VIEW_MODE_GUNNER) {
                 displacement[2] = displacement[2] * 0.75f;
             }
 
-            long double candidate[3];
-            candidate[0] = (long double)displacement[0] +
-                           (long double)cg.refdef.vieworg[0];
-            candidate[1] = (long double)displacement[1] +
-                           (long double)cg.refdef.vieworg[1];
-            candidate[2] = (long double)displacement[2] +
-                           (long double)cg.refdef.vieworg[2];
+            WIDE_FLOAT candidate[3];
+            candidate[0] = (WIDE_FLOAT)displacement[0] +
+                           (WIDE_FLOAT)cg.refdef.vieworg[0];
+            candidate[1] = (WIDE_FLOAT)displacement[1] +
+                           (WIDE_FLOAT)cg.refdef.vieworg[1];
+            candidate[2] = (WIDE_FLOAT)displacement[2] +
+                           (WIDE_FLOAT)cg.refdef.vieworg[2];
 
             /* 0x30041046..0x30041088: the mode-1 ADS camera is lowered along
              * viewAxis[2] by 135.0f (0x43070000 at 0x3007c2a0). Gate is the
@@ -439,9 +439,9 @@ void CG_CalcVehicleViewPos(void)
              * adsFraction != 0.0 (NaN included), not only when positive. */
             if (stFilter == VEHICLE_VIEW_MODE_SEAT &&
                 cg.predictedPlayerState.adsFraction != 0.0f) {
-                candidate[0] -= (long double)viewAxis[2][0] * 135.0L;
-                candidate[1] -= (long double)viewAxis[2][1] * 135.0L;
-                candidate[2] -= (long double)viewAxis[2][2] * 135.0L;
+                candidate[0] -= (WIDE_FLOAT)viewAxis[2][0] * 135.0L;
+                candidate[1] -= (WIDE_FLOAT)viewAxis[2][1] * 135.0L;
+                candidate[2] -= (WIDE_FLOAT)viewAxis[2][2] * 135.0L;
             }
 
             cg_vehicleViewSwayOrigin[0] = (float)candidate[0];
@@ -454,27 +454,27 @@ void CG_CalcVehicleViewPos(void)
              * outside the inclusive [0.5*sourceLength, 2*sourceLength] interval,
              * exactly matching the FCOMP branches. */
             displacement[0] = (float)(candidate[0] -
-                                      (long double)primaryMat.origin[0]);
+                                      (WIDE_FLOAT)primaryMat.origin[0]);
             displacement[1] = (float)(candidate[1] -
-                                      (long double)primaryMat.origin[1]);
+                                      (WIDE_FLOAT)primaryMat.origin[1]);
             /* Lane 2 starts from the binary32 candidate: 0x3004103d/0x30041088
              * store it with FST DWORD [esp+0x10c] and 0x300410c3 reloads that
              * slot, while lanes 0 and 1 subtract the x87 register values. */
-            const long double displacement2Raw =
-                (long double)(float)candidate[2] -
-                (long double)primaryMat.origin[2];
+            const WIDE_FLOAT displacement2Raw =
+                (WIDE_FLOAT)(float)candidate[2] -
+                (WIDE_FLOAT)primaryMat.origin[2];
             displacement[2] = (float)displacement2Raw;
 
             /* 0x300410ce FST keeps the Z difference live; 0x300410d2 multiplies
              * it by its stored binary32 copy. */
-            long double displacementLength = coduomp_crt_sqrtl(
-                displacement2Raw * (long double)displacement[2] +
-                (long double)displacement[1] * (long double)displacement[1] +
-                (long double)displacement[0] * (long double)displacement[0]);
-            long double sourceLength = coduomp_crt_sqrtl(
-                (long double)deltaVec[2] * (long double)deltaVec[2] +
-                (long double)deltaVec[1] * (long double)deltaVec[1] +
-                (long double)deltaVec[0] * (long double)deltaVec[0]);
+            WIDE_FLOAT displacementLength = coduomp_crt_sqrtl(
+                displacement2Raw * (WIDE_FLOAT)displacement[2] +
+                (WIDE_FLOAT)displacement[1] * (WIDE_FLOAT)displacement[1] +
+                (WIDE_FLOAT)displacement[0] * (WIDE_FLOAT)displacement[0]);
+            WIDE_FLOAT sourceLength = coduomp_crt_sqrtl(
+                (WIDE_FLOAT)deltaVec[2] * (WIDE_FLOAT)deltaVec[2] +
+                (WIDE_FLOAT)deltaVec[1] * (WIDE_FLOAT)deltaVec[1] +
+                (WIDE_FLOAT)deltaVec[0] * (WIDE_FLOAT)deltaVec[0]);
             float clampedLength = (float)(sourceLength + sourceLength);
 
             if (displacementLength > clampedLength) {
@@ -490,16 +490,16 @@ void CG_CalcVehicleViewPos(void)
             }
 
             cg_vehicleViewSwayOrigin[0] = (float)(
-                (long double)primaryMat.origin[0] +
-                (long double)clampedLength * (long double)displacement[0]);
+                (WIDE_FLOAT)primaryMat.origin[0] +
+                (WIDE_FLOAT)clampedLength * (WIDE_FLOAT)displacement[0]);
             cg_vehicleViewSwayOrigin[1] = (float)(
-                (long double)primaryMat.origin[1] +
-                (long double)clampedLength * (long double)displacement[1]);
+                (WIDE_FLOAT)primaryMat.origin[1] +
+                (WIDE_FLOAT)clampedLength * (WIDE_FLOAT)displacement[1]);
             /* 0x30041178/0x3004117c: the Z product is rounded to a float slot
              * before 0x3004119a adds the origin. */
             cg_vehicleViewSwayOrigin[2] = (float)(
-                (long double)primaryMat.origin[2] +
-                (long double)(float)((long double)clampedLength * (long double)displacement[2]));
+                (WIDE_FLOAT)primaryMat.origin[2] +
+                (WIDE_FLOAT)(float)((WIDE_FLOAT)clampedLength * (WIDE_FLOAT)displacement[2]));
 
 copy_sway_origin:
             cg.refdef.vieworg[0] = cg_vehicleViewSwayOrigin[0];
@@ -531,15 +531,15 @@ copy_sway_origin:
                  *   .z = right.z*0 + z0 ; then + up*32 into each. */
                 /* Only z0 and bx are stored; ax, ay, by and bz stay on the
                  * x87 stack, and each forward product feeds its FSUBR unrounded. */
-                long double ax = (long double)secondaryMat.origin[0] - (long double)secondaryMat.axis[0][0] * 12.0L;
-                long double ay = (long double)secondaryMat.origin[1] - (long double)secondaryMat.axis[0][1] * 12.0L;
-                cg.refdef.vieworg[2] = (float)((long double)secondaryMat.origin[2] - (long double)secondaryMat.axis[0][2] * 12.0L); /* FSTP 0x30487a98 (z first) */
-                float bx = (float)((long double)secondaryMat.axis[1][0] * 0.0L + ax);
-                long double by = (long double)secondaryMat.axis[1][1] * 0.0L + ay;
-                long double bz = (long double)secondaryMat.axis[1][2] * 0.0L + (long double)cg.refdef.vieworg[2];
-                cg.refdef.vieworg[0] = (float)((long double)secondaryMat.axis[2][0] * 32.0L + (long double)bx); /* up.x*32 + bx */
-                cg.refdef.vieworg[1] = (float)((long double)secondaryMat.axis[2][1] * 32.0L + by);
-                cg.refdef.vieworg[2] = (float)((long double)secondaryMat.axis[2][2] * 32.0L + bz);
+                WIDE_FLOAT ax = (WIDE_FLOAT)secondaryMat.origin[0] - (WIDE_FLOAT)secondaryMat.axis[0][0] * 12.0L;
+                WIDE_FLOAT ay = (WIDE_FLOAT)secondaryMat.origin[1] - (WIDE_FLOAT)secondaryMat.axis[0][1] * 12.0L;
+                cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)secondaryMat.origin[2] - (WIDE_FLOAT)secondaryMat.axis[0][2] * 12.0L); /* FSTP 0x30487a98 (z first) */
+                float bx = (float)((WIDE_FLOAT)secondaryMat.axis[1][0] * 0.0L + ax);
+                WIDE_FLOAT by = (WIDE_FLOAT)secondaryMat.axis[1][1] * 0.0L + ay;
+                WIDE_FLOAT bz = (WIDE_FLOAT)secondaryMat.axis[1][2] * 0.0L + (WIDE_FLOAT)cg.refdef.vieworg[2];
+                cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)secondaryMat.axis[2][0] * 32.0L + (WIDE_FLOAT)bx); /* up.x*32 + bx */
+                cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)secondaryMat.axis[2][1] * 32.0L + by);
+                cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)secondaryMat.axis[2][2] * 32.0L + bz);
             }
             goto trace_tail;
         }
@@ -567,17 +567,17 @@ aimdownbarrel_arm:
         {
             /* Only cz and dx are stored; cx, cy, dy and dz stay on the x87
              * stack, and every product feeds its FADD/FSUBR unrounded. */
-            long double cx = (long double)secondaryMat.axis[0][0] * 30.0L + (long double)secondaryMat.origin[0];
-            long double cy = (long double)secondaryMat.axis[0][1] * 30.0L + (long double)secondaryMat.origin[1];
-            cg.refdef.vieworg[2] = (float)((long double)secondaryMat.axis[0][2] * 30.0L + (long double)secondaryMat.origin[2]); /* FSTP 0x30487a98 */
+            WIDE_FLOAT cx = (WIDE_FLOAT)secondaryMat.axis[0][0] * 30.0L + (WIDE_FLOAT)secondaryMat.origin[0];
+            WIDE_FLOAT cy = (WIDE_FLOAT)secondaryMat.axis[0][1] * 30.0L + (WIDE_FLOAT)secondaryMat.origin[1];
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)secondaryMat.axis[0][2] * 30.0L + (WIDE_FLOAT)secondaryMat.origin[2]); /* FSTP 0x30487a98 */
 
-            cg.refdef.vieworg[0] = (float)(cx - (long double)secondaryMat.axis[1][0] * 3.0L); /* FSUBR ST,ST(2): c - right*3; FSTP 0x30487a90 */
-            long double dy = cy - (long double)secondaryMat.axis[1][1] * 3.0L;
-            long double dz = (long double)cg.refdef.vieworg[2] - (long double)secondaryMat.axis[1][2] * 3.0L; /* FSUBR 0x30487a98 */
+            cg.refdef.vieworg[0] = (float)(cx - (WIDE_FLOAT)secondaryMat.axis[1][0] * 3.0L); /* FSUBR ST,ST(2): c - right*3; FSTP 0x30487a90 */
+            WIDE_FLOAT dy = cy - (WIDE_FLOAT)secondaryMat.axis[1][1] * 3.0L;
+            WIDE_FLOAT dz = (WIDE_FLOAT)cg.refdef.vieworg[2] - (WIDE_FLOAT)secondaryMat.axis[1][2] * 3.0L; /* FSUBR 0x30487a98 */
 
-            cg.refdef.vieworg[0] = (float)((long double)secondaryMat.axis[2][0] * 10.0L + (long double)cg.refdef.vieworg[0]); /* up.x*10 + dx */
-            cg.refdef.vieworg[1] = (float)((long double)secondaryMat.axis[2][1] * 10.0L + dy);                               /* up.y*10 + dy */
-            cg.refdef.vieworg[2] = (float)((long double)secondaryMat.axis[2][2] * 10.0L + dz);                               /* up.z*10 + dz */
+            cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)secondaryMat.axis[2][0] * 10.0L + (WIDE_FLOAT)cg.refdef.vieworg[0]); /* up.x*10 + dx */
+            cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)secondaryMat.axis[2][1] * 10.0L + dy);                               /* up.y*10 + dy */
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)secondaryMat.axis[2][2] * 10.0L + dz);                               /* up.z*10 + dz */
         }
         goto trace_tail;
     }
@@ -645,8 +645,8 @@ trace_tail:
              * (FLD 0x3007bce0=1.0; FSUB; FMUL 0x3007bdd0=32.0; FADD; FSTP
              * @0x300414a0..e8) — no float temp for the subtract. */
             cg.refdef.vieworg[2] = (float)(
-                (1.0L - (long double)traceResult.fraction) * 32.0L +
-                (long double)traceResult.endpos[2]);
+                (1.0L - (WIDE_FLOAT)traceResult.fraction) * 32.0L +
+                (WIDE_FLOAT)traceResult.endpos[2]);
 
             CG_Trace(CG_VEHICLE_VIEW_RETRACE_MODEL, cg.refdef.vieworg,
                                traceMaxs, &traceResult,

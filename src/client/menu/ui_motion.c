@@ -29,7 +29,7 @@ static int32_t ui_motion_delta_to_i32(float destination, float source)
      * FLD/FSUB/_ftol2 operation. Windows runs it under x87 PC=53, so a binary64
      * carrier preserves the retained result on SSE/NEON and 64-bit hosts. */
     difference = (double)destination - (double)source;
-    return coduo_fp_to_i32_extended((long double)difference);
+    return coduo_fp_to_i32_extended((WIDE_FLOAT)difference);
 }
 
 static int32_t ui_motion_abs_i32(int32_t value)

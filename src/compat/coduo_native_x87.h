@@ -5,6 +5,7 @@
 #ifndef CODUO_NATIVE_X87_H
 #define CODUO_NATIVE_X87_H
 
+#include "compat/coduo_x87_eval.h"
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
@@ -41,7 +42,7 @@ typedef struct {
     __extension__({                                                           \
         coduo_x87_truncation_control_t *coduo_x87_control_ =                   \
             (controlPointer);                                                 \
-        register long double coduo_x87_value_ = (expression);                 \
+        register WIDE_FLOAT coduo_x87_value_ = (expression);                 \
         int32_t coduo_x87_result_;                                            \
         __asm__ __volatile__(                                                 \
             "fnstcw %[saved]\n\t"                                             \
@@ -64,7 +65,7 @@ typedef struct {
     __extension__({                                                           \
         const coduo_x87_truncation_control_t *coduo_x87_control_ =             \
             (controlPointer);                                                 \
-        register long double coduo_x87_value_ = (expression);                 \
+        register WIDE_FLOAT coduo_x87_value_ = (expression);                 \
         int32_t coduo_x87_result_;                                            \
         __asm__ __volatile__(                                                 \
             "fldcw %[truncate]\n\t"                                           \
@@ -97,7 +98,7 @@ typedef struct {
  */
 #define CODUO_X87_SCALE_F32_TRUNCATE_I32(expression, scaleExpression)         \
     __extension__({                                                           \
-        register long double coduo_x87_scale_value_ = (expression);           \
+        register WIDE_FLOAT coduo_x87_scale_value_ = (expression);           \
         coduo_x87_truncation_control_t coduo_x87_scale_control_;               \
         int32_t coduo_x87_scale_result_;                                      \
         __asm__ __volatile__(                                                 \
@@ -124,7 +125,7 @@ typedef struct {
     __extension__({                                                           \
         coduo_x87_truncation_control_t *coduo_x87_control_ =                   \
             (controlPointer);                                                 \
-        register long double coduo_x87_value_ = (expression);                 \
+        register WIDE_FLOAT coduo_x87_value_ = (expression);                 \
         int16_t coduo_x87_result_;                                            \
         __asm__ __volatile__(                                                 \
             "fnstcw %[saved]\n\t"                                             \
@@ -147,7 +148,7 @@ typedef struct {
     __extension__({                                                           \
         const coduo_x87_truncation_control_t *coduo_x87_control_ =             \
             (controlPointer);                                                 \
-        register long double coduo_x87_value_ = (expression);                 \
+        register WIDE_FLOAT coduo_x87_value_ = (expression);                 \
         int16_t coduo_x87_result_;                                            \
         __asm__ __volatile__(                                                 \
             "fldcw %[truncate]\n\t"                                           \
@@ -170,7 +171,7 @@ typedef struct {
 
 #define CODUO_X87_TRUNCATE_I64(expression)                                    \
     __extension__({                                                           \
-        register long double coduo_x87_value_ = (expression);                 \
+        register WIDE_FLOAT coduo_x87_value_ = (expression);                 \
         uint16_t coduo_x87_saved_control_;                                    \
         uint16_t coduo_x87_truncate_control_;                                 \
         int64_t coduo_x87_result_;                                            \
@@ -267,8 +268,8 @@ coduo_x87_sincos(double angle, double *sinOut, double *cosOut)
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit hardware FSIN boundary for an original
  * extended-precision operand that remains live in ST0. */
-static CODUO_X87_ALWAYS_INLINE long double
-coduo_x87_sinl(long double angle)
+static CODUO_X87_ALWAYS_INLINE WIDE_FLOAT
+coduo_x87_sinl(WIDE_FLOAT angle)
 {
 #if (defined(__i386__) || defined(__x86_64__)) && \
     (defined(__GNUC__) || defined(__clang__))
@@ -283,8 +284,8 @@ coduo_x87_sinl(long double angle)
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit hardware FCOS boundary with an extended
  * operand and result; other architectures retain native long-double math. */
-static CODUO_X87_ALWAYS_INLINE long double
-coduo_x87_cosl(long double angle)
+static CODUO_X87_ALWAYS_INLINE WIDE_FLOAT
+coduo_x87_cosl(WIDE_FLOAT angle)
 {
 #if (defined(__i386__) || defined(__x86_64__)) && \
     (defined(__GNUC__) || defined(__clang__))
@@ -299,8 +300,8 @@ coduo_x87_cosl(long double angle)
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit hardware FPTAN boundary. FPTAN pushes
  * 1.0 in ST0; the pop discards it and leaves tan(angle) as the result. */
-static CODUO_X87_ALWAYS_INLINE long double
-coduo_x87_tanl(long double angle)
+static CODUO_X87_ALWAYS_INLINE WIDE_FLOAT
+coduo_x87_tanl(WIDE_FLOAT angle)
 {
 #if (defined(__i386__) || defined(__x86_64__)) && \
     (defined(__GNUC__) || defined(__clang__))
@@ -317,12 +318,12 @@ coduo_x87_tanl(long double angle)
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit hardware FPATAN boundary. Loading x in
  * ST0 and y in ST1 produces atan2(y, x) while popping the denominator. */
-static CODUO_X87_ALWAYS_INLINE long double
-coduo_x87_atan2l(long double y, long double x)
+static CODUO_X87_ALWAYS_INLINE WIDE_FLOAT
+coduo_x87_atan2l(WIDE_FLOAT y, WIDE_FLOAT x)
 {
 #if (defined(__i386__) || defined(__x86_64__)) && \
     (defined(__GNUC__) || defined(__clang__))
-    long double result;
+    WIDE_FLOAT result;
 
     __asm__ __volatile__("fpatan"
                          : "=t"(result)
@@ -338,8 +339,8 @@ coduo_x87_atan2l(long double y, long double x)
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit hardware FSQRT boundary for an original
  * extended-precision operand. The portable branch is not x87 emulation. */
-static CODUO_X87_ALWAYS_INLINE long double
-coduo_x87_sqrtl(long double value)
+static CODUO_X87_ALWAYS_INLINE WIDE_FLOAT
+coduo_x87_sqrtl(WIDE_FLOAT value)
 {
 #if (defined(__i386__) || defined(__x86_64__)) && \
     (defined(__GNUC__) || defined(__clang__))
@@ -353,7 +354,7 @@ coduo_x87_sqrtl(long double value)
 /* NOT_FROM_ORIGINAL_SOURCE: explicit FCOS plus binary32 store for original
  * paths whose input remains in extended precision. */
 static CODUO_X87_ALWAYS_INLINE float
-coduo_x87_fcos_to_f32(long double angle)
+coduo_x87_fcos_to_f32(WIDE_FLOAT angle)
 {
 #if (defined(__i386__) || defined(__x86_64__)) && \
     (defined(__GNUC__) || defined(__clang__))
@@ -377,7 +378,7 @@ coduo_x87_fcos_to_f32(long double angle)
  * NaN and out-of-range operands produce INT32_MIN independently of the
  * host's rounding mode, libm, and long width. */
 static CODUO_X87_ALWAYS_INLINE int32_t
-coduo_x87_fistp_i32(long double value)
+coduo_x87_fistp_i32(WIDE_FLOAT value)
 {
     return coduo_fp_round_to_i32_extended(value);
 }

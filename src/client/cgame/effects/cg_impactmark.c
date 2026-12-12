@@ -125,13 +125,13 @@ void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir,
     /* 3002e758-3002e7b3: pack (r,g,b,a)*255 rounded to bytes. The trap return in
      * EAX is captured as numFragments before the first Q_rint call. */
     colorInt[0] = (uint8_t)coduo_fp_to_i32_extended(
-        (long double)red * (long double)255.0f);
+        (WIDE_FLOAT)red * (WIDE_FLOAT)255.0f);
     colorInt[1] = (uint8_t)coduo_fp_to_i32_extended(
-        (long double)green * (long double)255.0f);
+        (WIDE_FLOAT)green * (WIDE_FLOAT)255.0f);
     colorInt[2] = (uint8_t)coduo_fp_to_i32_extended(
-        (long double)blue * (long double)255.0f);
+        (WIDE_FLOAT)blue * (WIDE_FLOAT)255.0f);
     colorInt[3] = (uint8_t)coduo_fp_to_i32_extended(
-        (long double)alpha * (long double)255.0f);
+        (WIDE_FLOAT)alpha * (WIDE_FLOAT)255.0f);
 
     /* 3002e7b7: nothing to do if the projection produced no fragments. */
     if (numFragments <= 0) {

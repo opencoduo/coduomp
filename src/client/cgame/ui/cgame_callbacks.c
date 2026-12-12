@@ -141,8 +141,8 @@ void CG_HudColorForValue(int32_t value, vec4_t color)
         color[2] = 0.0f;
     } else {
         int32_t blueStep = value - 66;
-        color[2] = (float)((long double)blueStep *
-                           (long double)HUD_BLUE_STEP); /* bare FILD @0x3001d2b0 */
+        color[2] = (float)((WIDE_FLOAT)blueStep *
+                           (WIDE_FLOAT)HUD_BLUE_STEP); /* bare FILD @0x3001d2b0 */
     }
 
     if (value > 60) {
@@ -151,8 +151,8 @@ void CG_HudColorForValue(int32_t value, vec4_t color)
         color[1] = 0.0f;
     } else {
         int32_t greenStep = value - 30;
-        color[1] = (float)((long double)greenStep *
-                           (long double)HUD_GREEN_STEP); /* bare FILD @0x3001d2db */
+        color[1] = (float)((WIDE_FLOAT)greenStep *
+                           (WIDE_FLOAT)HUD_GREEN_STEP); /* bare FILD @0x3001d2db */
     }
 }
 
@@ -180,8 +180,8 @@ void CG_GetHudEmitColor(vec4_t color)
         color[2] = 0.0f;
     } else {
         int32_t blueStep = value - 66;
-        color[2] = (float)((long double)blueStep *
-                           (long double)HUD_BLUE_STEP);
+        color[2] = (float)((WIDE_FLOAT)blueStep *
+                           (WIDE_FLOAT)HUD_BLUE_STEP);
     }
 
     if (value > 60) {
@@ -190,7 +190,7 @@ void CG_GetHudEmitColor(vec4_t color)
         color[1] = 0.0f;
     } else {
         int32_t greenStep = value - 30;
-        color[1] = (float)((long double)greenStep *
-                           (long double)HUD_GREEN_STEP);
+        color[1] = (float)((WIDE_FLOAT)greenStep *
+                           (WIDE_FLOAT)HUD_GREEN_STEP);
     }
 }

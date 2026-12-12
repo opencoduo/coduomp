@@ -21,7 +21,7 @@ enum {
  * but passes a binary64 squared-speed sum through glibc sqrt and stores the
  * public result as binary32.  The complete bodies retain that boundary.
  */
-long double BG_GetSpeed(const playerState_t *ps, int32_t time)
+WIDE_FLOAT BG_GetSpeed(const playerState_t *ps, int32_t time)
 {
     if ((ps->playerStateFlags & PMF_LADDER) != 0) {
         const int32_t jumpAge = coduo_int32_from_bits(
@@ -29,10 +29,10 @@ long double BG_GetSpeed(const playerState_t *ps, int32_t time)
         if (jumpAge < BG_LADDER_JUMP_SPEED_DELAY) {
             return 0.0L;
         }
-        return (long double)ps->velocity[2];
+        return (WIDE_FLOAT)ps->velocity[2];
     }
 
     return coduo_x87_sqrtl(
-        (long double)ps->velocity[0] * (long double)ps->velocity[0] +
-        (long double)ps->velocity[1] * (long double)ps->velocity[1]);
+        (WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)ps->velocity[0] +
+        (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)ps->velocity[1]);
 }

@@ -1,6 +1,7 @@
 #ifndef CLIENT_UI_RUNTIME_H
 #define CLIENT_UI_RUNTIME_H
 
+#include "compat/coduo_x87_eval.h"
 #include "ui_display_context_types.h"
 #include "ui_menu_types.h"
 #include "qcommon/q_string.h"
@@ -54,7 +55,7 @@ void Item_Multi_Paint(itemDef_t *item);
 qboolean Item_YesNo_HandleKey(itemDef_t *item, int32_t key);
 void Item_YesNo_Paint(itemDef_t *item);
 
-long double Item_Slider_ThumbPosition(itemDef_t *item);
+WIDE_FLOAT Item_Slider_ThumbPosition(itemDef_t *item);
 int32_t Item_Slider_OverSlider(itemDef_t *item, float x, float y);
 qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key);
 void Item_Slider_Paint(itemDef_t *item);

@@ -87,7 +87,7 @@ static void DebugSinCos(float radians, float *sineOut, float *cosineOut)
 #if defined(__i386__) || defined(__x86_64__)
     coduo_x87_sincosf(radians, sineOut, cosineOut);
 #else
-    long double angle = (long double)radians;
+    WIDE_FLOAT angle = (WIDE_FLOAT)radians;
 
     *cosineOut = (float)cosl(angle);
     *sineOut = (float)sinl(angle);

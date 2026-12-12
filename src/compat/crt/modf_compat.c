@@ -104,7 +104,7 @@ static double coduomp_modf_x87(double value, double *whole)
     } else {
         const volatile double integral = (double)coduomp_x87_round(value);
         *whole = integral;
-        const volatile double fraction = (long double)value - (long double)integral;
+        const volatile double fraction = (WIDE_FLOAT)value - (WIDE_FLOAT)integral;
         result = coduomp_modf_value(coduomp_modf_bits(fraction) | (bits & MODF_SIGN));
     }
     coduomp_x87_set_control(savedControl);

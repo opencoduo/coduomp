@@ -143,8 +143,8 @@ void CG_DrawInformation(qboolean force)
          * in 80-bit; no (float) cast (cf. the waiting-text site below, which does
          * round). */
         textX = (float)(
-            ((long double)LOADING_TEXT_CENTER_X - (long double)textWidth) *
-            (long double)0.5f);
+            ((WIDE_FLOAT)LOADING_TEXT_CENTER_X - (WIDE_FLOAT)textWidth) *
+            (WIDE_FLOAT)0.5f);
         trap_R_Text_Paint(CG_FloatBits(textX),
                   CG_FloatBits(LOADING_GAMETYPE_Y),
                   0,
@@ -165,8 +165,8 @@ void CG_DrawInformation(qboolean force)
         /* 0x3002a817 FILD [textWidth]; 0x3002a821 FSUBR 640.0f -- direct FILD, no
          * float store; textWidth stays exact in 80-bit. No (float) cast. */
         textX = (float)(
-            ((long double)LOADING_TEXT_CENTER_X - (long double)textWidth) *
-            (long double)0.5f);
+            ((WIDE_FLOAT)LOADING_TEXT_CENTER_X - (WIDE_FLOAT)textWidth) *
+            (WIDE_FLOAT)0.5f);
         trap_R_Text_Paint(CG_FloatBits(textX),
                   CG_FloatBits(LOADING_MAP_Y),
                   0,
@@ -216,8 +216,8 @@ void CG_DrawInformation(qboolean force)
         {
             float widthRounded = (float)textWidth;
             textX = (float)(
-                ((long double)LOADING_TEXT_CENTER_X -
-                 (long double)widthRounded) * (long double)0.5f);
+                ((WIDE_FLOAT)LOADING_TEXT_CENTER_X -
+                 (WIDE_FLOAT)widthRounded) * (WIDE_FLOAT)0.5f);
         }
         trap_R_Text_Paint(CG_FloatBits(textX),
                   CG_FloatBits(LOADING_WAITING_Y),
@@ -246,8 +246,8 @@ void CG_DrawInformation(qboolean force)
              * copy while the 80-bit st(0) stays live), and 0x3002a977 FCOMP 1.0f
              * then compares the UNROUNDED value. Keeping the chain in a long double
              * preserves both the single rounding and the unrounded compare. */
-            long double progressRaw =
-                (long double)coduo_int32_from_bits(
+            WIDE_FLOAT progressRaw =
+                (WIDE_FLOAT)coduo_int32_from_bits(
                     (uint32_t)trap_Hunk_Used()) /
                 expectedHunkUsage;
             float progress = (float)progressRaw; /* 0x3002a973 FST DWORD [0x8] */

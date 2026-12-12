@@ -132,7 +132,7 @@ void Item_Bind_Paint(itemDef_t *item)
         /* 0x30056ef4..0x30056f2a: phase = DC->realTime / 75 (signed magic div,
          * truncated to int), t = (sin(phase) + 1.0) * 0.5. */
         phase = display->realTime / 75;
-        t = (float)((coduo_x87_sinl((long double)phase) + 1.0f) *
+        t = (float)((coduo_x87_sinl((WIDE_FLOAT)phase) + 1.0f) *
                     0.5f);
 
         /* 0x30056f33: LerpColor(out=color, to=parent->focusColor, from, t). */
@@ -151,8 +151,8 @@ void Item_Bind_Paint(itemDef_t *item)
         bindingText = client_ui_compat_binding_from_name(item->cvar, qfalse);
 
         /* 0x30056f79: x = textRect.x + textRect.w + 8.0 (8.0f @ 0x3007be08). */
-        float x = (float)((long double)item->textRect.w +
-                          (long double)item->textRect.x + 8.0f);
+        float x = (float)((WIDE_FLOAT)item->textRect.w +
+                          (WIDE_FLOAT)item->textRect.x + 8.0f);
         int32_t textStyle = item->textStyle;
         int32_t font = item->font;
         float y = item->textRect.y;

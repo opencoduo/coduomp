@@ -56,17 +56,17 @@ float PM_CmdScale(const usercmd_t *command)
     ps = pm->ps;
 
     {
-        long double scale =
-            ((long double)ps->speed * (long double)maximum) /
-            (coduo_x87_sqrtl((long double)lengthSquared) * 127.0L);
+        WIDE_FLOAT scale =
+            ((WIDE_FLOAT)ps->speed * (WIDE_FLOAT)maximum) /
+            (coduo_x87_sqrtl((WIDE_FLOAT)lengthSquared) * 127.0L);
 
         if ((ps->playerStateFlags & PMF_WALKING) != 0 ||
             ps->leanFraction != 0.0f) {
-            scale *= (long double)ps->walkSpeedScale;
+            scale *= (WIDE_FLOAT)ps->walkSpeedScale;
         } else if ((ps->playerStateFlags & PMF_SPRINTING) != 0) {
-            scale *= (long double)ps->sprintSpeedScale;
+            scale *= (WIDE_FLOAT)ps->sprintSpeedScale;
         } else {
-            scale *= (long double)ps->runSpeedScale;
+            scale *= (WIDE_FLOAT)ps->runSpeedScale;
         }
 
         if (ps->pmType == PM_TYPE_NOCLIP) {

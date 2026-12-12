@@ -27,8 +27,8 @@ cgame_compat_effect_seconds(int32_t frameTime, float *secondsOut)
                            "m"(CG_EFFECT_SECONDS_PER_MILLISECOND)
                          : "st");
 #else
-    *secondsOut = (float)((long double)frameTime *
-                          (long double)CG_EFFECT_SECONDS_PER_MILLISECOND);
+    *secondsOut = (float)((WIDE_FLOAT)frameTime *
+                          (WIDE_FLOAT)CG_EFFECT_SECONDS_PER_MILLISECOND);
 #endif
 }
 

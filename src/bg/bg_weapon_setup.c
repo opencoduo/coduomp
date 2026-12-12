@@ -56,14 +56,14 @@ void BG_SetupWeaponADSRates(void)
 
         if (weaponInfo->adsInTime > 0) {
             weaponInfo->adsFireDelayRate = (float)(
-                1.0L / (long double)weaponInfo->adsInTime);
+                1.0L / (WIDE_FLOAT)weaponInfo->adsInTime);
         } else {
             weaponInfo->adsFireDelayRate = BG_DEFAULT_ADS_IN_RATE;
         }
 
         if (weaponInfo->adsOutTime > 0) {
             weaponInfo->adsFireDelayOutRate = (float)(
-                1.0L / (long double)weaponInfo->adsOutTime);
+                1.0L / (WIDE_FLOAT)weaponInfo->adsOutTime);
         } else {
             weaponInfo->adsFireDelayOutRate = BG_DEFAULT_ADS_OUT_RATE;
         }

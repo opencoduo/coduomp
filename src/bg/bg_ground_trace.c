@@ -78,10 +78,10 @@ void PM_GroundTrace(void)
          * 0x2000a3bc). Linux evaluates X+Y+Z at 0x00026ab4. All three compare
          * the unspilled x87 value against 10.0. The order is the only genuine
          * platform distinction in this function. */
-        const long double velocityDot =
-            ((long double)trace.normal[1] * (long double)ps->velocity[1] +
-             (long double)trace.normal[0] * (long double)ps->velocity[0]) +
-            (long double)trace.normal[2] * (long double)ps->velocity[2];
+        const WIDE_FLOAT velocityDot =
+            ((WIDE_FLOAT)trace.normal[1] * (WIDE_FLOAT)ps->velocity[1] +
+             (WIDE_FLOAT)trace.normal[0] * (WIDE_FLOAT)ps->velocity[0]) +
+            (WIDE_FLOAT)trace.normal[2] * (WIDE_FLOAT)ps->velocity[2];
         kickoff = velocityDot > 10.0L ? qtrue : qfalse;
 
         if (kickoff != qfalse) {

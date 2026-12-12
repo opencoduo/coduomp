@@ -59,27 +59,27 @@ void CG_DrawLagometer(void)
 
         /* 0x30018c08..0x30018c4c read the four screen scales only after the
          * set-color and background-picture calls have returned. */
-        ax = (float)((long double)cgs.screenXScale *
-                     (long double)LAGOMETER_X);
-        ay = (float)((long double)cgs.screenYScale *
-                     (long double)LAGOMETER_Y);
-        aw = (float)((long double)cgs.screenXScale *
-                     (long double)LAGOMETER_WIDTH);
-        ah = (float)((long double)cgs.screenYScale *
-                     (long double)LAGOMETER_HEIGHT);
+        ax = (float)((WIDE_FLOAT)cgs.screenXScale *
+                     (WIDE_FLOAT)LAGOMETER_X);
+        ay = (float)((WIDE_FLOAT)cgs.screenYScale *
+                     (WIDE_FLOAT)LAGOMETER_Y);
+        aw = (float)((WIDE_FLOAT)cgs.screenXScale *
+                     (WIDE_FLOAT)LAGOMETER_WIDTH);
+        ah = (float)((WIDE_FLOAT)cgs.screenYScale *
+                     (WIDE_FLOAT)LAGOMETER_HEIGHT);
 
         /* 0x30018c5a is FST (keep), not FSTP: `range` is stored rounded and then
          * RELOADED at 0x30018c66 for vscale, but `mid` at 0x30018c5e adds ay to the
          * UNROUNDED ah*(1/3) still in st0. rangeRaw carries that 80-bit value. */
         {
-            long double rangeRaw =
-                (long double)ah *
-                (long double)LAGOMETER_FRAME_RANGE_RECIP;
+            WIDE_FLOAT rangeRaw =
+                (WIDE_FLOAT)ah *
+                (WIDE_FLOAT)LAGOMETER_FRAME_RANGE_RECIP;
             range = (float)rangeRaw;               /* 0x30018c5a FST  [ESP+0xc]  */
-            mid = (float)((long double)ay + rangeRaw); /* 0x30018c5e FADD [ESP+0x20] */
+            mid = (float)((WIDE_FLOAT)ay + rangeRaw); /* 0x30018c5e FADD [ESP+0x20] */
         }
-        vscale = (float)((long double)range *
-                         (long double)LAGOMETER_FRAME_SCALE_RECIP); /* 0x30018c66 reload */
+        vscale = (float)((WIDE_FLOAT)range *
+                         (WIDE_FLOAT)LAGOMETER_FRAME_SCALE_RECIP); /* 0x30018c66 reload */
 
         int32_t a = 0;
         for (;;) {
@@ -92,9 +92,9 @@ void CG_DrawLagometer(void)
             uint32_t indexBits = (uint32_t)lagometer.frameCount -
                                  (uint32_t)a - 1u;
             int32_t index = (int32_t)(indexBits & (uint32_t)(LAG_SAMPLES - 1));
-            long double valueRaw =
-                (long double)lagometer.frameSamples[index] *
-                (long double)vscale;
+            WIDE_FLOAT valueRaw =
+                (WIDE_FLOAT)lagometer.frameSamples[index] *
+                (WIDE_FLOAT)vscale;
             float value = (float)valueRaw;
 
             if (valueRaw > 0.0L) {
@@ -106,10 +106,10 @@ void CG_DrawLagometer(void)
                 if (value > range) {
                     value = range;
                 }
-                const long double sampleOffset = (long double)aFloat;
-                float drawX = (float)((long double)ax + (long double)aw -
+                const WIDE_FLOAT sampleOffset = (WIDE_FLOAT)aFloat;
+                float drawX = (float)((WIDE_FLOAT)ax + (WIDE_FLOAT)aw -
                                       sampleOffset);
-                float drawY = (float)((long double)mid - (long double)value);
+                float drawY = (float)((WIDE_FLOAT)mid - (WIDE_FLOAT)value);
                 trap_R_DrawStretchPic(CG_FloatBits(drawX),
                                       CG_FloatBits(drawY),
                                       CG_FloatBits(1.0f),
@@ -127,8 +127,8 @@ void CG_DrawLagometer(void)
                 if (value > range) {
                     value = range;
                 }
-                const long double sampleOffset = (long double)aFloat;
-                float drawX = (float)((long double)ax + (long double)aw -
+                const WIDE_FLOAT sampleOffset = (WIDE_FLOAT)aFloat;
+                float drawX = (float)((WIDE_FLOAT)ax + (WIDE_FLOAT)aw -
                                       sampleOffset);
                 trap_R_DrawStretchPic(CG_FloatBits(drawX),
                                       CG_FloatBits(mid),
@@ -145,12 +145,12 @@ void CG_DrawLagometer(void)
          * reload is absent: vscale's FMUL at 0x30018dda multiplies the UNROUNDED
          * ah*0.5f still in st0. `range` itself is the rounded copy. */
         {
-            long double rangeRaw =
-                (long double)ah *
-                (long double)LAGOMETER_SNAPSHOT_RANGE_FACTOR;
+            WIDE_FLOAT rangeRaw =
+                (WIDE_FLOAT)ah *
+                (WIDE_FLOAT)LAGOMETER_SNAPSHOT_RANGE_FACTOR;
             range = (float)rangeRaw;                            /* 0x30018dd6 FST */
             vscale = (float)(rangeRaw *
-                (long double)LAGOMETER_SNAPSHOT_SCALE_RECIP);   /* 0x30018dda FMUL */
+                (WIDE_FLOAT)LAGOMETER_SNAPSHOT_SCALE_RECIP);   /* 0x30018dda FMUL */
         }
         a = 0;
         for (;;) {
@@ -161,8 +161,8 @@ void CG_DrawLagometer(void)
             uint32_t indexBits = (uint32_t)lagometer.snapshotCount -
                                  (uint32_t)a - 1u;
             int32_t index = (int32_t)(indexBits & (uint32_t)(LAG_SAMPLES - 1));
-            long double valueRaw =
-                (long double)lagometer.snapshotSamples[index];
+            WIDE_FLOAT valueRaw =
+                (WIDE_FLOAT)lagometer.snapshotSamples[index];
             float value = (float)valueRaw;
 
             if (valueRaw > 0.0L) {
@@ -181,16 +181,16 @@ void CG_DrawLagometer(void)
                 /* 0x30018e7f FMUL then 0x30018e83 FCOM vs range: the clamp compares
                  * the UNROUNDED product; the only FST of value is at 0x30018e9a,
                  * AFTER the clamp has selected between the product and range. */
-                long double drawnHeightRaw =
-                    (long double)value * (long double)vscale;
-                if (drawnHeightRaw > (long double)range) {
-                    drawnHeightRaw = (long double)range;
+                WIDE_FLOAT drawnHeightRaw =
+                    (WIDE_FLOAT)value * (WIDE_FLOAT)vscale;
+                if (drawnHeightRaw > (WIDE_FLOAT)range) {
+                    drawnHeightRaw = (WIDE_FLOAT)range;
                 }
                 float drawnHeight = (float)drawnHeightRaw;
-                float drawY = (float)((long double)ah + (long double)ay -
+                float drawY = (float)((WIDE_FLOAT)ah + (WIDE_FLOAT)ay -
                                       drawnHeightRaw);
-                const long double sampleOffset = (long double)aFloat;
-                float drawX = (float)((long double)ax + (long double)aw -
+                const WIDE_FLOAT sampleOffset = (WIDE_FLOAT)aFloat;
+                float drawX = (float)((WIDE_FLOAT)ax + (WIDE_FLOAT)aw -
                                       sampleOffset);
                 trap_R_DrawStretchPic(CG_FloatBits(drawX),
                                       CG_FloatBits(drawY),
@@ -205,10 +205,10 @@ void CG_DrawLagometer(void)
                     trap_CL_LookupColor(LAG_COLOR_RED, &color[0]);
                     trap_R_SetColor(color);
                 }
-                float drawY = (float)((long double)ah + (long double)ay -
-                                      (long double)range);
-                const long double sampleOffset = (long double)aFloat;
-                float drawX = (float)((long double)ax + (long double)aw -
+                float drawY = (float)((WIDE_FLOAT)ah + (WIDE_FLOAT)ay -
+                                      (WIDE_FLOAT)range);
+                const WIDE_FLOAT sampleOffset = (WIDE_FLOAT)aFloat;
+                float drawX = (float)((WIDE_FLOAT)ax + (WIDE_FLOAT)aw -
                                       sampleOffset);
                 trap_R_DrawStretchPic(CG_FloatBits(drawX),
                                       CG_FloatBits(drawY),
@@ -226,8 +226,8 @@ void CG_DrawLagometer(void)
             g_synchronousClients_vmCvar.integer != qfalse) {
             /* 0x30018ffc converts ay first while staging the reverse-order
              * call arguments, then converts ax at 0x3001901e. */
-            float labelY = (float)coduo_fp_to_i32_extended((long double)ay);
-            float labelX = (float)coduo_fp_to_i32_extended((long double)ax);
+            float labelY = (float)coduo_fp_to_i32_extended((WIDE_FLOAT)ay);
+            float labelX = (float)coduo_fp_to_i32_extended((WIDE_FLOAT)ax);
             CG_DrawBigString(labelX, labelY, cg_lagometerSyncLabel, 1.0f);
         }
     }

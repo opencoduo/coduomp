@@ -6,7 +6,10 @@
  * with matching declarations and consumers. Use long double to retain native
  * x87 precision where available and the widest standard native floating-point
  * type elsewhere. Explicit float and double rounding points remain in the
- * arithmetic body; selecting float as the carrier can narrow too early. */
+ * arithmetic body; selecting float as the carrier can narrow too early.
+ * Native long-double varargs, representation decoders, stored x87 constants,
+ * and compiler-format checks keep their concrete type; they describe native
+ * storage or ABI contracts rather than a live arithmetic carrier. */
 #define WIDE_FLOAT long double
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit binary32 rounding inside a wide

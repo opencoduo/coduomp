@@ -113,8 +113,8 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
         }
 
         /* 0x3002f02d: one unstored x87 chain, rounded only into slideX. */
-        slideX = (float)((((long double)cg_hudCompassSize_vmCvar.value - 1.0L) *
-                          112.0L) + (long double)iconRect->x);
+        slideX = (float)((((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) *
+                          112.0L) + (WIDE_FLOAT)iconRect->x);
 
         /* 0x3002f040: stash colorVec[0..2] into the reused draw-color buffer. */
         drawColor[0] = colorVec[0];
@@ -170,18 +170,18 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
                      * (FSTP 0x3002f15c) -- hence one expression through sinl/fabsl
                      * (sinf would round both the argument and the result). */
                     drawColor[3] = (float)fabsl(sinl(
-                        (long double)remaining
-                             * (long double)0.0006666666595f  /* 0x3007c1f8 */
-                             * (long double)540.0f            /* 0x3007c1f4 */
-                             * (long double)3.1415927410125732f /* PI */
-                             * (long double)0.0055555556900799274f)); /* 1/180 */
+                        (WIDE_FLOAT)remaining
+                             * (WIDE_FLOAT)0.0006666666595f  /* 0x3007c1f8 */
+                             * (WIDE_FLOAT)540.0f            /* 0x3007c1f4 */
+                             * (WIDE_FLOAT)3.1415927410125732f /* PI */
+                             * (WIDE_FLOAT)0.0055555556900799274f)); /* 1/180 */
 
                     /* 0x3002f103: FMUL 0.5 applies to the FILD'd WIDTH; the half-
                      * width stays UNROUNDED in ST1 (no float store) until the
                      * centering FSUB ST0,ST1 at 0x3002f166, so it is written
                      * inline: centerX = 320.0f - width*0.5f. */
-                    centerX = (float)((long double)320.0f -
-                                      (long double)width * (long double)0.5f);
+                    centerX = (float)((WIDE_FLOAT)320.0f -
+                                      (WIDE_FLOAT)width * (WIDE_FLOAT)0.5f);
 
                     /* 0x3002f0d0..0x3002f175: draw the centered label.
                      * CG_R_TEXT_PAINT(x=centerX, y=270.0f, arg2, arg3, color, text,
@@ -255,8 +255,8 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
              * straight into the multiply (no FSTP DWORD first), so the implicit
              * int->float conversion must stay exact; an explicit (float) cast would
              * round e under -std=c11. */
-            drawColor[3] = (float)((long double)e *
-                                   (long double)0.001f); /* 0x3007bd94 */
+            drawColor[3] = (float)((WIDE_FLOAT)e *
+                                   (WIDE_FLOAT)0.001f); /* 0x3007bd94 */
         }
 
         /* 0x3002f418: query the line height via CG_R_TEXT_HEIGHT(textArgA, textArgB). */
@@ -295,16 +295,16 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
 
             /* 0x3002f518: seed the baseline: rect.h*0.5 + rect.y - 1.5, then adjust
              * by the number of chosen lines (boundCount - 1). */
-            lineY = (float)((long double)iconRect->h * 0.5L +
-                            (long double)iconRect->y - 1.5L);
+            lineY = (float)((WIDE_FLOAT)iconRect->h * 0.5L +
+                            (WIDE_FLOAT)iconRect->y - 1.5L);
             {
                 int32_t k = boundCount - 1;
                 if (k == 0) {
-                    lineY = (float)((long double)lineHeight * 0.5L +
-                                    (long double)lineY);
+                    lineY = (float)((WIDE_FLOAT)lineHeight * 0.5L +
+                                    (WIDE_FLOAT)lineY);
                 } else if (k == 2) {
-                    lineY = (float)((long double)lineY -
-                                    ((long double)lineHeight * 0.5L + 1.5L));
+                    lineY = (float)((WIDE_FLOAT)lineY -
+                                    ((WIDE_FLOAT)lineHeight * 0.5L + 1.5L));
                 }
                 /* other counts leave lineY unchanged (0x3002f569) */
             }
@@ -357,8 +357,8 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
 
                 /* 0x3002f60a: advance the baseline by the measured line height plus
                  * the current baseline plus 1.5f (FLD lineHeight; FADD lineY; FADD 1.5). */
-                lineY = (float)((long double)lineHeight +
-                                (long double)lineY + 1.5L);
+                lineY = (float)((WIDE_FLOAT)lineHeight +
+                                (WIDE_FLOAT)lineY + 1.5L);
             }
         }
     }
@@ -420,10 +420,10 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
             /* 0x3002f77c..0x3002f796 keeps 1-fatigueScale live in x87 after
              * storing its rounded float copy for the texture coordinate.  The
              * live value, not that copy, feeds the filled-height multiply. */
-            long double fracWide = 1.0L -
-                (long double)cg.predictedPlayerState.fatigueScale;
+            WIDE_FLOAT fracWide = 1.0L -
+                (WIDE_FLOAT)cg.predictedPlayerState.fatigueScale;
             float frac = (float)fracWide;                                    /* 0x3002f796 FST */
-            float filledHeight = (float)((long double)iconRect->h * fracWide); /* 0x3002f7a2..0x3002f7aa */
+            float filledHeight = (float)((WIDE_FLOAT)iconRect->h * fracWide); /* 0x3002f7a2..0x3002f7aa */
             /* 0x3002f7a2..0x3002f7f8: the overlay covers the BOTTOM (1-frac) part of
              * the icon: y = (rect.h*frac + rect.y)*screenYScale (FLD tmp=h*frac;
              * FADD [EDI+4]; FMUL yscale), h = (rect.h - rect.h*frac)*screenYScale
@@ -431,13 +431,13 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
              * t1 = frac. x is the animated slide (slideX*screenXScale). */
             cgame_syscall(CG_R_DRAWSTRETCHPIC,
                           CG_FloatBits(slideX * cgs.screenXScale),
-                          CG_FloatBits((float)(((long double)filledHeight +
-                                               (long double)iconRect->y) *
-                                              (long double)cgs.screenYScale)),
+                          CG_FloatBits((float)(((WIDE_FLOAT)filledHeight +
+                                               (WIDE_FLOAT)iconRect->y) *
+                                              (WIDE_FLOAT)cgs.screenYScale)),
                           CG_FloatBits(iconRect->w * cgs.screenXScale),
-                          CG_FloatBits((float)(((long double)iconRect->h -
-                                               (long double)filledHeight) *
-                                              (long double)cgs.screenYScale)),
+                          CG_FloatBits((float)(((WIDE_FLOAT)iconRect->h -
+                                               (WIDE_FLOAT)filledHeight) *
+                                              (WIDE_FLOAT)cgs.screenYScale)),
                           CG_FloatBits(0.0f),
                           CG_FloatBits(frac),
                           CG_FloatBits(1.0f),
@@ -462,8 +462,8 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
          * is one expression with a single rounding at the drawColor[3] store.
          * FILD feeds the multiply directly (no FSTP DWORD), so e stays exact --
          * no (float) cast (it would round e under -std=c11). */
-        drawColor[3] = (float)((long double)e * (long double)0.001f *
-                               (long double)0.8f);
+        drawColor[3] = (float)((WIDE_FLOAT)e * (WIDE_FLOAT)0.001f *
+                               (WIDE_FLOAT)0.8f);
         cgame_syscall(CG_R_SETCOLOR, drawColor);
 
         cgame_syscall(CG_R_DRAWSTRETCHPIC,

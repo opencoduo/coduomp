@@ -84,8 +84,8 @@ void CG_DrawScoreboardBody(float fadeAlpha)
      * (432 - startY < listHeight), reserve a scrollbar column: use the narrower
      * board width and raise the scrollbar flag. Otherwise use the full width. */
     float boardWidth;
-    if ((long double)CG_SB_VISIBLE_HEIGHT - (long double)startY <
-        (long double)listHeight) {
+    if ((WIDE_FLOAT)CG_SB_VISIBLE_HEIGHT - (WIDE_FLOAT)startY <
+        (WIDE_FLOAT)listHeight) {
         boardWidth = CG_SB_WIDTH_SCROLLING;
         scrollable = 1;
     } else {
@@ -98,8 +98,8 @@ void CG_DrawScoreboardBody(float fadeAlpha)
      * indicators. colorPtr is the {1,1,1,alpha} draw color. */
     float headerBottomY =
         CG_DrawScoreboard_ListColumnHeaders(
-            (float)((long double)startY +
-                    (long double)CG_SB_SECTION_GAP),
+            (float)((WIDE_FLOAT)startY +
+                    (WIDE_FLOAT)CG_SB_SECTION_GAP),
             boardWidth, drawColor);
 
     /* 0x30037be8/0x30037bef: the result is stored into both the running-Y slot
@@ -131,9 +131,9 @@ void CG_DrawScoreboardBody(float fadeAlpha)
         y = CG_DrawScoreboard_ListBanner(&drawCtx, y, boardWidth,
                                         CG_SB_TEAM_BANNER_HEIGHT, leadTeam,
                                         &sectionLine);
-        y = (float)((long double)CG_DrawScoreboard_ScoresList(
+        y = (float)((WIDE_FLOAT)CG_DrawScoreboard_ScoresList(
                         &drawCtx, y, leadTeam, boardWidth, &sectionLine) +
-                    (long double)CG_SB_SECTION_GAP);
+                    (WIDE_FLOAT)CG_SB_SECTION_GAP);
 
         /* 0x30037c73..0x30037c84: the trailing team is the other scored team
          * (AXIS<->ALLIES). */
@@ -143,9 +143,9 @@ void CG_DrawScoreboardBody(float fadeAlpha)
         y = CG_DrawScoreboard_ListBanner(&drawCtx, y, boardWidth,
                                         CG_SB_TEAM_BANNER_HEIGHT, trailTeam,
                                         &sectionLine);
-        y = (float)((long double)CG_DrawScoreboard_ScoresList(
+        y = (float)((WIDE_FLOAT)CG_DrawScoreboard_ScoresList(
                         &drawCtx, y, trailTeam, boardWidth, &sectionLine) +
-                    (long double)CG_SB_SECTION_GAP);
+                    (WIDE_FLOAT)CG_SB_SECTION_GAP);
     }
 
     /* 0x30037cbb..0x30037d02: free-for-all section, drawn when it has rows. */
@@ -153,9 +153,9 @@ void CG_DrawScoreboardBody(float fadeAlpha)
         y = CG_DrawScoreboard_ListBanner(&drawCtx, y, boardWidth,
                                         CG_SB_TEAM_BANNER_HEIGHT, TEAM_FREE,
                                         &sectionLine);
-        y = (float)((long double)CG_DrawScoreboard_ScoresList(
+        y = (float)((WIDE_FLOAT)CG_DrawScoreboard_ScoresList(
                         &drawCtx, y, TEAM_FREE, boardWidth, &sectionLine) +
-                    (long double)CG_SB_SECTION_GAP);
+                    (WIDE_FLOAT)CG_SB_SECTION_GAP);
     }
 
     /* 0x30037d06..0x30037d49: spectator section, drawn when it has rows. Its

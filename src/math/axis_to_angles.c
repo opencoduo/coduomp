@@ -33,17 +33,17 @@
 #define Q_AXIS_ANGLE_HALF_CIRCLE 180.0f
 
 #define Q_AXIS_ANGLE_RADIANS(value)                                        \
-    ((float)((-(long double)(value) *                                     \
-              (long double)Q_AXIS_ANGLE_PI) /                             \
-             (long double)Q_AXIS_ANGLE_HALF_CIRCLE))
+    ((float)((-(WIDE_FLOAT)(value) *                                     \
+              (WIDE_FLOAT)Q_AXIS_ANGLE_PI) /                             \
+             (WIDE_FLOAT)Q_AXIS_ANGLE_HALF_CIRCLE))
 #define Q_AXIS_ANGLE_ADD_PRODUCTS(a, b, c, d)                              \
-    ((float)((long double)(a) * (long double)(b) +                        \
-             (long double)(c) * (long double)(d)))
+    ((float)((WIDE_FLOAT)(a) * (WIDE_FLOAT)(b) +                        \
+             (WIDE_FLOAT)(c) * (WIDE_FLOAT)(d)))
 #define Q_AXIS_ANGLE_SUB_PRODUCTS(a, b, c, d)                              \
-    ((float)((long double)(a) * (long double)(b) -                        \
-             (long double)(c) * (long double)(d)))
+    ((float)((WIDE_FLOAT)(a) * (WIDE_FLOAT)(b) -                        \
+             (WIDE_FLOAT)(c) * (WIDE_FLOAT)(d)))
 #define Q_AXIS_ANGLE_ADD(a, b)                                             \
-    ((float)((long double)(a) + (long double)(b)))
+    ((float)((WIDE_FLOAT)(a) + (WIDE_FLOAT)(b)))
 
 void AxisToAngles(const axis_t axis, vec3_t angles)
 {

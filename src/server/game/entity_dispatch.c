@@ -511,7 +511,7 @@ static int game_compat_g_mover_angle_to_short(float angle)
     /* Linux truncates the live product to a signed dword; Windows takes the
      * low word of the CRT's signed-qword conversion for both push and rollback. */
     int32_t packed = coduo_fp_to_i32_extended(
-        (long double)angle * MOVER_ANGLE_SHORT_SCALE);
+        (WIDE_FLOAT)angle * MOVER_ANGLE_SHORT_SCALE);
     return packed & 0xffff;
 }
 
@@ -755,10 +755,10 @@ void use_trigger_use(gentity_t *ent, gentity_t *other, gentity_t *activator)
     /* 0x64eea/0x64f0a: stock fild keeps level.time exact in the 80-bit
      * register for both the compare and the add -- a (float) cast would
      * insert an extra rounding under -std=c99. */
-    if ((long double)ent->itemWait < (long double)level.time) {
+    if ((WIDE_FLOAT)ent->itemWait < (WIDE_FLOAT)level.time) {
         ent->itemWait =
-            (float)((long double)level.time +
-                    (long double)ent->concussiveFxEndTime);
+            (float)((WIDE_FLOAT)level.time +
+                    (WIDE_FLOAT)ent->concussiveFxEndTime);
         if (other->client == NULL) {
             if ((ent->spawnflags & TRIGGER_USE_SPAWNFLAG_TOGGLE) == 0) {
                 ent->spawnflags |= TRIGGER_USE_SPAWNFLAG_TOGGLE;

@@ -78,8 +78,8 @@ void CG_DrawScoreboardFadeElement(void)
          * 0x3001b009 FSTP: alpha = cg_hudAlpha_vmCvar.value * fade alpha (color[3]).
          */
         alpha = (float)(
-            (long double)cg_hudAlpha_vmCvar.value
-            * (long double)color[3]);
+            (WIDE_FLOAT)cg_hudAlpha_vmCvar.value
+            * (WIDE_FLOAT)color[3]);
     } else {
         /*
          * 0x3001b00e MOV EAX,[cg_hudAlpha_vmCvar.value] / 0x3001b013 MOV [ESP],EAX: the

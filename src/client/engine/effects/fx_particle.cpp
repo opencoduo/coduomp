@@ -228,9 +228,9 @@ qboolean CParticle::UpdateOrigin()
     UpdateVelocity();
 
     /* The time square uses one live product and one binary32 spill. */
-    const long double liveFrameSeconds = static_cast<long double>(fxFrameTime) * millisecondsToSeconds;
+    const WIDE_FLOAT liveFrameSeconds = static_cast<WIDE_FLOAT>(fxFrameTime) * millisecondsToSeconds;
     const float frameSeconds = static_cast<float>(liveFrameSeconds);
-    const long double halfFrameSecondsSquared = liveFrameSeconds * frameSeconds * 0.5f;
+    const WIDE_FLOAT halfFrameSecondsSquared = liveFrameSeconds * frameSeconds * 0.5f;
     vec3_t nextOrigin;
 
     /* 0x004a130e..0x004a1325 sums the two motion products before adding the
@@ -238,7 +238,7 @@ qboolean CParticle::UpdateOrigin()
     for (int component = 0; component < 3; ++component) {
         nextOrigin[component] = static_cast<float>(
             halfFrameSecondsSquared * acceleration[component] +
-            static_cast<long double>(frameSeconds) * particleVelocity[component] +
+            static_cast<WIDE_FLOAT>(frameSeconds) * particleVelocity[component] +
             origin[component]);
     }
 
@@ -260,12 +260,12 @@ qboolean CParticle::UpdateOrigin()
         /* These inlined transforms retain different addition orders for
          * the start and end Y/Z lanes. Each lane rounds only at its store. */
         for (int component = 0; component < 3; ++component) {
-            const long double startX = static_cast<long double>(origin[0]) * boltOrientation->axis[0][component];
-            const long double startY = static_cast<long double>(origin[1]) * boltOrientation->axis[1][component];
-            const long double startZ = static_cast<long double>(origin[2]) * boltOrientation->axis[2][component];
-            const long double endX = static_cast<long double>(nextOrigin[0]) * boltOrientation->axis[0][component];
-            const long double endY = static_cast<long double>(nextOrigin[1]) * boltOrientation->axis[1][component];
-            const long double endZ = static_cast<long double>(nextOrigin[2]) * boltOrientation->axis[2][component];
+            const WIDE_FLOAT startX = static_cast<WIDE_FLOAT>(origin[0]) * boltOrientation->axis[0][component];
+            const WIDE_FLOAT startY = static_cast<WIDE_FLOAT>(origin[1]) * boltOrientation->axis[1][component];
+            const WIDE_FLOAT startZ = static_cast<WIDE_FLOAT>(origin[2]) * boltOrientation->axis[2][component];
+            const WIDE_FLOAT endX = static_cast<WIDE_FLOAT>(nextOrigin[0]) * boltOrientation->axis[0][component];
+            const WIDE_FLOAT endY = static_cast<WIDE_FLOAT>(nextOrigin[1]) * boltOrientation->axis[1][component];
+            const WIDE_FLOAT endZ = static_cast<WIDE_FLOAT>(nextOrigin[2]) * boltOrientation->axis[2][component];
             traceStart[component] = static_cast<float>(
                 (component == 0 ? (startZ + startX) + startY : (startZ + startY) + startX) +
                 boltOrientation->origin[component]);
@@ -323,8 +323,8 @@ qboolean CParticle::UpdateOrigin()
         }
     }
 
-    const long double impactSeconds = static_cast<long double>(trace.fraction) * frameSeconds;
-    const long double impactVelocityX = impactSeconds * acceleration[0] + particleVelocity[0];
+    const WIDE_FLOAT impactSeconds = static_cast<WIDE_FLOAT>(trace.fraction) * frameSeconds;
+    const WIDE_FLOAT impactVelocityX = impactSeconds * acceleration[0] + particleVelocity[0];
     particleVelocity[0] = static_cast<float>(impactVelocityX);
     const float impactVelocityY = static_cast<float>(impactSeconds * acceleration[1] + particleVelocity[1]);
     const float impactVelocityZ = static_cast<float>(impactSeconds * acceleration[2] + particleVelocity[2]);
@@ -333,15 +333,15 @@ qboolean CParticle::UpdateOrigin()
 
     /* X keeps its live velocity and reflection factor; Y/Z use the float
      * spills. The settling comparison consumes live Z after its store. */
-    const long double normalVelocity =
-        (static_cast<long double>(impactVelocityZ) * collisionNormal[2] +
-         static_cast<long double>(impactVelocityY) * collisionNormal[1]) +
+    const WIDE_FLOAT normalVelocity =
+        (static_cast<WIDE_FLOAT>(impactVelocityZ) * collisionNormal[2] +
+         static_cast<WIDE_FLOAT>(impactVelocityY) * collisionNormal[1]) +
         impactVelocityX * collisionNormal[0];
-    const long double liveReflectionScale = normalVelocity * reflectionMultiplier;
+    const WIDE_FLOAT liveReflectionScale = normalVelocity * reflectionMultiplier;
     const float reflectionScale = static_cast<float>(liveReflectionScale);
     particleVelocity[0] = static_cast<float>((liveReflectionScale * collisionNormal[0] + impactVelocityX) * elasticity);
-    particleVelocity[1] = static_cast<float>((static_cast<long double>(reflectionScale) * collisionNormal[1] + impactVelocityY) * elasticity);
-    const long double bounceVelocityZ = (static_cast<long double>(reflectionScale) * collisionNormal[2] + impactVelocityZ) * elasticity;
+    particleVelocity[1] = static_cast<float>((static_cast<WIDE_FLOAT>(reflectionScale) * collisionNormal[1] + impactVelocityY) * elasticity);
+    const WIDE_FLOAT bounceVelocityZ = (static_cast<WIDE_FLOAT>(reflectionScale) * collisionNormal[2] + impactVelocityZ) * elasticity;
     particleVelocity[2] = static_cast<float>(bounceVelocityZ);
 
     if (trace.normal[2] > 0.0f && bounceVelocityZ < settledVerticalSpeed) {
@@ -356,7 +356,7 @@ qboolean CParticle::UpdateOrigin()
 
     for (int component = 0; component < 3; ++component) {
         origin[component] = static_cast<float>(
-            (static_cast<long double>(nextOrigin[component]) - origin[component]) * trace.fraction + origin[component]);
+            (static_cast<WIDE_FLOAT>(nextOrigin[component]) - origin[component]) * trace.fraction + origin[component]);
     }
     return qtrue;
 }

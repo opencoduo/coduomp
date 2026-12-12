@@ -139,11 +139,11 @@ void CG_UpdateFlamethrowerSounds(void)
              * explicit (float) cast at the store. (Contrast the envB accumulations
              * below, which FSTP and genuinely reload the rounded float -- the two
              * are asymmetric and must not be normalised to one shape.) */
-            long double envAFull =
-                (long double)deltaTime *
-                    (long double)FLAME_MS_TO_SEC *
-                    (long double)FLAME_ENVA_GAIN +
-                (long double)loop->envA;
+            WIDE_FLOAT envAFull =
+                (WIDE_FLOAT)deltaTime *
+                    (WIDE_FLOAT)FLAME_MS_TO_SEC *
+                    (WIDE_FLOAT)FLAME_ENVA_GAIN +
+                (WIDE_FLOAT)loop->envA;
             loop->envA = (float)envAFull;              /* FST 0x300292bb */
             /* 0x300292c1..0x300292d6: clamp envA to <= 1.0. FCOMP 1.0f; TEST AH,0x41;
              * JNZ (envA <= 1.0) skips the store; store 1.0 only when envA > 1.0. */
@@ -165,11 +165,11 @@ void CG_UpdateFlamethrowerSounds(void)
              * 0x300292fa feeds the FMUL at 0x30029306 with no intervening store, so
              * cg.frametime stays exact in 80-bit -- no (float) cast. */
             float envB = (float)(
-                (long double)cg.frametime *
-                    (long double)FLAME_MS_TO_SEC *
-                    (long double)chunk->soundAmpRate *
-                    (long double)FLAME_ENVB_GAIN5 +
-                (long double)loop->envB);
+                (WIDE_FLOAT)cg.frametime *
+                    (WIDE_FLOAT)FLAME_MS_TO_SEC *
+                    (WIDE_FLOAT)chunk->soundAmpRate *
+                    (WIDE_FLOAT)FLAME_ENVB_GAIN5 +
+                (WIDE_FLOAT)loop->envB);
             loop->envB = envB;                         /* FSTP */
             /* 0x30029329..0x3002933e: FLD envB; FCOMP 1.0(double); TEST AH,0x41; JNZ
              * (envB <= 1.0) skips; store 1.0 only when envB > 1.0. */
@@ -195,11 +195,11 @@ void CG_UpdateFlamethrowerSounds(void)
                  *                              * chunk.soundAmpRate * 0.5f. FILD at
                  * 0x30029392 feeds the FMUL directly (no store) -- no (float) cast. */
                 float envB = (float)(
-                    (long double)cg.frametime *
-                        (long double)FLAME_MS_TO_SEC *
-                        (long double)chunk->soundAmpRate *
-                        (long double)FLAME_ENVB_GAIN_HALF +
-                    (long double)loop->envB);
+                    (WIDE_FLOAT)cg.frametime *
+                        (WIDE_FLOAT)FLAME_MS_TO_SEC *
+                        (WIDE_FLOAT)chunk->soundAmpRate *
+                        (WIDE_FLOAT)FLAME_ENVB_GAIN_HALF +
+                    (WIDE_FLOAT)loop->envB);
                 loop->envB = envB;                     /* FSTP */
                 /* 0x300293be..0x300293d6: clamp envB to <= 1.0 (double 1.0). */
                 if ((double)envB > FLAME_ONE_D) {
@@ -230,7 +230,7 @@ void CG_UpdateFlamethrowerSounds(void)
              * 0x30029459), and the FCOM at 0x3002945e compares that unrounded st0
              * against priority. It is rounded ONLY if it wins, by the FSTP float
              * [ESP+0x10] at 0x30029469. A float local would round it early. */
-            long double contribution;
+            WIDE_FLOAT contribution;
             float chunkE8 = chunk->lifeFraction;
             if (!((double)chunkE8 < FLAME_E8_THRESH)) {
                 contribution = FLAME_ZEROF;            /* ST0 holds the FLD 0.0 */
@@ -240,8 +240,8 @@ void CG_UpdateFlamethrowerSounds(void)
                  * t < 1.0 is then stored to a float slot, while greater/equal/
                  * unordered selects stored 1.0. _CIpow leaves its result raw for
                  * the later priority compare. */
-                long double tFull =
-                    (long double)child->radius * FLAME_E4_SCALE;
+                WIDE_FLOAT tFull =
+                    (WIDE_FLOAT)child->radius * FLAME_E4_SCALE;
                 float t;
                 /* 0x30029432..0x3002943d: FCOM 1.0f; TEST AH,0x5; JP taken (t >= 1.0)
                  * -> t = 1.0f; else store t. */
@@ -250,7 +250,7 @@ void CG_UpdateFlamethrowerSounds(void)
                 } else {
                     t = (float)tFull;                  /* 0x3002943f FSTP m32 */
                 }
-                contribution = coduomp_math_powl((long double)t, 1.0L); /* exp 1.0 @0x3007bcf8 */
+                contribution = coduomp_math_powl((WIDE_FLOAT)t, 1.0L); /* exp 1.0 @0x3007bcf8 */
             }
             /* 0x3002945e..0x3002946d: priority = max(priority, contribution).
              * FCOM priority; TEST AH,0x41; JNZ (contribution <= priority) pops;
@@ -300,7 +300,7 @@ void CG_UpdateFlamethrowerSounds(void)
                         scratch[1] = cg_entities[idx].lerpOrigin[1]; /* +0x20c */
                         /* scratch[2] = (1.0f - envB) * 4000.0f + origin[2]:
                          *   FLD 1.0f; FSUB envB; FMUL 4000.0f; FADD origin[2]; FSTP. */
-                        scratch[2] = (float)(((long double)FLAME_ONEF - cg_flameSoundLoops[idx].envB)
+                        scratch[2] = (float)(((WIDE_FLOAT)FLAME_ONEF - cg_flameSoundLoops[idx].envB)
                                    * FLAME_STREAM_FADE + cg_entities[idx].lerpOrigin[2]);
                         /* 0x30029538: CG_PlaySoundAliasByName(channelObj=scratch (ECX),
                          * soundName=cgs.media.flameStreamSound (EAX=EDX, an alias-name pointer),
@@ -359,10 +359,10 @@ void CG_UpdateFlamethrowerSounds(void)
              * x87 stack (FILD/FSUBR/FMUL feed FCOM/FCOMP directly), so it must
              * stay at register precision (a double local would insert a
              * rounding the DLL does not perform). */
-            long double burn =
-                ((long double)chunk->endTime -
-                 (long double)cg_flameTime) *
-                (long double)FLAME_LIFE_SCALE;
+            WIDE_FLOAT burn =
+                ((WIDE_FLOAT)chunk->endTime -
+                 (WIDE_FLOAT)cg_flameTime) *
+                (WIDE_FLOAT)FLAME_LIFE_SCALE;
             /* 0x300295a2..0x300295c8: clamp burn to [0.0, 1.0].
              *   FCOM 0.0(double 0x3007bcf0); TEST AH,0x5; JP (burn >= 0.0) -> 0x300295b9,
              *   else burn = 0.0.
@@ -421,9 +421,9 @@ void CG_UpdateFlamethrowerSounds(void)
      * FSTP: it writes the ROUNDED scaledDelta to [ESP+0x18] (which the envA decay
      * at 0x30029681 genuinely reloads) while KEEPING the unrounded value in st0,
      * which is what the *4.0f at 0x30029666 consumes. Hence the split. */
-    long double scaledDeltaFull =
-        (long double)deltaTime *
-        (long double)FLAME_MS_TO_SEC; /* FILD; FMUL 0.001f */
+    WIDE_FLOAT scaledDeltaFull =
+        (WIDE_FLOAT)deltaTime *
+        (WIDE_FLOAT)FLAME_MS_TO_SEC; /* FILD; FMUL 0.001f */
     float scaledDelta = (float)scaledDeltaFull;               /* FST [ESP+0x18] @0x30029662 */
     float envStep = (float)(scaledDeltaFull * FLAME_ENVDECAY_SCALE); /* FMUL 4.0f; FSTP [ESP+0x1c] @0x3002966c */
 
@@ -440,8 +440,8 @@ void CG_UpdateFlamethrowerSounds(void)
             /* 0x30029681..0x30029689: FLD scaledDelta; FADD ST0,ST0 (=2*scaledDelta);
              * FSUBR envA (= envA - 2*scaledDelta); FSTP envA. */
             loop->envA = (float)(
-                (long double)loop->envA -
-                ((long double)scaledDelta + (long double)scaledDelta));
+                (WIDE_FLOAT)loop->envA -
+                ((WIDE_FLOAT)scaledDelta + (WIDE_FLOAT)scaledDelta));
         }
         /* 0x3002968b..0x3002969a: FLD envA; FCOMP 0.0f; TEST AH,0x5; JP (envA >= 0)
          * skips; when envA < 0 clamp to 0.0. */

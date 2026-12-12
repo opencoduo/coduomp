@@ -32,7 +32,7 @@ void CG_Fade_f(void)
     seconds = coduo_crt_atoi(g_textScratchBuffer);
 
     cgs.scrFadeAlpha = (float)(
-        (long double)alpha * (long double)CG_FADE_BYTE_SCALE);
+        (WIDE_FLOAT)alpha * (WIDE_FLOAT)CG_FADE_BYTE_SCALE);
     cgs.scrFadeDuration =
         (int32_t)((uint32_t)seconds * (uint32_t)CG_MILLISECONDS_PER_SECOND);
     cgs.scrFadeStartTime = cg.time;

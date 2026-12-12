@@ -354,7 +354,7 @@ stance_selected:
 
         raised[0] = ps->psOrigin[0];
         raised[1] = ps->psOrigin[1];
-        raised[2] = (float)((long double)ps->psOrigin[2] + 10.0L);
+        raised[2] = (float)((WIDE_FLOAT)ps->psOrigin[2] + 10.0L);
         int32_t traceMask = coduo_int32_from_bits(
             (uint32_t)move->traceMask & ~CONTENTS_BODY);
         int32_t passEntityNum = ps->psClientNum;
@@ -390,7 +390,7 @@ stance_selected:
         playerState_t *loweredYPs = move->ps;
         lowered[1] = loweredYPs->psOrigin[1];
         playerState_t *loweredZPs = move->ps;
-        lowered[2] = (float)((long double)loweredZPs->psOrigin[2] - 0.25L);
+        lowered[2] = (float)((WIDE_FLOAT)loweredZPs->psOrigin[2] - 0.25L);
         traceMask = coduo_int32_from_bits((uint32_t)move->traceMask & ~CONTENTS_BODY);
         ps = move->ps;
         passEntityNum = ps->psClientNum;
@@ -416,17 +416,17 @@ stance_selected:
 
         ps = move->ps;
         float pitchInput;
-        pitchInput = (float)((long double)ps->proneDirectionPitch -
-                             (long double)ps->viewAngles[0]);
+        pitchInput = (float)((WIDE_FLOAT)ps->proneDirectionPitch -
+                             (WIDE_FLOAT)ps->viewAngles[0]);
         pitchDelta = AngleNormalize180(pitchInput);
         /* 0x3000b8c4/0x3000b8ee: both clamp compares are strict; at exactly
          * +/-45 the targetPitch copy is taken. */
         if (pitchDelta < -45.0f) {
             ps->proneTorsoPitch =
-                (float)((long double)ps->viewAngles[0] - 45.0L);
+                (float)((WIDE_FLOAT)ps->viewAngles[0] - 45.0L);
         } else if (pitchDelta > 45.0f) {
             ps->proneTorsoPitch =
-                (float)((long double)ps->viewAngles[0] + 45.0L);
+                (float)((WIDE_FLOAT)ps->viewAngles[0] + 45.0L);
         } else {
             ps->proneTorsoPitch = ps->proneDirectionPitch;
         }

@@ -123,8 +123,8 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
         weaponEntity.lightingOrigin[0] = ps->psOrigin[0];
         weaponEntity.lightingOrigin[1] = ps->psOrigin[1];
         weaponEntity.lightingOrigin[2] = (float)(
-            (long double)ps->psOrigin[2] +
-            (long double)ps->viewHeightCurrent);
+            (WIDE_FLOAT)ps->psOrigin[2] +
+            (WIDE_FLOAT)ps->viewHeightCurrent);
         /* 30045e65: reType = 1; 30045e70: renderfx = 0x8c (whole-field write). */
         weaponEntity.reType = RT_MODEL;
         weaponEntity.renderfx = RF_LIGHTING_ORIGIN | RF_DEPTHHACK | RF_FIRST_PERSON;
@@ -138,9 +138,9 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
          * temporary, reload, then FMUL 0.001f (.rdata 0x3007bd94 = 0x3a83126f);
          * trap(0x98, viewDObjSelf, float bits) advances the view DObj animation. */
         {
-            float frameTime = (float)(long double)cg.frametime;
+            float frameTime = (float)(WIDE_FLOAT)cg.frametime;
             float dtSeconds = (float)(
-                (long double)frameTime * (long double)0.001f);
+                (WIDE_FLOAT)frameTime * (WIDE_FLOAT)0.001f);
             trap_DObjAdvanceServerTime(registered->viewDObjSelf, dtSeconds);
         }
 
@@ -187,9 +187,9 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
              * Each product stays wide through its origin addition; the three
              * coordinate stores preserve the rounding between axis terms. */
             for (i = 0; i < 3; ++i) {
-                weaponEntity.origin[i] = (float)((long double)forward * cg.refdef.viewaxis[0][i] + weaponEntity.origin[i]);
-                weaponEntity.origin[i] = (float)((long double)cg.refdef.viewaxis[1][i] * cg_gunY_vmCvar.value + weaponEntity.origin[i]);
-                weaponEntity.origin[i] = (float)((long double)cg.refdef.viewaxis[2][i] * cg_gunZ_vmCvar.value + weaponEntity.origin[i]);
+                weaponEntity.origin[i] = (float)((WIDE_FLOAT)forward * cg.refdef.viewaxis[0][i] + weaponEntity.origin[i]);
+                weaponEntity.origin[i] = (float)((WIDE_FLOAT)cg.refdef.viewaxis[1][i] * cg_gunY_vmCvar.value + weaponEntity.origin[i]);
+                weaponEntity.origin[i] = (float)((WIDE_FLOAT)cg.refdef.viewaxis[2][i] * cg_gunZ_vmCvar.value + weaponEntity.origin[i]);
             }
         }
 

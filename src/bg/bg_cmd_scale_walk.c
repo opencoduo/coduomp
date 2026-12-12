@@ -74,13 +74,13 @@ float PM_CmdScale_Walk(const usercmd_t *cmd)
      * [ESP+8] at 0x300087c4), so it stays float. moveMag = max(forwardTerm,
      * strafeTerm) is kept in st0 and later multiplied by speed (FMUL ST1 at
      * 0x30008803) unstored, so it too is long double. */
-    long double forwardTerm;
+    WIDE_FLOAT forwardTerm;
     if (forwardmove < 0) {
         /* The negative-forward arm alone performs this first move/ps load. */
         pmove_t *backScalePm = pm;       /* 0x30008780 */
         playerState_t *backScalePs = backScalePm->ps;
-        forwardTerm = (long double)forwardmove *
-                      (long double)backScalePs->backSpeedScale;
+        forwardTerm = (WIDE_FLOAT)forwardmove *
+                      (WIDE_FLOAT)backScalePs->backSpeedScale;
     } else {
         forwardTerm = forwardmove;
     }
@@ -93,7 +93,7 @@ float PM_CmdScale_Walk(const usercmd_t *cmd)
     playerState_t *ps = move->ps;
     float strafeTerm = fabsf(rightmove * ps->strafeSpeedScale);
 
-    long double moveMag = (forwardTerm > strafeTerm) ? forwardTerm : strafeTerm;
+    WIDE_FLOAT moveMag = (forwardTerm > strafeTerm) ? forwardTerm : strafeTerm;
 
     /* No movement at all: return 0.0f (0x300087d9..0x300087f7 FLD 0.0f; RET). */
     if (moveMag == 0.0f) {
@@ -120,8 +120,8 @@ float PM_CmdScale_Walk(const usercmd_t *cmd)
      * rounded ONCE at the FSTP [ESP+8] (see the (float) cast after the stance
      * block); the chain is finally returned raw (RET at 0x300089ef) and every
      * caller FSTPs it. */
-    long double scale = ((long double)ps->speed * moveMag) /
-                        (coduo_x87_sqrtl((long double)total) *
+    WIDE_FLOAT scale = ((WIDE_FLOAT)ps->speed * moveMag) /
+                        (coduo_x87_sqrtl((WIDE_FLOAT)total) *
                          PM_WALK_MOVE_FULLSCALE);
 
     /*
@@ -187,7 +187,7 @@ float PM_CmdScale_Walk(const usercmd_t *cmd)
         int32_t crouchedViewheight = ps->crouchViewHeight;   /* 0x300088dc */
 
         /* First probe the crouched->prone transition (from=crouched, to=prone). */
-        long double lerp = PM_GetViewHeightLerp(crouchedViewheight, proneViewheight);
+        WIDE_FLOAT lerp = PM_GetViewHeightLerp(crouchedViewheight, proneViewheight);
         if (lerp != 0.0f) {
             /* Active crouch->prone lerp: blend crouched into prone by lerp. */
             scale *= (lerp * ps->proneSpeedScale) +
@@ -217,9 +217,9 @@ float PM_CmdScale_Walk(const usercmd_t *cmd)
         if (waterlevel != 0) {
             /* waterlevel enters via bare FILD (0x3000898f) -- no (float) cast. */
             scale *= 1.0L -
-                     (long double)waterlevel *
-                         (long double)PM_WALK_WATER_THIRD *
-                         (long double)PM_WALK_WATER_HALF;
+                     (WIDE_FLOAT)waterlevel *
+                         (WIDE_FLOAT)PM_WALK_WATER_THIRD *
+                         (WIDE_FLOAT)PM_WALK_WATER_HALF;
         }
     }
 

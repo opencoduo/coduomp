@@ -168,9 +168,9 @@ itemDef_t *Menu_GetItemUnderCursor(menuDef_t *menu, float x, float y)
         /* Positive ordered comparisons preserve the paired x87 NaN rejection.
          * 0x300533f7..0x3005341b: the far edges stay wide into FCOMP. */
         if (item != NULL && x >= item->window.rect.x &&
-            (long double)x <= (long double)item->window.rect.x + item->window.rect.w &&
+            (WIDE_FLOAT)x <= (WIDE_FLOAT)item->window.rect.x + item->window.rect.w &&
             y >= item->window.rect.y &&
-            (long double)y <= (long double)item->window.rect.y + item->window.rect.h) {
+            (WIDE_FLOAT)y <= (WIDE_FLOAT)item->window.rect.y + item->window.rect.h) {
             return item;
         }
     }

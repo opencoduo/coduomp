@@ -160,14 +160,14 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
         start[0] = origin[0];
         start[1] = origin[1];
         start[2] = origin[2] + BG_PRONE_CLEARANCE_HEIGHT;
-        end[0] = (float)((long double)start[0] -
-                         (long double)forward[0] *
+        end[0] = (float)((WIDE_FLOAT)start[0] -
+                         (WIDE_FLOAT)forward[0] *
                              BG_PRONE_FORWARD_CLEARANCE);
-        end[1] = (float)((long double)start[1] -
-                         (long double)forward[1] *
+        end[1] = (float)((WIDE_FLOAT)start[1] -
+                         (WIDE_FLOAT)forward[1] *
                              BG_PRONE_FORWARD_CLEARANCE);
-        end[2] = (float)((long double)start[2] -
-                         (long double)forward[2] *
+        end[2] = (float)((WIDE_FLOAT)start[2] -
+                         (WIDE_FLOAT)forward[2] *
                              BG_PRONE_FORWARD_CLEARANCE);
         traceFunc(&trace, start, mins, maxs, end, clientNum,
                   (int32_t)contentMask);
@@ -184,14 +184,14 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
     start[2] = origin[2] + height;
     /* Windows 0x300071a1..0x300071ad rounds proneLength - 6 to a binary32
      * slot once. Linux retains the unrounded value in the x87 domain. */
-    const float proneReach = (float)((long double)proneLength -
+    const float proneReach = (float)((WIDE_FLOAT)proneLength -
                                      BG_PRONE_TRACE_RADIUS);
-    end[0] = (float)((long double)start[0] +
-                     (long double)proneReach * (long double)forward[0]);
-    end[1] = (float)((long double)start[1] +
-                     (long double)proneReach * (long double)forward[1]);
-    end[2] = (float)((long double)start[2] +
-                     (long double)proneReach * (long double)forward[2]);
+    end[0] = (float)((WIDE_FLOAT)start[0] +
+                     (WIDE_FLOAT)proneReach * (WIDE_FLOAT)forward[0]);
+    end[1] = (float)((WIDE_FLOAT)start[1] +
+                     (WIDE_FLOAT)proneReach * (WIDE_FLOAT)forward[1]);
+    end[2] = (float)((WIDE_FLOAT)start[2] +
+                     (WIDE_FLOAT)proneReach * (WIDE_FLOAT)forward[2]);
     traceFunc(&trace, start, mins, maxs, end, clientNum,
               (int32_t)contentMask);
 
@@ -214,24 +214,24 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
 
         blockedForward = qtrue;
         frontClearance = (float)(
-            (long double)proneReach * (long double)trace.fraction +
+            (WIDE_FLOAT)proneReach * (WIDE_FLOAT)trace.fraction +
             BG_PRONE_TRACE_RADIUS);
-        if ((long double)frontClearance <
-            (long double)radius + BG_PRONE_CLEARANCE_MARGIN) {
+        if ((WIDE_FLOAT)frontClearance <
+            (WIDE_FLOAT)radius + BG_PRONE_CLEARANCE_MARGIN) {
             BG_PRONE_DEBUG_LINE(start, trace.endpos, BG_PRONE_DEBUG_RED);
             return 0;
         }
 
         minimumForwardClearance =
-            (long double)height * BG_PRONE_GROUND_NORMAL_MIN_Z +
+            (WIDE_FLOAT)height * BG_PRONE_GROUND_NORMAL_MIN_Z +
             BG_PRONE_FORWARD_PROBE;
-        if ((long double)frontClearance <
-            (long double)minimumForwardClearance) {
+        if ((WIDE_FLOAT)frontClearance <
+            (WIDE_FLOAT)minimumForwardClearance) {
             float traceDistance;
 
             BG_PRONE_DEBUG_LINE(start, trace.endpos, BG_PRONE_DEBUG_RED);
             blockedForward = qfalse;
-            end[2] = (float)((long double)end[2] +
+            end[2] = (float)((WIDE_FLOAT)end[2] +
                              BG_PRONE_RAISED_RETRY_HEIGHT);
             delta[0] = end[0] - start[0];
             delta[1] = end[1] - start[1];
@@ -242,12 +242,12 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
 
             if (trace.fraction < BG_PRONE_TRACE_FULL_FRACTION) {
                 blockedForward = qtrue;
-                long double retryClearance =
-                    (long double)trace.fraction * (long double)traceDistance + BG_PRONE_TRACE_RADIUS;
+                WIDE_FLOAT retryClearance =
+                    (WIDE_FLOAT)trace.fraction * (WIDE_FLOAT)traceDistance + BG_PRONE_TRACE_RADIUS;
                 frontClearance = (float)retryClearance;
                 /* Windows compares the live sum after storing a float copy;
                  * Linux reloads the stored clearance before comparing. */
-                if (retryClearance < (long double)minimumForwardClearance) {
+                if (retryClearance < (WIDE_FLOAT)minimumForwardClearance) {
                     BG_PRONE_DEBUG_LINE(start, trace.endpos,
                                         BG_PRONE_DEBUG_RED);
                     return 0;
@@ -273,23 +273,23 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
 
     /* 0x30007472..0x3000767a: middle downward sample, 24 units along the
      * facing direction. */
-    end[0] = (float)((long double)origin[0] +
-                     (long double)forward[0] * BG_PRONE_FORWARD_PROBE);
-    end[1] = (float)((long double)origin[1] +
-                     (long double)forward[1] * BG_PRONE_FORWARD_PROBE);
-    end[2] = (float)((long double)origin[2] +
-                     (long double)forward[2] * BG_PRONE_FORWARD_PROBE +
-                     (long double)height);
+    end[0] = (float)((WIDE_FLOAT)origin[0] +
+                     (WIDE_FLOAT)forward[0] * BG_PRONE_FORWARD_PROBE);
+    end[1] = (float)((WIDE_FLOAT)origin[1] +
+                     (WIDE_FLOAT)forward[1] * BG_PRONE_FORWARD_PROBE);
+    end[2] = (float)((WIDE_FLOAT)origin[2] +
+                     (WIDE_FLOAT)forward[2] * BG_PRONE_FORWARD_PROBE +
+                     (WIDE_FLOAT)height);
     start[0] = end[0];
     start[1] = end[1];
     start[2] = end[2];
     /* Windows 0x30007513 stores this depth as binary32. Linux retains the same
      * value in the x87 domain through the trace and slope calculation. */
     const float groundTraceDepth = (float)(
-        ((long double)radius * BG_PRONE_GROUND_TRACE_SCALE +
-         (long double)height) - BG_PRONE_TRACE_RADIUS);
-    end[2] = (float)((long double)start[2] -
-                     (long double)groundTraceDepth);
+        ((WIDE_FLOAT)radius * BG_PRONE_GROUND_TRACE_SCALE +
+         (WIDE_FLOAT)height) - BG_PRONE_TRACE_RADIUS);
+    end[2] = (float)((WIDE_FLOAT)start[2] -
+                     (WIDE_FLOAT)groundTraceDepth);
     traceFunc(&trace, start, mins, maxs, end, clientNum,
               (int32_t)contentMask);
     if (trace.fraction == BG_PRONE_TRACE_FULL_FRACTION) {
@@ -312,8 +312,8 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
         WIDE_FLOAT slopeDrop =
             (WIDE_FLOAT)groundTraceDepth * trace.fraction + BG_PRONE_TRACE_RADIUS;
 
-        if ((long double)frontClearance - (long double)slopeDrop <
-            (long double)slopeDrop * BG_PRONE_MAX_SLOPE_RATIO) {
+        if ((WIDE_FLOAT)frontClearance - (WIDE_FLOAT)slopeDrop <
+            (WIDE_FLOAT)slopeDrop * BG_PRONE_MAX_SLOPE_RATIO) {
             BG_PRONE_DEBUG_LINE(frontHit, middleHit, BG_PRONE_DEBUG_RED);
             goto fallback_failure;
         }
@@ -321,33 +321,33 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
         BG_PRONE_DEBUG_LINE(frontHit, middleHit,
                             BG_PRONE_DEBUG_MEDIUM_CYAN);
         delta[0] = (float)(
-            ((long double)frontHit[0] - middleHit[0]) +
-            (long double)forward[0] * BG_PRONE_TRACE_RADIUS);
+            ((WIDE_FLOAT)frontHit[0] - middleHit[0]) +
+            (WIDE_FLOAT)forward[0] * BG_PRONE_TRACE_RADIUS);
         delta[1] = (float)(
-            ((long double)frontHit[1] - middleHit[1]) +
-            (long double)forward[1] * BG_PRONE_TRACE_RADIUS);
+            ((WIDE_FLOAT)frontHit[1] - middleHit[1]) +
+            (WIDE_FLOAT)forward[1] * BG_PRONE_TRACE_RADIUS);
         /* Windows 0x30007735 stores only the Z difference before the two
          * following additions; X and Y stay in x87. */
-        const float deltaZ = (float)((long double)frontHit[2] - middleHit[2]);
-        delta[2] = (float)((long double)deltaZ +
-                           (long double)forward[2] * BG_PRONE_TRACE_RADIUS +
+        const float deltaZ = (float)((WIDE_FLOAT)frontHit[2] - middleHit[2]);
+        delta[2] = (float)((WIDE_FLOAT)deltaZ +
+                           (WIDE_FLOAT)forward[2] * BG_PRONE_TRACE_RADIUS +
                            BG_PRONE_TRACE_RADIUS);
         VectorNormalize(delta);
 
         /* Windows 0x300077cf stores only the Y connector term before the outer
          * sum; the X connector term remains in x87. */
         const float connectMid1 = (float)(
-            ((long double)proneReach - BG_PRONE_FORWARD_PROBE) * delta[1] +
+            ((WIDE_FLOAT)proneReach - BG_PRONE_FORWARD_PROBE) * delta[1] +
             start[1]);
         end[2] = (float)(
-            start[2] + ((long double)proneReach - BG_PRONE_FORWARD_PROBE) *
+            start[2] + ((WIDE_FLOAT)proneReach - BG_PRONE_FORWARD_PROBE) *
                            delta[2]);
         end[0] = (float)(
-            ((long double)proneReach * forward[0] + origin[0] +
-             (((long double)proneReach - BG_PRONE_FORWARD_PROBE) * delta[0] +
+            ((WIDE_FLOAT)proneReach * forward[0] + origin[0] +
+             (((WIDE_FLOAT)proneReach - BG_PRONE_FORWARD_PROBE) * delta[0] +
               start[0])) * BG_PRONE_MIDPOINT_SCALE);
         end[1] = (float)(
-            ((long double)proneReach * forward[1] + origin[1] + connectMid1) *
+            ((WIDE_FLOAT)proneReach * forward[1] + origin[1] + connectMid1) *
             BG_PRONE_MIDPOINT_SCALE);
 
         traceFunc(&trace, start, mins, maxs, end, clientNum,
@@ -356,9 +356,9 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
             BG_PRONE_DEBUG_LINE(start, trace.endpos, BG_PRONE_DEBUG_RED);
             start[0] = trace.endpos[0];
             start[1] = trace.endpos[1];
-            start[2] = (float)((long double)trace.endpos[2] +
+            start[2] = (float)((WIDE_FLOAT)trace.endpos[2] +
                                BG_PRONE_CONNECT_RETRY_HEIGHT);
-            end[2] = (float)((long double)end[2] +
+            end[2] = (float)((WIDE_FLOAT)end[2] +
                              BG_PRONE_CONNECT_RETRY_HEIGHT);
             traceFunc(&trace, start, mins, maxs, end, clientNum,
                       (int32_t)contentMask);
@@ -381,8 +381,8 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
     end[0] = frontHit[0];
     end[1] = frontHit[1];
     end[2] = (float)(
-        (long double)frontHit[2] -
-        (((long double)frontHit[2] - middleHit[2]) *
+        (WIDE_FLOAT)frontHit[2] -
+        (((WIDE_FLOAT)frontHit[2] - middleHit[2]) *
              BG_PRONE_FRONT_DROP_SCALE +
          radius));
     traceFunc(&trace, start, mins, maxs, end, clientNum,
@@ -409,8 +409,8 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
     start[2] = origin[2] + height;
     end[0] = origin[0];
     end[1] = origin[1];
-    end[2] = (float)((long double)origin[2] -
-                     (long double)radius * BG_PRONE_REAR_TRACE_SCALE);
+    end[2] = (float)((WIDE_FLOAT)origin[2] -
+                     (WIDE_FLOAT)radius * BG_PRONE_REAR_TRACE_SCALE);
     traceFunc(&trace, start, mins, maxs, end, clientNum,
               (int32_t)contentMask);
     if (trace.fraction == BG_PRONE_TRACE_FULL_FRACTION) {
@@ -429,9 +429,9 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
     rearHit[1] = trace.endpos[1];
     rearHit[2] = trace.endpos[2];
 
-    if (fabsl(((long double)rearHit[2] - (long double)origin[2]) -
+    if (fabsl(((WIDE_FLOAT)rearHit[2] - (WIDE_FLOAT)origin[2]) -
               BG_PRONE_TRACE_RADIUS) >
-        (long double)BG_PRONE_MAX_GROUND_DELTA) {
+        (WIDE_FLOAT)BG_PRONE_MAX_GROUND_DELTA) {
         BG_PRONE_DEBUG_LINE(origin, rearHit, BG_PRONE_DEBUG_RED);
         goto fallback_failure;
     }
@@ -530,7 +530,7 @@ int BG_CheckProneValid(int clientNum, const vec3_t origin, float radius,
     /* 0x30007fb8..0x30008079: optional successful outputs. */
     if (groundOffset != NULL) {
         *groundOffset = (float)(
-            ((long double)rearHit[2] - (long double)origin[2]) -
+            ((WIDE_FLOAT)rearHit[2] - (WIDE_FLOAT)origin[2]) -
             BG_PRONE_TRACE_RADIUS);
     }
     if (pitchDown != NULL) {

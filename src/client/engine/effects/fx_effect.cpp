@@ -131,8 +131,8 @@ void CEffect::SetTimeStart(int32_t value)
 
     timeStart = value;
     renderEntity.shaderTime = static_cast<float>(
-        static_cast<long double>(value) *
-        static_cast<long double>(millisecondsToSeconds));
+        static_cast<WIDE_FLOAT>(value) *
+        static_cast<WIDE_FLOAT>(millisecondsToSeconds));
 }
 
 /* Source: CoDUOMP.exe 0x004aecc0..0x004aecc3. */

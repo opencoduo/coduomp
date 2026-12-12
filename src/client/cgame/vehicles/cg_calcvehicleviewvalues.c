@@ -220,13 +220,13 @@ void CG_CalcVehicleViewValues(void)
      * FILD reads them as signed int32; the middle global is shared with pmovesingle. */
     vec3_t angleDelta;
     angleDelta[0] = (float)(
-        (long double)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[0]) *
+        (WIDE_FLOAT)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[0]) *
         SHORT2ANGLE);
     angleDelta[1] = (float)(
-        (long double)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[1]) *
+        (WIDE_FLOAT)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[1]) *
         SHORT2ANGLE);
     angleDelta[2] = (float)(
-        (long double)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[2]) *
+        (WIDE_FLOAT)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[2]) *
         SHORT2ANGLE);
 
     /* 0x3004074c: angleDelta = cg.predictedPlayerState.viewAngles - angleDelta (per-axis short-way).

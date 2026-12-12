@@ -68,7 +68,7 @@ void ClampVec(const vec3_t color, uint8_t colorBytes[3])
 {
     for (int32_t component = 0; component < 3; ++component) {
         int32_t value = coduo_fp_to_i32_extended(
-            (long double)color[component] * 255.0L);
+            (WIDE_FLOAT)color[component] * 255.0L);
         if (value < 0) {
             value = 0;
         } else if (value > 255) {
@@ -126,16 +126,16 @@ qboolean FX_GetBoneOrientation(const sfx_bolt_info_t *boltInfo,
      * stays on the x87 stack until its float store. */
     for (int component = 0; component < 3; ++component) {
         orientation->axis[0][component] = (float)(
-            ((long double)entityOrientation.axis[2][component] * boneMatrix->axis[0][2] +
-             (long double)entityOrientation.axis[1][component] * boneMatrix->axis[0][1]) +
-            (long double)entityOrientation.axis[0][component] * boneMatrix->axis[0][0]);
+            ((WIDE_FLOAT)entityOrientation.axis[2][component] * boneMatrix->axis[0][2] +
+             (WIDE_FLOAT)entityOrientation.axis[1][component] * boneMatrix->axis[0][1]) +
+            (WIDE_FLOAT)entityOrientation.axis[0][component] * boneMatrix->axis[0][0]);
     }
     for (int row = 1; row < 3; ++row) {
         for (int component = 0; component < 3; ++component) {
             orientation->axis[row][component] = (float)(
-                ((long double)entityOrientation.axis[0][component] * boneMatrix->axis[row][0] +
-                 (long double)entityOrientation.axis[2][component] * boneMatrix->axis[row][2]) +
-                (long double)entityOrientation.axis[1][component] * boneMatrix->axis[row][1]);
+                ((WIDE_FLOAT)entityOrientation.axis[0][component] * boneMatrix->axis[row][0] +
+                 (WIDE_FLOAT)entityOrientation.axis[2][component] * boneMatrix->axis[row][2]) +
+                (WIDE_FLOAT)entityOrientation.axis[1][component] * boneMatrix->axis[row][1]);
         }
     }
 
@@ -143,11 +143,11 @@ qboolean FX_GetBoneOrientation(const sfx_bolt_info_t *boltInfo,
      * the entity origin, on the x87 stack before the float store. */
     for (int component = 0; component < 3; ++component) {
         orientation->origin[component] = (float)(
-            ((long double)entityOrientation.axis[0][component] *
+            ((WIDE_FLOAT)entityOrientation.axis[0][component] *
                  boneMatrix->origin[0] +
-             (long double)entityOrientation.axis[2][component] *
+             (WIDE_FLOAT)entityOrientation.axis[2][component] *
                  boneMatrix->origin[2]) +
-            (long double)entityOrientation.axis[1][component] *
+            (WIDE_FLOAT)entityOrientation.axis[1][component] *
                 boneMatrix->origin[1] +
             entityOrientation.origin[component]);
     }
@@ -165,7 +165,7 @@ qboolean FX_GetBoneOrientation(const sfx_bolt_info_t *boltInfo,
             /* Each endpoint product stays wide through its origin sum. */
             for (int component = 0; component < 3; ++component) {
                 end[component] = (float)(
-                    (long double)axisLength * orientation->axis[axisIndex][component] +
+                    (WIDE_FLOAT)axisLength * orientation->axis[axisIndex][component] +
                     orientation->origin[component]);
             }
             CL_AddDebugLine(orientation->origin, end,

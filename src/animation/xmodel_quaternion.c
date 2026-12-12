@@ -22,38 +22,38 @@ void XModelExpandQuatToAxis(float *quat)
     const float q2 = quat[2];
     const float q3 = quat[3];
 
-    const float q0Sq = (float)((long double)q0 * (long double)q0);
-    const float q1Sq = (float)((long double)q1 * (long double)q1);
-    const float q2Sq = (float)((long double)q2 * (long double)q2);
-    const long double lengthSq =
-        (((long double)q3 * (long double)q3 + (long double)q2Sq) +
-         (long double)q1Sq) +
-        (long double)q0Sq;
+    const float q0Sq = (float)((WIDE_FLOAT)q0 * (WIDE_FLOAT)q0);
+    const float q1Sq = (float)((WIDE_FLOAT)q1 * (WIDE_FLOAT)q1);
+    const float q2Sq = (float)((WIDE_FLOAT)q2 * (WIDE_FLOAT)q2);
+    const WIDE_FLOAT lengthSq =
+        (((WIDE_FLOAT)q3 * (WIDE_FLOAT)q3 + (WIDE_FLOAT)q2Sq) +
+         (WIDE_FLOAT)q1Sq) +
+        (WIDE_FLOAT)q0Sq;
 
-    if (lengthSq != (long double)0.0f) {
-        const long double scale = (long double)2.0f / lengthSq;
-        const long double xx = (long double)q0Sq * scale;
-        const long double yy = (long double)q1Sq * scale;
-        const long double zz = (long double)q2Sq * scale;
-        const long double x = (long double)q0 * scale;
-        const long double xy = x * (long double)q1;
-        const float xz = (float)(x * (long double)q2);
-        const float xw = (float)(x * (long double)q3);
-        const long double y = (long double)q1 * scale;
-        const float yz = (float)(y * (long double)q2);
-        const float yw = (float)(y * (long double)q3);
-        const long double zw =
-            ((long double)q3 * (long double)q2) * scale;
+    if (lengthSq != (WIDE_FLOAT)0.0f) {
+        const WIDE_FLOAT scale = (WIDE_FLOAT)2.0f / lengthSq;
+        const WIDE_FLOAT xx = (WIDE_FLOAT)q0Sq * scale;
+        const WIDE_FLOAT yy = (WIDE_FLOAT)q1Sq * scale;
+        const WIDE_FLOAT zz = (WIDE_FLOAT)q2Sq * scale;
+        const WIDE_FLOAT x = (WIDE_FLOAT)q0 * scale;
+        const WIDE_FLOAT xy = x * (WIDE_FLOAT)q1;
+        const float xz = (float)(x * (WIDE_FLOAT)q2);
+        const float xw = (float)(x * (WIDE_FLOAT)q3);
+        const WIDE_FLOAT y = (WIDE_FLOAT)q1 * scale;
+        const float yz = (float)(y * (WIDE_FLOAT)q2);
+        const float yw = (float)(y * (WIDE_FLOAT)q3);
+        const WIDE_FLOAT zw =
+            ((WIDE_FLOAT)q3 * (WIDE_FLOAT)q2) * scale;
 
-        quat[0] = (float)((long double)1.0f - (zz + yy));
+        quat[0] = (float)((WIDE_FLOAT)1.0f - (zz + yy));
         quat[1] = (float)(zw + xy);
-        quat[2] = (float)((long double)xz - (long double)yw);
+        quat[2] = (float)((WIDE_FLOAT)xz - (WIDE_FLOAT)yw);
         quat[4] = (float)(xy - zw);
-        quat[5] = (float)((long double)1.0f - (zz + xx));
-        quat[6] = (float)((long double)yz + (long double)xw);
-        quat[8] = (float)((long double)yw + (long double)xz);
-        quat[9] = (float)((long double)yz - (long double)xw);
-        quat[10] = (float)((long double)1.0f - (yy + xx));
+        quat[5] = (float)((WIDE_FLOAT)1.0f - (zz + xx));
+        quat[6] = (float)((WIDE_FLOAT)yz + (WIDE_FLOAT)xw);
+        quat[8] = (float)((WIDE_FLOAT)yw + (WIDE_FLOAT)xz);
+        quat[9] = (float)((WIDE_FLOAT)yz - (WIDE_FLOAT)xw);
+        quat[10] = (float)((WIDE_FLOAT)1.0f - (yy + xx));
         return;
     }
 

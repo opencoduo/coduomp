@@ -74,7 +74,7 @@ void CG_PlayerFloatSprite(centity_t *entity, int32_t sfxOrShaderHandle,
      * / 0x300329a9..0x300329b6) is never stored — it rides the x87 stack through
      * the distance math and only rounds at the final refEntity origin[2] FSTP
      * (0x30032a4e), so it stays long double. */
-    long double originZ;
+    WIDE_FLOAT originZ;
 
     struct DObj_s *dobjHandle = trap_GetDObj(entity->currentState.number); /* push entityNum; push 0xa5 */
 
@@ -99,16 +99,16 @@ void CG_PlayerFloatSprite(centity_t *entity, int32_t sfxOrShaderHandle,
          * lift, raised by iconScale. */
         originX     = boneMatrix.origin[0];                  /* FLD [ESP+0x48] (tag.x) */
         originYBits = CG_FloatBits(boneMatrix.origin[1]);    /* MOV [ESP+0x10],[ESP+0x4c] (tag.y bits) */
-        originZ = (long double)iconScale +
-                  (long double)boneMatrix.origin[2] + 18.0L;
+        originZ = (WIDE_FLOAT)iconScale +
+                  (WIDE_FLOAT)boneMatrix.origin[2] + 18.0L;
     } else {
         /* No-tag branch (0x3003299d..0x300329b6): at the entity's placement origin
          * (centity_t +0x208, the interpolated placement vec3 the entity copier
          * fills; the canonical centity name is lerpOrigin) plus a 72-unit lift. */
         originX     = entity->lerpOrigin[0];               /* FLD [ESI+0x208] */
         originYBits = CG_FloatBits(entity->lerpOrigin[1]); /* MOV [ESP+0x10],[ESI+0x20c] */
-        originZ = (long double)iconScale +
-                  (long double)entity->lerpOrigin[2] + 72.0L;
+        originZ = (WIDE_FLOAT)iconScale +
+                  (WIDE_FLOAT)entity->lerpOrigin[2] + 72.0L;
     }
 
     /* ---- Distance-based radius (0x300329bc..0x30032a34) ---------------------------
@@ -121,23 +121,23 @@ void CG_PlayerFloatSprite(centity_t *entity, int32_t sfxOrShaderHandle,
      * (0x300329c3..0x30032a2c); the only roundings are the refEntity FSTP/FSTs
      * at 0x30032a47..0x30032a63.  All the locals are long double for that
      * reason (cg_addscalefade.c precedent). */
-    long double radius;   /* ST0 at the store block (refEntity.radius / radius2) */
-    long double finalZ;   /* ST1 at the store block (refEntity.origin.z) */
+    WIDE_FLOAT radius;   /* ST0 at the store block (refEntity.radius / radius2) */
+    WIDE_FLOAT finalZ;   /* ST1 at the store block (refEntity.origin.z) */
 
     if (attenuateByDistance != 0) {
         float originY = CG_FloatFromBits((uint32_t)originYBits);
-        long double dx =
-            (long double)originX - (long double)cg.refdef.vieworg[0];
-        long double dy =
-            (long double)originY - (long double)cg.refdef.vieworg[1];
-        long double dz =
-            originZ - (long double)cg.refdef.vieworg[2];
-        long double dist = sqrtl(dz * dz + dy * dy + dx * dx); /* FSQRT (dz^2 + dy^2 + dx^2), summed in that order */
+        WIDE_FLOAT dx =
+            (WIDE_FLOAT)originX - (WIDE_FLOAT)cg.refdef.vieworg[0];
+        WIDE_FLOAT dy =
+            (WIDE_FLOAT)originY - (WIDE_FLOAT)cg.refdef.vieworg[1];
+        WIDE_FLOAT dz =
+            originZ - (WIDE_FLOAT)cg.refdef.vieworg[2];
+        WIDE_FLOAT dist = sqrtl(dz * dz + dy * dy + dx * dx); /* FSQRT (dz^2 + dy^2 + dx^2), summed in that order */
 
         /* scaled = dist*(1/256) + 0.2, floored to 0.6. The FCOM/FNSTSW/TEST AH,5/JP
          * keeps the value when value >= 0.6 and clamps up to 0.6 otherwise, i.e.
          * max(value, 0.6). */
-        long double scaled = dist * 0.00390625f + 0.2f;      /* FMUL 1/256; FADD 0.2 */
+        WIDE_FLOAT scaled = dist * 0.00390625f + 0.2f;      /* FMUL 1/256; FADD 0.2 */
         if (scaled < 0.6f)                                   /* FCOM 0.6; clamp-up path */
             scaled = 0.6f;
 

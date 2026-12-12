@@ -100,8 +100,8 @@ void CG_AddScaleFade(localEntity_t *le)
      * explicit (float) really rounds (fildl/fstps/flds) and would diverge once
      * |endTime - cg.time| exceeds 2^24 ms (~4.66 h of uptime). */
     int32_t remaining = coduo_wrap_sub_i32(le->endTime, cg.time);
-    long double phase =
-        (long double)remaining * (long double)le->lifeRate;
+    WIDE_FLOAT phase =
+        (WIDE_FLOAT)remaining * (WIDE_FLOAT)le->lifeRate;
 
     /* Only the alpha channel is packed from the fade (0..255, wrapped by the byte store).
      * The 255.0f multiplier is the shared .rdata float at 0x3007bd64. */
@@ -120,16 +120,16 @@ void CG_AddScaleFade(localEntity_t *le)
      * le->radius — stays in 80-bit st registers with NO float store, so the
      * locals are long double (BoxOnPlaneSide precedent); float locals would
      * round before the cull compare. */
-    long double dx =
-        (long double)re->origin[0] - (long double)cg.refdef.vieworg[0];
-    long double dy =
-        (long double)re->origin[1] - (long double)cg.refdef.vieworg[1];
-    long double dz =
-        (long double)re->origin[2] - (long double)cg.refdef.vieworg[2];
-    long double dist = coduo_x87_sqrtl(
+    WIDE_FLOAT dx =
+        (WIDE_FLOAT)re->origin[0] - (WIDE_FLOAT)cg.refdef.vieworg[0];
+    WIDE_FLOAT dy =
+        (WIDE_FLOAT)re->origin[1] - (WIDE_FLOAT)cg.refdef.vieworg[1];
+    WIDE_FLOAT dz =
+        (WIDE_FLOAT)re->origin[2] - (WIDE_FLOAT)cg.refdef.vieworg[2];
+    WIDE_FLOAT dist = coduo_x87_sqrtl(
         dz * dz + dy * dy + dx * dx);
 
-    if (!(dist < (long double)le->radius)) {
+    if (!(dist < (WIDE_FLOAT)le->radius)) {
         /* Camera is outside the sprite radius: submit it to the scene. */
         trap_R_AddRefEntityToScene(re);
         return;

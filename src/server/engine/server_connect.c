@@ -131,7 +131,7 @@ void SV_DirectConnect(netadr_t from)
             /* Both x87 bodies compare the exact FILD result directly with the
              * binary32 cvar value; no float store occurs. */
             if (sv_minPing->value != 0.0f &&
-                (long double)ping < (long double)sv_minPing->value) {
+                (WIDE_FLOAT)ping < (WIDE_FLOAT)sv_minPing->value) {
                 NET_OutOfBandPrint(NS_SERVER, from,
                                    "error\nEXE_ERR_HIGH_PING_ONLY");
                 Com_DPrintf("Client %i rejected on a too low ping\n",
@@ -139,7 +139,7 @@ void SV_DirectConnect(netadr_t from)
                 return;
             }
             if (sv_maxPing->value != 0.0f &&
-                (long double)sv_maxPing->value < (long double)ping) {
+                (WIDE_FLOAT)sv_maxPing->value < (WIDE_FLOAT)ping) {
                 NET_OutOfBandPrint(NS_SERVER, from,
                                    "error\nEXE_ERR_LOW_PING_ONLY");
                 Com_DPrintf(

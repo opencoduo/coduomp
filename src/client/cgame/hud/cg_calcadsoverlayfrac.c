@@ -52,7 +52,7 @@ qboolean CG_GetWeapReticleZoom(float *outFrac)
     float adsFraction;
     float frac;
     qboolean zoomingIn;
-    long double num;   /* stays in st0 unrounded: FST [ECX] (3001957e) stores a
+    WIDE_FLOAT num;   /* stays in st0 unrounded: FST [ECX] (3001957e) stores a
                         * float copy but the FCOM 0.0 (30019578) and the FDIV
                         * (3001958d) both consume the UNROUNDED 80-bit value */
 
@@ -83,8 +83,8 @@ qboolean CG_GetWeapReticleZoom(float *outFrac)
         }
 
         /* FLD 1.0; FSUB frac; FSUBR adsFraction: num = adsFraction - (1.0 - frac). */
-        num = (long double)adsFraction -
-              (1.0L - (long double)frac);
+        num = (WIDE_FLOAT)adsFraction -
+              (1.0L - (WIDE_FLOAT)frac);
 
         /* FST [ECX]: store the raw numerator first (no pop). */
         *outFrac = num;
@@ -99,7 +99,7 @@ qboolean CG_GetWeapReticleZoom(float *outFrac)
             float divisor = zoomingIn
                 ? divisionWi->adsZoomInFrac
                 : divisionWi->adsZoomOutFrac;
-            *outFrac = (float)(num / (long double)divisor);
+            *outFrac = (float)(num / (WIDE_FLOAT)divisor);
         }
     }
 

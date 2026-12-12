@@ -55,7 +55,7 @@ void CG_DrawRect(float x, float y, float width, float height, float size,
                  const float *color)
 {
     vec4_t dc;
-    long double hudAlpha = (long double)cg_hudAlpha_vmCvar.value;
+    WIDE_FLOAT hudAlpha = (WIDE_FLOAT)cg_hudAlpha_vmCvar.value;
     uint32_t greenBits;
     uint32_t redBits;
     uint32_t blueBits;
@@ -65,7 +65,7 @@ void CG_DrawRect(float x, float y, float width, float height, float size,
      * live, then performs the alpha multiply, then loads red. Blue is not read
      * until immediately before the direct syscall. */
     memcpy(&greenBits, &color[1], sizeof(greenBits));
-    alpha = (float)(hudAlpha * (long double)color[3]);
+    alpha = (float)(hudAlpha * (WIDE_FLOAT)color[3]);
     memcpy(&redBits, &color[0], sizeof(redBits));
     dc[3] = alpha;
     memcpy(&dc[1], &greenBits, sizeof(dc[1]));

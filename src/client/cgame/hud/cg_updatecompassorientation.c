@@ -91,7 +91,7 @@ void CG_UpdateCompPointerOrientation(void)
     int32_t elapsed = coduo_int32_from_bits((uint32_t)now - (uint32_t)prev);
 
     /* 0x3001d716..0x3001d725: direct signed FILD; unlike HUD spin, no float spill. */
-    if ((long double)elapsed > (long double)COMPASS_MAX_DELTA_MS) {
+    if ((WIDE_FLOAT)elapsed > (WIDE_FLOAT)COMPASS_MAX_DELTA_MS) {
         /* 0x3001d947 reset path (same as the backwards case). */
         cg_compassSpinPrevTime = now;
         cg.compassRefYaw = target;
@@ -111,15 +111,15 @@ void CG_UpdateCompPointerOrientation(void)
      * unstored. AngleSubtract's float result is already a binary32 value, but the
      * caller retains that returned value in ST0; `long double` is the raw-register
      * carrier and does not change the shared function's source return type. */
-    long double step = (long double)AngleSubtract(currentYaw, target);
+    WIDE_FLOAT step = (WIDE_FLOAT)AngleSubtract(currentYaw, target);
 
     /* 0x3001d740..0x3001d76e: cap the chased error to +-10 deg per update. Only when
      * |delta| > 10 is it replaced by the sign-matched clamp; otherwise it is kept. */
-    if (fabsl(step) > (long double)COMPASS_MAX_STEP) {
+    if (fabsl(step) > (WIDE_FLOAT)COMPASS_MAX_STEP) {
         /* 0x3001d754..0x3001d768: sign taken from the raw float bit pattern (>= 0). */
         float signProbe = (float)step;
         step = (signProbe >= 0.0f) ?
-            (long double)COMPASS_STEP_POS : (long double)COMPASS_STEP_NEG;
+            (WIDE_FLOAT)COMPASS_STEP_POS : (WIDE_FLOAT)COMPASS_STEP_NEG;
     }
 
     /* 0x3001d76e/0x3001d770: nothing to do if no time elapsed (elapsed > 0 here). */
@@ -127,7 +127,7 @@ void CG_UpdateCompPointerOrientation(void)
     if (remaining <= 0) {
         /* 0x3001d911 finish. */
         cg.compassRefYaw = AngleNormalize360(
-            (float)(step + (long double)target));
+            (float)(step + (WIDE_FLOAT)target));
         return;
     }
 
@@ -145,12 +145,12 @@ void CG_UpdateCompPointerOrientation(void)
 
         /* 0x3001d78e..0x3001d798: stepSec = step_ms / 1000. */
         float stepSec =
-            (float)((long double)step_ms * (long double)MS_PER_SEC);
+            (float)((WIDE_FLOAT)step_ms * (WIDE_FLOAT)MS_PER_SEC);
 
         /* 0x3001d79c..0x3001d7c0: settle test. If the pointer is essentially at rest
          * (|step| < 0.5 AND |vel| < 2.0), snap the yaw to the target and stop. */
-        if (fabsl(step) < (long double)SETTLE_DELTA &&
-            fabsl((long double)cg.compassRefVel) < (long double)SETTLE_VEL) {
+        if (fabsl(step) < (WIDE_FLOAT)SETTLE_DELTA &&
+            fabsl((WIDE_FLOAT)cg.compassRefVel) < (WIDE_FLOAT)SETTLE_VEL) {
             /* 0x3001d92c: refYaw := target; vel := 0. */
             cg.compassRefYaw = target;
             cg.compassRefVel = 0.0f;
@@ -163,9 +163,9 @@ void CG_UpdateCompPointerOrientation(void)
          * return is NOT: it is FCOM'd against 0 unstored at 0x3001d7dd/0x3001d83c and
          * carried in ST0 for the next substep. */
         float normalizeArg = (float)(
-            (long double)cg.compassRefVel * (long double)stepSec + step);
-        long double newStep =
-            (long double)AngleNormalize180(normalizeArg);
+            (WIDE_FLOAT)cg.compassRefVel * (WIDE_FLOAT)stepSec + step);
+        WIDE_FLOAT newStep =
+            (WIDE_FLOAT)AngleNormalize180(normalizeArg);
 
         /* 0x3001d7dd..0x3001d81c: form the candidate velocity in a working register (the
          * global is not rewritten until the final store below); drive it toward closing
@@ -174,23 +174,23 @@ void CG_UpdateCompPointerOrientation(void)
          * 0x3001d84e/0x3001d890, and the 2*stepSec bias) stays in st registers and is
          * rounded to float exactly once, at the store to cg.compassRefVel
          * (0x3001d864 / 0x3001d8a6); a float local would round at every step. */
-        long double vel;
+        WIDE_FLOAT vel;
         if (newStep > FZERO) {
             /* 0x3001d7ed..0x3001d7fd: still ahead of target -> decelerate. */
-            vel = (long double)cg.compassRefVel -
-                  (long double)stepSec * (long double)SPRING_ACCEL;
+            vel = (WIDE_FLOAT)cg.compassRefVel -
+                  (WIDE_FLOAT)stepSec * (WIDE_FLOAT)SPRING_ACCEL;
         } else if (newStep < FZERO) {
             /* 0x3001d80c..0x3001d81c: behind target -> accelerate. */
-            vel = (long double)cg.compassRefVel +
-                  (long double)stepSec * (long double)SPRING_ACCEL;
+            vel = (WIDE_FLOAT)cg.compassRefVel +
+                  (WIDE_FLOAT)stepSec * (WIDE_FLOAT)SPRING_ACCEL;
         } else {
             /* 0x3001d81e: newStep == 0 -> velocity unchanged. */
             vel = cg.compassRefVel;
         }
 
         /* 0x3001d824..0x3001d830: base damping vel *= (1 - 3*stepSec). */
-        vel = vel - (long double)SPRING_DAMP *
-                    ((long double)stepSec * vel);
+        vel = vel - (WIDE_FLOAT)SPRING_DAMP *
+                    ((WIDE_FLOAT)stepSec * vel);
 
         /* 0x3001d832..0x3001d909: overshoot/zero-crossing handling, keyed on the signs
          * of the damped vel and newStep (both compared against 0). The vel > 0 branch is
@@ -201,12 +201,12 @@ void CG_UpdateCompPointerOrientation(void)
             /* 0x3001d84e..0x3001d85a: if vel and newStep share the (+) sign, apply
              * extra damping vel *= (1 - 5*stepSec). */
             if (newStep > FZERO) {
-                vel = vel - (long double)OVERSHOOT_DAMP *
-                            ((long double)stepSec * vel);
+                vel = vel - (WIDE_FLOAT)OVERSHOOT_DAMP *
+                            ((WIDE_FLOAT)stepSec * vel);
             }
             /* 0x3001d85c..0x3001d872: nudge vel down by 2*stepSec; clamp to 0 on cross. */
             cg.compassRefVel = (float)(
-                vel - (long double)BIAS_DAMP * (long double)stepSec);
+                vel - (WIDE_FLOAT)BIAS_DAMP * (WIDE_FLOAT)stepSec);
             if (cg.compassRefVel < FZERO) {
                 cg.compassRefVel = 0.0f;
             }
@@ -214,12 +214,12 @@ void CG_UpdateCompPointerOrientation(void)
             /* 0x3001d88b..0x3001d89c: if vel and newStep share the (-) sign, extra damping.
              * (Reached for vel <= 0; the newStep < 0 test gates the extra damping.) */
             if (newStep < FZERO) {
-                vel = vel - (long double)OVERSHOOT_DAMP *
-                            ((long double)stepSec * vel);
+                vel = vel - (WIDE_FLOAT)OVERSHOOT_DAMP *
+                            ((WIDE_FLOAT)stepSec * vel);
             }
             /* 0x3001d89e..0x3001d8bf: nudge vel up by 2*stepSec; clamp to 0 on cross. */
             cg.compassRefVel = (float)(
-                vel + (long double)BIAS_DAMP * (long double)stepSec);
+                vel + (WIDE_FLOAT)BIAS_DAMP * (WIDE_FLOAT)stepSec);
             if (cg.compassRefVel > FZERO) {
                 cg.compassRefVel = 0.0f;
             }
@@ -237,5 +237,5 @@ void CG_UpdateCompPointerOrientation(void)
     /* 0x3001d911..0x3001d921 finish: requantize (step + target) through 16-bit BAMS
      * and store it as the new reference yaw. */
     cg.compassRefYaw =
-        AngleNormalize360((float)(step + (long double)target));
+        AngleNormalize360((float)(step + (WIDE_FLOAT)target));
 }

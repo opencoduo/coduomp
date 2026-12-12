@@ -26,10 +26,10 @@
 void CrossProduct(const vec3_t left, const vec3_t right, vec3_t output)
 {
     /* Preserve the single binary32 store per lane on native FP hosts too. */
-    output[0] = (float)((long double)left[1] * (long double)right[2] -
-                        (long double)left[2] * (long double)right[1]);
-    output[1] = (float)((long double)left[2] * (long double)right[0] -
-                        (long double)left[0] * (long double)right[2]);
-    output[2] = (float)((long double)left[0] * (long double)right[1] -
-                        (long double)left[1] * (long double)right[0]);
+    output[0] = (float)((WIDE_FLOAT)left[1] * (WIDE_FLOAT)right[2] -
+                        (WIDE_FLOAT)left[2] * (WIDE_FLOAT)right[1]);
+    output[1] = (float)((WIDE_FLOAT)left[2] * (WIDE_FLOAT)right[0] -
+                        (WIDE_FLOAT)left[0] * (WIDE_FLOAT)right[2]);
+    output[2] = (float)((WIDE_FLOAT)left[0] * (WIDE_FLOAT)right[1] -
+                        (WIDE_FLOAT)left[1] * (WIDE_FLOAT)right[0]);
 }

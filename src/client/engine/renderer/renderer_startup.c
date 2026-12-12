@@ -205,18 +205,18 @@ void R_Init(void)
          waveIndex < R_WAVE_TABLE_SIZE;
          ++waveIndex) {
         const float waveIndexFloat = (float)waveIndex;
-        const long double angle =
-            (long double)waveIndexFloat *
-            (long double)R_WAVE_DEGREES_PER_STEP *
-            (long double)R_PI_F *
-            (long double)R_INV_180_F;
+        const WIDE_FLOAT angle =
+            (WIDE_FLOAT)waveIndexFloat *
+            (WIDE_FLOAT)R_WAVE_DEGREES_PER_STEP *
+            (WIDE_FLOAT)R_PI_F *
+            (WIDE_FLOAT)R_INV_180_F;
 
         tr.sinTable[waveIndex] = (float)sinl(angle);
         tr.squareTable[waveIndex] =
             waveIndex < R_WAVE_TABLE_HALF ? 1.0f : -1.0f;
-        const long double sawToothRaw =
-            (long double)waveIndexFloat *
-            (long double)R_INV_WAVE_TABLE_F;
+        const WIDE_FLOAT sawToothRaw =
+            (WIDE_FLOAT)waveIndexFloat *
+            (WIDE_FLOAT)R_INV_WAVE_TABLE_F;
         tr.sawToothTable[waveIndex] =
             (float)sawToothRaw;
         /* 0x4c4e98..0x4c4ead stores sawToothRaw but subtracts its retained

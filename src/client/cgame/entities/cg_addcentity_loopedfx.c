@@ -83,13 +83,13 @@ void CG_AddCEntity_LoopedFx(centity_t *cent)
         float dz = cent->lerpOrigin[2] - cg.predictedPlayerState.psOrigin[2];
         /* long double: the sum is never stored — it rides st1 straight into the
          * FCOMPP against radius*radius (0x30021acc..0x30021af0). */
-        long double dist2 =
-            ((long double)dz * (long double)dz +
-             (long double)dy * (long double)dy) +
-            (long double)dx * (long double)dx;
-        long double radius2 =
-            (long double)cent->currentState.loopedFxCullRadius *
-            (long double)cent->currentState.loopedFxCullRadius;
+        WIDE_FLOAT dist2 =
+            ((WIDE_FLOAT)dz * (WIDE_FLOAT)dz +
+             (WIDE_FLOAT)dy * (WIDE_FLOAT)dy) +
+            (WIDE_FLOAT)dx * (WIDE_FLOAT)dx;
+        WIDE_FLOAT radius2 =
+            (WIDE_FLOAT)cent->currentState.loopedFxCullRadius *
+            (WIDE_FLOAT)cent->currentState.loopedFxCullRadius;
 
         /* FCOMPP / TEST AH,0x41 / JNP returns only for ordered <=; unordered
          * values continue to the play path. */
@@ -114,10 +114,10 @@ void CG_AddCEntity_LoopedFx(centity_t *cent)
     float dirZ = cent->currentState.effectEndOrigin[2];
     /* long double: never stored — compared against 0.0f straight in st
      * (0x30021b33..0x30021b5b FUCOMPP). */
-    long double dirLen2 =
-        ((long double)dirX * (long double)dirX +
-         (long double)dirY * (long double)dirY) +
-        (long double)dirZ * (long double)dirZ;
+    WIDE_FLOAT dirLen2 =
+        ((WIDE_FLOAT)dirX * (WIDE_FLOAT)dirX +
+         (WIDE_FLOAT)dirY * (WIDE_FLOAT)dirY) +
+        (WIDE_FLOAT)dirZ * (WIDE_FLOAT)dirZ;
 
     if (dirLen2 != 0.0f) {
         trap_FX_PlayEffectID(coduo_int32_from_bits(handle), cent->lerpOrigin, cent->currentState.effectEndOrigin);

@@ -299,7 +299,7 @@ void MSG_WriteAngle(msg_t *message, float angle)
     }
 
     packed = coduo_fp_to_i32_extended(
-        (long double)angle * (long double)MSG_ANGLE_TO_BYTE_SCALE);
+        (WIDE_FLOAT)angle * (WIDE_FLOAT)MSG_ANGLE_TO_BYTE_SCALE);
     message->data[message->cursize++] = (uint8_t)packed;
 }
 
@@ -316,7 +316,7 @@ void MSG_WriteAngle16(msg_t *message, float angle)
     }
 
     packed = coduo_fp_to_i32_extended(
-        (long double)angle * (long double)MSG_ANGLE_TO_SHORT_SCALE);
+        (WIDE_FLOAT)angle * (WIDE_FLOAT)MSG_ANGLE_TO_SHORT_SCALE);
     message->data[message->cursize] = (uint8_t)packed;
     message->data[message->cursize + 1] = (uint8_t)((uint32_t)packed >> 8U);
     message->cursize = end;

@@ -67,23 +67,23 @@ void CG_PlaySpinningViewEffect(int effectId)
      *   axis[2] = (0, 0, 1)
      * and the origin = right*256 + cg.refdef.vieworg.
      */
-    axis[1][0] = (float)((long double)0.0f - (long double)right[0]);
-    long double axisLeftY = (long double)0.0f - (long double)right[1];
+    axis[1][0] = (float)((WIDE_FLOAT)0.0f - (WIDE_FLOAT)right[0]);
+    WIDE_FLOAT axisLeftY = (WIDE_FLOAT)0.0f - (WIDE_FLOAT)right[1];
     axis[2][0] = 0.0f;           /* 0x300164e1 MOV [F+0x30],0 */
     axis[2][1] = 0.0f;           /* 0x300164e9 MOV [F+0x34],0 */
     uint32_t effectHandle = cgs.effectDefs[effectId];
     axis[1][1] = (float)axisLeftY;
 
-    long double axisLeftZ = (long double)0.0f - (long double)right[2];
+    WIDE_FLOAT axisLeftZ = (WIDE_FLOAT)0.0f - (WIDE_FLOAT)right[2];
     axis[2][2] = 1.0f;           /* 0x30016511 MOV [F+0x38],0x3f800000 */
     axis[1][2] = (float)axisLeftZ;
 
-    origin[0] = (float)((long double)axis[0][0] * (long double)256.0f +
-                        (long double)cg.refdef.vieworg[0]);
-    origin[1] = (float)((long double)axis[0][1] * (long double)256.0f +
-                        (long double)cg.refdef.vieworg[1]);
-    origin[2] = (float)((long double)axis[0][2] * (long double)256.0f +
-                        (long double)cg.refdef.vieworg[2]);
+    origin[0] = (float)((WIDE_FLOAT)axis[0][0] * (WIDE_FLOAT)256.0f +
+                        (WIDE_FLOAT)cg.refdef.vieworg[0]);
+    origin[1] = (float)((WIDE_FLOAT)axis[0][1] * (WIDE_FLOAT)256.0f +
+                        (WIDE_FLOAT)cg.refdef.vieworg[1]);
+    origin[2] = (float)((WIDE_FLOAT)axis[0][2] * (WIDE_FLOAT)256.0f +
+                        (WIDE_FLOAT)cg.refdef.vieworg[2]);
 
     /*
      * 0x30016559: fire the effect. cgs.effectDefs[effectId] is the engine handle

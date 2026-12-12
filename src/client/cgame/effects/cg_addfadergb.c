@@ -48,9 +48,9 @@ void CG_AddFadeRGB(localEntity_t *le)
      * fildl/fstps/flds and round it, diverging once |endTime - cg.time| exceeds
      * 2^24 ms (~4.66 h of uptime, which a long-running server reaches daily). */
     int32_t remaining = coduo_wrap_sub_i32(le->endTime, cg.time);
-    long double scaled =
-        (long double)remaining * (long double)le->lifeRate *
-        (long double)colorByteScale;
+    WIDE_FLOAT scaled =
+        (WIDE_FLOAT)remaining * (WIDE_FLOAT)le->lifeRate *
+        (WIDE_FLOAT)colorByteScale;
 
     re->shaderRGBA[0] = (uint8_t)coduo_fp_to_i32_extended(scaled * le->color[0]);
     re->shaderRGBA[1] = (uint8_t)coduo_fp_to_i32_extended(scaled * le->color[1]);

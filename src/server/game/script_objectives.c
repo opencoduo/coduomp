@@ -122,11 +122,11 @@ static void game_compat_objective_set_rounded_origin(objective_t *objective, uin
      * converted to the signed low dword, then stored back as binary32. */
     Scr_GetVector(paramIndex, objective->origin);
     objective->origin[0] =
-        (float)coduo_fp_to_i32_extended((long double)objective->origin[0]);
+        (float)coduo_fp_to_i32_extended((WIDE_FLOAT)objective->origin[0]);
     objective->origin[1] =
-        (float)coduo_fp_to_i32_extended((long double)objective->origin[1]);
+        (float)coduo_fp_to_i32_extended((WIDE_FLOAT)objective->origin[1]);
     objective->origin[2] =
-        (float)coduo_fp_to_i32_extended((long double)objective->origin[2]);
+        (float)coduo_fp_to_i32_extended((WIDE_FLOAT)objective->origin[2]);
 }
 
 /* VERIFIED_DECOMPILER(0x69f70, 79f70_script_func_objective_add.c, VERIFY-SCRIPT-OBJECTIVES-PACKET-2026-06-17): DATAFLOW_VERIFIED - parameter-count usage check, index validation, prior entity clear, state parse/error path, optional rounded origin/icon, entity reset, and team reset checked against current decompiler output. */

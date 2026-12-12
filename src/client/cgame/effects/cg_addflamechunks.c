@@ -146,9 +146,9 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
              * argument must not round to float: sqrtl on the 80-bit chain, one
              * float rounding at the result store ([ESP+0x1c]). */
             float distToView = (float)coduomp_crt_sqrtl(
-                (long double)vz * vz +
-                (long double)vy * vy +
-                (long double)vx * vx);
+                (WIDE_FLOAT)vz * vz +
+                (WIDE_FLOAT)vy * vy +
+                (WIDE_FLOAT)vx * vx);
 
             /* 0x300273da: run the sound-envelope accumulation only when
              * (double)f->birthTime > age AND prev != NULL. FILD [EDI+0xa4]; FCOMP age;
@@ -161,9 +161,9 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
                 if (*envA < 1.0f) {
                     /* dot = f->axisRow · prev->axisRow (+0xac/+0xb0/+0xb4). */
                     float dot = (float)(
-                        (long double)f->axisDir[2] * prev->axisDir[2] +
-                        (long double)f->axisDir[1] * prev->axisDir[1] +
-                        (long double)f->axisDir[0] * prev->axisDir[0]);
+                        (WIDE_FLOAT)f->axisDir[2] * prev->axisDir[2] +
+                        (WIDE_FLOAT)f->axisDir[1] * prev->axisDir[1] +
+                        (WIDE_FLOAT)f->axisDir[0] * prev->axisDir[0]);
                     /* Proceed only when dot < 1.0f. */
                     if (dot < 1.0f) {
                         /* Proceed only when distToView < 1024.0f. */
@@ -174,10 +174,10 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
                             /* 0x3002746b..0x30027494 is ONE chain whose only
                              * rounding is the envA store, so no float temp. */
                             *envA = (float)(
-                                ((long double)1.0f -
-                                 (long double)distToView / 1024.0f) *
-                                ((long double)1.0f - (long double)dot) *
-                                (long double)500.0f + (long double)*envA);
+                                ((WIDE_FLOAT)1.0f -
+                                 (WIDE_FLOAT)distToView / 1024.0f) *
+                                ((WIDE_FLOAT)1.0f - (WIDE_FLOAT)dot) *
+                                (WIDE_FLOAT)500.0f + (WIDE_FLOAT)*envA);
                             /* Clamp to 1.0f: FCOMP 1.0f; TEST AH,0x41; JNZ skip =>
                              * skip (keep) when envA <= 1.0f (or unordered); set 1.0f
                              * only when envA > 1.0f. */
@@ -205,8 +205,8 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
              * proceed only when cutoff < (float)age. The FILD'd birthTime IS
              * stored as a float (0x300274d8), but the *0.2f product stays in st0
              * UNSTORED for the compare, so cutoff is long double. */
-            long double cutoff =
-                (long double)(float)f->birthTime * (long double)0.2f;
+            WIDE_FLOAT cutoff =
+                (WIDE_FLOAT)(float)f->birthTime * (WIDE_FLOAT)0.2f;
             if (!(cutoff < (float)age))
                 goto step_chain;
         }
@@ -247,9 +247,9 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
                      * (0x300275b2, no argument store), one float rounding at
                      * the result store. */
                     float sepLen = (float)coduomp_crt_sqrtl(
-                        (long double)sz * sz +
-                        (long double)sy * sy +
-                        (long double)sx * sx);
+                        (WIDE_FLOAT)sz * sz +
+                        (WIDE_FLOAT)sy * sy +
+                        (WIDE_FLOAT)sx * sx);
 
                     /* thr = pow((ratioA + 1) * 0.5, 1.5) * f->radius * weight;
                      * thr += thr (FADD ST0,ST0). Then FCOMPP thr,sepLen;
@@ -260,7 +260,7 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
                      * store, so thr is long double. The shared provider receives
                      * the live base and applies the CRT's own stores and dispatch;
                      * the caller keeps its selected result and later arithmetic live. */
-                    long double thr = coduomp_math_powl(((long double)ratioA + 1.0f) * 0.5f, 1.5L)
+                    WIDE_FLOAT thr = coduomp_math_powl(((WIDE_FLOAT)ratioA + 1.0f) * 0.5f, 1.5L)
                                       * f->radius * weight;
                     thr = thr + thr;
                     if (!(thr > sepLen))
@@ -274,8 +274,8 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
                  * only when < 50.0. */
                 {
                     float dt = (float)(
-                        (long double)f->spawnTime -
-                        (long double)next->spawnTime);
+                        (WIDE_FLOAT)f->spawnTime -
+                        (WIDE_FLOAT)next->spawnTime);
                     dt = fabsf(dt); /* FABS clears the sign bit, including NaNs. */
                     if (!(dt < 50.0))
                         break;
@@ -303,9 +303,9 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
          * unordered). The difference, FABS and quotient stay in st registers
          * (no store) up to the FCOMPP, so radDiff is long double. */
         {
-            long double radDiff = fabsl(
-                (long double)lastKept->radius - (long double)f->radius);
-            if (!((long double)f->radius / (long double)10.0f > radDiff))
+            WIDE_FLOAT radDiff = fabsl(
+                (WIDE_FLOAT)lastKept->radius - (WIDE_FLOAT)f->radius);
+            if (!((WIDE_FLOAT)f->radius / (WIDE_FLOAT)10.0f > radDiff))
                 goto add_to_scene;
         }
 
@@ -323,8 +323,8 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
              * product through the FCOMPP against term — float/double locals
              * would each insert a rounding the DLL does not perform, so all
              * three are long double. */
-            long double cosang;
-            long double score, term;
+            WIDE_FLOAT cosang;
+            WIDE_FLOAT score, term;
 
             toView[0] = cg.refdef.vieworg[0] - lastKept->worldPos[0];
             toView[1] = cg.refdef.vieworg[1] - lastKept->worldPos[1];
@@ -357,9 +357,9 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
 
             /* cosang = toF · toView (both normalized). */
             cosang =
-                (long double)toF[2] * toView[2] +
-                (long double)toF[1] * toView[1] +
-                (long double)toF[0] * toView[0];
+                (WIDE_FLOAT)toF[2] * toView[2] +
+                (WIDE_FLOAT)toF[1] * toView[1] +
+                (WIDE_FLOAT)toF[0] * toView[0];
 
             /* score = ((1.0 - |cosang|) * 0.9 + 0.1) * (lenView / sizeCap * lenF).
              * Machine (0x3002775d..): FABS; FSUBR 1.0(0x3007bcf8); FMUL 0.9(0x3007c268);
@@ -370,15 +370,15 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
             score = 1.0 - fabsl(cosang);                                 /* FABS; FSUBR 1.0 */
             score = score * 0.8999999761581421 + 0.10000000149011612;   /* 0x3007c268, c260 */
             score = score *
-                ((long double)lenView / (long double)sizeCap *
-                 (long double)lenF);
+                ((WIDE_FLOAT)lenView / (WIDE_FLOAT)sizeCap *
+                 (WIDE_FLOAT)lenF);
 
             /* term = pow(1.0 - f->lifeFraction, 3.0) * sizeRatio * 32.0.
              * FLD f->lifeFraction; FSUBR 1.0(0x3007bcf8); FLD 3.0(0x3007bdf8); CALL pow;
              * FMUL sizeRatio([ESP+0x34]); FMUL 32.0(0x3007c258); raw st0 result
              * consumed straight by the FCOMPP -- powl keeps the base (1.0 - e8,
              * built raw via FSUBR double 1.0) and the result 80-bit. */
-            term = coduomp_math_powl(1.0 - (long double)f->lifeFraction, 3.0L);
+            term = coduomp_math_powl(1.0 - (WIDE_FLOAT)f->lifeFraction, 3.0L);
             term = term * sizeRatio * 32.0;
 
             /* FCOMPP compares term(ST0) vs score(ST1); TEST AH,0x41; JZ 0x30027823
@@ -403,9 +403,9 @@ void CG_AddFlameToScene(flameChunk_t *ownerChunk)
                  * e8 <= 0.5f (== 0.5f, or unordered) use 1.0f; else falloff. */
                 if (e8 > 0.5f)
                     lifeFrac = (float)(
-                        (long double)1.0f -
-                        ((long double)e8 - (long double)0.5f) /
-                            (long double)0.5f);              /* FSUB; FDIV; FSUBR */
+                        (WIDE_FLOAT)1.0f -
+                        ((WIDE_FLOAT)e8 - (WIDE_FLOAT)0.5f) /
+                            (WIDE_FLOAT)0.5f);              /* FSUB; FDIV; FSUBR */
                 else
                     lifeFrac = 1.0f;                        /* 0x3f800000 */
             }

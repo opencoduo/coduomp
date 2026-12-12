@@ -39,7 +39,7 @@
  *   - duration <= 0                       (signed JLE at 0x3002999e)
  *   - elapsed  >= duration                (signed JGE at 0x300299af)
  */
-long double CG_HudElemShaderHeight(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemShaderHeight(const hudElem_t *elem,
                                  const cgAlignedDrawItem *item)
 {
     /* Float faithfulness: this function performs NO float store anywhere
@@ -57,9 +57,9 @@ long double CG_HudElemShaderHeight(const hudElem_t *elem,
     /* goal endpoint: node integer or owner default when the integer is 0.
      * FILD of a stack-stored int (30029983..30029990) vs FLD owner->defaultValue
      * (30029992). The FILD has no float store after it, so the int stays exact. */
-    long double goal;
+    WIDE_FLOAT goal;
     if (elem->height != 0) {
-        goal = (long double)elem->height;       /* FILD dword [ESP] */
+        goal = (WIDE_FLOAT)elem->height;       /* FILD dword [ESP] */
     } else {
         goal = item->fontHeight;                    /* FLD float [ESI+0x28] */
     }
@@ -77,9 +77,9 @@ long double CG_HudElemShaderHeight(const hudElem_t *elem,
 
     /* previous endpoint: node integer or owner default when the integer is 0.
      * FILD [EAX+0x40] (300299bb) vs FLD owner->defaultValue (300299c0). */
-    long double prev;
+    WIDE_FLOAT prev;
     if (elem->scaleFromHeight != 0) {
-        prev = (long double)elem->scaleFromHeight;
+        prev = (WIDE_FLOAT)elem->scaleFromHeight;
     } else {
         prev = item->fontHeight;
     }
@@ -91,8 +91,8 @@ long double CG_HudElemShaderHeight(const hudElem_t *elem,
      * The 1.0f is floatOne (bit pattern 0x3f800000). Note FIMUL consumes the
      * INTEGER elapsed straight into the x87 chain -- there is no float
      * conversion of elapsed in the instruction stream. */
-    const long double frac =
-        (1.0f / (long double)duration) * (long double)elapsed;
+    const WIDE_FLOAT frac =
+        (1.0f / (WIDE_FLOAT)duration) * (WIDE_FLOAT)elapsed;
 
     /* 300299d1 FXCH ST2 / 300299d3 FSUB ST0,ST1 -> (goal - prev)
      * 300299d5 FMULP ST2               -> frac * (goal - prev)

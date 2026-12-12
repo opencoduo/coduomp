@@ -84,18 +84,18 @@ float CG_DrawSnapshot(float y)
 
     /* The DLL computes and stores the draw Y before calling Q_DrawStrlen. */
     float drawY = (float)(
-        (long double)y + (long double)CG_SNAPSHOT_LINE_Y_OFFSET);
+        (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SNAPSHOT_LINE_Y_OFFSET);
     w = Q_DrawStrlen(s);
 
     /* 0x30018064 FILD w feeds 0x30018069 FMUL 16.0f directly with no float store,
      * so w enters the product exact; a (float)w cast would round it first (Class 4). */
     float drawX = (float)(
-        (long double)CG_SNAPSHOT_RIGHT_EDGE -
-        (long double)w * (long double)CG_BIGCHAR_WIDTH);
+        (WIDE_FLOAT)CG_SNAPSHOT_RIGHT_EDGE -
+        (WIDE_FLOAT)w * (WIDE_FLOAT)CG_BIGCHAR_WIDTH);
     CG_DrawBigString(drawX,
                      drawY,
                      s,
                      1.0f);
 
-    return (long double)y + (long double)CG_SNAPSHOT_LINE_HEIGHT;
+    return (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SNAPSHOT_LINE_HEIGHT;
 }

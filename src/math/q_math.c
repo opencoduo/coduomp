@@ -191,8 +191,8 @@ float VectorDistance2D(const vec3_t first, const vec3_t second)
     volatile float differenceX = first[0] - second[0];
     volatile float differenceY = first[1] - second[1];
     const WIDE_FLOAT squaredDistance = (
-        (long double)differenceY * (long double)differenceY +
-        (long double)differenceX * (long double)differenceX);
+        (WIDE_FLOAT)differenceY * (WIDE_FLOAT)differenceY +
+        (WIDE_FLOAT)differenceX * (WIDE_FLOAT)differenceX);
 
     return (float)coduomp_crt_sqrtl(squaredDistance);
 }

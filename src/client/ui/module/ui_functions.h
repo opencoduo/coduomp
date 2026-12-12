@@ -2,6 +2,7 @@
 #define CODUO_UI_FUNCTIONS_H
 
 
+#include "compat/coduo_x87_eval.h"
 #include "compat/coduo_fp_conversion.h"
 #include "compat/coduo_int32_bits.h"
 #include "compat/coduo_native_x87.h"
@@ -83,7 +84,7 @@ void trap_Key_GetBindingBuf(int32_t keynum, char *buffer,
 void trap_Key_SetBinding(int32_t keynum, const char *binding);
 void trap_GetAutoUpdate(void);
 qboolean trap_RunningGame(void);
-long double ui_compat_display_cvar_value(const char *name);
+WIDE_FLOAT ui_compat_display_cvar_value(const char *name);
 void trap_LAN_LoadCachedServers(void);
 qboolean trap_LAN_GetServerPunkBuster(int32_t source, int32_t server);
 void trap_LAN_RemoveServer(int32_t source, const char *address);

@@ -23,10 +23,10 @@ qboolean CG_DObjGetWorldBoneBoundsWireframe(struct DObj_s *dobj,
     /* 0x300201cc..0x300201f0 loads the three binary32 right components, applies
      * FCHS, and retains all three values in x87 across the complete point loop.
      * The X origin is likewise retained; Y/Z remain binary32 memory operands. */
-    const long double negRightX = -(long double)right[0];
-    const long double negRightY = -(long double)right[1];
-    const long double negRightZ = -(long double)right[2];
-    const long double originX = cent->lerpOrigin[0];
+    const WIDE_FLOAT negRightX = -(WIDE_FLOAT)right[0];
+    const WIDE_FLOAT negRightY = -(WIDE_FLOAT)right[1];
+    const WIDE_FLOAT negRightZ = -(WIDE_FLOAT)right[2];
+    const WIDE_FLOAT originX = cent->lerpOrigin[0];
     const float originY = cent->lerpOrigin[1];
     const float originZ = cent->lerpOrigin[2];
 
@@ -36,15 +36,15 @@ qboolean CG_DObjGetWorldBoneBoundsWireframe(struct DObj_s *dobj,
      * the two FADDP roundings, so the C term order must put lerpOrigin at
      * the end of the chain (each 80-bit add rounds; grouping is observable). */
     for (int32_t i = 0; i < 24; ++i) {
-        const long double x = points[i][0];
-        const long double y = points[i][1];
-        const long double z = points[i][2];
+        const WIDE_FLOAT x = points[i][0];
+        const WIDE_FLOAT y = points[i][1];
+        const WIDE_FLOAT z = points[i][2];
 
-        const long double outX =
+        const WIDE_FLOAT outX =
             ((z * up[0] + x * forward[0]) + y * negRightX) + originX;
-        const long double outY =
+        const WIDE_FLOAT outY =
             ((x * forward[1] + z * up[1]) + y * negRightY) + originY;
-        const long double outZ =
+        const WIDE_FLOAT outZ =
             ((x * forward[2] + z * up[2]) + y * negRightZ) + originZ;
 
         /* The unrolled body rounds Z to a stack m32 first and publishes its raw

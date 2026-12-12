@@ -75,14 +75,14 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
      *   centerYBiased = centerY - (cg_hudCompassSize_vmCvar.value - 1.0f) * 160.0f
      * (the FSUBP at 0x3002fed5 subtracts the (slide-1)*160 term from centerY). */
     const float centerX = (float)(
-        (long double)cg_hudCompassSize_vmCvar.value *
-        (long double)rect->w * 0.5L + (long double)rect->x);
-    const long double centerYAnchor =
-        (long double)cg_hudCompassSize_vmCvar.value *
-        (long double)rect->h * 0.5L + (long double)rect->y;
-    const long double centerYSlide =
-        ((long double)cg_hudCompassSize_vmCvar.value - 1.0L) *
-        (long double)OBJPTR_CENTER_BIAS;
+        (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+        (WIDE_FLOAT)rect->w * 0.5L + (WIDE_FLOAT)rect->x);
+    const WIDE_FLOAT centerYAnchor =
+        (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+        (WIDE_FLOAT)rect->h * 0.5L + (WIDE_FLOAT)rect->y;
+    const WIDE_FLOAT centerYSlide =
+        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) *
+        (WIDE_FLOAT)OBJPTR_CENTER_BIAS;
     const float centerY = (float)(centerYAnchor - centerYSlide);
 
     /* 0x3002fe8b..0x3002feab: gate on the local player's animation state being valid
@@ -170,17 +170,17 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
          * rawYaw` local would round the subtraction the DLL leaves in st(0)). */
         uint32_t shortAngle =
             (uint32_t)coduo_fp_to_i32_extended(
-                ((long double)vectoyaw(dir) -
-                 (long double)cg.compassRefYaw) *
-                (long double)OBJPTR_ANGLE2SHORT_SCALE)
+                ((WIDE_FLOAT)vectoyaw(dir) -
+                 (WIDE_FLOAT)cg.compassRefYaw) *
+                (WIDE_FLOAT)OBJPTR_ANGLE2SHORT_SCALE)
             & OBJPTR_ANGLE2SHORT_MASK;
         float bearingDeg = (float)(int32_t)shortAngle * OBJPTR_SHORT2ANGLE_SCALE;
 
         /* 0x30030000..0x30030028: horizontal distance to the objective, sqrt(dx^2+dy^2).
          * (The FADDP order is dy^2 + dx^2; the sum is identical.) */
         float distance = (float)coduomp_crt_sqrtl(
-            (long double)dir[1] * (long double)dir[1] +
-            (long double)dir[0] * (long double)dir[0]);
+            (WIDE_FLOAT)dir[1] * (WIDE_FLOAT)dir[1] +
+            (WIDE_FLOAT)dir[0] * (WIDE_FLOAT)dir[0]);
 
         /* 0x3003002c..0x300300c2: marker alpha, faded by distance. Near/full at
          * cg_objectivePointerNearDist (0x304219c8) and below; clamped to
@@ -203,12 +203,12 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
             float denom = farDist - nearDist; /* 0x3003007f (FLD far; FSUB near) */
             if (denom != 0.0f) /* 0x30030083..0x30030094 FUCOMPP guard */
                 alphaFrac = (float)(
-                    ((long double)distance - (long double)nearDist) /
-                    (long double)denom); /* 0x30030096..0x300300a4 */
+                    ((WIDE_FLOAT)distance - (WIDE_FLOAT)nearDist) /
+                    (WIDE_FLOAT)denom); /* 0x30030096..0x300300a4 */
             /* 0x300300a8: 1.0 - (1.0 - minAlpha) * alphaFrac. */
             drawColor[3] = (float)(1.0L -
-                (1.0L - (long double)minAlpha) *
-                (long double)alphaFrac);
+                (1.0L - (WIDE_FLOAT)minAlpha) *
+                (WIDE_FLOAT)alphaFrac);
         }
 
         /* 0x300300c2..0x3003014d: marker size scale, also distance-driven. At/above
@@ -227,12 +227,12 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
             float denom2 = nearDist - maxSizeDist; /* 0x300300f6..0x3003010a */
             if (denom2 != 0.0f) /* 0x3003010e..0x3003011f FUCOMPP guard */
                 sizeFrac = (float)(
-                    ((long double)nearDist - (long double)distance) /
-                    (long double)denom2); /* 0x30030121..0x3003012f */
+                    ((WIDE_FLOAT)nearDist - (WIDE_FLOAT)distance) /
+                    (WIDE_FLOAT)denom2); /* 0x30030121..0x3003012f */
             /* 0x30030133: 1.0 - (1.0 - maxSize) * sizeFrac. */
             size = (float)(1.0L -
-                (1.0L - (long double)maxSize) *
-                (long double)sizeFrac);
+                (1.0L - (WIDE_FLOAT)maxSize) *
+                (WIDE_FLOAT)sizeFrac);
         }
 
         /* 0x3003014d..0x3003016d: icon half-size in virtual pixels. The trailing
@@ -240,14 +240,14 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
          * chain widens to double before the single FSTP DWORD [0x14] @0x3003016d.
          * Do NOT narrow the constant to float -- the operand width is load-bearing. */
         float iconSize = (float)(
-            (long double)cg_hudCompassSize_vmCvar.value *
-            (long double)size * (long double)OBJPTR_ICON_SIZE_SCALE);
+            (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+            (WIDE_FLOAT)size * (WIDE_FLOAT)OBJPTR_ICON_SIZE_SCALE);
 
         /* 0x30030171..0x30030197: sin/cos of the bearing (converted to radians). The
          * FSINCOS leaves cos on top, sin below; the code stores cos then sin. */
         float bearingRad = (float)(
-            (long double)bearingDeg * (long double)OBJPTR_DEG2RAD_PI /
-            (long double)OBJPTR_DEG2RAD_180);
+            (WIDE_FLOAT)bearingDeg * (WIDE_FLOAT)OBJPTR_DEG2RAD_PI /
+            (WIDE_FLOAT)OBJPTR_DEG2RAD_180);
         float cosB, sinB;
         coduo_x87_sincosf(bearingRad, &sinB, &cosB);
 
@@ -258,11 +258,11 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
         float ringRadius = cg_hudCompassSize_vmCvar.value *
                            OBJPTR_RING_RADIUS_SCALE;
         float iconX = (float)(
-            ((long double)centerX - (long double)ringRadius * 0.5L) -
-            (long double)sinB * (long double)iconSize);
+            ((WIDE_FLOAT)centerX - (WIDE_FLOAT)ringRadius * 0.5L) -
+            (WIDE_FLOAT)sinB * (WIDE_FLOAT)iconSize);
         float iconY = (float)(
-            ((long double)centerY - (long double)ringRadius * 0.5L) -
-            (long double)cosB * (long double)iconSize);
+            ((WIDE_FLOAT)centerY - (WIDE_FLOAT)ringRadius * 0.5L) -
+            (WIDE_FLOAT)cosB * (WIDE_FLOAT)iconSize);
 
         /* 0x300301ef..0x3003022d: choose the icon direction variant from the elevation
          * delta dz, then resolve the shader.

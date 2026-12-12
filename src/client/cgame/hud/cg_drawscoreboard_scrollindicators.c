@@ -105,8 +105,8 @@ void CG_DrawScrollbar(const vec_t *color, float topY,
         (uint32_t)cgame_syscall(CG_R_REGISTERSHADER,
                                 (intptr_t)cg_blackMaterialName,
                                 CG_SB_SCROLL_SHADER_SORT));
-    drawColor[3] = (float)((long double)color[3] *
-                           (long double)CG_SB_SCROLL_TRACK_ALPHA);
+    drawColor[3] = (float)((WIDE_FLOAT)color[3] *
+                           (WIDE_FLOAT)CG_SB_SCROLL_TRACK_ALPHA);
     trap_R_SetColor(drawColor);
 
     /* 0x300378ff..0x3003795d: draw the track. The track height (in virtual pixels)
@@ -118,17 +118,17 @@ void CG_DrawScrollbar(const vec_t *color, float topY,
     /* 0x300378ff FLD 432.0f; FSUB topY; 0x30037912 FSUB 1.0f -- the result is NEVER
      * stored to a float slot: it stays live in st(0) across the draw call below and
      * is re-consumed unrounded by thumbHeight at 0x3003797a. Hence long double. */
-    long double trackHeight =
-        (long double)CG_SB_SCROLL_WINDOW_HEIGHT - (long double)topY -
-        (long double)CG_SB_SCROLL_TOP_INSET;
+    WIDE_FLOAT trackHeight =
+        (WIDE_FLOAT)CG_SB_SCROLL_WINDOW_HEIGHT - (WIDE_FLOAT)topY -
+        (WIDE_FLOAT)CG_SB_SCROLL_TOP_INSET;
     trap_R_DrawStretchPic(
-        CG_FloatBits((float)((long double)cgs.screenXScale *
-                             (long double)CG_SB_SCROLL_TRACK_X)),
-        CG_FloatBits((float)((long double)cgs.screenYScale *
-                             (long double)topY)),
-        CG_FloatBits((float)((long double)cgs.screenXScale *
-                             (long double)CG_SB_SCROLL_TRACK_WIDTH)),
-        CG_FloatBits((float)((long double)cgs.screenYScale * trackHeight)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenXScale *
+                             (WIDE_FLOAT)CG_SB_SCROLL_TRACK_X)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenYScale *
+                             (WIDE_FLOAT)topY)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenXScale *
+                             (WIDE_FLOAT)CG_SB_SCROLL_TRACK_WIDTH)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenYScale * trackHeight)),
         CG_FloatBits(0.0f), CG_FloatBits(0.0f),
         CG_FloatBits(1.0f), CG_FloatBits(1.0f),
         (int32_t)blackShader);
@@ -145,19 +145,19 @@ void CG_DrawScrollbar(const vec_t *color, float topY,
      *   if ((visibleLineCount - scrollPos) > 1 && lineCount > 1)
      *       thumbHeight = ((visibleLineCount - scrollPos) / lineCount) * thumbHeight
      * All ratios are integer/integer promoted to float (FILD/FIDIV) then scaled. */
-    float thumbY = (float)((long double)topY +
-                           (long double)CG_SB_SCROLL_TOP_INSET);
+    float thumbY = (float)((WIDE_FLOAT)topY +
+                           (WIDE_FLOAT)CG_SB_SCROLL_TOP_INSET);
     float thumbHeight = (float)(trackHeight -
-                                (long double)CG_SB_SCROLL_THUMB_MARGIN);
+                                (WIDE_FLOAT)CG_SB_SCROLL_THUMB_MARGIN);
 
     if (cg.scoreboardScrollPos != 0 && lineCount != 0) {
         /* 0x3003798a FILD scrollPos; 0x30037990 FIDIV dword lineCount -- both operands
          * are integers fed straight into the FP divide, kept exact in 80-bit (no float
          * store). (long double)/int keeps that structure; (float) casts would round
          * each int first. Value-identical for the reachable line counts, but faithful. */
-        thumbY = (float)(((long double)cg.scoreboardScrollPos /
-                          (long double)lineCount) *
-                         (long double)thumbHeight + (long double)thumbY);
+        thumbY = (float)(((WIDE_FLOAT)cg.scoreboardScrollPos /
+                          (WIDE_FLOAT)lineCount) *
+                         (WIDE_FLOAT)thumbHeight + (WIDE_FLOAT)thumbY);
     }
 
     int visibleRows = coduo_int32_from_bits((uint32_t)visibleLineCount -
@@ -165,9 +165,9 @@ void CG_DrawScrollbar(const vec_t *color, float topY,
     if (visibleRows > 1 && lineCount > 1) {
         /* 0x300379b2 FILD visibleRows; 0x300379b6 FIDIV dword lineCount -- same exact
          * integer FP-divide as above; no (float) rounding of the operands. */
-        thumbHeight = (float)(((long double)visibleRows /
-                               (long double)lineCount) *
-                              (long double)thumbHeight);
+        thumbHeight = (float)(((WIDE_FLOAT)visibleRows /
+                               (WIDE_FLOAT)lineCount) *
+                              (WIDE_FLOAT)thumbHeight);
     }
 
     /* ---- 2. white thumb ------------------------------------------------------
@@ -178,19 +178,19 @@ void CG_DrawScrollbar(const vec_t *color, float topY,
         (uint32_t)cgame_syscall(CG_R_REGISTERSHADER,
                                 (intptr_t)cg_whiteMaterialName,
                                 CG_SB_SCROLL_SHADER_SORT));
-    drawColor[3] = (float)((long double)color[3] *
-                           (long double)CG_SB_SCROLL_THUMB_ALPHA);
+    drawColor[3] = (float)((WIDE_FLOAT)color[3] *
+                           (WIDE_FLOAT)CG_SB_SCROLL_THUMB_ALPHA);
     trap_R_SetColor(drawColor);
 
     trap_R_DrawStretchPic(
-        CG_FloatBits((float)((long double)cgs.screenXScale *
-                             (long double)CG_SB_SCROLL_THUMB_X)),
-        CG_FloatBits((float)((long double)cgs.screenYScale *
-                             (long double)thumbY)),
-        CG_FloatBits((float)((long double)cgs.screenXScale *
-                             (long double)CG_SB_SCROLL_THUMB_WIDTH)),
-        CG_FloatBits((float)((long double)cgs.screenYScale *
-                             (long double)thumbHeight)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenXScale *
+                             (WIDE_FLOAT)CG_SB_SCROLL_THUMB_X)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenYScale *
+                             (WIDE_FLOAT)thumbY)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenXScale *
+                             (WIDE_FLOAT)CG_SB_SCROLL_THUMB_WIDTH)),
+        CG_FloatBits((float)((WIDE_FLOAT)cgs.screenYScale *
+                             (WIDE_FLOAT)thumbHeight)),
         CG_FloatBits(0.0f), CG_FloatBits(0.0f),
         CG_FloatBits(1.0f), CG_FloatBits(1.0f),
         (int32_t)whiteShader);
@@ -218,8 +218,8 @@ void CG_DrawScrollbar(const vec_t *color, float topY,
                 (intptr_t)cg_scoreboardScrollUpKeyMaterialName,
                 CG_SB_SCROLL_SHADER_SORT));
         CG_DrawPic(CG_SB_SCROLL_GLYPH_X,
-                   (float)((long double)topY +
-                           (long double)CG_SB_SCROLL_UPKEY_DY),
+                   (float)((WIDE_FLOAT)topY +
+                           (WIDE_FLOAT)CG_SB_SCROLL_UPKEY_DY),
                    CG_SB_SCROLL_GLYPH_SIZE, CG_SB_SCROLL_GLYPH_SIZE, upKey);
     }
 

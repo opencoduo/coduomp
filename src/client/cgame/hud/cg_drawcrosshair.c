@@ -164,12 +164,12 @@ void CG_DrawCrosshair(void)
 
     // 0x30019e85..0x30019e90: alpha = reticle fade * cvar, stored to color[3]
     // even on the early-out paths below (FST keeps it for the compare).
-    long double alphaRaw =
+    WIDE_FLOAT alphaRaw =
         CG_DrawWeapReticle() *
-        (long double)cg_crosshairAlpha_vmCvar.value;
+        (WIDE_FLOAT)cg_crosshairAlpha_vmCvar.value;
     color[3] = (float)alphaRaw;
     // 0x30019e94..0x30019e9f: FCOMP vs 0.01f (0x3007bdb4), JNP on less.
-    if (alphaRaw < (long double)0.01f) {
+    if (alphaRaw < (WIDE_FLOAT)0.01f) {
         return;
     }
     if (cg_drawCrosshair_vmCvar.integer == 0) {  // 0x30019ea5
@@ -212,21 +212,21 @@ void CG_DrawCrosshair(void)
         // (+0x3cc) vs adsCrosshairOutFrac (+0x3d0).
         float crosshairFrac = cg.weaponPosition.adsZoomingIn ? weapon->adsCrosshairInFrac
                                               : weapon->adsCrosshairOutFrac;
-        long double frac = (long double)adsFraction -
-                           (1.0L - (long double)crosshairFrac);
+        WIDE_FLOAT frac = (WIDE_FLOAT)adsFraction -
+                           (1.0L - (WIDE_FLOAT)crosshairFrac);
 
         // 0x30019f66/0x30019f8b FCOM 0.0; TEST AH,0x41 — proceed only when > 0.
         if (frac > 0.0f) {
-            frac /= (long double)crosshairFrac;
+            frac /= (WIDE_FLOAT)crosshairFrac;
             // 0x30019f98..0x30019fa3: re-guarded after the divide.
             if (frac > 0.0f) {
                 // 0x30019fa5..0x30019fb3: sizeScale = 1 - 0.5*frac.
                 sizeScale = (float)(1.0L - 0.5f * frac);
                 // 0x30019fb7..0x30019fcb: degrees -> virtual pixels via
                 // 480/fovY, scaled by the weapon's ADS pitch offset and frac.
-                adsOffset = (float)(((long double)480.0f /
-                                     (long double)cg.refdef.fov_y) *
-                                    (long double)weapon->adsPitchOffset * frac);
+                adsOffset = (float)(((WIDE_FLOAT)480.0f /
+                                     (WIDE_FLOAT)cg.refdef.fov_y) *
+                                    (WIDE_FLOAT)weapon->adsPitchOffset * frac);
             }
         }
 
@@ -254,9 +254,9 @@ void CG_DrawCrosshair(void)
                 if (hShader != 0) {
                     // 0x3001a022..0x3001a043: size grows as the ordinary
                     // reticle shrinks: centerSize * (1.5 - sizeScale).
-                    float size = (float)((long double)weapon->reticleCenterSize *
-                                         ((long double)1.5f -
-                                          (long double)sizeScale));
+                    float size = (float)((WIDE_FLOAT)weapon->reticleCenterSize *
+                                         ((WIDE_FLOAT)1.5f -
+                                          (WIDE_FLOAT)sizeScale));
 #define sizeForX size
 #define sizeForY size
                     // 0x3001a047..0x3001a072 (y), 0x3001a076..0x3001a098 (x):
@@ -266,13 +266,13 @@ void CG_DrawCrosshair(void)
                      * refdef y/x FIADD'd straight into the chain -- integers
                      * kept exact, no (float) casts. */
                     float y = (float)(
-                        ((long double)cg.refdef.height - (long double)sizeForY) * 0.5f +
-                        (long double)cgs.screenYScale * (long double)projected[1] +
-                        (long double)cg.refdef.y);
+                        ((WIDE_FLOAT)cg.refdef.height - (WIDE_FLOAT)sizeForY) * 0.5f +
+                        (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)projected[1] +
+                        (WIDE_FLOAT)cg.refdef.y);
                     float x = (float)(
-                        ((long double)cg.refdef.width - (long double)sizeForX) * 0.5f +
-                        (long double)cgs.screenXScale * (long double)projected[0] +
-                        (long double)cg.refdef.x);
+                        ((WIDE_FLOAT)cg.refdef.width - (WIDE_FLOAT)sizeForX) * 0.5f +
+                        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)projected[0] +
+                        (WIDE_FLOAT)cg.refdef.x);
 
                     // 0x3001a09b CALL 0x3003e0f0.
                     DRAW_CROSSHAIR_STRETCH_PIC(
@@ -307,14 +307,14 @@ void CG_DrawCrosshair(void)
     // shader handle itself is NOT checked; handle 0 is passed through).
     if (weapon->reticleCenter[0] != '\0') {
         // 0x3001a0e8..0x3001a106: projected point scaled to real pixels.
-        long double screenXScaleRaw = (long double)cgs.screenXScale;
+        WIDE_FLOAT screenXScaleRaw = (WIDE_FLOAT)cgs.screenXScale;
         int32_t weaponType = weapon->weaponType;
         float projX = (float)(screenXScaleRaw *
-                              (long double)projected[0]);
-        float projY = (float)((long double)cgs.screenYScale *
-                              (long double)projected[1]);
+                              (WIDE_FLOAT)projected[0]);
+        float projY = (float)((WIDE_FLOAT)cgs.screenYScale *
+                              (WIDE_FLOAT)projected[1]);
         // 0x3001a10a/0x3001a110: FILD reticleCenterSize.
-        float centerSize = (float)(long double)weapon->reticleCenterSize;
+        float centerSize = (float)(WIDE_FLOAT)weapon->reticleCenterSize;
         float x;
         float y;
 
@@ -344,14 +344,14 @@ void CG_DrawCrosshair(void)
             // by the fractional second.
                 remainder = grenadeTimeLeft % 1000;
                 cg.grenadePulseLastSpecialTime = grenadeTimeLeft;
-                centerSize = (float)((long double)remainder * 0.01f +
-                                     (long double)centerSize);
+                centerSize = (float)((WIDE_FLOAT)remainder * 0.01f +
+                                     (WIDE_FLOAT)centerSize);
             }
         }
 
         // 0x3001a18c..0x3001a19c: ADS shrink applies after the pulse growth.
-        centerSize = (float)((long double)centerSize *
-                             (long double)sizeScale);
+        centerSize = (float)((WIDE_FLOAT)centerSize *
+                             (WIDE_FLOAT)sizeScale);
 #define centerSizeForX centerSize
 #define centerSizeForY centerSize
 
@@ -359,15 +359,15 @@ void CG_DrawCrosshair(void)
         // the scaled projection here (opposite term order vs the ADS overlay).
         /* 0x3001a1a0/0x3001a1dc: height/width FILD'd, y/x FIADD'd -- ints exact,
          * no (float) casts. */
-        long double centerYRaw =
-            (long double)cg.refdef.height - (long double)centerSizeForY;
+        WIDE_FLOAT centerYRaw =
+            (WIDE_FLOAT)cg.refdef.height - (WIDE_FLOAT)centerSizeForY;
         int32_t hCenterShader =
             (int32_t)cg_weaponInfos[weaponIndex].reticleCenterShader;
         y = (float)(centerYRaw * 0.5f +
-                    (long double)cg.refdef.y + (long double)projY);
-        x = (float)(((long double)cg.refdef.width -
-                     (long double)centerSizeForX) * 0.5f +
-                    (long double)cg.refdef.x + (long double)projX);
+                    (WIDE_FLOAT)cg.refdef.y + (WIDE_FLOAT)projY);
+        x = (float)(((WIDE_FLOAT)cg.refdef.width -
+                     (WIDE_FLOAT)centerSizeForX) * 0.5f +
+                    (WIDE_FLOAT)cg.refdef.x + (WIDE_FLOAT)projX);
 
         // 0x3001a1f9 CALL 0x3003e0f0 with cg_weaponInfos[i].reticleCenterShader.
         DRAW_CROSSHAIR_STRETCH_PIC(
@@ -384,12 +384,12 @@ void CG_DrawCrosshair(void)
     if (weapon->reticleSide[0] != '\0') {
         float spreadX;
         float minSpread;
-        long double reticleFade;
-        long double aimFracRaw;
-        long double spreadRaw;
-        long double maxSpreadDelta;
-        long double spreadScaled;
-        long double spreadYRaw;
+        WIDE_FLOAT reticleFade;
+        WIDE_FLOAT aimFracRaw;
+        WIDE_FLOAT spreadRaw;
+        WIDE_FLOAT maxSpreadDelta;
+        WIDE_FLOAT spreadScaled;
+        WIDE_FLOAT spreadYRaw;
         int32_t serverTime;
         int32_t hSideShader;
         int32_t i;
@@ -398,13 +398,13 @@ void CG_DrawCrosshair(void)
         // the aim spread rises. The aim product is read only after the call
         // and remains unrounded in x87 for the subtraction and multiplies.
         reticleFade = CG_DrawWeapReticle();
-        aimFracRaw = (long double)cg.predictedPlayerState.aimSpreadScale *
-                     (long double)(1.0f / 255.0f);
+        aimFracRaw = (WIDE_FLOAT)cg.predictedPlayerState.aimSpreadScale *
+                     (WIDE_FLOAT)(1.0f / 255.0f);
         alphaRaw = reticleFade * (1.0L - aimFracRaw) *
-                   (long double)cg_crosshairAlpha_vmCvar.value;
+                   (WIDE_FLOAT)cg_crosshairAlpha_vmCvar.value;
         color[3] = (float)alphaRaw;  // FST at 0x3001a235
         // 0x3001a239..0x3001a24c: clamped up to the cvar minimum.
-        if (alphaRaw < (long double)cg_crosshairAlphaMin_vmCvar.value) {
+        if (alphaRaw < (WIDE_FLOAT)cg_crosshairAlphaMin_vmCvar.value) {
             color[3] = cg_crosshairAlphaMin_vmCvar.value;
         }
         // 0x3001a250..0x3001a257.
@@ -426,25 +426,25 @@ void CG_DrawCrosshair(void)
         // then apply the ADS shrink scale. This is retained in x87: the first
         // axis is rounded at 0x3001a2a7, while the second remains live through
         // its clamp and all four loop iterations.
-        maxSpreadDelta = (long double)weapon->maxSpread - spreadRaw;
-        aimFracRaw = (long double)cg.predictedPlayerState.aimSpreadScale *
-                     (long double)(1.0f / 255.0f);
+        maxSpreadDelta = (WIDE_FLOAT)weapon->maxSpread - spreadRaw;
+        aimFracRaw = (WIDE_FLOAT)cg.predictedPlayerState.aimSpreadScale *
+                     (WIDE_FLOAT)(1.0f / 255.0f);
         spreadScaled = (spreadRaw + maxSpreadDelta * aimFracRaw) *
-                       (long double)sizeScale;
+                       (WIDE_FLOAT)sizeScale;
 
         // 0x3001a299..0x3001a2b7: separate horizontal/vertical pixel spreads
         // (640/fovX vs 480/fovY degrees-to-virtual-pixels).
-        spreadX = (float)(((long double)640.0f /
-                           (long double)cg.refdef.fov_x) * spreadScaled);
-        spreadYRaw = ((long double)480.0f /
-                      (long double)cg.refdef.fov_y) * spreadScaled;
+        spreadX = (float)(((WIDE_FLOAT)640.0f /
+                           (WIDE_FLOAT)cg.refdef.fov_x) * spreadScaled);
+        spreadYRaw = ((WIDE_FLOAT)480.0f /
+                      (WIDE_FLOAT)cg.refdef.fov_y) * spreadScaled;
         // 0x3001a2b9..0x3001a2e7: both clamped up to reticleMinOfs.
-        minSpread = (float)(long double)weapon->reticleMinOfs;
+        minSpread = (float)(WIDE_FLOAT)weapon->reticleMinOfs;
         if (spreadX < minSpread) {
             spreadX = minSpread;
         }
-        if (spreadYRaw < (long double)minSpread) {
-            spreadYRaw = (long double)minSpread;
+        if (spreadYRaw < (WIDE_FLOAT)minSpread) {
+            spreadYRaw = (WIDE_FLOAT)minSpread;
         }
 
         // 0x3001a2eb/0x3001a2f1: side shader fetched once, before the arrays.
@@ -477,20 +477,20 @@ void CG_DrawCrosshair(void)
 
         // 0x3001a39d..0x3001a4a7: four rotated quads.
         for (i = 0; i < 4; i++) {
-            long double yRaw;
-            long double xRaw;
+            WIDE_FLOAT yRaw;
+            WIDE_FLOAT xRaw;
 
             if (i != 0) {
                 /* 0x3001a39d reloads this pointer before iterations 1..3. */
                 weapon = cg.currentWeaponInfo;
             }
             // 0x3001a3a3/0x3001a3b2: recomputed each pass.
-            float sideSize = (float)((long double)weapon->reticleSideSize *
-                                     (long double)sizeScale);
+            float sideSize = (float)((WIDE_FLOAT)weapon->reticleSideSize *
+                                     (WIDE_FLOAT)sizeScale);
 #define sideSizeForX sideSize
 #define sideSizeForY sideSize
             // 0x3001a3ab/0x3001a3c3/0x3001a3d0: odd pieces rotate 90 degrees.
-            float angle = (float)((long double)(i & 1) * 90.0f);
+            float angle = (float)((WIDE_FLOAT)(i & 1) * 90.0f);
             // 0x3001a3d6/0x3001a3f3: t1 = 0,0,1,1.
             float t1 =
                 (float)(coduo_int32_sar((uint32_t)i, 1) & 1);
@@ -502,26 +502,26 @@ void CG_DrawCrosshair(void)
             // order matches the FADD/FSUBP stream exactly.
             /* 0x3001a484/0x3001a436: refdef width/height FILD'd into FMUL 0.5,
              * refdef x/y FIADD'd -- integers exact, no (float) casts. */
-            yRaw = spreadYRaw * (long double)dir[i][1];
-            yRaw += (long double)projected[1];
-            yRaw *= (long double)cgs.screenYScale;
-            yRaw += (long double)sideSizeForY * (long double)align[i][1];
-            yRaw += (long double)nudge[i][1];
-            yRaw -= (long double)sideSizeForY * (long double)dir[i][1] *
-                    (long double)weapon->hipReticleSidePos;
-            yRaw += (long double)cg.refdef.height * 0.5f;
-            yRaw += (long double)cg.refdef.y;
+            yRaw = spreadYRaw * (WIDE_FLOAT)dir[i][1];
+            yRaw += (WIDE_FLOAT)projected[1];
+            yRaw *= (WIDE_FLOAT)cgs.screenYScale;
+            yRaw += (WIDE_FLOAT)sideSizeForY * (WIDE_FLOAT)align[i][1];
+            yRaw += (WIDE_FLOAT)nudge[i][1];
+            yRaw -= (WIDE_FLOAT)sideSizeForY * (WIDE_FLOAT)dir[i][1] *
+                    (WIDE_FLOAT)weapon->hipReticleSidePos;
+            yRaw += (WIDE_FLOAT)cg.refdef.height * 0.5f;
+            yRaw += (WIDE_FLOAT)cg.refdef.y;
             float y = (float)yRaw;
 
-            xRaw = (long double)spreadX * (long double)dir[i][0];
-            xRaw += (long double)projected[0];
-            xRaw *= (long double)cgs.screenXScale;
-            xRaw += (long double)sideSizeForX * (long double)align[i][0];
-            xRaw += (long double)nudge[i][0];
-            xRaw -= (long double)sideSizeForX * (long double)dir[i][0] *
-                    (long double)weapon->hipReticleSidePos;
-            xRaw += (long double)cg.refdef.width * 0.5f;
-            xRaw += (long double)cg.refdef.x;
+            xRaw = (WIDE_FLOAT)spreadX * (WIDE_FLOAT)dir[i][0];
+            xRaw += (WIDE_FLOAT)projected[0];
+            xRaw *= (WIDE_FLOAT)cgs.screenXScale;
+            xRaw += (WIDE_FLOAT)sideSizeForX * (WIDE_FLOAT)align[i][0];
+            xRaw += (WIDE_FLOAT)nudge[i][0];
+            xRaw -= (WIDE_FLOAT)sideSizeForX * (WIDE_FLOAT)dir[i][0] *
+                    (WIDE_FLOAT)weapon->hipReticleSidePos;
+            xRaw += (WIDE_FLOAT)cg.refdef.width * 0.5f;
+            xRaw += (WIDE_FLOAT)cg.refdef.x;
             float x = (float)xRaw;
 
             // 0x3001a49b CALL 0x3003e200 (10 args, ADD ESP,0x28): the trap-75

@@ -145,15 +145,15 @@ void CG_DrawMatchTimeout(void)
     /* 0x3001bc90 FILD [width]; 0x3001bca1 FSUBR 640.0f -- width is FILDed straight
      * into the subtract (no float store), so it stays exact in 80-bit; no (float)
      * cast. */
-    float x = (float)(((long double)CG_TIMEOUT_SCREEN_WIDTH -
-                       (long double)width) * (long double)CG_TIMEOUT_HALF);
+    float x = (float)(((WIDE_FLOAT)CG_TIMEOUT_SCREEN_WIDTH -
+                       (WIDE_FLOAT)width) * (WIDE_FLOAT)CG_TIMEOUT_HALF);
 
     int32_t height = coduo_int32_from_bits((uint32_t)cgame_syscall(
         CG_R_TEXT_HEIGHT, 0, CG_FloatBits(CG_TIMEOUT_SCALE)));
     /* 0x3001bcd3 FILD [height]; 0x3001bcdf FSUBR 480.0f -- direct FILD, no float
      * store; height stays exact in 80-bit. No (float) cast. */
-    float y = (float)(((long double)CG_TIMEOUT_SCREEN_HEIGHT -
-                       (long double)height) * (long double)CG_TIMEOUT_HALF);
+    float y = (float)(((WIDE_FLOAT)CG_TIMEOUT_SCREEN_HEIGHT -
+                       (WIDE_FLOAT)height) * (WIDE_FLOAT)CG_TIMEOUT_HALF);
 
     /* Draw the centered line in white (same 10-slot trap-54 draw shape as the
      * sibling emitters). */

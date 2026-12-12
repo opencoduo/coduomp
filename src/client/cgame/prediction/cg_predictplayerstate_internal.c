@@ -176,8 +176,8 @@ void CG_PredictPlayerState_Internal(void)
              * ADD into [0x30483214] = cg.predictedPlayerState.deltaAngles[1]. */
             int32_t yawDeltaShort =
                 coduo_fp_to_i32_extended(
-                    (long double)moverAngleDelta[1] *
-                    (long double)ANGLE2SHORT_SCALE) &
+                    (WIDE_FLOAT)moverAngleDelta[1] *
+                    (WIDE_FLOAT)ANGLE2SHORT_SCALE) &
                 0xffff;
             cg.predictedPlayerState.deltaAngles[1] = coduo_int32_from_bits(
                 (uint32_t)cg.predictedPlayerState.deltaAngles[1] +
@@ -195,24 +195,24 @@ void CG_PredictPlayerState_Internal(void)
 
             vec3_t miss;
             miss[0] = (float)(
-                (long double)oldPlayerState.psOrigin[0] -
-                (long double)adjustedOrigin[0]);
+                (WIDE_FLOAT)oldPlayerState.psOrigin[0] -
+                (WIDE_FLOAT)adjustedOrigin[0]);
             miss[1] = (float)(
-                (long double)oldPlayerState.psOrigin[1] -
-                (long double)adjustedOrigin[1]);
+                (WIDE_FLOAT)oldPlayerState.psOrigin[1] -
+                (WIDE_FLOAT)adjustedOrigin[1]);
             /* Asymmetric per-component spill: miss[0]/miss[1] are FSTP'd and squared
              * as float*float (0x30035bc3/0x30035bd2), but miss[2] is FST-kept
              * (0x30035be1 FST [ESP+0x20]) so its square is the unrounded st0 times
              * the stored float copy. The sqrt is likewise FST-kept (0x30035bff) and
              * compared UNROUNDED against 0.1f (0x30035c03) -- both Class 8. */
-            const long double miss2raw =
-                (long double)oldPlayerState.psOrigin[2] -
-                (long double)adjustedOrigin[2];
+            const WIDE_FLOAT miss2raw =
+                (WIDE_FLOAT)oldPlayerState.psOrigin[2] -
+                (WIDE_FLOAT)adjustedOrigin[2];
             miss[2] = (float)miss2raw;
-            const long double missDistanceRaw =
-                sqrtl((miss2raw * (long double)miss[2] +
-                       (long double)miss[1] * (long double)miss[1]) +
-                      (long double)miss[0] * (long double)miss[0]);
+            const WIDE_FLOAT missDistanceRaw =
+                sqrtl((miss2raw * (WIDE_FLOAT)miss[2] +
+                       (WIDE_FLOAT)miss[1] * (WIDE_FLOAT)miss[1]) +
+                      (WIDE_FLOAT)miss[0] * (WIDE_FLOAT)miss[0]);
             const float missDistance = (float)missDistanceRaw;
             if (missDistanceRaw > 0.1f) {
                 if (cg_showmiss_vmCvar.integer != 0) {
@@ -226,10 +226,10 @@ void CG_PredictPlayerState_Internal(void)
                     /* elapsed enters via bare FILD (0x30035c52) -- no (float) cast;
                      * cg.time deltas exceed 2^24 and an explicit cast would round
                      * (Class 4). */
-                    long double decayRaw =
-                        ((long double)cg_errordecay_vmCvar.value -
-                         (long double)elapsed) /
-                        (long double)cg_errordecay_vmCvar.value;
+                    WIDE_FLOAT decayRaw =
+                        ((WIDE_FLOAT)cg_errordecay_vmCvar.value -
+                         (WIDE_FLOAT)elapsed) /
+                        (WIDE_FLOAT)cg_errordecay_vmCvar.value;
                     float decay = (float)decayRaw;
                     if (decayRaw < 0.0L) {
                         decay = 0.0f;
@@ -239,45 +239,45 @@ void CG_PredictPlayerState_Internal(void)
                                          (double)decay);
                     }
                     cg.predictedError[0] = (float)(
-                        (long double)cg.predictedError[0] *
-                        (long double)decay);
+                        (WIDE_FLOAT)cg.predictedError[0] *
+                        (WIDE_FLOAT)decay);
                     cg.predictedError[1] = (float)(
-                        (long double)cg.predictedError[1] *
-                        (long double)decay);
+                        (WIDE_FLOAT)cg.predictedError[1] *
+                        (WIDE_FLOAT)decay);
                     /* The Z product at 0x30035cce remains in ST0 across the
                      * common X/Y tail and is not rounded before miss[2] is
                      * added. */
-                    long double scaledZRaw =
-                        (long double)cg.predictedError[2] *
-                        (long double)decay;
+                    WIDE_FLOAT scaledZRaw =
+                        (WIDE_FLOAT)cg.predictedError[2] *
+                        (WIDE_FLOAT)decay;
 
                     float correctedX = (float)(
-                        (long double)cg.predictedError[0] +
-                        (long double)miss[0]);
+                        (WIDE_FLOAT)cg.predictedError[0] +
+                        (WIDE_FLOAT)miss[0]);
                     int32_t errorTime = cg.oldTime;
                     cg.predictedErrorTime = errorTime;
                     cg.predictedError[0] = correctedX;
                     cg.predictedError[1] = (float)(
-                        (long double)cg.predictedError[1] +
-                        (long double)miss[1]);
+                        (WIDE_FLOAT)cg.predictedError[1] +
+                        (WIDE_FLOAT)miss[1]);
                     cg.predictedError[2] = (float)(
-                        scaledZRaw + (long double)miss[2]);
+                        scaledZRaw + (WIDE_FLOAT)miss[2]);
                 } else {
-                    long double scaledZRaw = 0.0f;
+                    WIDE_FLOAT scaledZRaw = 0.0f;
                     cg.predictedError[1] = 0.0f;
                     cg.predictedError[0] = 0.0f;
 
                     float correctedX = (float)(
-                        (long double)cg.predictedError[0] +
-                        (long double)miss[0]);
+                        (WIDE_FLOAT)cg.predictedError[0] +
+                        (WIDE_FLOAT)miss[0]);
                     int32_t errorTime = cg.oldTime;
                     cg.predictedErrorTime = errorTime;
                     cg.predictedError[0] = correctedX;
                     cg.predictedError[1] = (float)(
-                        (long double)cg.predictedError[1] +
-                        (long double)miss[1]);
+                        (WIDE_FLOAT)cg.predictedError[1] +
+                        (WIDE_FLOAT)miss[1]);
                     cg.predictedError[2] = (float)(
-                        scaledZRaw + (long double)miss[2]);
+                        scaledZRaw + (WIDE_FLOAT)miss[2]);
                 }
             }
         }
@@ -359,11 +359,11 @@ void CG_PredictPlayerState_Internal(void)
                                      velocityDirection);
                 /* horizontalDot is kept in st0 and compared UNROUNDED against
                  * 0.80000001f (FCOMP at 0x30035eef); a float local would round it. */
-                const long double horizontalDot =
-                    (long double)velocityDirection[0] *
-                        (long double)away[0] +
-                    (long double)velocityDirection[1] *
-                        (long double)away[1];
+                const WIDE_FLOAT horizontalDot =
+                    (WIDE_FLOAT)velocityDirection[0] *
+                        (WIDE_FLOAT)away[0] +
+                    (WIDE_FLOAT)velocityDirection[1] *
+                        (WIDE_FLOAT)away[1];
                 if (velocitySpeed < 1.0f || horizontalDot > 0.80000001f) {
                     hitEntity->predictionCollisionActive = qtrue;
                     predictionCollisionEntity = hitEntity;

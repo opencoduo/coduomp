@@ -340,11 +340,11 @@ qboolean SV_AuthorizeGuidRecentlySeen(int32_t guid)
         const serverAuthorizeGuidCacheEntry_t *const entry =
             &svs.authorizeGuidCache[slot];
         if (entry->numericGuid == guid) {
-            const long double age =
-                (long double)(svs.time - entry->cacheTime);
-            const long double duration =
-                (long double)sv_kickBanTime->value *
-                (long double)(float)
+            const WIDE_FLOAT age =
+                (WIDE_FLOAT)(svs.time - entry->cacheTime);
+            const WIDE_FLOAT duration =
+                (WIDE_FLOAT)sv_kickBanTime->value *
+                (WIDE_FLOAT)(float)
                     SERVER_AUTHORIZE_MILLISECONDS_PER_SECOND;
 
             /* Both originals retain the operands on x87 and accept equality

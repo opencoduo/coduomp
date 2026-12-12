@@ -163,9 +163,9 @@ qboolean CG_CalcMuzzlePoint(const char *weaponName, int32_t entityNum,
 
             /* 30048c07-0x30048c34: muzzle += 19.0f * forward. */
             /* 0x30048c07..0x30048c34: each product stays on the x87 stack into its FADD. */
-            muzzle[0] = (float)((long double)forward[0] * CG_MUZZLE_LMG_ADS_FORWARD + muzzle[0]);
-            muzzle[1] = (float)((long double)forward[1] * CG_MUZZLE_LMG_ADS_FORWARD + muzzle[1]);
-            muzzle[2] = (float)((long double)forward[2] * CG_MUZZLE_LMG_ADS_FORWARD + muzzle[2]);
+            muzzle[0] = (float)((WIDE_FLOAT)forward[0] * CG_MUZZLE_LMG_ADS_FORWARD + muzzle[0]);
+            muzzle[1] = (float)((WIDE_FLOAT)forward[1] * CG_MUZZLE_LMG_ADS_FORWARD + muzzle[1]);
+            muzzle[2] = (float)((WIDE_FLOAT)forward[2] * CG_MUZZLE_LMG_ADS_FORWARD + muzzle[2]);
         }
 
         /* 30048c3c-0x30048c58: apply the view-anchored spin offset. leanFraction

@@ -87,8 +87,8 @@ void CG_DrawStringExt(int modeFlag, int adjustFlag, const vec_t *color,
     /* height*0.8f + y, then height/48.0f (arg2 / arg4 before any rescale). Both
      * chains stay on the x87 stack UNROUNDED (long double) until the outgoing
      * argument spills at 0x3001cec1..0x3001ced1. */
-    long double sum =
-        (long double)height * (long double)CG_DRAW54_SUM_SCALE;
+    WIDE_FLOAT sum =
+        (WIDE_FLOAT)height * (WIDE_FLOAT)CG_DRAW54_SUM_SCALE;
 
     /* 0x3001ce4f..0x3001ce6a: the first three local-white dwords are stored
      * before y is added; the alpha dword follows that addition. */
@@ -96,12 +96,12 @@ void CG_DrawStringExt(int modeFlag, int adjustFlag, const vec_t *color,
     whiteColor[0] = 1.0f;
     whiteColor[1] = 1.0f;
     whiteColor[2] = 1.0f;
-    sum += (long double)y;
+    sum += (WIDE_FLOAT)y;
     whiteColor[3] = 1.0f;
 
-    long double scale =
-        (long double)height * (long double)CG_DRAW54_HEIGHT_SCALE;
-    long double widthRaw;
+    WIDE_FLOAT scale =
+        (WIDE_FLOAT)height * (WIDE_FLOAT)CG_DRAW54_HEIGHT_SCALE;
+    WIDE_FLOAT widthRaw;
 
     /* EDX == 0 -> CG_AdjustFrom640 rescale of x/width by screenXScale and of
      * y-sum/height-scale by screenYScale. The machine code computes 1.0f/scale
@@ -111,19 +111,19 @@ void CG_DrawStringExt(int modeFlag, int adjustFlag, const vec_t *color,
      * (FMULP ST3, 0x3001cea4) while the height-scale multiplies the reciprocal
      * ROUNDED to float (FST 0x3001cea0 / FLD 0x3001ceaa / FMULP ST2). */
     if (!useRawCoordinates) {
-        long double invX =
-            (long double)1.0f / (long double)cgs.screenXScale;
-        x = (float)((long double)x * invX);             /* FSTP 0x3001ce90 */
+        WIDE_FLOAT invX =
+            (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenXScale;
+        x = (float)((WIDE_FLOAT)x * invX);             /* FSTP 0x3001ce90 */
         {
-            long double invY =
-                (long double)1.0f / (long double)cgs.screenYScale;
+            WIDE_FLOAT invY =
+                (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenYScale;
             float invYRounded = (float)invY;               /* FST 0x3001cea0  */
             sum   = sum * invY;                            /* 0x3001cea4      */
-            widthRaw = (long double)width * invX;
+            widthRaw = (WIDE_FLOAT)width * invX;
             scale = scale * invYRounded;                   /* 0x3001ceae      */
         }
     } else {
-        widthRaw = (long double)width;
+        widthRaw = (WIDE_FLOAT)width;
     }
 
     const vec_t *colorArg = color ? color : whiteColor;

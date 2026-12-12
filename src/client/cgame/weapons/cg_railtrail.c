@@ -91,24 +91,24 @@ void CG_RailTrail(int32_t colorIndex, const vec3_t start, const vec3_t end)
             /* i enters via a bare FILD fed straight into FMUL 0.3926991f (0x30043350
              * FILD; 0x30043354 FMUL) with no FSTP DWORD between, so drop the (float)
              * cast (Class 4). Constant 0x3007bedc = 0x3ec90fdb = 0.3926991f (2*pi/16). */
-            float angle = (float)((long double)i *
-                                  (long double)0.3926991f);
+            float angle = (float)((WIDE_FLOAT)i *
+                                  (WIDE_FLOAT)0.3926991f);
             float sine;
             float cosine;
             coduo_x87_sincosf(angle, &sine, &cosine);
-            float s = (float)((long double)sine * (long double)radius);
-            float c = (float)((long double)cosine * (long double)radius);
+            float s = (float)((WIDE_FLOAT)sine * (WIDE_FLOAT)radius);
+            float c = (float)((WIDE_FLOAT)cosine * (WIDE_FLOAT)radius);
             /* 0x30043397..0x300433db keeps both products live through FADDP
              * and adds the start component before the sole float store. */
-            points[i][0] = (float)((long double)radial[0] * (long double)c +
-                                   (long double)tangent[0] * (long double)s +
-                                   (long double)start[0]);
-            points[i][1] = (float)((long double)radial[1] * (long double)c +
-                                   (long double)tangent[1] * (long double)s +
-                                   (long double)start[1]);
-            points[i][2] = (float)((long double)radial[2] * (long double)c +
-                                   (long double)tangent[2] * (long double)s +
-                                   (long double)start[2]);
+            points[i][0] = (float)((WIDE_FLOAT)radial[0] * (WIDE_FLOAT)c +
+                                   (WIDE_FLOAT)tangent[0] * (WIDE_FLOAT)s +
+                                   (WIDE_FLOAT)start[0]);
+            points[i][1] = (float)((WIDE_FLOAT)radial[1] * (WIDE_FLOAT)c +
+                                   (WIDE_FLOAT)tangent[1] * (WIDE_FLOAT)s +
+                                   (WIDE_FLOAT)start[1]);
+            points[i][2] = (float)((WIDE_FLOAT)radial[2] * (WIDE_FLOAT)c +
+                                   (WIDE_FLOAT)tangent[2] * (WIDE_FLOAT)s +
+                                   (WIDE_FLOAT)start[2]);
         }
 
         for (i = 0; i < RAIL_RING_SEGMENTS; ++i) {

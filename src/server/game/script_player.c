@@ -541,9 +541,9 @@ void PlayerCmd_getFractionStartAmmo(uint32_t entityNum)
 
     /* 0x465f6..0x46608: fild reserve, fild start, fdivp, one float rounding
      * at the result store — neither integer is rounded to float first. */
-    Scr_AddFloat((float)((long double)
+    Scr_AddFloat((float)((WIDE_FLOAT)
                              ent->client->ps.ammo[weaponInfo->ammoIndex] /
-                         (long double)weaponInfo->startAmmo));
+                         (WIDE_FLOAT)weaponInfo->startAmmo));
 }
 
 /* VERIFIED_DECOMPILER(0x4662a, 5662a_PlayerCmd_getFractionMaxAmmo.c, VERIFY-SCRIPT-PLAYER-CMDS-2026-06-17): DATAFLOW_VERIFIED; unowned/maxAmmo<=0 one result, reserve zero, and reserve/max ratio checked. */
@@ -958,7 +958,7 @@ void PlayerCmd_finishPlayerDamage(uint32_t entityNum)
 
         /* Stock 0x476ba: (int)(fild(damage) * knockbackScale) fistp-direct. */
         knockback = game_compat_int32_from_long_double_trunc(
-            (long double)damage * (long double)knockbackScale);
+            (WIDE_FLOAT)damage * (WIDE_FLOAT)knockbackScale);
         if (knockback > PLAYER_DAMAGE_KNOCKBACK_MAX) {
             knockback = PLAYER_DAMAGE_KNOCKBACK_MAX;
         }

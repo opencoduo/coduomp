@@ -165,8 +165,8 @@ qboolean CG_DrawFollowingMessage(void)
     {
         int32_t centeredWidth = coduo_int32_from_bits(
             (uint32_t)CG_FOLLOW_SCREEN_WIDTH - (uint32_t)width);
-        x = (float)((long double)centeredWidth *
-                    (long double)CG_FOLLOW_HALF);
+        x = (float)((WIDE_FLOAT)centeredWidth *
+                    (WIDE_FLOAT)CG_FOLLOW_HALF);
     }
 
     cgame_syscall(CG_R_TEXT_PAINT,

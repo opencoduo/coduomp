@@ -89,24 +89,24 @@ void RemoveColinearPoints(winding_t *winding)
              axis < CM_PATCH_VECTOR_AXIS_COUNT;
              ++axis) {
             nextEdge[axis] = (float)(
-                (long double)winding->p[nextIndex][axis] -
-                (long double)winding->p[pointIndex][axis]);
+                (WIDE_FLOAT)winding->p[nextIndex][axis] -
+                (WIDE_FLOAT)winding->p[pointIndex][axis]);
             previousEdge[axis] = (float)(
-                (long double)winding->p[pointIndex][axis] -
-                (long double)winding->p[previousIndex][axis]);
+                (WIDE_FLOAT)winding->p[pointIndex][axis] -
+                (WIDE_FLOAT)winding->p[previousIndex][axis]);
         }
 
         (void)VectorNormalize2(nextEdge, nextEdge);
         (void)VectorNormalize2(previousEdge, previousEdge);
 
-        const long double dot =
-            ((long double)previousEdge[2] *
-                 (long double)nextEdge[2] +
-             (long double)previousEdge[1] *
-                 (long double)nextEdge[1]) +
-            (long double)previousEdge[0] *
-                (long double)nextEdge[0];
-        if (dot < (long double)CM_WINDING_COLINEAR_DOT_EPSILON) {
+        const WIDE_FLOAT dot =
+            ((WIDE_FLOAT)previousEdge[2] *
+                 (WIDE_FLOAT)nextEdge[2] +
+             (WIDE_FLOAT)previousEdge[1] *
+                 (WIDE_FLOAT)nextEdge[1]) +
+            (WIDE_FLOAT)previousEdge[0] *
+                (WIDE_FLOAT)nextEdge[0];
+        if (dot < (WIDE_FLOAT)CM_WINDING_COLINEAR_DOT_EPSILON) {
             keptPoints[keptCount][0] = winding->p[pointIndex][0];
             keptPoints[keptCount][1] = winding->p[pointIndex][1];
             keptPoints[keptCount][2] = winding->p[pointIndex][2];
@@ -131,28 +131,28 @@ void WindingPlane(const winding_t *winding, vec3_t normal,
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         edge0[axis] = (float)(
-            (long double)winding->p[1][axis] -
-            (long double)winding->p[0][axis]);
+            (WIDE_FLOAT)winding->p[1][axis] -
+            (WIDE_FLOAT)winding->p[0][axis]);
         edge1[axis] = (float)(
-            (long double)winding->p[2][axis] -
-            (long double)winding->p[0][axis]);
+            (WIDE_FLOAT)winding->p[2][axis] -
+            (WIDE_FLOAT)winding->p[0][axis]);
     }
 
     normal[0] = (float)(
-        (long double)edge1[1] * (long double)edge0[2] -
-        (long double)edge1[2] * (long double)edge0[1]);
+        (WIDE_FLOAT)edge1[1] * (WIDE_FLOAT)edge0[2] -
+        (WIDE_FLOAT)edge1[2] * (WIDE_FLOAT)edge0[1]);
     normal[1] = (float)(
-        (long double)edge1[2] * (long double)edge0[0] -
-        (long double)edge1[0] * (long double)edge0[2]);
+        (WIDE_FLOAT)edge1[2] * (WIDE_FLOAT)edge0[0] -
+        (WIDE_FLOAT)edge1[0] * (WIDE_FLOAT)edge0[2]);
     normal[2] = (float)(
-        (long double)edge1[0] * (long double)edge0[1] -
-        (long double)edge1[1] * (long double)edge0[0]);
+        (WIDE_FLOAT)edge1[0] * (WIDE_FLOAT)edge0[1] -
+        (WIDE_FLOAT)edge1[1] * (WIDE_FLOAT)edge0[0]);
     (void)VectorNormalize2(normal, normal);
 
     *distance = (float)(
-        ((long double)winding->p[0][0] * (long double)normal[0] +
-         (long double)winding->p[0][2] * (long double)normal[2]) +
-        (long double)winding->p[0][1] * (long double)normal[1]);
+        ((WIDE_FLOAT)winding->p[0][0] * (WIDE_FLOAT)normal[0] +
+         (WIDE_FLOAT)winding->p[0][2] * (WIDE_FLOAT)normal[2]) +
+        (WIDE_FLOAT)winding->p[0][1] * (WIDE_FLOAT)normal[1]);
 }
 
 /* CoDUOMP.exe 0x00421a70; coduo_lnxded 0x08051863. */
@@ -168,31 +168,31 @@ float WindingArea(const winding_t *winding)
              axis < CM_PATCH_VECTOR_AXIS_COUNT;
              ++axis) {
             edge0[axis] = (float)(
-                (long double)winding->p[pointIndex - 1][axis] -
-                (long double)winding->p[0][axis]);
+                (WIDE_FLOAT)winding->p[pointIndex - 1][axis] -
+                (WIDE_FLOAT)winding->p[0][axis]);
             edge1[axis] = (float)(
-                (long double)winding->p[pointIndex][axis] -
-                (long double)winding->p[0][axis]);
+                (WIDE_FLOAT)winding->p[pointIndex][axis] -
+                (WIDE_FLOAT)winding->p[0][axis]);
         }
 
         vec3_t cross;
         cross[0] = (float)(
-            (long double)edge1[1] * (long double)edge0[2] -
-            (long double)edge1[2] * (long double)edge0[1]);
+            (WIDE_FLOAT)edge1[1] * (WIDE_FLOAT)edge0[2] -
+            (WIDE_FLOAT)edge1[2] * (WIDE_FLOAT)edge0[1]);
         cross[1] = (float)(
-            (long double)edge1[2] * (long double)edge0[0] -
-            (long double)edge1[0] * (long double)edge0[2]);
+            (WIDE_FLOAT)edge1[2] * (WIDE_FLOAT)edge0[0] -
+            (WIDE_FLOAT)edge1[0] * (WIDE_FLOAT)edge0[2]);
         cross[2] = (float)(
-            (long double)edge1[0] * (long double)edge0[1] -
-            (long double)edge1[1] * (long double)edge0[0]);
+            (WIDE_FLOAT)edge1[0] * (WIDE_FLOAT)edge0[1] -
+            (WIDE_FLOAT)edge1[1] * (WIDE_FLOAT)edge0[0]);
 
-        const long double lengthSquared =
-            ((long double)cross[2] * (long double)cross[2] +
-             (long double)cross[1] * (long double)cross[1]) +
-            (long double)cross[0] * (long double)cross[0];
+        const WIDE_FLOAT lengthSquared =
+            ((WIDE_FLOAT)cross[2] * (WIDE_FLOAT)cross[2] +
+             (WIDE_FLOAT)cross[1] * (WIDE_FLOAT)cross[1]) +
+            (WIDE_FLOAT)cross[0] * (WIDE_FLOAT)cross[0];
         const float length = (float)coduomp_crt_sqrtl(lengthSquared);
-        area = (float)((long double)length * 0.5L +
-                       (long double)area);
+        area = (float)((WIDE_FLOAT)length * 0.5L +
+                       (WIDE_FLOAT)area);
     }
     return area;
 }
@@ -234,18 +234,18 @@ void WindingCenter(const winding_t *winding, vec3_t center)
     for (int32_t pointIndex = 0;
          pointIndex < winding->numpoints;
          ++pointIndex) {
-        center[0] = (float)((long double)center[0] +
-                            (long double)winding->p[pointIndex][0]);
-        center[1] = (float)((long double)center[1] +
-                            (long double)winding->p[pointIndex][1]);
-        center[2] = (float)((long double)center[2] +
-                            (long double)winding->p[pointIndex][2]);
+        center[0] = (float)((WIDE_FLOAT)center[0] +
+                            (WIDE_FLOAT)winding->p[pointIndex][0]);
+        center[1] = (float)((WIDE_FLOAT)center[1] +
+                            (WIDE_FLOAT)winding->p[pointIndex][1]);
+        center[2] = (float)((WIDE_FLOAT)center[2] +
+                            (WIDE_FLOAT)winding->p[pointIndex][2]);
     }
 
-    const long double scale = 1.0L / (long double)winding->numpoints;
-    center[0] = (float)(scale * (long double)center[0]);
-    center[1] = (float)(scale * (long double)center[1]);
-    center[2] = (float)(scale * (long double)center[2]);
+    const WIDE_FLOAT scale = 1.0L / (WIDE_FLOAT)winding->numpoints;
+    center[0] = (float)(scale * (WIDE_FLOAT)center[0]);
+    center[1] = (float)(scale * (WIDE_FLOAT)center[1]);
+    center[2] = (float)(scale * (WIDE_FLOAT)center[2]);
 }
 
 /* CoDUOMP.exe 0x00421c60; coduo_lnxded 0x08051b87. */
@@ -276,15 +276,15 @@ winding_t *BaseWindingForPlane(const vec3_t normal, float distance)
     }
 
     const float projection = (float)(
-        ((long double)up[0] * (long double)normal[0] +
-         (long double)up[2] * (long double)normal[2]) +
-        (long double)up[1] * (long double)normal[1]);
+        ((WIDE_FLOAT)up[0] * (WIDE_FLOAT)normal[0] +
+         (WIDE_FLOAT)up[2] * (WIDE_FLOAT)normal[2]) +
+        (WIDE_FLOAT)up[1] * (WIDE_FLOAT)normal[1]);
     for (int32_t axis = 0;
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         up[axis] = (float)(
-            (long double)up[axis] +
-            (long double)-projection * (long double)normal[axis]);
+            (WIDE_FLOAT)up[axis] +
+            (WIDE_FLOAT)-projection * (WIDE_FLOAT)normal[axis]);
     }
     (void)VectorNormalize2(up, up);
 
@@ -293,29 +293,29 @@ winding_t *BaseWindingForPlane(const vec3_t normal, float distance)
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         origin[axis] = (float)(
-            (long double)distance * (long double)normal[axis]);
+            (WIDE_FLOAT)distance * (WIDE_FLOAT)normal[axis]);
     }
 
     vec3_t right;
     right[0] = (float)(
-        (long double)up[1] * (long double)normal[2] -
-        (long double)up[2] * (long double)normal[1]);
+        (WIDE_FLOAT)up[1] * (WIDE_FLOAT)normal[2] -
+        (WIDE_FLOAT)up[2] * (WIDE_FLOAT)normal[1]);
     right[1] = (float)(
-        (long double)up[2] * (long double)normal[0] -
-        (long double)up[0] * (long double)normal[2]);
+        (WIDE_FLOAT)up[2] * (WIDE_FLOAT)normal[0] -
+        (WIDE_FLOAT)up[0] * (WIDE_FLOAT)normal[2]);
     right[2] = (float)(
-        (long double)up[0] * (long double)normal[1] -
-        (long double)up[1] * (long double)normal[0]);
+        (WIDE_FLOAT)up[0] * (WIDE_FLOAT)normal[1] -
+        (WIDE_FLOAT)up[1] * (WIDE_FLOAT)normal[0]);
 
     for (int32_t axis = 0;
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         up[axis] = (float)(
-            (long double)up[axis] *
-            (long double)CM_WINDING_WORLD_COORD_LIMIT);
+            (WIDE_FLOAT)up[axis] *
+            (WIDE_FLOAT)CM_WINDING_WORLD_COORD_LIMIT);
         right[axis] = (float)(
-            (long double)right[axis] *
-            (long double)CM_WINDING_WORLD_COORD_LIMIT);
+            (WIDE_FLOAT)right[axis] *
+            (WIDE_FLOAT)CM_WINDING_WORLD_COORD_LIMIT);
     }
 
     winding_t *const winding = AllocWinding(4);
@@ -323,17 +323,17 @@ winding_t *BaseWindingForPlane(const vec3_t normal, float distance)
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         const float originMinusRight = (float)(
-            (long double)origin[axis] - (long double)right[axis]);
+            (WIDE_FLOAT)origin[axis] - (WIDE_FLOAT)right[axis]);
         const float originPlusRight = (float)(
-            (long double)origin[axis] + (long double)right[axis]);
+            (WIDE_FLOAT)origin[axis] + (WIDE_FLOAT)right[axis]);
         winding->p[0][axis] = (float)(
-            (long double)originMinusRight + (long double)up[axis]);
+            (WIDE_FLOAT)originMinusRight + (WIDE_FLOAT)up[axis]);
         winding->p[1][axis] = (float)(
-            (long double)originPlusRight + (long double)up[axis]);
+            (WIDE_FLOAT)originPlusRight + (WIDE_FLOAT)up[axis]);
         winding->p[2][axis] = (float)(
-            (long double)originPlusRight - (long double)up[axis]);
+            (WIDE_FLOAT)originPlusRight - (WIDE_FLOAT)up[axis]);
         winding->p[3][axis] = (float)(
-            (long double)originMinusRight - (long double)up[axis]);
+            (WIDE_FLOAT)originMinusRight - (WIDE_FLOAT)up[axis]);
     }
     winding->numpoints = 4;
     return winding;
@@ -380,13 +380,13 @@ void ClipWindingEpsilon(const winding_t *winding,
          pointIndex < sourcePointCount;
          ++pointIndex) {
         cm_windingSplitDist = (float)(
-            (((long double)winding->p[pointIndex][2] *
-                  (long double)normal[2] +
-              (long double)winding->p[pointIndex][0] *
-                  (long double)normal[0]) +
-             (long double)winding->p[pointIndex][1] *
-                 (long double)normal[1]) -
-            (long double)distance);
+            (((WIDE_FLOAT)winding->p[pointIndex][2] *
+                  (WIDE_FLOAT)normal[2] +
+              (WIDE_FLOAT)winding->p[pointIndex][0] *
+                  (WIDE_FLOAT)normal[0]) +
+             (WIDE_FLOAT)winding->p[pointIndex][1] *
+                 (WIDE_FLOAT)normal[1]) -
+            (WIDE_FLOAT)distance);
         distances[pointIndex] = cm_windingSplitDist;
 
         if (epsilon < cm_windingSplitDist) {
@@ -465,9 +465,9 @@ void ClipWindingEpsilon(const winding_t *winding,
         }
 
         cm_windingSplitDist = (float)(
-            (long double)distances[pointIndex] /
-            ((long double)distances[pointIndex] -
-             (long double)distances[pointIndex + 1]));
+            (WIDE_FLOAT)distances[pointIndex] /
+            ((WIDE_FLOAT)distances[pointIndex] -
+             (WIDE_FLOAT)distances[pointIndex + 1]));
         const int32_t nextPointIndex =
             (pointIndex + 1) % sourcePointCount;
         vec3_t splitPoint;
@@ -482,10 +482,10 @@ void ClipWindingEpsilon(const winding_t *winding,
                 splitPoint[axis] = -distance;
             } else {
                 splitPoint[axis] = (float)(
-                    (long double)point[axis] +
-                    ((long double)winding->p[nextPointIndex][axis] -
-                     (long double)point[axis]) *
-                        (long double)cm_windingSplitDist);
+                    (WIDE_FLOAT)point[axis] +
+                    ((WIDE_FLOAT)winding->p[nextPointIndex][axis] -
+                     (WIDE_FLOAT)point[axis]) *
+                        (WIDE_FLOAT)cm_windingSplitDist);
             }
         }
 
@@ -542,13 +542,13 @@ void ChopWindingInPlace(winding_t **winding, const vec3_t normal,
          pointIndex < sourcePointCount;
          ++pointIndex) {
         cm_windingChopDist = (float)(
-            (((long double)source->p[pointIndex][2] *
-                  (long double)normal[2] +
-              (long double)source->p[pointIndex][0] *
-                  (long double)normal[0]) +
-             (long double)source->p[pointIndex][1] *
-                 (long double)normal[1]) -
-            (long double)distance);
+            (((WIDE_FLOAT)source->p[pointIndex][2] *
+                  (WIDE_FLOAT)normal[2] +
+              (WIDE_FLOAT)source->p[pointIndex][0] *
+                  (WIDE_FLOAT)normal[0]) +
+             (WIDE_FLOAT)source->p[pointIndex][1] *
+                 (WIDE_FLOAT)normal[1]) -
+            (WIDE_FLOAT)distance);
         distances[pointIndex] = cm_windingChopDist;
 
         if (epsilon < cm_windingChopDist) {
@@ -610,9 +610,9 @@ void ChopWindingInPlace(winding_t **winding, const vec3_t normal,
         }
 
         cm_windingChopDist = (float)(
-            (long double)distances[pointIndex] /
-            ((long double)distances[pointIndex] -
-             (long double)distances[pointIndex + 1]));
+            (WIDE_FLOAT)distances[pointIndex] /
+            ((WIDE_FLOAT)distances[pointIndex] -
+             (WIDE_FLOAT)distances[pointIndex + 1]));
         const int32_t nextPointIndex =
             (pointIndex + 1) % sourcePointCount;
         vec3_t splitPoint;
@@ -627,10 +627,10 @@ void ChopWindingInPlace(winding_t **winding, const vec3_t normal,
                 splitPoint[axis] = -distance;
             } else {
                 splitPoint[axis] = (float)(
-                    (long double)point[axis] +
-                    ((long double)source->p[nextPointIndex][axis] -
-                     (long double)point[axis]) *
-                        (long double)cm_windingChopDist);
+                    (WIDE_FLOAT)point[axis] +
+                    ((WIDE_FLOAT)source->p[nextPointIndex][axis] -
+                     (WIDE_FLOAT)point[axis]) *
+                        (WIDE_FLOAT)cm_windingChopDist);
             }
         }
 
@@ -689,10 +689,10 @@ void CheckWinding(const winding_t *winding)
         }
 
         const float pointPlaneDistance = (float)(
-            (((long double)point[0] * (long double)normal[0] +
-              (long double)point[2] * (long double)normal[2]) +
-             (long double)point[1] * (long double)normal[1]) -
-            (long double)planeDistance);
+            (((WIDE_FLOAT)point[0] * (WIDE_FLOAT)normal[0] +
+              (WIDE_FLOAT)point[2] * (WIDE_FLOAT)normal[2]) +
+             (WIDE_FLOAT)point[1] * (WIDE_FLOAT)normal[1]) -
+            (WIDE_FLOAT)planeDistance);
         if (pointPlaneDistance < -CM_WINDING_CLIP_EPSILON ||
             pointPlaneDistance > CM_WINDING_CLIP_EPSILON) {
             Com_Error(ERR_DROP,
@@ -706,14 +706,14 @@ void CheckWinding(const winding_t *winding)
              axis < CM_PATCH_VECTOR_AXIS_COUNT;
              ++axis) {
             edge[axis] = (float)(
-                (long double)winding->p[nextPointIndex][axis] -
-                (long double)point[axis]);
+                (WIDE_FLOAT)winding->p[nextPointIndex][axis] -
+                (WIDE_FLOAT)point[axis]);
         }
 
-        const long double edgeLengthSquared =
-            ((long double)edge[2] * (long double)edge[2] +
-             (long double)edge[1] * (long double)edge[1]) +
-            (long double)edge[0] * (long double)edge[0];
+        const WIDE_FLOAT edgeLengthSquared =
+            ((WIDE_FLOAT)edge[2] * (WIDE_FLOAT)edge[2] +
+             (WIDE_FLOAT)edge[1] * (WIDE_FLOAT)edge[1]) +
+            (WIDE_FLOAT)edge[0] * (WIDE_FLOAT)edge[0];
         const float edgeLength =
             (float)coduomp_crt_sqrtl(edgeLengthSquared);
         if (edgeLength < CM_WINDING_CLIP_EPSILON) {
@@ -726,12 +726,12 @@ void CheckWinding(const winding_t *winding)
         (void)VectorNormalize2(edgeNormal, edgeNormal);
 
         float edgeDistance = (float)(
-            ((long double)edgeNormal[0] * (long double)point[0] +
-             (long double)edgeNormal[2] * (long double)point[2]) +
-            (long double)edgeNormal[1] * (long double)point[1]);
+            ((WIDE_FLOAT)edgeNormal[0] * (WIDE_FLOAT)point[0] +
+             (WIDE_FLOAT)edgeNormal[2] * (WIDE_FLOAT)point[2]) +
+            (WIDE_FLOAT)edgeNormal[1] * (WIDE_FLOAT)point[1]);
         edgeDistance = (float)(
-            (long double)edgeDistance +
-            (long double)CM_WINDING_CLIP_EPSILON);
+            (WIDE_FLOAT)edgeDistance +
+            (WIDE_FLOAT)CM_WINDING_CLIP_EPSILON);
 
         for (int32_t checkIndex = 0;
              checkIndex < winding->numpoints;
@@ -741,12 +741,12 @@ void CheckWinding(const winding_t *winding)
             }
             const float *const checkPoint = winding->p[checkIndex];
             const float checkDistance = (float)(
-                ((long double)edgeNormal[2] *
-                     (long double)checkPoint[2] +
-                 (long double)edgeNormal[0] *
-                     (long double)checkPoint[0]) +
-                (long double)edgeNormal[1] *
-                    (long double)checkPoint[1]);
+                ((WIDE_FLOAT)edgeNormal[2] *
+                     (WIDE_FLOAT)checkPoint[2] +
+                 (WIDE_FLOAT)edgeNormal[0] *
+                     (WIDE_FLOAT)checkPoint[0]) +
+                (WIDE_FLOAT)edgeNormal[1] *
+                    (WIDE_FLOAT)checkPoint[1]);
             if (edgeDistance < checkDistance) {
                 Com_Error(ERR_DROP,
                           "\x15" "CheckWinding: non-convex");
@@ -764,19 +764,19 @@ int32_t WindingOnPlaneSide(const winding_t *winding,
     for (int32_t pointIndex = 0;
          pointIndex < winding->numpoints;
          ++pointIndex) {
-        const long double pointDistance =
-            ((long double)winding->p[pointIndex][0] *
-                 (long double)normal[0] +
-             (long double)winding->p[pointIndex][2] *
-                 (long double)normal[2]) +
-            (long double)winding->p[pointIndex][1] *
-                (long double)normal[1] -
-            (long double)distance;
+        const WIDE_FLOAT pointDistance =
+            ((WIDE_FLOAT)winding->p[pointIndex][0] *
+                 (WIDE_FLOAT)normal[0] +
+             (WIDE_FLOAT)winding->p[pointIndex][2] *
+                 (WIDE_FLOAT)normal[2]) +
+            (WIDE_FLOAT)winding->p[pointIndex][1] *
+                (WIDE_FLOAT)normal[1] -
+            (WIDE_FLOAT)distance;
         const qboolean behind =
-            pointDistance < -(long double)CM_WINDING_CLIP_EPSILON
+            pointDistance < -(WIDE_FLOAT)CM_WINDING_CLIP_EPSILON
                 ? qtrue : qfalse;
         const qboolean ahead =
-            pointDistance > (long double)CM_WINDING_CLIP_EPSILON
+            pointDistance > (WIDE_FLOAT)CM_WINDING_CLIP_EPSILON
                 ? qtrue : qfalse;
         if (behind != qfalse) {
             if (foundFront != qfalse) {
@@ -835,19 +835,19 @@ void AddWindingToConvexHull(const winding_t *source,
                  axis < CM_PATCH_VECTOR_AXIS_COUNT;
                  ++axis) {
                 edge[axis] = (float)(
-                    (long double)mergedPoints[nextPointIndex][axis] -
-                    (long double)mergedPoints[pointIndex][axis]);
+                    (WIDE_FLOAT)mergedPoints[nextPointIndex][axis] -
+                    (WIDE_FLOAT)mergedPoints[pointIndex][axis]);
             }
             (void)VectorNormalize2(edge, edge);
             edgeNormals[pointIndex][0] = (float)(
-                (long double)edge[2] * (long double)normal[1] -
-                (long double)edge[1] * (long double)normal[2]);
+                (WIDE_FLOAT)edge[2] * (WIDE_FLOAT)normal[1] -
+                (WIDE_FLOAT)edge[1] * (WIDE_FLOAT)normal[2]);
             edgeNormals[pointIndex][1] = (float)(
-                (long double)edge[0] * (long double)normal[2] -
-                (long double)edge[2] * (long double)normal[0]);
+                (WIDE_FLOAT)edge[0] * (WIDE_FLOAT)normal[2] -
+                (WIDE_FLOAT)edge[2] * (WIDE_FLOAT)normal[0]);
             edgeNormals[pointIndex][2] = (float)(
-                (long double)edge[1] * (long double)normal[0] -
-                (long double)edge[0] * (long double)normal[1]);
+                (WIDE_FLOAT)edge[1] * (WIDE_FLOAT)normal[0] -
+                (WIDE_FLOAT)edge[0] * (WIDE_FLOAT)normal[1]);
         }
 
         qboolean pointOutside = qfalse;
@@ -859,17 +859,17 @@ void AddWindingToConvexHull(const winding_t *source,
                  axis < CM_PATCH_VECTOR_AXIS_COUNT;
                  ++axis) {
                 delta[axis] = (float)(
-                    (long double)sourcePoint[axis] -
-                    (long double)mergedPoints[pointIndex][axis]);
+                    (WIDE_FLOAT)sourcePoint[axis] -
+                    (WIDE_FLOAT)mergedPoints[pointIndex][axis]);
             }
 
             const float edgeDistance = (float)(
-                ((long double)delta[2] *
-                     (long double)edgeNormals[pointIndex][2] +
-                 (long double)delta[1] *
-                     (long double)edgeNormals[pointIndex][1]) +
-                (long double)delta[0] *
-                    (long double)edgeNormals[pointIndex][0]);
+                ((WIDE_FLOAT)delta[2] *
+                     (WIDE_FLOAT)edgeNormals[pointIndex][2] +
+                 (WIDE_FLOAT)delta[1] *
+                     (WIDE_FLOAT)edgeNormals[pointIndex][1]) +
+                (WIDE_FLOAT)delta[0] *
+                    (WIDE_FLOAT)edgeNormals[pointIndex][0]);
             if (edgeDistance >= CM_WINDING_CLIP_EPSILON) {
                 pointOutside = qtrue;
             }

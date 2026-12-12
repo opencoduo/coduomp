@@ -56,7 +56,7 @@ void CG_AddCameraShake(const vec3_t origin, float amplitude,
     /* These five inputs are integer MOVs in the target, not x87 value copies.
      * Preserve their complete object representations, including NaN payloads. */
     memcpy(&originXBits, &origin[0], 4);
-    long double durationValue = (long double)duration; /* FILD dword */
+    WIDE_FLOAT durationValue = (WIDE_FLOAT)duration; /* FILD dword */
     memcpy(&amplitudeBits, &amplitude, 4);
     memcpy(&src.amplitude, &amplitudeBits, 4);
     src.duration = (float)durationValue;                /* FSTP m32 */
@@ -99,11 +99,11 @@ void CG_AddCameraShake(const vec3_t origin, float amplitude,
          * FCOMPP sets C0 (AH bit0) when ST0 < ST1, i.e. now < start+duration.
          * JZ is taken when C0 == 0, i.e. now >= start+duration => the slot's shake
          * has fully elapsed => reuse it. */
-        long double slotEnd = (long double)startMsec;
-        slotEnd += (long double)cg.shakeSources[i].duration;
+        WIDE_FLOAT slotEnd = (WIDE_FLOAT)startMsec;
+        slotEnd += (WIDE_FLOAT)cg.shakeSources[i].duration;
         int32_t comparisonNow = cg.time;
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if ((long double)comparisonNow >= slotEnd) {
+        if ((WIDE_FLOAT)comparisonNow >= slotEnd) {
             slot = i;
             break;
         }

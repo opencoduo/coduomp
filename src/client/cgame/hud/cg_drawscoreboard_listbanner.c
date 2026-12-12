@@ -165,8 +165,8 @@ void CG_DrawScoreboard_Backdrop(float fade)
     int32_t gametypeCenterDelta = coduo_int32_from_bits(
         24u - (uint32_t)metric);
     float gametypeY = (float)(
-        (long double)51.0f -
-        (long double)gametypeCenterDelta * (long double)0.5f);
+        (WIDE_FLOAT)51.0f -
+        (WIDE_FLOAT)gametypeCenterDelta * (WIDE_FLOAT)0.5f);
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(129.0f),                              /* x */
                   CG_FloatBits(gametypeY),                           /* y */
@@ -231,7 +231,7 @@ void CG_DrawScoreboard_Backdrop(float fade)
         for (;;) {
             if (!(scale > 0.075f))
                 break;
-            scale = (float)((long double)scale - (long double)0.025f);
+            scale = (float)((WIDE_FLOAT)scale - (WIDE_FLOAT)0.025f);
             labelWidth = coduo_int32_from_bits((uint32_t)cgame_syscall(
                 CG_R_TEXT_WIDTH, (intptr_t)mapBase, 0,
                 CG_FloatBits(scale), 0));
@@ -256,11 +256,11 @@ void CG_DrawScoreboard_Backdrop(float fade)
     int32_t paddedMapWidth = coduo_int32_from_bits(
         (uint32_t)textWidth + (uint32_t)BANNER_TEXT_PAD);
     float mapX = (float)(
-        (long double)511.0f - (long double)paddedMapWidth);
+        (WIDE_FLOAT)511.0f - (WIDE_FLOAT)paddedMapWidth);
     int32_t mapCenterDelta = coduo_int32_from_bits(24u - (uint32_t)metric);
     float mapY = (float)(
-        (long double)51.0f -
-        (long double)mapCenterDelta * (long double)0.5f);
+        (WIDE_FLOAT)51.0f -
+        (WIDE_FLOAT)mapCenterDelta * (WIDE_FLOAT)0.5f);
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(mapX),                          /* x */
                   CG_FloatBits(mapY),                          /* y */
@@ -298,7 +298,7 @@ void CG_DrawScoreboard_Backdrop(float fade)
         for (;;) {
             if (!(scale > 0.075f))
                 break;
-            scale = (float)((long double)scale - (long double)0.01f);
+            scale = (float)((WIDE_FLOAT)scale - (WIDE_FLOAT)0.01f);
             labelWidth = coduo_int32_from_bits((uint32_t)cgame_syscall(
                 CG_R_TEXT_WIDTH, (intptr_t)serverAddr, 0,
                 CG_FloatBits(scale), 0));
@@ -317,8 +317,8 @@ void CG_DrawScoreboard_Backdrop(float fade)
         CG_R_TEXT_HEIGHT, 0, CG_FloatBits(scale)));
     int32_t hostCenterDelta = coduo_int32_from_bits(14u - (uint32_t)metric);
     float hostY = (float)(
-        (long double)447.0f -
-        (long double)hostCenterDelta * (long double)0.5f);
+        (WIDE_FLOAT)447.0f -
+        (WIDE_FLOAT)hostCenterDelta * (WIDE_FLOAT)0.5f);
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(129.0f),                                /* x */
                   CG_FloatBits(hostY),                          /* y */
@@ -332,7 +332,7 @@ void CG_DrawScoreboard_Backdrop(float fade)
     int32_t paddedAddressWidth = coduo_int32_from_bits(
         (uint32_t)textWidth + (uint32_t)BANNER_TEXT_PAD);
     float addressX = (float)(
-        (long double)511.0f - (long double)paddedAddressWidth);
+        (WIDE_FLOAT)511.0f - (WIDE_FLOAT)paddedAddressWidth);
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(addressX),                       /* x */
                   CG_FloatBits(hostY),                          /* y */

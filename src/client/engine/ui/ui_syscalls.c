@@ -422,17 +422,17 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
         /* CoDUOMP.exe RVAs 0x1be8f..0x1bed9: float VM operands feed
          * inline x87 math, followed by one float result store. */
         return CL_UISyscallFloatResult((float)coduo_x87_sinl(
-            (long double)CL_UISyscallFloatArgument(UI_ARG(1))));
+            (WIDE_FLOAT)CL_UISyscallFloatArgument(UI_ARG(1))));
     case UI_COS:
         return CL_UISyscallFloatResult((float)coduo_x87_cosl(
-            (long double)CL_UISyscallFloatArgument(UI_ARG(1))));
+            (WIDE_FLOAT)CL_UISyscallFloatArgument(UI_ARG(1))));
     case UI_ATAN2:
         return CL_UISyscallFloatResult((float)coduo_x87_atan2l(
-            (long double)CL_UISyscallFloatArgument(UI_ARG(1)),
-            (long double)CL_UISyscallFloatArgument(UI_ARG(2))));
+            (WIDE_FLOAT)CL_UISyscallFloatArgument(UI_ARG(1)),
+            (WIDE_FLOAT)CL_UISyscallFloatArgument(UI_ARG(2))));
     case UI_SQRT:
         return CL_UISyscallFloatResult((float)coduo_x87_sqrtl(
-            (long double)CL_UISyscallFloatArgument(UI_ARG(1))));
+            (WIDE_FLOAT)CL_UISyscallFloatArgument(UI_ARG(1))));
     case UI_FLOOR:
         return CL_UISyscallFloatResult((float)coduomp_crt_floor(
             (double)CL_UISyscallFloatArgument(UI_ARG(1))));

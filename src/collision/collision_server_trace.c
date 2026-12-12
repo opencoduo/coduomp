@@ -67,11 +67,11 @@ void SV_Trace(trace_t *trace, const vec3_t start,
 
     /* Both originals evaluate one flat x87 chain, rather than three
      * separately rounded axis differences. */
-    const long double traceExtentRaw =
-        ((((long double)traceMaxs[0] - (long double)traceMins[0]) +
-          (long double)traceMaxs[1]) -
-         (long double)traceMins[1] + (long double)traceMaxs[2]) -
-        (long double)traceMins[2];
+    const WIDE_FLOAT traceExtentRaw =
+        ((((WIDE_FLOAT)traceMaxs[0] - (WIDE_FLOAT)traceMins[0]) +
+          (WIDE_FLOAT)traceMaxs[1]) -
+         (WIDE_FLOAT)traceMins[1] + (WIDE_FLOAT)traceMaxs[2]) -
+        (WIDE_FLOAT)traceMins[2];
     if (traceExtentRaw == 0.0L) {
         cmPointTraceWork_t work;
 
@@ -104,15 +104,15 @@ void SV_Trace(trace_t *trace, const vec3_t start,
     /* CoDUOMP.exe 0x00467d2f..0x00467f91 retains selected PC=53
      * intermediates; the X half-size and Y/Z center paths are not the same
      * sequence of binary32 spills used by the dedicated binary. */
-    const long double halfXRaw =
-        ((long double)traceMaxs[0] - (long double)traceMins[0]) * 0.5L;
+    const WIDE_FLOAT halfXRaw =
+        ((WIDE_FLOAT)traceMaxs[0] - (WIDE_FLOAT)traceMins[0]) * 0.5L;
     const float halfX = (float)halfXRaw;
-    const long double halfYRaw =
-        ((long double)traceMaxs[1] - (long double)traceMins[1]) * 0.5L;
+    const WIDE_FLOAT halfYRaw =
+        ((WIDE_FLOAT)traceMaxs[1] - (WIDE_FLOAT)traceMins[1]) * 0.5L;
     const float halfY = (float)halfYRaw;
     const float deltaZ = (float)(
-        (long double)traceMaxs[2] - (long double)traceMins[2]);
-    const long double halfZRaw = (long double)deltaZ * 0.5L;
+        (WIDE_FLOAT)traceMaxs[2] - (WIDE_FLOAT)traceMins[2]);
+    const WIDE_FLOAT halfZRaw = (WIDE_FLOAT)deltaZ * 0.5L;
     const float halfZ = (float)halfZRaw;
     work.mins[0] = (float)-halfXRaw;
     work.mins[1] = -halfY;
@@ -122,23 +122,23 @@ void SV_Trace(trace_t *trace, const vec3_t start,
     work.maxs[2] = halfZ;
     /* Windows 0x00467ef3..0x00467f09 pads the stored binary32 X half-size and the
      * x87-live Y half-size. */
-    work.expandedHalfSize[0] = (float)((long double)halfX + 1.0L);
+    work.expandedHalfSize[0] = (float)((WIDE_FLOAT)halfX + 1.0L);
     work.expandedHalfSize[1] = (float)(halfYRaw + 1.0L);
     work.expandedHalfSize[2] = (float)(halfZRaw + 1.0L);
 
     const float centerX = (float)(
-        ((long double)traceMaxs[0] + (long double)traceMins[0]) * 0.5L);
-    const long double centerYRaw =
-        ((long double)traceMaxs[1] + (long double)traceMins[1]) * 0.5L;
+        ((WIDE_FLOAT)traceMaxs[0] + (WIDE_FLOAT)traceMins[0]) * 0.5L);
+    const WIDE_FLOAT centerYRaw =
+        ((WIDE_FLOAT)traceMaxs[1] + (WIDE_FLOAT)traceMins[1]) * 0.5L;
     const float centerZSum = (float)(
-        (long double)traceMaxs[2] + (long double)traceMins[2]);
-    const long double centerZRaw = (long double)centerZSum * 0.5L;
+        (WIDE_FLOAT)traceMaxs[2] + (WIDE_FLOAT)traceMins[2]);
+    const WIDE_FLOAT centerZRaw = (WIDE_FLOAT)centerZSum * 0.5L;
     work.start[0] = start[0] + centerX;
-    work.start[1] = (float)((long double)start[1] + centerYRaw);
-    work.start[2] = (float)((long double)start[2] + centerZRaw);
+    work.start[1] = (float)((WIDE_FLOAT)start[1] + centerYRaw);
+    work.start[2] = (float)((WIDE_FLOAT)start[2] + centerZRaw);
     work.end[0] = end[0] + centerX;
-    work.end[1] = (float)((long double)end[1] + centerYRaw);
-    work.end[2] = (float)((long double)end[2] + centerZRaw);
+    work.end[1] = (float)((WIDE_FLOAT)end[1] + centerYRaw);
+    work.end[2] = (float)((WIDE_FLOAT)end[2] + centerZRaw);
 
     work.bestTrace = worldTrace;
     work.passEntityNum = passEntityNum;
@@ -158,15 +158,15 @@ void SV_Trace(trace_t *trace, const vec3_t start,
         /* Windows retains the X/Y deltas; Z and all Linux deltas are rounded
          * to binary32 before interpolation.  Windows 0x00467fe2..0x00467fed
          * keeps the Z product and sum live until the endpoint store. */
-        const long double deltaX = (long double)end[0] - (long double)start[0];
-        const long double deltaY = (long double)end[1] - (long double)start[1];
+        const WIDE_FLOAT deltaX = (WIDE_FLOAT)end[0] - (WIDE_FLOAT)start[0];
+        const WIDE_FLOAT deltaY = (WIDE_FLOAT)end[1] - (WIDE_FLOAT)start[1];
         const float deltaZ = end[2] - start[2];
         work.bestTrace.endpos[0] = (float)(
-            deltaX * (long double)work.bestTrace.fraction + (long double)start[0]);
+            deltaX * (WIDE_FLOAT)work.bestTrace.fraction + (WIDE_FLOAT)start[0]);
         work.bestTrace.endpos[1] = (float)(
-            deltaY * (long double)work.bestTrace.fraction + (long double)start[1]);
+            deltaY * (WIDE_FLOAT)work.bestTrace.fraction + (WIDE_FLOAT)start[1]);
         work.bestTrace.endpos[2] = (float)(
-            (long double)deltaZ * (long double)work.bestTrace.fraction + (long double)start[2]);
+            (WIDE_FLOAT)deltaZ * (WIDE_FLOAT)work.bestTrace.fraction + (WIDE_FLOAT)start[2]);
     }
 
     *trace = work.bestTrace;
@@ -215,11 +215,11 @@ void SV_SightTrace(int32_t *traceResult, const vec3_t start,
         }
     }
 
-    const long double traceExtentRaw =
-        ((((long double)traceMaxs[0] - (long double)traceMins[0]) +
-          (long double)traceMaxs[1]) -
-         (long double)traceMins[1] + (long double)traceMaxs[2]) -
-        (long double)traceMins[2];
+    const WIDE_FLOAT traceExtentRaw =
+        ((((WIDE_FLOAT)traceMaxs[0] - (WIDE_FLOAT)traceMins[0]) +
+          (WIDE_FLOAT)traceMaxs[1]) -
+         (WIDE_FLOAT)traceMins[1] + (WIDE_FLOAT)traceMaxs[2]) -
+        (WIDE_FLOAT)traceMins[2];
     if (traceExtentRaw == 0.0L) {
         cmPointSightTraceWork_t work;
 
@@ -240,15 +240,15 @@ void SV_SightTrace(int32_t *traceResult, const vec3_t start,
     }
 
     cmClipSightTraceWork_t work;
-    const long double halfXRaw =
-        ((long double)traceMaxs[0] - (long double)traceMins[0]) * 0.5L;
+    const WIDE_FLOAT halfXRaw =
+        ((WIDE_FLOAT)traceMaxs[0] - (WIDE_FLOAT)traceMins[0]) * 0.5L;
     const float halfX = (float)halfXRaw;
-    const long double halfYRaw =
-        ((long double)traceMaxs[1] - (long double)traceMins[1]) * 0.5L;
+    const WIDE_FLOAT halfYRaw =
+        ((WIDE_FLOAT)traceMaxs[1] - (WIDE_FLOAT)traceMins[1]) * 0.5L;
     const float halfY = (float)halfYRaw;
     const float deltaZ = (float)(
-        (long double)traceMaxs[2] - (long double)traceMins[2]);
-    const long double halfZRaw = (long double)deltaZ * 0.5L;
+        (WIDE_FLOAT)traceMaxs[2] - (WIDE_FLOAT)traceMins[2]);
+    const WIDE_FLOAT halfZRaw = (WIDE_FLOAT)deltaZ * 0.5L;
     const float halfZ = (float)halfZRaw;
     work.mins[0] = (float)-halfXRaw;
     work.mins[1] = -halfY;
@@ -258,23 +258,23 @@ void SV_SightTrace(int32_t *traceResult, const vec3_t start,
     work.maxs[2] = halfZ;
     /* Windows 0x00468265..0x0046827b pads the stored binary32 X half-size and the
      * x87-live Y half-size. */
-    work.expandedHalfSize[0] = (float)((long double)halfX + 1.0L);
+    work.expandedHalfSize[0] = (float)((WIDE_FLOAT)halfX + 1.0L);
     work.expandedHalfSize[1] = (float)(halfYRaw + 1.0L);
     work.expandedHalfSize[2] = (float)(halfZRaw + 1.0L);
 
     const float centerX = (float)(
-        ((long double)traceMaxs[0] + (long double)traceMins[0]) * 0.5L);
-    const long double centerYRaw =
-        ((long double)traceMaxs[1] + (long double)traceMins[1]) * 0.5L;
+        ((WIDE_FLOAT)traceMaxs[0] + (WIDE_FLOAT)traceMins[0]) * 0.5L);
+    const WIDE_FLOAT centerYRaw =
+        ((WIDE_FLOAT)traceMaxs[1] + (WIDE_FLOAT)traceMins[1]) * 0.5L;
     const float centerZSum = (float)(
-        (long double)traceMaxs[2] + (long double)traceMins[2]);
-    const long double centerZRaw = (long double)centerZSum * 0.5L;
+        (WIDE_FLOAT)traceMaxs[2] + (WIDE_FLOAT)traceMins[2]);
+    const WIDE_FLOAT centerZRaw = (WIDE_FLOAT)centerZSum * 0.5L;
     work.start[0] = start[0] + centerX;
-    work.start[1] = (float)((long double)start[1] + centerYRaw);
-    work.start[2] = (float)((long double)start[2] + centerZRaw);
+    work.start[1] = (float)((WIDE_FLOAT)start[1] + centerYRaw);
+    work.start[2] = (float)((WIDE_FLOAT)start[2] + centerZRaw);
     work.end[0] = end[0] + centerX;
-    work.end[1] = (float)((long double)end[1] + centerYRaw);
-    work.end[2] = (float)((long double)end[2] + centerZRaw);
+    work.end[1] = (float)((WIDE_FLOAT)end[1] + centerYRaw);
+    work.end[2] = (float)((WIDE_FLOAT)end[2] + centerZRaw);
 
     work.passEntityNum = passEntityNum;
     work.passOwnerNum = passOwnerNum;
@@ -303,18 +303,18 @@ int32_t SV_SightTraceToEntity(
         return 0;
     }
 
-    long double traceAbsMin[3];
-    long double traceAbsMax[3];
+    WIDE_FLOAT traceAbsMin[3];
+    WIDE_FLOAT traceAbsMax[3];
     for (int32_t axis = 0; axis < 3; ++axis) {
         /* CoDUOMP selects this arm for start < end and unordered input. The
          * Linux port spells the test as ordered start < end; finite inputs
          * agree, so retain the main-platform Windows behavior. */
         if (!(start[axis] >= end[axis])) {
-            traceAbsMin[axis] = ((long double)start[axis] + mins[axis]) - 1.0L;
-            traceAbsMax[axis] = ((long double)end[axis] + maxs[axis]) + 1.0L;
+            traceAbsMin[axis] = ((WIDE_FLOAT)start[axis] + mins[axis]) - 1.0L;
+            traceAbsMax[axis] = ((WIDE_FLOAT)end[axis] + maxs[axis]) + 1.0L;
         } else {
-            traceAbsMin[axis] = ((long double)end[axis] + mins[axis]) - 1.0L;
-            traceAbsMax[axis] = ((long double)start[axis] + maxs[axis]) + 1.0L;
+            traceAbsMin[axis] = ((WIDE_FLOAT)end[axis] + mins[axis]) - 1.0L;
+            traceAbsMax[axis] = ((WIDE_FLOAT)start[axis] + maxs[axis]) + 1.0L;
         }
         /* Windows 0x0046833f..0x004683f8 keeps the X bounds on the x87
          * stack for the overlap test and stores the Y and Z bounds as

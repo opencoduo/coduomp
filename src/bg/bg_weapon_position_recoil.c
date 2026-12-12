@@ -89,13 +89,13 @@ void BG_CalculateWeaponPosition_GunRecoil(pm_weapon_angle_state_t *state,
      * (FLD ads; FSUB hip; FMUL ST1(adsFraction); FADD hip; FSTP slot.) */
     /* Each blended coefficient narrows only after the final addition. */
     float springAccel = (float)(
-        ((long double)weaponInfo->recoilReturnAds - weaponInfo->recoilReturnHip) * adsFraction + weaponInfo->recoilReturnHip);
+        ((WIDE_FLOAT)weaponInfo->recoilReturnAds - weaponInfo->recoilReturnHip) * adsFraction + weaponInfo->recoilReturnHip);
     float velLimit = (float)(
-        ((long double)weaponInfo->recoilVelocityAds - weaponInfo->recoilVelocityHip) * adsFraction + weaponInfo->recoilVelocityHip);
+        ((WIDE_FLOAT)weaponInfo->recoilVelocityAds - weaponInfo->recoilVelocityHip) * adsFraction + weaponInfo->recoilVelocityHip);
     float dampCoef = (float)(
-        ((long double)weaponInfo->recoilDampingAds - weaponInfo->recoilDampingHip) * adsFraction + weaponInfo->recoilDampingHip);
+        ((WIDE_FLOAT)weaponInfo->recoilDampingAds - weaponInfo->recoilDampingHip) * adsFraction + weaponInfo->recoilDampingHip);
     float dampAccel = (float)(
-        ((long double)weaponInfo->recoilFrictionAds - weaponInfo->recoilFrictionHip) * adsFraction + weaponInfo->recoilFrictionHip);
+        ((WIDE_FLOAT)weaponInfo->recoilFrictionAds - weaponInfo->recoilFrictionHip) * adsFraction + weaponInfo->recoilFrictionHip);
 
     /* 0x3001581c: discard the retained adsFraction (FSTP ST0). */
 

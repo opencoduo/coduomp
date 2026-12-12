@@ -168,17 +168,17 @@ float CG_DrawFPS(float y)
         }
     }
 
-    avgMs = (float)((long double)sum * (long double)0.03125f);
+    avgMs = (float)((WIDE_FLOAT)sum * (WIDE_FLOAT)0.03125f);
 
     /* --- jitter: mean absolute deviation of the samples from avgMs ---------- */
     {
-        long double devSum = 0.0f; /* seeded from FLD 0.0f at 0x3007bcec */
+        WIDE_FLOAT devSum = 0.0f; /* seeded from FLD 0.0f at 0x3007bcec */
         for (i = 0; i < 32; i++) {
-            devSum += fabsl((long double)cg_statsFrameTimes[i] -
-                            (long double)avgMs);
+            devSum += fabsl((WIDE_FLOAT)cg_statsFrameTimes[i] -
+                            (WIDE_FLOAT)avgMs);
         }
         avgDeviation =
-            (float)(devSum * (long double)0.03125f);
+            (float)(devSum * (WIDE_FLOAT)0.03125f);
     }
 
     if (sum == 0) {
@@ -191,31 +191,31 @@ float CG_DrawFPS(float y)
     /* 0x30018210/0x30018234/0x30018258: the divisor is FILD'd straight into the
      * FDIVR (no FSTP DWORD), so sum/max/min stay exact -- no (float) casts. */
     const float fpsValue = (float)(
-        (long double)32000.0f / (long double)sum);
+        (WIDE_FLOAT)32000.0f / (WIDE_FLOAT)sum);
     const float minValue = (float)(
-        (long double)1000.0f / (long double)maxFrameTime);
+        (WIDE_FLOAT)1000.0f / (WIDE_FLOAT)maxFrameTime);
     const float maxValue = (float)(
-        (long double)1000.0f / (long double)minFrameTime);
+        (WIDE_FLOAT)1000.0f / (WIDE_FLOAT)minFrameTime);
     fpsInt = coduo_x87_fistp_i32(
-        (long double)fpsValue + CG_STATS_FISTP_BIAS);
+        (WIDE_FLOAT)fpsValue + CG_STATS_FISTP_BIAS);
     minStat = coduo_x87_fistp_i32(
-        (long double)minValue + CG_STATS_FISTP_BIAS);
+        (WIDE_FLOAT)minValue + CG_STATS_FISTP_BIAS);
     maxStat = coduo_x87_fistp_i32(
-        (long double)maxValue + CG_STATS_FISTP_BIAS);
+        (WIDE_FLOAT)maxValue + CG_STATS_FISTP_BIAS);
     jitterInt = coduo_x87_fistp_i32(
-        (long double)avgDeviation + CG_STATS_FISTP_BIAS);
+        (WIDE_FLOAT)avgDeviation + CG_STATS_FISTP_BIAS);
 
 
     /* --- fps line (big glyphs) ---------------------------------------------- */
     text = va("%ifps(%i-%i,%i)", fpsInt, minStat, maxStat, jitterInt);
     int32_t visibleLength = cgame_compat_stats_visible_len(text);
-    float drawY = (float)((long double)y + (long double)2.0f);
-    x = (float)((long double)620.0f -
-                (long double)visibleLength *
-                    (long double)16.0f); /* cellW 0x3007bf00 = 16.0 */
+    float drawY = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)2.0f);
+    x = (float)((WIDE_FLOAT)620.0f -
+                (WIDE_FLOAT)visibleLength *
+                    (WIDE_FLOAT)16.0f); /* cellW 0x3007bf00 = 16.0 */
     CG_DrawBigString(x, drawY, text, 1.0f);               /* +2.0f = 0x3007bce4 */
     int32_t detailLevel = cg_drawFPS_vmCvar.integer;
-    y = (float)((long double)y + (long double)20.0f);     /* 0x3007be04 */
+    y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)20.0f);     /* 0x3007be04 */
 
     /* Only the detailed renderer lines below are gated by the detail level. */
     if (detailLevel <= 1) {
@@ -230,39 +230,39 @@ float CG_DrawFPS(float y)
      * the first "%i" = indexCount/3 (0x84c4) and the second = drawnIndexCount/3 (0x84c8). */
     text = va("%i/%i tris", cg_rendererStats.indexCount / 3,
               cg_rendererStats.drawnIndexCount / 3);
-    x = (float)((long double)620.0f -
-                (long double)cgame_compat_stats_visible_len(text) *
-                    (long double)8.0f);
-    CG_DrawSmallString(x, (float)((long double)y + (long double)1.0f),
+    x = (float)((WIDE_FLOAT)620.0f -
+                (WIDE_FLOAT)cgame_compat_stats_visible_len(text) *
+                    (WIDE_FLOAT)8.0f);
+    CG_DrawSmallString(x, (float)((WIDE_FLOAT)y + (WIDE_FLOAT)1.0f),
                        text, 1.0f);
-    y = (float)((long double)y + (long double)16.0f);
+    y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)16.0f);
 
     /* --- "%i vert" ----------------------------------------------------------- */
     text = va("%i vert", cg_rendererStats.vertexCount);
-    x = (float)((long double)620.0f -
-                (long double)cgame_compat_stats_visible_len(text) *
-                    (long double)8.0f);
-    CG_DrawSmallString(x, (float)((long double)y + (long double)1.0f),
+    x = (float)((WIDE_FLOAT)620.0f -
+                (WIDE_FLOAT)cgame_compat_stats_visible_len(text) *
+                    (WIDE_FLOAT)8.0f);
+    CG_DrawSmallString(x, (float)((WIDE_FLOAT)y + (WIDE_FLOAT)1.0f),
                        text, 1.0f);
-    y = (float)((long double)y + (long double)16.0f);
+    y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)16.0f);
 
     /* --- "%i prim" ----------------------------------------------------------- */
     text = va("%i prim", cg_rendererStats.drawCallCount);
-    x = (float)((long double)620.0f -
-                (long double)cgame_compat_stats_visible_len(text) *
-                    (long double)8.0f);
-    CG_DrawSmallString(x, (float)((long double)y + (long double)1.0f),
+    x = (float)((WIDE_FLOAT)620.0f -
+                (WIDE_FLOAT)cgame_compat_stats_visible_len(text) *
+                    (WIDE_FLOAT)8.0f);
+    CG_DrawSmallString(x, (float)((WIDE_FLOAT)y + (WIDE_FLOAT)1.0f),
                        text, 1.0f);
-    y = (float)((long double)y + (long double)16.0f);
+    y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)16.0f);
 
     /* --- "%i ents" ----------------------------------------------------------- */
     text = va("%i ents", cg_rendererStats.entityCount);
-    x = (float)((long double)620.0f -
-                (long double)cgame_compat_stats_visible_len(text) *
-                    (long double)8.0f);
-    CG_DrawSmallString(x, (float)((long double)y + (long double)1.0f),
+    x = (float)((WIDE_FLOAT)620.0f -
+                (WIDE_FLOAT)cgame_compat_stats_visible_len(text) *
+                    (WIDE_FLOAT)8.0f);
+    CG_DrawSmallString(x, (float)((WIDE_FLOAT)y + (WIDE_FLOAT)1.0f),
                        text, 1.0f);
-    y = (float)((long double)y + (long double)16.0f);
+    y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)16.0f);
 
     /* --- "%.2f/%.2f/%.2f mb  " ---------------------------------------------- */
     {
@@ -282,33 +282,33 @@ float CG_DrawFPS(float y)
         int32_t nonLightmapImageMemory = coduo_int32_from_bits(
             (uint32_t)imageMemory - (uint32_t)lightmapMemory);
         double imageMemoryMb = (double)(
-            (long double)cg_rendererStats.imageMemory *
-            (long double)9.5367431640625e-07f);
+            (WIDE_FLOAT)cg_rendererStats.imageMemory *
+            (WIDE_FLOAT)9.5367431640625e-07f);
         double nonLightmapImageMemoryMb = (double)(
-            (long double)nonLightmapImageMemory *
-            (long double)9.5367431640625e-07f);
+            (WIDE_FLOAT)nonLightmapImageMemory *
+            (WIDE_FLOAT)9.5367431640625e-07f);
         double textureMemoryMb = (double)(
-            (long double)cg_rendererStats.textureMemory *
-            (long double)9.5367431640625e-07f);
+            (WIDE_FLOAT)cg_rendererStats.textureMemory *
+            (WIDE_FLOAT)9.5367431640625e-07f);
         text = va("%.2f/%.2f/%.2f mb  ", textureMemoryMb,
                   nonLightmapImageMemoryMb, imageMemoryMb);
     }
-    x = (float)((long double)620.0f -
-                (long double)cgame_compat_stats_visible_len(text) *
-                    (long double)8.0f);
-    CG_DrawSmallString(x, (float)((long double)y + (long double)1.0f),
+    x = (float)((WIDE_FLOAT)620.0f -
+                (WIDE_FLOAT)cgame_compat_stats_visible_len(text) *
+                    (WIDE_FLOAT)8.0f);
+    CG_DrawSmallString(x, (float)((WIDE_FLOAT)y + (WIDE_FLOAT)1.0f),
                        text, 1.0f);
-    y = (float)((long double)y + (long double)16.0f);
+    y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)16.0f);
 
     /* --- "%.2f dc  " (only when depth complexity is non-zero) ---------------- */
     if (cg_rendererStats.overdrawRatio != 0.0f) { /* FUCOMPP vs 0.0f @0x3007bcec */
         text = va("%.2f dc  ", (double)cg_rendererStats.overdrawRatio);
-        x = (float)((long double)620.0f -
-                    (long double)cgame_compat_stats_visible_len(text) *
-                        (long double)8.0f);
-        CG_DrawSmallString(x, (float)((long double)y + (long double)1.0f),
+        x = (float)((WIDE_FLOAT)620.0f -
+                    (WIDE_FLOAT)cgame_compat_stats_visible_len(text) *
+                        (WIDE_FLOAT)8.0f);
+        CG_DrawSmallString(x, (float)((WIDE_FLOAT)y + (WIDE_FLOAT)1.0f),
                            text, 1.0f);
-        y = (float)((long double)y + (long double)16.0f);
+        y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)16.0f);
     }
 
     return y;

@@ -64,9 +64,9 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
          chunk->centerOffset[2] != 0.0f) &&
         chunk->centerOffset[2] < 0.0f) {
         center[2] = (float)(
-            (long double)center[2] -
-            (long double)fabsf(chunk->centerOffset[2]) *
-                (long double)20.0f);
+            (WIDE_FLOAT)center[2] -
+            (WIDE_FLOAT)fabsf(chunk->centerOffset[2]) *
+                (WIDE_FLOAT)20.0f);
     }
 
     /* 0x30026a4b..0x30026aed: camera-facing displacement for the local owner.
@@ -83,9 +83,9 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
      * FLD ST0; FCHS; FSUB 20.0f) leave the value RAW on the x87 stack, and
      * every consumer below (the three FMULs and the FDIV at 0x30026ad9) reads
      * that register — the DLL never stores it, so it is long double. */
-    const long double placement = halfExtent < facingDistance
+    const WIDE_FLOAT placement = halfExtent < facingDistance
                                 ? -halfExtent
-                                : -(long double)facingDistance - 20.0f;
+                                : -(WIDE_FLOAT)facingDistance - 20.0f;
 
     if (chunk->ownerClientNum == cg.snap->ps.psClientNum) {
         center[0] += facing[0] * placement;
@@ -100,8 +100,8 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
     /* 0x30026b08..0x30026b31: the DLL subtracts ONCE (FLD lifeFraction; FSUB
      * 0.5f) and compares that difference against 0.0f (FCOM; TEST AH,0x41;
      * JNZ), storing the already-computed difference on the positive arm. */
-    const long double lateLifeDelta =
-        (long double)chunk->lifeFraction - (long double)0.5f;
+    const WIDE_FLOAT lateLifeDelta =
+        (WIDE_FLOAT)chunk->lifeFraction - (WIDE_FLOAT)0.5f;
     const float lateLife = lateLifeDelta > 0.0f ? (float)lateLifeDelta : 0.0f;
     /* 0x30026b31..0x30026b54: FLD lateLife; FADD ST0,ST0; FSUBR 1.0f; FLD
      * double 1.0; CALL pow; FMUL float 80.0f (0x3007bfb0); FADD float 20.0f
@@ -110,7 +110,7 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
      * base (operand widened) and the result 80-bit; a (float)/double pow would
      * round where the DLL does not. */
     const int32_t colorLevel = coduo_fp_to_i32_extended(
-        coduomp_math_powl(1.0f - (long double)lateLife * 2.0f, 1.0L) * 80.0f + 20.0f);
+        coduomp_math_powl(1.0f - (WIDE_FLOAT)lateLife * 2.0f, 1.0L) * 80.0f + 20.0f);
 
     uint8_t rgba[4];
     if (chunk->kind == FLAME_KIND_SMOKE) {
@@ -121,22 +121,22 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
          * exact. */
         const int32_t smokeColorBase = (int32_t)(uint8_t)colorLevel;
         rgba[0] = (uint8_t)coduo_fp_to_i32_extended(
-            (long double)smokeColorBase * (long double)0.97647059f);
+            (WIDE_FLOAT)smokeColorBase * (WIDE_FLOAT)0.97647059f);
         rgba[1] = (uint8_t)coduo_fp_to_i32_extended(
-            (long double)smokeColorBase * (long double)0.93725491f);
+            (WIDE_FLOAT)smokeColorBase * (WIDE_FLOAT)0.93725491f);
         rgba[2] = (uint8_t)coduo_fp_to_i32_extended(
-            (long double)smokeColorBase * (long double)0.85882354f);
+            (WIDE_FLOAT)smokeColorBase * (WIDE_FLOAT)0.85882354f);
         rgba[3] = (uint8_t)coduo_fp_to_i32_extended(
-            (long double)alpha * (long double)76.5f);
+            (WIDE_FLOAT)alpha * (WIDE_FLOAT)76.5f);
     } else if (chunk->kind == FLAME_KIND_DAMAGE &&
                chunk->ownerSentinel == UINT32_MAX) {
         /* 0x30026bc2..0x30026c31: FLD lifeFraction; FADD ST0,ST0 — the doubled
          * value is never stored, it lives in an x87 register across all three
          * channels, and each channel re-runs the FCOM 1.0f clamp on it before
          * FMUL 255.0f / _ftol2. A float local would round it once up front. */
-        const long double doubledLife =
-            (long double)chunk->lifeFraction +
-            (long double)chunk->lifeFraction;
+        const WIDE_FLOAT doubledLife =
+            (WIDE_FLOAT)chunk->lifeFraction +
+            (WIDE_FLOAT)chunk->lifeFraction;
         /* Each channel repeats FCOM/_ftol2. TEST AH,5 selects 1.0 for greater,
          * equal, or unordered doubledLife; a shared conversion would lose two
          * original conversions and would propagate NaN instead of clamping it. */
@@ -165,12 +165,12 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
     /* Project the center onto the camera-forward line and reject back/zero-depth
      * billboards. A bounded counter throttles sprites intersecting the camera. */
     vec3_t forwardEnd = {
-        (float)((long double)cg.refdef.vieworg[0] +
-                (long double)cg.refdef.viewaxis[0][0] * 1024.0L),
-        (float)((long double)cg.refdef.vieworg[1] +
-                (long double)cg.refdef.viewaxis[0][1] * 1024.0L),
-        (float)((long double)cg.refdef.vieworg[2] +
-                (long double)cg.refdef.viewaxis[0][2] * 1024.0L)
+        (float)((WIDE_FLOAT)cg.refdef.vieworg[0] +
+                (WIDE_FLOAT)cg.refdef.viewaxis[0][0] * 1024.0L),
+        (float)((WIDE_FLOAT)cg.refdef.vieworg[1] +
+                (WIDE_FLOAT)cg.refdef.viewaxis[0][1] * 1024.0L),
+        (float)((WIDE_FLOAT)cg.refdef.vieworg[2] +
+                (WIDE_FLOAT)cg.refdef.viewaxis[0][2] * 1024.0L)
     };
     vec3_t projected;
     ProjectPointOnLine(projected, cg.refdef.vieworg, center, forwardEnd);
@@ -186,13 +186,13 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
     /* 0x30026d5b..0x30026d7d: the dot is summed z,y,x (FADDP pairs) and
      * FCOMP'd against 0.0f RAW — no store anywhere in the chain — so it is
      * long double, in the binary's summation order. */
-    const long double forwardDot =
-        (long double)cg.refdef.viewaxis[0][2] *
-            (long double)projectedDirection[2] +
-        (long double)cg.refdef.viewaxis[0][1] *
-            (long double)projectedDirection[1] +
-        (long double)cg.refdef.viewaxis[0][0] *
-            (long double)projectedDirection[0];
+    const WIDE_FLOAT forwardDot =
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][2] *
+            (WIDE_FLOAT)projectedDirection[2] +
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][1] *
+            (WIDE_FLOAT)projectedDirection[1] +
+        (WIDE_FLOAT)cg.refdef.viewaxis[0][0] *
+            (WIDE_FLOAT)projectedDirection[0];
     if (forwardDot < 0.0f) {
         return;
     }
@@ -253,57 +253,57 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
      * halfExtent+halfExtent / halfExtent*-2.0f are exact, so the doubled
      * extents can live in the float scratch the DLL spills them to. */
     {
-        const long double negExtent = -halfExtent;               /* FCHS, raw */
-        const long double upCornerX =
+        const WIDE_FLOAT negExtent = -halfExtent;               /* FCHS, raw */
+        const WIDE_FLOAT upCornerX =
             negExtent * cg_flameSpriteUp[0] + center[0];         /* raw */
-        const long double upCornerY =
+        const WIDE_FLOAT upCornerY =
             negExtent * cg_flameSpriteUp[1] + center[1];         /* raw */
         const float upCornerZ =
             (float)(negExtent * cg_flameSpriteUp[2] + center[2]); /* FSTP [ESP+0x20] */
 
         verts[0].xyz[0] = (float)(negExtent * cg_flameSpriteRight[0] + upCornerX);
-        const long double corner0Y =
+        const WIDE_FLOAT corner0Y =
             negExtent * cg_flameSpriteRight[1] + upCornerY;      /* raw */
         verts[0].xyz[1] = (float)corner0Y;
         verts[0].xyz[2] = (float)(negExtent * cg_flameSpriteRight[2] + upCornerZ);
 
-        const long double doubledExtentRaw =
-            (long double)halfExtent + (long double)halfExtent;  /* retained ST0 */
+        const WIDE_FLOAT doubledExtentRaw =
+            (WIDE_FLOAT)halfExtent + (WIDE_FLOAT)halfExtent;  /* retained ST0 */
         const float doubledExtent =
             (float)doubledExtentRaw;                            /* non-popping FST scratch */
         verts[1].xyz[0] = (float)(
             doubledExtentRaw *
-                (long double)cg_flameSpriteUp[0] +
-            (long double)verts[0].xyz[0]);
-        const long double corner1Y =
+                (WIDE_FLOAT)cg_flameSpriteUp[0] +
+            (WIDE_FLOAT)verts[0].xyz[0]);
+        const WIDE_FLOAT corner1Y =
             corner0Y + doubledExtent * cg_flameSpriteUp[1];      /* raw Y carry */
         verts[1].xyz[1] = (float)corner1Y;
-        const long double corner1Z =
+        const WIDE_FLOAT corner1Z =
             doubledExtent * cg_flameSpriteUp[2] + verts[0].xyz[2];
         verts[1].xyz[2] = (float)corner1Z;
 
         verts[2].xyz[0] = (float)(
-            (long double)doubledExtent *
-                (long double)cg_flameSpriteRight[0] +
-            (long double)verts[1].xyz[0]);
+            (WIDE_FLOAT)doubledExtent *
+                (WIDE_FLOAT)cg_flameSpriteRight[0] +
+            (WIDE_FLOAT)verts[1].xyz[0]);
         verts[2].xyz[1] =
             (float)(doubledExtent * cg_flameSpriteRight[1] + corner1Y); /* raw Y carry */
-        const long double corner2Z =
+        const WIDE_FLOAT corner2Z =
             doubledExtent * cg_flameSpriteRight[2] + corner1Z;   /* raw Z carry */
         verts[2].xyz[2] = (float)corner2Z;
 
-        const long double negDoubledExtentRaw =
-            (long double)halfExtent * (long double)-2.0f;       /* retained ST0 */
+        const WIDE_FLOAT negDoubledExtentRaw =
+            (WIDE_FLOAT)halfExtent * (WIDE_FLOAT)-2.0f;       /* retained ST0 */
         const float negDoubledExtent =
             (float)negDoubledExtentRaw;                         /* non-popping FST scratch */
         verts[3].xyz[0] = (float)(
             negDoubledExtentRaw *
-                (long double)cg_flameSpriteUp[0] +
-            (long double)verts[2].xyz[0]);
+                (WIDE_FLOAT)cg_flameSpriteUp[0] +
+            (WIDE_FLOAT)verts[2].xyz[0]);
         verts[3].xyz[1] = (float)(
-            (long double)negDoubledExtent *
-                (long double)cg_flameSpriteUp[1] +
-            (long double)verts[2].xyz[1]);
+            (WIDE_FLOAT)negDoubledExtent *
+                (WIDE_FLOAT)cg_flameSpriteUp[1] +
+            (WIDE_FLOAT)verts[2].xyz[1]);
         verts[3].xyz[2] =
             (float)(negDoubledExtent * cg_flameSpriteUp[2] + corner2Z); /* raw Z carry */
     }
@@ -313,8 +313,8 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
      * floor result feeds _ftol2 raw, so there is no (float) cast. */
     /* 0x30026fdc: module CRT floor (0x3005bcd0). */
     int32_t frame = coduo_fp_to_i32_extended(
-        coduomp_crt_floor((double)((long double)animationFraction *
-                       (long double)43.0f)));
+        coduomp_crt_floor((double)((WIDE_FLOAT)animationFraction *
+                       (WIDE_FLOAT)43.0f)));
     if (frame < 0) {
         frame = 0;
     } else if (frame > FLAME_FIRE_FRAME_COUNT - 1) {
@@ -329,10 +329,10 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
     const float clampedExtent = halfExtent < 72.5f ? halfExtent : 72.5f;
     for (int32_t i = 0; i < FLAME_POLY_VERTEX_COUNT; ++i) {
         verts[i].xyz[2] = (float)(
-            (long double)clampedExtent *
-                (long double)0.55000001f +
-            (long double)verts[i].xyz[2] -
-            (long double)8.8000002f);
+            (WIDE_FLOAT)clampedExtent *
+                (WIDE_FLOAT)0.55000001f +
+            (WIDE_FLOAT)verts[i].xyz[2] -
+            (WIDE_FLOAT)8.8000002f);
     }
 
     if (finalFrame == 1) {
@@ -346,15 +346,15 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
     /* 0x3002714a..0x3002715a: FILD frame; FMUL double 0.7 (0x3007c208); FADD
      * double 20.0 (0x3007c128); CALL _ftol2 — all raw, no store. */
     const int32_t smokeFrame = coduo_fp_to_i32_extended(
-        (long double)frame * (long double)0.7 + (long double)20.0);
+        (WIDE_FLOAT)frame * (WIDE_FLOAT)0.7 + (WIDE_FLOAT)20.0);
     if (smokeFrame < FLAME_FIRE_FRAME_COUNT) {
         /* 0x3002716a..0x3002717c: FLD 1.0f; FSUB lifeFraction; FSUB 0.5f;
          * FSTP — the binary computes (1.0f - lifeFraction) - 0.5f as one
          * chain, NOT 0.5f - lifeFraction (same algebra, different rounding). */
         const float smokeLife = (float)(
-            (long double)1.0f -
-            (long double)chunk->lifeFraction -
-            (long double)0.5f);
+            (WIDE_FLOAT)1.0f -
+            (WIDE_FLOAT)chunk->lifeFraction -
+            (WIDE_FLOAT)0.5f);
         float clampedSmokeLife = smokeLife;
         /* The two TEST-based selects map unordered smokeLife to zero. */
         if (!(clampedSmokeLife > 0.0f)) {
@@ -370,8 +370,8 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
          * per-vertex loop with no store, so smokeDensity is long double; powl
          * widens the base OPERAND and keeps the result 80-bit (a double pow
          * base/return would round where the DLL does not). */
-        const long double smokeDensity =
-            coduomp_math_powl((long double)chunk->smokeDensityRate * 0.0071428572f, 1.0L) + 0.5;
+        const WIDE_FLOAT smokeDensity =
+            coduomp_math_powl((WIDE_FLOAT)chunk->smokeDensityRate * 0.0071428572f, 1.0L) + 0.5;
         /* 0x300271a3..0x30027237: the lift is recomputed for every vertex as
          * ONE unstored chain whose only rounding is the verts[i].z store:
          * (clamped * 2.5f) FMULP (early * 6.6666665f), then *halfExtent,
@@ -380,14 +380,14 @@ void CG_AddFlameSpriteToScene(flameChunk_t *chunk, float animationFraction,
          * rounding behavior. */
         for (int32_t i = 0; i < FLAME_POLY_VERTEX_COUNT; ++i) {
             verts[i].xyz[2] = (float)(
-                (long double)clampedSmokeLife *
-                    (long double)2.5f *
-                ((long double)earlyLife *
-                    (long double)6.6666665f) *
-                (long double)halfExtent *
-                (long double)0.64999998f *
+                (WIDE_FLOAT)clampedSmokeLife *
+                    (WIDE_FLOAT)2.5f *
+                ((WIDE_FLOAT)earlyLife *
+                    (WIDE_FLOAT)6.6666665f) *
+                (WIDE_FLOAT)halfExtent *
+                (WIDE_FLOAT)0.64999998f *
                 smokeDensity +
-                (long double)verts[i].xyz[2]);
+                (WIDE_FLOAT)verts[i].xyz[2]);
         }
         trap_R_AddPolyToScene(cg_flameFireMaterials[smokeFrame], FLAME_POLY_VERTEX_COUNT, verts);
     }

@@ -93,26 +93,26 @@ void CG_AdjustPositionForMover(const vec3_t in /* EDI */, int32_t moverNum /* EA
              * on the x87 stack across the optional-output test and all three
              * angle-delta calculations. Z alone is rounded through a float
              * scratch slot before its later reload. */
-            long double posDelta0 =
-                (long double)posTo[0] - (long double)posFrom[0];
+            WIDE_FLOAT posDelta0 =
+                (WIDE_FLOAT)posTo[0] - (WIDE_FLOAT)posFrom[0];
             qboolean publishAngleDelta = angleDelta != NULL;
-            long double posDelta1 =
-                (long double)posTo[1] - (long double)posFrom[1];
+            WIDE_FLOAT posDelta1 =
+                (WIDE_FLOAT)posTo[1] - (WIDE_FLOAT)posFrom[1];
             float posDelta2 = (float)(
-                (long double)posTo[2] - (long double)posFrom[2]);
+                (WIDE_FLOAT)posTo[2] - (WIDE_FLOAT)posFrom[2]);
 
             vec3_t aposDelta;
             aposDelta[0] = (float)(
-                (long double)aposTo[0] - (long double)aposFrom[0]);
+                (WIDE_FLOAT)aposTo[0] - (WIDE_FLOAT)aposFrom[0]);
             aposDelta[1] = (float)(
-                (long double)aposTo[1] - (long double)aposFrom[1]);
+                (WIDE_FLOAT)aposTo[1] - (WIDE_FLOAT)aposFrom[1]);
             aposDelta[2] = (float)(
-                (long double)aposTo[2] - (long double)aposFrom[2]);
+                (WIDE_FLOAT)aposTo[2] - (WIDE_FLOAT)aposFrom[2]);
 
             /* FXCH selects x first; y remains live for the following FADD. */
-            out[0] = (float)(posDelta0 + (long double)in[0]);
-            out[1] = (float)(posDelta1 + (long double)in[1]);
-            out[2] = (float)((long double)posDelta2 + (long double)in[2]);
+            out[0] = (float)(posDelta0 + (WIDE_FLOAT)in[0]);
+            out[1] = (float)(posDelta1 + (WIDE_FLOAT)in[1]);
+            out[2] = (float)((WIDE_FLOAT)posDelta2 + (WIDE_FLOAT)in[2]);
 
             // 0x3001f6c1..0x3001f6d4: publish the angle delta only if requested.
             if (publishAngleDelta) {

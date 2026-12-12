@@ -209,11 +209,11 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
     //   fadeColor[3] = (sin(cg.time * 1/150) + 1.0) * fadeColor[3] * 0.5
     // (FILD cg.time; FMUL 1/150; FSIN; FADD 1.0; FMUL [EDI+0xc]; FMUL 0.5; FSTP [EDI+0xc]).
     if (style == HINT_STYLE_WOBBLE) {
-        const long double phase = coduo_x87_sinl(
-            (long double)cg.time *
-            (long double)HINT_PHASE_RATE);
+        const WIDE_FLOAT phase = coduo_x87_sinl(
+            (WIDE_FLOAT)cg.time *
+            (WIDE_FLOAT)HINT_PHASE_RATE);
         fadeColor[3] = (float)((phase + 1.0L) *
-                               (long double)fadeColor[3] * 0.5L);
+                               (WIDE_FLOAT)fadeColor[3] * 0.5L);
         style = cg_cursorHints_vmCvar.integer;                   // 0x30030475 reload
         kind  = cg.usableHintKind;                    // 0x3003047a reload ESI
     }
@@ -230,16 +230,16 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
             // signed ms value % 1000), scaled by 1/100.
             int32_t rem =
                 cg.overlayFadeStartTime % 1000;
-            pulseScale = (float)((long double)rem *
-                                 (long double)HINT_MS_TO_FRAC);
+            pulseScale = (float)((WIDE_FLOAT)rem *
+                                 (WIDE_FLOAT)HINT_MS_TO_FRAC);
         } else {
             // default style: fixed sine pulse (sin+1.0)*0.5*10.0.
-            const long double phase = coduo_x87_sinl(
-                (long double)cg.time *
-                (long double)HINT_PHASE_RATE);
+            const WIDE_FLOAT phase = coduo_x87_sinl(
+                (WIDE_FLOAT)cg.time *
+                (WIDE_FLOAT)HINT_PHASE_RATE);
             pulseScale = (float)((phase + 1.0L) * 0.5L * 10.0L);
         }
-        pulseHalf = (float)((long double)pulseScale * 0.5L);
+        pulseHalf = (float)((WIDE_FLOAT)pulseScale * 0.5L);
     }
     // pulseScale/pulseHalf are consumed by the icon-rect composition at
     // 0x30030b95..0x30030bd2 below.
@@ -265,8 +265,8 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
         // 0x3003051e: wide-list-icon weapons -> doubled icon width, -0.5*WIDTH bias
         // (0x30030528 FLD dword [EBX+0x8] = rect.width).
         if (weap->wideListIcon != 0) {
-            iconWideBias = (float)((long double)r->w *
-                                   (long double)-0.5f);
+            iconWideBias = (float)((WIDE_FLOAT)r->w *
+                                   (WIDE_FLOAT)-0.5f);
             iconWidthScale = 2.0f;                // 0x40000000
         }
 
@@ -526,10 +526,10 @@ measure_and_paint:
     // Argument list (bottom-up, ADD ESP,0x24 = 9 dwords at 0x30030b89):
     //   (x, y, fontContext, scaleBits, fadeColor, text, 0, 0, textStyle).
     {
-        float placeY = (float)((long double)r->y -
-                               (long double)drawTextHeight);
-        float placeX = (float)((long double)r->x +
-            ((long double)r->w - (long double)drawTextWidth) * 0.5L);
+        float placeY = (float)((WIDE_FLOAT)r->y -
+                               (WIDE_FLOAT)drawTextHeight);
+        float placeX = (float)((WIDE_FLOAT)r->x +
+            ((WIDE_FLOAT)r->w - (WIDE_FLOAT)drawTextWidth) * 0.5L);
         trap_R_Text_Paint((intptr_t)CG_FloatBits(placeX),
                           (intptr_t)CG_FloatBits(placeY),
                           fontContext, scaleBits,
@@ -549,16 +549,16 @@ set_color_and_icon:
     // earlier. CG_DrawPic's hShader is the selector-indexed handle saved from the
     // 0x3044b6f8 media band at 0x300303e8..0x300303ef, reloaded at 0x30030b98.
     {
-        float iconX = (float)((long double)r->x -
-                              (long double)pulseHalf +
-                              (long double)iconWideBias);
-        float iconY = (float)((long double)r->y -
-                              (long double)pulseHalf);
-        float iconW = (float)((long double)r->w *
-                              (long double)iconWidthScale +
-                              (long double)pulseScale);
-        float iconH = (float)((long double)r->h +
-                              (long double)pulseScale);
+        float iconX = (float)((WIDE_FLOAT)r->x -
+                              (WIDE_FLOAT)pulseHalf +
+                              (WIDE_FLOAT)iconWideBias);
+        float iconY = (float)((WIDE_FLOAT)r->y -
+                              (WIDE_FLOAT)pulseHalf);
+        float iconW = (float)((WIDE_FLOAT)r->w *
+                              (WIDE_FLOAT)iconWidthScale +
+                              (WIDE_FLOAT)pulseScale);
+        float iconH = (float)((WIDE_FLOAT)r->h +
+                              (WIDE_FLOAT)pulseScale);
         CG_DrawPic(iconX, iconY, iconW, iconH, hintShader);
     }
 
@@ -570,8 +570,8 @@ set_color_and_icon:
         // 0x30030bed: the bar color {0, 0, 1.0, 0.5} is written THROUGH the
         // CG_FadeColor buffer (MOV [EDI],0 / [EDI+4],0 / [EDI+8],1.0 / [EDI+0xc],0.5).
         float frac = (float)(
-            (long double)coduo_int32_from_bits((uint32_t)cg.usableHintColorByte) *
-            (long double)HINT_BYTE_TO_FRAC);
+            (WIDE_FLOAT)coduo_int32_from_bits((uint32_t)cg.usableHintColorByte) *
+            (WIDE_FLOAT)HINT_BYTE_TO_FRAC);
         fadeColor[0] = 0.0f;
         fadeColor[1] = 0.0f;
         fadeColor[2] = 1.0f;
@@ -583,8 +583,8 @@ set_color_and_icon:
         //   h = 8.0f (imm 0x41000000), borderColor = fadeColor, frac.
         CG_FilledBar(0, NULL, NULL,
                      r->x,
-                     (float)((long double)r->h +
-                             (long double)r->y + 4.0L),
+                     (float)((WIDE_FLOAT)r->h +
+                             (WIDE_FLOAT)r->y + 4.0L),
                      r->w, 8.0f,
                      fadeColor, frac);
     }

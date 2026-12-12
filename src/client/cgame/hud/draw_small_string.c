@@ -57,7 +57,7 @@
 
 void CG_DrawSmallString(float x, float yBase, const char *string, float scale) {
     int32_t scaleBits = CG_FloatBits(scale);              /* 0x3001cff3 */
-    long double yCarrier = (long double)yBase;            /* 0x3001cff7 */
+    WIDE_FLOAT yCarrier = (WIDE_FLOAT)yBase;            /* 0x3001cff7 */
     int32_t xBits = CG_FloatBits(x);                       /* 0x3001d001 */
     vec4_t color;
 

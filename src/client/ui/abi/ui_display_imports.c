@@ -114,9 +114,9 @@ qboolean trap_RunningGame(void)
  * already-rounded binary32 value into the portable carrier used by the shared
  * callback declaration; it is not evidence of an original long-double type.
  */
-long double ui_compat_display_cvar_value(const char *name)
+WIDE_FLOAT ui_compat_display_cvar_value(const char *name)
 {
-    return (long double)trap_Cvar_VariableValue(name);
+    return (WIDE_FLOAT)trap_Cvar_VariableValue(name);
 }
 
 // Syscall 86, retail body 0x4001dab0; inlined at its call site 0x4000fd14.

@@ -334,8 +334,8 @@ void G_XAnimUpdate(void)
         if (ent->linked != 0) {
             /* 0x599c7: bare fild of frameTime, no float32 rounding of the int. */
             trap_DObjInitServerTime(
-                ent, (float)((long double)lvl->frameTime *
-                             (long double)0.001f));
+                ent, (float)((WIDE_FLOAT)lvl->frameTime *
+                             (WIDE_FLOAT)0.001f));
         }
         ent = &ent[1];
     }

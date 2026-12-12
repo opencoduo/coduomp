@@ -185,7 +185,7 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
      * are read straight as floats. */
     case EV_EARTHQUAKE: {
         float radius = model->earthquake.radius;       /* 0x30023866, before FLD */
-        long double duration = model->earthquake.durationMs;
+        WIDE_FLOAT duration = model->earthquake.durationMs;
         int32_t durationMsec = coduo_fp_to_i32_extended(duration);
         float amplitude = model->earthquake.scale; /* 0x30023878, after _ftol2 */
         CG_AddCameraShake(cent->lerpOrigin, amplitude, durationMsec, radius);

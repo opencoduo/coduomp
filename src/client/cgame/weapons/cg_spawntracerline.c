@@ -94,9 +94,9 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
      * then newEnd[i] = (-tracerLength)*dir[i] + end[i]). This is the tail endpoint the
      * tracer will reach at end-of-life. */
     float negLength = -tracerLength;
-    newEnd[0] = (float)((long double)negLength * dir[0] + newEnd[0]);
-    newEnd[1] = (float)((long double)negLength * dir[1] + newEnd[1]);
-    newEnd[2] = (float)((long double)negLength * dir[2] + newEnd[2]);
+    newEnd[0] = (float)((WIDE_FLOAT)negLength * dir[0] + newEnd[0]);
+    newEnd[1] = (float)((WIDE_FLOAT)negLength * dir[1] + newEnd[1]);
+    newEnd[2] = (float)((WIDE_FLOAT)negLength * dir[2] + newEnd[2]);
 
     /* 30048348..30048396: span = length(newEnd - startOrigin) — the distance the tracer
      * travels from its spawn point to the pulled-back endpoint. */
@@ -110,9 +110,9 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
      * 80-bit and the store to `float span` is that one rounding -- sqrtf would round
      * the argument to float before the call, a rounding the binary does not perform. */
     float span = (float)coduomp_crt_sqrtl(
-        (long double)seg[2] * (long double)seg[2] +
-        (long double)seg[1] * (long double)seg[1] +
-        (long double)seg[0] * (long double)seg[0]); /* 0x3006bee0 */
+        (WIDE_FLOAT)seg[2] * (WIDE_FLOAT)seg[2] +
+        (WIDE_FLOAT)seg[1] * (WIDE_FLOAT)seg[1] +
+        (WIDE_FLOAT)seg[0] * (WIDE_FLOAT)seg[0]); /* 0x3006bee0 */
 
     /* 30048399..300483a2: allocate a zeroed local entity, leType = LE_MOVING_TRACER (2). */
     localEntity_t *le = CG_AllocLocalEntity(); /* 0x3002aa70 */
@@ -145,8 +145,8 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
      * (speed units/s) carries the tracer the full `span` from start to newEnd. */
     int32_t startTime = coduo_wrap_sub_i32(cg.time, startDither); /* 0x304831b0 */
     int32_t travelMs = coduo_fp_to_i32_extended(
-        (long double)span * (long double)-1000.0f /
-        (long double)cg_tracerSpeed_vmCvar.value); /* 0x3007bff8 / 0x304556c8, trunc 0x3006be3c */
+        (WIDE_FLOAT)span * (WIDE_FLOAT)-1000.0f /
+        (WIDE_FLOAT)cg_tracerSpeed_vmCvar.value); /* 0x3007bff8 / 0x304556c8, trunc 0x3006be3c */
     le->endTime = coduo_int32_from_bits(
         (uint32_t)startTime - (uint32_t)travelMs);
 

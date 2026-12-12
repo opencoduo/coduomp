@@ -37,17 +37,17 @@ void gunrandom(float *x, float *y)
     float sine;
     float cosine;
 
-    angleDegrees = (float)(((long double)angleSample / 32768.0f) *
+    angleDegrees = (float)(((WIDE_FLOAT)angleSample / 32768.0f) *
                            360.0f);
 
     radiusSample = (float)coduo_server_rand();
-    radius = (float)((long double)radiusSample / 32768.0f);
-    radians = (float)(((long double)angleDegrees * 3.1415927f) /
+    radius = (float)((WIDE_FLOAT)radiusSample / 32768.0f);
+    radians = (float)(((WIDE_FLOAT)angleDegrees * 3.1415927f) /
                       180.0f);
 
     BG_SinCos(radians, &sine, &cosine);
-    *x = (float)((long double)cosine * radius);
-    *y = (float)((long double)sine * radius);
+    *x = (float)((WIDE_FLOAT)cosine * radius);
+    *y = (float)((WIDE_FLOAT)sine * radius);
 }
 
 void BG_Bullet_Endpos(float spread, vec3_t end,
@@ -61,21 +61,21 @@ void BG_Bullet_Endpos(float spread, vec3_t end,
     float randomUp;
     float radius;
 
-    long double radians = (long double)spread * 3.1415927f;
+    WIDE_FLOAT radians = (WIDE_FLOAT)spread * 3.1415927f;
 
     radians *= 0.0055555557f;
     radius = (float)(coduo_x87_tanl(radians) *
-                     (long double)BG_BULLET_TRACE_DISTANCE);
+                     (WIDE_FLOAT)BG_BULLET_TRACE_DISTANCE);
 
     gunrandom(&randomRight, &randomUp);
 
-    const long double lateralRight =
-        (long double)randomRight * radius;
-    const long double lateralUp =
-        (long double)randomUp * radius;
+    const WIDE_FLOAT lateralRight =
+        (WIDE_FLOAT)randomRight * radius;
+    const WIDE_FLOAT lateralUp =
+        (WIDE_FLOAT)randomUp * radius;
 
     for (int32_t lane = 0; lane < BG_BULLET_VECTOR_LANES; ++lane) {
-        end[lane] = (float)((long double)forward[lane] *
+        end[lane] = (float)((WIDE_FLOAT)forward[lane] *
                                 BG_BULLET_TRACE_DISTANCE +
                             origin[lane]);
     }

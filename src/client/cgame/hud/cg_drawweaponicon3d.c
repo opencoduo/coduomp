@@ -123,9 +123,9 @@ void CG_DrawTurretCrossHair(void)
      * reticleCenterSize; the value stays UNROUNDED in ST0/ST1 and feeds both
      * width=size*sx (FMUL ST1) and height=size*sy (FMUL) with no FSTP, so it is
      * long double -- a float `size` would round it before the two multiplies. */
-    long double size = weap->reticleCenterSize;
-    width = (float)((long double)cgs.screenXScale * size);
-    long double heightRaw = size * (long double)cgs.screenYScale;
+    WIDE_FLOAT size = weap->reticleCenterSize;
+    width = (float)((WIDE_FLOAT)cgs.screenXScale * size);
+    WIDE_FLOAT heightRaw = size * (WIDE_FLOAT)cgs.screenYScale;
     /* 0x30019c67 loads the shader while the unrounded height is still live,
      * before its binary32 store at 0x30019c74. */
     qhandle_t centerShader =
@@ -139,13 +139,13 @@ void CG_DrawTurretCrossHair(void)
     /* 0x30019c7c..0x30019cb4 computes and stages Y before the corresponding
      * X chain at 0x30019cb8..0x30019cdc. */
     y = (float)(
-        ((long double)(int32_t)cg.refdef.height - (long double)height) * 0.5L +
-        (long double)cgs.screenYScale * 0.0f +
-        (long double)(int32_t)cg.refdef.y);
+        ((WIDE_FLOAT)(int32_t)cg.refdef.height - (WIDE_FLOAT)height) * 0.5L +
+        (WIDE_FLOAT)cgs.screenYScale * 0.0f +
+        (WIDE_FLOAT)(int32_t)cg.refdef.y);
     x = (float)(
-        ((long double)(int32_t)cg.refdef.width - (long double)width) * 0.5L +
-        (long double)cgs.screenXScale * 0.0f +
-        (long double)(int32_t)cg.refdef.x);
+        ((WIDE_FLOAT)(int32_t)cg.refdef.width - (WIDE_FLOAT)width) * 0.5L +
+        (WIDE_FLOAT)cgs.screenXScale * 0.0f +
+        (WIDE_FLOAT)(int32_t)cg.refdef.x);
 
     trap_R_DrawStretchPic(CG_FloatBits(x),
                           CG_FloatBits(y),

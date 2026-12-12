@@ -102,15 +102,15 @@ void CG_DrawCompassTanks(const rectDef_t *rect, const vec4_t color)
     CG_UpdateCompPointerOrientation();
 
     const float centerX = (float)(
-        (long double)cg_hudCompassSize_vmCvar.value * (long double)rect->w *
-            (long double)0.5f +
-        (long double)rect->x);
+        (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value * (WIDE_FLOAT)rect->w *
+            (WIDE_FLOAT)0.5f +
+        (WIDE_FLOAT)rect->x);
     const float centerY = (float)(
-        ((long double)cg_hudCompassSize_vmCvar.value * (long double)rect->h *
-             (long double)0.5f +
-         (long double)rect->y) -
-        ((long double)cg_hudCompassSize_vmCvar.value - (long double)1.0f) *
-            (long double)TANK_COMPASS_SLIDE_Y);
+        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value * (WIDE_FLOAT)rect->h *
+             (WIDE_FLOAT)0.5f +
+         (WIDE_FLOAT)rect->y) -
+        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - (WIDE_FLOAT)1.0f) *
+            (WIDE_FLOAT)TANK_COMPASS_SLIDE_Y);
     /* The machine snapshots the whole input color once before entering the
      * loop. RGB is replaced with hardcoded green immediately before each draw. */
     vec4_t drawColor = { color[0], color[1], color[2], color[3] };
@@ -134,19 +134,19 @@ void CG_DrawCompassTanks(const rectDef_t *rect, const vec4_t color)
         if ((double)fabsf(blip->origin[0]) <= TANK_COMPASS_AT_ORIGIN_MAX &&
             (double)fabsf(blip->origin[1]) <= TANK_COMPASS_AT_ORIGIN_MAX) {
             packedBearing = (uint32_t)coduo_fp_to_i32_extended(
-                ((long double)vectoyaw(blip->origin) -
-                 (long double)cg.compassRefYaw) *
-                (long double)TANK_COMPASS_ANGLE2SHORT) & 0xffffu;
+                ((WIDE_FLOAT)vectoyaw(blip->origin) -
+                 (WIDE_FLOAT)cg.compassRefYaw) *
+                (WIDE_FLOAT)TANK_COMPASS_ANGLE2SHORT) & 0xffffu;
             bearingDeg = (float)(int32_t)packedBearing * TANK_COMPASS_SHORT2ANGLE;
             distance = cg_hudCompassMaxRange_vmCvar.value;
             /* 0x30016f3e jumps directly to 0x30017065; this path deliberately
              * skips the ordinary min/max size-distance clamp. */
             sizeDistance = distance;
             drawColor[3] = (float)(
-                ((long double)1.0f -
-                 (long double)cg_hudObjectiveMinAlpha_vmCvar.value) *
-                    (long double)0.5f +
-                (long double)cg_hudObjectiveMinAlpha_vmCvar.value);
+                ((WIDE_FLOAT)1.0f -
+                 (WIDE_FLOAT)cg_hudObjectiveMinAlpha_vmCvar.value) *
+                    (WIDE_FLOAT)0.5f +
+                (WIDE_FLOAT)cg_hudObjectiveMinAlpha_vmCvar.value);
         } else {
             vec3_t delta = {
                 blip->origin[0] - cg.refdef.vieworg[0],
@@ -154,13 +154,13 @@ void CG_DrawCompassTanks(const rectDef_t *rect, const vec4_t color)
                 0.0f
             };
             packedBearing = (uint32_t)coduo_fp_to_i32_extended(
-                ((long double)vectoyaw(delta) -
-                 (long double)cg.compassRefYaw) *
-                (long double)TANK_COMPASS_ANGLE2SHORT) & 0xffffu;
+                ((WIDE_FLOAT)vectoyaw(delta) -
+                 (WIDE_FLOAT)cg.compassRefYaw) *
+                (WIDE_FLOAT)TANK_COMPASS_ANGLE2SHORT) & 0xffffu;
             bearingDeg = (float)(int32_t)packedBearing * TANK_COMPASS_SHORT2ANGLE;
             distance = (float)coduomp_crt_sqrtl(
-                (long double)delta[1] * (long double)delta[1] +
-                (long double)delta[0] * (long double)delta[0]);
+                (WIDE_FLOAT)delta[1] * (WIDE_FLOAT)delta[1] +
+                (WIDE_FLOAT)delta[0] * (WIDE_FLOAT)delta[0]);
             float clamped = distance;
             if (clamped > cg_hudObjectiveMaxRange_vmCvar.value) {
                 clamped = cg_hudObjectiveMaxRange_vmCvar.value;
@@ -173,16 +173,16 @@ void CG_DrawCompassTanks(const rectDef_t *rect, const vec4_t color)
              * each, before the final result store (0x30017030). The explicit
              * temps reproduce those two intermediate roundings. */
             float rangeNumer = (float)(
-                (long double)clamped -
-                (long double)cg_hudCompassMaxRange_vmCvar.value);
+                (WIDE_FLOAT)clamped -
+                (WIDE_FLOAT)cg_hudCompassMaxRange_vmCvar.value);
             float rangeFrac = (float)(
-                (long double)rangeNumer /
-                ((long double)cg_hudObjectiveMaxRange_vmCvar.value -
-                 (long double)cg_hudCompassMaxRange_vmCvar.value));
+                (WIDE_FLOAT)rangeNumer /
+                ((WIDE_FLOAT)cg_hudObjectiveMaxRange_vmCvar.value -
+                 (WIDE_FLOAT)cg_hudCompassMaxRange_vmCvar.value));
             drawColor[3] = (float)(
-                ((long double)cg_hudObjectiveMinAlpha_vmCvar.value -
-                 (long double)1.0f) * (long double)rangeFrac +
-                (long double)1.0f);
+                ((WIDE_FLOAT)cg_hudObjectiveMinAlpha_vmCvar.value -
+                 (WIDE_FLOAT)1.0f) * (WIDE_FLOAT)rangeFrac +
+                (WIDE_FLOAT)1.0f);
             sizeDistance = distance;
             if (sizeDistance > cg_hudCompassMaxRange_vmCvar.value) {
                 sizeDistance = cg_hudCompassMaxRange_vmCvar.value;
@@ -196,41 +196,41 @@ void CG_DrawCompassTanks(const rectDef_t *rect, const vec4_t color)
          * [0x3007bf48], 0x300170a7) continue on the same unrounded st0. A
          * separate `float sizeScale` local would round once more than the DLL. */
         float ringRadius = (float)(
-            (((long double)sizeDistance -
-              (long double)cg_hudCompassMinRange_vmCvar.value) /
-                 ((long double)cg_hudCompassMaxRange_vmCvar.value -
-                  (long double)cg_hudCompassMinRange_vmCvar.value) *
-                 ((long double)1.0f -
-                  (long double)cg_hudCompassMinRadius_vmCvar.value) +
-             (long double)cg_hudCompassMinRadius_vmCvar.value) *
-            (long double)cg_hudCompassSize_vmCvar.value *
-            (long double)TANK_COMPASS_RING_SCALE);
+            (((WIDE_FLOAT)sizeDistance -
+              (WIDE_FLOAT)cg_hudCompassMinRange_vmCvar.value) /
+                 ((WIDE_FLOAT)cg_hudCompassMaxRange_vmCvar.value -
+                  (WIDE_FLOAT)cg_hudCompassMinRange_vmCvar.value) *
+                 ((WIDE_FLOAT)1.0f -
+                  (WIDE_FLOAT)cg_hudCompassMinRadius_vmCvar.value) +
+             (WIDE_FLOAT)cg_hudCompassMinRadius_vmCvar.value) *
+            (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+            (WIDE_FLOAT)TANK_COMPASS_RING_SCALE);
 
         /* The degrees value is ROUNDED to float and spilled (FSTP [ESP+0x14],
          * 0x30016f91) then reloaded (FLD [ESP+0x14], 0x300170b1) for the PI/180
          * conversion -- two roundings, so it needs its own float temp (the
          * friendlies sibling already has one). */
         float bearingRad = (float)(
-            (long double)bearingDeg * (long double)TANK_COMPASS_PI /
-            (long double)TANK_COMPASS_DEG_PER_RAD);
+            (WIDE_FLOAT)bearingDeg * (WIDE_FLOAT)TANK_COMPASS_PI /
+            (WIDE_FLOAT)TANK_COMPASS_DEG_PER_RAD);
         float sinBearing;
         float cosBearing;
         coduo_x87_sincosf(bearingRad, &sinBearing, &cosBearing);
         float quadSize = (float)(
-            (long double)cg_hudCompassSize_vmCvar.value *
-            (long double)TANK_COMPASS_ICON_SIZE);
+            (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+            (WIDE_FLOAT)TANK_COMPASS_ICON_SIZE);
         float x = (float)(
-            ((long double)centerX -
-             (long double)quadSize * (long double)0.5f) -
-            (long double)sinBearing * (long double)ringRadius);
+            ((WIDE_FLOAT)centerX -
+             (WIDE_FLOAT)quadSize * (WIDE_FLOAT)0.5f) -
+            (WIDE_FLOAT)sinBearing * (WIDE_FLOAT)ringRadius);
         float y = (float)(
-            ((long double)centerY -
-             (long double)quadSize * (long double)0.5f) -
-            (long double)cosBearing * (long double)ringRadius);
+            ((WIDE_FLOAT)centerY -
+             (WIDE_FLOAT)quadSize * (WIDE_FLOAT)0.5f) -
+            (WIDE_FLOAT)cosBearing * (WIDE_FLOAT)ringRadius);
         uint32_t packedRotation = (uint32_t)coduo_fp_to_i32_extended(
-            ((long double)cg.refdefViewAngles[1] -
-             (long double)blip->origin[2]) *
-            (long double)TANK_COMPASS_ANGLE2SHORT) & 0xffffu;
+            ((WIDE_FLOAT)cg.refdefViewAngles[1] -
+             (WIDE_FLOAT)blip->origin[2]) *
+            (WIDE_FLOAT)TANK_COMPASS_ANGLE2SHORT) & 0xffffu;
         float rotation = (float)(int32_t)packedRotation * TANK_COMPASS_SHORT2ANGLE;
         qhandle_t shader = cgs.media.compassTankShaders[0];
         if (blip->kindOrExpireTime == 1) {

@@ -57,7 +57,7 @@ void UI_DrawGLInfo(const rectDef_t *rect, int32_t font, float scale,
 
     cursor = extensions;
     /* 0x4000aa17..0x4000aa25: the bottom edge stays wide into FCOMP. */
-    while ((long double)y < (long double)rect->h + rect->y && *cursor != '\0' &&
+    while ((WIDE_FLOAT)y < (WIDE_FLOAT)rect->h + rect->y && *cursor != '\0' &&
            wordCount < UI_GL_INFO_MAX_WORDS) {
         while (*cursor == ' ') {
             *cursor++ = '\0';
@@ -77,14 +77,14 @@ void UI_DrawGLInfo(const rectDef_t *rect, int32_t font, float scale,
                           UI_GL_INFO_EXTENSION_LIMIT, textStyle);
         if (wordIndex < wordCount) {
             /* 0x4000aae8..0x4000ab0e: the column product stays wide. */
-            trap_R_Text_Paint((float)((long double)rect->w * 0.33333334f + rect->x), y, font,
+            trap_R_Text_Paint((float)((WIDE_FLOAT)rect->w * 0.33333334f + rect->x), y, font,
                               scale, color, words[wordIndex++],
                               UI_GL_INFO_TEXT_STYLE,
                               UI_GL_INFO_EXTENSION_LIMIT, textStyle);
         }
         if (wordIndex < wordCount) {
             /* 0x4000ab44..0x4000ab8c: as above, doubled with FADD ST0,ST0. */
-            trap_R_Text_Paint((float)((long double)rect->w * 0.33333334f * 2.0f + rect->x), y,
+            trap_R_Text_Paint((float)((WIDE_FLOAT)rect->w * 0.33333334f * 2.0f + rect->x), y,
                               font, scale, color, words[wordIndex++],
                               UI_GL_INFO_TEXT_STYLE,
                               UI_GL_INFO_EXTENSION_LIMIT, textStyle);
@@ -94,7 +94,7 @@ void UI_DrawGLInfo(const rectDef_t *rect, int32_t font, float scale,
         /* The row loop keeps painting while y <= rect->y + rect->h - 11;
          * it stops only when the limit is strictly below y. */
         /* 0x4000abaf..0x4000abbb: the limit stays wide into FCOMP. */
-        if ((long double)rect->h + rect->y - UI_GL_INFO_BOTTOM_MARGIN < y) {
+        if ((WIDE_FLOAT)rect->h + rect->y - UI_GL_INFO_BOTTOM_MARGIN < y) {
             break;
         }
     }

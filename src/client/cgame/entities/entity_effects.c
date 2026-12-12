@@ -82,9 +82,9 @@ void CG_EntityEffects(centity_t *cent)
             /* For a brush model, emit at lerpOrigin plus its registered midpoint. */
             const vec_t *ofs = cgs.inlineModelMidpoints[cent->currentState.itemIndex];
             const vec_t *lerp = cent->lerpOrigin; /* cent+0x208, consumed here as origin */
-            soundOrigin[0] = (float)((long double)lerp[0] + (long double)ofs[0]);
-            soundOrigin[1] = (float)((long double)lerp[1] + (long double)ofs[1]);
-            soundOrigin[2] = (float)((long double)lerp[2] + (long double)ofs[2]);
+            soundOrigin[0] = (float)((WIDE_FLOAT)lerp[0] + (WIDE_FLOAT)ofs[0]);
+            soundOrigin[1] = (float)((WIDE_FLOAT)lerp[1] + (WIDE_FLOAT)ofs[1]);
+            soundOrigin[2] = (float)((WIDE_FLOAT)lerp[2] + (WIDE_FLOAT)ofs[2]);
             channelObj = soundOrigin;
         } else {
             /* Emit at the raw render origin (cent+0x208). */
@@ -109,12 +109,12 @@ void CG_EntityEffects(centity_t *cent)
             /* 0x3001e8c9/0x3001e8f5/0x3001e91a: each masked byte is FILDed
              * straight into the FMUL by 1/255 with no intermediate FSTP DWORD, so
              * no (float) cast (it would round under -std=c11; the byte enters exact). */
-            float b = (float)((long double)((constantLight >> 16) & 0xffu) *
-                              (long double)BYTE_TO_UNIT);
-            float g = (float)((long double)((constantLight >> 8) & 0xffu) *
-                              (long double)BYTE_TO_UNIT);
-            float r = (float)((long double)(constantLight & 0xffu) *
-                              (long double)BYTE_TO_UNIT);
+            float b = (float)((WIDE_FLOAT)((constantLight >> 16) & 0xffu) *
+                              (WIDE_FLOAT)BYTE_TO_UNIT);
+            float g = (float)((WIDE_FLOAT)((constantLight >> 8) & 0xffu) *
+                              (WIDE_FLOAT)BYTE_TO_UNIT);
+            float r = (float)((WIDE_FLOAT)(constantLight & 0xffu) *
+                              (WIDE_FLOAT)BYTE_TO_UNIT);
             /* 0x3001e92d FILD; 0x3001e936 FSTP DWORD: intensity IS rounded to
              * float (no multiply follows), so the (float) conversion is kept. */
             float intensity = (float)((constantLight >> 24) << 2);

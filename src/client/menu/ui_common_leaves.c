@@ -26,8 +26,8 @@ void AdjustFrom640(float *x, float *y, float *width, float *height)
     /* The original store order is alias-visible.  Each multiplication loads
      * two binary32 operands into x87 and stores its result to binary32 before
      * advancing to the next pointer. */
-    *x = (float)((long double)*x * (long double)display->xscale);
-    *y = (float)((long double)*y * (long double)display->yscale);
-    *width = (float)((long double)*width * (long double)display->xscale);
-    *height = (float)((long double)*height * (long double)display->yscale);
+    *x = (float)((WIDE_FLOAT)*x * (WIDE_FLOAT)display->xscale);
+    *y = (float)((WIDE_FLOAT)*y * (WIDE_FLOAT)display->yscale);
+    *width = (float)((WIDE_FLOAT)*width * (WIDE_FLOAT)display->xscale);
+    *height = (float)((WIDE_FLOAT)*height * (WIDE_FLOAT)display->yscale);
 }

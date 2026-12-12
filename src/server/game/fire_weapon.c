@@ -613,7 +613,7 @@ void CalcMuzzlePoint(gentity_t *ent, float *muzzlePoint)
             AngleVectors(angles, forward, NULL, NULL);
             /* Keep the forward offset wide until each endpoint store. */
             for (int i = 0; i < 3; i++) {
-                end[i] = (float)((long double)forward[i] * MUZZLE_ADS_FORWARD_DISTANCE + muzzlePoint[i]);
+                end[i] = (float)((WIDE_FLOAT)forward[i] * MUZZLE_ADS_FORWARD_DISTANCE + muzzlePoint[i]);
             }
             trap_Trace(&trace, muzzlePoint, traceMins, traceMaxs, end, ent->s.number,
                        MASK_GRENADE_TRACE);
@@ -625,7 +625,7 @@ void CalcMuzzlePoint(gentity_t *ent, float *muzzlePoint)
 
         /* This caller inlines division by 255 before scaling the phase;
          * the out-of-line BG_GetBobCycle uses a rounded reciprocal instead. */
-        bobCycle = (float)(((long double)(uint8_t)client->ps.bobCycle / MUZZLE_BOB_CYCLE_DIVISOR) * MUZZLE_BOB_PHASE_TWO_PI + MUZZLE_BOB_PHASE_TWO_PI);
+        bobCycle = (float)(((WIDE_FLOAT)(uint8_t)client->ps.bobCycle / MUZZLE_BOB_CYCLE_DIVISOR) * MUZZLE_BOB_PHASE_TWO_PI + MUZZLE_BOB_PHASE_TWO_PI);
         /* This inlined speed selection calls the CRT, whereas BG_GetSpeed's
          * standalone body uses an inline FSQRT. Its result rounds to float. */
         speed = (client->ps.playerStateFlags & PMF_LADDER) != 0
@@ -657,9 +657,9 @@ void CalcMuzzlePoint(gentity_t *ent, float *muzzlePoint)
             float bob = sine * amplitude;
 
             AngleVectors(client->ps.viewAngles, NULL, right, NULL);
-            muzzlePoint[0] = (float)((long double)right[0] * bob + muzzlePoint[0]);
-            muzzlePoint[1] = (float)((long double)right[1] * bob + muzzlePoint[1]);
-            muzzlePoint[2] = (float)((long double)right[2] * bob + muzzlePoint[2]);
+            muzzlePoint[0] = (float)((WIDE_FLOAT)right[0] * bob + muzzlePoint[0]);
+            muzzlePoint[1] = (float)((WIDE_FLOAT)right[1] * bob + muzzlePoint[1]);
+            muzzlePoint[2] = (float)((WIDE_FLOAT)right[2] * bob + muzzlePoint[2]);
         }
 
         G_AddLean(ent, muzzlePoint);
@@ -712,7 +712,7 @@ void CalcMuzzlePoints(gentity_t *ent, weapon_muzzle_t *muzzle)
 void FireWeapon(gentity_t *ent)
 {
     weapon_muzzle_t muzzlePoints;
-    long double minSpread;
+    WIDE_FLOAT minSpread;
     float maxSpread;
     float spread;
     float spreadFraction;
@@ -746,7 +746,7 @@ void FireWeapon(gentity_t *ent)
         /* Interpolate from the stance minimum using the spread accumulator.
          * Windows retains the minimum's live return through this expression;
          * Linux first stores the minimum as binary32. */
-        spread = (float)(((long double)maxSpread - minSpread) * spreadFraction + minSpread);
+        spread = (float)(((WIDE_FLOAT)maxSpread - minSpread) * spreadFraction + minSpread);
 
         /* Get weapon type */
         weaponType = wInfo->weaponType;

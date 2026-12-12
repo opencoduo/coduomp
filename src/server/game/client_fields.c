@@ -377,8 +377,8 @@ void ClientScr_SetArchiveTime(gclient_t *client, gclient_t *self,
      * then store its low dword, including the original invalid-result bits. */
     client->archiveTime =
         coduo_fp_to_i32_extended(
-            (long double)Scr_GetFloat(0) *
-            (long double)CLIENT_FIELD_ARCHIVE_MILLISECONDS);
+            (WIDE_FLOAT)Scr_GetFloat(0) *
+            (WIDE_FLOAT)CLIENT_FIELD_ARCHIVE_MILLISECONDS);
 }
 
 /* VERIFIED_DECOMPILER(0x44051, 54051_FUN_00054051.c, VERIFY-CLIENT-FIELDS-PACKET-2026-06-17): DATAFLOW_VERIFIED */
@@ -388,8 +388,8 @@ void ClientScr_GetArchiveTime(gclient_t *client, gclient_t *self,
     (void)self;
     (void)field;
 
-    Scr_AddFloat((float)((long double)client->archiveTime *
-                         (long double)CLIENT_FIELD_ARCHIVE_SECONDS_SCALE));
+    Scr_AddFloat((float)((WIDE_FLOAT)client->archiveTime *
+                         (WIDE_FLOAT)CLIENT_FIELD_ARCHIVE_SECONDS_SCALE));
 }
 
 static const client_field_t clientFields[] = {

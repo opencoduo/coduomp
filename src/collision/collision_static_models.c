@@ -131,9 +131,9 @@ void CM_CreateStaticModel(
              column < CM_STATIC_MODEL_AXIS_COUNT;
              ++column) {
             scaledAxis[row][column] = (float)(
-                (long double)
+                (WIDE_FLOAT)
                         scaledAxis[row][column] *
-                (long double)scale[row]);
+                (WIDE_FLOAT)scale[row]);
         }
     }
 
@@ -150,13 +150,13 @@ void CM_CreateStaticModel(
          axis < CM_STATIC_MODEL_AXIS_COUNT;
          ++axis) {
         areaLink->linkMins[axis] = (float)(
-            (long double)
+            (WIDE_FLOAT)
                     areaLink->linkMins[axis] +
-            (long double)origin[axis]);
+            (WIDE_FLOAT)origin[axis]);
         areaLink->linkMaxs[axis] = (float)(
-            (long double)
+            (WIDE_FLOAT)
                     areaLink->linkMaxs[axis] +
-            (long double)origin[axis]);
+            (WIDE_FLOAT)origin[axis]);
     }
 
     if (XModelGetContents(areaLink->model) != 0)

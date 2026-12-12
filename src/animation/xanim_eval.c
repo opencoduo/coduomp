@@ -34,7 +34,7 @@ enum {
 
 typedef float xanim_delta_t[XANIM_DELTA_LANE_COUNT];
 
-typedef long double xanim_eval_fraction_t;
+typedef WIDE_FLOAT xanim_eval_fraction_t;
 
 /* NOT_FROM_ORIGINAL_SOURCE: the original evaluator repeats these arithmetic
  * shapes at each lane.  These helpers preserve the target-specific x87 store
@@ -42,31 +42,31 @@ typedef long double xanim_eval_fraction_t;
 static float xanim_eval_madd_store(float destination, float left,
                                    float right)
 {
-    return (float)((long double)destination +
-                   (long double)left * (long double)right);
+    return (float)((WIDE_FLOAT)destination +
+                   (WIDE_FLOAT)left * (WIDE_FLOAT)right);
 }
 
 static float xanim_eval_mul_store(float left, float right)
 {
-    return (float)((long double)left * (long double)right);
+    return (float)((WIDE_FLOAT)left * (WIDE_FLOAT)right);
 }
 
 static float xanim_eval_sub_store(float left, float right)
 {
-    return (float)((long double)left - (long double)right);
+    return (float)((WIDE_FLOAT)left - (WIDE_FLOAT)right);
 }
 
 static float xanim_eval_add_store(float left, float right)
 {
-    return (float)((long double)left + (long double)right);
+    return (float)((WIDE_FLOAT)left + (WIDE_FLOAT)right);
 }
 
 
 static float xanim_eval_frame_time(int32_t frameCount, float time,
                                    int32_t *roundedFrame)
 {
-    const long double raw =
-        (long double)frameCount * (long double)time;
+    const WIDE_FLOAT raw =
+        (WIDE_FLOAT)frameCount * (WIDE_FLOAT)time;
 
     *roundedFrame = (int32_t)raw;
     return (float)raw;
@@ -75,35 +75,35 @@ static float xanim_eval_frame_time(int32_t frameCount, float time,
 static float xanim_eval_lerp_i32(int32_t first, int32_t second,
                                  xanim_eval_fraction_t fraction)
 {
-    return (float)((long double)(second - first) * fraction +
-                   (long double)first);
+    return (float)((WIDE_FLOAT)(second - first) * fraction +
+                   (WIDE_FLOAT)first);
 }
 
 static float xanim_eval_lerp_f32(float first, float second,
                                  xanim_eval_fraction_t fraction)
 {
-    return (float)(((long double)second - (long double)first) * fraction +
-                   (long double)first);
+    return (float)(((WIDE_FLOAT)second - (WIDE_FLOAT)first) * fraction +
+                   (WIDE_FLOAT)first);
 }
 
 static float xanim_eval_accumulate_lerp_i32(
     float destination, int32_t first, int32_t second,
     xanim_eval_fraction_t fraction, float weight)
 {
-    return (float)((long double)destination +
-                   ((long double)(second - first) * fraction +
-                    (long double)first) *
-                       (long double)weight);
+    return (float)((WIDE_FLOAT)destination +
+                   ((WIDE_FLOAT)(second - first) * fraction +
+                    (WIDE_FLOAT)first) *
+                       (WIDE_FLOAT)weight);
 }
 
 static float xanim_eval_accumulate_lerp_f32(
     float destination, float first, float second,
     xanim_eval_fraction_t fraction, float weight)
 {
-    return (float)((long double)destination +
-                   (((long double)second - (long double)first) * fraction +
-                    (long double)first) *
-                       (long double)weight);
+    return (float)((WIDE_FLOAT)destination +
+                   (((WIDE_FLOAT)second - (WIDE_FLOAT)first) * fraction +
+                    (WIDE_FLOAT)first) *
+                       (WIDE_FLOAT)weight);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: source-level factoring of the terminal primary
@@ -155,9 +155,9 @@ static xanim_eval_fraction_t xanim_eval_byte_key_frame_fraction(
 {
     *frameIndex = GetTimeIndexSmall(
         time, keys, keyCount, targetKey);
-    return ((long double)frameTime -
-            (long double)keys[*frameIndex]) /
-           (long double)((int32_t)keys[*frameIndex + 1] -
+    return ((WIDE_FLOAT)frameTime -
+            (WIDE_FLOAT)keys[*frameIndex]) /
+           (WIDE_FLOAT)((int32_t)keys[*frameIndex + 1] -
                          (int32_t)keys[*frameIndex]);
 }
 
@@ -169,16 +169,16 @@ static xanim_eval_fraction_t xanim_eval_short_key_frame_fraction(
 {
     *frameIndex = GetTimeIndexLarge(
         time, keys, keyCount, targetKey);
-    return ((long double)frameTime -
-            (long double)keys[*frameIndex]) /
-           (long double)((int32_t)keys[*frameIndex + 1] -
+    return ((WIDE_FLOAT)frameTime -
+            (WIDE_FLOAT)keys[*frameIndex]) /
+           (WIDE_FLOAT)((int32_t)keys[*frameIndex + 1] -
                          (int32_t)keys[*frameIndex]);
 }
 
 static xanim_eval_fraction_t xanim_eval_unkeyed_frame_fraction(
     float frameTime, int32_t roundedFrame)
 {
-    return (long double)frameTime - (long double)roundedFrame;
+    return (WIDE_FLOAT)frameTime - (WIDE_FLOAT)roundedFrame;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: source-level factoring of primary-stream
@@ -625,15 +625,15 @@ static void xanim_eval_normalize_eval_parts(DObjAnimMat *parts)
             continue;
         }
 
-        const long double scale =
-            (long double)1.0f / (long double)part->accumulatedWeight;
+        const WIDE_FLOAT scale =
+            (WIDE_FLOAT)1.0f / (WIDE_FLOAT)part->accumulatedWeight;
         for (int32_t lane = 0; lane < 4; ++lane) {
             part->quat[lane] = (float)(
-                scale * (long double)part->quat[lane]);
+                scale * (WIDE_FLOAT)part->quat[lane]);
         }
         for (int32_t lane = 0; lane < 3; ++lane) {
             part->translation[lane] = (float)(
-                scale * (long double)part->translation[lane]);
+                scale * (WIDE_FLOAT)part->translation[lane]);
         }
     }
 }
@@ -651,34 +651,34 @@ static void xanim_eval_merge_normalized_eval_parts(
             continue;
         }
 
-        const long double quatLengthSquared =
-            (((long double)child[partIndex].quat[3] *
-                  (long double)child[partIndex].quat[3] +
-              (long double)child[partIndex].quat[1] *
-                  (long double)child[partIndex].quat[1]) +
-             (long double)child[partIndex].quat[0] *
-                 (long double)child[partIndex].quat[0]) +
-            (long double)child[partIndex].quat[2] *
-                (long double)child[partIndex].quat[2];
-        if (quatLengthSquared != (long double)0.0f) {
-            const long double scale =
-                (long double)weight / sqrtl(quatLengthSquared);
+        const WIDE_FLOAT quatLengthSquared =
+            (((WIDE_FLOAT)child[partIndex].quat[3] *
+                  (WIDE_FLOAT)child[partIndex].quat[3] +
+              (WIDE_FLOAT)child[partIndex].quat[1] *
+                  (WIDE_FLOAT)child[partIndex].quat[1]) +
+             (WIDE_FLOAT)child[partIndex].quat[0] *
+                 (WIDE_FLOAT)child[partIndex].quat[0]) +
+            (WIDE_FLOAT)child[partIndex].quat[2] *
+                (WIDE_FLOAT)child[partIndex].quat[2];
+        if (quatLengthSquared != (WIDE_FLOAT)0.0f) {
+            const WIDE_FLOAT scale =
+                (WIDE_FLOAT)weight / sqrtl(quatLengthSquared);
             for (int32_t lane = 0; lane < 4; ++lane) {
                 dest[partIndex].quat[lane] = (float)(
-                    (long double)dest[partIndex].quat[lane] +
-                    (long double)child[partIndex].quat[lane] * scale);
+                    (WIDE_FLOAT)dest[partIndex].quat[lane] +
+                    (WIDE_FLOAT)child[partIndex].quat[lane] * scale);
             }
         }
 
         if (child[partIndex].accumulatedWeight != 0.0f) {
-            const long double scale =
-                (long double)weight /
-                (long double)child[partIndex].accumulatedWeight;
+            const WIDE_FLOAT scale =
+                (WIDE_FLOAT)weight /
+                (WIDE_FLOAT)child[partIndex].accumulatedWeight;
             dest[partIndex].accumulatedWeight += weight;
             for (int32_t lane = 0; lane < 3; ++lane) {
                 dest[partIndex].translation[lane] = (float)(
-                    (long double)dest[partIndex].translation[lane] +
-                    (long double)child[partIndex].translation[lane] *
+                    (WIDE_FLOAT)dest[partIndex].translation[lane] +
+                    (WIDE_FLOAT)child[partIndex].translation[lane] *
                         scale);
             }
         }
@@ -699,32 +699,32 @@ static void xanim_eval_scale_normalized_eval_parts(
             continue;
         }
 
-        const long double quatLengthSquared =
-            (((long double)part->quat[3] *
-                  (long double)part->quat[3] +
-              (long double)part->quat[1] *
-                  (long double)part->quat[1]) +
-             (long double)part->quat[0] *
-                 (long double)part->quat[0]) +
-            (long double)part->quat[2] *
-                (long double)part->quat[2];
-        if (quatLengthSquared != (long double)0.0f) {
-            const long double scale =
-                (long double)weight / sqrtl(quatLengthSquared);
+        const WIDE_FLOAT quatLengthSquared =
+            (((WIDE_FLOAT)part->quat[3] *
+                  (WIDE_FLOAT)part->quat[3] +
+              (WIDE_FLOAT)part->quat[1] *
+                  (WIDE_FLOAT)part->quat[1]) +
+             (WIDE_FLOAT)part->quat[0] *
+                 (WIDE_FLOAT)part->quat[0]) +
+            (WIDE_FLOAT)part->quat[2] *
+                (WIDE_FLOAT)part->quat[2];
+        if (quatLengthSquared != (WIDE_FLOAT)0.0f) {
+            const WIDE_FLOAT scale =
+                (WIDE_FLOAT)weight / sqrtl(quatLengthSquared);
             for (int32_t lane = 0; lane < 4; ++lane) {
                 part->quat[lane] = (float)(
-                    scale * (long double)part->quat[lane]);
+                    scale * (WIDE_FLOAT)part->quat[lane]);
             }
         }
 
         if (part->accumulatedWeight != 0.0f) {
-            const long double scale =
-                (long double)weight /
-                (long double)part->accumulatedWeight;
+            const WIDE_FLOAT scale =
+                (WIDE_FLOAT)weight /
+                (WIDE_FLOAT)part->accumulatedWeight;
             part->accumulatedWeight = weight;
             for (int32_t lane = 0; lane < 3; ++lane) {
                 part->translation[lane] = (float)(
-                    scale * (long double)part->translation[lane]);
+                    scale * (WIDE_FLOAT)part->translation[lane]);
             }
         }
     }
@@ -1031,15 +1031,15 @@ static void xanim_eval_normalize_delta_translation(
     float *delta)
 {
     if (delta[XANIM_DELTA_TRANSLATION_WEIGHT] != 0.0f) {
-        const long double scale =
-            (long double)1.0f /
-            (long double)delta[XANIM_DELTA_TRANSLATION_WEIGHT];
+        const WIDE_FLOAT scale =
+            (WIDE_FLOAT)1.0f /
+            (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_WEIGHT];
         delta[XANIM_DELTA_TRANSLATION_0] = (float)(
-            scale * (long double)delta[XANIM_DELTA_TRANSLATION_0]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_0]);
         delta[XANIM_DELTA_TRANSLATION_1] = (float)(
-            scale * (long double)delta[XANIM_DELTA_TRANSLATION_1]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_1]);
         delta[XANIM_DELTA_TRANSLATION_2] = (float)(
-            scale * (long double)delta[XANIM_DELTA_TRANSLATION_2]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_2]);
     }
 }
 
@@ -1049,36 +1049,36 @@ static void xanim_eval_merge_weighted_delta(
     float *dest, float *source,
     float weight)
 {
-    const long double rotationLengthSquared =
-        (long double)source[XANIM_DELTA_ROTATION_0] *
-            (long double)source[XANIM_DELTA_ROTATION_0] +
-        (long double)source[XANIM_DELTA_ROTATION_1] *
-            (long double)source[XANIM_DELTA_ROTATION_1];
-    if (rotationLengthSquared != (long double)0.0f) {
-        const long double scale =
-            (long double)weight / sqrtl(rotationLengthSquared);
+    const WIDE_FLOAT rotationLengthSquared =
+        (WIDE_FLOAT)source[XANIM_DELTA_ROTATION_0] *
+            (WIDE_FLOAT)source[XANIM_DELTA_ROTATION_0] +
+        (WIDE_FLOAT)source[XANIM_DELTA_ROTATION_1] *
+            (WIDE_FLOAT)source[XANIM_DELTA_ROTATION_1];
+    if (rotationLengthSquared != (WIDE_FLOAT)0.0f) {
+        const WIDE_FLOAT scale =
+            (WIDE_FLOAT)weight / sqrtl(rotationLengthSquared);
         dest[XANIM_DELTA_ROTATION_0] = (float)(
-            (long double)dest[XANIM_DELTA_ROTATION_0] +
-            (long double)source[XANIM_DELTA_ROTATION_0] * scale);
+            (WIDE_FLOAT)dest[XANIM_DELTA_ROTATION_0] +
+            (WIDE_FLOAT)source[XANIM_DELTA_ROTATION_0] * scale);
         dest[XANIM_DELTA_ROTATION_1] = (float)(
-            (long double)dest[XANIM_DELTA_ROTATION_1] +
-            (long double)source[XANIM_DELTA_ROTATION_1] * scale);
+            (WIDE_FLOAT)dest[XANIM_DELTA_ROTATION_1] +
+            (WIDE_FLOAT)source[XANIM_DELTA_ROTATION_1] * scale);
     }
 
     if (source[XANIM_DELTA_TRANSLATION_WEIGHT] != 0.0f) {
-        const long double scale =
-            (long double)weight /
-            (long double)source[XANIM_DELTA_TRANSLATION_WEIGHT];
+        const WIDE_FLOAT scale =
+            (WIDE_FLOAT)weight /
+            (WIDE_FLOAT)source[XANIM_DELTA_TRANSLATION_WEIGHT];
         dest[XANIM_DELTA_TRANSLATION_WEIGHT] += weight;
         dest[XANIM_DELTA_TRANSLATION_0] = (float)(
-            (long double)dest[XANIM_DELTA_TRANSLATION_0] +
-            (long double)source[XANIM_DELTA_TRANSLATION_0] * scale);
+            (WIDE_FLOAT)dest[XANIM_DELTA_TRANSLATION_0] +
+            (WIDE_FLOAT)source[XANIM_DELTA_TRANSLATION_0] * scale);
         dest[XANIM_DELTA_TRANSLATION_1] = (float)(
-            (long double)dest[XANIM_DELTA_TRANSLATION_1] +
-            (long double)source[XANIM_DELTA_TRANSLATION_1] * scale);
+            (WIDE_FLOAT)dest[XANIM_DELTA_TRANSLATION_1] +
+            (WIDE_FLOAT)source[XANIM_DELTA_TRANSLATION_1] * scale);
         dest[XANIM_DELTA_TRANSLATION_2] = (float)(
-            (long double)dest[XANIM_DELTA_TRANSLATION_2] +
-            (long double)source[XANIM_DELTA_TRANSLATION_2] * scale);
+            (WIDE_FLOAT)dest[XANIM_DELTA_TRANSLATION_2] +
+            (WIDE_FLOAT)source[XANIM_DELTA_TRANSLATION_2] * scale);
     }
 }
 
@@ -1087,31 +1087,31 @@ static void xanim_eval_merge_weighted_delta(
 static void xanim_eval_scale_weighted_delta(
     float *delta, float weight)
 {
-    const long double rotationLengthSquared =
-        (long double)delta[XANIM_DELTA_ROTATION_0] *
-            (long double)delta[XANIM_DELTA_ROTATION_0] +
-        (long double)delta[XANIM_DELTA_ROTATION_1] *
-            (long double)delta[XANIM_DELTA_ROTATION_1];
-    if (rotationLengthSquared != (long double)0.0f) {
-        const long double scale =
-            (long double)weight / sqrtl(rotationLengthSquared);
+    const WIDE_FLOAT rotationLengthSquared =
+        (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_0] *
+            (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_0] +
+        (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_1] *
+            (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_1];
+    if (rotationLengthSquared != (WIDE_FLOAT)0.0f) {
+        const WIDE_FLOAT scale =
+            (WIDE_FLOAT)weight / sqrtl(rotationLengthSquared);
         delta[XANIM_DELTA_ROTATION_0] = (float)(
-            scale * (long double)delta[XANIM_DELTA_ROTATION_0]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_0]);
         delta[XANIM_DELTA_ROTATION_1] = (float)(
-            scale * (long double)delta[XANIM_DELTA_ROTATION_1]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_1]);
     }
 
     if (delta[XANIM_DELTA_TRANSLATION_WEIGHT] != 0.0f) {
-        const long double scale =
-            (long double)weight /
-            (long double)delta[XANIM_DELTA_TRANSLATION_WEIGHT];
+        const WIDE_FLOAT scale =
+            (WIDE_FLOAT)weight /
+            (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_WEIGHT];
         delta[XANIM_DELTA_TRANSLATION_WEIGHT] = weight;
         delta[XANIM_DELTA_TRANSLATION_0] = (float)(
-            scale * (long double)delta[XANIM_DELTA_TRANSLATION_0]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_0]);
         delta[XANIM_DELTA_TRANSLATION_1] = (float)(
-            scale * (long double)delta[XANIM_DELTA_TRANSLATION_1]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_1]);
         delta[XANIM_DELTA_TRANSLATION_2] = (float)(
-            scale * (long double)delta[XANIM_DELTA_TRANSLATION_2]);
+            scale * (WIDE_FLOAT)delta[XANIM_DELTA_TRANSLATION_2]);
     }
 }
 
@@ -1322,31 +1322,31 @@ void XAnimGetAbsDelta(XAnim *tree, uint32_t animIndex,
  * Name: exact same-module Mac symbol TransformToQuatRefFrame. */
 void TransformToQuatRefFrame(const vec2_t rotation, vec2_t vector)
 {
-    const long double lane0Squared =
-        (long double)rotation[0] * (long double)rotation[0];
-    const long double lengthSquared =
-        (long double)rotation[1] * (long double)rotation[1] +
+    const WIDE_FLOAT lane0Squared =
+        (WIDE_FLOAT)rotation[0] * (WIDE_FLOAT)rotation[0];
+    const WIDE_FLOAT lengthSquared =
+        (WIDE_FLOAT)rotation[1] * (WIDE_FLOAT)rotation[1] +
         lane0Squared;
 
-    if (lengthSquared != (long double)0.0f) {
-        const long double inverseScale =
-            (long double)2.0f / lengthSquared;
+    if (lengthSquared != (WIDE_FLOAT)0.0f) {
+        const WIDE_FLOAT inverseScale =
+            (WIDE_FLOAT)2.0f / lengthSquared;
         /* 0x00497f1b is the one intentional intermediate binary32 store. */
         const float reflection00 =
             (float)(lane0Squared * inverseScale);
-        const long double reflection01 =
-            ((long double)rotation[0] * (long double)rotation[1]) *
+        const WIDE_FLOAT reflection01 =
+            ((WIDE_FLOAT)rotation[0] * (WIDE_FLOAT)rotation[1]) *
             inverseScale;
         const float oldLane1 = vector[1];
-        const long double newLane0 =
-            reflection01 * (long double)oldLane1 +
-            ((long double)1.0f - (long double)reflection00) *
-                (long double)vector[0];
-        const long double reflectedLane1 =
-            (long double)reflection00 * (long double)oldLane1 +
-            reflection01 * (long double)vector[0];
+        const WIDE_FLOAT newLane0 =
+            reflection01 * (WIDE_FLOAT)oldLane1 +
+            ((WIDE_FLOAT)1.0f - (WIDE_FLOAT)reflection00) *
+                (WIDE_FLOAT)vector[0];
+        const WIDE_FLOAT reflectedLane1 =
+            (WIDE_FLOAT)reflection00 * (WIDE_FLOAT)oldLane1 +
+            reflection01 * (WIDE_FLOAT)vector[0];
 
-        vector[1] = (float)((long double)oldLane1 - reflectedLane1);
+        vector[1] = (float)((WIDE_FLOAT)oldLane1 - reflectedLane1);
         vector[0] = (float)newLane0;
     }
 }
@@ -1364,14 +1364,14 @@ void XAnimCalcAbsDeltaParts(XAnimParts *record, float weight,
     XAnimCalcDeltaParts(record, rotation, move, time);
     /* Retail keeps weight * scale on the x87 stack for both rotation lanes
      * (0x004980cb..0x004980e8). */
-    const long double scaledWeight =
-        (long double)weight * (long double)packedShortScale;
+    const WIDE_FLOAT scaledWeight =
+        (WIDE_FLOAT)weight * (WIDE_FLOAT)packedShortScale;
     delta[XANIM_DELTA_ROTATION_0] = (float)(
-        (long double)rotation[0] * scaledWeight +
-        (long double)delta[XANIM_DELTA_ROTATION_0]);
+        (WIDE_FLOAT)rotation[0] * scaledWeight +
+        (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_0]);
     delta[XANIM_DELTA_ROTATION_1] = (float)(
-        (long double)rotation[1] * scaledWeight +
-        (long double)delta[XANIM_DELTA_ROTATION_1]);
+        (WIDE_FLOAT)rotation[1] * scaledWeight +
+        (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_1]);
     delta[XANIM_DELTA_TRANSLATION_WEIGHT] += weight;
     delta[XANIM_DELTA_TRANSLATION_0] = xanim_eval_madd_store(
         delta[XANIM_DELTA_TRANSLATION_0], weight, move[0]);
@@ -1394,7 +1394,7 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
     vec3_t startMove;
     vec3_t endMove;
     vec3_t moveDelta;
-    long double endMoveZ;
+    WIDE_FLOAT endMoveZ;
 
     XAnimCalcDeltaParts(record, startRotation, startMove, startTime);
     XAnimCalcDeltaParts(record, endRotation, endMove, endTime);
@@ -1413,8 +1413,8 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
                     endMove[0], translation->data.inlineLane0);
                 endMove[1] = xanim_eval_add_store(
                     endMove[1], translation->inlineLanes.lane1);
-                endMoveZ = (long double)endMove[2] +
-                           (long double)translation->inlineLanes.lane2;
+                endMoveZ = (WIDE_FLOAT)endMove[2] +
+                           (WIDE_FLOAT)translation->inlineLanes.lane2;
             } else {
                 const float *lastFrame =
                     translation->data.frames[translation->frameIndex];
@@ -1422,34 +1422,34 @@ void XAnimCalcRelDeltaParts(XAnimParts *record, float weight,
                     endMove[0], lastFrame[0]);
                 endMove[1] = xanim_eval_add_store(
                     endMove[1], lastFrame[1]);
-                endMoveZ = (long double)endMove[2] +
-                           (long double)lastFrame[2];
+                endMoveZ = (WIDE_FLOAT)endMove[2] +
+                           (WIDE_FLOAT)lastFrame[2];
             }
         }
     }
 
     /* Retail keeps weight * scale on the x87 stack for both rotation lanes
      * (0x00498001..0x0049803f). */
-    const long double scaledWeight =
-        (long double)weight * (long double)packedShortScaleSquared;
+    const WIDE_FLOAT scaledWeight =
+        (WIDE_FLOAT)weight * (WIDE_FLOAT)packedShortScaleSquared;
     delta[XANIM_DELTA_ROTATION_0] = (float)(
-        (long double)delta[XANIM_DELTA_ROTATION_0] +
-        (((long double)endRotation[0] *
-              (long double)startRotation[1] -
-          (long double)endRotation[1] *
-              (long double)startRotation[0]) *
+        (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_0] +
+        (((WIDE_FLOAT)endRotation[0] *
+              (WIDE_FLOAT)startRotation[1] -
+          (WIDE_FLOAT)endRotation[1] *
+              (WIDE_FLOAT)startRotation[0]) *
          scaledWeight));
     delta[XANIM_DELTA_ROTATION_1] = (float)(
-        (long double)delta[XANIM_DELTA_ROTATION_1] +
-        (((long double)endRotation[1] *
-              (long double)startRotation[1] +
-          (long double)endRotation[0] *
-              (long double)startRotation[0]) *
+        (WIDE_FLOAT)delta[XANIM_DELTA_ROTATION_1] +
+        (((WIDE_FLOAT)endRotation[1] *
+              (WIDE_FLOAT)startRotation[1] +
+          (WIDE_FLOAT)endRotation[0] *
+              (WIDE_FLOAT)startRotation[0]) *
          scaledWeight));
 
     moveDelta[0] = xanim_eval_sub_store(endMove[0], startMove[0]);
     moveDelta[1] = xanim_eval_sub_store(endMove[1], startMove[1]);
-    moveDelta[2] = (float)(endMoveZ - (long double)startMove[2]);
+    moveDelta[2] = (float)(endMoveZ - (WIDE_FLOAT)startMove[2]);
     TransformToQuatRefFrame(endRotation, moveDelta);
 
     delta[XANIM_DELTA_TRANSLATION_WEIGHT] += weight;

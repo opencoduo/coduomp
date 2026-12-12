@@ -58,45 +58,45 @@ void RB_ProjectionShadowDeform(void)
         backEnd.orientation.axis[1][2],
         backEnd.orientation.axis[2][2]
     };
-    long double lightDirectionRaw[3] = {
-        (long double)backEnd.currentEntity->lightDir[0],
-        (long double)backEnd.currentEntity->lightDir[1],
-        (long double)backEnd.currentEntity->lightDir[2]
+    WIDE_FLOAT lightDirectionRaw[3] = {
+        (WIDE_FLOAT)backEnd.currentEntity->lightDir[0],
+        (WIDE_FLOAT)backEnd.currentEntity->lightDir[1],
+        (WIDE_FLOAT)backEnd.currentEntity->lightDir[2]
     };
     vec3_t projectedDirection;
-    long double lightDotRaw =
-        (lightDirectionRaw[2] * (long double)groundNormal[2] +
-         lightDirectionRaw[1] * (long double)groundNormal[1]) +
-        lightDirectionRaw[0] * (long double)groundNormal[0];
+    WIDE_FLOAT lightDotRaw =
+        (lightDirectionRaw[2] * (WIDE_FLOAT)groundNormal[2] +
+         lightDirectionRaw[1] * (WIDE_FLOAT)groundNormal[1]) +
+        lightDirectionRaw[0] * (WIDE_FLOAT)groundNormal[0];
     float roundedLightDirectionZ =
         backEnd.currentEntity->lightDir[2];
 
     if (lightDotRaw < 0.5L) {
-        const long double adjustment = 0.5L - lightDotRaw;
+        const WIDE_FLOAT adjustment = 0.5L - lightDotRaw;
 
         /* 0x004e8781..0x004e87b5 keeps the three adjusted directions in x87
          * registers. Only Z is also stored as float, and the recomputed dot
          * consumes its retained value. */
         lightDirectionRaw[0] +=
-            adjustment * (long double)groundNormal[0];
+            adjustment * (WIDE_FLOAT)groundNormal[0];
         lightDirectionRaw[1] +=
-            adjustment * (long double)groundNormal[1];
+            adjustment * (WIDE_FLOAT)groundNormal[1];
         lightDirectionRaw[2] +=
-            adjustment * (long double)groundNormal[2];
+            adjustment * (WIDE_FLOAT)groundNormal[2];
         roundedLightDirectionZ = (float)lightDirectionRaw[2];
         lightDotRaw =
-            (lightDirectionRaw[2] * (long double)groundNormal[2] +
-             lightDirectionRaw[1] * (long double)groundNormal[1]) +
-            lightDirectionRaw[0] * (long double)groundNormal[0];
+            (lightDirectionRaw[2] * (WIDE_FLOAT)groundNormal[2] +
+             lightDirectionRaw[1] * (WIDE_FLOAT)groundNormal[1]) +
+            lightDirectionRaw[0] * (WIDE_FLOAT)groundNormal[0];
     }
 
     const float inverseLightDot = (float)(1.0L / lightDotRaw);
     /* 0x004e87ce..0x004e87e7 multiplies retained X/Y by the rounded inverse,
      * then reloads the stored float Z for the third component. */
     projectedDirection[0] = (float)(
-        lightDirectionRaw[0] * (long double)inverseLightDot);
+        lightDirectionRaw[0] * (WIDE_FLOAT)inverseLightDot);
     projectedDirection[1] = (float)(
-        lightDirectionRaw[1] * (long double)inverseLightDot);
+        lightDirectionRaw[1] * (WIDE_FLOAT)inverseLightDot);
     projectedDirection[2] =
         roundedLightDirectionZ * inverseLightDot;
 
@@ -108,15 +108,15 @@ void RB_ProjectionShadowDeform(void)
                       (size_t)tess.vertexComponentCount];
         /* Retain the plane distance through all three projections; only
          * each resulting vertex coordinate rounds to float. */
-        const long double height =
-            (long double)vertex[2] * groundNormal[2] +
-            (long double)vertex[1] * groundNormal[1] +
-            (long double)vertex[0] * groundNormal[0] +
+        const WIDE_FLOAT height =
+            (WIDE_FLOAT)vertex[2] * groundNormal[2] +
+            (WIDE_FLOAT)vertex[1] * groundNormal[1] +
+            (WIDE_FLOAT)vertex[0] * groundNormal[0] +
             groundDistance;
 
-        vertex[0] = (float)((long double)vertex[0] - (long double)projectedDirection[0] * height);
-        vertex[1] = (float)((long double)vertex[1] - (long double)projectedDirection[1] * height);
-        vertex[2] = (float)((long double)vertex[2] - (long double)projectedDirection[2] * height);
+        vertex[0] = (float)((WIDE_FLOAT)vertex[0] - (WIDE_FLOAT)projectedDirection[0] * height);
+        vertex[1] = (float)((WIDE_FLOAT)vertex[1] - (WIDE_FLOAT)projectedDirection[1] * height);
+        vertex[2] = (float)((WIDE_FLOAT)vertex[2] - (WIDE_FLOAT)projectedDirection[2] * height);
     }
 }
 

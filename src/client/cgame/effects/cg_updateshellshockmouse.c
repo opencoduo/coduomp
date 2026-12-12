@@ -72,18 +72,18 @@ void CG_UpdateShellShockMouse(shellshock_t *params, int32_t startTime,
          * slot -- so frac is long double (a float local would round where the
          * DLL does not). No (float) casts on t/duration either: they enter the
          * divide exact as integers. */
-        long double frac = (long double)t / duration;
+        WIDE_FLOAT frac = (WIDE_FLOAT)t / duration;
         if (frac != 1.0f) {
             /* Interpolate sensitivity from 1.0f toward the configured scale.
              * The subtraction remains live through the multiply and add;
              * only the final sensitivity has a float store. */
             cg.shellshockMouseSensitivityScale =
-                ((long double)params->mouseSensitivityScale - 1.0f) * frac + 1.0f;
+                ((WIDE_FLOAT)params->mouseSensitivityScale - 1.0f) * frac + 1.0f;
 
             /* Scale both mouse-speed limits by 1.0f/frac (FDIVR 1.0f at
              * 0x3003c5ee). The trap forwards both limits as raw float bit
              * patterns. */
-            long double invFrac = 1.0f / frac;
+            WIDE_FLOAT invFrac = 1.0f / frac;
             float color = invFrac * params->mouseMaxPitchSpeed;
             float alpha = invFrac * params->mouseMaxYawSpeed;
 

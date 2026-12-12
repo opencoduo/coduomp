@@ -43,16 +43,16 @@ enum {
 static float bg_compat_controller_add_product(float addend, float left,
                                                float right)
 {
-    return (float)((long double)left * (long double)right +
-                   (long double)addend);
+    return (float)((WIDE_FLOAT)left * (WIDE_FLOAT)right +
+                   (WIDE_FLOAT)addend);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: subtraction companion for unspilled x87 chains. */
 static float bg_compat_controller_subtract_product(float minuend, float left,
                                                     float right)
 {
-    return (float)((long double)minuend -
-                   (long double)left * (long double)right);
+    return (float)((WIDE_FLOAT)minuend -
+                   (WIDE_FLOAT)left * (WIDE_FLOAT)right);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: three-factor subtraction chain used by the prone
@@ -60,9 +60,9 @@ static float bg_compat_controller_subtract_product(float minuend, float left,
 static float bg_compat_controller_subtract_triple_product(
     float minuend, float first, float second, float third)
 {
-    return (float)((long double)minuend -
-                   (long double)first * (long double)second *
-                       (long double)third);
+    return (float)((WIDE_FLOAT)minuend -
+                   (WIDE_FLOAT)first * (WIDE_FLOAT)second *
+                       (WIDE_FLOAT)third);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: addition form of the three-factor chain retained
@@ -74,8 +74,8 @@ static float bg_compat_controller_subtract_triple_product(
 static float bg_compat_controller_product_subtract_product(
     float left0, float right0, float left1, float right1)
 {
-    return (float)((long double)left0 * (long double)right0 -
-                   (long double)left1 * (long double)right1);
+    return (float)((WIDE_FLOAT)left0 * (WIDE_FLOAT)right0 -
+                   (WIDE_FLOAT)left1 * (WIDE_FLOAT)right1);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: Windows reloads the rounded spine-roll slot for
@@ -83,8 +83,8 @@ static float bg_compat_controller_product_subtract_product(
 static float bg_compat_controller_product_subtract(
     float left, float right, float subtrahend)
 {
-    return (float)((long double)left * (long double)right -
-                   (long double)subtrahend);
+    return (float)((WIDE_FLOAT)left * (WIDE_FLOAT)right -
+                   (WIDE_FLOAT)subtrahend);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: preserve the extended comparison of an unspilled
@@ -92,7 +92,7 @@ static float bg_compat_controller_product_subtract(
 static qboolean bg_compat_controller_product_is_positive(float left,
                                                           float right)
 {
-    return (long double)left * (long double)right > 0.0L
+    return (WIDE_FLOAT)left * (WIDE_FLOAT)right > 0.0L
                ? qtrue : qfalse;
 }
 
@@ -100,8 +100,8 @@ static qboolean bg_compat_controller_product_is_positive(float left,
  * multiply/divide chain feeding FSINCOS. */
 static float bg_compat_controller_yaw_radians(float yaw)
 {
-    return (float)((long double)yaw * (long double)3.1415927f /
-                   (long double)180.0f);
+    return (float)((WIDE_FLOAT)yaw * (WIDE_FLOAT)3.1415927f /
+                   (WIDE_FLOAT)180.0f);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: cgame-only debug motion still executes the
@@ -114,9 +114,9 @@ static float bg_compat_controller_debug_sin(int32_t time, int32_t clientNum)
     const float clientNumAsFloat = (float)clientNum;
     float phaseSin;
 
-    const long double phase =
-        (long double)timeAsFloat * (long double)0.003f +
-        (long double)clientNumAsFloat;
+    const WIDE_FLOAT phase =
+        (WIDE_FLOAT)timeAsFloat * (WIDE_FLOAT)0.003f +
+        (WIDE_FLOAT)clientNumAsFloat;
     phaseSin = (float)coduomp_crt_sinl(phase);
     return phaseSin;
 }
@@ -195,7 +195,7 @@ void BG_Player_DoControllersInternal(clientInfo_t *anim,
     /* Windows inlines GetLeanFraction as integer sign clear plus FSUB/FMUL;
      * Linux calls the same shared leaf and spills its binary32 return. */
     const float leanPhase = GetLeanFraction(leanInput);
-    float leanSwing = (float)((long double)leanPhase * 46.25L);
+    float leanSwing = (float)((WIDE_FLOAT)leanPhase * 46.25L);
     float secondaryLeanSwing = leanSwing;
     float originOffsetX = 0.0f;
     /* 0x30004fb5..0x30004fc5: FMUL 2.5f then FSUBR from the 0.0f constant --

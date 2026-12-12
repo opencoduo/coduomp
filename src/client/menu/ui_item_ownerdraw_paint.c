@@ -37,7 +37,7 @@ void Item_OwnerDraw_Paint(itemDef_t *item)
     menuDef_t *menu;
     vec4_t color;
     int32_t i;
-    long double x;
+    WIDE_FLOAT x;
     float textX;
 
     if (item == NULL) {
@@ -63,8 +63,8 @@ void Item_OwnerDraw_Paint(itemDef_t *item)
              * foreColor[3] but KEEPS the unrounded 80-bit difference in st0, and the
              * FCOMP against 0.0 tests that unrounded value -- Class 8. Model the live
              * value in long double and round only the stored copy. */
-            long double faded =
-                (long double)item->window.foreColor[3] - menu->fadeAmount;
+            WIDE_FLOAT faded =
+                (WIDE_FLOAT)item->window.foreColor[3] - menu->fadeAmount;
             item->window.foreColor[3] = (float)faded;
             if (faded <= 0.0f) {
                 item->window.flags = (int32_t)(
@@ -74,8 +74,8 @@ void Item_OwnerDraw_Paint(itemDef_t *item)
         } else {
             /* 0x30057ea8-0x30057eb8: same FST-keep (Class 8) -- the clamp compare
              * runs on the unrounded st0, not the float stored to foreColor[3]. */
-            long double faded =
-                (long double)item->window.foreColor[3] + menu->fadeInAmount;
+            WIDE_FLOAT faded =
+                (WIDE_FLOAT)item->window.foreColor[3] + menu->fadeInAmount;
             item->window.foreColor[3] = (float)faded;
             if (faded >= menu->fadeClamp) {
                 item->window.foreColor[3] = menu->fadeClamp;
@@ -126,7 +126,7 @@ void Item_OwnerDraw_Paint(itemDef_t *item)
         /* 0x30058018..0x300580b1: signed integer phase -> FILD -> FSIN;
          * there is no intervening float/double argument store. */
         t = (float)((coduo_x87_sinl(
-                         (long double)(DC->realTime / UI_PULSE_PERIOD_MS)) +
+                         (WIDE_FLOAT)(DC->realTime / UI_PULSE_PERIOD_MS)) +
                      1.0L) * 0.5L);
         LerpColor(color, menu->focusColor, dimmed, t);
     } else if (item->textStyle == ITEM_TEXTSTYLE_PULSE &&
@@ -139,7 +139,7 @@ void Item_OwnerDraw_Paint(itemDef_t *item)
         dimmed[2] = item->window.foreColor[2] * UI_PULSE_DIM_SCALE;
         dimmed[3] = item->window.foreColor[3] * UI_PULSE_DIM_SCALE;
         t = (float)((coduo_x87_sinl(
-                         (long double)(DC->realTime / UI_PULSE_PERIOD_MS)) +
+                         (WIDE_FLOAT)(DC->realTime / UI_PULSE_PERIOD_MS)) +
                      1.0L) * 0.5L);
         LerpColor(color, item->window.foreColor, dimmed, t);
     }
@@ -160,10 +160,10 @@ void Item_OwnerDraw_Paint(itemDef_t *item)
          * the partial sum an extra time (Class 1), so fold each arm into one
          * rvalue. */
         if (item->text[0] != '\0') {
-            x = (long double)item->textRect.x + item->textRect.w +
+            x = (WIDE_FLOAT)item->textRect.x + item->textRect.w +
                 OWNERDRAW_TEXT_GAP;
         } else {
-            x = (long double)item->textRect.x + item->textRect.w;
+            x = (WIDE_FLOAT)item->textRect.x + item->textRect.w;
         }
         textX = 0.0f;
     } else {

@@ -29,7 +29,7 @@
      * Returns the animated width in ST0.
  */
 
-long double CG_HudElemWidth(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemWidth(const hudElem_t *elem,
                                    const cgAlignedDrawItem *item)
 {
     /*
@@ -53,7 +53,7 @@ long double CG_HudElemWidth(const hudElem_t *elem,
          * 0x300299f9..0x30029a00: static width = textWidth + labelWidth.
          * (FLD [ESI+0x1c]; FADD [ESI+0x14])
          */
-        return (long double)item->textWidth + (long double)item->labelWidth;
+        return (WIDE_FLOAT)item->textWidth + (WIDE_FLOAT)item->labelWidth;
 
     case HE_TYPE_SHADER:   /* -> slot 1 */
     case HE_TYPE_CLOCK:    /* -> slot 1 */
@@ -68,6 +68,6 @@ long double CG_HudElemWidth(const hudElem_t *elem,
         /*
          * 0x30029a0b..0x30029a12: node->type == 0 or > 9 -> return 0.0f.
          */
-        return (long double)floatZero; /* FLD m32 [0x3007bcec] */
+        return (WIDE_FLOAT)floatZero; /* FLD m32 [0x3007bcec] */
     }
 }

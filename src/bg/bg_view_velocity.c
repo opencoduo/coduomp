@@ -83,7 +83,7 @@ void BG_CalculateView_Velocity(bg_view_angle_state_t *state,
      * (0x30015bed FMUL) -- so the locals are long double, no float rounding.
      * (Full fidelity additionally needs the shared decls retyped to long
      * double return; see the float-audit HEADER-CHANGE-NEEDED note.) */
-    long double vertBob = BG_GetVerticalBobFactor(ps, bobPhase, speed, bobMaxAmp);
+    WIDE_FLOAT vertBob = BG_GetVerticalBobFactor(ps, bobPhase, speed, bobMaxAmp);
     angles[0] = angles[0] - vertBob * weaponInfo->adsViewBobScale * ps->adsFraction;
 
     /* 0x30015c02..0x30015c21: horizontal bob applied to angles[1] the same way.
@@ -92,7 +92,7 @@ void BG_CalculateView_Velocity(bg_view_angle_state_t *state,
      * (The 45.0f maxAmp pushed for the vertical call is reused as this call's
      * clamp arg; the source shape is the same call.) */
     float horizontalBobAmplitude = state->speed;
-    long double horizBob = BG_GetHorizontalBobFactor(
+    WIDE_FLOAT horizBob = BG_GetHorizontalBobFactor(
         ps, bobPhase, horizontalBobAmplitude, bobMaxAmp);
     angles[1] = angles[1] - horizBob * weaponInfo->adsViewBobScale * ps->adsFraction;
 }

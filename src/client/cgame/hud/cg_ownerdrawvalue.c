@@ -45,15 +45,15 @@ float CG_OwnerDrawValue(int32_t ownerDraw, int32_t colorRangeType)
             int32_t index = wi->ammoIndex;
             int32_t value = cg.snap->ps.ammo[index];
             return colorRangeType == COLOR_RANGE_RELATIVE
-                ? (float)((long double)value /
-                          (long double)bg_ammoTypeMax[index])
+                ? (float)((WIDE_FLOAT)value /
+                          (WIDE_FLOAT)bg_ammoTypeMax[index])
                 : (float)value;
         } else {
             int32_t index = wi->clipIndex;
             int32_t value = cg.snap->ps.clips[index];
             return colorRangeType == COLOR_RANGE_RELATIVE
-                ? (float)((long double)value /
-                          (long double)bg_ammoClipSizes[index])
+                ? (float)((WIDE_FLOAT)value /
+                          (WIDE_FLOAT)bg_ammoClipSizes[index])
                 : (float)value;
         }
     }

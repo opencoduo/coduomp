@@ -26,11 +26,11 @@ void VectorAngleMultiply(vec2_t vector, float angleDegrees)
     float radians;
     float rotatedX;
 
-    radians = (float)((long double)angleDegrees * 0.017453292f);
+    radians = (float)((WIDE_FLOAT)angleDegrees * 0.017453292f);
     BG_SinCos(radians, &sine, &cosine);
-    rotatedX = (float)((long double)vector[0] * cosine -
-                       (long double)vector[1] * sine);
-    vector[1] = (float)((long double)vector[0] * sine +
-                        (long double)vector[1] * cosine);
+    rotatedX = (float)((WIDE_FLOAT)vector[0] * cosine -
+                       (WIDE_FLOAT)vector[1] * sine);
+    vector[1] = (float)((WIDE_FLOAT)vector[0] * sine +
+                        (WIDE_FLOAT)vector[1] * cosine);
     memcpy(&vector[0], &rotatedX, sizeof(vector[0]));
 }

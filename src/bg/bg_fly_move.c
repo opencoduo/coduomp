@@ -89,8 +89,8 @@ void PM_FlyMove(void)
      * 0x30009018. The z component remains in ST0 through the button-impulse
      * FISUB/FIADD and reaches its sole FSTP at 0x30009024. Carry both live x87
      * values without inventing an earlier memory-format spill. */
-    long double wishvelX;
-    long double wishvelZ;
+    WIDE_FLOAT wishvelX;
+    WIDE_FLOAT wishvelZ;
     if (scale == 0.0f) {
         wishvelX = 0.0f;
         wishvelZ = 0.0f;
@@ -109,23 +109,23 @@ void PM_FlyMove(void)
          * with the FLD forward / FMUL fmove computed first, then FLD right / FMUL smove
          * FADDP, then FMUL scale. */
         wishvelX =
-            ((long double)pml.forward[0] * (long double)fmove +
-             (long double)pml.right[0] * (long double)smove) *
-            (long double)scale;
+            ((WIDE_FLOAT)pml.forward[0] * (WIDE_FLOAT)fmove +
+             (WIDE_FLOAT)pml.right[0] * (WIDE_FLOAT)smove) *
+            (WIDE_FLOAT)scale;
         wishvel[1] = (float)(
-            ((long double)pml.forward[1] * (long double)fmove +
-             (long double)pml.right[1] * (long double)smove) *
-            (long double)scale);
+            ((WIDE_FLOAT)pml.forward[1] * (WIDE_FLOAT)fmove +
+             (WIDE_FLOAT)pml.right[1] * (WIDE_FLOAT)smove) *
+            (WIDE_FLOAT)scale);
 
         /* 0x30008fbf..0x30008fe5: z picks up the basis-rotated term AND the up-move byte,
          * both scaled: (pml.forward[2]*fmove + pml.right[2]*smove)*scale + upmove*scale
          * (the machine code multiplies the rotated term by scale, then adds
          * upmove*scale via FILD/FMUL/FADDP). */
         wishvelZ =
-            ((long double)pml.forward[2] * (long double)fmove +
-             (long double)pml.right[2] * (long double)smove) *
-                (long double)scale +
-            (long double)umove * (long double)scale;
+            ((WIDE_FLOAT)pml.forward[2] * (WIDE_FLOAT)fmove +
+             (WIDE_FLOAT)pml.right[2] * (WIDE_FLOAT)smove) *
+                (WIDE_FLOAT)scale +
+            (WIDE_FLOAT)umove * (WIDE_FLOAT)scale;
     }
 
     /* 0x30008fe7..0x3000900e: free-fly vertical button impulses. Gated on the

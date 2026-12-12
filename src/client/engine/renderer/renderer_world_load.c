@@ -696,34 +696,34 @@ void R_LoadLights(const lump_t *lightLump)
         vec3_t scaledColor;
 
         light->type = diskLight->type;
-        const long double scaledColor0Raw =
-            (long double)tr.identityLight *
-            (long double)diskLight->color[0];
-        const long double scaledColor2Raw =
-            (long double)tr.identityLight *
-            (long double)diskLight->color[2];
+        const WIDE_FLOAT scaledColor0Raw =
+            (WIDE_FLOAT)tr.identityLight *
+            (WIDE_FLOAT)diskLight->color[0];
+        const WIDE_FLOAT scaledColor2Raw =
+            (WIDE_FLOAT)tr.identityLight *
+            (WIDE_FLOAT)diskLight->color[2];
         scaledColor[0] = (float)scaledColor0Raw;
         scaledColor[1] = tr.identityLight * diskLight->color[1];
         scaledColor[2] = (float)scaledColor2Raw;
 
         /* 0x0050c6a4..0x0050c6e3 keeps scaled color 0 live, stores color 1,
          * and stores color 2 without popping before the luminance dot. */
-        const long double intensityRaw =
-            (scaledColor2Raw * (long double)luminanceBlue +
-             (long double)scaledColor[1] *
-                 (long double)luminanceGreen) +
-            scaledColor0Raw * (long double)luminanceRed;
+        const WIDE_FLOAT intensityRaw =
+            (scaledColor2Raw * (WIDE_FLOAT)luminanceBlue +
+             (WIDE_FLOAT)scaledColor[1] *
+                 (WIDE_FLOAT)luminanceGreen) +
+            scaledColor0Raw * (WIDE_FLOAT)luminanceRed;
         light->intensity = (float)intensityRaw;
 
-        const long double inverseIntensityRaw =
+        const WIDE_FLOAT inverseIntensityRaw =
             intensityRaw != 0.0L ? 1.0L / intensityRaw
                                  : intensityRaw;
         light->color[0] = (float)(
             scaledColor0Raw * inverseIntensityRaw);
         light->color[1] = (float)(
-            (long double)scaledColor[1] * inverseIntensityRaw);
+            (WIDE_FLOAT)scaledColor[1] * inverseIntensityRaw);
         light->color[2] = (float)(
-            inverseIntensityRaw * (long double)scaledColor[2]);
+            inverseIntensityRaw * (WIDE_FLOAT)scaledColor[2]);
 
         if (light->type == R_LIGHT_TYPE_SUN) {
             memset(light->ambient, 0, sizeof(light->ambient));
@@ -744,13 +744,13 @@ void R_LoadLights(const lump_t *lightLump)
             /* The surviving scaled-color-0 register feeds both 0x0050c7a8
              * and 0x0050c7d3; components 1/2 reload their float spills. */
             light->ambient[0] = (float)(
-                scaledColor0Raw * (long double)localAmbientScale);
+                scaledColor0Raw * (WIDE_FLOAT)localAmbientScale);
             light->ambient[1] =
                 scaledColor[1] * localAmbientScale;
             light->ambient[2] =
                 scaledColor[2] * localAmbientScale;
             light->diffuse[0] = (float)(
-                scaledColor0Raw * (long double)localDiffuseScale);
+                scaledColor0Raw * (WIDE_FLOAT)localDiffuseScale);
             light->diffuse[1] =
                 scaledColor[1] * localDiffuseScale;
             light->diffuse[2] =
@@ -1028,8 +1028,8 @@ void R_LoadCorona(int32_t pairCount,
 
     const char *scaleText =
         R_ValueForKey(pairCount, pairs, "scale");
-    const long double scaleRaw =
-        scaleText != NULL ? (long double)coduo_compat_atof(scaleText) : 1.0L;
+    const WIDE_FLOAT scaleRaw =
+        scaleText != NULL ? (WIDE_FLOAT)coduo_compat_atof(scaleText) : 1.0L;
     const float scale = (float)scaleRaw;
     /* R_FloatForKey is inlined at 0x0050cd5f..0x0050cd93: atof's value is
      * stored as float but the positivity check consumes retained ST0.
@@ -1046,8 +1046,8 @@ void R_LoadCorona(int32_t pairCount,
     vec3_t color;
     (void)R_VectorForKey(pairCount, pairs, "dl_color", "1 1 1", color);
     for (int32_t component = 0; component < 3; ++component) {
-        long double scaled =
-            (long double)color[component] * (long double)255.0f;
+        WIDE_FLOAT scaled =
+            (WIDE_FLOAT)color[component] * (WIDE_FLOAT)255.0f;
         if (scaled < 0.0L)
             scaled = 0.0L;
         else if (scaled > 255.0L)
@@ -1105,7 +1105,7 @@ void R_LoadEntities(const lump_t *entityLump)
         Q_strncpyz(value, token, (int32_t)sizeof(value));
 
         if (Q_stricmp(key, "ambient") == 0) {
-            const long double ambientRaw = (long double)coduo_compat_atof(value);
+            const WIDE_FLOAT ambientRaw = (WIDE_FLOAT)coduo_compat_atof(value);
             ambient = (float)ambientRaw;
             /* 0x0050d133 stores ambient as float while comparing retained
              * atof precision with the legacy-scale threshold. */
@@ -1139,11 +1139,11 @@ void R_LoadEntities(const lump_t *entityLump)
     rendererWorldData.entityAmbientBase[3] = 1.0f;
     if (ambient != 0.0f &&
         ColorNormalize(entityAmbientColor, entityAmbientColor) != 0.0f) {
-        const long double ambientScale =
-            (long double)tr.identityLight * ambient;
+        const WIDE_FLOAT ambientScale =
+            (WIDE_FLOAT)tr.identityLight * ambient;
         for (int32_t component = 0; component < 3; ++component) {
             rendererWorldData.entityAmbientBase[component] = (float)(
-                (long double)entityAmbientColor[component] * ambientScale);
+                (WIDE_FLOAT)entityAmbientColor[component] * ambientScale);
         }
         qglLightModelfv(GL_LIGHT_MODEL_AMBIENT,
                         rendererWorldData.entityAmbientBase);
@@ -1153,20 +1153,20 @@ void R_LoadEntities(const lump_t *entityLump)
         memcpy(sunDiffuseColor, sunColor, sizeof(sunDiffuseColor));
     }
 
-    const long double sunScale =
-        ((long double)sunlight - ambient) * tr.identityLight;
-    const long double directScale =
-        (1.0L - (long double)diffuseFraction) * sunScale;
+    const WIDE_FLOAT sunScale =
+        ((WIDE_FLOAT)sunlight - ambient) * tr.identityLight;
+    const WIDE_FLOAT directScale =
+        (1.0L - (WIDE_FLOAT)diffuseFraction) * sunScale;
     /* The third direct-color FSTP at 0x0050d3f5 consumes directScale and
      * exposes the still-live sunScale. 0x0050d3fb then multiplies that value
      * by diffuseFraction for the authored sundiffusecolor path. */
-    const long double diffuseScale =
-        sunScale * (long double)diffuseFraction;
+    const WIDE_FLOAT diffuseScale =
+        sunScale * (WIDE_FLOAT)diffuseFraction;
     for (int32_t component = 0; component < 3; ++component) {
         rendererWorldData.sunDiffuseColor[component] = (float)(
-            (long double)sunColor[component] * directScale);
+            (WIDE_FLOAT)sunColor[component] * directScale);
         rendererWorldData.entityAmbientScale[component] = (float)(
-            (long double)sunDiffuseColor[component] * diffuseScale);
+            (WIDE_FLOAT)sunDiffuseColor[component] * diffuseScale);
     }
     rendererWorldData.sunDiffuseColor[3] = 1.0f;
     rendererWorldData.entityAmbientScale[3] = 1.0f;

@@ -84,8 +84,8 @@ void CG_AddViewWeapon(void)
      * FILD; 0x300466d3 FMUL; 0x300466ed FSTP) with no FSTP DWORD between, so drop the
      * (float) cast (Class 4). */
     state.frameTime = (float)(
-        (long double)cg.frametime *
-        (long double)CG_MILLISECONDS_TO_SECONDS);
+        (WIDE_FLOAT)cg.frametime *
+        (WIDE_FLOAT)CG_MILLISECONDS_TO_SECONDS);
     state.moveOffset[0] = cg.weaponPosition.weaponPositionPrevAngles[0];
     state.moveOffset[1] = cg.weaponPosition.weaponPositionPrevAngles[1];
     state.moveOffset[2] = cg.weaponPosition.weaponPositionPrevAngles[2];
@@ -166,41 +166,41 @@ void CG_AddViewWeapon(void)
     hand.axis[2][2] = weaponAxis[2][2];
 
     {
-        long double base0 =
-            (long double)cg_gunX_vmCvar.value *
-                (long double)cg.refdef.viewaxis[0][0] +
-            (long double)positionOffset[0];
-        long double base1 =
-            (long double)cg_gunX_vmCvar.value *
-                (long double)cg.refdef.viewaxis[0][1] +
-            (long double)positionOffset[1];
+        WIDE_FLOAT base0 =
+            (WIDE_FLOAT)cg_gunX_vmCvar.value *
+                (WIDE_FLOAT)cg.refdef.viewaxis[0][0] +
+            (WIDE_FLOAT)positionOffset[0];
+        WIDE_FLOAT base1 =
+            (WIDE_FLOAT)cg_gunX_vmCvar.value *
+                (WIDE_FLOAT)cg.refdef.viewaxis[0][1] +
+            (WIDE_FLOAT)positionOffset[1];
         float base2 = (float)(
-            (long double)cg_gunX_vmCvar.value *
-                (long double)cg.refdef.viewaxis[0][2] +
-            (long double)positionOffset[2]);
+            (WIDE_FLOAT)cg_gunX_vmCvar.value *
+                (WIDE_FLOAT)cg.refdef.viewaxis[0][2] +
+            (WIDE_FLOAT)positionOffset[2]);
         float xy0 = (float)(
-            base0 + (long double)cg_gunY_vmCvar.value *
-                        (long double)cg.refdef.viewaxis[1][0]);
+            base0 + (WIDE_FLOAT)cg_gunY_vmCvar.value *
+                        (WIDE_FLOAT)cg.refdef.viewaxis[1][0]);
         float xy1 = (float)(
-            base1 + (long double)cg_gunY_vmCvar.value *
-                        (long double)cg.refdef.viewaxis[1][1]);
-        long double yzWide =
-            (long double)base2 + (long double)cg_gunY_vmCvar.value *
-                        (long double)cg.refdef.viewaxis[1][2];
+            base1 + (WIDE_FLOAT)cg_gunY_vmCvar.value *
+                        (WIDE_FLOAT)cg.refdef.viewaxis[1][1]);
+        WIDE_FLOAT yzWide =
+            (WIDE_FLOAT)base2 + (WIDE_FLOAT)cg_gunY_vmCvar.value *
+                        (WIDE_FLOAT)cg.refdef.viewaxis[1][2];
 
         /* Components 0/1 are FSTP'd after the gun-Y term. Component 2 first
          * spills the gun-X/base sum to base2, then reloads it; that reloaded
          * value stays live across the gun-Y and gun-Z additions until its
          * final origin store. */
         hand.origin[0] = (float)(
-            (long double)xy0 + (long double)cg_gunZ_vmCvar.value *
-                                   (long double)cg.refdef.viewaxis[2][0]);
+            (WIDE_FLOAT)xy0 + (WIDE_FLOAT)cg_gunZ_vmCvar.value *
+                                   (WIDE_FLOAT)cg.refdef.viewaxis[2][0]);
         hand.origin[1] = (float)(
-            (long double)xy1 + (long double)cg_gunZ_vmCvar.value *
-                                   (long double)cg.refdef.viewaxis[2][1]);
+            (WIDE_FLOAT)xy1 + (WIDE_FLOAT)cg_gunZ_vmCvar.value *
+                                   (WIDE_FLOAT)cg.refdef.viewaxis[2][1]);
         hand.origin[2] = (float)(
-            yzWide + (long double)cg_gunZ_vmCvar.value *
-                         (long double)cg.refdef.viewaxis[2][2]);
+            yzWide + (WIDE_FLOAT)cg_gunZ_vmCvar.value *
+                         (WIDE_FLOAT)cg.refdef.viewaxis[2][2]);
     }
 
     CG_AddPlayerWeapon(&hand, ps,

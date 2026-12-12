@@ -83,13 +83,13 @@ void BG_CalculateView_DamageKick(bg_view_angle_state_t *state,
     /* scale is never spilled: it rides the x87 stack from 0x30015a51 through
      * the final FMULP ST2 at 0x30015b23, so it is long double (a float local
      * would round where the DLL does not). */
-    long double scale = 1.0f - (long double)ps->adsFraction * 0.5f; /* [0x3007bce8]=0.5, [0x3007bce0]=1.0 */
+    WIDE_FLOAT scale = 1.0f - (WIDE_FLOAT)ps->adsFraction * 0.5f; /* [0x3007bce8]=0.5, [0x3007bce0]=1.0 */
     if (ps->adsFraction != 0.0f) {                                  /* [0x3007bcec]=0.0 */
         int32_t currentWeapon = ps->currentWeapon;
         weaponInfo_t **weaponTable = bg_weaponInfos;
         weaponInfo_t *weaponInfo = weaponTable[currentWeapon];       /* [0x30134cd8][currentWeapon] */
         if (weaponInfo->adsOverlayReticle != 0) {                  /* +0x284 */
-            scale *= 1.0f + (long double)ps->adsFraction * 0.5f;    /* FMULP, 80-bit */
+            scale *= 1.0f + (WIDE_FLOAT)ps->adsFraction * 0.5f;    /* FMULP, 80-bit */
         }
     }
 
@@ -97,7 +97,7 @@ void BG_CalculateView_DamageKick(bg_view_angle_state_t *state,
      * x87 extended precision with FILD dword; there is no float conversion. */
     int32_t elapsed = coduo_int32_from_bits(
         (uint32_t)state->time - (uint32_t)startDelta);
-    long double t = (long double)elapsed; /* FILD dword: no intervening float rounding */
+    WIDE_FLOAT t = (WIDE_FLOAT)elapsed; /* FILD dword: no intervening float rounding */
 
     /* 0x30015aa8..0x30015b23: piecewise triangle-wave curve, scaled by the ADS envelope.
      * FCOM t vs 100.0f; TEST AH,5 / JP selects the branch (t < 100.0f vs t >= 100.0f). */
@@ -105,16 +105,16 @@ void BG_CalculateView_DamageKick(bg_view_angle_state_t *state,
      * 0x30015b28/0x30015b31; only a float COPY of u/v is spilled (FST, no
      * pop) to feed the AND-0x7fffffff fabs, while the multiply consumes the
      * unrounded 80-bit value -- modeled by the (float) copies below. */
-    long double curve;
+    WIDE_FLOAT curve;
     if (t < 100.0f) {                                              /* [0x300715ec]=100.0 */
         /* 0x30015ab5..0x30015ad8: rising ramp. u = t * 0.01f;
          *   curve = scale * (2.0f - fabsf((float)u)) * u
          * (fabsf via AND 0x7fffffff on the stored bit pattern; [0x3007bdb4]=0.01,
          * [0x3007bce4]=2.0. FST at 0x30015abb rounds only the fabs copy.) */
-        long double u = (long double)t * 0.01f;
+        WIDE_FLOAT u = (WIDE_FLOAT)t * 0.01f;
         float uf = (float)u;                                       /* FST [ESP+0x4] */
         curve = scale *
-            ((2.0L - (long double)fabsf(uf)) * u);
+            ((2.0L - (WIDE_FLOAT)fabsf(uf)) * u);
     } else {
         /* 0x30015ada..0x30015b1d: falling tail.
          *   w = 1.0f - (t - 100.0f) * 0.0025f      // [0x3007bf54]=0.0025, [0x3007bce0]=1.0
@@ -124,14 +124,14 @@ void BG_CalculateView_DamageKick(bg_view_angle_state_t *state,
          * unchanged (0x30015aec FCOM w vs 0.0f; TEST AH,0x41 / JNZ 0x30015b3c drops the
          * x87 stack and returns). Otherwise:
          *   curve = scale * (1.0f - (2.0f - fabsf((float)v)) * v) */
-        long double w = 1.0f - ((long double)t - 100.0f) * 0.0025f;
+        WIDE_FLOAT w = 1.0f - ((WIDE_FLOAT)t - 100.0f) * 0.0025f;
         if (!(w > 0.0f)) {                                        /* w <= 0 or NaN -> no write */
             return;
         }
-        long double v = 1.0f - w;
+        WIDE_FLOAT v = 1.0f - w;
         float vf = (float)v;                                       /* FST [ESP+0x4] */
         curve = scale *
-            (1.0L - (2.0L - (long double)fabsf(vf)) * v);
+            (1.0L - (2.0L - (WIDE_FLOAT)fabsf(vf)) * v);
     }
 
     /* 0x30015b28..0x30015b37: accumulate the curve into the X and Z axes.

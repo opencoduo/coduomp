@@ -87,7 +87,7 @@ void CG_AddMarks(void)
         int32_t duration = mp->duration;
         int32_t expiry;
         int32_t timeLeft;
-        long double fadeTime;
+        WIDE_FLOAT fadeTime;
 
         /* Save the forward link before this node may be unlinked/recycled. */
         next = mp->nextMark;
@@ -114,18 +114,18 @@ void CG_AddMarks(void)
          * int (no (float) narrowing) and the product is kept on the x87 stack (st1)
          * across the compare and divide below -- it is never stored to a float slot.
          * Modelled as long double so no round-to-float is introduced. */
-        fadeTime = (long double)duration * markFadeFraction; /* duration * 0.15f */
+        fadeTime = (WIDE_FLOAT)duration * markFadeFraction; /* duration * 0.15f */
 
         /* 3002e946 FILD timeLeft is a raw extended int compared against the extended
          * fadeTime -- neither operand is narrowed to float (no FSTP DWORD). */
-        if ((long double)timeLeft < fadeTime) {
+        if ((WIDE_FLOAT)timeLeft < fadeTime) {
             int32_t i;
             /* Fade fraction scaled to a color byte, using the mark's alpha.
              * 3002e963..e96e: (timeLeft * colors[3] * 255.0f) / fadeTime kept entirely
              * in the wide register and handed to _ftol2 (0x3002e970) unrounded;
              * timeLeft is still the raw FILD int, so no (float) cast. */
             int32_t fadeAlpha =
-                coduo_fp_to_i32_extended(((long double)timeLeft * mp->colors[3] * colorByteScale)
+                coduo_fp_to_i32_extended(((WIDE_FLOAT)timeLeft * mp->colors[3] * colorByteScale)
                        / fadeTime);
 
             if (mp->alphaFade != 0) {
@@ -141,16 +141,16 @@ void CG_AddMarks(void)
                 for (i = 0; i < mp->numVerts; i++) {
                     mp->verts[i].modulate[0] =
                         (uint8_t)coduo_fp_to_i32_extended(
-                            (long double)fadeAlpha *
-                            (long double)mp->colors[0]);
+                            (WIDE_FLOAT)fadeAlpha *
+                            (WIDE_FLOAT)mp->colors[0]);
                     mp->verts[i].modulate[1] =
                         (uint8_t)coduo_fp_to_i32_extended(
-                            (long double)fadeAlpha *
-                            (long double)mp->colors[1]);
+                            (WIDE_FLOAT)fadeAlpha *
+                            (WIDE_FLOAT)mp->colors[1]);
                     mp->verts[i].modulate[2] =
                         (uint8_t)coduo_fp_to_i32_extended(
-                            (long double)fadeAlpha *
-                            (long double)mp->colors[2]);
+                            (WIDE_FLOAT)fadeAlpha *
+                            (WIDE_FLOAT)mp->colors[2]);
                 }
             }
         }

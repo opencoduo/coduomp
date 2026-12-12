@@ -98,12 +98,12 @@ void CG_DrawHudElemShader(cgAlignedDrawItem *item, hudElem_t *elem)
         yTop = item->y;
         break;
     case HUDELEM_ALIGN_CENTER: /* 1: a249 — (item->height - sizeH)*0.5 + item->y */
-        yTop = (float)(((long double)item->height - (long double)sizeH) *
-                        (long double)0.5f + (long double)item->y);
+        yTop = (float)(((WIDE_FLOAT)item->height - (WIDE_FLOAT)sizeH) *
+                        (WIDE_FLOAT)0.5f + (WIDE_FLOAT)item->y);
         break;
     case HUDELEM_ALIGN_END:    /* 2: a239 — item->height + item->y - sizeH */
-        yTop = (float)((long double)item->height + (long double)item->y -
-                        (long double)sizeH);
+        yTop = (float)((WIDE_FLOAT)item->height + (WIDE_FLOAT)item->y -
+                        (WIDE_FLOAT)sizeH);
         break;
     default:                   /* >=3: a22f — yTop = 0 */
         yTop = 0.0f;

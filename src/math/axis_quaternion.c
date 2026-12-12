@@ -22,7 +22,7 @@ void PitchToQuaternion(float degrees, vec4_t quaternion)
 {
     float halfRadians;
 
-    halfRadians = (float)((long double)degrees * 0.008726646f);
+    halfRadians = (float)((WIDE_FLOAT)degrees * 0.008726646f);
     quaternion[0] = 0.0f;
     quaternion[2] = 0.0f;
     BG_SinCos(halfRadians, &quaternion[1], &quaternion[3]);
@@ -32,7 +32,7 @@ void YawToQuaternion(float degrees, vec4_t quaternion)
 {
     float halfRadians;
 
-    halfRadians = (float)((long double)degrees * 0.008726646f);
+    halfRadians = (float)((WIDE_FLOAT)degrees * 0.008726646f);
     quaternion[0] = 0.0f;
     quaternion[1] = 0.0f;
     BG_SinCos(halfRadians, &quaternion[2], &quaternion[3]);
@@ -42,7 +42,7 @@ void RollToQuaternion(float degrees, vec4_t quaternion)
 {
     float halfRadians;
 
-    halfRadians = (float)((long double)degrees * 0.008726646f);
+    halfRadians = (float)((WIDE_FLOAT)degrees * 0.008726646f);
     quaternion[1] = 0.0f;
     quaternion[2] = 0.0f;
     BG_SinCos(halfRadians, &quaternion[0], &quaternion[3]);

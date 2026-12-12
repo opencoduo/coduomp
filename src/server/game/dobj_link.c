@@ -736,7 +736,7 @@ int G_DObjUpdateServerTime(gentity_t *ent, int notify)
      * intermediate rounding under -std=c99. */
     return trap_DObjUpdateServerTime(
         ent,
-        (float)((long double)level.frameTime * 0.001f),
+        (float)((WIDE_FLOAT)level.frameTime * 0.001f),
         notify);
 }
 

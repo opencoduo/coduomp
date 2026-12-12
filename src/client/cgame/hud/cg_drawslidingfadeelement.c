@@ -67,13 +67,13 @@ void CG_DrawSlidingFadeElement(void)
      * stack. FLD cg_hudCompassSize_vmCvar.value / FSUB 1.0 / FMUL 160.0 / FSUBR 345.0 (reverse
      * subtract: 345.0 - st0) / FADD 12.0, spilled to [ESP+4] as a float.
      */
-    long double xRaw = (long double)cg_hudCompassSize_vmCvar.value;
+    WIDE_FLOAT xRaw = (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value;
     qboolean scoreboardShowing = cg.showScores != 0;
-    xRaw -= (long double)1.0f;
+    xRaw -= (WIDE_FLOAT)1.0f;
     float y_coord = 6.0f;
-    xRaw *= (long double)160.0f;
-    xRaw = (long double)345.0f - xRaw;
-    xRaw += (long double)12.0f;
+    xRaw *= (WIDE_FLOAT)160.0f;
+    xRaw = (WIDE_FLOAT)345.0f - xRaw;
+    xRaw += (WIDE_FLOAT)12.0f;
     x_coord = (float)xRaw;
 
     /*
@@ -99,8 +99,8 @@ void CG_DrawSlidingFadeElement(void)
          * FSTP: alpha = cg_hudAlpha_vmCvar.value * fade alpha (color[3]).
          */
         alpha = (float)(
-            (long double)cg_hudAlpha_vmCvar.value
-            * (long double)color[3]);
+            (WIDE_FLOAT)cg_hudAlpha_vmCvar.value
+            * (WIDE_FLOAT)color[3]);
     } else {
         /*
          * 0x3001af68 MOV EAX,[cg_hudAlpha_vmCvar.value] / 0x3001af6d MOV [ESP],EAX: the raw

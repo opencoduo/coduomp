@@ -21,7 +21,7 @@ uiCursorType_t Display_CursorType(int32_t cursorX, int32_t cursorY)
          * x comparisons (0x3005b299 FCOMP against cursorX, 0x3005b2a8 FADD ST0,ST1
          * for resizeLeft+7, 0x3005b2ae FCOMPP) and is never stored -- so keep it
          * wide, or the field round would flip a boundary hit-test. */
-        const long double resizeLeft = (long double)Menus[i].window.rect.x - 3.0f;
+        const WIDE_FLOAT resizeLeft = (WIDE_FLOAT)Menus[i].window.rect.x - 3.0f;
         const float resizeTop = Menus[i].window.rect.y - 3.0f;
 
         /* 0x3005b280..0x3005b2db uses inclusive x87 comparisons against a
@@ -29,7 +29,7 @@ uiCursorType_t Display_CursorType(int32_t cursorX, int32_t cursorY)
         if (pointX >= resizeLeft &&
             pointX <= resizeLeft + 7.0f &&
             pointY >= resizeTop &&
-            (long double)pointY <= (long double)resizeTop + 7.0f) {
+            (WIDE_FLOAT)pointY <= (WIDE_FLOAT)resizeTop + 7.0f) {
             return UI_CURSOR_SIZER;
         }
     }

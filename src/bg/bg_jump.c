@@ -154,7 +154,7 @@ qboolean PM_CheckJump(void)
     if ((jumpPs->playerStateFlags & PMF_LADDER) != 0) {
 
         /* 0x30008d88 FLD [EAX+0x28] / FMUL 0.75 / FSTP: damp the vertical launch. */
-        jumpPs->velocity[2] = (float)((long double)jumpPs->velocity[2]
+        jumpPs->velocity[2] = (float)((WIDE_FLOAT)jumpPs->velocity[2]
                                       * PM_CHECKJUMP_VELZ_SCALE);
 
         /* 0x30008d92..0x30008dba: horizontal forward direction, flattened and unit
@@ -171,13 +171,13 @@ qboolean PM_CheckJump(void)
         /* Both targets compare this dot without a binary32 spill.  Windows
          * folds X,Z,Y; Linux folds X,Y,Z. */
         {
-            const long double rawDot =
-                ((long double)pml.forward[0] *
-                     (long double)surfacePs->ladderNormal[0] +
-                 (long double)pml.forward[2] *
-                     (long double)surfacePs->ladderNormal[2]) +
-                (long double)pml.forward[1] *
-                    (long double)surfacePs->ladderNormal[1];
+            const WIDE_FLOAT rawDot =
+                ((WIDE_FLOAT)pml.forward[0] *
+                     (WIDE_FLOAT)surfacePs->ladderNormal[0] +
+                 (WIDE_FLOAT)pml.forward[2] *
+                     (WIDE_FLOAT)surfacePs->ladderNormal[2]) +
+                (WIDE_FLOAT)pml.forward[1] *
+                    (WIDE_FLOAT)surfacePs->ladderNormal[1];
             movingIntoSurface = rawDot < 0.0L ? qtrue : qfalse;
         }
 
@@ -191,20 +191,20 @@ qboolean PM_CheckJump(void)
              * (FSTP at 0x30008e16/0x30008e1c/0x30008e20) are the only roundings. */
             vec3_t reflected;
             {
-                const long double nDot =
-                    ((long double)forward[0] *
-                         (long double)surfacePs->ladderNormal[0] +
-                     (long double)forward[2] *
-                         (long double)surfacePs->ladderNormal[2]) +
-                    (long double)forward[1] *
-                        (long double)surfacePs->ladderNormal[1];
-                const long double redirect =
-                    (long double)PM_CHECKJUMP_REFLECT_SCALE * nDot;
+                const WIDE_FLOAT nDot =
+                    ((WIDE_FLOAT)forward[0] *
+                         (WIDE_FLOAT)surfacePs->ladderNormal[0] +
+                     (WIDE_FLOAT)forward[2] *
+                         (WIDE_FLOAT)surfacePs->ladderNormal[2]) +
+                    (WIDE_FLOAT)forward[1] *
+                        (WIDE_FLOAT)surfacePs->ladderNormal[1];
+                const WIDE_FLOAT redirect =
+                    (WIDE_FLOAT)PM_CHECKJUMP_REFLECT_SCALE * nDot;
                 for (int32_t lane = 0; lane < 3; ++lane) {
                     reflected[lane] = (float)(
-                        (long double)forward[lane] +
+                        (WIDE_FLOAT)forward[lane] +
                         redirect *
-                            (long double)surfacePs->ladderNormal[lane]);
+                            (WIDE_FLOAT)surfacePs->ladderNormal[lane]);
                 }
             }
             (void)VectorNormalize(reflected);
@@ -218,9 +218,9 @@ qboolean PM_CheckJump(void)
         }
 
         /* 0x30008e49/0x30008e55 FMUL 128.0 / FSTP velocity[0], velocity[1]. */
-        surfacePs->velocity[0] = (float)((long double)h0 * PM_CHECKJUMP_HSPEED);
+        surfacePs->velocity[0] = (float)((WIDE_FLOAT)h0 * PM_CHECKJUMP_HSPEED);
         playerState_t *horizontalYPs = move->ps; /* 0x30008e52 reload. */
-        horizontalYPs->velocity[1] = (float)((long double)h1 * PM_CHECKJUMP_HSPEED);
+        horizontalYPs->velocity[1] = (float)((WIDE_FLOAT)h1 * PM_CHECKJUMP_HSPEED);
 
         /* 0x30008e60 AND [EAX+0xc],~0x10: consume the surface-contact flag. */
         playerState_t *flagPs = move->ps; /* 0x30008e5e reload. */
@@ -235,7 +235,7 @@ qboolean PM_CheckJump(void)
 
     /* 0x30008e70..0x30008ea2: aimSpreadScale += 64, clamped up to 255. */
     playerState_t *spreadPs = move->ps; /* 0x30008e70 reload after both event calls. */
-    spreadPs->aimSpreadScale = (float)((long double)spreadPs->aimSpreadScale
+    spreadPs->aimSpreadScale = (float)((WIDE_FLOAT)spreadPs->aimSpreadScale
                                        + PM_CHECKJUMP_SPREAD_ADD);
     playerState_t *spreadClampPs = move->ps; /* 0x30008e84 independent reload. */
     if (spreadClampPs->aimSpreadScale > PM_CHECKJUMP_SPREAD_MAX) {

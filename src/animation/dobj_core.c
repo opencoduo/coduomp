@@ -1129,14 +1129,14 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
     /* 0x00495297 FST keeps the Z subtraction live and 0x0049529d multiplies
      * it by its stored float copy; X and Y have already been rounded to their
      * float stack slots. */
-    const long double deltaZRaw =
-        (long double)end[2] - (long double)start[2];
+    const WIDE_FLOAT deltaZRaw =
+        (WIDE_FLOAT)end[2] - (WIDE_FLOAT)start[2];
     delta[2] = (float)deltaZRaw;
-    const long double lengthSquared =
-        deltaZRaw * (long double)delta[2] +
-        (long double)delta[1] * (long double)delta[1] +
-        (long double)delta[0] * (long double)delta[0];
-    float invLenSq = (float)((long double)1.0f / lengthSquared);
+    const WIDE_FLOAT lengthSquared =
+        deltaZRaw * (WIDE_FLOAT)delta[2] +
+        (WIDE_FLOAT)delta[1] * (WIDE_FLOAT)delta[1] +
+        (WIDE_FLOAT)delta[0] * (WIDE_FLOAT)delta[0];
+    float invLenSq = (float)((WIDE_FLOAT)1.0f / lengthSquared);
     DObjSkelMat *basePose = DObjGetMatrixArray(obj, 0);
     /* NOT_FROM_ORIGINAL_SOURCE: DObj construction proves the cumulative child
      * count fits this fixed remapping table before tracing can index it. */
@@ -1224,76 +1224,76 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
              * sums X, Y, Z plus origin and stays on the x87 stack for both
              * start and end subtractions, lane 1 sums X, Y, Z and lane 2 sums
              * Z, X, Y before their float stores. */
-            const long double centerXRaw =
-                (((long double)part->center[0] * basePose->axis[0][0] +
-                  (long double)part->center[1] * basePose->axis[1][0]) +
-                 (long double)part->center[2] * basePose->axis[2][0]) +
+            const WIDE_FLOAT centerXRaw =
+                (((WIDE_FLOAT)part->center[0] * basePose->axis[0][0] +
+                  (WIDE_FLOAT)part->center[1] * basePose->axis[1][0]) +
+                 (WIDE_FLOAT)part->center[2] * basePose->axis[2][0]) +
                 basePose->origin[0];
-            center[1] = (float)((((long double)part->center[0] * basePose->axis[0][1] +
-                                  (long double)part->center[1] * basePose->axis[1][1]) +
-                                 (long double)part->center[2] * basePose->axis[2][1]) +
+            center[1] = (float)((((WIDE_FLOAT)part->center[0] * basePose->axis[0][1] +
+                                  (WIDE_FLOAT)part->center[1] * basePose->axis[1][1]) +
+                                 (WIDE_FLOAT)part->center[2] * basePose->axis[2][1]) +
                                 basePose->origin[1]);
-            center[2] = (float)((((long double)part->center[2] * basePose->axis[2][2] +
-                                  (long double)part->center[0] * basePose->axis[0][2]) +
-                                 (long double)part->center[1] * basePose->axis[1][2]) +
+            center[2] = (float)((((WIDE_FLOAT)part->center[2] * basePose->axis[2][2] +
+                                  (WIDE_FLOAT)part->center[0] * basePose->axis[0][2]) +
+                                 (WIDE_FLOAT)part->center[1] * basePose->axis[1][2]) +
                                 basePose->origin[2]);
-            startToCenter[0] = (float)((long double)start[0] - centerXRaw);
+            startToCenter[0] = (float)((WIDE_FLOAT)start[0] - centerXRaw);
             startToCenter[1] = start[1] - center[1];
             /* 0x004954e1 retains the unrounded Z subtraction through the dot;
              * its float copy is reloaded only by the later nearest-point path. */
-            const long double startToCenterZRaw =
-                (long double)start[2] - (long double)center[2];
+            const WIDE_FLOAT startToCenterZRaw =
+                (WIDE_FLOAT)start[2] - (WIDE_FLOAT)center[2];
             startToCenter[2] = (float)startToCenterZRaw;
-            const long double projectionRaw =
-                -((startToCenterZRaw * (long double)delta[2] +
-                   (long double)startToCenter[1] *
-                       (long double)delta[1]) +
-                  (long double)startToCenter[0] *
-                      (long double)delta[0]) *
-                (long double)invLenSq;
+            const WIDE_FLOAT projectionRaw =
+                -((startToCenterZRaw * (WIDE_FLOAT)delta[2] +
+                   (WIDE_FLOAT)startToCenter[1] *
+                       (WIDE_FLOAT)delta[1]) +
+                  (WIDE_FLOAT)startToCenter[0] *
+                      (WIDE_FLOAT)delta[0]) *
+                (WIDE_FLOAT)invLenSq;
             float projection = (float)projectionRaw;
-            long double distanceSqRaw;
+            WIDE_FLOAT distanceSqRaw;
 
             /* 0x00495503 FST stores projection; the upper bound compares the
              * retained x87 result and the lower bound reloads the stored
              * float (0x00495516). Each squared distance and its lanes stay
              * on the x87 stack until the radius subtraction is stored
              * (0x00495527..0x004955a3). */
-            if (projectionRaw < (long double)1.0f) {
+            if (projectionRaw < (WIDE_FLOAT)1.0f) {
                 if (projection > 0.0f) {
-                    const long double nearestX =
-                        (long double)projection * delta[0] + startToCenter[0];
-                    const long double nearestY =
-                        (long double)projection * delta[1] + startToCenter[1];
-                    const long double nearestZ =
-                        (long double)projection * delta[2] + startToCenter[2];
+                    const WIDE_FLOAT nearestX =
+                        (WIDE_FLOAT)projection * delta[0] + startToCenter[0];
+                    const WIDE_FLOAT nearestY =
+                        (WIDE_FLOAT)projection * delta[1] + startToCenter[1];
+                    const WIDE_FLOAT nearestZ =
+                        (WIDE_FLOAT)projection * delta[2] + startToCenter[2];
                     distanceSqRaw = (nearestZ * nearestZ + nearestY * nearestY) +
                                     nearestX * nearestX;
                 } else {
                     distanceSqRaw =
-                        ((long double)startToCenter[2] * startToCenter[2] +
-                         (long double)startToCenter[1] * startToCenter[1]) +
-                        (long double)startToCenter[0] * startToCenter[0];
+                        ((WIDE_FLOAT)startToCenter[2] * startToCenter[2] +
+                         (WIDE_FLOAT)startToCenter[1] * startToCenter[1]) +
+                        (WIDE_FLOAT)startToCenter[0] * startToCenter[0];
                 }
             } else {
-                const long double endToCenterX = (long double)end[0] - centerXRaw;
-                const long double endToCenterY = (long double)end[1] - center[1];
-                const long double endToCenterZ = (long double)end[2] - center[2];
+                const WIDE_FLOAT endToCenterX = (WIDE_FLOAT)end[0] - centerXRaw;
+                const WIDE_FLOAT endToCenterY = (WIDE_FLOAT)end[1] - center[1];
+                const WIDE_FLOAT endToCenterZ = (WIDE_FLOAT)end[2] - center[2];
                 distanceSqRaw = (endToCenterZ * endToCenterZ + endToCenterY * endToCenterY) +
                                 endToCenterX * endToCenterX;
             }
 
-            float radiusDelta = (float)((long double)part->radiusSq - distanceSqRaw);
+            float radiusDelta = (float)((WIDE_FLOAT)part->radiusSq - distanceSqRaw);
             if (radiusDelta <= 0.0f) {
                 continue;
             }
             if (bestPriority == partPriority) {
-                const long double sphereFractionRaw =
-                    (long double)projection -
-                    sqrtl((long double)radiusDelta *
-                          (long double)invLenSq);
+                const WIDE_FLOAT sphereFractionRaw =
+                    (WIDE_FLOAT)projection -
+                    sqrtl((WIDE_FLOAT)radiusDelta *
+                          (WIDE_FLOAT)invLenSq);
                 if (sphereFractionRaw >=
-                    (long double)trace->fraction) {
+                    (WIDE_FLOAT)trace->fraction) {
                     continue;
                 }
             }
@@ -1304,17 +1304,17 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
             vec3_t localStart;
             vec3_t localEnd;
             {
-                const long double x = (long double)start[0] - basePose->origin[0];
-                const long double y = (long double)start[1] - basePose->origin[1];
-                const long double z = (long double)start[2] - basePose->origin[2];
+                const WIDE_FLOAT x = (WIDE_FLOAT)start[0] - basePose->origin[0];
+                const WIDE_FLOAT y = (WIDE_FLOAT)start[1] - basePose->origin[1];
+                const WIDE_FLOAT z = (WIDE_FLOAT)start[2] - basePose->origin[2];
                 localStart[0] = (float)((x * basePose->axis[0][0] + z * basePose->axis[0][2]) + y * basePose->axis[0][1]);
                 localStart[1] = (float)((y * basePose->axis[1][1] + x * basePose->axis[1][0]) + z * basePose->axis[1][2]);
                 localStart[2] = (float)((y * basePose->axis[2][1] + x * basePose->axis[2][0]) + z * basePose->axis[2][2]);
             }
             {
-                const long double x = (long double)end[0] - basePose->origin[0];
-                const long double y = (long double)end[1] - basePose->origin[1];
-                const long double z = (long double)end[2] - basePose->origin[2];
+                const WIDE_FLOAT x = (WIDE_FLOAT)end[0] - basePose->origin[0];
+                const WIDE_FLOAT y = (WIDE_FLOAT)end[1] - basePose->origin[1];
+                const WIDE_FLOAT z = (WIDE_FLOAT)end[2] - basePose->origin[2];
                 localEnd[0] = (float)((x * basePose->axis[0][0] + z * basePose->axis[0][2]) + y * basePose->axis[0][1]);
                 localEnd[1] = (float)((y * basePose->axis[1][1] + x * basePose->axis[1][0]) + z * basePose->axis[1][2]);
                 localEnd[2] = (float)((y * basePose->axis[2][1] + x * basePose->axis[2][0]) + z * basePose->axis[2][2]);
@@ -1329,43 +1329,43 @@ void DObjTraceParts(const DObj *obj, const vec3_t start,
             for (;;) {
                 for (int32_t axis = 0; axis < 3; ++axis) {
                     float startDist = (float)(
-                        ((long double)localStart[axis] -
-                         (long double)bounds[axis]) *
-                        (long double)sign);
+                        ((WIDE_FLOAT)localStart[axis] -
+                         (WIDE_FLOAT)bounds[axis]) *
+                        (WIDE_FLOAT)sign);
                     /* startDist is FSTP-rounded at 0x004956ef; endDist remains
                      * live through both zero tests and the subtraction. */
-                    const long double endDistRaw =
-                        ((long double)localEnd[axis] -
-                         (long double)bounds[axis]) *
-                        (long double)sign;
+                    const WIDE_FLOAT endDistRaw =
+                        ((WIDE_FLOAT)localEnd[axis] -
+                         (WIDE_FLOAT)bounds[axis]) *
+                        (WIDE_FLOAT)sign;
 
                     if (startDist > 0.0f) {
-                        if (endDistRaw > (long double)0.0f) {
+                        if (endDistRaw > (WIDE_FLOAT)0.0f) {
                             goto next_part;
                         }
                         startInside = qfalse;
-                        const long double denom =
-                            (long double)startDist - endDistRaw;
-                        if ((long double)enter * denom <
-                            (long double)startDist) {
-                            const long double enterCandidate =
-                                (long double)startDist / denom;
+                        const WIDE_FLOAT denom =
+                            (WIDE_FLOAT)startDist - endDistRaw;
+                        if ((WIDE_FLOAT)enter * denom <
+                            (WIDE_FLOAT)startDist) {
+                            const WIDE_FLOAT enterCandidate =
+                                (WIDE_FLOAT)startDist / denom;
                             /* 0x00495742 FST rounds the saved candidate but
                              * leaves the wide quotient for this comparison. */
                             enter = (float)enterCandidate;
-                            if ((long double)exit <= enterCandidate) {
+                            if ((WIDE_FLOAT)exit <= enterCandidate) {
                                 goto next_part;
                             }
                             hitSign = sign;
                             hitAxis = axis;
                         }
-                    } else if (endDistRaw > (long double)0.0f) {
+                    } else if (endDistRaw > (WIDE_FLOAT)0.0f) {
                         endInside = qfalse;
-                        const long double denom =
-                            (long double)startDist - endDistRaw;
-                        if ((long double)exit * denom <
-                            (long double)startDist) {
-                            exit = (float)((long double)startDist / denom);
+                        const WIDE_FLOAT denom =
+                            (WIDE_FLOAT)startDist - endDistRaw;
+                        if ((WIDE_FLOAT)exit * denom <
+                            (WIDE_FLOAT)startDist) {
+                            exit = (float)((WIDE_FLOAT)startDist / denom);
                             if (exit <= enter) {
                                 goto next_part;
                             }

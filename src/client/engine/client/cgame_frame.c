@@ -86,7 +86,7 @@ static const float cl_mouseMsecToSeconds = CL_MSEC_TO_SECONDS;
 /* Source: CoDUOMP.exe 0x0040b680..0x0040b6fc.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040b680_0040b6fd.mcode.
  * Name and accumulator semantics: exact same-module Mac symbol CL_KeyState. */
-long double CL_KeyState(clKeyButton_t *button)
+WIDE_FLOAT CL_KeyState(clKeyButton_t *button)
 {
     int32_t elapsedMsec =
         button->accumulatedMsec;
@@ -106,7 +106,7 @@ long double CL_KeyState(clKeyButton_t *button)
 
     /* The fraction stays live through the caller's angle or movement scale;
      * there is no binary32 return boundary before those operations. */
-    const long double fraction = (long double)elapsedMsec / cl_commandFrameMsec;
+    const WIDE_FLOAT fraction = (WIDE_FLOAT)elapsedMsec / cl_commandFrameMsec;
     if (fraction < 0.0f)
         return 0.0f;
     if (fraction > 1.0f)
@@ -119,7 +119,7 @@ long double CL_KeyState(clKeyButton_t *button)
  * Name and input mapping: exact same-module Mac symbol CL_AdjustAngles. */
 void CL_AdjustAngles(void)
 {
-    long double speed = (long double)cls.frameTime;
+    WIDE_FLOAT speed = (WIDE_FLOAT)cls.frameTime;
     if (in_speed.active != qfalse)
         speed *= cl_anglespeedkey->value;
     const float frameAngleSpeed = (float)(speed * CL_MSEC_TO_SECONDS);
@@ -371,7 +371,7 @@ void CL_JoystickMove(usercmd_t *command)
     /* Explicit float objects retain the original conversion boundaries even
      * when the compiler keeps excess precision across a cast. */
     const volatile float frameTime = (float)cls.frameTime;
-    long double angleSpeed = frameTime;
+    WIDE_FLOAT angleSpeed = frameTime;
     if (in_speed.active != qfalse)
         angleSpeed *= cl_anglespeedkey->value;
     const float frameAngleSpeed = (float)(angleSpeed * CL_MSEC_TO_SECONDS);
@@ -381,7 +381,7 @@ void CL_JoystickMove(usercmd_t *command)
     if (in_strafe.active == qfalse) {
         const volatile float axis = (float)cl.inputState.joystickAxis[0];
         cl.inputState.viewAngles[1] +=
-            (long double)axis * cl_yawspeed->value * frameAngleSpeed;
+            (WIDE_FLOAT)axis * cl_yawspeed->value * frameAngleSpeed;
     } else {
         command->rightmove =
             ClampChar(
@@ -392,7 +392,7 @@ void CL_JoystickMove(usercmd_t *command)
     if (in_mlooking != qfalse) {
         const volatile float axis = (float)cl.inputState.joystickAxis[1];
         cl.inputState.viewAngles[0] +=
-            (long double)axis * cl_pitchspeed->value * frameAngleSpeed;
+            (WIDE_FLOAT)axis * cl_pitchspeed->value * frameAngleSpeed;
     } else {
         command->forwardmove =
             ClampChar(
@@ -459,10 +459,10 @@ void CL_MouseMove(usercmd_t *command)
      * is stored as float before division, and acceleration is stored only
      * after adding the base sensitivity. */
     const float mouseLength = (float)coduomp_crt_sqrtl(
-        (long double)mouseX * mouseX + (long double)mouseY * mouseY);
+        (WIDE_FLOAT)mouseX * mouseX + (WIDE_FLOAT)mouseY * mouseY);
     const float mouseRate = mouseLength / (float)cl_commandFrameMsec;
     const float acceleratedSensitivity = (float)(
-        (long double)mouseRate * cl_mouseAccel->value + sensitivity->value);
+        (WIDE_FLOAT)mouseRate * cl_mouseAccel->value + sensitivity->value);
     const float effectiveSensitivity =
         cl.inputState.userCmdSensitivityScale *
         acceleratedSensitivity;
@@ -496,13 +496,13 @@ void CL_MouseMove(usercmd_t *command)
         command->rightmove =
             ClampChar(
                 (int32_t)command->rightmove +
-                coduo_fp_to_i32_extended((long double)mouseX * m_side->value));
+                coduo_fp_to_i32_extended((WIDE_FLOAT)mouseX * m_side->value));
     } else {
         float yawDelta = mouseX * m_yaw->value;
         if (cl.inputState.shellshockMouseMaxYawSpeed !=
             0.0f) {
             const float maximumYawDelta = (float)(
-                (long double)(float)cl_commandFrameMsec *
+                (WIDE_FLOAT)(float)cl_commandFrameMsec *
                 cl.inputState.shellshockMouseMaxYawSpeed *
                 cl_mouseMsecToSeconds);
             /* Apply the upper bound before the lower bound, including when
@@ -522,7 +522,7 @@ void CL_MouseMove(usercmd_t *command)
         if (cl.inputState.shellshockMouseMaxPitchSpeed !=
             0.0f) {
             const float maximumPitchDelta = (float)(
-                (long double)(float)cl_commandFrameMsec *
+                (WIDE_FLOAT)(float)cl_commandFrameMsec *
                 cl.inputState.shellshockMouseMaxPitchSpeed *
                 cl_mouseMsecToSeconds);
             /* Retain the same upper-then-lower order as the yaw limit. */
@@ -536,7 +536,7 @@ void CL_MouseMove(usercmd_t *command)
         command->forwardmove =
             ClampChar(
                 (int32_t)command->forwardmove -
-                coduo_fp_to_i32_extended((long double)mouseY * m_forward->value));
+                coduo_fp_to_i32_extended((WIDE_FLOAT)mouseY * m_forward->value));
     }
 }
 
@@ -570,9 +570,9 @@ void CL_FinishMove(usercmd_t *command)
          * encoded angle at a command-angle boundary. */
         command->angles[axis] =
             coduo_fp_to_i32_extended(
-                ((long double)cl.inputState.userCmdAimValues[axis] +
-                 (long double)cl.inputState.viewAngles[axis]) *
-                (long double)CL_ANGLE_TO_SHORT_SCALE) &
+                ((WIDE_FLOAT)cl.inputState.userCmdAimValues[axis] +
+                 (WIDE_FLOAT)cl.inputState.viewAngles[axis]) *
+                (WIDE_FLOAT)CL_ANGLE_TO_SHORT_SCALE) &
             (int32_t)UINT16_MAX;
     }
 }
@@ -611,11 +611,11 @@ usercmd_t CL_CreateCmd(void)
     }
 
     /* Compare the unrounded difference before storing a clamped pitch. */
-    if ((long double)cl.inputState.viewAngles[0] - oldPitch >
+    if ((WIDE_FLOAT)cl.inputState.viewAngles[0] - oldPitch >
         CL_VIEW_PITCH_LIMIT) {
         cl.inputState.viewAngles[0] =
             oldPitch + CL_VIEW_PITCH_LIMIT;
-    } else if ((long double)oldPitch -
+    } else if ((WIDE_FLOAT)oldPitch -
                    cl.inputState.viewAngles[0] >
                CL_VIEW_PITCH_LIMIT) {
         cl.inputState.viewAngles[0] =
@@ -1166,7 +1166,7 @@ int32_t CL_ScaledMilliseconds(void)
 {
     const int32_t milliseconds = (int32_t)Sys_Milliseconds();
     return coduo_fp_to_i32_extended(
-        (long double)milliseconds * (long double)com_timescale->value);
+        (WIDE_FLOAT)milliseconds * (WIDE_FLOAT)com_timescale->value);
 }
 
 /* Source: CoDUOMP.exe 0x00405510..0x00405524.

@@ -1,6 +1,7 @@
 #ifndef CLIENT_UI_DISPLAY_CONTEXT_TYPES_H
 #define CLIENT_UI_DISPLAY_CONTEXT_TYPES_H
 
+#include "compat/coduo_x87_eval.h"
 #include "qcommon/q_renderer_types.h"
 #include "qcommon/q_shared_types.h"
 
@@ -74,7 +75,7 @@ typedef void (*ui_runScript_t)(char **arguments);
 typedef void (*ui_getTeamColor_t)(vec4_t color);
 typedef void (*ui_getCVarString_t)(const char *name, char *buffer,
                                    int32_t bufferSize);
-typedef long double (*ui_getCVarValue_t)(const char *name);
+typedef WIDE_FLOAT (*ui_getCVarValue_t)(const char *name);
 typedef void (*ui_setCVar_t)(const char *name, const char *value);
 typedef const char *(*ui_configString_t)(int32_t index);
 typedef void (*ui_drawTextWithCursor_t)(float x, float y, int32_t font,

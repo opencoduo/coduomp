@@ -113,11 +113,11 @@ double CoduoLibm_Sin(double value)
     const uint32_t high = SinCosHighDword(value);
     const uint32_t low = SinCosLowDword(value);
     unsigned short saved;
-    long double result;
+    WIDE_FLOAT result;
 
     if ((high & SINCOS_HIGH_EXPONENT_MASK) == SINCOS_HIGH_EXPONENT_MASK) {
         if ((high & SINCOS_HIGH_MANTISSA_MASK) != 0u || low != 0u) {
-            return (double)((long double)value + 1.0L); /* quiet the NaN */
+            return (double)((WIDE_FLOAT)value + 1.0L); /* quiet the NaN */
         }
         return SinCosIndefiniteNaN(); /* +-inf is a domain error */
     }
@@ -138,7 +138,7 @@ double CoduoLibm_Sin(double value)
                          "fsin\n\t"
                          "1:\n\t"
                          : "=t"(result)
-                         : "m"(kSinCosReduction.value), "0"((long double)value)
+                         : "m"(kSinCosReduction.value), "0"((WIDE_FLOAT)value)
                          : "eax", "cc", "st(1)");
     SinCosRestoreControlWord(saved);
     return (double)result;
@@ -149,11 +149,11 @@ double CoduoLibm_Cos(double value)
     const uint32_t high = SinCosHighDword(value);
     const uint32_t low = SinCosLowDword(value);
     unsigned short saved;
-    long double result;
+    WIDE_FLOAT result;
 
     if ((high & SINCOS_HIGH_EXPONENT_MASK) == SINCOS_HIGH_EXPONENT_MASK) {
         if ((high & SINCOS_HIGH_MANTISSA_MASK) != 0u || low != 0u) {
-            return (double)((long double)value + 1.0L); /* quiet the NaN */
+            return (double)((WIDE_FLOAT)value + 1.0L); /* quiet the NaN */
         }
         return SinCosIndefiniteNaN(); /* +-inf is a domain error */
     }
@@ -174,7 +174,7 @@ double CoduoLibm_Cos(double value)
                          "fcos\n\t"
                          "1:\n\t"
                          : "=t"(result)
-                         : "m"(kSinCosReduction.value), "0"((long double)value)
+                         : "m"(kSinCosReduction.value), "0"((WIDE_FLOAT)value)
                          : "eax", "cc", "st(1)");
     SinCosRestoreControlWord(saved);
     return (double)result;
@@ -185,13 +185,13 @@ double CoduoLibm_Cos(double value)
 /* NOT_FROM_ORIGINAL_SOURCE: native arithmetic adapter for this CRT boundary. */
 double CoduoLibm_Sin(double value)
 {
-    return (double)coduomp_math_sinl((long double)value);
+    return (double)coduomp_math_sinl((WIDE_FLOAT)value);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: native arithmetic adapter for this CRT boundary. */
 double CoduoLibm_Cos(double value)
 {
-    return (double)coduomp_math_cosl((long double)value);
+    return (double)coduomp_math_cosl((WIDE_FLOAT)value);
 }
 
 #endif

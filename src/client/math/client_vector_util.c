@@ -23,9 +23,9 @@
 
 void SnapVector(vec3_t vector)
 {
-    vector[0] = (float)coduomp_crt_floor((double)((long double)vector[0] + 0.5L));
-    vector[1] = (float)coduomp_crt_floor((double)((long double)vector[1] + 0.5L));
-    vector[2] = (float)coduomp_crt_floor((double)((long double)vector[2] + 0.5L));
+    vector[0] = (float)coduomp_crt_floor((double)((WIDE_FLOAT)vector[0] + 0.5L));
+    vector[1] = (float)coduomp_crt_floor((double)((WIDE_FLOAT)vector[1] + 0.5L));
+    vector[2] = (float)coduomp_crt_floor((double)((WIDE_FLOAT)vector[2] + 0.5L));
 }
 
 void VectorAdd5(const float left[5], const float right[5], float output[5])

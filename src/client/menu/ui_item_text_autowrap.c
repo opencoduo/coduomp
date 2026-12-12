@@ -43,16 +43,16 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *text,
         fullWidth = display->textWidth(text, font, item->textscale, 0);
     }
     float fullWidthFloat = (float)fullWidth; /* FST [esp+0xc], FILD value retained */
-    if ((long double)fullWidth > item->window.rect.w) {
-        int32_t columns = coduo_fp_to_i32_extended((long double)coduomp_crt_ceil((double)(
-            (long double)fullWidthFloat / item->window.rect.w)));
+    if ((WIDE_FLOAT)fullWidth > item->window.rect.w) {
+        int32_t columns = coduo_fp_to_i32_extended((WIDE_FLOAT)coduomp_crt_ceil((double)(
+            (WIDE_FLOAT)fullWidthFloat / item->window.rect.w)));
 
         /* 0x400176bd FILD keeps columns exact in the division; fullWidthFloat
          * is the float scratch reloaded at 0x4001769f. */
         maxWidth = coduo_fp_to_i32_extended(
-            (long double)fullWidthFloat / (long double)columns);
+            (WIDE_FLOAT)fullWidthFloat / (WIDE_FLOAT)columns);
     } else {
-        maxWidth = coduo_fp_to_i32_extended((long double)item->window.rect.w);
+        maxWidth = coduo_fp_to_i32_extended((WIDE_FLOAT)item->window.rect.w);
     }
 
     y = item->textaligny;
@@ -88,7 +88,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *text,
             breakIndex = length;
         }
         flush = lineFull != qfalse || (breakIndex != 0 &&
-                 (long double)textWidth > item->window.rect.w) ||
+                 (WIDE_FLOAT)textWidth > item->window.rect.w) ||
                 character == '\n' || character == '\0' ||
                 (character == ' ' && textWidth > maxWidth);
 
@@ -105,10 +105,10 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *text,
             if (item->textalignment == UI_TEXT_ALIGN_CENTER) {
                 /* bare FILD at 0x400177b5/0x4001779e: breakWidth stays an
                  * exact integer. */
-                item->textRect.x = (float)((long double)item->textalignx -
+                item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
                                            breakWidth / 2);
             } else if (item->textalignment == UI_TEXT_ALIGN_RIGHT) {
-                item->textRect.x = (float)((long double)item->textalignx -
+                item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
                                            breakWidth);
             } else {
                 item->textRect.x = item->textalignx;
@@ -134,7 +134,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *text,
         {
             int32_t lineStep = coduo_int32_from_bits(
                 (uint32_t)lineHeight + UI_TEXT_LINE_SPACING);
-            y = (float)((long double)lineStep + (long double)y);
+            y = (float)((WIDE_FLOAT)lineStep + (WIDE_FLOAT)y);
         }
         cursor = breakCursor;
         breakIndex = 0;

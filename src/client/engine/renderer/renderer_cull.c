@@ -25,39 +25,39 @@ cull_result_t R_CullLocalBox(const vec3_t bounds[2])
          * unrolled corners. X rounds after each first two additions, Y keeps
          * origin+axis0 live until axis1, and Z keeps axis1 live until axis2. */
         const float xAfterAxis0 = (float)(
-            (long double)tr.orientation.origin[0] +
-            (long double)tr.orientation.axis[0][0] *
-                (long double)localX);
+            (WIDE_FLOAT)tr.orientation.origin[0] +
+            (WIDE_FLOAT)tr.orientation.axis[0][0] *
+                (WIDE_FLOAT)localX);
         const float xAfterAxis1 = (float)(
-            (long double)xAfterAxis0 +
-            (long double)tr.orientation.axis[1][0] *
-                (long double)localY);
+            (WIDE_FLOAT)xAfterAxis0 +
+            (WIDE_FLOAT)tr.orientation.axis[1][0] *
+                (WIDE_FLOAT)localY);
         points[cornerIndex][0] = (float)(
-            (long double)xAfterAxis1 +
-            (long double)tr.orientation.axis[2][0] *
-                (long double)localZ);
+            (WIDE_FLOAT)xAfterAxis1 +
+            (WIDE_FLOAT)tr.orientation.axis[2][0] *
+                (WIDE_FLOAT)localZ);
 
         const float yAfterAxis1 = (float)(
-            ((long double)tr.orientation.axis[0][1] *
-                 (long double)localX +
-             (long double)tr.orientation.origin[1]) +
-            (long double)tr.orientation.axis[1][1] *
-                (long double)localY);
+            ((WIDE_FLOAT)tr.orientation.axis[0][1] *
+                 (WIDE_FLOAT)localX +
+             (WIDE_FLOAT)tr.orientation.origin[1]) +
+            (WIDE_FLOAT)tr.orientation.axis[1][1] *
+                (WIDE_FLOAT)localY);
         points[cornerIndex][1] = (float)(
-            (long double)yAfterAxis1 +
-            (long double)tr.orientation.axis[2][1] *
-                (long double)localZ);
+            (WIDE_FLOAT)yAfterAxis1 +
+            (WIDE_FLOAT)tr.orientation.axis[2][1] *
+                (WIDE_FLOAT)localZ);
 
         const float zAfterAxis0 = (float)(
-            (long double)tr.orientation.axis[0][2] *
-                (long double)localX +
-            (long double)tr.orientation.origin[2]);
+            (WIDE_FLOAT)tr.orientation.axis[0][2] *
+                (WIDE_FLOAT)localX +
+            (WIDE_FLOAT)tr.orientation.origin[2]);
         points[cornerIndex][2] = (float)(
-            ((long double)tr.orientation.axis[1][2] *
-                 (long double)localY +
-             (long double)zAfterAxis0) +
-            (long double)tr.orientation.axis[2][2] *
-                (long double)localZ);
+            ((WIDE_FLOAT)tr.orientation.axis[1][2] *
+                 (WIDE_FLOAT)localY +
+             (WIDE_FLOAT)zAfterAxis0) +
+            (WIDE_FLOAT)tr.orientation.axis[2][2] *
+                (WIDE_FLOAT)localZ);
     }
 
     for (int32_t planeIndex = 0;
@@ -71,17 +71,17 @@ cull_result_t R_CullLocalBox(const vec3_t bounds[2])
         for (int32_t cornerIndex = 0; cornerIndex < 8; ++cornerIndex) {
             /* 0x004e389c..0x004e38ba stores the dot as float for its local
              * copy, but the plane comparison consumes the retained x87 sum. */
-            const long double distanceRaw =
-                ((long double)points[cornerIndex][2] *
-                     (long double)plane->normal[2] +
-                 (long double)points[cornerIndex][1] *
-                     (long double)plane->normal[1]) +
-                (long double)points[cornerIndex][0] *
-                    (long double)plane->normal[0];
+            const WIDE_FLOAT distanceRaw =
+                ((WIDE_FLOAT)points[cornerIndex][2] *
+                     (WIDE_FLOAT)plane->normal[2] +
+                 (WIDE_FLOAT)points[cornerIndex][1] *
+                     (WIDE_FLOAT)plane->normal[1]) +
+                (WIDE_FLOAT)points[cornerIndex][0] *
+                    (WIDE_FLOAT)plane->normal[0];
             const float distance = (float)distanceRaw;
 
             (void)distance;
-            if (distanceRaw > (long double)plane->distance)
+            if (distanceRaw > (WIDE_FLOAT)plane->distance)
                 anyFront = qtrue;
             else
                 anyBack = qtrue;
@@ -130,15 +130,15 @@ cull_result_t R_CullPointAndRadius(const vec3_t point, float radius)
             &tr.viewParms.frustum[planeIndex];
         /* 0x004e3957..0x004e3982 keeps the dot/distance result in x87 for
          * both radius comparisons. */
-        const long double distance =
-            (((long double)plane->normal[0] * (long double)point[0] +
-              (long double)plane->normal[2] * (long double)point[2]) +
-             (long double)plane->normal[1] * (long double)point[1]) -
-            (long double)plane->distance;
+        const WIDE_FLOAT distance =
+            (((WIDE_FLOAT)plane->normal[0] * (WIDE_FLOAT)point[0] +
+              (WIDE_FLOAT)plane->normal[2] * (WIDE_FLOAT)point[2]) +
+             (WIDE_FLOAT)plane->normal[1] * (WIDE_FLOAT)point[1]) -
+            (WIDE_FLOAT)plane->distance;
 
-        if (distance < -(long double)radius)
+        if (distance < -(WIDE_FLOAT)radius)
             return CULL_OUT;
-        if (distance <= (long double)radius)
+        if (distance <= (WIDE_FLOAT)radius)
             result = CULL_CLIP;
     }
 
@@ -154,12 +154,12 @@ void R_LocalNormalToWorld(const vec3_t local, vec3_t world)
         /* 0x004e39b0..0x004e3a0f stores once after the complete
          * (axis0*X + axis2*Z) + axis1*Y x87 graph. */
         world[coordinate] = (float)(
-            ((long double)tr.orientation.axis[0][coordinate] *
-                 (long double)local[0] +
-             (long double)tr.orientation.axis[2][coordinate] *
-                 (long double)local[2]) +
-            (long double)tr.orientation.axis[1][coordinate] *
-                (long double)local[1]);
+            ((WIDE_FLOAT)tr.orientation.axis[0][coordinate] *
+                 (WIDE_FLOAT)local[0] +
+             (WIDE_FLOAT)tr.orientation.axis[2][coordinate] *
+                 (WIDE_FLOAT)local[2]) +
+            (WIDE_FLOAT)tr.orientation.axis[1][coordinate] *
+                (WIDE_FLOAT)local[1]);
     }
 }
 
@@ -173,12 +173,12 @@ void R_LocalPointToWorld(const vec3_t local, vec3_t world)
         /* 0x004e3a20..0x004e3a91 adds the origin to the complete retained
          * local-normal transform before the sole binary32 store. */
         world[coordinate] = (float)(
-            (((long double)tr.orientation.axis[0][coordinate] *
-                  (long double)local[0] +
-              (long double)tr.orientation.axis[2][coordinate] *
-                  (long double)local[2]) +
-             (long double)tr.orientation.axis[1][coordinate] *
-                 (long double)local[1]) +
-            (long double)tr.orientation.origin[coordinate]);
+            (((WIDE_FLOAT)tr.orientation.axis[0][coordinate] *
+                  (WIDE_FLOAT)local[0] +
+              (WIDE_FLOAT)tr.orientation.axis[2][coordinate] *
+                  (WIDE_FLOAT)local[2]) +
+             (WIDE_FLOAT)tr.orientation.axis[1][coordinate] *
+                 (WIDE_FLOAT)local[1]) +
+            (WIDE_FLOAT)tr.orientation.origin[coordinate]);
     }
 }

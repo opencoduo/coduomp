@@ -92,8 +92,8 @@ void CG_DrawRedScore(rectDef_t *obj /* EBX */,
      * subtracted as an INTEGER straight into the 80-bit chain -- no FSTP DWORD
      * rounds it first, so no (float) cast here (that would round under -std=c11). */
     float coordA =
-        (float)(((long double)obj->w + (long double)obj->x) -
-                (long double)keyedResult);
+        (float)(((WIDE_FLOAT)obj->w + (WIDE_FLOAT)obj->x) -
+                (WIDE_FLOAT)keyedResult);
     /* FLD f_c ; FADD f_4. */
     float coordB = obj->h + obj->y;
 

@@ -259,8 +259,8 @@ renderer_sun_state_t rendererSunState;
 void AddSkyPolygon(int32_t vertexCount, vec3_t *vertices)
 {
     vec3_t sum = {0.0f, 0.0f, 0.0f};
-    long double sumXRaw = 0.0L;
-    long double sumYRaw = 0.0L;
+    WIDE_FLOAT sumXRaw = 0.0L;
+    WIDE_FLOAT sumYRaw = 0.0L;
     vec3_t absoluteSum;
     int32_t axis;
     int32_t vertexIndex = 0;
@@ -270,39 +270,39 @@ void AddSkyPolygon(int32_t vertexCount, vec3_t *vertices)
      * periodically rounded through the stack slot. Preserve that dependency
      * chain because the dominant-axis and sign decisions consume it. */
     for (; vertexIndex + 3 < vertexCount; vertexIndex += 4) {
-        sumXRaw += (long double)vertices[vertexIndex][0];
-        sumYRaw = (long double)sum[1] + vertices[vertexIndex][1];
-        sum[2] = (float)((long double)sum[2] +
+        sumXRaw += (WIDE_FLOAT)vertices[vertexIndex][0];
+        sumYRaw = (WIDE_FLOAT)sum[1] + vertices[vertexIndex][1];
+        sum[2] = (float)((WIDE_FLOAT)sum[2] +
                          vertices[vertexIndex][2]);
 
-        sumXRaw += (long double)vertices[vertexIndex + 1][0];
+        sumXRaw += (WIDE_FLOAT)vertices[vertexIndex + 1][0];
         sum[0] = (float)sumXRaw;
-        sumYRaw += (long double)vertices[vertexIndex + 1][1];
+        sumYRaw += (WIDE_FLOAT)vertices[vertexIndex + 1][1];
         {
-            long double sumZRaw =
-                (long double)sum[2] + vertices[vertexIndex + 1][2];
+            WIDE_FLOAT sumZRaw =
+                (WIDE_FLOAT)sum[2] + vertices[vertexIndex + 1][2];
 
-            sumXRaw = (long double)sum[0] +
+            sumXRaw = (WIDE_FLOAT)sum[0] +
                       vertices[vertexIndex + 2][0];
             sum[0] = (float)sumXRaw;
-            sumYRaw += (long double)vertices[vertexIndex + 2][1];
+            sumYRaw += (WIDE_FLOAT)vertices[vertexIndex + 2][1];
             sum[1] = (float)sumYRaw;
-            sumZRaw += (long double)vertices[vertexIndex + 2][2];
+            sumZRaw += (WIDE_FLOAT)vertices[vertexIndex + 2][2];
             sum[2] = (float)sumZRaw;
         }
 
-        sumXRaw = (long double)sum[0] +
+        sumXRaw = (WIDE_FLOAT)sum[0] +
                   vertices[vertexIndex + 3][0];
-        sumYRaw = (long double)sum[1] +
+        sumYRaw = (WIDE_FLOAT)sum[1] +
                   vertices[vertexIndex + 3][1];
         sum[1] = (float)sumYRaw;
-        sum[2] = (float)((long double)sum[2] +
+        sum[2] = (float)((WIDE_FLOAT)sum[2] +
                          vertices[vertexIndex + 3][2]);
     }
     for (; vertexIndex < vertexCount; ++vertexIndex) {
-        sumXRaw += (long double)vertices[vertexIndex][0];
-        sumYRaw += (long double)vertices[vertexIndex][1];
-        sum[2] = (float)((long double)sum[2] +
+        sumXRaw += (WIDE_FLOAT)vertices[vertexIndex][0];
+        sumYRaw += (WIDE_FLOAT)vertices[vertexIndex][1];
+        sum[2] = (float)((WIDE_FLOAT)sum[2] +
                          vertices[vertexIndex][2]);
     }
     sum[0] = (float)sumXRaw;
@@ -328,7 +328,7 @@ void AddSkyPolygon(int32_t vertexCount, vec3_t *vertices)
         const int32_t tSelector = rendererSkyProjectionMap[axis][1];
         float divisor;
         float s;
-        long double tRaw;
+        WIDE_FLOAT tRaw;
 
         if (divisorSelector < 0) {
             divisor = -vertices[vertexIndex][-divisorSelector - 1];
@@ -341,26 +341,26 @@ void AddSkyPolygon(int32_t vertexCount, vec3_t *vertices)
             continue;
 
         if (sSelector < 0) {
-            s = (float)((-1.0L / (long double)divisor) *
+            s = (float)((-1.0L / (WIDE_FLOAT)divisor) *
                         vertices[vertexIndex][-sSelector - 1]);
         } else {
-            s = (float)((long double)vertices[vertexIndex][sSelector - 1] /
-                        (long double)divisor);
+            s = (float)((WIDE_FLOAT)vertices[vertexIndex][sSelector - 1] /
+                        (WIDE_FLOAT)divisor);
         }
         if (tSelector < 0) {
-            tRaw = (-1.0L / (long double)divisor) *
+            tRaw = (-1.0L / (WIDE_FLOAT)divisor) *
                    vertices[vertexIndex][-tSelector - 1];
         } else {
-            tRaw = (long double)vertices[vertexIndex][tSelector - 1] /
-                   (long double)divisor;
+            tRaw = (WIDE_FLOAT)vertices[vertexIndex][tSelector - 1] /
+                   (WIDE_FLOAT)divisor;
         }
         if (s < rendererSkyMins[0][axis])
             rendererSkyMins[0][axis] = s;
-        if (tRaw < (long double)rendererSkyMins[1][axis])
+        if (tRaw < (WIDE_FLOAT)rendererSkyMins[1][axis])
             rendererSkyMins[1][axis] = (float)tRaw;
         if (s > rendererSkyMaxs[0][axis])
             rendererSkyMaxs[0][axis] = s;
-        if (tRaw > (long double)rendererSkyMaxs[1][axis])
+        if (tRaw > (WIDE_FLOAT)rendererSkyMaxs[1][axis])
             rendererSkyMaxs[1][axis] = (float)tRaw;
     }
 }
@@ -700,24 +700,24 @@ static void FillCloudBox(shader_t *shader, int32_t stageIndex)
             continue;
 
         rendererSkyMins[0][side] =
-            (float)((long double)coduomp_crt_floor((double)(
-                        (long double)rendererSkyMins[0][side] * 4.0L)) *
+            (float)((WIDE_FLOAT)coduomp_crt_floor((double)(
+                        (WIDE_FLOAT)rendererSkyMins[0][side] * 4.0L)) *
                     0.25L);
         rendererSkyMins[1][side] =
-            (float)((long double)coduomp_crt_floor((double)(
-                        (long double)rendererSkyMins[1][side] * 4.0L)) *
+            (float)((WIDE_FLOAT)coduomp_crt_floor((double)(
+                        (WIDE_FLOAT)rendererSkyMins[1][side] * 4.0L)) *
                     0.25L);
         rendererSkyMaxs[0][side] =
-            (float)((long double)coduomp_crt_ceil((double)(
-                        (long double)rendererSkyMaxs[0][side] * 4.0L)) *
+            (float)((WIDE_FLOAT)coduomp_crt_ceil((double)(
+                        (WIDE_FLOAT)rendererSkyMaxs[0][side] * 4.0L)) *
                     0.25L);
-        const long double maxTRaw =
-            (long double)coduomp_crt_ceil((double)(
-                (long double)rendererSkyMaxs[1][side] * 4.0L)) * 0.25L;
+        const WIDE_FLOAT maxTRaw =
+            (WIDE_FLOAT)coduomp_crt_ceil((double)(
+                (WIDE_FLOAT)rendererSkyMaxs[1][side] * 4.0L)) * 0.25L;
         rendererSkyMaxs[1][side] = (float)maxTRaw;
 
         if (rendererSkyMins[0][side] >= rendererSkyMaxs[0][side] ||
-            (long double)rendererSkyMins[1][side] >= maxTRaw) {
+            (WIDE_FLOAT)rendererSkyMins[1][side] >= maxTRaw) {
             continue;
         }
 
@@ -1016,13 +1016,13 @@ void R_SetSunFromCvars(void)
     rendererSunState.flareMinHalfSize =
         r_sunflare_min_size->value * 0.5f;
     rendererSunState.flareMinCosAngle = coduo_x87_fcos_to_f32(
-        (long double)r_sunflare_min_angle->value * (long double)r_pi *
-        (long double)r_inverseDegreesPerHalfTurn);
+        (WIDE_FLOAT)r_sunflare_min_angle->value * (WIDE_FLOAT)r_pi *
+        (WIDE_FLOAT)r_inverseDegreesPerHalfTurn);
     rendererSunState.flareMaxHalfSize =
         r_sunflare_max_size->value * 0.5f;
     rendererSunState.flareMaxCosAngle = coduo_x87_fcos_to_f32(
-        (long double)r_sunflare_max_angle->value * (long double)r_pi *
-        (long double)r_inverseDegreesPerHalfTurn);
+        (WIDE_FLOAT)r_sunflare_max_angle->value * (WIDE_FLOAT)r_pi *
+        (WIDE_FLOAT)r_inverseDegreesPerHalfTurn);
     rendererSunState.flareMaxAlpha = r_sunflare_max_alpha->value;
 
     milliseconds = r_sunflare_fadein->value * 1000.0f;
@@ -1033,11 +1033,11 @@ void R_SetSunFromCvars(void)
         (double)milliseconds + r_integerRoundingBias);
 
     rendererSunState.blindMinCosAngle = coduo_x87_fcos_to_f32(
-        (long double)r_sunblind_min_angle->value * (long double)r_pi *
-        (long double)r_inverseDegreesPerHalfTurn);
+        (WIDE_FLOAT)r_sunblind_min_angle->value * (WIDE_FLOAT)r_pi *
+        (WIDE_FLOAT)r_inverseDegreesPerHalfTurn);
     rendererSunState.blindMaxCosAngle = coduo_x87_fcos_to_f32(
-        (long double)r_sunblind_max_angle->value * (long double)r_pi *
-        (long double)r_inverseDegreesPerHalfTurn);
+        (WIDE_FLOAT)r_sunblind_max_angle->value * (WIDE_FLOAT)r_pi *
+        (WIDE_FLOAT)r_inverseDegreesPerHalfTurn);
     rendererSunState.blindMaxDarken = r_sunblind_max_darken->value;
     milliseconds = r_sunblind_fadein->value * 1000.0f;
     rendererSunState.blindFadeInMsec = coduo_fp_round_to_i32_f64(
@@ -1047,11 +1047,11 @@ void R_SetSunFromCvars(void)
         (double)milliseconds + r_integerRoundingBias);
 
     rendererSunState.glareMinCosAngle = coduo_x87_fcos_to_f32(
-        (long double)r_sunglare_min_angle->value * (long double)r_pi *
-        (long double)r_inverseDegreesPerHalfTurn);
+        (WIDE_FLOAT)r_sunglare_min_angle->value * (WIDE_FLOAT)r_pi *
+        (WIDE_FLOAT)r_inverseDegreesPerHalfTurn);
     rendererSunState.glareMaxCosAngle = coduo_x87_fcos_to_f32(
-        (long double)r_sunglare_max_angle->value * (long double)r_pi *
-        (long double)r_inverseDegreesPerHalfTurn);
+        (WIDE_FLOAT)r_sunglare_max_angle->value * (WIDE_FLOAT)r_pi *
+        (WIDE_FLOAT)r_inverseDegreesPerHalfTurn);
     rendererSunState.glareMaxLighten = r_sunglare_max_lighten->value;
     milliseconds = r_sunglare_fadein->value * 1000.0f;
     rendererSunState.glareFadeInMsec = coduo_fp_round_to_i32_f64(
@@ -1200,9 +1200,9 @@ void RB_UpdateSunFlare(shader_t *shader, float alpha, float size,
      * then uses the current x87 integer-conversion mode. This is the original
      * viewport-width scaling, not pointer or ABI arithmetic. */
     scaledRadius = (float)(
-        (long double)backEnd.viewParms.viewportWidth *
-        (long double)spriteSize *
-        (long double)r_sunFlareViewportScale);
+        (WIDE_FLOAT)backEnd.viewParms.viewportWidth *
+        (WIDE_FLOAT)spriteSize *
+        (WIDE_FLOAT)r_sunFlareViewportScale);
     source.screenRadius = FastRound(scaledRadius);
     source.fadeInMsec = fadeInMsec;
     source.fadeOutMsec = fadeOutMsec;
@@ -1215,7 +1215,7 @@ void RB_UpdateSunFlare(shader_t *shader, float alpha, float size,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00515cd0_00515d60.mcode. */
 void RB_CalcSunFlare(float sunViewDot)
 {
-    long double fraction;
+    WIDE_FLOAT fraction;
 
     if (rendererSunState.flareShader == NULL ||
         sunViewDot <= rendererSunState.flareMinCosAngle) {
@@ -1226,17 +1226,17 @@ void RB_CalcSunFlare(float sunViewDot)
         fraction = 1.0L;
     } else {
         fraction =
-            ((long double)sunViewDot -
-             (long double)rendererSunState.flareMinCosAngle) /
-            ((long double)rendererSunState.flareMaxCosAngle -
-             (long double)rendererSunState.flareMinCosAngle);
+            ((WIDE_FLOAT)sunViewDot -
+             (WIDE_FLOAT)rendererSunState.flareMinCosAngle) /
+            ((WIDE_FLOAT)rendererSunState.flareMaxCosAngle -
+             (WIDE_FLOAT)rendererSunState.flareMinCosAngle);
     }
 
     RB_UpdateSunFlare(
         rendererSunState.flareShader,
-        (float)((long double)rendererSunState.flareMaxAlpha * fraction),
-        (float)((long double)rendererSunState.flareMinHalfSize +
-                (long double)rendererSunState.flareMaxHalfSize * fraction),
+        (float)((WIDE_FLOAT)rendererSunState.flareMaxAlpha * fraction),
+        (float)((WIDE_FLOAT)rendererSunState.flareMinHalfSize +
+                (WIDE_FLOAT)rendererSunState.flareMaxHalfSize * fraction),
         rendererSunState.spriteSize,
         rendererSunState.flareFadeInMsec,
         rendererSunState.flareFadeOutMsec);
@@ -1265,17 +1265,17 @@ void RB_CalcSunBlind(float sunVisibility, float *blindFraction,
     rendererSunState.lastUpdateTime = currentTime;
 
     sunViewDot = (float)(
-        (long double)backEnd.viewParms.orientation.axis[0][0] *
+        (WIDE_FLOAT)backEnd.viewParms.orientation.axis[0][0] *
             tr.sunDirection[0] +
-        ((long double)backEnd.viewParms.orientation.axis[0][1] *
+        ((WIDE_FLOAT)backEnd.viewParms.orientation.axis[0][1] *
              tr.sunDirection[1] +
-         (long double)backEnd.viewParms.orientation.axis[0][2] *
+         (WIDE_FLOAT)backEnd.viewParms.orientation.axis[0][2] *
              tr.sunDirection[2]));
 
     if (rendererSunState.blindMaxDarken <= 0.0f) {
         *blindFraction = 0.0f;
     } else {
-        long double targetFractionRaw;
+        WIDE_FLOAT targetFractionRaw;
 
         if (sunViewDot <= rendererSunState.blindMinCosAngle) {
             targetFractionRaw = 0.0L;
@@ -1283,14 +1283,14 @@ void RB_CalcSunBlind(float sunVisibility, float *blindFraction,
             targetFractionRaw = 1.0L;
         } else {
             targetFractionRaw =
-                ((long double)sunViewDot -
+                ((WIDE_FLOAT)sunViewDot -
                  rendererSunState.blindMinCosAngle) /
-                ((long double)rendererSunState.blindMaxCosAngle -
+                ((WIDE_FLOAT)rendererSunState.blindMaxCosAngle -
                  rendererSunState.blindMinCosAngle);
         }
         const float targetFraction =
-            (float)(targetFractionRaw * (long double)sunVisibility);
-        const long double updatedFractionRaw = R_UpdateOverTime(
+            (float)(targetFractionRaw * (WIDE_FLOAT)sunVisibility);
+        const WIDE_FLOAT updatedFractionRaw = R_UpdateOverTime(
             rendererSunState.currentBlindFraction, targetFraction,
             rendererSunState.blindFadeInMsec,
             rendererSunState.blindFadeOutMsec, elapsedTime);
@@ -1302,7 +1302,7 @@ void RB_CalcSunBlind(float sunVisibility, float *blindFraction,
     if (rendererSunState.glareMaxLighten <= 0.0f) {
         *glareFraction = 0.0f;
     } else {
-        long double targetFractionRaw;
+        WIDE_FLOAT targetFractionRaw;
 
         if (sunViewDot <= rendererSunState.glareMinCosAngle) {
             targetFractionRaw = 0.0L;
@@ -1310,14 +1310,14 @@ void RB_CalcSunBlind(float sunVisibility, float *blindFraction,
             targetFractionRaw = 1.0L;
         } else {
             targetFractionRaw =
-                ((long double)sunViewDot -
+                ((WIDE_FLOAT)sunViewDot -
                  rendererSunState.glareMinCosAngle) /
-                ((long double)rendererSunState.glareMaxCosAngle -
+                ((WIDE_FLOAT)rendererSunState.glareMaxCosAngle -
                  rendererSunState.glareMinCosAngle);
         }
         const float targetFraction =
-            (float)(targetFractionRaw * (long double)sunVisibility);
-        const long double updatedFractionRaw = R_UpdateOverTime(
+            (float)(targetFractionRaw * (WIDE_FLOAT)sunVisibility);
+        const WIDE_FLOAT updatedFractionRaw = R_UpdateOverTime(
             rendererSunState.currentGlareFraction, targetFraction,
             rendererSunState.glareFadeInMsec,
             rendererSunState.glareFadeOutMsec, elapsedTime);
@@ -1390,7 +1390,7 @@ void RB_DrawSunSprite(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00515ee0_00515f4d.mcode. */
 void RB_AddSunEffects(void)
 {
-    long double sunViewDot;
+    WIDE_FLOAT sunViewDot;
     float storedSunViewDot;
 
     if (tr.world->sunLight == NULL)
@@ -1400,11 +1400,11 @@ void RB_AddSunEffects(void)
         R_SetSunFromCvars();
 
     sunViewDot =
-        (long double)backEnd.viewParms.orientation.axis[0][2] *
+        (WIDE_FLOAT)backEnd.viewParms.orientation.axis[0][2] *
             tr.sunDirection[2] +
-        (long double)backEnd.viewParms.orientation.axis[0][1] *
+        (WIDE_FLOAT)backEnd.viewParms.orientation.axis[0][1] *
             tr.sunDirection[1] +
-        (long double)backEnd.viewParms.orientation.axis[0][0] *
+        (WIDE_FLOAT)backEnd.viewParms.orientation.axis[0][0] *
             tr.sunDirection[0];
     storedSunViewDot = (float)sunViewDot;
     if (sunViewDot <= 0.0f)

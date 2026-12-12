@@ -388,8 +388,8 @@ void ScrCmd_GetNormalHealth(uint32_t scriptObject)
         /* 0x68d2a..0x68d41: fild health, fild normalMaxHealth, fdivp, one
          * float rounding at the argument store — neither integer is rounded
          * to float before the divide. */
-        Scr_AddFloat((float)((long double)ent->health /
-                             (long double)ent->client->normalMaxHealth));
+        Scr_AddFloat((float)((WIDE_FLOAT)ent->health /
+                             (WIDE_FLOAT)ent->client->normalMaxHealth));
     }
 }
 

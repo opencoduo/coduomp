@@ -33,7 +33,7 @@ vec_t *CG_FadeColor(int32_t startMsec, int32_t totalMsec)
      * still in the register -- it is never stored, so it is never rounded to
      * float. The ONLY rounding in this function is the FSTP DWORD at 0x3001d25a
      * into cg_fadeColor[3]. Held as `long double` to keep the chain 80-bit. */
-    long double frac;
+    WIDE_FLOAT frac;
 
     // 0x3001d201 TEST EDX,EDX / 0x3001d203 JZ: effect never started.
     if (startMsec == 0) {
@@ -62,7 +62,7 @@ vec_t *CG_FadeColor(int32_t startMsec, int32_t totalMsec)
         // 0x3001d221 FMUL float ptr [0x3007bdb4] (= 0.01f == 1.0f/100, verified
         // byte-exact). The FILD feeds the FMUL with no intervening float store,
         // so the int stays exact in 80-bit; hence long double, not vec_t.
-        frac = (long double)remaining * (1.0f / CG_FADE_TIME);
+        frac = (WIDE_FLOAT)remaining * (1.0f / CG_FADE_TIME);
     } else {
         // 0x3001d229 FLD float ptr [0x3007bce0] (= 1.0f).
         frac = 1.0f;
@@ -72,9 +72,9 @@ vec_t *CG_FadeColor(int32_t startMsec, int32_t totalMsec)
     // frac. The target then stores color[2], multiplies ST0 by ST1 at 0x3001d23f,
     // and stores color[1] and color[0] before committing the float alpha.
     // Stock Quake3 CG_FadeColor omits this global scale; the client applies it.
-    long double alpha = (long double)cg_hudAlpha_vmCvar.value;
+    WIDE_FLOAT alpha = (WIDE_FLOAT)cg_hudAlpha_vmCvar.value;
     cg_fadeColor[2] = 1.0f;
-    long double scaledAlpha = alpha * frac;
+    WIDE_FLOAT scaledAlpha = alpha * frac;
     cg_fadeColor[1] = 1.0f;
     cg_fadeColor[0] = 1.0f;
     // 0x3001d25a FSTP float ptr [0x300a84f4] stores color[3]; 0x3001d260 FSTP

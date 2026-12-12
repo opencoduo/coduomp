@@ -26,10 +26,10 @@ void ConvertQuatToMat(float quaternionAndMatrix[9])
     float zSquared;
     float lengthSquared;
 
-    xSquared = (float)((long double)x * x);
-    ySquared = (float)((long double)y * y);
-    zSquared = (float)((long double)z * z);
-    lengthSquared = (float)((((long double)w * w + zSquared) +
+    xSquared = (float)((WIDE_FLOAT)x * x);
+    ySquared = (float)((WIDE_FLOAT)y * y);
+    zSquared = (float)((WIDE_FLOAT)z * z);
+    lengthSquared = (float)((((WIDE_FLOAT)w * w + zSquared) +
                              ySquared) + xSquared);
 
     if (lengthSquared != 0.0f) {
@@ -46,31 +46,31 @@ void ConvertQuatToMat(float quaternionAndMatrix[9])
         float yw;
         float zw;
 
-        scale = (float)((long double)2.0f / lengthSquared);
-        xx = (float)((long double)xSquared * scale);
-        yy = (float)((long double)ySquared * scale);
-        zz = (float)((long double)zSquared * scale);
-        scaledX = (float)((long double)x * scale);
-        scaledY = (float)((long double)y * scale);
-        xy = (float)((long double)scaledX * y);
-        xz = (float)((long double)scaledX * z);
-        xw = (float)((long double)scaledX * w);
-        yz = (float)((long double)scaledY * z);
-        yw = (float)((long double)scaledY * w);
-        zw = (float)((long double)z * w * scale);
+        scale = (float)((WIDE_FLOAT)2.0f / lengthSquared);
+        xx = (float)((WIDE_FLOAT)xSquared * scale);
+        yy = (float)((WIDE_FLOAT)ySquared * scale);
+        zz = (float)((WIDE_FLOAT)zSquared * scale);
+        scaledX = (float)((WIDE_FLOAT)x * scale);
+        scaledY = (float)((WIDE_FLOAT)y * scale);
+        xy = (float)((WIDE_FLOAT)scaledX * y);
+        xz = (float)((WIDE_FLOAT)scaledX * z);
+        xw = (float)((WIDE_FLOAT)scaledX * w);
+        yz = (float)((WIDE_FLOAT)scaledY * z);
+        yw = (float)((WIDE_FLOAT)scaledY * w);
+        zw = (float)((WIDE_FLOAT)z * w * scale);
 
         quaternionAndMatrix[0] =
-            (float)((long double)1.0f - ((long double)zz + yy));
-        quaternionAndMatrix[1] = (float)((long double)zw + xy);
-        quaternionAndMatrix[2] = (float)((long double)xz - yw);
-        quaternionAndMatrix[3] = (float)((long double)xy - zw);
+            (float)((WIDE_FLOAT)1.0f - ((WIDE_FLOAT)zz + yy));
+        quaternionAndMatrix[1] = (float)((WIDE_FLOAT)zw + xy);
+        quaternionAndMatrix[2] = (float)((WIDE_FLOAT)xz - yw);
+        quaternionAndMatrix[3] = (float)((WIDE_FLOAT)xy - zw);
         quaternionAndMatrix[4] =
-            (float)((long double)1.0f - ((long double)zz + xx));
-        quaternionAndMatrix[5] = (float)((long double)yz + xw);
-        quaternionAndMatrix[6] = (float)((long double)yw + xz);
-        quaternionAndMatrix[7] = (float)((long double)yz - xw);
+            (float)((WIDE_FLOAT)1.0f - ((WIDE_FLOAT)zz + xx));
+        quaternionAndMatrix[5] = (float)((WIDE_FLOAT)yz + xw);
+        quaternionAndMatrix[6] = (float)((WIDE_FLOAT)yw + xz);
+        quaternionAndMatrix[7] = (float)((WIDE_FLOAT)yz - xw);
         quaternionAndMatrix[8] =
-            (float)((long double)1.0f - ((long double)yy + xx));
+            (float)((WIDE_FLOAT)1.0f - ((WIDE_FLOAT)yy + xx));
         return;
     }
 

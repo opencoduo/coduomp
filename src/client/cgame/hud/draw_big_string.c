@@ -64,13 +64,13 @@ enum { CG_TRAP54_Y_ADD = 16, CG_TRAP54_Y_SUB = 2 };
 void CG_DrawBigString(float x, float y, const char *string, float scale)
 {
     int32_t scaleBits = CG_FloatBits(scale);              /* 0x3001cf13 */
-    long double yCarrier = (long double)y;                /* 0x3001cf17 */
+    WIDE_FLOAT yCarrier = (WIDE_FLOAT)y;                /* 0x3001cf17 */
     int32_t xBits = CG_FloatBits(x);                       /* 0x3001cf21 */
     vec4_t color;
     float yPos;
 
-    yCarrier += (long double)(float)CG_TRAP54_Y_ADD;
-    yCarrier -= (long double)(float)CG_TRAP54_Y_SUB;
+    yCarrier += (WIDE_FLOAT)(float)CG_TRAP54_Y_ADD;
+    yCarrier -= (WIDE_FLOAT)(float)CG_TRAP54_Y_SUB;
 
     /* The incoming scale is copied into color[3] before the y FSTP; the three
      * white words are written last, after the outgoing syscall slots exist. */

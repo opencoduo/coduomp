@@ -82,13 +82,13 @@ void PM_NoclipMove(void)
      * FDIVRP (0x300097a3, speed is the divisor). The carrier therefore retains
      * the live Windows PC=53 x87 value through the friction calculation. */
     playerState_t *frictionPs = move->ps; /* 0x30009726 independent reload. */
-    long double speedSquared =
-        (long double)frictionPs->velocity[0] * frictionPs->velocity[0];
+    WIDE_FLOAT speedSquared =
+        (WIDE_FLOAT)frictionPs->velocity[0] * frictionPs->velocity[0];
     speedSquared +=
-        (long double)frictionPs->velocity[1] * frictionPs->velocity[1];
+        (WIDE_FLOAT)frictionPs->velocity[1] * frictionPs->velocity[1];
     speedSquared +=
-        (long double)frictionPs->velocity[2] * frictionPs->velocity[2];
-    long double speed = coduo_x87_sqrtl(speedSquared);
+        (WIDE_FLOAT)frictionPs->velocity[2] * frictionPs->velocity[2];
+    WIDE_FLOAT speed = coduo_x87_sqrtl(speedSquared);
 
     if (speed < 1.0f) {
         /* 0x30009756..0x30009767: below the cutoff, kill the velocity entirely. */
@@ -105,13 +105,13 @@ void PM_NoclipMove(void)
         /* control/newspeed/frictionScale stay in the x87 stack (control via FLD ST0,
          * the friction product * frametime * 8.25f, the FSUBR, and the FDIVRP) with
          * no float store until each velocity component is written -- long double. */
-        long double control = (speed < 100.0L) ? 100.0L : speed;
-        long double newspeed =
-            speed - control * (long double)pml.frametime * 8.25L;
+        WIDE_FLOAT control = (speed < 100.0L) ? 100.0L : speed;
+        WIDE_FLOAT newspeed =
+            speed - control * (WIDE_FLOAT)pml.frametime * 8.25L;
         if (newspeed < 0.0f) {
             newspeed = 0.0f;
         }
-        long double frictionScale = newspeed / speed;
+        WIDE_FLOAT frictionScale = newspeed / speed;
         frictionPs->velocity[0] =
             (float)(frictionScale * frictionPs->velocity[0]);
         playerState_t *velocityYPs = move->ps;
@@ -139,13 +139,13 @@ void PM_NoclipMove(void)
     int32_t umove = cmd->upmove;      /* upmove (widened to int by FILD) */
 
     vec3_t wishdir;
-    long double wishX = (long double)pml.right[0] * smove;
-    wishX += (long double)pml.forward[0] * fmove;
-    long double wishY = (long double)pml.right[1] * smove;
-    wishY += (long double)pml.forward[1] * fmove;
-    long double wishZBasis = (long double)pml.right[2] * smove;
-    wishZBasis += (long double)pml.forward[2] * fmove;
-    long double wishZ = (long double)umove + wishZBasis;
+    WIDE_FLOAT wishX = (WIDE_FLOAT)pml.right[0] * smove;
+    wishX += (WIDE_FLOAT)pml.forward[0] * fmove;
+    WIDE_FLOAT wishY = (WIDE_FLOAT)pml.right[1] * smove;
+    wishY += (WIDE_FLOAT)pml.forward[1] * fmove;
+    WIDE_FLOAT wishZBasis = (WIDE_FLOAT)pml.right[2] * smove;
+    wishZBasis += (WIDE_FLOAT)pml.forward[2] * fmove;
+    WIDE_FLOAT wishZ = (WIDE_FLOAT)umove + wishZBasis;
     wishdir[2] = (float)wishZ; /* 0x3000983f stores z first. */
     wishdir[0] = (float)wishX;
     wishdir[1] = (float)wishY;
@@ -156,7 +156,7 @@ void PM_NoclipMove(void)
      * the spectator move which scales the wishvel before normalizing. */
     const float normalizedWishspeed = VectorNormalize(wishdir);
     float wishspeed =
-        (float)((long double)normalizedWishspeed * (long double)scale);
+        (float)((WIDE_FLOAT)normalizedWishspeed * (WIDE_FLOAT)scale);
 
     /* 0x30009860..0x30009870: accelerate the player velocity toward wishdir with the
      * noclip acceleration of 9.0f (the pushed 0x41100000). */
@@ -165,16 +165,16 @@ void PM_NoclipMove(void)
     /* 0x30009875..0x300098b0: advance the origin with NO collision:
      * origin[i] += velocity[i] * pml.frametime (VectorMA). This direct integration,
      * with no PM_StepSlideMove/trace, is what makes this the no-clip move. */
-    long double frameTimeX = pml.frametime; /* 0x30009875 load precedes ps reload. */
+    WIDE_FLOAT frameTimeX = pml.frametime; /* 0x30009875 load precedes ps reload. */
     playerState_t *originXPs = move->ps;
     originXPs->psOrigin[0] = (float)(frameTimeX * originXPs->velocity[0]
                                      + originXPs->psOrigin[0]);
     playerState_t *originYPs = move->ps;
-    long double frameTimeY = pml.frametime;
+    WIDE_FLOAT frameTimeY = pml.frametime;
     originYPs->psOrigin[1] = (float)(frameTimeY * originYPs->velocity[1]
                                      + originYPs->psOrigin[1]);
     playerState_t *originZPs = move->ps;
-    long double frameTimeZ = pml.frametime;
+    WIDE_FLOAT frameTimeZ = pml.frametime;
     originZPs->psOrigin[2] = (float)(frameTimeZ * originZPs->velocity[2]
                                      + originZPs->psOrigin[2]);
 }

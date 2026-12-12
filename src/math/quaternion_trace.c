@@ -32,31 +32,31 @@
  * source carrier for the Windows ST0 contract on every host. Native x87
  * applies PC=53; other hosts retain their available native wide precision.
  */
-long double QuatEigenTrace(const vec4_t quaternion)
+WIDE_FLOAT QuatEigenTrace(const vec4_t quaternion)
 {
     float xSquared;
     float ySquared;
     float zSquared;
     float lengthSquared;
 
-    xSquared = (float)((long double)quaternion[0] * quaternion[0]);
-    ySquared = (float)((long double)quaternion[1] * quaternion[1]);
-    zSquared = (float)((long double)quaternion[2] * quaternion[2]);
+    xSquared = (float)((WIDE_FLOAT)quaternion[0] * quaternion[0]);
+    ySquared = (float)((WIDE_FLOAT)quaternion[1] * quaternion[1]);
+    zSquared = (float)((WIDE_FLOAT)quaternion[2] * quaternion[2]);
     lengthSquared = (float)(
-        (((long double)quaternion[3] * quaternion[3] + zSquared) +
+        (((WIDE_FLOAT)quaternion[3] * quaternion[3] + zSquared) +
          ySquared) + xSquared);
 
     if (lengthSquared != 0.0f) {
         const float reciprocal =
-            (float)((long double)1.0f / lengthSquared);
+            (float)((WIDE_FLOAT)1.0f / lengthSquared);
         const float scaledX =
-            (float)((long double)reciprocal * xSquared);
+            (float)((WIDE_FLOAT)reciprocal * xSquared);
         const float scaledY =
-            (float)((long double)reciprocal * ySquared);
+            (float)((WIDE_FLOAT)reciprocal * ySquared);
         const float scaledZ =
-            (float)((long double)reciprocal * zSquared);
+            (float)((WIDE_FLOAT)reciprocal * zSquared);
 
-        return ((long double)scaledZ + scaledY) + scaledX;
+        return ((WIDE_FLOAT)scaledZ + scaledY) + scaledX;
     }
 
     return 0.0f;
@@ -71,7 +71,7 @@ long double QuatEigenTrace(const vec4_t quaternion)
 float AngleEigenTrace(float degrees)
 {
     const double sine = (double)coduomp_crt_sinl(
-        (long double)degrees * 0.01745329238474369f);
+        (WIDE_FLOAT)degrees * 0.01745329238474369f);
 
     return (float)(sine * sine);
 }
@@ -81,7 +81,7 @@ float AngleEigenTrace(float degrees)
  * inverse(right) * left through the original second-times-first QuatMultiply
  * convention.  The Windows compiler inlines QuatInverse; Linux calls it.
  */
-long double QuatRatioEigenTrace(const vec4_t left, const vec4_t right)
+WIDE_FLOAT QuatRatioEigenTrace(const vec4_t left, const vec4_t right)
 {
     vec4_t inverse;
     vec4_t product;
@@ -106,12 +106,12 @@ float RotationToYaw(const vec2_t rotation)
     WIDE_FLOAT numerator;
     WIDE_FLOAT denominator;
 
-    xSquared = (float)((long double)rotation[0] * rotation[0]);
+    xSquared = (float)((WIDE_FLOAT)rotation[0] * rotation[0]);
     lengthSquared = (float)(
-        (long double)rotation[1] * rotation[1] + xSquared);
-    scale = (float)((long double)2.0f / lengthSquared);
+        (WIDE_FLOAT)rotation[1] * rotation[1] + xSquared);
+    scale = (float)((WIDE_FLOAT)2.0f / lengthSquared);
     numerator = (WIDE_FLOAT)rotation[1] * rotation[0] * scale;
     denominator = (WIDE_FLOAT)1.0f - (WIDE_FLOAT)scale * xSquared;
     return (float)(coduomp_crt_atan2l(numerator, denominator) *
-                   (long double)57.2957763671875);
+                   (WIDE_FLOAT)57.2957763671875);
 }

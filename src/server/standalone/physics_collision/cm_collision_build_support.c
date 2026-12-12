@@ -23,7 +23,7 @@ uint32_t CM_LittleLong(uint32_t value)
     return value;
 }
 
-long double CM_LittleFloat(float value)
+WIDE_FLOAT CM_LittleFloat(float value)
 {
     return value;
 }

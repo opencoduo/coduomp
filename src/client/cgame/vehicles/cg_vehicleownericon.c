@@ -100,8 +100,8 @@ void CG_VehicleOwnerIcon(centity_t *cent)
         if (phaseRem < CG_HEADICON_PHASE_MS) {
             /* Bare FILD feeds the FMUL directly (0x30021591..95): no FSTP DWORD
              * before the multiply, so no (float) cast (Class 4). */
-            fade = (float)((long double)phaseRem *
-                           (long double)CG_HEADICON_PULSE_RAMP);
+            fade = (float)((WIDE_FLOAT)phaseRem *
+                           (WIDE_FLOAT)CG_HEADICON_PULSE_RAMP);
         } else if (phaseRem <= CG_HEADICON_HOLD_MS) {
             fade = 1.0f;
         } else {
@@ -109,8 +109,8 @@ void CG_VehicleOwnerIcon(centity_t *cent)
              * (0x300215ae..b8) — bare FILD into the FMUL, no (float) cast. */
             int32_t descending = coduo_int32_from_bits(
                 (uint32_t)CG_HEADICON_CYCLE_MS - (uint32_t)phaseRem);
-            fade = (float)((long double)descending *
-                           (long double)CG_HEADICON_PULSE_RAMP);
+            fade = (float)((WIDE_FLOAT)descending *
+                           (WIDE_FLOAT)CG_HEADICON_PULSE_RAMP);
         }
 
         /* Tail-off: once cg.time is within the 2000ms window ending at
@@ -125,8 +125,8 @@ void CG_VehicleOwnerIcon(centity_t *cent)
              * no intermediate float store — bare FILD, so no (float) cast (Class 4). */
             int32_t remaining = coduo_int32_from_bits(
                 (uint32_t)fadeEnd - (uint32_t)now);
-            fade = (float)(((long double)remaining * (long double)fade) *
-                           (long double)CG_HEADICON_FADEOUT_RATE);
+            fade = (float)(((WIDE_FLOAT)remaining * (WIDE_FLOAT)fade) *
+                           (WIDE_FLOAT)CG_HEADICON_FADEOUT_RATE);
         }
 
         /* alphaScale = pow(fade, 1.5): _CIpow leaves the selected CRT result in
@@ -134,7 +134,7 @@ void CG_VehicleOwnerIcon(centity_t *cent)
          * float loaded FLD float into ST(1); the provider applies the CRT's
          * stores and dispatch, and its wide return avoids an extra binary64
          * store on the x87 route. Exp 1.5 is the double at 0x3007c278. */
-        float alphaScale = (float)coduomp_math_powl((long double)fade, 1.5L);
+        float alphaScale = (float)coduomp_math_powl((WIDE_FLOAT)fade, 1.5L);
 
         /* Yaw spin: rotate the icon by the phase-driven angle relative to its base
          * yaw. Both conversions use _ftol2 (0x3006be3c), truncating toward zero. */
@@ -142,9 +142,9 @@ void CG_VehicleOwnerIcon(centity_t *cent)
          * 0x3002161e) with no FSTP DWORD before the FMUL/FSUBR — no (float) casts
          * (Class 4). coduo_fp_to_i32_extended consumes the raw st(0) and truncates. */
         int32_t spin = coduo_fp_to_i32_extended(
-            (long double)phaseRem * (long double)CG_HEADICON_SPIN_RATE);
+            (WIDE_FLOAT)phaseRem * (WIDE_FLOAT)CG_HEADICON_SPIN_RATE);
         int32_t yaw = coduo_fp_to_i32_extended(
-            (long double)cent->currentState.iconBaseYaw - (long double)spin);
+            (WIDE_FLOAT)cent->currentState.iconBaseYaw - (WIDE_FLOAT)spin);
 
         CG_AddHudHeadIconSprite(cent, material, yaw, 0, CG_HEADICON_ARG_ANGLE, alphaScale);
     }

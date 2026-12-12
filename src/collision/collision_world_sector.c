@@ -47,14 +47,14 @@ void CM_ClearWorld(void)
     cm_worldSectorPool[SERVER_WORLD_SECTOR_POOL_COUNT - 1].parent = NULL;
 
     /* Windows compares both unspilled x87 subtractions. */
-    const long double widthX =
-        (long double)cm_worldMaxs[0] - (long double)cm_worldMins[0];
-    const long double widthY =
-        (long double)cm_worldMaxs[1] - (long double)cm_worldMins[1];
+    const WIDE_FLOAT widthX =
+        (WIDE_FLOAT)cm_worldMaxs[0] - (WIDE_FLOAT)cm_worldMins[0];
+    const WIDE_FLOAT widthY =
+        (WIDE_FLOAT)cm_worldMaxs[1] - (WIDE_FLOAT)cm_worldMins[1];
     cm_worldSectorRoot.axis = widthX <= widthY ? 1 : 0;
     cm_worldSectorRoot.dist = (float)(
-        ((long double)cm_worldMins[cm_worldSectorRoot.axis] +
-         (long double)cm_worldMaxs[cm_worldSectorRoot.axis]) * 0.5L);
+        ((WIDE_FLOAT)cm_worldMins[cm_worldSectorRoot.axis] +
+         (WIDE_FLOAT)cm_worldMaxs[cm_worldSectorRoot.axis]) * 0.5L);
     cm_worldSectorRoot.children[0] = &cm_nullWorldSector;
     cm_worldSectorRoot.children[1] = &cm_nullWorldSector;
 }
@@ -70,11 +70,11 @@ worldSector_t *CM_AllocWorldSector(const vec2_t mins, const vec2_t maxs)
     }
 
     /* Windows keeps the X subtraction live while storing both array lanes. */
-    const long double liveSizeX =
-        (long double)maxs[0] - (long double)mins[0];
+    const WIDE_FLOAT liveSizeX =
+        (WIDE_FLOAT)maxs[0] - (WIDE_FLOAT)mins[0];
     sizes[0] = (float)liveSizeX;
-    sizes[1] = (float)((long double)maxs[1] - (long double)mins[1]);
-    axis = liveSizeX <= (long double)sizes[1] ? 1 : 0;
+    sizes[1] = (float)((WIDE_FLOAT)maxs[1] - (WIDE_FLOAT)mins[1]);
+    axis = liveSizeX <= (WIDE_FLOAT)sizes[1] ? 1 : 0;
 
     if (sizes[axis] <= (float)CM_WORLD_SECTOR_MIN_SPLIT_SIZE) {
         return NULL;
@@ -83,7 +83,7 @@ worldSector_t *CM_AllocWorldSector(const vec2_t mins, const vec2_t maxs)
     cm_freeWorldSectors = sector->parent;
     sector->axis = axis;
     sector->dist = (float)(
-        ((long double)mins[axis] + (long double)maxs[axis]) * 0.5L);
+        ((WIDE_FLOAT)mins[axis] + (WIDE_FLOAT)maxs[axis]) * 0.5L);
     sector->children[0] = &cm_nullWorldSector;
     sector->children[1] = &cm_nullWorldSector;
     return sector;
@@ -338,16 +338,16 @@ qboolean CM_IsBigStaticModel(const vec3_t mins, const vec3_t maxs)
 {
     /* CoDUOMP.exe 0x004c57b0 and the inlined copy at 0x0042aaa0 test Z,
      * Y, then X.  Unordered extents follow the large-model path. */
-    if ((long double)maxs[2] - (long double)mins[2] <
-        (long double)CM_BIG_STATIC_MODEL_MIN_VERTICAL_EXTENT) {
+    if ((WIDE_FLOAT)maxs[2] - (WIDE_FLOAT)mins[2] <
+        (WIDE_FLOAT)CM_BIG_STATIC_MODEL_MIN_VERTICAL_EXTENT) {
         return qfalse;
     }
-    if ((long double)maxs[1] - (long double)mins[1] <
-        (long double)CM_BIG_STATIC_MODEL_MIN_HORIZONTAL_EXTENT) {
+    if ((WIDE_FLOAT)maxs[1] - (WIDE_FLOAT)mins[1] <
+        (WIDE_FLOAT)CM_BIG_STATIC_MODEL_MIN_HORIZONTAL_EXTENT) {
         return qfalse;
     }
-    if ((long double)maxs[0] - (long double)mins[0] <
-        (long double)CM_BIG_STATIC_MODEL_MIN_HORIZONTAL_EXTENT) {
+    if ((WIDE_FLOAT)maxs[0] - (WIDE_FLOAT)mins[0] <
+        (WIDE_FLOAT)CM_BIG_STATIC_MODEL_MIN_HORIZONTAL_EXTENT) {
         return qfalse;
     }
     return qtrue;

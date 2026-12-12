@@ -947,15 +947,15 @@ void TeamplayInfoMessage(gentity_t *ent)
         start[0] = muzzle.origin[0];
         start[1] = muzzle.origin[1];
         start[2] = muzzle.origin[2];
-        end[0] = (float)((long double)muzzle.forward[0] *
+        end[0] = (float)((WIDE_FLOAT)muzzle.forward[0] *
                              TEAM_STATUS_TRACE_DISTANCE +
-                         (long double)muzzle.origin[0]);
-        end[1] = (float)((long double)muzzle.forward[1] *
+                         (WIDE_FLOAT)muzzle.origin[0]);
+        end[1] = (float)((WIDE_FLOAT)muzzle.forward[1] *
                              TEAM_STATUS_TRACE_DISTANCE +
-                         (long double)muzzle.origin[1]);
-        end[2] = (float)((long double)muzzle.forward[2] *
+                         (WIDE_FLOAT)muzzle.origin[1]);
+        end[2] = (float)((WIDE_FLOAT)muzzle.forward[2] *
                              TEAM_STATUS_TRACE_DISTANCE +
-                         (long double)muzzle.origin[2]);
+                         (WIDE_FLOAT)muzzle.origin[2]);
     } else {
         vec3_t forward;
 
@@ -963,20 +963,20 @@ void TeamplayInfoMessage(gentity_t *ent)
         CalcMuzzlePoint(ent, start);
         if (ent->client->ps.viewHeightCurrent < TEAM_STATUS_MIN_VIEWHEIGHT) {
             start[2] = (float)(
-                ((long double)TEAM_STATUS_MIN_VIEWHEIGHT -
-                 (long double)ent->client->ps.viewHeightCurrent) +
-                (long double)start[2]);
+                ((WIDE_FLOAT)TEAM_STATUS_MIN_VIEWHEIGHT -
+                 (WIDE_FLOAT)ent->client->ps.viewHeightCurrent) +
+                (WIDE_FLOAT)start[2]);
         }
 
-        end[0] = (float)((long double)forward[0] *
+        end[0] = (float)((WIDE_FLOAT)forward[0] *
                              TEAM_STATUS_TRACE_DISTANCE +
-                         (long double)start[0]);
-        end[1] = (float)((long double)forward[1] *
+                         (WIDE_FLOAT)start[0]);
+        end[1] = (float)((WIDE_FLOAT)forward[1] *
                              TEAM_STATUS_TRACE_DISTANCE +
-                         (long double)start[1]);
-        end[2] = (float)((long double)forward[2] *
+                         (WIDE_FLOAT)start[1]);
+        end[2] = (float)((WIDE_FLOAT)forward[2] *
                              TEAM_STATUS_TRACE_DISTANCE +
-                         (long double)start[2]);
+                         (WIDE_FLOAT)start[2]);
     }
 
     trap_Trace(&trace, start, vec3_origin, vec3_origin, end,

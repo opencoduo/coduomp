@@ -133,8 +133,8 @@ CGAME_EXPORT intptr_t CGAME_ABI_CDECL vmMain(
     case CGVM_ADD_CAMERA_SHAKE: {
         /* arg0 points to the amplitude float; radius is a numerical conversion
          * from arg3 (FILD/FSTP), not a raw float-bit transport. */
-        long double radiusValue =
-            (long double)coduo_int32_from_bits((uint32_t)arg3);
+        WIDE_FLOAT radiusValue =
+            (WIDE_FLOAT)coduo_int32_from_bits((uint32_t)arg3);
         int32_t duration = coduo_int32_from_bits((uint32_t)arg1);
         float amplitude = *(const float *)(uintptr_t)arg0;
         float radius = (float)radiusValue;

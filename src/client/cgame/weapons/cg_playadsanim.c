@@ -86,7 +86,7 @@ void CG_PlayADSAnim(int32_t activeAnimIndex, intptr_t animTree)
 
     /* 1.0f from FLD float ptr [0x3007bce0] (bit pattern 0x3f800000). */
     float complement = (float)(1.0L -
-                               (long double)cg.predictedPlayerState.adsFraction);
+                               (WIDE_FLOAT)cg.predictedPlayerState.adsFraction);
     cgame_syscall(CG_XANIM_SET_TIME, animTree, WEAPON_XANIM_ADS_DOWN,
                   CG_FloatBits(complement));
 }

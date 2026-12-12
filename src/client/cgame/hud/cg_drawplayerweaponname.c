@@ -203,9 +203,9 @@ void CG_DrawPlayerWeaponName(const vec3_t color, rectDef_t *obj,
          * rounded. `width` enters via FISUB -- an INTEGER subtract, so it is NOT
          * converted to float first; the (long double) keeps it exact as x87 does.
          */
-        long double drawX = ((long double)obj->w + (long double)obj->x)
-                            - (long double)width
-                            - (long double)CG_WEAPON_NAME_X_BIAS;
+        WIDE_FLOAT drawX = ((WIDE_FLOAT)obj->w + (WIDE_FLOAT)obj->x)
+                            - (WIDE_FLOAT)width
+                            - (WIDE_FLOAT)CG_WEAPON_NAME_X_BIAS;
 
         /*
          * 0x3002ed46: emit the draw via the shared 9-arg trap-54 wrapper.

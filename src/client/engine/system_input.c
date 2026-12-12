@@ -558,10 +558,10 @@ static void IN_JoyMove(void)
         /* Convert the live scaled displacement, without a float store that
          * could round a fractional movement up to the next integer. */
         const int32_t deltaX =
-            coduo_fp_to_i32_extended((long double)JoyToI(joystickInfo.dwUpos) *
+            coduo_fp_to_i32_extended((WIDE_FLOAT)JoyToI(joystickInfo.dwUpos) *
                                      in_joyBallScale->value);
         const int32_t deltaY =
-            coduo_fp_to_i32_extended((long double)JoyToI(joystickInfo.dwVpos) *
+            coduo_fp_to_i32_extended((WIDE_FLOAT)JoyToI(joystickInfo.dwVpos) *
                                      in_joyBallScale->value);
         if (deltaX != 0 || deltaY != 0)
             Sys_QueEvent(sysMsgTime, SE_MOUSE, deltaX, deltaY,
@@ -700,7 +700,7 @@ static void IN_StartupMIDI(void)
 
     const int32_t capsIndex =
         coduo_fp_to_i32_extended(
-            (long double)in_mididevice->value);
+            (WIDE_FLOAT)in_mididevice->value);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     const char *const deviceName =
         capsIndex >= 0 && capsIndex < midiDeviceCount

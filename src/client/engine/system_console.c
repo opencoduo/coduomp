@@ -160,10 +160,10 @@ LRESULT CALLBACK ConWndProc(HWND window, UINT message,
         /* The original x87 sequence multiplies the integer width by the
          * exact float at 0x005b9f18 (1/620), then by 72.0f, and truncates.
          * Long-double evaluation retains the same non-fused operation shape. */
-        long double scaledButtonWidth = (long double)width;
+        WIDE_FLOAT scaledButtonWidth = (WIDE_FLOAT)width;
         scaledButtonWidth *=
-            (long double)0.001612903201021254f;
-        scaledButtonWidth *= (long double)72.0f;
+            (WIDE_FLOAT)0.001612903201021254f;
+        scaledButtonWidth *= (WIDE_FLOAT)72.0f;
         const int32_t buttonWidth = (int32_t)scaledButtonWidth;
         const int32_t buttonY =
             height - SYS_CONSOLE_BUTTON_BOTTOM_INSET;

@@ -25,8 +25,8 @@ void PM_AdjustAimSpreadScale(void)
     const weaponInfo_t *const weaponInfo = pml.weaponInfo;
     playerState_t *const ps = pm->ps;
     float decay = 1.0f;
-    long double growth = 0.0L;
-    long double decayRate = weaponInfo->aimSpreadDecayRate;
+    WIDE_FLOAT growth = 0.0L;
+    WIDE_FLOAT decayRate = weaponInfo->aimSpreadDecayRate;
 
     if (weaponInfo->aimSpreadDecayRate != 0.0f) {
         float stanceScale = 1.0f;
@@ -47,10 +47,10 @@ void PM_AdjustAimSpreadScale(void)
                 const float inverseFrameTime = (float)(1.0L / pml.frametime);
                 float previousGrowth = 0.0f;
                 for (int32_t axis = 0; axis < 2; ++axis) {
-                    const float currentAngle = (float)((long double)pm->command.angles[axis] * PM_SHORT_TO_ANGLE);
-                    const float previousAngle = (float)((long double)pm->oldCommand.angles[axis] * PM_SHORT_TO_ANGLE);
+                    const float currentAngle = (float)((WIDE_FLOAT)pm->command.angles[axis] * PM_SHORT_TO_ANGLE);
+                    const float previousAngle = (float)((WIDE_FLOAT)pm->oldCommand.angles[axis] * PM_SHORT_TO_ANGLE);
                     const float delta = fabsf(AngleSubtract(currentAngle, previousAngle));
-                    growth = (long double)delta * weaponInfo->aimSpreadTurnRate *
+                    growth = (WIDE_FLOAT)delta * weaponInfo->aimSpreadTurnRate *
                              PM_SPREAD_TURN_SCALE * inverseFrameTime + previousGrowth;
                     previousGrowth = (float)growth;
                 }

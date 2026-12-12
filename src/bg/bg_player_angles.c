@@ -37,7 +37,7 @@ static float bg_compat_quantize_angle_add(float left, float right)
     int32_t packed;
 
     packed = coduo_fp_to_i32_extended(
-        ((long double)left + (long double)right) * angleToShort);
+        ((WIDE_FLOAT)left + (WIDE_FLOAT)right) * angleToShort);
     return (float)((double)(packed & BG_SWING_ANGLE_MASK) * shortToAngle);
 }
 
@@ -49,7 +49,7 @@ static float bg_compat_quantize_angle_subtract(float left, float right)
     int32_t packed;
 
     packed = coduo_fp_to_i32_extended(
-        ((long double)left - (long double)right) * angleToShort);
+        ((WIDE_FLOAT)left - (WIDE_FLOAT)right) * angleToShort);
     return (float)((double)(packed & BG_SWING_ANGLE_MASK) * shortToAngle);
 }
 

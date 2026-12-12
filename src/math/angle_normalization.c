@@ -31,8 +31,8 @@ enum {
 float AngleNormalize360(float angle)
 {
     const uint32_t packed =
-        coduo_fp_to_u32_extended((long double)angle *
-                                 (long double)ANGLE_SHORT_SCALE) &
+        coduo_fp_to_u32_extended((WIDE_FLOAT)angle *
+                                 (WIDE_FLOAT)ANGLE_SHORT_SCALE) &
         ANGLE_SHORT_MASK;
 
     return (float)packed * ANGLE_SHORT_TO_DEGREES;
@@ -43,8 +43,8 @@ float AngleNormalize180(float angle)
     float normalized = AngleNormalize360(angle);
 
     if (normalized > ANGLE_HALF_CIRCLE) {
-        normalized = (float)((long double)normalized -
-                             (long double)ANGLE_FULL_CIRCLE);
+        normalized = (float)((WIDE_FLOAT)normalized -
+                             (WIDE_FLOAT)ANGLE_FULL_CIRCLE);
     }
     return normalized;
 }
@@ -63,8 +63,8 @@ float AngleNormalize360Accurate(float angle)
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         do {
             const float previous = angle;
-            angle = (float)((long double)angle +
-                            (long double)ANGLE_FULL_CIRCLE);
+            angle = (float)((WIDE_FLOAT)angle +
+                            (WIDE_FLOAT)ANGLE_FULL_CIRCLE);
             if (angle == previous) {
                 break;
             }
@@ -75,8 +75,8 @@ float AngleNormalize360Accurate(float angle)
     if (angle >= ANGLE_FULL_CIRCLE) {
         do {
             const float previous = angle;
-            angle = (float)((long double)angle -
-                            (long double)ANGLE_FULL_CIRCLE);
+            angle = (float)((WIDE_FLOAT)angle -
+                            (WIDE_FLOAT)ANGLE_FULL_CIRCLE);
             if (angle == previous) {
                 break;
             }
@@ -91,8 +91,8 @@ float AngleNormalize180Accurate(float angle)
     if (angle <= -ANGLE_HALF_CIRCLE) {
         do {
             const float previous = angle;
-            angle = (float)((long double)angle +
-                            (long double)ANGLE_FULL_CIRCLE);
+            angle = (float)((WIDE_FLOAT)angle +
+                            (WIDE_FLOAT)ANGLE_FULL_CIRCLE);
             if (angle == previous) {
                 break;
             }
@@ -100,8 +100,8 @@ float AngleNormalize180Accurate(float angle)
     } else if (angle > ANGLE_HALF_CIRCLE) {
         do {
             const float previous = angle;
-            angle = (float)((long double)angle -
-                            (long double)ANGLE_FULL_CIRCLE);
+            angle = (float)((WIDE_FLOAT)angle -
+                            (WIDE_FLOAT)ANGLE_FULL_CIRCLE);
             if (angle == previous) {
                 break;
             }

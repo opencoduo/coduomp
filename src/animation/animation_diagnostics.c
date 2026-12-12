@@ -38,16 +38,16 @@ void XAnimDisplay(XAnimTree *tree, uint32_t animIndex, int32_t depth)
 
     if (entry->childCount == 0) {
         XAnimParts *record = entry->payload.leafAsset->data.xanimParts;
-        long double realTimeDelta =
-            (long double)payload->time - (long double)payload->oldTime;
+        WIDE_FLOAT realTimeDelta =
+            (WIDE_FLOAT)payload->time - (WIDE_FLOAT)payload->oldTime;
 
-        if (realTimeDelta < (long double)0.0f) {
-            realTimeDelta += (long double)1.0f;
+        if (realTimeDelta < (WIDE_FLOAT)0.0f) {
+            realTimeDelta += (WIDE_FLOAT)1.0f;
         }
         if (record->frequency != 0.0f) {
-            realTimeDelta /= (long double)record->frequency;
+            realTimeDelta /= (WIDE_FLOAT)record->frequency;
         } else {
-            realTimeDelta = (long double)0.0f;
+            realTimeDelta = (WIDE_FLOAT)0.0f;
         }
 
         if (xanim_activePoolPayloadSlot == 0 || node->notifyName == 0) {

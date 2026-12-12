@@ -63,8 +63,8 @@ float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
      * The sum stays UNROUNDED in st0 for the limit test: FST [ESP+0xc]
      * (0x3003744b, no pop) stores the float copy, FCOMP 432.0 (0x3003744f)
      * compares the 80-bit value. */
-    long double nextYSum =
-        (long double)y + (long double)CG_SB_ROW_HEIGHT;
+    WIDE_FLOAT nextYSum =
+        (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SB_ROW_HEIGHT;
     float nextY = (float)nextYSum;
     if (nextYSum > CG_SB_ROW_BOTTOM_LIMIT) {
         cg.scoreboardOverflowed = qtrue;
@@ -95,8 +95,8 @@ float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
     if (backgroundShaderName != (const char *)0) {
         vec4_t backgroundColor = {
             color[0], color[1], color[2],
-            (float)((long double)color[3] *
-                    (long double)backgroundAlphaScale)
+            (float)((WIDE_FLOAT)color[3] *
+                    (WIDE_FLOAT)backgroundAlphaScale)
         };
 
         CG_DrawInformation(0);
@@ -127,16 +127,16 @@ float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
             if (entry->statusIcon != 0) {
                 float iconOffset =
                     (column->mode == CG_SB_COLUMN_MODE_MEASURED)
-                        ? (float)((long double)boardWidth *
-                                      (long double)column->widthFraction -
-                                  (long double)CG_SB_ROW_ICON_SIZE)
+                        ? (float)((WIDE_FLOAT)boardWidth *
+                                      (WIDE_FLOAT)column->widthFraction -
+                                  (WIDE_FLOAT)CG_SB_ROW_ICON_SIZE)
                         : 0.0f; /* 0x300375cd..0x300375da: one FSTP */
                 vec4_t iconColor = { 1.0f, 1.0f, 1.0f, color[3] };
 
                 cgame_syscall(CG_R_SETCOLOR,
                               (intptr_t)iconColor);
-                CG_DrawPic((float)((long double)xCursor +
-                                   (long double)iconOffset), y,
+                CG_DrawPic((float)((WIDE_FLOAT)xCursor +
+                                   (WIDE_FLOAT)iconOffset), y,
                            CG_SB_ROW_ICON_SIZE, CG_SB_ROW_ICON_SIZE,
                            entry->statusIcon);
             }
@@ -189,9 +189,9 @@ float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
                  * boardWidth*widthFraction product (FMUL; FCOMPP) against the
                  * FILD'd width -- 0x300376be FILD feeds the compare with no
                  * intervening FSTP DWORD, so the width is NOT cast to float. */
-                if ((long double)boardWidth *
-                        (long double)column->widthFraction <
-                    (long double)textWidth) {
+                if ((WIDE_FLOAT)boardWidth *
+                        (WIDE_FLOAT)column->widthFraction <
+                    (WIDE_FLOAT)textWidth) {
                     charLimit = coduo_int32_from_bits((uint32_t)strlen(text));
                     /* The stock loop has no explicit zero bound. Its fixed
                      * scoreboard columns are all wider than one glyph, so the
@@ -206,15 +206,15 @@ float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
                                                    0,
                                                    CG_FloatBits(CG_SB_ROW_TEXT_SCALE),
                                                    charLimit));
-                    } while ((long double)boardWidth *
-                                 (long double)column->widthFraction <
-                             (long double)textWidth);
+                    } while ((WIDE_FLOAT)boardWidth *
+                                 (WIDE_FLOAT)column->widthFraction <
+                             (WIDE_FLOAT)textWidth);
                 }
 
                 /* 0x30037741..0x3003774f: the measured offset stays UNROUNDED
                  * in st0 (FLD boardWidth; FMUL [EBP]; FISUB width -- no store)
                  * until the x argument is rounded once at 0x3003778d. */
-                long double textOffset = 0.0f;
+                WIDE_FLOAT textOffset = 0.0f;
                 if (column->mode == CG_SB_COLUMN_MODE_MEASURED) {
                     textWidth = coduo_int32_from_bits(
                         (uint32_t)cgame_syscall(CG_R_TEXT_WIDTH,
@@ -223,19 +223,19 @@ float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
                                                CG_FloatBits(CG_SB_ROW_TEXT_SCALE),
                                                charLimit));
                     textOffset =
-                        (long double)boardWidth *
-                            (long double)column->widthFraction -
-                        (long double)textWidth; /* 0x3003774f FISUB: int, no float cast */
+                        (WIDE_FLOAT)boardWidth *
+                            (WIDE_FLOAT)column->widthFraction -
+                        (WIDE_FLOAT)textWidth; /* 0x3003774f FISUB: int, no float cast */
                 }
 
                 /* 0x3003775e..0x300377c7: white RGB with the section alpha,
                  * drawn at y+10.5 using the fitting character limit. */
                 vec4_t textColor = { 1.0f, 1.0f, 1.0f, color[3] };
                 cgame_syscall(CG_R_TEXT_PAINT,
-                              CG_FloatBits((float)((long double)xCursor +
+                              CG_FloatBits((float)((WIDE_FLOAT)xCursor +
                                                   textOffset)),
-                              CG_FloatBits((float)((long double)y +
-                                  (long double)CG_SB_ROW_TEXT_Y_OFFSET)),
+                              CG_FloatBits((float)((WIDE_FLOAT)y +
+                                  (WIDE_FLOAT)CG_SB_ROW_TEXT_Y_OFFSET)),
                               0,
                               CG_FloatBits(CG_SB_ROW_TEXT_SCALE),
                               (intptr_t)textColor,
@@ -248,9 +248,9 @@ float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
 
         /* 0x300377d0..0x300377e7: FLD boardWidth; FMUL [EBP]; FADD xCursor;
          * FSTP xCursor -- the product is never rounded separately. */
-        xCursor = (float)((long double)xCursor +
-                          (long double)boardWidth *
-                              (long double)column->widthFraction);
+        xCursor = (float)((WIDE_FLOAT)xCursor +
+                          (WIDE_FLOAT)boardWidth *
+                              (WIDE_FLOAT)column->widthFraction);
     }
 
     return nextY;

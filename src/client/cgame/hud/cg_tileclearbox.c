@@ -67,24 +67,24 @@ int32_t CG_TileClearBox(int32_t hShader,
     /* 0x3001d0d3..0x3001d0f5: round arg1, form its wrapped sum with arg3,
      * then round arg0. The remaining declarations follow the target's x87
      * load/store sequence rather than merely reproducing the final formulas. */
-    long double yValue = (long double)arg1;
+    WIDE_FLOAT yValue = (WIDE_FLOAT)arg1;
     int32_t sum_bd = coduo_int32_from_bits((uint32_t)arg1 + (uint32_t)arg3);
     float y = (float)yValue;
-    long double xValue = (long double)arg0;
+    WIDE_FLOAT xValue = (WIDE_FLOAT)arg0;
     float x = (float)xValue;
 
     /* t2's direct FILD is live while the other wrapped dword sum is formed. */
-    long double t2Value = (long double)sum_bd;
+    WIDE_FLOAT t2Value = (WIDE_FLOAT)sum_bd;
     int32_t sum_ac = coduo_int32_from_bits((uint32_t)arg0 + (uint32_t)arg2);
-    t2Value *= (long double)CG_TILE_TEXCOORD_STEP;
+    t2Value *= (WIDE_FLOAT)CG_TILE_TEXCOORD_STEP;
     float t2 = (float)t2Value;
 
-    float s2 = (float)((long double)sum_ac *
-                       (long double)CG_TILE_TEXCOORD_STEP);
-    float t1 = (float)((long double)y *
-                       (long double)CG_TILE_TEXCOORD_STEP);
-    float s1 = (float)((long double)x *
-                       (long double)CG_TILE_TEXCOORD_STEP);
+    float s2 = (float)((WIDE_FLOAT)sum_ac *
+                       (WIDE_FLOAT)CG_TILE_TEXCOORD_STEP);
+    float t1 = (float)((WIDE_FLOAT)y *
+                       (WIDE_FLOAT)CG_TILE_TEXCOORD_STEP);
+    float s1 = (float)((WIDE_FLOAT)x *
+                       (WIDE_FLOAT)CG_TILE_TEXCOORD_STEP);
     float h = (float)arg3;
     float w = (float)arg2;
 

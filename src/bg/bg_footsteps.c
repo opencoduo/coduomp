@@ -93,19 +93,19 @@ void PM_Footsteps(void)
     int32_t animCommand;
     int32_t direction;
     float horizontalSpeed;
-    long double horizontalSpeedX87;
+    WIDE_FLOAT horizontalSpeedX87;
     /* airborneBobRate is kept in st0 across the BG_ExecuteCommand call
      * (0x3000bd00) and consumed by the bobCycle FMUL (0x3000bd16) without ever
      * being stored -- WIDE_FLOAT keeps the intermediate from narrowing. */
     WIDE_FLOAT airborneBobRate;
-    long double movementAmountX87;
+    WIDE_FLOAT movementAmountX87;
     float movementAmount;
-    long double lerp;   /* PM_GetViewHeightLerp returns raw st(0); the stance
+    WIDE_FLOAT lerp;   /* PM_GetViewHeightLerp returns raw st(0); the stance
                          * blend below (FSUB/FMUL) runs on the unrounded value */
-    long double stanceScale;
+    WIDE_FLOAT stanceScale;
     /* 0x3000beb4..0x3000bfd8: the quotient and stance-specific multiplier
      * remain live on the x87 stack across both animation calls. */
-    long double bobRate;
+    WIDE_FLOAT bobRate;
 
     if (ps->pmType >= PM_TYPE_DEAD) {
         return;
@@ -114,8 +114,8 @@ void PM_Footsteps(void)
     /* 0x3000bbbc..0x3000bbce: both m32 velocity components are squared and
      * summed in x87 extended precision; only the final FSQRT is stored m32. */
     horizontalSpeedX87 =
-        (long double)ps->velocity[0] * (long double)ps->velocity[0] +
-        (long double)ps->velocity[1] * (long double)ps->velocity[1];
+        (WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)ps->velocity[0] +
+        (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)ps->velocity[1];
     horizontalSpeed = (float)sqrtl(horizontalSpeedX87);
     move->horizontalSpeed = horizontalSpeed;
 
@@ -239,23 +239,23 @@ void PM_Footsteps(void)
 
     /* 0x3000bd9d..0x3000be3d: derive the input-direction movement amount and
      * publish the direction as animation condition 10 when an input axis exists. */
-    movementAmountX87 = (long double)ps->speed;
+    movementAmountX87 = (WIDE_FLOAT)ps->speed;
     direction = 0;
     if (move->command.forwardmove != 0 && move->command.rightmove != 0) {
         movementAmountX87 *=
-            (((long double)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L + 1.0L) *
+            (((WIDE_FLOAT)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L + 1.0L) *
             0.5L;
         if (move->command.forwardmove < 0) {
             movementAmountX87 *=
-                ((long double)ps->backSpeedScale + 1.0L) * 0.5L;
+                ((WIDE_FLOAT)ps->backSpeedScale + 1.0L) * 0.5L;
         }
     } else if (move->command.forwardmove != 0) {
         if (move->command.forwardmove < 0) {
-            movementAmountX87 *= (long double)ps->backSpeedScale;
+            movementAmountX87 *= (WIDE_FLOAT)ps->backSpeedScale;
         }
     } else if (move->command.rightmove != 0) {
         movementAmountX87 *=
-            ((long double)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L;
+            ((WIDE_FLOAT)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L;
         direction = (move->command.rightmove > 0) ? 2 : 1;
     }
 
@@ -269,11 +269,11 @@ void PM_Footsteps(void)
      * machine code reloads its player-state pointer before reading the scales. */
     ps = move->ps;
     if ((flags & PMF_WALKING) != 0) {
-        movementAmountX87 *= (long double)ps->walkSpeedScale;
+        movementAmountX87 *= (WIDE_FLOAT)ps->walkSpeedScale;
     } else if ((flags & PMF_SPRINTING) != 0) {
-        movementAmountX87 *= (long double)ps->sprintSpeedScale;
+        movementAmountX87 *= (WIDE_FLOAT)ps->sprintSpeedScale;
     } else {
-        movementAmountX87 *= (long double)ps->runSpeedScale;
+        movementAmountX87 *= (WIDE_FLOAT)ps->runSpeedScale;
     }
     /* 0x3000be67 is the sole m32 spill of the movement-amount chain. */
     movementAmount = (float)movementAmountX87;
@@ -281,24 +281,24 @@ void PM_Footsteps(void)
      * result from both falls back to the current stance's fixed scale. */
     lerp = PM_GetViewHeightLerp(ps->crouchViewHeight, ps->proneViewHeight);
     if (lerp != 0.0f) {
-        stanceScale = (1.0L - lerp) * (long double)ps->crouchSpeedScale +
-                      lerp * (long double)ps->proneSpeedScale;
+        stanceScale = (1.0L - lerp) * (WIDE_FLOAT)ps->crouchSpeedScale +
+                      lerp * (WIDE_FLOAT)ps->proneSpeedScale;
     } else {
         lerp = PM_GetViewHeightLerp(ps->proneViewHeight, ps->crouchViewHeight);
         if (lerp != 0.0f) {
-            stanceScale = (1.0L - lerp) * (long double)ps->proneSpeedScale +
-                          lerp * (long double)ps->crouchSpeedScale;
+            stanceScale = (1.0L - lerp) * (WIDE_FLOAT)ps->proneSpeedScale +
+                          lerp * (WIDE_FLOAT)ps->crouchSpeedScale;
         } else if (stance == EFFECTIVE_STANCE_PRONE) {
-            stanceScale = (long double)ps->proneSpeedScale;
+            stanceScale = (WIDE_FLOAT)ps->proneSpeedScale;
         } else if (stance == EFFECTIVE_STANCE_CROUCH) {
-            stanceScale = (long double)ps->crouchSpeedScale;
+            stanceScale = (WIDE_FLOAT)ps->crouchSpeedScale;
         } else {
             stanceScale = 1.0L;
         }
     }
 
-    bobRate = (long double)horizontalSpeed /
-              ((long double)movementAmount * stanceScale);
+    bobRate = (WIDE_FLOAT)horizontalSpeed /
+              ((WIDE_FLOAT)movementAmount * stanceScale);
     if (stance == EFFECTIVE_STANCE_PRONE) {
         if ((flags & PMF_WALKING) != 0) {
             bobRate *= PM_FOOTSTEPS_PRONE_WALK_BOB_SCALE;

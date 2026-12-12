@@ -1771,7 +1771,7 @@ int32_t MSS_Save3DChannel(uint8_t *buffer, int32_t offset,
 
     mss_3d_channel_save_t savedState;
     savedState.startFraction = (float)(
-        (long double)sampleOffset / (long double)sampleLength);
+        (WIDE_FLOAT)sampleOffset / (WIDE_FLOAT)sampleLength);
     savedState.aliasPitchScale = channel->aliasPitchScale;
     const float sampleVolume = audio_3D_sample_volume(sample);
     if (mss_effectVolume == MSS_SILENT_VOLUME) {
@@ -1883,8 +1883,8 @@ int32_t MSS_Save2DChannel(uint8_t *buffer, int32_t offset,
 
     mss_2d_channel_save_t savedState;
     savedState.startFraction = (float)(
-        (long double)(uint32_t)currentMsec /
-        (long double)(uint32_t)totalMsec);
+        (WIDE_FLOAT)(uint32_t)currentMsec /
+        (WIDE_FLOAT)(uint32_t)totalMsec);
     savedState.aliasPitchScale = channel->aliasPitchScale;
     audio_sample_volume_pan(
         sample, &savedState.logicalVolume, &savedState.pan);
@@ -2013,12 +2013,12 @@ int32_t MSS_SaveStreamChannel(uint8_t *buffer, int32_t offset,
 
     mss_stream_channel_save_t savedState;
     savedState.startFraction = (float)(
-        (long double)(uint32_t)currentMsec /
-        (long double)(uint32_t)totalMsec);
+        (WIDE_FLOAT)(uint32_t)currentMsec /
+        (WIDE_FLOAT)(uint32_t)totalMsec);
     const int32_t playbackRate = audio_stream_playback_rate(stream);
     savedState.basePlaybackRate = FastRound((float)(
-        (long double)playbackRate /
-        (long double)mss_playbackRateScale));
+        (WIDE_FLOAT)playbackRate /
+        (WIDE_FLOAT)mss_playbackRateScale));
     savedState.logicalVolume = channel->logicalVolume;
     audio_stream_volume_pan(
         stream, &savedState.relativeVolume, &savedState.pan);
@@ -2100,16 +2100,16 @@ int32_t MSS_RestoreStreamChannel(const uint8_t *buffer,
         audio_stream_handle_t const stream =
             mss_streamHandles[streamIndex];
         const int32_t elapsedMsec = FastRound((float)(
-            (long double)durationMsec *
-            (long double)savedState.startFraction));
+            (WIDE_FLOAT)durationMsec *
+            (WIDE_FLOAT)savedState.startFraction));
         mss_channelInfo[channelIndex].endTime -= elapsedMsec;
         audio_set_stream_volume_pan(
             stream, mss_effectVolume * savedState.relativeVolume,
             savedState.pan);
         const float scaledPlaybackRate = (float)(
-            (long double)savedState.basePlaybackRate *
-            (long double)mss_channelInfo[channelIndex].aliasPitchScale *
-            (long double)mss_playbackRateScale);
+            (WIDE_FLOAT)savedState.basePlaybackRate *
+            (WIDE_FLOAT)mss_channelInfo[channelIndex].aliasPitchScale *
+            (WIDE_FLOAT)mss_playbackRateScale);
         audio_set_stream_playback_rate(
             stream, FastRound(scaledPlaybackRate));
         memcpy(mss_channelInfo[channelIndex].effectOffset,
@@ -2357,8 +2357,8 @@ int32_t MSS_GetSoundOverlay2D(mss_sound_overlay_t *overlay,
             entry->relativeVolume /= mss_effectVolume;
         entry->basePlaybackRate = channel->basePlaybackRate;
         entry->pitchScale = (float)(
-            (long double)playbackRate /
-            (long double)channel->basePlaybackRate);
+            (WIDE_FLOAT)playbackRate /
+            (WIDE_FLOAT)channel->basePlaybackRate);
     }
     return maxCount;
 }
@@ -2406,8 +2406,8 @@ int32_t MSS_GetSoundOverlay3D(mss_sound_overlay_t *overlay,
         const float basePlaybackRateFloat =
             (float)channel->basePlaybackRate;
         entry->pitchScale = (float)(
-            (long double)playbackRateFloat /
-            (long double)basePlaybackRateFloat);
+            (WIDE_FLOAT)playbackRateFloat /
+            (WIDE_FLOAT)basePlaybackRateFloat);
     }
     return maxCount;
 }
@@ -2443,8 +2443,8 @@ int32_t MSS_GetSoundOverlayStream(mss_sound_overlay_t *overlay,
             entry->relativeVolume /= mss_effectVolume;
         entry->basePlaybackRate = channel->basePlaybackRate;
         entry->pitchScale = (float)(
-            (long double)playbackRate /
-            (long double)channel->basePlaybackRate);
+            (WIDE_FLOAT)playbackRate /
+            (WIDE_FLOAT)channel->basePlaybackRate);
     }
     return maxCount;
 }
@@ -3004,20 +3004,20 @@ void MSS_UpdatePause(void)
  * linear distance rolloff, including its comparison behavior for NaNs and a
  * degenerate minimum/maximum interval. The result leaves the original body
  * live in ST0; the widened return records that no binary32 store occurs. */
-long double MSS_Attenuate(float distance, float minimumDistance,
+WIDE_FLOAT MSS_Attenuate(float distance, float minimumDistance,
                           float maximumDistance)
 {
-    const long double distancePastMinimum =
-        (long double)distance - (long double)minimumDistance;
-    if (distancePastMinimum <= (long double)0.0f)
-        return (long double)1.0f;
+    const WIDE_FLOAT distancePastMinimum =
+        (WIDE_FLOAT)distance - (WIDE_FLOAT)minimumDistance;
+    if (distancePastMinimum <= (WIDE_FLOAT)0.0f)
+        return (WIDE_FLOAT)1.0f;
 
-    const long double attenuation =
+    const WIDE_FLOAT attenuation =
         distancePastMinimum /
-        ((long double)maximumDistance - (long double)minimumDistance);
-    if (attenuation >= (long double)1.0f)
-        return (long double)0.0f;
-    return (long double)1.0f - attenuation;
+        ((WIDE_FLOAT)maximumDistance - (WIDE_FLOAT)minimumDistance);
+    if (attenuation >= (WIDE_FLOAT)1.0f)
+        return (WIDE_FLOAT)0.0f;
+    return (WIDE_FLOAT)1.0f - attenuation;
 }
 
 /* Source: CoDUOMP.exe 0x00451030..0x004510cb.
@@ -3042,34 +3042,34 @@ void MSS_GetCurrent3DPosition(int32_t effectId, const vec3_t localOffset,
                   effectId, (intptr_t)effectOrigin, (intptr_t)effectAxis,
                   0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    const long double originAxisX =
-        (long double)effectAxis[0][0] * (long double)localOffset[0] +
-        (long double)effectOrigin[0];
-    const long double originAxisY =
-        (long double)effectAxis[0][1] * (long double)localOffset[0] +
-        (long double)effectOrigin[1];
+    const WIDE_FLOAT originAxisX =
+        (WIDE_FLOAT)effectAxis[0][0] * (WIDE_FLOAT)localOffset[0] +
+        (WIDE_FLOAT)effectOrigin[0];
+    const WIDE_FLOAT originAxisY =
+        (WIDE_FLOAT)effectAxis[0][1] * (WIDE_FLOAT)localOffset[0] +
+        (WIDE_FLOAT)effectOrigin[1];
     const float firstTwoAxesX = (float)(
-        (long double)effectAxis[1][0] * (long double)localOffset[1] +
+        (WIDE_FLOAT)effectAxis[1][0] * (WIDE_FLOAT)localOffset[1] +
         originAxisX);
     const float firstTwoAxesY = (float)(
-        (long double)effectAxis[1][1] * (long double)localOffset[1] +
+        (WIDE_FLOAT)effectAxis[1][1] * (WIDE_FLOAT)localOffset[1] +
         originAxisY);
 
     const float originAxisZ = (float)(
-        (long double)effectAxis[0][2] * (long double)localOffset[0] +
-        (long double)effectOrigin[2]);
-    const long double firstTwoAxesZ =
-        (long double)effectAxis[1][2] * (long double)localOffset[1] +
-        (long double)originAxisZ;
+        (WIDE_FLOAT)effectAxis[0][2] * (WIDE_FLOAT)localOffset[0] +
+        (WIDE_FLOAT)effectOrigin[2]);
+    const WIDE_FLOAT firstTwoAxesZ =
+        (WIDE_FLOAT)effectAxis[1][2] * (WIDE_FLOAT)localOffset[1] +
+        (WIDE_FLOAT)originAxisZ;
 
     const float resultX = (float)(
-        (long double)effectAxis[2][0] * (long double)localOffset[2] +
-        (long double)firstTwoAxesX);
+        (WIDE_FLOAT)effectAxis[2][0] * (WIDE_FLOAT)localOffset[2] +
+        (WIDE_FLOAT)firstTwoAxesX);
     const float resultY = (float)(
-        (long double)effectAxis[2][1] * (long double)localOffset[2] +
-        (long double)firstTwoAxesY);
+        (WIDE_FLOAT)effectAxis[2][1] * (WIDE_FLOAT)localOffset[2] +
+        (WIDE_FLOAT)firstTwoAxesY);
     const float resultZ = (float)(
-        (long double)effectAxis[2][2] * (long double)localOffset[2] +
+        (WIDE_FLOAT)effectAxis[2][2] * (WIDE_FLOAT)localOffset[2] +
         firstTwoAxesZ);
 
     worldPosition[2] = resultZ;
@@ -3084,19 +3084,19 @@ void MSS_GetCurrent3DPosition(int32_t effectId, const vec3_t localOffset,
 void MSS_Set3DPosition(audio_3d_sample_handle_t sample,
                        const vec3_t worldPosition)
 {
-    const long double deltaX =
-        (long double)worldPosition[0] - (long double)mss_listenerOrigin[0];
-    const long double deltaY =
-        (long double)worldPosition[1] - (long double)mss_listenerOrigin[1];
-    const long double deltaZ =
-        (long double)worldPosition[2] - (long double)mss_listenerOrigin[2];
+    const WIDE_FLOAT deltaX =
+        (WIDE_FLOAT)worldPosition[0] - (WIDE_FLOAT)mss_listenerOrigin[0];
+    const WIDE_FLOAT deltaY =
+        (WIDE_FLOAT)worldPosition[1] - (WIDE_FLOAT)mss_listenerOrigin[1];
+    const WIDE_FLOAT deltaZ =
+        (WIDE_FLOAT)worldPosition[2] - (WIDE_FLOAT)mss_listenerOrigin[2];
 
     float listenerCoordinates[3];
     for (int32_t axis = 0; axis < 3; ++axis) {
         listenerCoordinates[axis] = (float)(
-            (long double)mss_listenerAxis[axis][2] * deltaZ +
-            (long double)mss_listenerAxis[axis][1] * deltaY +
-            (long double)mss_listenerAxis[axis][0] * deltaX);
+            (WIDE_FLOAT)mss_listenerAxis[axis][2] * deltaZ +
+            (WIDE_FLOAT)mss_listenerAxis[axis][1] * deltaY +
+            (WIDE_FLOAT)mss_listenerAxis[axis][0] * deltaX);
     }
 
     audio_set_3D_position(sample,
@@ -3620,15 +3620,15 @@ int32_t MSS_StartAlias2DSample(int32_t *outChannelIndex,
     /* 0x00451b85..0x00451b8f: the sample rate is loaded as an unsigned
      * dword (FILD plus the 2^32 bias when the sign bit is set). */
     const float scaledPlaybackRate = (float)(
-        (long double)(uint32_t)soundFile->sampleRate *
-        (long double)mss_playbackRateScale * (long double)pitch);
+        (WIDE_FLOAT)(uint32_t)soundFile->sampleRate *
+        (WIDE_FLOAT)mss_playbackRateScale * (WIDE_FLOAT)pitch);
     const int32_t playbackRate = FastRound(scaledPlaybackRate);
     audio_set_sample_playback_rate(sample, playbackRate);
 
     const float sampleVolume = (float)(
-        (long double)mss_effectVolume *
-        (long double)mss_channelVolumes[alias->channel].current *
-        (long double)volume);
+        (WIDE_FLOAT)mss_effectVolume *
+        (WIDE_FLOAT)mss_channelVolumes[alias->channel].current *
+        (WIDE_FLOAT)volume);
     audio_set_sample_volume_pan(sample, sampleVolume, 0.5f);
     audio_set_sample_loop_count(sample, alias->loop == 0);
     audio_set_sample_reverb_levels(sample, 1.0f, mss_reverbLevel);
@@ -3639,8 +3639,8 @@ int32_t MSS_StartAlias2DSample(int32_t *outChannelIndex,
     int32_t samplePositionMsec;
     if (startFraction != 0.0f) {
         const float scaledPosition =
-            (float)((long double)durationMsec *
-                    (long double)startFraction);
+            (float)((WIDE_FLOAT)durationMsec *
+                    (WIDE_FLOAT)startFraction);
         samplePositionMsec = FastRound(scaledPosition);
     } else {
         samplePositionMsec = timeShift;
@@ -3693,13 +3693,13 @@ int32_t MSS_StartAlias3DSample(int32_t *outChannelIndex,
     const snd_alias_sound_file_t *const soundFile = alias->soundFileInfo;
     const float oneMinusBlend = 1.0f - aliasBlend;
     const float minimumDistance = (float)(
-        (long double)oneMinusBlend * (long double)alias->distanceMin +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->distanceMin);
+        (WIDE_FLOAT)oneMinusBlend * (WIDE_FLOAT)alias->distanceMin +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->distanceMin);
     const float maximumDistance = (float)(
-        (long double)oneMinusBlend * (long double)alias->distanceMax +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->distanceMax);
+        (WIDE_FLOAT)oneMinusBlend * (WIDE_FLOAT)alias->distanceMax +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->distanceMax);
 
     audio_set_3D_sample_info(sample, soundFile);
 
@@ -3709,41 +3709,41 @@ int32_t MSS_StartAlias3DSample(int32_t *outChannelIndex,
             mss_listenerOrigin[component] - position[component];
     }
     const float distance = (float)coduomp_crt_sqrtl(
-        ((long double)listenerDelta[2] * listenerDelta[2] +
-         (long double)listenerDelta[1] * listenerDelta[1]) +
-        (long double)listenerDelta[0] * listenerDelta[0]);
+        ((WIDE_FLOAT)listenerDelta[2] * listenerDelta[2] +
+         (WIDE_FLOAT)listenerDelta[1] * listenerDelta[1]) +
+        (WIDE_FLOAT)listenerDelta[0] * listenerDelta[0]);
 
     const float distancePastMinimum = (float)(
-        (long double)distance - (long double)minimumDistance);
+        (WIDE_FLOAT)distance - (WIDE_FLOAT)minimumDistance);
     float attenuation;
     if (distancePastMinimum <= 0.0f) {
         attenuation = 1.0f;
     } else {
         const float fraction = (float)(
-            (long double)distancePastMinimum /
-            ((long double)maximumDistance -
-             (long double)minimumDistance));
+            (WIDE_FLOAT)distancePastMinimum /
+            ((WIDE_FLOAT)maximumDistance -
+             (WIDE_FLOAT)minimumDistance));
         if (fraction >= 1.0f)
             attenuation = 0.0f;
         else
-            attenuation = (float)((long double)1.0f -
-                                  (long double)fraction);
+            attenuation = (float)((WIDE_FLOAT)1.0f -
+                                  (WIDE_FLOAT)fraction);
     }
     const float attenuatedVolume = (float)(
-        (long double)attenuation *
-        (long double)mss_channelVolumes[alias->channel].current *
-        (long double)volume);
+        (WIDE_FLOAT)attenuation *
+        (WIDE_FLOAT)mss_channelVolumes[alias->channel].current *
+        (WIDE_FLOAT)volume);
     const float sampleVolume =
-        (float)((long double)mss_effectVolume *
-                (long double)attenuatedVolume);
+        (float)((WIDE_FLOAT)mss_effectVolume *
+                (WIDE_FLOAT)attenuatedVolume);
     audio_set_3D_sample_volume(sample, sampleVolume);
     audio_set_3D_sample_distances(sample, maximumDistance, maximumDistance);
 
     const int32_t basePlaybackRate = audio_3D_sample_playback_rate(sample);
     const float basePlaybackRateFloat = (float)basePlaybackRate;
     const float scaledPlaybackRate = (float)(
-        (long double)basePlaybackRateFloat *
-        (long double)mss_playbackRateScale * (long double)pitch);
+        (WIDE_FLOAT)basePlaybackRateFloat *
+        (WIDE_FLOAT)mss_playbackRateScale * (WIDE_FLOAT)pitch);
     const int32_t playbackRate = FastRound(scaledPlaybackRate);
     audio_set_3D_sample_playback_rate(sample, playbackRate);
     MSS_Set3DPosition(sample, position);
@@ -3755,17 +3755,17 @@ int32_t MSS_StartAlias3DSample(int32_t *outChannelIndex,
     const float scaledSampleCountFloat = (float)scaledSampleCount;
     const float playbackRateFloat = (float)playbackRate;
     const float scaledDuration = (float)(
-        (long double)scaledSampleCountFloat *
-        (long double)mss_playbackRateScale /
-        (long double)playbackRateFloat);
+        (WIDE_FLOAT)scaledSampleCountFloat *
+        (WIDE_FLOAT)mss_playbackRateScale /
+        (WIDE_FLOAT)playbackRateFloat);
     int32_t durationMsec = FastRound(scaledDuration);
 
     int32_t samplePositionMsec;
     if (startFraction != 0.0f) {
         const float durationMsecFloat = (float)durationMsec;
         const float scaledPosition =
-            (float)((long double)durationMsecFloat *
-                    (long double)startFraction);
+            (float)((WIDE_FLOAT)durationMsecFloat *
+                    (WIDE_FLOAT)startFraction);
         samplePositionMsec = FastRound(scaledPosition);
     } else {
         samplePositionMsec = timeShift;
@@ -3775,8 +3775,8 @@ int32_t MSS_StartAlias3DSample(int32_t *outChannelIndex,
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         const float dataLengthFloat = (float)soundFile->dataLength;
         const float scaledByteOffset =
-            (float)((long double)dataLengthFloat *
-                    (long double)startFraction);
+            (float)((WIDE_FLOAT)dataLengthFloat *
+                    (WIDE_FLOAT)startFraction);
         audio_set_3D_sample_offset(sample, FastRound(scaledByteOffset));
         if (!mss_paused)
             audio_resume_3D_sample(sample);
@@ -3871,14 +3871,14 @@ int32_t MSS_StartAliasStreamOnChannel(
 
     const int32_t basePlaybackRate = audio_stream_playback_rate(stream);
     const float scaledPlaybackRate = (float)(
-        (long double)basePlaybackRate *
-        (long double)mss_playbackRateScale * (long double)pitch);
+        (WIDE_FLOAT)basePlaybackRate *
+        (WIDE_FLOAT)mss_playbackRateScale * (WIDE_FLOAT)pitch);
     audio_set_stream_playback_rate(stream, FastRound(scaledPlaybackRate));
 
     const float initialVolume = (float)(
-        (long double)mss_effectVolume *
-        (long double)mss_channelVolumes[alias->channel].current *
-        (long double)volume);
+        (WIDE_FLOAT)mss_effectVolume *
+        (WIDE_FLOAT)mss_channelVolumes[alias->channel].current *
+        (WIDE_FLOAT)volume);
     audio_set_stream_volume_pan(stream, initialVolume, 0.5f);
     audio_set_stream_loop_count(stream, alias->loop == 0);
     audio_set_stream_reverb_levels(stream, 1.0f, mss_reverbLevel);
@@ -3889,8 +3889,8 @@ int32_t MSS_StartAliasStreamOnChannel(
     int32_t streamPositionMsec;
     if (startFraction != 0.0f) {
         const float scaledPosition =
-            (float)((long double)durationMsec *
-                    (long double)startFraction);
+            (float)((WIDE_FLOAT)durationMsec *
+                    (WIDE_FLOAT)startFraction);
         streamPositionMsec = FastRound(scaledPosition);
     } else {
         streamPositionMsec = timeShift;
@@ -3923,8 +3923,8 @@ int32_t MSS_StartAliasStreamOnChannel(
         float pan;
         MSS_SpatializeStream(streamIndex, &volume, &pan);
         const float spatializedVolume =
-            (float)((long double)mss_effectVolume *
-                    (long double)volume);
+            (float)((WIDE_FLOAT)mss_effectVolume *
+                    (WIDE_FLOAT)volume);
         audio_set_stream_volume_pan(stream, spatializedVolume, pan);
     }
 
@@ -3982,29 +3982,29 @@ qboolean MSS_ContinueLoopingSound(
         }
 
         const float oneMinusBlend =
-            (float)((long double)1.0f - (long double)aliasBlend);
+            (float)((WIDE_FLOAT)1.0f - (WIDE_FLOAT)aliasBlend);
         channel->logicalVolume = (float)(
-            ((long double)oneMinusBlend *
-                 (long double)alias->volumeMin +
-             (long double)aliasBlend *
-                 (long double)secondaryAlias->volumeMin) *
-            (long double)MSS_ALIAS_VOLUME_SCALE);
+            ((WIDE_FLOAT)oneMinusBlend *
+                 (WIDE_FLOAT)alias->volumeMin +
+             (WIDE_FLOAT)aliasBlend *
+                 (WIDE_FLOAT)secondaryAlias->volumeMin) *
+            (WIDE_FLOAT)MSS_ALIAS_VOLUME_SCALE);
         if ((alias->pitchMin != 1.0f ||
              secondaryAlias->pitchMin != 1.0f) &&
             alias->pitchMin == alias->pitchMax &&
             secondaryAlias->pitchMin == secondaryAlias->pitchMax) {
             channel->aliasPitchScale = (float)(
-                (long double)oneMinusBlend *
-                    (long double)alias->pitchMin +
-                (long double)aliasBlend *
-                    (long double)secondaryAlias->pitchMin);
+                (WIDE_FLOAT)oneMinusBlend *
+                    (WIDE_FLOAT)alias->pitchMin +
+                (WIDE_FLOAT)aliasBlend *
+                    (WIDE_FLOAT)secondaryAlias->pitchMin);
         }
 
         const float scaledPlaybackRate = (float)(
-            (long double)channel->basePlaybackRate *
-            (long double)channel->aliasPitchScale *
-            (long double)mss_playbackRateScale *
-            (long double)pitchScale);
+            (WIDE_FLOAT)channel->basePlaybackRate *
+            (WIDE_FLOAT)channel->aliasPitchScale *
+            (WIDE_FLOAT)mss_playbackRateScale *
+            (WIDE_FLOAT)pitchScale);
         audio_set_3D_sample_playback_rate(
             mss_3dSampleHandles[channelIndex],
             FastRound(scaledPlaybackRate));
@@ -4033,19 +4033,19 @@ qboolean MSS_ContinueLoopingSound(
 
         /* 0x0045262d..0x0045264e: 1 - blend is not stored; it stays on the
          * x87 stack into the volume product. */
-        const long double oneMinusBlend =
-            (long double)1.0f - (long double)aliasBlend;
+        const WIDE_FLOAT oneMinusBlend =
+            (WIDE_FLOAT)1.0f - (WIDE_FLOAT)aliasBlend;
         channel->logicalVolume = (float)(
-            (oneMinusBlend * (long double)alias->volumeMin +
-             (long double)aliasBlend *
-                 (long double)secondaryAlias->volumeMin) *
-            (long double)MSS_ALIAS_VOLUME_SCALE);
+            (oneMinusBlend * (WIDE_FLOAT)alias->volumeMin +
+             (WIDE_FLOAT)aliasBlend *
+                 (WIDE_FLOAT)secondaryAlias->volumeMin) *
+            (WIDE_FLOAT)MSS_ALIAS_VOLUME_SCALE);
 
         const float scaledPlaybackRate = (float)(
-            (long double)channel->basePlaybackRate *
-            (long double)channel->aliasPitchScale *
-            (long double)mss_playbackRateScale *
-            (long double)pitchScale);
+            (WIDE_FLOAT)channel->basePlaybackRate *
+            (WIDE_FLOAT)channel->aliasPitchScale *
+            (WIDE_FLOAT)mss_playbackRateScale *
+            (WIDE_FLOAT)pitchScale);
         audio_set_sample_playback_rate(
             mss_2dSampleHandles[channelIndex - MSS_2D_CHANNEL_FIRST],
             FastRound(scaledPlaybackRate));
@@ -4073,18 +4073,18 @@ qboolean MSS_ContinueLoopingSound(
 
         /* 0x00452701..0x00452722: 1 - blend is not stored; it stays on the
          * x87 stack into the volume product. */
-        const long double oneMinusBlend =
-            (long double)1.0f - (long double)aliasBlend;
+        const WIDE_FLOAT oneMinusBlend =
+            (WIDE_FLOAT)1.0f - (WIDE_FLOAT)aliasBlend;
         channel->logicalVolume = (float)(
-            (oneMinusBlend * (long double)alias->volumeMin +
-             (long double)aliasBlend *
-                 (long double)secondaryAlias->volumeMin) *
-            (long double)MSS_ALIAS_VOLUME_SCALE);
+            (oneMinusBlend * (WIDE_FLOAT)alias->volumeMin +
+             (WIDE_FLOAT)aliasBlend *
+                 (WIDE_FLOAT)secondaryAlias->volumeMin) *
+            (WIDE_FLOAT)MSS_ALIAS_VOLUME_SCALE);
         const float scaledPlaybackRate = (float)(
-            (long double)channel->basePlaybackRate *
-            (long double)channel->aliasPitchScale *
-            (long double)mss_playbackRateScale *
-            (long double)pitchScale);
+            (WIDE_FLOAT)channel->basePlaybackRate *
+            (WIDE_FLOAT)channel->aliasPitchScale *
+            (WIDE_FLOAT)mss_playbackRateScale *
+            (WIDE_FLOAT)pitchScale);
         const int32_t streamIndex =
             channelIndex - MSS_STREAM_CHANNEL_FIRST;
         audio_set_stream_playback_rate(
@@ -4114,41 +4114,41 @@ void MSS_ChoosePitchAndVolume(snd_alias_t *alias,
                               float aliasBlend, float *outVolume,
                               float *outPitch)
 {
-    const long double oneMinusBlend =
-        (long double)1.0f - (long double)aliasBlend;
+    const WIDE_FLOAT oneMinusBlend =
+        (WIDE_FLOAT)1.0f - (WIDE_FLOAT)aliasBlend;
     const float volumeMin = (float)(
-        oneMinusBlend * (long double)alias->volumeMin +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->volumeMin);
+        oneMinusBlend * (WIDE_FLOAT)alias->volumeMin +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->volumeMin);
     const float volumeMax = (float)(
-        oneMinusBlend * (long double)alias->volumeMax +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->volumeMax);
+        oneMinusBlend * (WIDE_FLOAT)alias->volumeMax +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->volumeMax);
     const float pitchMin = (float)(
-        oneMinusBlend * (long double)alias->pitchMin +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->pitchMin);
+        oneMinusBlend * (WIDE_FLOAT)alias->pitchMin +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->pitchMin);
     const float pitchMax = (float)(
-        oneMinusBlend * (long double)alias->pitchMax +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->pitchMax);
+        oneMinusBlend * (WIDE_FLOAT)alias->pitchMax +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->pitchMax);
 
-    const long double volumeRandom =
-        (long double)coduo_crt_rand() *
-        (long double)MSS_RANDOM_UNIT;
+    const WIDE_FLOAT volumeRandom =
+        (WIDE_FLOAT)coduo_crt_rand() *
+        (WIDE_FLOAT)MSS_RANDOM_UNIT;
     *outVolume = (float)(
-        ((long double)volumeMin +
+        ((WIDE_FLOAT)volumeMin +
          volumeRandom *
-             ((long double)volumeMax - (long double)volumeMin)) *
-        (long double)MSS_ALIAS_VOLUME_SCALE);
+             ((WIDE_FLOAT)volumeMax - (WIDE_FLOAT)volumeMin)) *
+        (WIDE_FLOAT)MSS_ALIAS_VOLUME_SCALE);
 
-    const long double pitchRandom =
-        (long double)coduo_crt_rand() *
-        (long double)MSS_RANDOM_UNIT;
+    const WIDE_FLOAT pitchRandom =
+        (WIDE_FLOAT)coduo_crt_rand() *
+        (WIDE_FLOAT)MSS_RANDOM_UNIT;
     *outPitch = (float)(
-        (long double)pitchMin +
+        (WIDE_FLOAT)pitchMin +
         pitchRandom *
-            ((long double)pitchMax - (long double)pitchMin));
+            ((WIDE_FLOAT)pitchMax - (WIDE_FLOAT)pitchMin));
 }
 
 /* Source: CoDUOMP.exe 0x00452870..0x004529ec.
@@ -4169,15 +4169,15 @@ int32_t MSS_PlaySoundAlias_Internal(
         *outChannelIndex = -1;
 
     if (MSS_IsAliasChannel3D(alias->channel)) {
-        const long double oneMinusBlend =
-            (long double)1.0f - (long double)aliasBlend;
+        const WIDE_FLOAT oneMinusBlend =
+            (WIDE_FLOAT)1.0f - (WIDE_FLOAT)aliasBlend;
         const float maximumDistance = (float)(
-            oneMinusBlend * (long double)alias->distanceMax +
-            (long double)aliasBlend *
-                (long double)secondaryAlias->distanceMax);
+            oneMinusBlend * (WIDE_FLOAT)alias->distanceMax +
+            (WIDE_FLOAT)aliasBlend *
+                (WIDE_FLOAT)secondaryAlias->distanceMax);
         if (VectorDistanceSquared(position, mss_listenerOrigin) >
-            (long double)maximumDistance *
-                (long double)maximumDistance) {
+            (WIDE_FLOAT)maximumDistance *
+                (WIDE_FLOAT)maximumDistance) {
             return 0;
         }
     }
@@ -4196,8 +4196,8 @@ int32_t MSS_PlaySoundAlias_Internal(
     MSS_ChoosePitchAndVolume(alias, secondaryAlias, aliasBlend,
                              &volume, &pitch);
     if (pitchScale != 0.0f)
-        pitch = (float)((long double)pitch *
-                        (long double)pitchScale);
+        pitch = (float)((WIDE_FLOAT)pitch *
+                        (WIDE_FLOAT)pitchScale);
 
     if (alias->type == SND_ALIAS_TYPE_LOADED) {
         return MSS_StartAliasSample(
@@ -4406,23 +4406,23 @@ void MSS_StartBackground(int32_t backgroundIndex, snd_alias_t *alias,
             alias->aliasName, alias->soundFile);
     }
 
-    const long double volumeRandom =
-        (long double)coduo_crt_rand() *
-        (long double)MSS_RANDOM_UNIT;
+    const WIDE_FLOAT volumeRandom =
+        (WIDE_FLOAT)coduo_crt_rand() *
+        (WIDE_FLOAT)MSS_RANDOM_UNIT;
     const float volume = (float)(
-        ((long double)alias->volumeMin +
+        ((WIDE_FLOAT)alias->volumeMin +
          volumeRandom *
-             ((long double)alias->volumeMax -
-              (long double)alias->volumeMin)) *
-        (long double)MSS_ALIAS_VOLUME_SCALE);
-    const long double pitchRandom =
-        (long double)coduo_crt_rand() *
-        (long double)MSS_RANDOM_UNIT;
+             ((WIDE_FLOAT)alias->volumeMax -
+              (WIDE_FLOAT)alias->volumeMin)) *
+        (WIDE_FLOAT)MSS_ALIAS_VOLUME_SCALE);
+    const WIDE_FLOAT pitchRandom =
+        (WIDE_FLOAT)coduo_crt_rand() *
+        (WIDE_FLOAT)MSS_RANDOM_UNIT;
     const float pitch = (float)(
-        (long double)alias->pitchMin +
+        (WIDE_FLOAT)alias->pitchMin +
         pitchRandom *
-            ((long double)alias->pitchMax -
-             (long double)alias->pitchMin));
+            ((WIDE_FLOAT)alias->pitchMax -
+             (WIDE_FLOAT)alias->pitchMin));
 
     const int32_t channelIndex =
         MSS_STREAM_CHANNEL_FIRST + backgroundIndex;
@@ -4439,8 +4439,8 @@ void MSS_StartBackground(int32_t backgroundIndex, snd_alias_t *alias,
     fade->targetVolume = channel->logicalVolume;
     if (fadeTimeMsec > 0) {
         fade->ratePerMsec = (float)(
-            (long double)channel->logicalVolume /
-            (long double)fadeTimeMsec);
+            (WIDE_FLOAT)channel->logicalVolume /
+            (WIDE_FLOAT)fadeTimeMsec);
         channel->logicalVolume = 0.0f;
     } else {
         fade->ratePerMsec = 0.0f;
@@ -4468,8 +4468,8 @@ void MSS_StopBackground(int32_t backgroundIndex, int32_t fadeTimeMsec)
         &mss_backgroundFades[backgroundIndex];
     if (fade->targetVolume > 0.0f) {
         fade->ratePerMsec = (float)(
-            -(long double)fade->targetVolume /
-            (long double)fadeTimeMsec);
+            -(WIDE_FLOAT)fade->targetVolume /
+            (WIDE_FLOAT)fadeTimeMsec);
         fade->targetVolume = 0.0f;
     }
 }
@@ -4527,24 +4527,24 @@ void MSS_PlayAmbientAlias(snd_alias_t *alias, int32_t fadeTimeMsec)
             channel->alias = alias;
             channel->secondaryAlias = alias;
 
-            const long double volumeRandom =
-                (long double)coduo_crt_rand() *
-                (long double)MSS_RANDOM_UNIT;
+            const WIDE_FLOAT volumeRandom =
+                (WIDE_FLOAT)coduo_crt_rand() *
+                (WIDE_FLOAT)MSS_RANDOM_UNIT;
             /* 0x00452fc1..0x00452ff7: the target volume stays on the x87
              * stack through the rate subtraction and divide; it is stored only
              * as fade->targetVolume. */
-            const long double targetVolume =
-                ((long double)alias->volumeMin +
+            const WIDE_FLOAT targetVolume =
+                ((WIDE_FLOAT)alias->volumeMin +
                  volumeRandom *
-                     ((long double)alias->volumeMax -
-                      (long double)alias->volumeMin)) *
-                (long double)MSS_ALIAS_VOLUME_SCALE;
+                     ((WIDE_FLOAT)alias->volumeMax -
+                      (WIDE_FLOAT)alias->volumeMin)) *
+                (WIDE_FLOAT)MSS_ALIAS_VOLUME_SCALE;
             mss_background_fade_t *const fade =
                 &mss_backgroundFades[currentIndex];
             if (fadeTimeMsec != 0) {
                 fade->ratePerMsec = (float)(
-                    (targetVolume - (long double)fade->targetVolume) /
-                    (long double)fadeTimeMsec);
+                    (targetVolume - (WIDE_FLOAT)fade->targetVolume) /
+                    (WIDE_FLOAT)fadeTimeMsec);
             } else {
                 fade->ratePerMsec = 0.0f;
             }
@@ -4612,8 +4612,8 @@ void MSS_BeginRawSamples(int32_t sampleRate, int32_t sampleWidthBytes,
     /* Retail divides 1000.0f by the integer byte rate on the x87 stack and
      * rounds only at the double store (0x453147..0x45318f). */
     raw->sampleTimePerByteMsec = (double)(
-        (long double)1000.0f /
-        (long double)(sampleRate * sampleWidthBytes * channelCount));
+        (WIDE_FLOAT)1000.0f /
+        (WIDE_FLOAT)(sampleRate * sampleWidthBytes * channelCount));
 }
 
 /* Source: CoDUOMP.exe 0x004531a0..0x004531d3.
@@ -4642,9 +4642,9 @@ int32_t MSS_RawSamplesTime(void)
 
     const uint32_t samplePosition = audio_sample_position(raw->sample);
     return coduo_fp_to_i32_extended(
-        (long double)raw->sampleTimeBaseMsec +
-        (long double)samplePosition *
-            (long double)raw->sampleTimePerByteMsec);
+        (WIDE_FLOAT)raw->sampleTimeBaseMsec +
+        (WIDE_FLOAT)samplePosition *
+            (WIDE_FLOAT)raw->sampleTimePerByteMsec);
 }
 
 /* Source: CoDUOMP.exe 0x00453220..0x004532c2.
@@ -4670,9 +4670,9 @@ void MSS_UpdateRawSamples(void)
     /* Retail keeps the segment-time product on the x87 stack and rounds
      * only at the double store (0x453267..0x453287). */
     raw->sampleTimeBaseMsec = (double)(
-        (long double)raw->segmentSize *
-            (long double)raw->sampleTimePerByteMsec +
-        (long double)raw->sampleTimeBaseMsec);
+        (WIDE_FLOAT)raw->segmentSize *
+            (WIDE_FLOAT)raw->sampleTimePerByteMsec +
+        (WIDE_FLOAT)raw->sampleTimeBaseMsec);
     audio_load_sample_buffer(
         raw->sample, backendBufferIndex,
         raw->ringBuffer +
@@ -4743,8 +4743,8 @@ void MSS_FadeAllSounds(float targetVolume, int32_t durationMsec)
         targetVolume - mss_masterVolume.current;
     if (durationMsec != 0) {
         mss_masterVolume.ratePerMsec = (float)(
-            (long double)mss_masterVolume.ratePerMsec /
-            (long double)durationMsec);
+            (WIDE_FLOAT)mss_masterVolume.ratePerMsec /
+            (WIDE_FLOAT)durationMsec);
     } else if (targetVolume == 0.0f) {
         MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
     }
@@ -4766,8 +4766,8 @@ void MSS_FadeSelectSounds(
         volume->ratePerMsec = volume->target - volume->current;
         if (durationMsec != 0) {
             volume->ratePerMsec = (float)(
-                (long double)volume->ratePerMsec /
-                (long double)durationMsec);
+                (WIDE_FLOAT)volume->ratePerMsec /
+                (WIDE_FLOAT)durationMsec);
         }
     }
 }
@@ -4921,8 +4921,8 @@ qboolean MSS_UpdateBackgroundVolume(int32_t backgroundIndex,
         MSS_STREAM_CHANNEL_FIRST + backgroundIndex;
     mss_channel_info_t *const channel =
         &mss_channelInfo[channelIndex];
-    long double updatedVolume =
-        (long double)elapsedMsec * fade->ratePerMsec +
+    WIDE_FLOAT updatedVolume =
+        (WIDE_FLOAT)elapsedMsec * fade->ratePerMsec +
         channel->logicalVolume;
 
     if (fade->ratePerMsec > 0.0f) {
@@ -4948,8 +4948,8 @@ qboolean MSS_UpdateBackgroundVolume(int32_t backgroundIndex,
 void MSS_UpdateVolume(mss_channel_volume_t *volume,
                       int32_t elapsedMsec)
 {
-    long double updated =
-        (long double)elapsedMsec * volume->ratePerMsec + volume->current;
+    WIDE_FLOAT updated =
+        (WIDE_FLOAT)elapsedMsec * volume->ratePerMsec + volume->current;
     volume->current = (float)updated; /* FST [ecx], x87 value retained */
     /* The x87 status test puts unordered rates on the nonnegative path. */
     if (!(volume->ratePerMsec < 0.0f)) {
@@ -4976,7 +4976,7 @@ void MSS_UpdateMasterVolumes(int32_t elapsedMsec)
         mss_channel_volume_t *const volume = &mss_channelVolumes[channel];
         /* The inlined Windows copies use FSTP and reload current before the
          * target compare, unlike standalone MSS_UpdateVolume's retained ST0. */
-        float updated = (float)((long double)elapsedMsec * volume->ratePerMsec +
+        float updated = (float)((WIDE_FLOAT)elapsedMsec * volume->ratePerMsec +
                                 volume->current);
         volume->current = updated;
         if (!(volume->ratePerMsec < 0.0f)) {
@@ -4995,7 +4995,7 @@ void MSS_UpdateMasterVolumes(int32_t elapsedMsec)
             return;
     } else {
         float updated =
-            (float)((long double)elapsedMsec * mss_masterVolume.ratePerMsec +
+            (float)((WIDE_FLOAT)elapsedMsec * mss_masterVolume.ratePerMsec +
                     mss_masterVolume.current);
         mss_masterVolume.current = updated;
         if (!(mss_masterVolume.ratePerMsec < 0.0f)) {
@@ -5076,60 +5076,60 @@ void MSS_Update3DChannel(int32_t channelIndex)
     MSS_Set3DPosition(sample, position);
 
     const float minimumDistance = (float)(
-        (long double)oneMinusBlend *
-            (long double)alias->distanceMin +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->distanceMin);
+        (WIDE_FLOAT)oneMinusBlend *
+            (WIDE_FLOAT)alias->distanceMin +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->distanceMin);
     const float maximumDistance = (float)(
-        (long double)oneMinusBlend *
-            (long double)alias->distanceMax +
-        (long double)aliasBlend *
-            (long double)secondaryAlias->distanceMax);
+        (WIDE_FLOAT)oneMinusBlend *
+            (WIDE_FLOAT)alias->distanceMax +
+        (WIDE_FLOAT)aliasBlend *
+            (WIDE_FLOAT)secondaryAlias->distanceMax);
     vec3_t listenerDelta;
     for (int32_t component = 0; component < 3; ++component) {
         listenerDelta[component] =
             mss_listenerOrigin[component] - position[component];
     }
     const float distance = (float)coduomp_crt_sqrtl(
-        ((long double)listenerDelta[2] * listenerDelta[2] +
-         (long double)listenerDelta[1] * listenerDelta[1]) +
-        (long double)listenerDelta[0] * listenerDelta[0]);
+        ((WIDE_FLOAT)listenerDelta[2] * listenerDelta[2] +
+         (WIDE_FLOAT)listenerDelta[1] * listenerDelta[1]) +
+        (WIDE_FLOAT)listenerDelta[0] * listenerDelta[0]);
 
     const float distancePastMinimum = (float)(
-        (long double)distance - (long double)minimumDistance);
+        (WIDE_FLOAT)distance - (WIDE_FLOAT)minimumDistance);
     float attenuation;
     if (distancePastMinimum <= 0.0f) {
         attenuation = 1.0f;
     } else {
         const float fraction = (float)(
-            (long double)distancePastMinimum /
-            ((long double)maximumDistance -
-             (long double)minimumDistance));
+            (WIDE_FLOAT)distancePastMinimum /
+            ((WIDE_FLOAT)maximumDistance -
+             (WIDE_FLOAT)minimumDistance));
         if (fraction >= 1.0f)
             attenuation = 0.0f;
         else
-            attenuation = (float)((long double)1.0f -
-                                  (long double)fraction);
+            attenuation = (float)((WIDE_FLOAT)1.0f -
+                                  (WIDE_FLOAT)fraction);
     }
     float volume = (float)(
-        (long double)channel->logicalVolume *
-        (long double)attenuation);
+        (WIDE_FLOAT)channel->logicalVolume *
+        (WIDE_FLOAT)attenuation);
 
     if (mss_anyMasters && alias->isSlave) {
         const float slaveVolume = (float)(
-            (long double)oneMinusBlend *
-                (long double)alias->slavePercentage +
-            (long double)aliasBlend *
-                (long double)secondaryAlias->slavePercentage);
+            (WIDE_FLOAT)oneMinusBlend *
+                (WIDE_FLOAT)alias->slavePercentage +
+            (WIDE_FLOAT)aliasBlend *
+                (WIDE_FLOAT)secondaryAlias->slavePercentage);
         if (volume > slaveVolume)
             volume = slaveVolume;
     }
 
     volume = (float)(
-        (long double)volume *
-        (long double)mss_channelVolumes[alias->channel].current);
+        (WIDE_FLOAT)volume *
+        (WIDE_FLOAT)mss_channelVolumes[alias->channel].current);
     const float sampleVolume = (float)(
-        (long double)mss_effectVolume * (long double)volume);
+        (WIDE_FLOAT)mss_effectVolume * (WIDE_FLOAT)volume);
     audio_set_3D_sample_volume(sample, sampleVolume);
 }
 
@@ -5142,23 +5142,23 @@ void MSS_Update2DChannel(int32_t channelIndex)
     mss_channel_info_t *const channel =
         &mss_channelInfo[channelIndex];
     snd_alias_t *const alias = channel->alias;
-    long double volume = (long double)channel->logicalVolume;
+    WIDE_FLOAT volume = (WIDE_FLOAT)channel->logicalVolume;
 
     if (mss_anyMasters && alias->isSlave) {
         const float aliasBlend = channel->aliasBlend;
         const float slaveVolume = (float)(
-            ((long double)1.0f - (long double)aliasBlend) *
-                (long double)alias->slavePercentage +
-            (long double)aliasBlend *
-                (long double)channel->secondaryAlias->slavePercentage);
-        if (volume > (long double)slaveVolume)
-            volume = (long double)slaveVolume;
+            ((WIDE_FLOAT)1.0f - (WIDE_FLOAT)aliasBlend) *
+                (WIDE_FLOAT)alias->slavePercentage +
+            (WIDE_FLOAT)aliasBlend *
+                (WIDE_FLOAT)channel->secondaryAlias->slavePercentage);
+        if (volume > (WIDE_FLOAT)slaveVolume)
+            volume = (WIDE_FLOAT)slaveVolume;
     }
 
-    volume *= (long double)mss_channelVolumes[alias->channel].current;
+    volume *= (WIDE_FLOAT)mss_channelVolumes[alias->channel].current;
     audio_set_sample_volume_pan(
         mss_2dSampleHandles[channelIndex - MSS_2D_CHANNEL_FIRST],
-        (float)((long double)mss_effectVolume * volume), 0.5f);
+        (float)((WIDE_FLOAT)mss_effectVolume * volume), 0.5f);
 }
 
 /* Source: CoDUOMP.exe 0x00454420..0x0045452e.
@@ -5191,23 +5191,23 @@ void MSS_UpdateStreamChannel(int32_t channelIndex,
         MSS_SpatializeStream(streamIndex, &volume, &pan);
     }
 
-    long double volumeWide = (long double)volume;
+    WIDE_FLOAT volumeWide = (WIDE_FLOAT)volume;
     if (mss_anyMasters && alias->isSlave) {
         const float aliasBlend = channel->aliasBlend;
         const float slaveVolume = (float)(
-            ((long double)1.0f - (long double)aliasBlend) *
-                (long double)alias->slavePercentage +
-            (long double)aliasBlend *
-                (long double)channel->secondaryAlias->slavePercentage);
-        if (volumeWide > (long double)slaveVolume)
-            volumeWide = (long double)slaveVolume;
+            ((WIDE_FLOAT)1.0f - (WIDE_FLOAT)aliasBlend) *
+                (WIDE_FLOAT)alias->slavePercentage +
+            (WIDE_FLOAT)aliasBlend *
+                (WIDE_FLOAT)channel->secondaryAlias->slavePercentage);
+        if (volumeWide > (WIDE_FLOAT)slaveVolume)
+            volumeWide = (WIDE_FLOAT)slaveVolume;
     }
 
     volumeWide *=
-        (long double)mss_channelVolumes[alias->channel].current;
+        (WIDE_FLOAT)mss_channelVolumes[alias->channel].current;
     audio_set_stream_volume_pan(
         mss_streamHandles[streamIndex],
-        (float)((long double)mss_effectVolume * volumeWide), pan);
+        (float)((WIDE_FLOAT)mss_effectVolume * volumeWide), pan);
 }
 
 /* Source: CoDUOMP.exe 0x00454530..0x0045464f.
@@ -5311,9 +5311,9 @@ void MSS_SetEnvironmentEffects(const char *roomType, float reverbLevel,
     if (fadeMsec < 1)
         fadeMsec = 1;
     mss_reverbRate = (float)(
-        ((long double)mss_reverbTarget -
-         (long double)mss_reverbLevel) /
-        (long double)fadeMsec);
+        ((WIDE_FLOAT)mss_reverbTarget -
+         (WIDE_FLOAT)mss_reverbLevel) /
+        (WIDE_FLOAT)fadeMsec);
 }
 
 /* Source: CoDUOMP.exe 0x00454820..0x00454a5e.
@@ -5337,8 +5337,8 @@ void MSS_UpdateRoomEffects(int32_t elapsedMsec)
         return;
 
     mss_reverbLevel = (float)(
-        (long double)elapsedMsec * (long double)mss_reverbRate +
-        (long double)mss_reverbLevel);
+        (WIDE_FLOAT)elapsedMsec * (WIDE_FLOAT)mss_reverbRate +
+        (WIDE_FLOAT)mss_reverbLevel);
     if ((!(mss_reverbRate < 0.0f) &&
          mss_reverbLevel >= mss_reverbTarget) ||
         (mss_reverbRate < 0.0f &&
@@ -5404,8 +5404,8 @@ void MSS_UpdateTimeScale(void)
                 audio_3D_sample_playback_rate(sample);
             audio_set_3D_sample_playback_rate(
                 sample, FastRound((float)(
-                    (long double)playbackRate *
-                    (long double)rateScale)));
+                    (WIDE_FLOAT)playbackRate *
+                    (WIDE_FLOAT)rateScale)));
         }
     }
 
@@ -5420,8 +5420,8 @@ void MSS_UpdateTimeScale(void)
             const int32_t playbackRate = audio_stream_playback_rate(stream);
             audio_set_stream_playback_rate(
                 stream, FastRound((float)(
-                    (long double)playbackRate *
-                    (long double)rateScale)));
+                    (WIDE_FLOAT)playbackRate *
+                    (WIDE_FLOAT)rateScale)));
         }
     }
 
@@ -5436,8 +5436,8 @@ void MSS_UpdateTimeScale(void)
             const int32_t playbackRate = audio_sample_playback_rate(sample);
             audio_set_sample_playback_rate(
                 sample, FastRound((float)(
-                    (long double)playbackRate *
-                    (long double)rateScale)));
+                    (WIDE_FLOAT)playbackRate *
+                    (WIDE_FLOAT)rateScale)));
         }
     }
 }
@@ -5557,42 +5557,42 @@ void MSS_SpatializeStream(int32_t streamIndex, float *volume, float *pan)
     }
     const float distance = VectorNormalize(direction);
     const float rightProjection = (float)(
-        (long double)mss_listenerAxis[1][2] * (long double)direction[2] +
-        (long double)mss_listenerAxis[1][1] * (long double)direction[1] +
-        (long double)mss_listenerAxis[1][0] * (long double)direction[0]);
+        (WIDE_FLOAT)mss_listenerAxis[1][2] * (WIDE_FLOAT)direction[2] +
+        (WIDE_FLOAT)mss_listenerAxis[1][1] * (WIDE_FLOAT)direction[1] +
+        (WIDE_FLOAT)mss_listenerAxis[1][0] * (WIDE_FLOAT)direction[0]);
 
-    const long double oneMinusBlendWide =
-        (long double)1.0f - (long double)channel->aliasBlend;
+    const WIDE_FLOAT oneMinusBlendWide =
+        (WIDE_FLOAT)1.0f - (WIDE_FLOAT)channel->aliasBlend;
     const float oneMinusBlend = (float)oneMinusBlendWide;
     const float minimumDistance = (float)(
-        oneMinusBlendWide * (long double)channel->alias->distanceMin +
-        (long double)channel->aliasBlend *
-            (long double)channel->secondaryAlias->distanceMin);
-    const long double distancePastMinimum =
-        (long double)distance - (long double)minimumDistance;
+        oneMinusBlendWide * (WIDE_FLOAT)channel->alias->distanceMin +
+        (WIDE_FLOAT)channel->aliasBlend *
+            (WIDE_FLOAT)channel->secondaryAlias->distanceMin);
+    const WIDE_FLOAT distancePastMinimum =
+        (WIDE_FLOAT)distance - (WIDE_FLOAT)minimumDistance;
 
-    long double attenuation;
-    if (distancePastMinimum <= (long double)0.0f) {
-        attenuation = (long double)1.0f;
+    WIDE_FLOAT attenuation;
+    if (distancePastMinimum <= (WIDE_FLOAT)0.0f) {
+        attenuation = (WIDE_FLOAT)1.0f;
     } else {
-        const long double maximumDistance =
-            (long double)oneMinusBlend *
-                (long double)channel->alias->distanceMax +
-            (long double)channel->aliasBlend *
-                (long double)channel->secondaryAlias->distanceMax;
-        const long double fraction =
+        const WIDE_FLOAT maximumDistance =
+            (WIDE_FLOAT)oneMinusBlend *
+                (WIDE_FLOAT)channel->alias->distanceMax +
+            (WIDE_FLOAT)channel->aliasBlend *
+                (WIDE_FLOAT)channel->secondaryAlias->distanceMax;
+        const WIDE_FLOAT fraction =
             distancePastMinimum /
-            (maximumDistance - (long double)minimumDistance);
-        if (fraction >= (long double)1.0f)
-            attenuation = (long double)0.0f;
+            (maximumDistance - (WIDE_FLOAT)minimumDistance);
+        if (fraction >= (WIDE_FLOAT)1.0f)
+            attenuation = (WIDE_FLOAT)0.0f;
         else
-            attenuation = (long double)1.0f - fraction;
+            attenuation = (WIDE_FLOAT)1.0f - fraction;
     }
 
-    *volume = (float)((long double)*volume * attenuation);
-    *pan = (float)(((long double)1.0f -
-                    (long double)rightProjection) *
-                   (long double)0.5f);
+    *volume = (float)((WIDE_FLOAT)*volume * attenuation);
+    *pan = (float)(((WIDE_FLOAT)1.0f -
+                    (WIDE_FLOAT)rightProjection) *
+                   (WIDE_FLOAT)0.5f);
 }
 
 /* Source: CoDUOMP.exe 0x004511a0..0x00451322.
@@ -5621,17 +5621,17 @@ void MSS_SetChannelInfo(int32_t channelIndex, int32_t effectId,
                       effectId, (intptr_t)effectOrigin,
                       (intptr_t)effectAxis, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         const float deltaX = (float)(
-            (long double)position[0] - (long double)effectOrigin[0]);
-        const long double deltaY =
-            (long double)position[1] - (long double)effectOrigin[1];
-        const long double deltaZ =
-            (long double)position[2] - (long double)effectOrigin[2];
+            (WIDE_FLOAT)position[0] - (WIDE_FLOAT)effectOrigin[0]);
+        const WIDE_FLOAT deltaY =
+            (WIDE_FLOAT)position[1] - (WIDE_FLOAT)effectOrigin[1];
+        const WIDE_FLOAT deltaZ =
+            (WIDE_FLOAT)position[2] - (WIDE_FLOAT)effectOrigin[2];
         for (int32_t axis = 0; axis < 3; ++axis) {
             channel->effectOffset[axis] = (float)(
-                (long double)effectAxis[axis][2] * deltaZ +
-                (long double)effectAxis[axis][1] * deltaY +
-                (long double)effectAxis[axis][0] *
-                    (long double)deltaX);
+                (WIDE_FLOAT)effectAxis[axis][2] * deltaZ +
+                (WIDE_FLOAT)effectAxis[axis][1] * deltaY +
+                (WIDE_FLOAT)effectAxis[axis][0] *
+                    (WIDE_FLOAT)deltaX);
         }
     } else {
         channel->effectOffset[2] = 0.0f;

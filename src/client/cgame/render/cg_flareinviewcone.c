@@ -68,11 +68,11 @@ qboolean CG_FlareInViewCone(const centity_t *entity /* ECX */,
     /* 0x3001e534/0x3001e546: (view->origin[2] + view->eyeHeight) is rounded to a
      * float slot and reloaded at 0x3001e562 before the origin[2] subtraction
      * (Class 1) -- an explicit float temp forces that intermediate rounding. */
-    float eyePointZ = (float)((long double)ps->psOrigin[2] +
-                              (long double)ps->viewHeightCurrent);
-    dir[0] = (float)((long double)ps->psOrigin[0] - (long double)origin[0]);
-    dir[1] = (float)((long double)ps->psOrigin[1] - (long double)origin[1]);
-    dir[2] = (float)((long double)eyePointZ - (long double)origin[2]);
+    float eyePointZ = (float)((WIDE_FLOAT)ps->psOrigin[2] +
+                              (WIDE_FLOAT)ps->viewHeightCurrent);
+    dir[0] = (float)((WIDE_FLOAT)ps->psOrigin[0] - (WIDE_FLOAT)origin[0]);
+    dir[1] = (float)((WIDE_FLOAT)ps->psOrigin[1] - (WIDE_FLOAT)origin[1]);
+    dir[2] = (float)((WIDE_FLOAT)eyePointZ - (WIDE_FLOAT)origin[2]);
 
     /* Normalize in place; VectorNormalize returns the original length. */
     float dist = VectorNormalize(dir);
@@ -92,19 +92,19 @@ qboolean CG_FlareInViewCone(const centity_t *entity /* ECX */,
      * FSINCOS produces cos on top of the stack (ST0) and sin in ST1; the stores
      * (FSTP [cos_slot]; FSTP [sin_slot]) confirm cos-first / sin-second.
      */
-    float yawRadians = (float)((long double)ps->viewAngles[1] *
-                               (long double)CG_DEG2RAD);
+    float yawRadians = (float)((WIDE_FLOAT)ps->viewAngles[1] *
+                               (WIDE_FLOAT)CG_DEG2RAD);
     float s1;
     float c1;
     coduo_x87_sincosf(yawRadians, &s1, &c1);
-    float pitchRadians = (float)((long double)ps->viewAngles[0] *
-                                 (long double)CG_DEG2RAD);
+    float pitchRadians = (float)((WIDE_FLOAT)ps->viewAngles[0] *
+                                 (WIDE_FLOAT)CG_DEG2RAD);
     float s0;
     float c0;
     coduo_x87_sincosf(pitchRadians, &s0, &c0);
 
-    float forward0 = (float)((long double)c0 * (long double)c1);
-    float forward1 = (float)((long double)c0 * (long double)s1);
+    float forward0 = (float)((WIDE_FLOAT)c0 * (WIDE_FLOAT)c1);
+    float forward1 = (float)((WIDE_FLOAT)c0 * (WIDE_FLOAT)s1);
     float forward2 = -s0;       /* [esp+0x38] via FCHS */
 
     /* dot = forward . dir (dir is unit) == cos(angle between view forward and the
@@ -113,17 +113,17 @@ qboolean CG_FlareInViewCone(const centity_t *entity /* ECX */,
     /* 0x3001e61a..0x3001e636: one unbroken FMUL/FADDP chain with a single trailing
      * FSTP -- the dot product rounds once, not once per term (Class 2). */
     float dot = (float)(
-        (long double)forward2 * (long double)dir[2] +
-        (long double)forward1 * (long double)dir[1] +
-        (long double)forward0 * (long double)dir[0]);
+        (WIDE_FLOAT)forward2 * (WIDE_FLOAT)dir[2] +
+        (WIDE_FLOAT)forward1 * (WIDE_FLOAT)dir[1] +
+        (WIDE_FLOAT)forward0 * (WIDE_FLOAT)dir[0]);
 
     /* Distance-scaled cone bound; a flare passes when dot <= threshold (the
      * direction toward the eye is sufficiently anti-parallel to view forward,
      * i.e. the effect is ahead of the eye within the cone). */
     float threshold = (float)(
-        (long double)CG_FLARE_CONE_BASE -
-        ((long double)dist * (long double)CG_FLARE_INV_MAX_DIST) *
-            (long double)CG_FLARE_CONE_SLOPE);
+        (WIDE_FLOAT)CG_FLARE_CONE_BASE -
+        ((WIDE_FLOAT)dist * (WIDE_FLOAT)CG_FLARE_INV_MAX_DIST) *
+            (WIDE_FLOAT)CG_FLARE_CONE_SLOPE);
 
     /* TEST AH,0x41/JNZ accepts less, equal, and unordered; only ordered greater
      * reaches the false return. `!(>)` preserves that unordered edge. */

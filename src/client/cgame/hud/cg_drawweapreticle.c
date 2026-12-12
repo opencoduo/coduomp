@@ -24,7 +24,7 @@ enum weaponOverlayReticle_e {
                           CG_FloatBits((s2_)), CG_FloatBits((t2_)), \
                           (int32_t)(shader_))
 
-long double CG_DrawWeapReticle(void)
+WIDE_FLOAT CG_DrawWeapReticle(void)
 {
     weaponInfo_t *weapon;
     int32_t weaponIndex;
@@ -51,22 +51,22 @@ long double CG_DrawWeapReticle(void)
      * both overlay dimensions. */
     float widthScale = cgs.screenXScale;
     weapon = cg.currentWeaponInfo;
-    width = (float)((long double)widthScale *
-                    (long double)weapon->adsOverlayWidth);
-    height = (float)((long double)cgs.screenYScale *
-                     (long double)weapon->adsOverlayHeight);
+    width = (float)((WIDE_FLOAT)widthScale *
+                    (WIDE_FLOAT)weapon->adsOverlayWidth);
+    height = (float)((WIDE_FLOAT)cgs.screenYScale *
+                     (WIDE_FLOAT)weapon->adsOverlayHeight);
     /* cg.refdef.x/y/width/height are FILD'd / FIADD'd (integer) with no FSTP DWORD
      * (0x30019670 FILD width; FMUL 0.5f; 0x3001967e FIADD x, and the y/height pair
      * at 0x30019692/0x300196a0), so the implicit int->float conversions stay exact;
      * no (float) casts (they would round under -std=c11). One store rounding each. */
-    centerX = (float)(((long double)cgs.screenXScale *
-                       (long double)projectedX) +
-                      (long double)cg.refdef.width * 0.5f +
-                      (long double)cg.refdef.x);
-    centerY = (float)(((long double)cgs.screenYScale *
-                       (long double)projectedY) +
-                      (long double)cg.refdef.height * 0.5f +
-                      (long double)cg.refdef.y);
+    centerX = (float)(((WIDE_FLOAT)cgs.screenXScale *
+                       (WIDE_FLOAT)projectedX) +
+                      (WIDE_FLOAT)cg.refdef.width * 0.5f +
+                      (WIDE_FLOAT)cg.refdef.x);
+    centerY = (float)(((WIDE_FLOAT)cgs.screenYScale *
+                       (WIDE_FLOAT)projectedY) +
+                      (WIDE_FLOAT)cg.refdef.height * 0.5f +
+                      (WIDE_FLOAT)cg.refdef.y);
     color[3] = overlayFrac;
     trap_R_SetColor(color);
 
@@ -84,8 +84,8 @@ long double CG_DrawWeapReticle(void)
          * used cg.refdef.x/y as the origin, which would offset the mask whenever the
          * viewport is inset (splitscreen/letterbox). (centerX/centerY above DO use
          * cg.refdef.x/y -- 0x3001967e/0x30019692 fiadd -- and are unchanged.) */
-        left = (float)((long double)centerX - (long double)width * 0.5f);
-        top = (float)((long double)centerY - (long double)height * 0.5f);
+        left = (float)((WIDE_FLOAT)centerX - (WIDE_FLOAT)width * 0.5f);
+        top = (float)((WIDE_FLOAT)centerY - (WIDE_FLOAT)height * 0.5f);
 
         DRAW_RETICLE_PIC(left, top, width, height, 0.0f, 0.0f, 1.0f, 1.0f,
                          shader);
@@ -93,7 +93,7 @@ long double CG_DrawWeapReticle(void)
             /* 0x30019737: full-viewport-height strip -- y=viewTop (PUSH 0 @0x3001974e),
              * h=viewBottom-viewTop (FILD cg.refdef.height @0x30019737), NOT the scope
              * band top/height a prior pass used (which left the corners unmasked). */
-            long double viewHeight = (long double)cg.refdef.height;
+            WIDE_FLOAT viewHeight = (WIDE_FLOAT)cg.refdef.height;
             DRAW_RETICLE_PIC(0.0f, 0.0f, left,
                              viewHeight,
                              0.0f, 0.0f, 0.0f, 1.0f, shader);
@@ -101,14 +101,14 @@ long double CG_DrawWeapReticle(void)
 
         /* The right edge is formed only after the first draw and optional
          * left-strip draw. 0x30019766 then loads the current viewport width. */
-        float right = (float)((long double)left + (long double)width);
-        long double viewRight = (long double)cg.refdef.width;
+        float right = (float)((WIDE_FLOAT)left + (WIDE_FLOAT)width);
+        WIDE_FLOAT viewRight = (WIDE_FLOAT)cg.refdef.width;
         if (right < viewRight) {
             /* 0x30019779: full-height strip (y=viewTop, h=viewBottom-viewTop) with
              * texcoords (s1,t1,s2,t2)=(0,0,0,1) -- 0x30019789/0x3001978d PUSH 0 for
              * s2/s1. A prior pass used the scope band top/height and s1=s2=1.0. */
-            long double viewHeight = (long double)cg.refdef.height;
-            DRAW_RETICLE_PIC(right, 0.0f, viewRight - (long double)right,
+            WIDE_FLOAT viewHeight = (WIDE_FLOAT)cg.refdef.height;
+            DRAW_RETICLE_PIC(right, 0.0f, viewRight - (WIDE_FLOAT)right,
                              viewHeight,
                              0.0f, 0.0f, 0.0f, 1.0f, shader);
         }
@@ -119,8 +119,8 @@ long double CG_DrawWeapReticle(void)
 
         /* Likewise, the bottom edge and viewport-height load occur only after
          * the top-strip call site. */
-        float bottom = (float)((long double)top + (long double)height);
-        long double viewBottom = (long double)cg.refdef.height;
+        float bottom = (float)((WIDE_FLOAT)top + (WIDE_FLOAT)height);
+        WIDE_FLOAT viewBottom = (WIDE_FLOAT)cg.refdef.height;
         if (bottom < viewBottom) {
             /* 0x300197f9: texcoords (s1,t1,s2,t2)=(0,0,1,0) -- 0x300197fe/0x30019805
              * PUSH 0 for t2/t1 (same edge coords as the top bar). A prior pass used
@@ -142,21 +142,21 @@ long double CG_DrawWeapReticle(void)
          * so it is long double; a float `size` would round it before the two
          * multiplies. cg.refdef.x/y/width/height are FILD/FIADD'd exact (no FSTP),
          * so no (float) casts on them either. */
-        long double size = weapon->reticleCenterSize;
-        float w = (float)((long double)cgs.screenXScale * size);
+        WIDE_FLOAT size = weapon->reticleCenterSize;
+        float w = (float)((WIDE_FLOAT)cgs.screenXScale * size);
         qhandle_t centerShader =
             cg_weaponInfos[weaponIndex].reticleCenterShader;
-        float h = (float)((long double)cgs.screenYScale * size);
+        float h = (float)((WIDE_FLOAT)cgs.screenYScale * size);
         /* 0x30019886..0x300198ac stages Y first, then 0x300198b0..0x300198cc
          * computes X. */
-        float y = (float)(((long double)cgs.screenYScale *
-                           (long double)projectedY) +
-                          ((long double)cg.refdef.height - (long double)h) * 0.5f +
-                          (long double)cg.refdef.y);
-        float x = (float)(((long double)cgs.screenXScale *
-                           (long double)projectedX) +
-                          ((long double)cg.refdef.width - (long double)w) * 0.5f +
-                          (long double)cg.refdef.x);
+        float y = (float)(((WIDE_FLOAT)cgs.screenYScale *
+                           (WIDE_FLOAT)projectedY) +
+                          ((WIDE_FLOAT)cg.refdef.height - (WIDE_FLOAT)h) * 0.5f +
+                          (WIDE_FLOAT)cg.refdef.y);
+        float x = (float)(((WIDE_FLOAT)cgs.screenXScale *
+                           (WIDE_FLOAT)projectedX) +
+                          ((WIDE_FLOAT)cg.refdef.width - (WIDE_FLOAT)w) * 0.5f +
+                          (WIDE_FLOAT)cg.refdef.x);
         DRAW_RETICLE_PIC(x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f,
                          centerShader);
         break;
@@ -176,18 +176,18 @@ long double CG_DrawWeapReticle(void)
         color[1] = 0.0f;
         color[0] = 0.0f;
         trap_R_SetColor(color);
-        verticalHeight = (float)((long double)height * 0.9f);
-        verticalX = (float)((long double)centerX - 1.0L);
+        verticalHeight = (float)((WIDE_FLOAT)height * 0.9f);
+        verticalX = (float)((WIDE_FLOAT)centerX - 1.0L);
         DRAW_RETICLE_PIC(verticalX, centerY, 3.0f, verticalHeight,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineShader);
-        horizontalWidth = (float)((long double)width * 0.75f);
-        horizontalY = (float)((long double)centerY - 1.0L);
-        leftX = (float)((long double)centerX - (long double)width * 0.9f);
+        horizontalWidth = (float)((WIDE_FLOAT)width * 0.75f);
+        horizontalY = (float)((WIDE_FLOAT)centerY - 1.0L);
+        leftX = (float)((WIDE_FLOAT)centerX - (WIDE_FLOAT)width * 0.9f);
         DRAW_RETICLE_PIC(leftX, horizontalY, horizontalWidth, 3.0f,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineHShader);
-        rightX = (float)((long double)centerX + (long double)width * 0.15f);
+        rightX = (float)((WIDE_FLOAT)centerX + (WIDE_FLOAT)width * 0.15f);
         DRAW_RETICLE_PIC(rightX, horizontalY, horizontalWidth, 3.0f,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineHShader);
@@ -206,17 +206,17 @@ long double CG_DrawWeapReticle(void)
         color[1] = 0.0f;
         color[0] = 0.0f;
         trap_R_SetColor(color);
-        verticalHeight = (float)((long double)height * 1.8f);
-        verticalY = (float)((long double)centerY -
-                            (long double)height * 0.9f);
-        verticalX = (float)((long double)centerX - 1.0L);
+        verticalHeight = (float)((WIDE_FLOAT)height * 1.8f);
+        verticalY = (float)((WIDE_FLOAT)centerY -
+                            (WIDE_FLOAT)height * 0.9f);
+        verticalX = (float)((WIDE_FLOAT)centerX - 1.0L);
         DRAW_RETICLE_PIC(verticalX, verticalY, 3.0f, verticalHeight,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineShader);
-        horizontalWidth = (float)((long double)width * 1.8f);
-        horizontalY = (float)((long double)centerY - 1.0L);
-        horizontalX = (float)((long double)centerX -
-                              (long double)width * 0.9f);
+        horizontalWidth = (float)((WIDE_FLOAT)width * 1.8f);
+        horizontalY = (float)((WIDE_FLOAT)centerY - 1.0L);
+        horizontalX = (float)((WIDE_FLOAT)centerX -
+                              (WIDE_FLOAT)width * 0.9f);
         DRAW_RETICLE_PIC(horizontalX, horizontalY, horizontalWidth, 3.0f,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineHShader);
@@ -235,18 +235,18 @@ long double CG_DrawWeapReticle(void)
         color[1] = 0.0f;
         color[0] = 0.0f;
         trap_R_SetColor(color);
-        verticalHeight = (float)((long double)height * 0.9f);
-        verticalX = (float)((long double)centerX - 1.0L);
+        verticalHeight = (float)((WIDE_FLOAT)height * 0.9f);
+        verticalX = (float)((WIDE_FLOAT)centerX - 1.0L);
         DRAW_RETICLE_PIC(verticalX, centerY, 3.0f, verticalHeight,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineShader);
-        horizontalWidth = (float)((long double)width * 0.75f);
-        horizontalY = (float)((long double)centerY - 1.0L);
-        leftX = (float)((long double)centerX - (long double)width * 0.9f);
+        horizontalWidth = (float)((WIDE_FLOAT)width * 0.75f);
+        horizontalY = (float)((WIDE_FLOAT)centerY - 1.0L);
+        leftX = (float)((WIDE_FLOAT)centerX - (WIDE_FLOAT)width * 0.9f);
         DRAW_RETICLE_PIC(leftX, horizontalY, horizontalWidth, 3.0f,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineHShader);
-        rightX = (float)((long double)centerX + (long double)width * 0.15f);
+        rightX = (float)((WIDE_FLOAT)centerX + (WIDE_FLOAT)width * 0.15f);
         DRAW_RETICLE_PIC(rightX, horizontalY, horizontalWidth, 3.0f,
                          0.0f, 0.0f, 1.0f, 1.0f,
                          cgs.media.hudSoftLineHShader);
@@ -255,7 +255,7 @@ long double CG_DrawWeapReticle(void)
     }
 
     trap_R_SetColor(NULL);
-    return 1.0L - (long double)overlayFrac;
+    return 1.0L - (WIDE_FLOAT)overlayFrac;
 }
 
 #undef DRAW_RETICLE_PIC

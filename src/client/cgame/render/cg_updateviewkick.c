@@ -41,8 +41,8 @@ void CG_UpdateViewKick(void)
         /* MOV [ESP+4],5 ; if (ESI <= 5) MOV [ESP+4],ESI  -> step = min(remaining,5).
          * FILD [ESP+4] ; FMUL 0.001f -> dt in seconds (this substep). */
         int32_t stepMs = (remaining > 5) ? 5 : remaining;
-        const long double dt =
-            (long double)stepMs * (long double)0.001f;
+        const WIDE_FLOAT dt =
+            (WIDE_FLOAT)stepMs * (WIDE_FLOAT)0.001f;
 
         /* Inner loop: ECX walks cg.viewKickAngles[0..2]; [ECX-0xc] is the
          * matching cg.viewKickVel[i] (the two vec3s are adjacent in memory). */
@@ -86,8 +86,8 @@ void CG_UpdateViewKick(void)
                 }
 
                 /* FMUL st,st(1) (dt) ; FADD vel ; FSTP vel. */
-                vel = (float)((long double)accel * dt +
-                              (long double)vel);
+                vel = (float)((WIDE_FLOAT)accel * dt +
+                              (WIDE_FLOAT)vel);
                 cg.viewKickVel[i] = vel;
             }
 
@@ -95,19 +95,19 @@ void CG_UpdateViewKick(void)
              * step = dt * vel ; if (step * ang < 0) step *= 0.06f  (damp when the
              * motion is toward center; TEST AH,0x5 / JP keeps step when ordered
              * and >= 0). */
-            long double angleStep = dt * (long double)vel;
-            if (angleStep * (long double)ang < (long double)0.0f) {
-                angleStep *= (long double)0.06f;
+            WIDE_FLOAT angleStep = dt * (WIDE_FLOAT)vel;
+            if (angleStep * (WIDE_FLOAT)ang < (WIDE_FLOAT)0.0f) {
+                angleStep *= (WIDE_FLOAT)0.06f;
             }
 
             /* newAng = step + ang. If newAng * ang < 0 the offset crossed zero:
              * clamp both offset and velocity to 0 (0x3003fb2b). */
-            const long double newAng = angleStep + (long double)ang;
-            const long double crossingProduct = newAng * (long double)ang;
+            const WIDE_FLOAT newAng = angleStep + (WIDE_FLOAT)ang;
+            const WIDE_FLOAT crossingProduct = newAng * (WIDE_FLOAT)ang;
             /* TEST AH,0x01 takes the reset path for both a negative product
              * (C0) and unordered/NaN (C0|C2|C3). */
             if (isnan(crossingProduct) ||
-                crossingProduct < (long double)0.0f) {
+                crossingProduct < (WIDE_FLOAT)0.0f) {
                 cg.viewKickAngles[i] = 0.0f;
                 cg.viewKickVel[i] = 0.0f;
                 continue;

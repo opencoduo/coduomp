@@ -22,13 +22,13 @@
  */
 
 
-long double BG_GetBobCycle(const playerState_t *ps)
+WIDE_FLOAT BG_GetBobCycle(const playerState_t *ps)
 {
-    return (long double)(uint8_t)ps->bobCycle * 0.0246399436f +
+    return (WIDE_FLOAT)(uint8_t)ps->bobCycle * 0.0246399436f +
            6.2831854820f;
 }
 
-long double BG_GetVerticalBobFactor(const playerState_t *ps, float phase,
+WIDE_FLOAT BG_GetVerticalBobFactor(const playerState_t *ps, float phase,
                                     float amplitude, float maxAmplitude)
 {
     float stanceScale;
@@ -42,21 +42,21 @@ long double BG_GetVerticalBobFactor(const playerState_t *ps, float phase,
         stanceScale = BG_BOB_AMPLITUDE_STANDING;
     }
 
-    const long double amplitudeWide =
-        (long double)stanceScale * (long double)amplitude;
+    const WIDE_FLOAT amplitudeWide =
+        (WIDE_FLOAT)stanceScale * (WIDE_FLOAT)amplitude;
     clampedAmplitude = (float)amplitudeWide;
-    if (amplitudeWide > (long double)maxAmplitude) {
+    if (amplitudeWide > (WIDE_FLOAT)maxAmplitude) {
         clampedAmplitude = maxAmplitude;
     }
 
-    const long double harmonic =
-        coduo_x87_sinl((long double)phase * 4.0f + 1.5707964f) * 0.2f;
-    const long double fundamental =
-        coduo_x87_sinl((long double)phase + (long double)phase);
+    const WIDE_FLOAT harmonic =
+        coduo_x87_sinl((WIDE_FLOAT)phase * 4.0f + 1.5707964f) * 0.2f;
+    const WIDE_FLOAT fundamental =
+        coduo_x87_sinl((WIDE_FLOAT)phase + (WIDE_FLOAT)phase);
     return (harmonic + fundamental) * clampedAmplitude * 0.75f;
 }
 
-long double BG_GetHorizontalBobFactor(const playerState_t *ps, float phase,
+WIDE_FLOAT BG_GetHorizontalBobFactor(const playerState_t *ps, float phase,
                                       float amplitude, float maxAmplitude)
 {
     float stanceScale;
@@ -69,12 +69,12 @@ long double BG_GetHorizontalBobFactor(const playerState_t *ps, float phase,
         stanceScale = BG_BOB_AMPLITUDE_STANDING;
     }
 
-    long double clampedAmplitude =
-        (long double)stanceScale * (long double)amplitude;
-    if (clampedAmplitude > (long double)maxAmplitude) {
+    WIDE_FLOAT clampedAmplitude =
+        (WIDE_FLOAT)stanceScale * (WIDE_FLOAT)amplitude;
+    if (clampedAmplitude > (WIDE_FLOAT)maxAmplitude) {
         clampedAmplitude = maxAmplitude;
     }
-    return coduo_x87_sinl((long double)phase) * clampedAmplitude;
+    return coduo_x87_sinl((WIDE_FLOAT)phase) * clampedAmplitude;
 }
 
 

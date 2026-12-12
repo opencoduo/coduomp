@@ -45,9 +45,9 @@ snd_alias_t *Com_PickSoundAlias(const char *name,
             totalWeight += cursor->selectionWeight;
             /* 0x00438471..0x00438493: the random product stays on the x87
              * stack into FCOMPP. */
-            if ((long double)cursor->selectionWeight *
+            if ((WIDE_FLOAT)cursor->selectionWeight *
                     SOUND_ALIAS_COMPAT_RANDOM_SCALE >
-                (long double)(float)coduo_server_rand() * totalWeight) {
+                (WIDE_FLOAT)(float)coduo_server_rand() * totalWeight) {
                 selectedAlias = cursor;
             }
 
@@ -68,9 +68,9 @@ snd_alias_t *Com_PickSoundAlias(const char *name,
                 if (maxPickSequence != cursor->pickSequence) {
                     totalWeight += cursor->selectionWeight;
                     /* 0x0043850b..0x0043852c: as above. */
-                    if ((long double)cursor->selectionWeight *
+                    if ((WIDE_FLOAT)cursor->selectionWeight *
                             SOUND_ALIAS_COMPAT_RANDOM_SCALE >
-                        (long double)(float)coduo_server_rand() * totalWeight) {
+                        (WIDE_FLOAT)(float)coduo_server_rand() * totalWeight) {
                         selectedAlias = cursor;
                     }
                 }

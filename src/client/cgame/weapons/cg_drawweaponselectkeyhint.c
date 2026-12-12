@@ -107,10 +107,10 @@ void CG_DrawWeapSlotBinding(const vec4_t params,
     block[6] = 1.0f;
     block[7] = 1.0f;
 
-    float shadowX = (float)((long double)x + (long double)1.0f);
-    float shadowY = (float)((((long double)y + (long double)1.0f) -
-                              (long double)4.0f) +
-                             (long double)9.600000381469727f);
+    float shadowX = (float)((WIDE_FLOAT)x + (WIDE_FLOAT)1.0f);
+    float shadowY = (float)((((WIDE_FLOAT)y + (WIDE_FLOAT)1.0f) -
+                              (WIDE_FLOAT)4.0f) +
+                             (WIDE_FLOAT)9.600000381469727f);
 
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(shadowX),
@@ -133,8 +133,8 @@ void CG_DrawWeapSlotBinding(const vec4_t params,
     block[6] = 1.0f;
     block[7] = 1.0f;
 
-    float foregroundY = (float)(((long double)y - (long double)4.0f) +
-                                (long double)9.600000381469727f);
+    float foregroundY = (float)(((WIDE_FLOAT)y - (WIDE_FLOAT)4.0f) +
+                                (WIDE_FLOAT)9.600000381469727f);
 
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(x),

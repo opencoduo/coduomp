@@ -123,10 +123,10 @@ float CG_DrawScoreboard_ListBanner(const cgScoreboardDrawCtx_t *drawCtx, float y
 
     /* 0x300370d2: banner bottom = Y + 24; if it has flowed past the bottom limit,
      * latch the overflow flag and stop. (FCOMP 432.0; TEST AH,0x41 => st0<=432.) */
-    long double bannerBottomWide =
-        (long double)y + (long double)CG_SB_BANNER_HEIGHT;
+    WIDE_FLOAT bannerBottomWide =
+        (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SB_BANNER_HEIGHT;
     float bannerBottom = (float)bannerBottomWide; /* 0x300370df FST retained */
-    if (bannerBottomWide > (long double)CG_SB_BOTTOM_LIMIT) {
+    if (bannerBottomWide > (WIDE_FLOAT)CG_SB_BOTTOM_LIMIT) {
         cg.scoreboardOverflowed = 1;                /* 0x300370f0 MOV [..],1 */
         return y;                                   /* 0x300370fa: return arg1 */
     }
@@ -237,7 +237,7 @@ float CG_DrawScoreboard_ListBanner(const cgScoreboardDrawCtx_t *drawCtx, float y
     /* 0x300372a6..0x300372f3: draw the team-name text (CG_R_TEXT_PAINT) at x=133,
      * y = arg1 + 18, scale 0.32, using the section color and the localized name. */
     float nameY = (float)(
-        (long double)y + (long double)CG_SB_NAME_Y_OFFSET);
+        (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SB_NAME_Y_OFFSET);
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits(CG_SB_NAME_X),
                   CG_FloatBits(nameY),
@@ -281,7 +281,7 @@ float CG_DrawScoreboard_ListBanner(const cgScoreboardDrawCtx_t *drawCtx, float y
                  * the shared FADD xCursor (0x30037396), whose FSTP DWORD at
                  * 0x300373a6 is the single rounding. Same shape as the sibling in
                  * cg_drawscoreboard_listcolumnheaders.c. */
-                long double xInCell;
+                WIDE_FLOAT xInCell;
                 if (col->mode == CG_SB_COLUMN_MODE_MEASURED) {
                     /* 0x30037358 trap 52: measure the text width. Args
                      * (push order): valueText, 0, bits(0.32f), 0 -> int32 width.
@@ -296,9 +296,9 @@ float CG_DrawScoreboard_ListBanner(const cgScoreboardDrawCtx_t *drawCtx, float y
                                       CG_FloatBits(CG_SB_TEXT_SCALE),
                                       0));
                     xInCell =
-                        (long double)boardWidth *
-                            (long double)col->widthFraction -
-                        (long double)textWidth;
+                        (WIDE_FLOAT)boardWidth *
+                            (WIDE_FLOAT)col->widthFraction -
+                        (WIDE_FLOAT)textWidth;
                 } else {
                     /* 0x3003738c FLD [0x3007bcec] = 0.0f. */
                     xInCell = CG_SB_ZERO;
@@ -327,9 +327,9 @@ float CG_DrawScoreboard_ListBanner(const cgScoreboardDrawCtx_t *drawCtx, float y
              * (FLD boardWidth; FMUL col->widthFraction via the pre-incremented
              * base-0x10 displacement == the current entry). */
             xCursor = (float)(
-                (long double)boardWidth *
-                    (long double)col->widthFraction +
-                (long double)xCursor);
+                (WIDE_FLOAT)boardWidth *
+                    (WIDE_FLOAT)col->widthFraction +
+                (WIDE_FLOAT)xCursor);
         }
     }
 

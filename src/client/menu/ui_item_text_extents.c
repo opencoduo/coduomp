@@ -27,8 +27,8 @@ void Item_SetTextExtents(itemDef_t *item, int32_t *width, int32_t *height,
         if (text == NULL) return;
     }
 
-    *width = coduo_fp_to_i32_extended((long double)item->textRect.w);
-    *height = coduo_fp_to_i32_extended((long double)item->textRect.h);
+    *width = coduo_fp_to_i32_extended((WIDE_FLOAT)item->textRect.w);
+    *height = coduo_fp_to_i32_extended((WIDE_FLOAT)item->textRect.h);
     if (*width != 0 &&
         item->textalignment != UI_TEXT_ALIGN_CENTER_WITH_VALUE &&
         !((item->type == ITEM_TYPE_OWNERDRAW || item->cvar != NULL) &&
@@ -121,13 +121,13 @@ void Item_SetTextExtents(itemDef_t *item, int32_t *width, int32_t *height,
 
         if (alignment == UI_TEXT_ALIGN_RIGHT) {
         /* bare FILD at 0x4001736d: fullWidth stays an exact integer. */
-            item->textRect.x = (float)((long double)item->textalignx -
-                                      (long double)fullWidth);
+            item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
+                                      (WIDE_FLOAT)fullWidth);
         } else if (alignment == UI_TEXT_ALIGN_CENTER ||
                    alignment == UI_TEXT_ALIGN_CENTER_WITH_VALUE) {
         /* bare FILD at 0x40017388: fullWidth/2 stays an exact integer. */
-            item->textRect.x = (float)((long double)item->textalignx -
-                                      (long double)(fullWidth / 2));
+            item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
+                                      (WIDE_FLOAT)(fullWidth / 2));
         }
     }
 

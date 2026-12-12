@@ -28,7 +28,7 @@
  * animated height in ST0.
  */
 
-long double CG_HudElemHeight(const hudElem_t *elem,
+WIDE_FLOAT CG_HudElemHeight(const hudElem_t *elem,
                                    const cgAlignedDrawItem *item)
 {
     /* long double: in the animated case `value` receives CG_HudElemShaderHeight's
@@ -37,7 +37,7 @@ long double CG_HudElemHeight(const hudElem_t *elem,
      * local would round before that compare, which the DLL does not. The static
      * case widens fontHeight exactly. The long-double return carries the raw
      * ST0 value to the sole caller's immediate FSTP (0x30029dc5). */
-    long double value;
+    WIDE_FLOAT value;
 
     /*
      * 0x30029a33..0x30029a39: index = node->type - 1. If (unsigned)index > 8 the

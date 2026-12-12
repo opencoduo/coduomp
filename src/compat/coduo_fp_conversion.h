@@ -5,6 +5,7 @@
 #ifndef CODUO_FP_CONVERSION_H
 #define CODUO_FP_CONVERSION_H
 
+#include "compat/coduo_x87_eval.h"
 #include <float.h>
 #include <stdint.h>
 #include <string.h>
@@ -31,7 +32,7 @@
  * round a live x87 expression and change behavior before this conversion.
  */
 static CODUO_FP_ALWAYS_INLINE int32_t
-coduo_fp_to_i32_extended(long double value)
+coduo_fp_to_i32_extended(WIDE_FLOAT value)
 {
     uint32_t lowBits = 0;
     int32_t result;
@@ -58,19 +59,19 @@ static CODUO_FP_ALWAYS_INLINE int32_t
 coduo_fp_to_i32_f64(double value)
 {
     volatile double roundedValue = value;
-    return coduo_fp_to_i32_extended((long double)roundedValue);
+    return coduo_fp_to_i32_extended((WIDE_FLOAT)roundedValue);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: unsigned low-dword view of the same conversion. */
 static CODUO_FP_ALWAYS_INLINE uint32_t
-coduo_fp_to_u32_extended(long double value)
+coduo_fp_to_u32_extended(WIDE_FLOAT value)
 {
     return (uint32_t)coduo_fp_to_i32_extended(value);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: low-byte view used by original AL consumers. */
 static CODUO_FP_ALWAYS_INLINE uint8_t
-coduo_fp_to_u8_extended(long double value)
+coduo_fp_to_u8_extended(WIDE_FLOAT value)
 {
     return (uint8_t)coduo_fp_to_i32_extended(value);
 }

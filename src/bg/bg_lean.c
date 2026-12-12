@@ -61,31 +61,31 @@ void PM_UpdateLean(playerState_t *ps, const usercmd_t *command,
 
     /* The movement frame supplies a bounded integer millisecond count.
      * Windows multiplies by a stored reciprocal; Linux retains the divide. */
-    const long double leanStep = (long double)pml.msec *
-        (long double)(leanInput == 0 ? PM_LEAN_RETURN_RATE : PM_LEAN_ENTER_RATE) * (long double)maxLean;
+    const WIDE_FLOAT leanStep = (WIDE_FLOAT)pml.msec *
+        (WIDE_FLOAT)(leanInput == 0 ? PM_LEAN_RETURN_RATE : PM_LEAN_ENTER_RATE) * (WIDE_FLOAT)maxLean;
 
     if (leanInput == 0) {
         if (leanFraction > 0.0f) {
-            leanFraction = (float)((long double)leanFraction - leanStep);
+            leanFraction = (float)((WIDE_FLOAT)leanFraction - leanStep);
             if (leanFraction < 0.0f) {
                 leanFraction = 0.0f;
             }
         } else if (leanFraction < 0.0f) {
-            leanFraction = (float)((long double)leanFraction + leanStep);
+            leanFraction = (float)((WIDE_FLOAT)leanFraction + leanStep);
             if (leanFraction > 0.0f) {
                 leanFraction = 0.0f;
             }
         }
     } else if (leanInput < 0) {
         if (leanFraction > -maxLean) {
-            leanFraction = (float)((long double)leanFraction - leanStep);
+            leanFraction = (float)((WIDE_FLOAT)leanFraction - leanStep);
         }
         if (leanFraction < -maxLean) {
             leanFraction = -maxLean;
         }
     } else {
         if (leanFraction < maxLean) {
-            leanFraction = (float)((long double)leanFraction + leanStep);
+            leanFraction = (float)((WIDE_FLOAT)leanFraction + leanStep);
         }
         if (leanFraction > maxLean) {
             leanFraction = maxLean;
@@ -116,8 +116,8 @@ void PM_UpdateLean(playerState_t *ps, const usercmd_t *command,
         blockedFraction = UnGetLeanFraction(leanTrace.fraction);
         if (blockedFraction < PM_FloatAbs(ps->leanFraction)) {
             ps->leanFraction = (float)(
-                (long double)PM_FloatSign(ps->leanFraction) *
-                (long double)blockedFraction);
+                (WIDE_FLOAT)PM_FloatSign(ps->leanFraction) *
+                (WIDE_FLOAT)blockedFraction);
         }
     }
 }

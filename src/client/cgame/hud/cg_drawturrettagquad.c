@@ -57,8 +57,8 @@ void CG_DrawRotatedQuadPic(float *cornerOffsets, float x, float y,
     /* angleDegrees -> radians remains one x87 chain through both m32 multiplies,
      * with its only binary32 store after the second product. */
     float angleRad = (float)(
-        ((long double)angleDegrees * (long double)CG_PI_F)
-        * (long double)CG_INV_180_F);
+        ((WIDE_FLOAT)angleDegrees * (WIDE_FLOAT)CG_PI_F)
+        * (WIDE_FLOAT)CG_INV_180_F);
 
     /* One hardware FSINCOS, with cosine committed before sine. */
     float s;
@@ -78,24 +78,24 @@ void CG_DrawRotatedQuadPic(float *cornerOffsets, float x, float y,
      * and the ys* pair stays float; a float C/S would add two roundings the DLL
      * does not perform.
      */
-    long double C =
-        (long double)cgs.screenXScale * (long double)c;
-    long double S =
-        (long double)cgs.screenXScale * (long double)s;
+    WIDE_FLOAT C =
+        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)c;
+    WIDE_FLOAT S =
+        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)s;
     float ysSin = (float)(
-        (long double)cgs.screenYScale * (long double)s);
+        (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)s);
     float ysCos = (float)(
-        (long double)cgs.screenYScale * (long double)c);
+        (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)c);
 
     /* Scaled center offsets (0x3001cd5a..0x3001cd6e):
      *   tx = xs * x   (arg0, [ESP+0x48]; stays as x87 ST0 across the vertex block,
      *                  never rounded -> long double)
      *   ty = ys * y   (arg1, [ESP+0x4c]; rounded by FSTP 0x3001cd6e to [ESP+0x10])
      */
-    long double tx =
-        (long double)cgs.screenXScale * (long double)x;
+    WIDE_FLOAT tx =
+        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)x;
     float ty = (float)(
-        (long double)cgs.screenYScale * (long double)y);
+        (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
 
     /* Four output vertices. For corner i (matrix pair m[2i], m[2i+1]):
      *   vert.x = C*m[2i]     + tx - S*m[2i+1]        (FLD C; FMUL m; FADD tx; FLD S; FMUL m1; FSUBP)
@@ -107,30 +107,30 @@ void CG_DrawRotatedQuadPic(float *cornerOffsets, float x, float y,
      */
     float verts[8];
 
-    verts[0] = (float)((C * (long double)m[0] + tx)
-                       - S * (long double)m[1]);
-    verts[1] = (float)(((long double)ysSin * (long double)m[0]
-                        + (long double)ysCos * (long double)m[1])
-                       + (long double)ty);
+    verts[0] = (float)((C * (WIDE_FLOAT)m[0] + tx)
+                       - S * (WIDE_FLOAT)m[1]);
+    verts[1] = (float)(((WIDE_FLOAT)ysSin * (WIDE_FLOAT)m[0]
+                        + (WIDE_FLOAT)ysCos * (WIDE_FLOAT)m[1])
+                       + (WIDE_FLOAT)ty);
 
-    verts[2] = (float)((C * (long double)m[2] + tx)
-                       - S * (long double)m[3]);
-    verts[3] = (float)(((long double)ysCos * (long double)m[3]
-                        + (long double)ysSin * (long double)m[2])
-                       + (long double)ty);
+    verts[2] = (float)((C * (WIDE_FLOAT)m[2] + tx)
+                       - S * (WIDE_FLOAT)m[3]);
+    verts[3] = (float)(((WIDE_FLOAT)ysCos * (WIDE_FLOAT)m[3]
+                        + (WIDE_FLOAT)ysSin * (WIDE_FLOAT)m[2])
+                       + (WIDE_FLOAT)ty);
 
-    verts[4] = (float)((C * (long double)m[4] + tx)
-                       - S * (long double)m[5]);
-    verts[5] = (float)(((long double)ysCos * (long double)m[5]
-                        + (long double)ysSin * (long double)m[4])
-                       + (long double)ty);
+    verts[4] = (float)((C * (WIDE_FLOAT)m[4] + tx)
+                       - S * (WIDE_FLOAT)m[5]);
+    verts[5] = (float)(((WIDE_FLOAT)ysCos * (WIDE_FLOAT)m[5]
+                        + (WIDE_FLOAT)ysSin * (WIDE_FLOAT)m[4])
+                       + (WIDE_FLOAT)ty);
 
-    verts[6] = (float)((C * (long double)m[6] + tx)
-                       - S * (long double)m[7]);
-    long double lastY =
-        ((long double)ysCos * (long double)m[7]
-         + (long double)ysSin * (long double)m[6])
-        + (long double)ty;
+    verts[6] = (float)((C * (WIDE_FLOAT)m[6] + tx)
+                       - S * (WIDE_FLOAT)m[7]);
+    WIDE_FLOAT lastY =
+        ((WIDE_FLOAT)ysCos * (WIDE_FLOAT)m[7]
+         + (WIDE_FLOAT)ysSin * (WIDE_FLOAT)m[6])
+        + (WIDE_FLOAT)ty;
 
     /* The last y result remains in ST0 while the final scalar arguments are
      * loaded and pushed, then is rounded into the vertex array. */

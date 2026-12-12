@@ -50,15 +50,15 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
      * scale is FMUL float ptr [0x3007bd94] = 0x3a83126f, the FLOAT 0.001f, not
      * the double 0.001.) */
     float driftRadius = (float)(
-        (long double)f->expansionRate * (long double)-1.5f);
+        (WIDE_FLOAT)f->expansionRate * (WIDE_FLOAT)-1.5f);
     float elapsedDrift = (float)(
-        ((long double)cg_flameTime -
-         (long double)f->driftStartTime) *
-        (long double)0.001f);
+        ((WIDE_FLOAT)cg_flameTime -
+         (WIDE_FLOAT)f->driftStartTime) *
+        (WIDE_FLOAT)0.001f);
     float elapsedSpawn = (float)(
-        ((long double)cg_flameTime -
-         (long double)f->spawnTime) *
-        (long double)0.001f);
+        ((WIDE_FLOAT)cg_flameTime -
+         (WIDE_FLOAT)f->spawnTime) *
+        (WIDE_FLOAT)0.001f);
 
     if (f->boneHandle != 0) {
         /* ------- 0x300259e4..0x30025b39: bone-attached chunk -------
@@ -131,35 +131,35 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
          *   translation = {world[12],world[13],world[14]}
          * (The initial dword MOVs of the translation into out[] are dead — every
          * component is overwritten by the accumulated FSTP below.) */
-        out[0] = (float)((long double)world.axis[0][0] *
-                         (long double)f->localPos[0] +
-                         (long double)world.origin[0]);
-        out[1] = (float)((long double)world.axis[0][1] *
-                         (long double)f->localPos[0] +
-                         (long double)world.origin[1]);
-        out[2] = (float)((long double)world.axis[0][2] *
-                         (long double)f->localPos[0] +
-                         (long double)world.origin[2]);
+        out[0] = (float)((WIDE_FLOAT)world.axis[0][0] *
+                         (WIDE_FLOAT)f->localPos[0] +
+                         (WIDE_FLOAT)world.origin[0]);
+        out[1] = (float)((WIDE_FLOAT)world.axis[0][1] *
+                         (WIDE_FLOAT)f->localPos[0] +
+                         (WIDE_FLOAT)world.origin[1]);
+        out[2] = (float)((WIDE_FLOAT)world.axis[0][2] *
+                         (WIDE_FLOAT)f->localPos[0] +
+                         (WIDE_FLOAT)world.origin[2]);
 
-        out[0] = (float)((long double)world.axis[1][0] *
-                         (long double)f->localPos[1] +
-                         (long double)out[0]);
-        out[1] = (float)((long double)world.axis[1][1] *
-                         (long double)f->localPos[1] +
-                         (long double)out[1]);
-        out[2] = (float)((long double)world.axis[1][2] *
-                         (long double)f->localPos[1] +
-                         (long double)out[2]);
+        out[0] = (float)((WIDE_FLOAT)world.axis[1][0] *
+                         (WIDE_FLOAT)f->localPos[1] +
+                         (WIDE_FLOAT)out[0]);
+        out[1] = (float)((WIDE_FLOAT)world.axis[1][1] *
+                         (WIDE_FLOAT)f->localPos[1] +
+                         (WIDE_FLOAT)out[1]);
+        out[2] = (float)((WIDE_FLOAT)world.axis[1][2] *
+                         (WIDE_FLOAT)f->localPos[1] +
+                         (WIDE_FLOAT)out[2]);
 
-        out[0] = (float)((long double)world.axis[2][0] *
-                         (long double)f->localPos[2] +
-                         (long double)out[0]);
-        out[1] = (float)((long double)world.axis[2][1] *
-                         (long double)f->localPos[2] +
-                         (long double)out[1]);
-        out[2] = (float)((long double)world.axis[2][2] *
-                         (long double)f->localPos[2] +
-                         (long double)out[2]);
+        out[0] = (float)((WIDE_FLOAT)world.axis[2][0] *
+                         (WIDE_FLOAT)f->localPos[2] +
+                         (WIDE_FLOAT)out[0]);
+        out[1] = (float)((WIDE_FLOAT)world.axis[2][1] *
+                         (WIDE_FLOAT)f->localPos[2] +
+                         (WIDE_FLOAT)out[1]);
+        out[2] = (float)((WIDE_FLOAT)world.axis[2][2] *
+                         (WIDE_FLOAT)f->localPos[2] +
+                         (WIDE_FLOAT)out[2]);
         return;
     }
 
@@ -169,17 +169,17 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
 
     /* 0x30025b3a..0x30025b7d: out = position + elapsedDrift * field_94 * dir. */
     out[0] = (float)(
-        (long double)elapsedDrift * (long double)f->driftSpeed *
-            (long double)f->driftDir[0] +
-        (long double)f->localPos[0]);
+        (WIDE_FLOAT)elapsedDrift * (WIDE_FLOAT)f->driftSpeed *
+            (WIDE_FLOAT)f->driftDir[0] +
+        (WIDE_FLOAT)f->localPos[0]);
     out[1] = (float)(
-        (long double)elapsedDrift * (long double)f->driftSpeed *
-            (long double)f->driftDir[1] +
-        (long double)f->localPos[1]);
-    long double outZWide =
-        (long double)elapsedDrift * (long double)f->driftSpeed *
-            (long double)f->driftDir[2] +
-        (long double)f->localPos[2];
+        (WIDE_FLOAT)elapsedDrift * (WIDE_FLOAT)f->driftSpeed *
+            (WIDE_FLOAT)f->driftDir[1] +
+        (WIDE_FLOAT)f->localPos[1]);
+    WIDE_FLOAT outZWide =
+        (WIDE_FLOAT)elapsedDrift * (WIDE_FLOAT)f->driftSpeed *
+            (WIDE_FLOAT)f->driftDir[2] +
+        (WIDE_FLOAT)f->localPos[2];
     float outZBase = (float)outZWide; /* 0x30025b79 FST retained; 0x30025b7d FSTP */
     out[2] = outZBase;
 
@@ -187,9 +187,9 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
      * [0x3007c298] = 0x3b61fc78 = 0.0034482758f (== 1/290). The old literal
      * 0.003448276f rounds to 0x3b61fc79 — one ULP high, a different float. */
     float sizeBias = (float)(
-        ((long double)1.0f -
-         (long double)f->radius * (long double)0.0034482758f) *
-        (long double)0.35f);
+        ((WIDE_FLOAT)1.0f -
+         (WIDE_FLOAT)f->radius * (WIDE_FLOAT)0.0034482758f) *
+        (WIDE_FLOAT)0.35f);
 
     /* 0x30025b9c..0x30025c0c: w = 0.65f * (field_94*0.0011111111f)^2 + sizeBias,
      * clamped to [0.0f, 1.0f]. The pow term is recomputed on the in-range branch
@@ -200,9 +200,9 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
      * with NO float store, so w is long double and the pow call is inlined
      * a double pow base/return would each add a rounding the DLL does not
      * perform, so powl widens the base OPERAND and keeps the result 80-bit). */
-    long double w =
+    WIDE_FLOAT w =
         0.65f *
-            coduomp_math_powl((long double)f->driftSpeed * 0.0011111111f, 2.0L) +
+            coduomp_math_powl((WIDE_FLOAT)f->driftSpeed * 0.0011111111f, 2.0L) +
         sizeBias;
     if (w < 0.0f) {                 /* 0x30025bbf FCOMP 0.0f, JP-clamp low */
         w = 0.0f;
@@ -210,7 +210,7 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
         /* The retail path repeats the complete pow/scale/bias chain at
          * 0x30025bd6 before the upper clamp instead of reusing its first value. */
         w = 0.65f *
-                coduomp_math_powl((long double)f->driftSpeed * 0.0011111111f, 2.0L) +
+                coduomp_math_powl((WIDE_FLOAT)f->driftSpeed * 0.0011111111f, 2.0L) +
             sizeBias;
         if (w > 1.0f) {             /* 0x30025bf7 FCOM 1.0f, JNZ-clamp high */
             w = 1.0f;
@@ -227,11 +227,11 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
      * temporaries would round where the DLL does not). */
     float modeScale = (f->kind < CG_FLAME_CHUNK_STATIC_MODE_LIMIT) ? 1.0f : 0.0f;
     out[2] = (float)(
-        (long double)outZBase -
-        ((long double)modeScale * ((long double)1.0f - w) *
-             (long double)elapsedDrift * (long double)elapsedSpawn *
-             (long double)driftRadius +
-         (long double)elapsedDrift * (long double)elapsedSpawn *
-             (long double)f->expansionRate) *
-            (long double)f->soundAmpRate);
+        (WIDE_FLOAT)outZBase -
+        ((WIDE_FLOAT)modeScale * ((WIDE_FLOAT)1.0f - w) *
+             (WIDE_FLOAT)elapsedDrift * (WIDE_FLOAT)elapsedSpawn *
+             (WIDE_FLOAT)driftRadius +
+         (WIDE_FLOAT)elapsedDrift * (WIDE_FLOAT)elapsedSpawn *
+             (WIDE_FLOAT)f->expansionRate) *
+            (WIDE_FLOAT)f->soundAmpRate);
 }

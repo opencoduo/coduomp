@@ -34,23 +34,23 @@
  * before returning.  The Windows sway body below inlines the same source
  * operation instead of calling this function; Linux calls it four times.
  */
-long double BG_SmoothWeaponSwayValue(float target, float current, float rate,
+WIDE_FLOAT BG_SmoothWeaponSwayValue(float target, float current, float rate,
                                      int32_t msec)
 {
-    const long double delta =
-        (long double)target - (long double)current;
+    const WIDE_FLOAT delta =
+        (WIDE_FLOAT)target - (WIDE_FLOAT)current;
     const float step = (float)(
-        (long double)msec * (long double)BG_SWAY_MILLISECONDS_TO_SECONDS *
-        delta * (long double)rate);
-    const long double absoluteDelta = fabsl(delta);
-    const long double absoluteStep =
-        (long double)fabsf(step);
+        (WIDE_FLOAT)msec * (WIDE_FLOAT)BG_SWAY_MILLISECONDS_TO_SECONDS *
+        delta * (WIDE_FLOAT)rate);
+    const WIDE_FLOAT absoluteDelta = fabsl(delta);
+    const WIDE_FLOAT absoluteStep =
+        (WIDE_FLOAT)fabsf(step);
 
-    if (absoluteDelta > (long double)(double)BG_SWAY_SNAP_EPSILON &&
+    if (absoluteDelta > (WIDE_FLOAT)(double)BG_SWAY_SNAP_EPSILON &&
         !(absoluteDelta < absoluteStep)) {
-        return (long double)current + (long double)step;
+        return (WIDE_FLOAT)current + (WIDE_FLOAT)step;
     }
-    return (long double)target;
+    return (WIDE_FLOAT)target;
 }
 
 void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
@@ -83,35 +83,35 @@ void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
             return;
         }
         maxAngle = (float)(
-            ((long double)weapon->adsSwayMaxAngle -
-             (long double)weapon->swayMaxAngle) *
-                (long double)adsFraction +
-            (long double)weapon->swayMaxAngle);
+            ((WIDE_FLOAT)weapon->adsSwayMaxAngle -
+             (WIDE_FLOAT)weapon->swayMaxAngle) *
+                (WIDE_FLOAT)adsFraction +
+            (WIDE_FLOAT)weapon->swayMaxAngle);
         lerpSpeed = (float)(
-            ((long double)weapon->adsSwayLerpSpeed -
-             (long double)weapon->swayLerpSpeed) *
-                (long double)adsFraction +
-            (long double)weapon->swayLerpSpeed);
+            ((WIDE_FLOAT)weapon->adsSwayLerpSpeed -
+             (WIDE_FLOAT)weapon->swayLerpSpeed) *
+                (WIDE_FLOAT)adsFraction +
+            (WIDE_FLOAT)weapon->swayLerpSpeed);
         pitchScale = (float)(
-            ((long double)weapon->adsSwayPitchScale -
-             (long double)weapon->swayPitchScale) *
-                (long double)adsFraction +
-            (long double)weapon->swayPitchScale);
+            ((WIDE_FLOAT)weapon->adsSwayPitchScale -
+             (WIDE_FLOAT)weapon->swayPitchScale) *
+                (WIDE_FLOAT)adsFraction +
+            (WIDE_FLOAT)weapon->swayPitchScale);
         yawScale = (float)(
-            ((long double)weapon->adsSwayYawScale -
-             (long double)weapon->swayYawScale) *
-                (long double)adsFraction +
-            (long double)weapon->swayYawScale);
+            ((WIDE_FLOAT)weapon->adsSwayYawScale -
+             (WIDE_FLOAT)weapon->swayYawScale) *
+                (WIDE_FLOAT)adsFraction +
+            (WIDE_FLOAT)weapon->swayYawScale);
         horizontalScale = (float)(
-            ((long double)weapon->adsSwayHorizScale -
-             (long double)weapon->swayHorizScale) *
-                (long double)adsFraction +
-            (long double)weapon->swayHorizScale);
+            ((WIDE_FLOAT)weapon->adsSwayHorizScale -
+             (WIDE_FLOAT)weapon->swayHorizScale) *
+                (WIDE_FLOAT)adsFraction +
+            (WIDE_FLOAT)weapon->swayHorizScale);
         verticalScale = (float)(
-            ((long double)weapon->adsSwayVertScale -
-             (long double)weapon->swayVertScale) *
-                (long double)adsFraction +
-            (long double)weapon->swayVertScale);
+            ((WIDE_FLOAT)weapon->adsSwayVertScale -
+             (WIDE_FLOAT)weapon->swayVertScale) *
+                (WIDE_FLOAT)adsFraction +
+            (WIDE_FLOAT)weapon->swayVertScale);
     } else {
         maxAngle = weapon->swayMaxAngle;
         lerpSpeed = weapon->swayLerpSpeed;
@@ -157,7 +157,7 @@ void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
     target = yawDelta * horizontalScale;
     error = target - outPosition[1];
     /* Both products stay wide until the completed smoothing step is stored. */
-    step = (float)((long double)dt * error * lerpSpeed);
+    step = (float)((WIDE_FLOAT)dt * error * lerpSpeed);
     if (fabs((double)error) > BG_SWAY_SNAP_EPSILON &&
         !(fabs((double)step) > fabs((double)error))) {
         outPosition[1] += step;
@@ -167,7 +167,7 @@ void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
 
     target = pitchDelta * verticalScale;
     error = target - outPosition[2];
-    step = (float)((long double)dt * error * lerpSpeed);
+    step = (float)((WIDE_FLOAT)dt * error * lerpSpeed);
     if (fabs((double)error) > BG_SWAY_SNAP_EPSILON &&
         !(fabs((double)step) > fabs((double)error))) {
         outPosition[2] += step;
@@ -176,11 +176,11 @@ void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
     }
 
     target = pitchDelta * pitchScale;
-    while ((long double)target - outAngles[0] > BG_SWAY_HALF_TURN) {
+    while ((WIDE_FLOAT)target - outAngles[0] > BG_SWAY_HALF_TURN) {
         target -= BG_SWAY_FULL_TURN;
     }
     error = target - outAngles[0];
-    step = (float)((long double)dt * error * lerpSpeed);
+    step = (float)((WIDE_FLOAT)dt * error * lerpSpeed);
     if (fabs((double)error) > BG_SWAY_SNAP_EPSILON &&
         !(fabs((double)step) > fabs((double)error))) {
         outAngles[0] += step;
@@ -189,11 +189,11 @@ void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
     }
 
     target = yawDelta * yawScale;
-    while ((long double)target - outAngles[1] > BG_SWAY_HALF_TURN) {
+    while ((WIDE_FLOAT)target - outAngles[1] > BG_SWAY_HALF_TURN) {
         target -= BG_SWAY_FULL_TURN;
     }
     error = target - outAngles[1];
-    step = (float)((long double)dt * error * lerpSpeed);
+    step = (float)((WIDE_FLOAT)dt * error * lerpSpeed);
     if (fabs((double)error) > BG_SWAY_SNAP_EPSILON &&
         !(fabs((double)step) > fabs((double)error))) {
         outAngles[1] += step;

@@ -53,7 +53,7 @@ int32_t RE_Text_Width(const char *text, int32_t fontHandle, float scale,
     const float finalScale =
         fixedAdvance == 0.0f ? scale * font->glyphScale : fixedAdvance;
     float asianScale = 1.0f;
-    long double lineWidth = 0.0L;
+    WIDE_FLOAT lineWidth = 0.0L;
     float maximumWidth = 0.0f;
     int32_t glyphCount = 0;
     const char *cursor = text;
@@ -121,11 +121,11 @@ int32_t RE_Text_Width(const char *text, int32_t fontHandle, float scale,
         }
 
         if (fixedAdvance == 0.0f) {
-            long double advance =
-                (long double)R_GetGlyphHorizAdvance(font, character);
+            WIDE_FLOAT advance =
+                (WIDE_FLOAT)R_GetGlyphHorizAdvance(font, character);
 
             if (character > 255)
-                advance *= (long double)asianScale;
+                advance *= (WIDE_FLOAT)asianScale;
             lineWidth += advance;
         } else {
             lineWidth += 1.0L;
@@ -133,7 +133,7 @@ int32_t RE_Text_Width(const char *text, int32_t fontHandle, float scale,
 
         /* 0x004e9702 retains the x87 line-width sum through the maximum
          * comparison and only rounds when the new maximum is stored. */
-        if (lineWidth > (long double)maximumWidth)
+        if (lineWidth > (WIDE_FLOAT)maximumWidth)
             maximumWidth = (float)lineWidth;
         ++glyphCount;
     }
@@ -303,11 +303,11 @@ static void R_Text_GetConsoleIcon(const uint16_t *encoded,
         case R_CONSOLE_ICON_WIDTH:
             /* 0x004e9a36..0x004e9a42 (shared with height): the size factor
              * stays on the x87 stack into the multiply. */
-            *width = (float)((long double)value * r_consoleIconSizeUnit * *width);
+            *width = (float)((WIDE_FLOAT)value * r_consoleIconSizeUnit * *width);
             ++*cursor;
             break;
         case R_CONSOLE_ICON_HEIGHT:
-            *height = (float)((long double)value * r_consoleIconSizeUnit * *height);
+            *height = (float)((WIDE_FLOAT)value * r_consoleIconSizeUnit * *height);
             ++*cursor;
             break;
         case R_CONSOLE_ICON_SHADER: {
@@ -389,7 +389,7 @@ int32_t RE_Text_ConsoleWidth(const uint16_t *encoded, int32_t fontHandle,
                                              fixedAdvance, encodedCount);
             } else {
                 /* 0x004e9b9a..0x004e9bc5 adds the unstored product. */
-                width = (float)((long double)R_DrawStrlen(text) * fixedAdvance + width);
+                width = (float)((WIDE_FLOAT)R_DrawStrlen(text) * fixedAdvance + width);
             }
         }
 
@@ -463,7 +463,7 @@ void RE_Text_ConsolePaint(float x, float y, int32_t fontHandle, float scale,
             /* 0x004e9d78..0x004e9dae: product, sum and halving stay on the
              * x87 stack until iconY is stored. */
             iconY = (float)(y -
-                ((long double)scale * r_consoleIconBaselineHeight + iconHeight) * 0.5L);
+                ((WIDE_FLOAT)scale * r_consoleIconBaselineHeight + iconHeight) * 0.5L);
             R_Text_PaintConsoleIcon(x + xOffset, iconY,
                                     iconWidth, iconHeight, shaderHandle);
             xOffset += iconWidth;

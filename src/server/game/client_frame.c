@@ -1359,8 +1359,8 @@ void ClientEndFrame(gentity_t *ent)
     /* Stock 0x432a8: aimSpreadScale / 255.0 kept 80-bit, rounded to float on
      * store -> shim (divide). */
     client->damageAlphaFraction =
-        (float)((long double)client->ps.aimSpreadScale /
-                (long double)CLIENTEND_DAMAGE_ALPHA_SCALE);
+        (float)((WIDE_FLOAT)client->ps.aimSpreadScale /
+                (WIDE_FLOAT)CLIENTEND_DAMAGE_ALPHA_SCALE);
 
     G_CheckForPreventFriendlyFire(ent);
     G_CheckForCursorHints(ent);

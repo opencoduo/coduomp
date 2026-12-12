@@ -80,8 +80,8 @@ void CG_UpdateFlameChunk(flameChunk_t *f /* EAX */, float dt /* stack */)
     // KEEPS the unrounded value in st0. Both compares (30023c77 vs 0.0, 30023c80 vs
     // 30.0) then run on that unrounded st0, not on what landed in memory -- hence
     // the long double live value plus an explicit (float) cast at the store.
-    long double newDrift =
-        (long double)dt + (long double)f->driftSpeed;
+    WIDE_FLOAT newDrift =
+        (WIDE_FLOAT)dt + (WIDE_FLOAT)f->driftSpeed;
     f->driftSpeed = (float)newDrift;
     if (newDrift != CG_FLAME_ZERO && newDrift < CG_FLAME_TIMER_MIN) {
         f->driftSpeed = CG_FLAME_TIMER_MIN;
@@ -102,14 +102,14 @@ void CG_UpdateFlameChunk(flameChunk_t *f /* EAX */, float dt /* stack */)
         // must be a single expression. (+0x5c holds float bits here; the FSTP
         // writes a single into the dword.)
         f->startSpeedBits = (uint32_t)CG_FloatBits((float)(
-            ((long double)CG_FLAME_TARGET_BASE -
-             (long double)phaseSel * (long double)f->smokeDensityRate) *
-            ((long double)f->soundAmpRate *
-                 (long double)CG_FLAME_SCALE_GAIN +
-             (long double)CG_FLAME_SCALE_BIAS) +
-            ((long double)CG_FLAME_ONE -
-             (long double)f->driftSpeed *
-                 (long double)CG_FLAME_TIMER_INV900)));
+            ((WIDE_FLOAT)CG_FLAME_TARGET_BASE -
+             (WIDE_FLOAT)phaseSel * (WIDE_FLOAT)f->smokeDensityRate) *
+            ((WIDE_FLOAT)f->soundAmpRate *
+                 (WIDE_FLOAT)CG_FLAME_SCALE_GAIN +
+             (WIDE_FLOAT)CG_FLAME_SCALE_BIAS) +
+            ((WIDE_FLOAT)CG_FLAME_ONE -
+             (WIDE_FLOAT)f->driftSpeed *
+                 (WIDE_FLOAT)CG_FLAME_TIMER_INV900)));
     }
 
     // 30023cef..30023d06: clamp the size target to 290.0. FCOMP 290.0; TEST AH,0x41;
@@ -132,9 +132,9 @@ void CG_UpdateFlameChunk(flameChunk_t *f /* EAX */, float dt /* stack */)
     //   The difference is never stored (FILD/FSUB feed FCOMPP directly), so it
     //   stays at register precision — a double local would insert a rounding
     //   the DLL does not perform.
-    long double elapsed =
-        (long double)cg_flameTime -
-        (long double)f->spawnTime;
+    WIDE_FLOAT elapsed =
+        (WIDE_FLOAT)cg_flameTime -
+        (WIDE_FLOAT)f->spawnTime;
 
     if ((double)f->birthTime > elapsed) {
         // 30023d28..30023d35: still delayed — fast path rate = startSpeedBits / 1666.

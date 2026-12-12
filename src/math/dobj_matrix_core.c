@@ -218,7 +218,7 @@ static void coduomp_dobj_inverse_transform_native(const vec3_t point, const DObj
 
 /* NOT_FROM_ORIGINAL_SOURCE: round an extended matrix result directly into its
  * output lane, without reloading a binary32 temporary before publication. */
-static void coduomp_dobj_store_extended_lane(float *lane, long double value)
+static void coduomp_dobj_store_extended_lane(float *lane, WIDE_FLOAT value)
 {
 #if (defined(__i386__) || defined(__x86_64__)) && defined(__GNUC__) && LDBL_MANT_DIG == 64 && LDBL_MAX_EXP == 16384
     __asm__ __volatile__(
@@ -239,22 +239,22 @@ void DObjQuatToMatrix43(const vec4_t quat, DObjSkelMat *matrix)
     float q2Sq = quat[2] * quat[2];
     /* Keep the three squared-vector spills, while retaining the norm and
      * scale until the individual matrix-lane stores. */
-    long double lengthSq =
-        (((long double)quat[3] * quat[3] + q2Sq) + q1Sq) + q0Sq;
+    WIDE_FLOAT lengthSq =
+        (((WIDE_FLOAT)quat[3] * quat[3] + q2Sq) + q1Sq) + q0Sq;
 
     if (lengthSq != 0.0f) {
-        long double scale = 2.0L / lengthSq;
-        long double xx = q0Sq * scale;
-        long double yy = q1Sq * scale;
-        long double zz = q2Sq * scale;
-        long double xScale = quat[0] * scale;
-        long double xy = xScale * quat[1];
+        WIDE_FLOAT scale = 2.0L / lengthSq;
+        WIDE_FLOAT xx = q0Sq * scale;
+        WIDE_FLOAT yy = q1Sq * scale;
+        WIDE_FLOAT zz = q2Sq * scale;
+        WIDE_FLOAT xScale = quat[0] * scale;
+        WIDE_FLOAT xy = xScale * quat[1];
         float xz = (float)(xScale * quat[2]);
         float xw = (float)(xScale * quat[3]);
-        long double yScale = quat[1] * scale;
+        WIDE_FLOAT yScale = quat[1] * scale;
         float yz = (float)(yScale * quat[2]);
         float yw = (float)(yScale * quat[3]);
-        long double zw = (long double)quat[3] * quat[2];
+        WIDE_FLOAT zw = (WIDE_FLOAT)quat[3] * quat[2];
 
         /* Publish the padding before the final scale operation and round each
          * extended result directly into its output lane without a float reload. */
@@ -299,17 +299,17 @@ void DObjMatrixTransformVector43InPlace(
     float z = point[2];
 
     /* Preserve all input lanes until the in-place output stores. */
-    long double outX =
-        (((long double)z * matrix->axis[2][0] + (long double)y * matrix->axis[1][0]) +
-         (long double)x * matrix->axis[0][0]) +
+    WIDE_FLOAT outX =
+        (((WIDE_FLOAT)z * matrix->axis[2][0] + (WIDE_FLOAT)y * matrix->axis[1][0]) +
+         (WIDE_FLOAT)x * matrix->axis[0][0]) +
         matrix->origin[0];
-    long double outY =
-        (((long double)z * matrix->axis[2][1] + (long double)y * matrix->axis[1][1]) +
-         (long double)x * matrix->axis[0][1]) +
+    WIDE_FLOAT outY =
+        (((WIDE_FLOAT)z * matrix->axis[2][1] + (WIDE_FLOAT)y * matrix->axis[1][1]) +
+         (WIDE_FLOAT)x * matrix->axis[0][1]) +
         matrix->origin[1];
-    long double outZ =
-        (((long double)z * matrix->axis[2][2] + (long double)y * matrix->axis[1][2]) +
-         (long double)x * matrix->axis[0][2]) +
+    WIDE_FLOAT outZ =
+        (((WIDE_FLOAT)z * matrix->axis[2][2] + (WIDE_FLOAT)y * matrix->axis[1][2]) +
+         (WIDE_FLOAT)x * matrix->axis[0][2]) +
         matrix->origin[2];
 
     point[2] = (float)outZ;
@@ -325,15 +325,15 @@ void DObjMatrixTransformVector43(const vec3_t point,
 #if CODUOMP_DOBJ_NATIVE_X87
     coduomp_dobj_transform_native(point, matrix, out);
 #else
-    out[0] = (float)((((long double)point[2] * matrix->axis[2][0] +
-                      (long double)point[1] * matrix->axis[1][0]) +
-                     (long double)point[0] * matrix->axis[0][0]) + matrix->origin[0]);
-    out[1] = (float)((((long double)point[0] * matrix->axis[0][1] +
-                      (long double)point[2] * matrix->axis[2][1]) +
-                     (long double)point[1] * matrix->axis[1][1]) + matrix->origin[1]);
-    out[2] = (float)((((long double)point[0] * matrix->axis[0][2] +
-                      (long double)point[2] * matrix->axis[2][2]) +
-                     (long double)point[1] * matrix->axis[1][2]) + matrix->origin[2]);
+    out[0] = (float)((((WIDE_FLOAT)point[2] * matrix->axis[2][0] +
+                      (WIDE_FLOAT)point[1] * matrix->axis[1][0]) +
+                     (WIDE_FLOAT)point[0] * matrix->axis[0][0]) + matrix->origin[0]);
+    out[1] = (float)((((WIDE_FLOAT)point[0] * matrix->axis[0][1] +
+                      (WIDE_FLOAT)point[2] * matrix->axis[2][1]) +
+                     (WIDE_FLOAT)point[1] * matrix->axis[1][1]) + matrix->origin[1]);
+    out[2] = (float)((((WIDE_FLOAT)point[0] * matrix->axis[0][2] +
+                      (WIDE_FLOAT)point[2] * matrix->axis[2][2]) +
+                     (WIDE_FLOAT)point[1] * matrix->axis[1][2]) + matrix->origin[2]);
 #endif
 }
 
@@ -343,22 +343,22 @@ void DObjMatrixInverseTransformVector43(
 #if CODUOMP_DOBJ_NATIVE_X87
     coduomp_dobj_inverse_transform_native(point, matrix, out);
 #else
-    const long double x =
-        (long double)point[0] - (long double)matrix->origin[0];
-    const long double y =
-        (long double)point[1] - (long double)matrix->origin[1];
-    const long double z =
-        (long double)point[2] - (long double)matrix->origin[2];
+    const WIDE_FLOAT x =
+        (WIDE_FLOAT)point[0] - (WIDE_FLOAT)matrix->origin[0];
+    const WIDE_FLOAT y =
+        (WIDE_FLOAT)point[1] - (WIDE_FLOAT)matrix->origin[1];
+    const WIDE_FLOAT z =
+        (WIDE_FLOAT)point[2] - (WIDE_FLOAT)matrix->origin[2];
 
-    out[0] = (float)((z * (long double)matrix->axis[0][2] +
-                       y * (long double)matrix->axis[0][1]) +
-                      x * (long double)matrix->axis[0][0]);
-    out[1] = (float)((z * (long double)matrix->axis[1][2] +
-                       y * (long double)matrix->axis[1][1]) +
-                      x * (long double)matrix->axis[1][0]);
-    out[2] = (float)((z * (long double)matrix->axis[2][2] +
-                       y * (long double)matrix->axis[2][1]) +
-                      x * (long double)matrix->axis[2][0]);
+    out[0] = (float)((z * (WIDE_FLOAT)matrix->axis[0][2] +
+                       y * (WIDE_FLOAT)matrix->axis[0][1]) +
+                      x * (WIDE_FLOAT)matrix->axis[0][0]);
+    out[1] = (float)((z * (WIDE_FLOAT)matrix->axis[1][2] +
+                       y * (WIDE_FLOAT)matrix->axis[1][1]) +
+                      x * (WIDE_FLOAT)matrix->axis[1][0]);
+    out[2] = (float)((z * (WIDE_FLOAT)matrix->axis[2][2] +
+                       y * (WIDE_FLOAT)matrix->axis[2][1]) +
+                      x * (WIDE_FLOAT)matrix->axis[2][0]);
 #endif
 }
 
@@ -367,20 +367,20 @@ void DObjQuatMultiplyIntoFirst(vec4_t quat, const vec4_t rhs)
 #if CODUOMP_DOBJ_NATIVE_X87
     coduomp_dobj_quat_multiply_native(quat, rhs, quat);
 #else
-    long double rhsW = rhs[3];
-    long double quatW = quat[3];
-    long double rhsX = rhs[0];
-    long double rhsY = rhs[1];
-    long double rhsZ = rhs[2];
-    long double quatX = quat[0];
-    long double quatY = quat[1];
-    long double quatZ = quat[2];
+    WIDE_FLOAT rhsW = rhs[3];
+    WIDE_FLOAT quatW = quat[3];
+    WIDE_FLOAT rhsX = rhs[0];
+    WIDE_FLOAT rhsY = rhs[1];
+    WIDE_FLOAT rhsZ = rhs[2];
+    WIDE_FLOAT quatX = quat[0];
+    WIDE_FLOAT quatY = quat[1];
+    WIDE_FLOAT quatZ = quat[2];
 
-    long double outX = ((quatW * rhsX + rhsY * quatZ) + rhsW * quatX) - quatY * rhsZ;
-    long double outY = ((quatY * rhsW - quatZ * rhsX) + quatW * rhsY) + quatX * rhsZ;
+    WIDE_FLOAT outX = ((quatW * rhsX + rhsY * quatZ) + rhsW * quatX) - quatY * rhsZ;
+    WIDE_FLOAT outY = ((quatY * rhsW - quatZ * rhsX) + quatW * rhsY) + quatX * rhsZ;
     /* Z is spilled separately; the other quaternion lanes retain their intermediates. */
     float outZ = (float)(((quatZ * rhsW + quatY * rhsX) - quatX * rhsY) + quatW * rhsZ);
-    long double outW = ((quatW * rhsW - quatX * rhsX) - quatY * rhsY) - quatZ * rhsZ;
+    WIDE_FLOAT outW = ((quatW * rhsW - quatX * rhsX) - quatY * rhsY) - quatZ * rhsZ;
     quat[2] = outZ;
     quat[3] = (float)outW;
     quat[0] = (float)outX;
@@ -393,20 +393,20 @@ void DObjQuatMultiplyIntoSecond(const vec4_t lhs, vec4_t quat)
 #if CODUOMP_DOBJ_NATIVE_X87
     coduomp_dobj_quat_multiply_native(lhs, quat, quat);
 #else
-    long double lhsX = lhs[0];
-    long double rhsW = quat[3];
-    long double lhsW = lhs[3];
-    long double lhsZ = lhs[2];
-    long double lhsY = lhs[1];
-    long double rhsX = quat[0];
-    long double rhsY = quat[1];
-    long double rhsZ = quat[2];
+    WIDE_FLOAT lhsX = lhs[0];
+    WIDE_FLOAT rhsW = quat[3];
+    WIDE_FLOAT lhsW = lhs[3];
+    WIDE_FLOAT lhsZ = lhs[2];
+    WIDE_FLOAT lhsY = lhs[1];
+    WIDE_FLOAT rhsX = quat[0];
+    WIDE_FLOAT rhsY = quat[1];
+    WIDE_FLOAT rhsZ = quat[2];
 
-    long double outX = ((lhsW * rhsX + rhsY * lhsZ) + rhsW * lhsX) - lhsY * rhsZ;
-    long double outY = ((lhsY * rhsW - lhsZ * rhsX) + lhsW * rhsY) + lhsX * rhsZ;
+    WIDE_FLOAT outX = ((lhsW * rhsX + rhsY * lhsZ) + rhsW * lhsX) - lhsY * rhsZ;
+    WIDE_FLOAT outY = ((lhsY * rhsW - lhsZ * rhsX) + lhsW * rhsY) + lhsX * rhsZ;
     float outZ = (float)(((lhsZ * rhsW + lhsY * rhsX) - lhsX * rhsY) + lhsW * rhsZ);
 
-    long double outW = ((lhsW * rhsW - lhsX * rhsX) - lhsY * rhsY) - lhsZ * rhsZ;
+    WIDE_FLOAT outW = ((lhsW * rhsW - lhsX * rhsX) - lhsY * rhsY) - lhsZ * rhsZ;
     quat[2] = outZ;
     quat[3] = (float)outW;
     quat[0] = (float)outX;

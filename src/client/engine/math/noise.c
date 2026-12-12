@@ -51,7 +51,7 @@ void Com_NoiseInit(void)
     coduo_crt_srand(COM_NOISE_RANDOM_SEED);
     for (int32_t index = 0; index < COM_NOISE_TABLE_SIZE; ++index) {
         noiseValues[index] = (float)(
-            (long double)coduo_crt_rand() * randomScale * 2.0L - 1.0L);
+            (WIDE_FLOAT)coduo_crt_rand() * randomScale * 2.0L - 1.0L);
 
         /* This is rand * 256 / (RAND_MAX + 1), followed by the table mask.
          * The Windows and Mac compilers both reduce it to the proven
@@ -72,7 +72,7 @@ void Com_NoiseInit(void)
  * interpolation stays live until each time slice is stored at 0x0050eaa7;
  * the final time interpolation returns without a binary32 store, and both
  * renderer consumers continue arithmetic on that retained result. */
-long double Com_NoiseGet4f(float x, float y, float z, float t)
+WIDE_FLOAT Com_NoiseGet4f(float x, float y, float z, float t)
 {
     const int32_t xBase = FastFloor(x);
     const int32_t yBase = FastFloor(y);
@@ -106,23 +106,23 @@ long double Com_NoiseGet4f(float x, float y, float z, float t)
         const float noise111 =
             GetNoiseValue(xBase + 1, yBase + 1, zBase + 1, latticeT);
 
-        const long double zLowerY0 =
-            (long double)noise000 * inverseX + (long double)noise100 * xFraction;
-        const long double zLowerY1 =
-            (long double)noise010 * inverseX + (long double)noise110 * xFraction;
-        const long double zUpperY0 =
-            (long double)noise001 * inverseX + (long double)noise101 * xFraction;
-        const long double zUpperY1 =
-            (long double)noise011 * inverseX + (long double)noise111 * xFraction;
-        const long double zLower =
+        const WIDE_FLOAT zLowerY0 =
+            (WIDE_FLOAT)noise000 * inverseX + (WIDE_FLOAT)noise100 * xFraction;
+        const WIDE_FLOAT zLowerY1 =
+            (WIDE_FLOAT)noise010 * inverseX + (WIDE_FLOAT)noise110 * xFraction;
+        const WIDE_FLOAT zUpperY0 =
+            (WIDE_FLOAT)noise001 * inverseX + (WIDE_FLOAT)noise101 * xFraction;
+        const WIDE_FLOAT zUpperY1 =
+            (WIDE_FLOAT)noise011 * inverseX + (WIDE_FLOAT)noise111 * xFraction;
+        const WIDE_FLOAT zLower =
             zLowerY0 * inverseY + zLowerY1 * yFraction;
-        const long double zUpper =
+        const WIDE_FLOAT zUpper =
             zUpperY0 * inverseY + zUpperY1 * yFraction;
 
         timeValues[tCorner] = (float)(
             zLower * inverseZ + zUpper * zFraction);
     }
 
-    return (long double)timeValues[0] * (1.0L - tFraction) +
-           (long double)timeValues[1] * tFraction;
+    return (WIDE_FLOAT)timeValues[0] * (1.0L - tFraction) +
+           (WIDE_FLOAT)timeValues[1] * tFraction;
 }

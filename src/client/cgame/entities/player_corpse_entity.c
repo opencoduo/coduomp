@@ -207,13 +207,13 @@ void CG_AddPlayerCorpseEntity(centity_t *cent)
      * FSTP at 0x300347d8. A `lightZ +=` accumulator would round at every step. */
     if (flags & CG_CORPSE_FLAG_LIGHTOFS_LOW)
         re.lightingOrigin[2] = (float)(
-            (long double)originZ + (long double)modelInfo->fTorsoHeight + 12.0L);
+            (WIDE_FLOAT)originZ + (WIDE_FLOAT)modelInfo->fTorsoHeight + 12.0L);
     else if (flags & CG_CORPSE_FLAG_LIGHTOFS_HIGH)
         re.lightingOrigin[2] = (float)(
-            (long double)originZ + (long double)modelInfo->fTorsoHeight + 20.0L);
+            (WIDE_FLOAT)originZ + (WIDE_FLOAT)modelInfo->fTorsoHeight + 20.0L);
     else
         re.lightingOrigin[2] = (float)(
-            (long double)originZ + (long double)modelInfo->fTorsoHeight + 32.0L);
+            (WIDE_FLOAT)originZ + (WIDE_FLOAT)modelInfo->fTorsoHeight + 32.0L);
 
     re.oldorigin[0] = originX;
     re.oldorigin[1] = originY;

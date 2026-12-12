@@ -118,7 +118,7 @@ float CG_GetViewFov(void)
             if (adsEnabled != 0 && vehiclePosition == VEHICLE_POSITION_DRIVER) {
                 /* 0x30040091..0x300400a3: fov = fov - (fov - 70.0f) * adsFrac, with the
                  * difference and product kept in x87 until the single float store. */
-                fov = (float)((long double)fov - ((long double)fov - FOV_VEHICLE_ADS) * adsFrac);
+                fov = (float)((WIDE_FLOAT)fov - ((WIDE_FLOAT)fov - FOV_VEHICLE_ADS) * adsFrac);
             } else if (vehiclePosition != VEHICLE_POSITION_DRIVER) {
                 goto commit_position; /* 0x30040096/0x300400ac -> 0x300400f6 */
             }
@@ -195,19 +195,19 @@ non_vehicle:
         weaponInfo_t *cur = cg.currentWeaponInfo;
         /* t is carried in st0/st1 across both `t <= 0` FCOMs, the FDIV, and the fov
          * lerp FMUL (0x3004019e..0x300401ed) with no float store -- long double. */
-        long double t;
+        WIDE_FLOAT t;
         if (cg.weaponPosition.adsZoomingIn != 0) {
             /* 0x30040198: t0 = adsFrac - (1.0f - adsZoomInFrac). */
-            t = (long double)adsFrac -
-                ((long double)1.0f - cur->adsZoomInFrac);
+            t = (WIDE_FLOAT)adsFrac -
+                ((WIDE_FLOAT)1.0f - cur->adsZoomInFrac);
             if (isnan(t) || t <= 0.0f) { /* FCOM/TEST 0x41 also bails unordered */
                 goto tail;
             }
             t = t / cur->adsZoomInFrac;  /* 0x300401af */
         } else {
             /* 0x300401b7: t0 = adsFrac - (1.0f - adsZoomOutFrac). */
-            t = (long double)adsFrac -
-                ((long double)1.0f - cur->adsZoomOutFrac);
+            t = (WIDE_FLOAT)adsFrac -
+                ((WIDE_FLOAT)1.0f - cur->adsZoomOutFrac);
             if (isnan(t) || t <= 0.0f) { /* 0x300401c1 */
                 goto tail;
             }
@@ -219,7 +219,7 @@ non_vehicle:
         }
         /* 0x300401e1..0x300401f1: fov = fov - (fov - adsZoomFov) * t; the
          * difference stays in x87 (FSUB) before the FMUL by t. */
-        fov = (float)((long double)fov - ((long double)fov - cur->adsZoomFov) * t);
+        fov = (float)((WIDE_FLOAT)fov - ((WIDE_FLOAT)fov - cur->adsZoomFov) * t);
     }
 
 tail:

@@ -84,10 +84,10 @@ enum {
  */
 static int32_t bg_compat_anim_displacement_i32(const vec3_t moveDelta)
 {
-    const long double squared =
-        ((long double)moveDelta[2] * (long double)moveDelta[2] +
-         (long double)moveDelta[1] * (long double)moveDelta[1]) +
-        (long double)moveDelta[0] * (long double)moveDelta[0];
+    const WIDE_FLOAT squared =
+        ((WIDE_FLOAT)moveDelta[2] * (WIDE_FLOAT)moveDelta[2] +
+         (WIDE_FLOAT)moveDelta[1] * (WIDE_FLOAT)moveDelta[1]) +
+        (WIDE_FLOAT)moveDelta[0] * (WIDE_FLOAT)moveDelta[0];
     return coduo_fp_to_i32_extended(sqrtl(squared));
 }
 

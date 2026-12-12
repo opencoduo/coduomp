@@ -32,7 +32,7 @@ float RoundFloat(float value, int32_t decimals)
     double whole;
     double fraction;
 
-    scaled = (double)(coduomp_math_powl(10.0, exponent) * (long double)value);
+    scaled = (double)(coduomp_math_powl(10.0, exponent) * (WIDE_FLOAT)value);
     fraction = coduomp_crt_modf(scaled, &whole);
 
     if (fraction >= 0.5) {
@@ -41,5 +41,5 @@ float RoundFloat(float value, int32_t decimals)
         whole -= 1.0;
     }
 
-    return (float)(coduomp_math_powl(0.1, exponent) * (long double)whole);
+    return (float)(coduomp_math_powl(0.1, exponent) * (WIDE_FLOAT)whole);
 }

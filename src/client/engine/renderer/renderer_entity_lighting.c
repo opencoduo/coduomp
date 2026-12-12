@@ -414,14 +414,14 @@ int32_t R_GetStaticLightContributions(
         {
             /* 0x004c6ca3..0x004c6cbd stores cornerWeight as float but adds
              * the still-retained x87 product to totalWeight. */
-            const long double cornerWeightRaw =
-                ((long double)gridWeights[1][yCorner] *
-                 (long double)gridWeights[2][zCorner]) *
-                (long double)gridWeights[0][xCorner];
+            const WIDE_FLOAT cornerWeightRaw =
+                ((WIDE_FLOAT)gridWeights[1][yCorner] *
+                 (WIDE_FLOAT)gridWeights[2][zCorner]) *
+                (WIDE_FLOAT)gridWeights[0][xCorner];
             const float cornerWeight = (float)cornerWeightRaw;
 
             totalWeight =
-                (float)(cornerWeightRaw + (long double)totalWeight);
+                (float)(cornerWeightRaw + (WIDE_FLOAT)totalWeight);
             *diffuseSunContribution +=
                 (float)diffuseSunVisibility * cornerWeight *
                 tr.diffuseSunSampleScale;

@@ -62,12 +62,12 @@ void PM_UFOMove(void)
          * _CIsqrt consumes the live X/Y/Z x87 sum and the caller then stores
          * its result as binary32. There is no binary64 argument boundary.
          */
-        long double speedSquared =
-            (long double)move->ps->velocity[0] * move->ps->velocity[0];
+        WIDE_FLOAT speedSquared =
+            (WIDE_FLOAT)move->ps->velocity[0] * move->ps->velocity[0];
         speedSquared +=
-            (long double)move->ps->velocity[1] * move->ps->velocity[1];
+            (WIDE_FLOAT)move->ps->velocity[1] * move->ps->velocity[1];
         speedSquared +=
-            (long double)move->ps->velocity[2] * move->ps->velocity[2];
+            (WIDE_FLOAT)move->ps->velocity[2] * move->ps->velocity[2];
         speed = (float)coduomp_crt_sqrtl(speedSquared);
     }
 
@@ -86,19 +86,19 @@ void PM_UFOMove(void)
          * quotient are also stored before the next stage consumes them.
          */
         drop = (float)(
-            (long double)pml.frametime * (long double)control * 8.25L +
+            (WIDE_FLOAT)pml.frametime * (WIDE_FLOAT)control * 8.25L +
             0.0L);
         newSpeed =
-            (float)((long double)speed - (long double)drop);
+            (float)((WIDE_FLOAT)speed - (WIDE_FLOAT)drop);
         if (newSpeed < 0.0f) {
             newSpeed = 0.0f;
         }
-        frictionScale = (float)((long double)newSpeed /
-                                (long double)speed);
+        frictionScale = (float)((WIDE_FLOAT)newSpeed /
+                                (WIDE_FLOAT)speed);
         for (int32_t lane = 0; lane < 3; ++lane) {
             move->ps->velocity[lane] = (float)(
-                (long double)frictionScale *
-                (long double)move->ps->velocity[lane]);
+                (WIDE_FLOAT)frictionScale *
+                (WIDE_FLOAT)move->ps->velocity[lane]);
         }
     }
 
@@ -119,22 +119,22 @@ void PM_UFOMove(void)
          * right.x, 0}.
          */
         const float zeroFromRightZ =
-            (float)((long double)pml.right[2] * 0.0L);
+            (float)((WIDE_FLOAT)pml.right[2] * 0.0L);
         forwardBasis[0] = (float)(
-            (long double)zeroFromRightZ -
-            (long double)pml.right[1]);
+            (WIDE_FLOAT)zeroFromRightZ -
+            (WIDE_FLOAT)pml.right[1]);
         forwardBasis[1] = (float)(
-            (long double)pml.right[0] -
-            (long double)zeroFromRightZ);
+            (WIDE_FLOAT)pml.right[0] -
+            (WIDE_FLOAT)zeroFromRightZ);
         forwardBasis[2] = (float)(
-            (long double)pml.right[1] * 0.0L -
-            (long double)pml.right[0] * 0.0L);
+            (WIDE_FLOAT)pml.right[1] * 0.0L -
+            (WIDE_FLOAT)pml.right[0] * 0.0L);
 
         for (int32_t lane = 0; lane < 3; ++lane) {
             wishdir[lane] = (float)(
-                (long double)pml.right[lane] * (long double)rightMove +
-                (long double)forwardBasis[lane] *
-                    (long double)forwardMove);
+                (WIDE_FLOAT)pml.right[lane] * (WIDE_FLOAT)rightMove +
+                (WIDE_FLOAT)forwardBasis[lane] *
+                    (WIDE_FLOAT)forwardMove);
         }
 
         /*
@@ -142,19 +142,19 @@ void PM_UFOMove(void)
          * up-move is added.
          */
         wishdir[2] = (float)(
-            ((long double)upMove + (long double)upMove) +
-            (long double)wishdir[2]);
+            ((WIDE_FLOAT)upMove + (WIDE_FLOAT)upMove) +
+            (WIDE_FLOAT)wishdir[2]);
 
         wishSpeed = VectorNormalize(wishdir);
-        wishSpeed = (float)((long double)wishSpeed *
-                            (long double)commandScale);
+        wishSpeed = (float)((WIDE_FLOAT)wishSpeed *
+                            (WIDE_FLOAT)commandScale);
         PM_Accelerate(wishdir, wishSpeed, 9.0f);
     }
 
     for (int32_t lane = 0; lane < 3; ++lane) {
         move->ps->psOrigin[lane] = (float)(
-            (long double)pml.frametime *
-                (long double)move->ps->velocity[lane] +
-            (long double)move->ps->psOrigin[lane]);
+            (WIDE_FLOAT)pml.frametime *
+                (WIDE_FLOAT)move->ps->velocity[lane] +
+            (WIDE_FLOAT)move->ps->psOrigin[lane]);
     }
 }

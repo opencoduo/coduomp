@@ -22,15 +22,15 @@ void gunrandom(float *x, float *y)
     /* CoDUOMP.exe 0x00431166..0x00431176 keeps theta * pi / 180 wide and
      * stores the radian angle to float once. */
     const float radians =
-        (float)((long double)degrees * 3.1415927410125732f / 180.0f);
+        (float)((WIDE_FLOAT)degrees * 3.1415927410125732f / 180.0f);
     float sine;
     float cosine;
     coduo_x87_sincosf(radians, &sine, &cosine);
 
     /* CoDUOMP.exe 0x00431180..0x004311a9: FSINCOS cosine times radius is
      * stored to x, sine times radius to y. */
-    *x = (float)((long double)cosine * radius);
-    *y = (float)((long double)sine * radius);
+    *x = (float)((WIDE_FLOAT)cosine * radius);
+    *y = (float)((WIDE_FLOAT)sine * radius);
 }
 
 /* Source: CoDUOMP.exe 0x004c5560..0x004c5580.
@@ -62,7 +62,7 @@ void AxisTransformVector(const axis_t axis, float x, float y, float z,
 {
     /* 0x004a6170..0x004a61bf: each lane's products and sums stay on the x87
      * stack until the binary32 store. */
-    transformed[0] = (float)(((long double)y * axis[1][0] + (long double)z * axis[2][0]) + (long double)x * axis[0][0]);
-    transformed[1] = (float)(((long double)x * axis[0][1] + (long double)y * axis[1][1]) + (long double)z * axis[2][1]);
-    transformed[2] = (float)(((long double)x * axis[0][2] + (long double)y * axis[1][2]) + (long double)z * axis[2][2]);
+    transformed[0] = (float)(((WIDE_FLOAT)y * axis[1][0] + (WIDE_FLOAT)z * axis[2][0]) + (WIDE_FLOAT)x * axis[0][0]);
+    transformed[1] = (float)(((WIDE_FLOAT)x * axis[0][1] + (WIDE_FLOAT)y * axis[1][1]) + (WIDE_FLOAT)z * axis[2][1]);
+    transformed[2] = (float)(((WIDE_FLOAT)x * axis[0][2] + (WIDE_FLOAT)y * axis[1][2]) + (WIDE_FLOAT)z * axis[2][2]);
 }

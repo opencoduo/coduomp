@@ -724,8 +724,8 @@ void MSG_SetDefaultUserCmd(const playerState_t *playerState,
     for (int32_t axis = 0; axis < 2; ++axis) {
         const int32_t negativeEncodedAngle =
             coduo_fp_to_i32_extended(
-                (long double)playerState->viewAngles[axis] *
-                (long double)MSG_ANGLE_TO_SHORT_NEGATIVE_SCALE);
+                (WIDE_FLOAT)playerState->viewAngles[axis] *
+                (WIDE_FLOAT)MSG_ANGLE_TO_SHORT_NEGATIVE_SCALE);
         command->angles[axis] =
             (-playerState->deltaAngles[axis] - negativeEncodedAngle) &
             UINT16_MAX;
@@ -1017,7 +1017,7 @@ void MSG_WriteDeltaField(msg_t *message, const void *from, const void *to,
         int32_t biased;
 
         memcpy(&newFloat, &newValue, sizeof(newFloat));
-        rounded = coduo_fp_to_i32_extended((long double)newFloat);
+        rounded = coduo_fp_to_i32_extended((WIDE_FLOAT)newFloat);
 
         if (newFloat == 0.0f) {
             MSG_WriteBit0(message);
@@ -1573,7 +1573,7 @@ static void coduomp_msg_write_delta_playerstate_field(
         int32_t rounded;
 
         memcpy(&newFloat, &newValue, sizeof(newFloat));
-        rounded = coduo_fp_to_i32_extended((long double)newFloat);
+        rounded = coduo_fp_to_i32_extended((WIDE_FLOAT)newFloat);
 
         const int32_t biased =
             (int32_t)((uint32_t)rounded + MSG_DELTA_SMALL_INT_BIAS);

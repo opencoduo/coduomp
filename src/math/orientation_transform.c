@@ -27,10 +27,10 @@ void OrientationPosToWorldPos(const orientation_t *orientation,
 {
     for (int32_t component = 0; component < 3; ++component) {
         worldPosition[component] = (float)(
-            (((long double)orientation->axis[2][component] * position[2] +
-              (long double)orientation->axis[0][component] * position[0]) +
-             (long double)orientation->axis[1][component] * position[1]) +
-            (long double)orientation->origin[component]);
+            (((WIDE_FLOAT)orientation->axis[2][component] * position[2] +
+              (WIDE_FLOAT)orientation->axis[0][component] * position[0]) +
+             (WIDE_FLOAT)orientation->axis[1][component] * position[1]) +
+            (WIDE_FLOAT)orientation->origin[component]);
     }
 }
 
@@ -39,27 +39,27 @@ void OrientationDirToWorldDir(const orientation_t *orientation,
 {
     for (int32_t component = 0; component < 3; ++component) {
         worldDirection[component] = (float)(
-            ((long double)orientation->axis[2][component] * direction[2] +
-             (long double)orientation->axis[0][component] * direction[0]) +
-            (long double)orientation->axis[1][component] * direction[1]);
+            ((WIDE_FLOAT)orientation->axis[2][component] * direction[2] +
+             (WIDE_FLOAT)orientation->axis[0][component] * direction[0]) +
+            (WIDE_FLOAT)orientation->axis[1][component] * direction[1]);
     }
 }
 
 void OrientationPosFromWorldPos(const orientation_t *orientation,
                                 const vec3_t worldPosition, vec3_t position)
 {
-    const long double translated0 =
-        (long double)worldPosition[0] - orientation->origin[0];
-    const long double translated1 =
-        (long double)worldPosition[1] - orientation->origin[1];
-    const long double translated2 =
-        (long double)worldPosition[2] - orientation->origin[2];
+    const WIDE_FLOAT translated0 =
+        (WIDE_FLOAT)worldPosition[0] - orientation->origin[0];
+    const WIDE_FLOAT translated1 =
+        (WIDE_FLOAT)worldPosition[1] - orientation->origin[1];
+    const WIDE_FLOAT translated2 =
+        (WIDE_FLOAT)worldPosition[2] - orientation->origin[2];
 
     for (int32_t component = 0; component < 3; ++component) {
         position[component] = (float)(
-            ((long double)orientation->axis[component][2] * translated2 +
-             (long double)orientation->axis[component][1] * translated1) +
-            (long double)orientation->axis[component][0] * translated0);
+            ((WIDE_FLOAT)orientation->axis[component][2] * translated2 +
+             (WIDE_FLOAT)orientation->axis[component][1] * translated1) +
+            (WIDE_FLOAT)orientation->axis[component][0] * translated0);
     }
 }
 
@@ -68,8 +68,8 @@ void OrientationDirFromWorldDir(const orientation_t *orientation,
 {
     for (int32_t component = 0; component < 3; ++component) {
         direction[component] = (float)(
-            ((long double)orientation->axis[component][2] * worldDirection[2] +
-             (long double)orientation->axis[component][0] * worldDirection[0]) +
-            (long double)orientation->axis[component][1] * worldDirection[1]);
+            ((WIDE_FLOAT)orientation->axis[component][2] * worldDirection[2] +
+             (WIDE_FLOAT)orientation->axis[component][0] * worldDirection[0]) +
+            (WIDE_FLOAT)orientation->axis[component][1] * worldDirection[1]);
     }
 }

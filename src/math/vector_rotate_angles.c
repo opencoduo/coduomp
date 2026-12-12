@@ -38,18 +38,18 @@ void VectorRotateAngles(const vec3_t input, const vec3_t angles,
             double cosine;
 
             radians = (double)(
-                (long double)angles[axis] *
-                (long double)3.1415927410125732f / 180.0L);
+                (WIDE_FLOAT)angles[axis] *
+                (WIDE_FLOAT)3.1415927410125732f / 180.0L);
             CG_SinCos(radians, &sine, &cosine);
 
             const int32_t first = componentPairs[axis][0];
             const int32_t second = componentPairs[axis][1];
             rotated[first] = (float)(
-                (long double)previous[first] * (long double)cosine -
-                (long double)previous[second] * (long double)sine);
+                (WIDE_FLOAT)previous[first] * (WIDE_FLOAT)cosine -
+                (WIDE_FLOAT)previous[second] * (WIDE_FLOAT)sine);
             rotated[second] = (float)(
-                (long double)previous[second] * (long double)cosine +
-                (long double)previous[first] * (long double)sine);
+                (WIDE_FLOAT)previous[second] * (WIDE_FLOAT)cosine +
+                (WIDE_FLOAT)previous[first] * (WIDE_FLOAT)sine);
         }
 
         previous[0] = rotated[0];

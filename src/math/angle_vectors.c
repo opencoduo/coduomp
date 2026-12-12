@@ -31,7 +31,7 @@ void YawVectors(float yaw, vec3_t forward, vec3_t right)
     float sine;
     float cosine;
 
-    radians = (float)((long double)yaw * 0.017453292f);
+    radians = (float)((WIDE_FLOAT)yaw * 0.017453292f);
     coduo_x87_sincosf(radians, &sine, &cosine);
 
     if (forward != NULL) {
@@ -98,15 +98,15 @@ void AngleVectors(const vec3_t angles, vec3_t forward, vec3_t right,
     float cp;
     float angle;
 
-    angle = (float)((long double)angles[1] * 0.017453292f);
+    angle = (float)((WIDE_FLOAT)angles[1] * 0.017453292f);
     coduo_x87_sincosf(angle, &sy, &cy);
 
-    angle = (float)((long double)angles[0] * 0.017453292f);
+    angle = (float)((WIDE_FLOAT)angles[0] * 0.017453292f);
     coduo_x87_sincosf(angle, &sp, &cp);
 
     if (forward != NULL) {
-        forward[0] = (float)((long double)cp * cy);
-        forward[1] = (float)((long double)cp * sy);
+        forward[0] = (float)((WIDE_FLOAT)cp * cy);
+        forward[1] = (float)((WIDE_FLOAT)cp * sy);
         forward[2] = -sp;
     }
 
@@ -114,27 +114,27 @@ void AngleVectors(const vec3_t angles, vec3_t forward, vec3_t right,
         float sr;
         float cr;
 
-        angle = (float)((long double)angles[2] * 0.017453292f);
+        angle = (float)((WIDE_FLOAT)angles[2] * 0.017453292f);
         coduo_x87_sincosf(angle, &sr, &cr);
 
         if (right != NULL) {
-            const float srSp = (float)((long double)sr * sp);
+            const float srSp = (float)((WIDE_FLOAT)sr * sp);
 
-            right[0] = (float)((long double)cr * sy -
-                               (long double)srSp * cy);
-            right[1] = (float)((long double)cr * cy * -1.0f -
-                               (long double)srSp * sy);
-            right[2] = (float)((long double)sr * cp * -1.0f);
+            right[0] = (float)((WIDE_FLOAT)cr * sy -
+                               (WIDE_FLOAT)srSp * cy);
+            right[1] = (float)((WIDE_FLOAT)cr * cy * -1.0f -
+                               (WIDE_FLOAT)srSp * sy);
+            right[2] = (float)((WIDE_FLOAT)sr * cp * -1.0f);
         }
 
         if (up != NULL) {
-            const float crSp = (float)((long double)cr * sp);
+            const float crSp = (float)((WIDE_FLOAT)cr * sp);
 
-            up[0] = (float)((long double)crSp * cy +
-                            (long double)sr * sy);
-            up[1] = (float)((long double)crSp * sy -
-                            (long double)sr * cy);
-            up[2] = (float)((long double)cr * cp);
+            up[0] = (float)((WIDE_FLOAT)crSp * cy +
+                            (WIDE_FLOAT)sr * sy);
+            up[1] = (float)((WIDE_FLOAT)crSp * sy -
+                            (WIDE_FLOAT)sr * cy);
+            up[2] = (float)((WIDE_FLOAT)cr * cp);
         }
     }
 }

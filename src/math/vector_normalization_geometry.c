@@ -125,9 +125,9 @@ float VectorNormalize(vec3_t vector)
 
     /* Keep the products and additions wide until the original binary32
      * squared-length store, including on hosts without x87 excess precision. */
-    lengthSquared = (float)(((long double)vector[0] * (long double)vector[0] +
-                             (long double)vector[1] * (long double)vector[1]) +
-                            (long double)vector[2] * (long double)vector[2]);
+    lengthSquared = (float)(((WIDE_FLOAT)vector[0] * (WIDE_FLOAT)vector[0] +
+                             (WIDE_FLOAT)vector[1] * (WIDE_FLOAT)vector[1]) +
+                            (WIDE_FLOAT)vector[2] * (WIDE_FLOAT)vector[2]);
     length = (float)coduomp_crt_sqrtl(lengthSquared);
     if (length != 0.0f) {
         const float inverseLength = 1.0f / length;
@@ -219,9 +219,9 @@ float VectorNormalize2(const vec3_t input, vec3_t output)
     float length;
 
     /* Match VectorNormalize's single squared-length rounding boundary. */
-    lengthSquared = (float)(((long double)input[0] * (long double)input[0] +
-                             (long double)input[1] * (long double)input[1]) +
-                            (long double)input[2] * (long double)input[2]);
+    lengthSquared = (float)(((WIDE_FLOAT)input[0] * (WIDE_FLOAT)input[0] +
+                             (WIDE_FLOAT)input[1] * (WIDE_FLOAT)input[1]) +
+                            (WIDE_FLOAT)input[2] * (WIDE_FLOAT)input[2]);
     length = (float)coduomp_crt_sqrtl(lengthSquared);
     if (length != 0.0f) {
         const float inverseLength = 1.0f / length;

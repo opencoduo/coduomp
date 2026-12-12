@@ -2,6 +2,7 @@
 #ifndef RECOVERED_GAME_H
 #define RECOVERED_GAME_H
 
+#include "compat/coduo_x87_eval.h"
 #include "compat/coduo_layout.h"
 #include <float.h>
 #include <limits.h>
@@ -41,7 +42,7 @@
 
 /* NOT_FROM_ORIGINAL_SOURCE: defined host conversion matching an original x87
  * fistp under truncate mode, without introducing an emulated-x87 path. */
-static inline int32_t game_compat_int32_from_long_double_trunc(long double value)
+static inline int32_t game_compat_int32_from_long_double_trunc(WIDE_FLOAT value)
 {
     if (!(value >= -2147483648.0L && value < 2147483648.0L)) {
         return INT32_MIN;
@@ -53,7 +54,7 @@ static inline int32_t game_compat_int32_from_long_double_trunc(long double value
  * truncating conversion above. */
 static inline int32_t game_compat_int32_from_float_trunc(float value)
 {
-    return game_compat_int32_from_long_double_trunc((long double)value);
+    return game_compat_int32_from_long_double_trunc((WIDE_FLOAT)value);
 }
 
 #define COM_ERROR_MARKER "\x15"

@@ -957,9 +957,9 @@ void XModelGetBasePose(const XModel *model,
             const float *translation = parts->baseTranslations[childIndex];
             for (int32_t lane = 0; lane < 3; ++lane) {
                 pose->origin[lane] = (float)(
-                    (((long double)parent->axis[2][lane] * translation[2] +
-                      (long double)parent->axis[1][lane] * translation[1]) +
-                     (long double)translation[0] * parent->axis[0][lane]) +
+                    (((WIDE_FLOAT)parent->axis[2][lane] * translation[2] +
+                      (WIDE_FLOAT)parent->axis[1][lane] * translation[1]) +
+                     (WIDE_FLOAT)translation[0] * parent->axis[0][lane]) +
                     parent->origin[lane]);
             }
             ++childIndex;
@@ -998,15 +998,15 @@ int32_t XModelTraceLine(const XModel *model,
             &basePose[surface->basePoseIndex];
         /* Keep translation differences wide until the rotated coordinates are
          * stored. Rounding before rotation can move an endpoint onto a plane. */
-        const long double offsetStart[3] = {
-            (long double)start[0] - pose->origin[0],
-            (long double)start[1] - pose->origin[1],
-            (long double)start[2] - pose->origin[2],
+        const WIDE_FLOAT offsetStart[3] = {
+            (WIDE_FLOAT)start[0] - pose->origin[0],
+            (WIDE_FLOAT)start[1] - pose->origin[1],
+            (WIDE_FLOAT)start[2] - pose->origin[2],
         };
-        const long double offsetEnd[3] = {
-            (long double)end[0] - pose->origin[0],
-            (long double)end[1] - pose->origin[1],
-            (long double)end[2] - pose->origin[2],
+        const WIDE_FLOAT offsetEnd[3] = {
+            (WIDE_FLOAT)end[0] - pose->origin[0],
+            (WIDE_FLOAT)end[1] - pose->origin[1],
+            (WIDE_FLOAT)end[2] - pose->origin[2],
         };
         vec3_t localStart = {
             (float)((offsetStart[0] * pose->axis[0][0] + offsetStart[2] * pose->axis[0][2]) +
@@ -1045,77 +1045,77 @@ int32_t XModelTraceLine(const XModel *model,
                 &facet->planes[0];
             /* 0x0049f200..0x0049f224 accumulates X + Z + Y, stores a float
              * copy, and tests the retained x87 distance against zero. */
-            const long double endDistanceRaw =
-                ((long double)localEnd[0] *
-                     (long double)plane0->normal[0] +
-                 (long double)localEnd[2] *
-                     (long double)plane0->normal[2]) +
-                    (long double)localEnd[1] *
-                        (long double)plane0->normal[1] -
-                (long double)plane0->distance;
+            const WIDE_FLOAT endDistanceRaw =
+                ((WIDE_FLOAT)localEnd[0] *
+                     (WIDE_FLOAT)plane0->normal[0] +
+                 (WIDE_FLOAT)localEnd[2] *
+                     (WIDE_FLOAT)plane0->normal[2]) +
+                    (WIDE_FLOAT)localEnd[1] *
+                        (WIDE_FLOAT)plane0->normal[1] -
+                (WIDE_FLOAT)plane0->distance;
             float endDistance = (float)endDistanceRaw;
-            if (endDistanceRaw >= (long double)0.0f) {
+            if (endDistanceRaw >= (WIDE_FLOAT)0.0f) {
                 continue;
             }
 
             /* 0x0049f235..0x0049f254 repeats the same retained chain for the
              * start point. */
-            const long double startDistanceRaw =
-                ((long double)localStart[0] *
-                     (long double)plane0->normal[0] +
-                 (long double)localStart[2] *
-                     (long double)plane0->normal[2]) +
-                    (long double)localStart[1] *
-                        (long double)plane0->normal[1] -
-                (long double)plane0->distance;
+            const WIDE_FLOAT startDistanceRaw =
+                ((WIDE_FLOAT)localStart[0] *
+                     (WIDE_FLOAT)plane0->normal[0] +
+                 (WIDE_FLOAT)localStart[2] *
+                     (WIDE_FLOAT)plane0->normal[2]) +
+                    (WIDE_FLOAT)localStart[1] *
+                        (WIDE_FLOAT)plane0->normal[1] -
+                (WIDE_FLOAT)plane0->distance;
             float startDistance = (float)startDistanceRaw;
-            if (startDistanceRaw <= (long double)0.0f) {
+            if (startDistanceRaw <= (WIDE_FLOAT)0.0f) {
                 continue;
             }
 
-            const long double distanceDenominator =
-                (long double)startDistance - (long double)endDistance;
+            const WIDE_FLOAT distanceDenominator =
+                (WIDE_FLOAT)startDistance - (WIDE_FLOAT)endDistance;
             /* 0x0049f265..0x0049f284 stores hitFraction, but compares its
              * retained quotient against the current trace fraction. */
-            const long double hitFractionRaw =
-                ((long double)startDistance -
-                 (long double)planeOffsetEpsilon) /
+            const WIDE_FLOAT hitFractionRaw =
+                ((WIDE_FLOAT)startDistance -
+                 (WIDE_FLOAT)planeOffsetEpsilon) /
                 distanceDenominator;
             float hitFraction = (float)hitFractionRaw;
-            if (hitFractionRaw >= (long double)trace->fraction) {
+            if (hitFractionRaw >= (WIDE_FLOAT)trace->fraction) {
                 continue;
             }
 
             /* After the hit-fraction compare, 0x0049f28a retains the shared
              * denominator and produces an unrounded plane fraction. X and Y
              * hit coordinates are rounded; Z remains live at 0x0049f2b2. */
-            const long double planeFractionRaw =
-                (long double)startDistance / distanceDenominator;
+            const WIDE_FLOAT planeFractionRaw =
+                (WIDE_FLOAT)startDistance / distanceDenominator;
             vec3_t hitPoint;
             hitPoint[0] = (float)(
-                (long double)delta[0] * planeFractionRaw +
-                (long double)localStart[0]);
+                (WIDE_FLOAT)delta[0] * planeFractionRaw +
+                (WIDE_FLOAT)localStart[0]);
             hitPoint[1] = (float)(
-                (long double)delta[1] * planeFractionRaw +
-                (long double)localStart[1]);
-            const long double hitPointZRaw =
-                (long double)delta[2] * planeFractionRaw +
-                (long double)localStart[2];
+                (WIDE_FLOAT)delta[1] * planeFractionRaw +
+                (WIDE_FLOAT)localStart[1]);
+            const WIDE_FLOAT hitPointZRaw =
+                (WIDE_FLOAT)delta[2] * planeFractionRaw +
+                (WIDE_FLOAT)localStart[2];
             hitPoint[2] = (float)hitPointZRaw;
             const XModelCollTriPlane *plane1 =
                 &facet->planes[1];
             /* 0x0049f2b6..0x0049f2f2 uses the retained Z for this plane,
              * tests the retained result against the lower bound, then reloads
              * the rounded float copy for the upper bound. */
-            const long double barycentric0Raw =
-                ((hitPointZRaw * (long double)plane1->normal[2] +
-                  (long double)hitPoint[1] *
-                      (long double)plane1->normal[1]) +
-                 (long double)hitPoint[0] *
-                     (long double)plane1->normal[0]) -
-                (long double)plane1->distance;
+            const WIDE_FLOAT barycentric0Raw =
+                ((hitPointZRaw * (WIDE_FLOAT)plane1->normal[2] +
+                  (WIDE_FLOAT)hitPoint[1] *
+                      (WIDE_FLOAT)plane1->normal[1]) +
+                 (WIDE_FLOAT)hitPoint[0] *
+                     (WIDE_FLOAT)plane1->normal[0]) -
+                (WIDE_FLOAT)plane1->distance;
             float barycentric0 = (float)barycentric0Raw;
-            if (barycentric0Raw < (long double)barycentricMin ||
+            if (barycentric0Raw < (WIDE_FLOAT)barycentricMin ||
                 barycentric0 > barycentricMax) {
                 continue;
             }
@@ -1124,17 +1124,17 @@ int32_t XModelTraceLine(const XModel *model,
                 &facet->planes[2];
             /* This second plane reloads the rounded Z copy. Its result stays
              * wide through both the lower-bound and barycentric-sum tests. */
-            const long double barycentric1Raw =
-                (((long double)hitPoint[2] *
-                      (long double)plane2->normal[2] +
-                  (long double)hitPoint[1] *
-                      (long double)plane2->normal[1]) +
-                 (long double)hitPoint[0] *
-                     (long double)plane2->normal[0]) -
-                (long double)plane2->distance;
-            if (barycentric1Raw < (long double)barycentricMin ||
-                (long double)barycentric0 + barycentric1Raw >
-                    (long double)barycentricMax) {
+            const WIDE_FLOAT barycentric1Raw =
+                (((WIDE_FLOAT)hitPoint[2] *
+                      (WIDE_FLOAT)plane2->normal[2] +
+                  (WIDE_FLOAT)hitPoint[1] *
+                      (WIDE_FLOAT)plane2->normal[1]) +
+                 (WIDE_FLOAT)hitPoint[0] *
+                     (WIDE_FLOAT)plane2->normal[0]) -
+                (WIDE_FLOAT)plane2->distance;
+            if (barycentric1Raw < (WIDE_FLOAT)barycentricMin ||
+                (WIDE_FLOAT)barycentric0 + barycentric1Raw >
+                    (WIDE_FLOAT)barycentricMax) {
                 continue;
             }
 
@@ -1157,9 +1157,9 @@ int32_t XModelTraceLine(const XModel *model,
     vec3_t worldNormal;
     for (int32_t axis = 0; axis < 3; ++axis) {
         worldNormal[axis] = (float)(
-            ((long double)trace->normal[2] * hitPose->axis[2][axis] +
-             (long double)trace->normal[1] * hitPose->axis[1][axis]) +
-            (long double)trace->normal[0] * hitPose->axis[0][axis]);
+            ((WIDE_FLOAT)trace->normal[2] * hitPose->axis[2][axis] +
+             (WIDE_FLOAT)trace->normal[1] * hitPose->axis[1][axis]) +
+            (WIDE_FLOAT)trace->normal[0] * hitPose->axis[0][axis]);
     }
     trace->normal[0] = worldNormal[0];
     trace->normal[1] = worldNormal[1];
@@ -1209,17 +1209,17 @@ qboolean XModelGetStaticBounds(const XModel *model,
              * as binary32 before either bounds comparison. */
             vec3_t transformedCorner = {
                 (float)(
-                    ((long double)localCorner[0] * transform[0][0] +
-                     (long double)localCorner[2] * transform[2][0]) +
-                    (long double)localCorner[1] * transform[1][0]),
+                    ((WIDE_FLOAT)localCorner[0] * transform[0][0] +
+                     (WIDE_FLOAT)localCorner[2] * transform[2][0]) +
+                    (WIDE_FLOAT)localCorner[1] * transform[1][0]),
                 (float)(
-                    ((long double)localCorner[0] * transform[0][1] +
-                     (long double)localCorner[2] * transform[2][1]) +
-                    (long double)localCorner[1] * transform[1][1]),
+                    ((WIDE_FLOAT)localCorner[0] * transform[0][1] +
+                     (WIDE_FLOAT)localCorner[2] * transform[2][1]) +
+                    (WIDE_FLOAT)localCorner[1] * transform[1][1]),
                 (float)(
-                    ((long double)localCorner[2] * transform[2][2] +
-                     (long double)localCorner[1] * transform[1][2]) +
-                    (long double)localCorner[0] * transform[0][2]),
+                    ((WIDE_FLOAT)localCorner[2] * transform[2][2] +
+                     (WIDE_FLOAT)localCorner[1] * transform[1][2]) +
+                    (WIDE_FLOAT)localCorner[0] * transform[0][2]),
             };
 
             for (int32_t axis = 0; axis < 3; ++axis) {
@@ -1283,53 +1283,53 @@ void XSurfaceGetVerts(const XSurface *surface,
 
             if (outNormal != NULL) {
                 (*outNormal)[0] = (float)(
-                    ((long double)primary->normal[2] *
+                    ((WIDE_FLOAT)primary->normal[2] *
                          primaryPose->axis[2][0] +
-                     (long double)primary->normal[1] *
+                     (WIDE_FLOAT)primary->normal[1] *
                          primaryPose->axis[1][0]) +
-                    (long double)primary->normal[0] *
+                    (WIDE_FLOAT)primary->normal[0] *
                         primaryPose->axis[0][0]);
                 (*outNormal)[1] = (float)(
-                    ((long double)primary->normal[2] *
+                    ((WIDE_FLOAT)primary->normal[2] *
                          primaryPose->axis[2][1] +
-                     (long double)primary->normal[0] *
+                     (WIDE_FLOAT)primary->normal[0] *
                          primaryPose->axis[0][1]) +
-                    (long double)primary->normal[1] *
+                    (WIDE_FLOAT)primary->normal[1] *
                         primaryPose->axis[1][1]);
                 (*outNormal)[2] = (float)(
-                    ((long double)primary->normal[2] *
+                    ((WIDE_FLOAT)primary->normal[2] *
                          primaryPose->axis[2][2] +
-                     (long double)primary->normal[0] *
+                     (WIDE_FLOAT)primary->normal[0] *
                          primaryPose->axis[0][2]) +
-                    (long double)primary->normal[1] *
+                    (WIDE_FLOAT)primary->normal[1] *
                         primaryPose->axis[1][2]);
                 ++outNormal;
             }
             const float *primaryPoint = primary->blend.position;
             (*outVert)[0] = (float)(
-                (((long double)primaryPoint[2] *
+                (((WIDE_FLOAT)primaryPoint[2] *
                       primaryPose->axis[2][0] +
-                  (long double)primaryPoint[1] *
+                  (WIDE_FLOAT)primaryPoint[1] *
                       primaryPose->axis[1][0]) +
-                 (long double)primaryPoint[0] *
+                 (WIDE_FLOAT)primaryPoint[0] *
                      primaryPose->axis[0][0]) +
-                (long double)primaryPose->origin[0]);
+                (WIDE_FLOAT)primaryPose->origin[0]);
             (*outVert)[1] = (float)(
-                (((long double)primaryPoint[0] *
+                (((WIDE_FLOAT)primaryPoint[0] *
                       primaryPose->axis[0][1] +
-                  (long double)primaryPoint[2] *
+                  (WIDE_FLOAT)primaryPoint[2] *
                       primaryPose->axis[2][1]) +
-                 (long double)primaryPoint[1] *
+                 (WIDE_FLOAT)primaryPoint[1] *
                      primaryPose->axis[1][1]) +
-                (long double)primaryPose->origin[1]);
+                (WIDE_FLOAT)primaryPose->origin[1]);
             (*outVert)[2] = (float)(
-                (((long double)primaryPoint[0] *
+                (((WIDE_FLOAT)primaryPoint[0] *
                       primaryPose->axis[0][2] +
-                  (long double)primaryPoint[2] *
+                  (WIDE_FLOAT)primaryPoint[2] *
                       primaryPose->axis[2][2]) +
-                 (long double)primaryPoint[1] *
+                 (WIDE_FLOAT)primaryPoint[1] *
                      primaryPose->axis[1][2]) +
-                (long double)primaryPose->origin[2]);
+                (WIDE_FLOAT)primaryPose->origin[2]);
 
             if (primary->additiveWeightCount > 0) {
                 (*outVert)[0] *= primary->primaryWeight;
@@ -1351,37 +1351,37 @@ void XSurfaceGetVerts(const XSurface *surface,
                         additivePoint->blend.position[1],
                         additivePoint->blend.position[2]
                     };
-                    const long double weight = additivePoint->weight;
+                    const WIDE_FLOAT weight = additivePoint->weight;
                     (*outVert)[0] = (float)(
-                        ((((long double)point[1] *
+                        ((((WIDE_FLOAT)point[1] *
                                additivePose->axis[1][0] +
-                           (long double)point[2] *
+                           (WIDE_FLOAT)point[2] *
                                additivePose->axis[2][0]) +
-                          (long double)point[0] *
+                          (WIDE_FLOAT)point[0] *
                               additivePose->axis[0][0]) +
-                         (long double)additivePose->origin[0]) *
+                         (WIDE_FLOAT)additivePose->origin[0]) *
                             weight +
-                        (long double)(*outVert)[0]);
+                        (WIDE_FLOAT)(*outVert)[0]);
                     (*outVert)[1] = (float)(
-                        ((((long double)point[1] *
+                        ((((WIDE_FLOAT)point[1] *
                                additivePose->axis[1][1] +
-                           (long double)point[0] *
+                           (WIDE_FLOAT)point[0] *
                                additivePose->axis[0][1]) +
-                          (long double)point[2] *
+                          (WIDE_FLOAT)point[2] *
                               additivePose->axis[2][1]) +
-                         (long double)additivePose->origin[1]) *
+                         (WIDE_FLOAT)additivePose->origin[1]) *
                             weight +
-                        (long double)(*outVert)[1]);
+                        (WIDE_FLOAT)(*outVert)[1]);
                     (*outVert)[2] = (float)(
-                        ((((long double)point[1] *
+                        ((((WIDE_FLOAT)point[1] *
                                additivePose->axis[1][2] +
-                           (long double)point[0] *
+                           (WIDE_FLOAT)point[0] *
                                additivePose->axis[0][2]) +
-                          (long double)point[2] *
+                          (WIDE_FLOAT)point[2] *
                               additivePose->axis[2][2]) +
-                         (long double)additivePose->origin[2]) *
+                         (WIDE_FLOAT)additivePose->origin[2]) *
                             weight +
-                        (long double)(*outVert)[2]);
+                        (WIDE_FLOAT)(*outVert)[2]);
                     ++additivePoint;
                     --additiveWeightsRemaining;
                 } while (additiveWeightsRemaining > 0);
@@ -1410,35 +1410,35 @@ void XSurfaceGetVerts(const XSurface *surface,
         if (outNormal != NULL) {
             const float *normal = rigidVertex->normal;
             (*outNormal)[0] = (float)(
-                ((long double)normal[1] * rigidPose->axis[1][0] +
-                 (long double)normal[0] * rigidPose->axis[0][0]) +
-                (long double)normal[2] * rigidPose->axis[2][0]);
+                ((WIDE_FLOAT)normal[1] * rigidPose->axis[1][0] +
+                 (WIDE_FLOAT)normal[0] * rigidPose->axis[0][0]) +
+                (WIDE_FLOAT)normal[2] * rigidPose->axis[2][0]);
             (*outNormal)[1] = (float)(
-                ((long double)normal[2] * rigidPose->axis[2][1] +
-                 (long double)normal[1] * rigidPose->axis[1][1]) +
-                (long double)normal[0] * rigidPose->axis[0][1]);
+                ((WIDE_FLOAT)normal[2] * rigidPose->axis[2][1] +
+                 (WIDE_FLOAT)normal[1] * rigidPose->axis[1][1]) +
+                (WIDE_FLOAT)normal[0] * rigidPose->axis[0][1]);
             (*outNormal)[2] = (float)(
-                ((long double)normal[2] * rigidPose->axis[2][2] +
-                 (long double)normal[1] * rigidPose->axis[1][2]) +
-                (long double)normal[0] * rigidPose->axis[0][2]);
+                ((WIDE_FLOAT)normal[2] * rigidPose->axis[2][2] +
+                 (WIDE_FLOAT)normal[1] * rigidPose->axis[1][2]) +
+                (WIDE_FLOAT)normal[0] * rigidPose->axis[0][2]);
             ++outNormal;
         }
         const float *point = rigidVertex->position;
         (*outVert)[0] = (float)(
-            (((long double)point[1] * rigidPose->axis[1][0] +
-              (long double)point[2] * rigidPose->axis[2][0]) +
-             (long double)point[0] * rigidPose->axis[0][0]) +
-            (long double)rigidPose->origin[0]);
+            (((WIDE_FLOAT)point[1] * rigidPose->axis[1][0] +
+              (WIDE_FLOAT)point[2] * rigidPose->axis[2][0]) +
+             (WIDE_FLOAT)point[0] * rigidPose->axis[0][0]) +
+            (WIDE_FLOAT)rigidPose->origin[0]);
         (*outVert)[1] = (float)(
-            (((long double)point[0] * rigidPose->axis[0][1] +
-              (long double)point[2] * rigidPose->axis[2][1]) +
-             (long double)point[1] * rigidPose->axis[1][1]) +
-            (long double)rigidPose->origin[1]);
+            (((WIDE_FLOAT)point[0] * rigidPose->axis[0][1] +
+              (WIDE_FLOAT)point[2] * rigidPose->axis[2][1]) +
+             (WIDE_FLOAT)point[1] * rigidPose->axis[1][1]) +
+            (WIDE_FLOAT)rigidPose->origin[1]);
         (*outVert)[2] = (float)(
-            (((long double)point[0] * rigidPose->axis[0][2] +
-              (long double)point[2] * rigidPose->axis[2][2]) +
-             (long double)point[1] * rigidPose->axis[1][2]) +
-            (long double)rigidPose->origin[2]);
+            (((WIDE_FLOAT)point[0] * rigidPose->axis[0][2] +
+              (WIDE_FLOAT)point[2] * rigidPose->axis[2][2]) +
+             (WIDE_FLOAT)point[1] * rigidPose->axis[1][2]) +
+            (WIDE_FLOAT)rigidPose->origin[2]);
         ++rigidVertex;
         ++outVert;
         --verticesRemaining;
@@ -1875,29 +1875,29 @@ fileData_t *XModelPartsPrecache(const char *name,
         collision->maxs[2] = XModelReadStreamFloat(&cursor);
 
         const float centerSumX = (float)(
-            (long double)collision->maxs[0] + collision->mins[0]);
+            (WIDE_FLOAT)collision->maxs[0] + collision->mins[0]);
         const float centerSumY = (float)(
-            (long double)collision->maxs[1] + collision->mins[1]);
+            (WIDE_FLOAT)collision->maxs[1] + collision->mins[1]);
         const float centerSumZ = (float)(
-            (long double)collision->maxs[2] + collision->mins[2]);
+            (WIDE_FLOAT)collision->maxs[2] + collision->mins[2]);
         collision->center[0] = (float)(
-            (long double)centerSumX * (long double)0.5f);
+            (WIDE_FLOAT)centerSumX * (WIDE_FLOAT)0.5f);
         collision->center[1] = (float)(
-            (long double)centerSumY * (long double)0.5f);
+            (WIDE_FLOAT)centerSumY * (WIDE_FLOAT)0.5f);
         collision->center[2] = (float)(
-            (long double)centerSumZ * (long double)0.5f);
+            (WIDE_FLOAT)centerSumZ * (WIDE_FLOAT)0.5f);
         const float deltaX = (float)(
-            (long double)collision->maxs[0] - collision->center[0]);
+            (WIDE_FLOAT)collision->maxs[0] - collision->center[0]);
         /* Windows stores deltaX as binary32 but retains deltaY and deltaZ in
          * the PC=53 x87 stack through the squared-radius expression. */
-        const long double deltaY =
-            (long double)collision->maxs[1] - collision->center[1];
-        const long double deltaZ =
-            (long double)collision->maxs[2] - collision->center[2];
+        const WIDE_FLOAT deltaY =
+            (WIDE_FLOAT)collision->maxs[1] - collision->center[1];
+        const WIDE_FLOAT deltaZ =
+            (WIDE_FLOAT)collision->maxs[2] - collision->center[2];
         /* CoDUOMP.exe 0x0049df7a..0x0049df95 folds Z, Y, X. */
         collision->radiusSq = (float)(
             (deltaZ * deltaZ + deltaY * deltaY) +
-            (long double)deltaX * (long double)deltaX);
+            (WIDE_FLOAT)deltaX * (WIDE_FLOAT)deltaX);
 
         if (partsLayout == CODUO_XMODEL_PARTS_LAYOUT_INLINE_STATE) {
             parts->partStateIndices[partIndex] = *cursor++;
@@ -2000,17 +2000,17 @@ const uint8_t *XModelLoadCollData(
         }
 
         surface->expandedMins[0] = (float)(
-            (long double)XModelReadStreamFloat(&cursor) - boundsEpsilon);
+            (WIDE_FLOAT)XModelReadStreamFloat(&cursor) - boundsEpsilon);
         surface->expandedMins[1] = (float)(
-            (long double)XModelReadStreamFloat(&cursor) - boundsEpsilon);
+            (WIDE_FLOAT)XModelReadStreamFloat(&cursor) - boundsEpsilon);
         surface->expandedMins[2] = (float)(
-            (long double)XModelReadStreamFloat(&cursor) - boundsEpsilon);
+            (WIDE_FLOAT)XModelReadStreamFloat(&cursor) - boundsEpsilon);
         surface->expandedMaxs[0] = (float)(
-            (long double)XModelReadStreamFloat(&cursor) + boundsEpsilon);
+            (WIDE_FLOAT)XModelReadStreamFloat(&cursor) + boundsEpsilon);
         surface->expandedMaxs[1] = (float)(
-            (long double)XModelReadStreamFloat(&cursor) + boundsEpsilon);
+            (WIDE_FLOAT)XModelReadStreamFloat(&cursor) + boundsEpsilon);
         surface->expandedMaxs[2] = (float)(
-            (long double)XModelReadStreamFloat(&cursor) + boundsEpsilon);
+            (WIDE_FLOAT)XModelReadStreamFloat(&cursor) + boundsEpsilon);
         surface->basePoseIndex =
             (int32_t)XModelReadStreamUint32(&cursor);
         surface->contents = (int32_t)(

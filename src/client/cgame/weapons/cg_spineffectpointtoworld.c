@@ -70,23 +70,23 @@ void CG_CalculateWeaponPosition_ToWorldPosition(vec3_t point /* one 32-bit stack
     const float px = point[0];
     const float py = point[1];
     const float pz = point[2];
-    const long double negPy = -(long double)py;
+    const WIDE_FLOAT negPy = -(WIDE_FLOAT)py;
 
     /* AngleVectors reads the contiguous spin-angle vec3 at 0x30487ac8..0x30487ad0;
      * cg.refdefViewAngles[0] is component [0] (the vec3 base). */
     AngleVectors(cg.refdefViewAngles, forward, right, up);
 
     /* Seed with the view origin (copied as three dwords), then add the transform. */
-    point[0] = (float)((((negPy * (long double)right[0]) +
-                         (long double)pz * (long double)up[0]) +
-                        (long double)px * (long double)forward[0]) +
-                       (long double)cg.refdef.vieworg[0]);
-    point[1] = (float)((((negPy * (long double)right[1]) +
-                         (long double)pz * (long double)up[1]) +
-                        (long double)px * (long double)forward[1]) +
-                       (long double)cg.refdef.vieworg[1]);
-    point[2] = (float)((((negPy * (long double)right[2]) +
-                         (long double)pz * (long double)up[2]) +
-                        (long double)px * (long double)forward[2]) +
-                       (long double)cg.refdef.vieworg[2]);
+    point[0] = (float)((((negPy * (WIDE_FLOAT)right[0]) +
+                         (WIDE_FLOAT)pz * (WIDE_FLOAT)up[0]) +
+                        (WIDE_FLOAT)px * (WIDE_FLOAT)forward[0]) +
+                       (WIDE_FLOAT)cg.refdef.vieworg[0]);
+    point[1] = (float)((((negPy * (WIDE_FLOAT)right[1]) +
+                         (WIDE_FLOAT)pz * (WIDE_FLOAT)up[1]) +
+                        (WIDE_FLOAT)px * (WIDE_FLOAT)forward[1]) +
+                       (WIDE_FLOAT)cg.refdef.vieworg[1]);
+    point[2] = (float)((((negPy * (WIDE_FLOAT)right[2]) +
+                         (WIDE_FLOAT)pz * (WIDE_FLOAT)up[2]) +
+                        (WIDE_FLOAT)px * (WIDE_FLOAT)forward[2]) +
+                       (WIDE_FLOAT)cg.refdef.vieworg[2]);
 }

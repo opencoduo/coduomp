@@ -1,6 +1,7 @@
 #ifndef BG_WEAPON_H
 #define BG_WEAPON_H
 
+#include "compat/coduo_x87_eval.h"
 #include "bg_bob.h"
 #include "bg_bullet.h"
 #include "qcommon/bg_item_types.h"
@@ -61,7 +62,7 @@ int32_t BG_GetWeaponSlotForName(const char *name);
 const char *BG_GetWeaponSlotNameForIndex(int32_t slot);
 int32_t BG_GetWeaponIndexForName(const char *name);
 qboolean BG_IsAimDownSightWeapon(int32_t weapon);
-long double BG_GetMinSpreadForWeapon(const playerState_t *ps, int32_t weapon,
+WIDE_FLOAT BG_GetMinSpreadForWeapon(const playerState_t *ps, int32_t weapon,
                                      int32_t time, int32_t isAds);
 qboolean BG_ParseWeaponInfoSpecificFieldType(void *weaponInfoBase,
                                               const char *value,

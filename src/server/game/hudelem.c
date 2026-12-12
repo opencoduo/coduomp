@@ -133,7 +133,7 @@ static uint8_t game_compat_hud_elem_color_byte_from_float(float value)
     /* Stock helper 0x53335..0x53372 adds 0.5f and truncates the still-live
      * x87 sum. The helper argument itself is already rounded to float. */
     return (uint8_t)game_compat_int32_from_long_double_trunc(
-        (long double)value + 0.5L);
+        (WIDE_FLOAT)value + 0.5L);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: factored ceil helper used by timer/clock methods. */
@@ -154,7 +154,7 @@ static int game_compat_hud_elem_round_milliseconds(float value)
     /* Same stock helper at 0x53335: no binary32 spill between faddp and
      * truncating fistp. */
     return game_compat_int32_from_long_double_trunc(
-        (long double)value + 0.5L);
+        (WIDE_FLOAT)value + 0.5L);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: shared fade/scale/move time validation. */

@@ -82,9 +82,9 @@ void BG_CalculateWeaponPosition_IdleAngles(pm_weapon_angle_state_t *state,
      * through the final amp FMUL at 0x30015294 and the FSTP ST0 discard at
      * 0x300152e0 -- long double, so the ADS lerp chain stays 80-bit as in
      * the DLL. */
-    long double swayMag;
+    WIDE_FLOAT swayMag;
     if (weaponInfo->adsEnabled != 0) {
-        swayMag = ((long double)weaponInfo->idleSwayAds - weaponInfo->idleSwayHip)
+        swayMag = ((WIDE_FLOAT)weaponInfo->idleSwayAds - weaponInfo->idleSwayHip)
                   * ps->adsFraction + weaponInfo->idleSwayHip;
     } else if (weaponInfo->idleSwayHip != 0.0f) {
         swayMag = weaponInfo->idleSwayHip;
@@ -126,15 +126,15 @@ void BG_CalculateWeaponPosition_IdleAngles(pm_weapon_angle_state_t *state,
         /* step = frameTime*0.5 stays in ST0 unrounded into the FADD/FSUBR at
          * 0x3001526f/0x30015283 (only the resulting idleScale is FST-stored),
          * so it is long double. */
-        long double step = (long double)state->frameTime * 0.5f;
+        WIDE_FLOAT step = (WIDE_FLOAT)state->frameTime * 0.5f;
         if (stanceScale > idleScale) {
-            long double nextIdleScale = (long double)idleScale + step;
+            WIDE_FLOAT nextIdleScale = (WIDE_FLOAT)idleScale + step;
             idleScale = (float)nextIdleScale; /* FST [state+0x18], x87 value retained */
             if (nextIdleScale > stanceScale) {
                 idleScale = stanceScale; /* clamp: do not overshoot upward */
             }
         } else {
-            long double nextIdleScale = (long double)idleScale - step;
+            WIDE_FLOAT nextIdleScale = (WIDE_FLOAT)idleScale - step;
             idleScale = (float)nextIdleScale; /* FST [state+0x18], x87 value retained */
             if (nextIdleScale < stanceScale) {
                 idleScale = stanceScale; /* clamp: do not overshoot downward */
@@ -151,17 +151,17 @@ void BG_CalculateWeaponPosition_IdleAngles(pm_weapon_angle_state_t *state,
     /* amp = swayMag * idleScale is likewise never stored (FMUL at 0x30015294
      * leaves it in ST1 for the three FMUL ST1 sine scalings; the trailing
      * FSTP ST0 discards it) -- long double. */
-    long double amp = swayMag * idleScale;
+    WIDE_FLOAT amp = swayMag * idleScale;
     /* 0x300152a0/0x300152b9/0x300152d2: each sine is an inline FSIN of the
      * extended product, not a library call. */
     angles[2] = (float)(
-        coduo_x87_sinl((long double)state->time * (long double)0.0005f) *
-        amp * (long double)0.04f + (long double)angles[2]);
+        coduo_x87_sinl((WIDE_FLOAT)state->time * (WIDE_FLOAT)0.0005f) *
+        amp * (WIDE_FLOAT)0.04f + (WIDE_FLOAT)angles[2]);
     angles[1] = (float)(
-        coduo_x87_sinl((long double)state->time * (long double)0.0007f) *
-        amp * (long double)0.01f + (long double)angles[1]);
+        coduo_x87_sinl((WIDE_FLOAT)state->time * (WIDE_FLOAT)0.0007f) *
+        amp * (WIDE_FLOAT)0.01f + (WIDE_FLOAT)angles[1]);
     angles[0] = (float)(
-        coduo_x87_sinl((long double)state->time * (long double)0.001f) *
-        amp * (long double)0.01f + (long double)angles[0]);
+        coduo_x87_sinl((WIDE_FLOAT)state->time * (WIDE_FLOAT)0.001f) *
+        amp * (WIDE_FLOAT)0.01f + (WIDE_FLOAT)angles[0]);
     /* 0x300152e0 FSTP ST0 discards the leftover `amp`; 0x300152e2 RET. */
 }

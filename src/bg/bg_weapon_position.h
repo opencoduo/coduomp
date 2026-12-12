@@ -1,6 +1,7 @@
 #ifndef BG_WEAPON_POSITION_H
 #define BG_WEAPON_POSITION_H
 
+#include "compat/coduo_x87_eval.h"
 #include "qcommon/player_state_types.h"
 #include "qcommon/q_shared_types.h"
 #include "qcommon/q_vector_types.h"
@@ -81,7 +82,7 @@ void BG_CalculateView_Velocity(bg_view_angle_state_t *state,
 void BG_CalculateViewAngles(bg_view_angle_state_t *state,
                             vec3_t viewAngles);
 
-long double BG_SmoothWeaponSwayValue(float target, float current, float rate,
+WIDE_FLOAT BG_SmoothWeaponSwayValue(float target, float current, float rate,
                                      int32_t msec);
 void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
                                      vec3_t previousViewAngles,

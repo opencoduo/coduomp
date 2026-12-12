@@ -1193,24 +1193,24 @@ void RB_AddQuadStampExtFade(const vec3_t origin, const vec3_t left,
      * and stores only the final binary32 value. */
     uint32_t xyzOffset =
         firstVertexArrayIndex * (uint32_t)tess.vertexComponentCount;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)left[0] + up[0]) + origin[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)origin[1] + up[1]) + left[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)origin[2] + up[2]) + left[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)left[0] + up[0]) + origin[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)origin[1] + up[1]) + left[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)origin[2] + up[2]) + left[2]);
 
     xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)origin[0] - left[0]) + up[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)origin[1] - left[1]) + up[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)origin[2] - left[2]) + up[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)origin[0] - left[0]) + up[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)origin[1] - left[1]) + up[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)origin[2] - left[2]) + up[2]);
 
     xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)origin[0] - left[0]) - up[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)origin[1] - left[1]) - up[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)origin[2] - left[2]) - up[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)origin[0] - left[0]) - up[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)origin[1] - left[1]) - up[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)origin[2] - left[2]) - up[2]);
 
     xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)left[0] + origin[0]) - up[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)left[1] + origin[1]) - up[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)left[2] + origin[2]) - up[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)left[0] + origin[0]) - up[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)left[1] + origin[1]) - up[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)left[2] + origin[2]) - up[2]);
 
     xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
     tess.xyz[xyzOffset + 0] = origin[0];
@@ -1320,24 +1320,24 @@ void RB_AddQuadStampExt(const vec3_t origin, const vec3_t left,
     xyzOffset =
         (uint32_t)baseVertex *
         (uint32_t)tess.vertexComponentCount;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)left[0] + up[0]) + origin[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)left[1] + origin[1]) + up[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)left[2] + origin[2]) + up[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)left[0] + up[0]) + origin[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)left[1] + origin[1]) + up[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)left[2] + origin[2]) + up[2]);
 
     xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)origin[0] - left[0]) + up[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)origin[1] - left[1]) + up[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)origin[2] - left[2]) + up[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)origin[0] - left[0]) + up[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)origin[1] - left[1]) + up[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)origin[2] - left[2]) + up[2]);
 
     xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)origin[0] - left[0]) - up[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)origin[1] - left[1]) - up[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)origin[2] - left[2]) - up[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)origin[0] - left[0]) - up[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)origin[1] - left[1]) - up[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)origin[2] - left[2]) - up[2]);
 
     xyzOffset += R_QUAD_STAMP_CORNER_STRIDE;
-    tess.xyz[xyzOffset + 0] = (float)(((long double)left[0] + origin[0]) - up[0]);
-    tess.xyz[xyzOffset + 1] = (float)(((long double)left[1] + origin[1]) - up[1]);
-    tess.xyz[xyzOffset + 2] = (float)(((long double)left[2] + origin[2]) - up[2]);
+    tess.xyz[xyzOffset + 0] = (float)(((WIDE_FLOAT)left[0] + origin[0]) - up[0]);
+    tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)left[1] + origin[1]) - up[1]);
+    tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)left[2] + origin[2]) - up[2]);
 
     for (uint32_t vertexOffset = 0; vertexOffset < 4; ++vertexOffset) {
         const uint32_t vertexIndex =

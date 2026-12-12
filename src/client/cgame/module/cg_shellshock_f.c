@@ -90,7 +90,7 @@ void CG_ShellShock_f(void)
      * float slot, add the double nudge, then use a bare FISTP under the active
      * (normally nearest-even) control word. */
     float scaledMilliseconds = (float)(
-        (long double)coduo_compat_atof(token) * (long double)CG_MS_PER_SECOND);
+        (WIDE_FLOAT)coduo_compat_atof(token) * (WIDE_FLOAT)CG_MS_PER_SECOND);
     int32_t durationMs = coduo_fp_round_to_i32_f64(
         (double)scaledMilliseconds + CG_SHELLSHOCK_ROUND_NUDGE);
 

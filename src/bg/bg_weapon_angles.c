@@ -75,8 +75,8 @@ void BG_CalculateWeaponAngles(pm_weapon_angle_state_t *state,
     if (ps->leanFraction != 0.0f) {
         const float absLean = fabsf(ps->leanFraction);
         angles[2] = (float)(
-            ((long double)ps->leanFraction *
-             (2.0L - (long double)absLean)) * -2.0L);
+            ((WIDE_FLOAT)ps->leanFraction *
+             (2.0L - (WIDE_FLOAT)absLean)) * -2.0L);
     }
 
     /* 0x30015993..0x300159b9: ADS pitch offset -> angles[0].

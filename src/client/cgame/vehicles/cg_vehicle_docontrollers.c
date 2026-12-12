@@ -102,26 +102,26 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
         float initialLerpFraction = cg.frameInterpolation;
         float currentPitchPacked = (float)veh->currentState.vehicleBodyPitchPacked;
         float nextPitch = (float)(
-            (((long double)nextPitchPacked - (long double)VEH_ANGLE_BIAS) *
-             (long double)VEH_ANGLE_SCALE) /
-            (long double)VEH_ANGLE_BIAS);
+            (((WIDE_FLOAT)nextPitchPacked - (WIDE_FLOAT)VEH_ANGLE_BIAS) *
+             (WIDE_FLOAT)VEH_ANGLE_SCALE) /
+            (WIDE_FLOAT)VEH_ANGLE_BIAS);
         float currentPitch = (float)(
-            (((long double)currentPitchPacked - (long double)VEH_ANGLE_BIAS) *
-             (long double)VEH_ANGLE_SCALE) /
-            (long double)VEH_ANGLE_BIAS);
+            (((WIDE_FLOAT)currentPitchPacked - (WIDE_FLOAT)VEH_ANGLE_BIAS) *
+             (WIDE_FLOAT)VEH_ANGLE_SCALE) /
+            (WIDE_FLOAT)VEH_ANGLE_BIAS);
         bodyAngles[0] = LerpAngle(currentPitch, nextPitch,
                                   initialLerpFraction);               /* [EBP+0x14] */
 
         float nextRollPacked = (float)veh->nextState.vehicleBodyRollPacked;
         float currentRollPacked = (float)veh->currentState.vehicleBodyRollPacked;
         float nextRoll = (float)(
-            (((long double)nextRollPacked - (long double)VEH_ANGLE_BIAS) *
-             (long double)VEH_ANGLE_SCALE) /
-            (long double)VEH_ANGLE_BIAS);
+            (((WIDE_FLOAT)nextRollPacked - (WIDE_FLOAT)VEH_ANGLE_BIAS) *
+             (WIDE_FLOAT)VEH_ANGLE_SCALE) /
+            (WIDE_FLOAT)VEH_ANGLE_BIAS);
         float currentRoll = (float)(
-            (((long double)currentRollPacked - (long double)VEH_ANGLE_BIAS) *
-             (long double)VEH_ANGLE_SCALE) /
-            (long double)VEH_ANGLE_BIAS);
+            (((WIDE_FLOAT)currentRollPacked - (WIDE_FLOAT)VEH_ANGLE_BIAS) *
+             (WIDE_FLOAT)VEH_ANGLE_SCALE) /
+            (WIDE_FLOAT)VEH_ANGLE_BIAS);
         bodyAngles[2] = LerpAngle(currentRoll, nextRoll,
                                   initialLerpFraction);               /* [EBP+0x1c] */
 
@@ -142,14 +142,14 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
     {
         float nextTimeInteger = (float)veh->nextState.time;
         float currentTimeInteger = (float)veh->currentState.time;
-        float nextTime = (float)((long double)nextTimeInteger *
-                                 (long double)VEH_MILLI_SCALE);
-        float currentTime = (float)((long double)currentTimeInteger *
-                                    (long double)VEH_MILLI_SCALE);
+        float nextTime = (float)((WIDE_FLOAT)nextTimeInteger *
+                                 (WIDE_FLOAT)VEH_MILLI_SCALE);
+        float currentTime = (float)((WIDE_FLOAT)currentTimeInteger *
+                                    (WIDE_FLOAT)VEH_MILLI_SCALE);
         interpolatedTimeSeconds = (float)(
-            ((long double)nextTime - (long double)currentTime) *
-                (long double)cg.frameInterpolation +
-            (long double)currentTime);
+            ((WIDE_FLOAT)nextTime - (WIDE_FLOAT)currentTime) *
+                (WIDE_FLOAT)cg.frameInterpolation +
+            (WIDE_FLOAT)currentTime);
     }
 
     /* --- tag_body: set the vehicle body bone from bodyAngles --------------- */
@@ -199,11 +199,11 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
         vec3_t vehicleViewAngles;
         memcpy(vehicleViewAngles, veh->lerpAngles, sizeof(vehicleViewAngles));
         vehicleViewAngles[0] = (float)(
-            (long double)vehicleViewAngles[0] + (long double)bodyAngles[0]);
+            (WIDE_FLOAT)vehicleViewAngles[0] + (WIDE_FLOAT)bodyAngles[0]);
         memcpy(&localPs, &cg.predictedPlayerState, sizeof(localPs)); /* REP MOVSD, 0x1141 dwords */
-        vehicleViewAngles[1] = (float)((long double)vehicleViewAngles[1] + 0.0L);
+        vehicleViewAngles[1] = (float)((WIDE_FLOAT)vehicleViewAngles[1] + 0.0L);
         vehicleViewAngles[2] = (float)(
-            (long double)vehicleViewAngles[2] + (long double)bodyAngles[2]);
+            (WIDE_FLOAT)vehicleViewAngles[2] + (WIDE_FLOAT)bodyAngles[2]);
         axis_t localViewAxis;
         axis_t vehicleAxis;
         axis_t vehicleAxisTranspose;
@@ -245,30 +245,30 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
             }
 
             bodyAngles[0] = (float)(
-                (long double)clampedPitch -
-                (long double)secondaryAngles[0]);
+                (WIDE_FLOAT)clampedPitch -
+                (WIDE_FLOAT)secondaryAngles[0]);
             bodyAngles[1] = (float)(
-                (long double)secondaryAngles[1] -
-                (long double)secondaryAngles[1]);
+                (WIDE_FLOAT)secondaryAngles[1] -
+                (WIDE_FLOAT)secondaryAngles[1]);
             bodyAngles[2] = 0.0f;
         }
 
         localPs.viewAngles[0] = (float)(
-            (long double)localPs.viewAngles[0] +
-            (long double)bodyAngles[0]);
+            (WIDE_FLOAT)localPs.viewAngles[0] +
+            (WIDE_FLOAT)bodyAngles[0]);
         localPs.viewAngles[1] = (float)(
-            (long double)localPs.viewAngles[1] +
-            (long double)bodyAngles[1]);
+            (WIDE_FLOAT)localPs.viewAngles[1] +
+            (WIDE_FLOAT)bodyAngles[1]);
         localPs.viewAngles[2] = (float)(
-            (long double)localPs.viewAngles[2] +
-            (long double)bodyAngles[2]);
+            (WIDE_FLOAT)localPs.viewAngles[2] +
+            (WIDE_FLOAT)bodyAngles[2]);
         AnglesToAxisNegRight(localViewAxis, localPs.viewAngles);
         MatrixMultiply(localViewAxis, vehicleAxisTranspose, relativeAxis);
         AxisToAngles(relativeAxis, secondaryAngles);
 
         wheelAngles[1] = (float)(
-            (long double)secondaryAngles[1] -
-            (long double)auxAngles[1]);
+            (WIDE_FLOAT)secondaryAngles[1] -
+            (WIDE_FLOAT)auxAngles[1]);
         followAngles[0] = secondaryAngles[0];
     } else {
         /* Non-follow path (0x30020a48): the two remaining body angles are plain
@@ -347,8 +347,8 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
             spinScale = 4.0f;
         }
         auxAngles[2] = (float)(
-            (long double)wheelSpinRate *
-            (long double)spinScale);   /* [EBP+0x28] */
+            (WIDE_FLOAT)wheelSpinRate *
+            (WIDE_FLOAT)spinScale);   /* [EBP+0x28] */
 
         steeringOrigin = tv(2.0f, 0.0f, 0.0f);
 
@@ -369,7 +369,7 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
     {
         float wheelTracePacked = (float)veh->currentState.vehicleWheelTracePacked;
         float wheelTraceDistance = (float)(
-            (long double)wheelTracePacked * (long double)VEH_MILLI_SCALE);
+            (WIDE_FLOAT)wheelTracePacked * (WIDE_FLOAT)VEH_MILLI_SCALE);
         /* partCount = CG_DOBJ_NUM_BONES(self); alloca ((partCount<<6)+3)&~3. */
         int32_t partCount = coduo_int32_from_bits((uint32_t)cgame_syscall(
             CG_DOBJ_NUM_BONES, (intptr_t)self));
@@ -412,29 +412,29 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
              * `(row2*origin2 + row0*origin0) + row1*origin1`, followed by the
              * placement origin, with one float store at the end. */
             for (int component = 0; component < 3; ++component) {
-                long double wheelComponent =
-                    ((long double)placement.axis[2][component] *
-                         (long double)boneMatrix->origin[2] +
-                     (long double)placement.axis[0][component] *
-                         (long double)boneMatrix->origin[0]) +
-                    (long double)placement.axis[1][component] *
-                        (long double)boneMatrix->origin[1];
+                WIDE_FLOAT wheelComponent =
+                    ((WIDE_FLOAT)placement.axis[2][component] *
+                         (WIDE_FLOAT)boneMatrix->origin[2] +
+                     (WIDE_FLOAT)placement.axis[0][component] *
+                         (WIDE_FLOAT)boneMatrix->origin[0]) +
+                    (WIDE_FLOAT)placement.axis[1][component] *
+                        (WIDE_FLOAT)boneMatrix->origin[1];
                 wheelWorld[component] = (float)(
                     wheelComponent +
-                    (long double)placement.origin[component]);
+                    (WIDE_FLOAT)placement.origin[component]);
                 traceStart[component] = (float)(
-                    (long double)placement.axis[2][component] *
-                        (long double)VEH_WHEEL_TRACE_HEIGHT +
-                    (long double)wheelWorld[component]);
+                    (WIDE_FLOAT)placement.axis[2][component] *
+                        (WIDE_FLOAT)VEH_WHEEL_TRACE_HEIGHT +
+                    (WIDE_FLOAT)wheelWorld[component]);
             }
             /* The target negates wheelTraceDistance once, stores that negated
              * value as float, and reloads it for all three products. */
             float negWheelTraceDistance = -wheelTraceDistance;
             for (int component = 0; component < 3; ++component) {
                 traceEnd[component] = (float)(
-                    (long double)negWheelTraceDistance *
-                        (long double)placement.axis[2][component] +
-                    (long double)wheelWorld[component]);
+                    (WIDE_FLOAT)negWheelTraceDistance *
+                        (WIDE_FLOAT)placement.axis[2][component] +
+                    (WIDE_FLOAT)wheelWorld[component]);
             }
 
             if (cgame_syscall(CG_DOBJ_SET_ROT_TRANS_INDEX,
@@ -451,12 +451,12 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
                                    veh->currentState.number);
 
                 tracedDistance = (float)(
-                    ((long double)wheelTraceDistance +
-                     (long double)VEH_WHEEL_TRACE_HEIGHT) *
-                    (long double)trace.fraction);
+                    ((WIDE_FLOAT)wheelTraceDistance +
+                     (WIDE_FLOAT)VEH_WHEEL_TRACE_HEIGHT) *
+                    (WIDE_FLOAT)trace.fraction);
                 maxDistance = (float)(
-                    (long double)VEH_WHEEL_TRACE_HEIGHT -
-                    (long double)wheelTraceDistance);
+                    (WIDE_FLOAT)VEH_WHEEL_TRACE_HEIGHT -
+                    (WIDE_FLOAT)wheelTraceDistance);
                 /* 0x30020e66 FLD tracedDistance; FCOMP maxDistance; TEST AH,0x5;
                  * JP 0x30020e7f skips the store, so `tracedDistance = maxDistance`
                  * (MOV [ebp+0x7c],[ebp+0x80] at 0x30020e76) runs only on the
@@ -469,9 +469,9 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
                 float negTracedDistance = -tracedDistance;
                 for (int component = 0; component < 3; ++component) {
                     contactOrigin[component] = (float)(
-                        (long double)negTracedDistance *
-                            (long double)placement.axis[2][component] +
-                        (long double)traceStart[component]);
+                        (WIDE_FLOAT)negTracedDistance *
+                            (WIDE_FLOAT)placement.axis[2][component] +
+                        (WIDE_FLOAT)traceStart[component]);
                 }
 
                 MatrixTransposeTransformVector43(contactOrigin,
@@ -521,13 +521,13 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
              * rounding (Class 1). (Contrast the first traceEnd above, whose negated
              * operand is the already-float wheelTraceDistance, so its FCHS is exact.) */
             float negTraceReach = (float)(
-                -((long double)wheelTraceDistance +
-                  (long double)VEH_WHEEL_TRACE_EXTRA));
+                -((WIDE_FLOAT)wheelTraceDistance +
+                  (WIDE_FLOAT)VEH_WHEEL_TRACE_EXTRA));
             for (int component = 0; component < 3; ++component) {
                 traceEnd[component] = (float)(
-                    (long double)placement.axis[2][component] *
-                        (long double)negTraceReach +
-                    (long double)wheelWorld[component]);
+                    (WIDE_FLOAT)placement.axis[2][component] *
+                        (WIDE_FLOAT)negTraceReach +
+                    (WIDE_FLOAT)wheelWorld[component]);
             }
             CG_Trace(VEHICLE_WHEEL_TRACE_HANDLE, traceEnd,
                                NULL, &trace,
@@ -559,12 +559,12 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
                  * `(x*x + z*z) + y*y`: FLD/FMUL delta[0], FLD/FMUL delta[2],
                  * FADDP, FLD/FMUL delta[1], FADDP. */
                 {
-                    long double x2 = (long double)delta[0] *
-                                     (long double)delta[0];
-                    long double z2 = (long double)delta[2] *
-                                     (long double)delta[2];
-                    long double y2 = (long double)delta[1] *
-                                     (long double)delta[1];
+                    WIDE_FLOAT x2 = (WIDE_FLOAT)delta[0] *
+                                     (WIDE_FLOAT)delta[0];
+                    WIDE_FLOAT z2 = (WIDE_FLOAT)delta[2] *
+                                     (WIDE_FLOAT)delta[2];
+                    WIDE_FLOAT y2 = (WIDE_FLOAT)delta[1] *
+                                     (WIDE_FLOAT)delta[1];
                     distance = (float)coduomp_crt_sqrtl((x2 + z2) + y2);
                 }
 
@@ -575,12 +575,12 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
                 /* This second _CIsqrt deliberately has a different instruction
                  * order: `(x*x + y*y) + z*z` at 0x300210fb..0x30021117. */
                 {
-                    long double x2 = (long double)delta[0] *
-                                     (long double)delta[0];
-                    long double y2 = (long double)delta[1] *
-                                     (long double)delta[1];
-                    long double z2 = (long double)delta[2] *
-                                     (long double)delta[2];
+                    WIDE_FLOAT x2 = (WIDE_FLOAT)delta[0] *
+                                     (WIDE_FLOAT)delta[0];
+                    WIDE_FLOAT y2 = (WIDE_FLOAT)delta[1] *
+                                     (WIDE_FLOAT)delta[1];
+                    WIDE_FLOAT z2 = (WIDE_FLOAT)delta[2] *
+                                     (WIDE_FLOAT)delta[2];
                     distance = (float)coduomp_crt_sqrtl((x2 + y2) + z2);
                 }
                 if (!(distance > VEH_WHEEL_EFFECT_MIN_MOVE)) {
@@ -640,51 +640,51 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
 
                     /* 0x300211db..0x300211ef forms the dot product in z,y,x
                      * order without an intervening float store. */
-                    long double travelDot =
-                        ((long double)placement.axis[0][2] *
-                             (long double)delta[2] +
-                         (long double)placement.axis[0][1] *
-                             (long double)delta[1]) +
-                        (long double)placement.axis[0][0] *
-                            (long double)delta[0];
+                    WIDE_FLOAT travelDot =
+                        ((WIDE_FLOAT)placement.axis[0][2] *
+                             (WIDE_FLOAT)delta[2] +
+                         (WIDE_FLOAT)placement.axis[0][1] *
+                             (WIDE_FLOAT)delta[1]) +
+                        (WIDE_FLOAT)placement.axis[0][0] *
+                            (WIDE_FLOAT)delta[0];
                     if (veh->currentState.vehicleType == VEHICLE_TYPE_JEEP &&
                         (travelDot < 0.0L ||
                          w < VEHICLE_FRONT_WHEEL_COUNT)) {
                         effectOrigin[2] = (float)(
-                            (long double)effectOrigin[2] -
-                            (long double)VEH_WHEEL_EFFECT_Z_OFFSET);
+                            (WIDE_FLOAT)effectOrigin[2] -
+                            (WIDE_FLOAT)VEH_WHEEL_EFFECT_Z_OFFSET);
                     } else {
                         float randomSample = (float)coduo_crt_rand();
                         effectOrigin[2] = (float)(
-                            (((long double)randomSample /
-                              (long double)VEH_RAND_DENOMINATOR) *
-                             (long double)VEH_WHEEL_EFFECT_Z_JITTER) +
-                            (long double)effectOrigin[2]);
+                            (((WIDE_FLOAT)randomSample /
+                              (WIDE_FLOAT)VEH_RAND_DENOMINATOR) *
+                             (WIDE_FLOAT)VEH_WHEEL_EFFECT_Z_JITTER) +
+                            (WIDE_FLOAT)effectOrigin[2]);
                     }
 
                     if (material != VEH_TREAD_EFFECT_NONE) {
                         if (cgs.media.vehicleTreadEffects[material] != 0) {
                             float randomX = (float)coduo_crt_rand();
                             delta[0] = (float)(
-                                -((((long double)randomX /
-                                    (long double)VEH_RAND_DENOMINATOR) *
-                                   (long double)VEH_WHEEL_EFFECT_RAND_RANGE) +
-                                  (long double)VEH_WHEEL_EFFECT_RAND_BASE) *
-                                (long double)delta[0]);
+                                -((((WIDE_FLOAT)randomX /
+                                    (WIDE_FLOAT)VEH_RAND_DENOMINATOR) *
+                                   (WIDE_FLOAT)VEH_WHEEL_EFFECT_RAND_RANGE) +
+                                  (WIDE_FLOAT)VEH_WHEEL_EFFECT_RAND_BASE) *
+                                (WIDE_FLOAT)delta[0]);
                             float randomY = (float)coduo_crt_rand();
                             delta[1] = (float)(
-                                -((((long double)randomY /
-                                    (long double)VEH_RAND_DENOMINATOR) *
-                                   (long double)VEH_WHEEL_EFFECT_RAND_RANGE) +
-                                  (long double)VEH_WHEEL_EFFECT_RAND_BASE) *
-                                (long double)delta[1]);
+                                -((((WIDE_FLOAT)randomY /
+                                    (WIDE_FLOAT)VEH_RAND_DENOMINATOR) *
+                                   (WIDE_FLOAT)VEH_WHEEL_EFFECT_RAND_RANGE) +
+                                  (WIDE_FLOAT)VEH_WHEEL_EFFECT_RAND_BASE) *
+                                (WIDE_FLOAT)delta[1]);
                             float randomZ = (float)coduo_crt_rand();
                             delta[2] = (float)(
-                                -((((long double)randomZ /
-                                    (long double)VEH_RAND_DENOMINATOR) *
-                                   (long double)VEH_WHEEL_EFFECT_RAND_RANGE) +
-                                  (long double)VEH_WHEEL_EFFECT_RAND_BASE) *
-                                (long double)delta[2]);
+                                -((((WIDE_FLOAT)randomZ /
+                                    (WIDE_FLOAT)VEH_RAND_DENOMINATOR) *
+                                   (WIDE_FLOAT)VEH_WHEEL_EFFECT_RAND_RANGE) +
+                                  (WIDE_FLOAT)VEH_WHEEL_EFFECT_RAND_BASE) *
+                                (WIDE_FLOAT)delta[2]);
                             /* 0x300212df reloads the table entry after all three
                              * rand calls instead of carrying the pre-test value. */
                             trap_FX_PlayEffectID(cgs.media.vehicleTreadEffects[material], effectOrigin, delta);
@@ -702,7 +702,7 @@ void CG_Vehicle_DoControllers(centity_t *veh, uint32_t *partBits)
     if (veh->currentState.time < 0) {
         veh->miscTime = -1;
     } else {
-        veh->miscTime = coduo_fp_to_i32_extended((long double)interpolatedTimeSeconds *
+        veh->miscTime = coduo_fp_to_i32_extended((WIDE_FLOAT)interpolatedTimeSeconds *
                                                  VEH_SECONDS_TO_MILLISECONDS);
     }
 }

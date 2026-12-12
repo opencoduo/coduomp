@@ -114,9 +114,9 @@ enum { CG_ANIMDEBUG_FREEZE_TURRET = 5 };
 static CG_TURRET_COMPAT_ALWAYS_INLINE float
 cgame_compat_turret_blend_step(float sample, float reference)
 {
-    long double delta = (long double)sample - (long double)reference;
-    long double magnitude = fabsl(delta);
-    long double rate = magnitude * (1000.0L / (long double)cg.frametime);
+    WIDE_FLOAT delta = (WIDE_FLOAT)sample - (WIDE_FLOAT)reference;
+    WIDE_FLOAT magnitude = fabsl(delta);
+    WIDE_FLOAT rate = magnitude * (1000.0L / (WIDE_FLOAT)cg.frametime);
     if (rate > 0.0L) {
         return (float)(1.0L / rate);
     }
@@ -265,15 +265,15 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
          * (FLD/FSUB @0x30033cb9..0x30033ceb) and feed the dot product from
          * registers, with a single FSTP @0x30033d11 — they are NOT rounded to
          * float slots, so no float temporaries here. */
-        long double dx = (long double)player->lerpOrigin[0]
-                       - (long double)vehicle->lerpOrigin[0];
-        long double dy = (long double)player->lerpOrigin[1]
-                       - (long double)vehicle->lerpOrigin[1];
-        long double dz = (long double)player->lerpOrigin[2]
-                       - (long double)vehicle->lerpOrigin[2];
-        long double dot = dz * (long double)aimTransform.axis[2][2];
-        dot = dot + dy * (long double)aimTransform.axis[2][1];
-        dot = dot + dx * (long double)aimTransform.axis[2][0];
+        WIDE_FLOAT dx = (WIDE_FLOAT)player->lerpOrigin[0]
+                       - (WIDE_FLOAT)vehicle->lerpOrigin[0];
+        WIDE_FLOAT dy = (WIDE_FLOAT)player->lerpOrigin[1]
+                       - (WIDE_FLOAT)vehicle->lerpOrigin[1];
+        WIDE_FLOAT dz = (WIDE_FLOAT)player->lerpOrigin[2]
+                       - (WIDE_FLOAT)vehicle->lerpOrigin[2];
+        WIDE_FLOAT dot = dz * (WIDE_FLOAT)aimTransform.axis[2][2];
+        dot = dot + dy * (WIDE_FLOAT)aimTransform.axis[2][1];
+        dot = dot + dx * (WIDE_FLOAT)aimTransform.axis[2][0];
         aimAlongUp = (float)dot;
     }
 
@@ -313,7 +313,7 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
         int32_t  grandChild0;       /* bracketing grandchild (packed) */
         int32_t  grandChild1;       /* adjacent grandchild for the fractional split */
         float    targetAlongUp;     /* s_10: aimAlongUp - weaponMatrix->translationZ */
-        long double bracketPos;     /* unspilled x87 bracket position within the child */
+        WIDE_FLOAT bracketPos;     /* unspilled x87 bracket position within the child */
         float    frac;              /* fractional remainder bracketPos - levelIndex */
         float    matchedAlongUp;    /* s_20: along-up value of the last bracketing child */
         float    matchedFrac;       /* s_28: `frac` carried from the last bracketing child.
@@ -334,8 +334,8 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
         /* targetAlongUp = aimAlongUp - weaponMatrix row-3 Z (FLD s_40 / FSUB
          * [weaponMatrix+0x38]). The machine stores the pure dot to s_40 first,
          * then subtracts the matrix Z once and spills this target as binary32. */
-        targetAlongUp = (float)((long double)aimAlongUp -
-                                (long double)weaponMatrix->origin[2]);
+        targetAlongUp = (float)((WIDE_FLOAT)aimAlongUp -
+                                (WIDE_FLOAT)weaponMatrix->origin[2]);
 
         /* Reset the root node, then count its children. */
         trap_XAnimClearTreeGoalWeightsStrict(animTree, rootNodePacked, 0.0f);
@@ -376,9 +376,9 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
              * childCount; FMUL 0.5 (0x3007bce8); FLD weaponYaw; FDIV
              * [weapInfo+0x48c]; FSUBP ST(1),ST0 (bytes de e9: ST1 <- ST1 - ST0) —
              * the half-count is the MINUEND. */
-            bracketPos = (long double)childCount * 0.5f
-                       - ((long double)weaponYaw /
-                          (long double)weapInfo->animHorRotateInc);
+            bracketPos = (WIDE_FLOAT)childCount * 0.5f
+                       - ((WIDE_FLOAT)weaponYaw /
+                          (WIDE_FLOAT)weapInfo->animHorRotateInc);
             /* 0x30033de7..0x30033dfc clamps only ordered-negative values;
              * ordered zero and unordered values stay on the original ST0 path. */
             if (bracketPos < 0.0L) {
@@ -387,15 +387,15 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
                 int32_t lastChild =
                     coduo_int32_from_bits((uint32_t)childCount - 1u);
                 float lastChildAsFloat = (float)lastChild;
-                if (bracketPos >= (long double)lastChildAsFloat) {
-                    bracketPos = (long double)lastChildAsFloat;
+                if (bracketPos >= (WIDE_FLOAT)lastChildAsFloat) {
+                    bracketPos = (WIDE_FLOAT)lastChildAsFloat;
                 }
             }
 
             /* 0x3006be3c = MSVC CRT _ftol2 (Q_rint), truncates toward zero:
              * levelIndex = (int)bracketPos. */
             levelIndex = coduo_fp_to_i32_extended(bracketPos);
-            frac = (float)(bracketPos - (long double)levelIndex);
+            frac = (float)(bracketPos - (WIDE_FLOAT)levelIndex);
 
             /* Weight the bracketing grandchild by (1 - frac). */
             grandChild0 = trap_XAnimGetChildAt((uint32_t)childPacked, levelIndex);
@@ -500,8 +500,8 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
              * (0x30034008..0x3003401d). moveDelta[2] is the last bracketing child's
              * along-up sample. */
             factor = (float)(
-                ((long double)targetAlongUp - (long double)matchedAlongUp) /
-                ((long double)moveDelta[2] - (long double)matchedAlongUp));
+                ((WIDE_FLOAT)targetAlongUp - (WIDE_FLOAT)matchedAlongUp) /
+                ((WIDE_FLOAT)moveDelta[2] - (WIDE_FLOAT)matchedAlongUp));
 
             /* Cluster F (0x30034008..0x3003407b): re-weight the last child node by
              * `factor`, blended by its per-frame step.

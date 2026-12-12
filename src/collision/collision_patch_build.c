@@ -89,34 +89,34 @@ qboolean CM_PlaneEqual(
     const vec4_t left, const vec4_t right,
     qboolean *flipped)
 {
-    if (fabsl((long double)right[0] -
-              (long double)left[0]) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON &&
-        fabsl((long double)right[1] -
-              (long double)left[1]) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON &&
-        fabsl((long double)right[2] -
-              (long double)left[2]) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON &&
-        fabsl((long double)right[3] -
-              (long double)left[3]) <
-            (long double)CM_PATCH_PLANE_DISTANCE_EPSILON) {
+    if (fabsl((WIDE_FLOAT)right[0] -
+              (WIDE_FLOAT)left[0]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON &&
+        fabsl((WIDE_FLOAT)right[1] -
+              (WIDE_FLOAT)left[1]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON &&
+        fabsl((WIDE_FLOAT)right[2] -
+              (WIDE_FLOAT)left[2]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON &&
+        fabsl((WIDE_FLOAT)right[3] -
+              (WIDE_FLOAT)left[3]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_DISTANCE_EPSILON) {
         *flipped = qfalse;
         return qtrue;
     }
 
-    if (fabsl((long double)right[0] +
-              (long double)left[0]) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON &&
-        fabsl((long double)right[1] +
-              (long double)left[1]) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON &&
-        fabsl((long double)right[2] +
-              (long double)left[2]) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON &&
-        fabsl((long double)right[3] +
-              (long double)left[3]) <
-            (long double)CM_PATCH_PLANE_DISTANCE_EPSILON) {
+    if (fabsl((WIDE_FLOAT)right[0] +
+              (WIDE_FLOAT)left[0]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON &&
+        fabsl((WIDE_FLOAT)right[1] +
+              (WIDE_FLOAT)left[1]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON &&
+        fabsl((WIDE_FLOAT)right[2] +
+              (WIDE_FLOAT)left[2]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON &&
+        fabsl((WIDE_FLOAT)right[3] +
+              (WIDE_FLOAT)left[3]) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_DISTANCE_EPSILON) {
         *flipped = qtrue;
         return qtrue;
     }
@@ -133,8 +133,8 @@ void CM_SnapVector(vec3_t normal)
     for (int32_t axis = 0;
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
-        if (fabsl((long double)normal[axis] - 1.0L) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON) {
+        if (fabsl((WIDE_FLOAT)normal[axis] - 1.0L) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON) {
             normal[0] = 0.0f;
             normal[1] = 0.0f;
             normal[2] = 0.0f;
@@ -142,8 +142,8 @@ void CM_SnapVector(vec3_t normal)
             return;
         }
 
-        if (fabsl((long double)normal[axis] + 1.0L) <
-            (long double)CM_PATCH_PLANE_NORMAL_EPSILON) {
+        if (fabsl((WIDE_FLOAT)normal[axis] + 1.0L) <
+            (WIDE_FLOAT)CM_PATCH_PLANE_NORMAL_EPSILON) {
             normal[0] = 0.0f;
             normal[1] = 0.0f;
             normal[2] = 0.0f;
@@ -222,39 +222,39 @@ qboolean CM_PlaneFromPoints(
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         direction1[axis] = (float)(
-            (long double)point1[axis] -
-            (long double)point0[axis]);
+            (WIDE_FLOAT)point1[axis] -
+            (WIDE_FLOAT)point0[axis]);
         direction2[axis] = (float)(
-            (long double)point2[axis] -
-            (long double)point0[axis]);
+            (WIDE_FLOAT)point2[axis] -
+            (WIDE_FLOAT)point0[axis]);
     }
 
     plane[0] = (float)(
-        (long double)direction2[1] *
-            (long double)direction1[2] -
-        (long double)direction2[2] *
-            (long double)direction1[1]);
+        (WIDE_FLOAT)direction2[1] *
+            (WIDE_FLOAT)direction1[2] -
+        (WIDE_FLOAT)direction2[2] *
+            (WIDE_FLOAT)direction1[1]);
     plane[1] = (float)(
-        (long double)direction2[2] *
-            (long double)direction1[0] -
-        (long double)direction2[0] *
-            (long double)direction1[2]);
+        (WIDE_FLOAT)direction2[2] *
+            (WIDE_FLOAT)direction1[0] -
+        (WIDE_FLOAT)direction2[0] *
+            (WIDE_FLOAT)direction1[2]);
     plane[2] = (float)(
-        (long double)direction2[0] *
-            (long double)direction1[1] -
-        (long double)direction2[1] *
-            (long double)direction1[0]);
+        (WIDE_FLOAT)direction2[0] *
+            (WIDE_FLOAT)direction1[1] -
+        (WIDE_FLOAT)direction2[1] *
+            (WIDE_FLOAT)direction1[0]);
 
     if (VectorNormalize(plane) == 0.0f)
         return qfalse;
 
     plane[3] = (float)(
-        ((long double)plane[0] *
-             (long double)point0[0] +
-         (long double)plane[1] *
-             (long double)point0[1]) +
-        (long double)plane[2] *
-            (long double)point0[2]);
+        ((WIDE_FLOAT)plane[0] *
+             (WIDE_FLOAT)point0[0] +
+         (WIDE_FLOAT)plane[1] *
+             (WIDE_FLOAT)point0[1]) +
+        (WIDE_FLOAT)plane[2] *
+            (WIDE_FLOAT)point0[2]);
     return qtrue;
 }
 
@@ -266,24 +266,24 @@ qboolean CM_NeedsSubdivision(
     const vec3_t point0, const vec3_t point1,
     const vec3_t point2, int32_t maxError)
 {
-    long double bend[3];
+    WIDE_FLOAT bend[3];
 
     for (int32_t axis = 0;
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         bend[axis] =
-            ((long double)point0[axis] +
-             (long double)point2[axis]) -
-            ((long double)point1[axis] +
-             (long double)point1[axis]);
+            ((WIDE_FLOAT)point0[axis] +
+             (WIDE_FLOAT)point2[axis]) -
+            ((WIDE_FLOAT)point1[axis] +
+             (WIDE_FLOAT)point1[axis]);
     }
 
-    const long double lengthSquared =
+    const WIDE_FLOAT lengthSquared =
         (bend[2] * bend[2] +
          bend[1] * bend[1]) +
         bend[0] * bend[0];
     return sqrtl(lengthSquared) * 0.25L >
-                   (long double)maxError
+                   (WIDE_FLOAT)maxError
                ? qtrue
                : qfalse;
 }
@@ -303,17 +303,17 @@ void CM_Subdivide(
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         midpoint01[axis] = (float)(
-            ((long double)point0[axis] +
-             (long double)point1[axis]) *
+            ((WIDE_FLOAT)point0[axis] +
+             (WIDE_FLOAT)point1[axis]) *
             0.5L);
-        const long double midpoint12Extended =
-            ((long double)point1[axis] +
-             (long double)point2[axis]) *
+        const WIDE_FLOAT midpoint12Extended =
+            ((WIDE_FLOAT)point1[axis] +
+             (WIDE_FLOAT)point2[axis]) *
             0.5L;
         midpoint12[axis] =
             (float)midpoint12Extended;
         center[axis] = (float)(
-            ((long double)midpoint01[axis] +
+            ((WIDE_FLOAT)midpoint01[axis] +
              midpoint12Extended) *
             0.5L);
     }
@@ -343,13 +343,13 @@ int32_t CM_FindPlane(
         ++planeIndex) {
         const patchPlane_t *const stored =
             &cm_patchPlanes[planeIndex];
-        const long double facing =
-            ((long double)plane[1] *
-                 (long double)stored->normal[1] +
-             (long double)plane[2] *
-                 (long double)stored->normal[2]) +
-            (long double)plane[0] *
-                (long double)stored->normal[0];
+        const WIDE_FLOAT facing =
+            ((WIDE_FLOAT)plane[1] *
+                 (WIDE_FLOAT)stored->normal[1] +
+             (WIDE_FLOAT)plane[2] *
+                 (WIDE_FLOAT)stored->normal[2]) +
+            (WIDE_FLOAT)plane[0] *
+                (WIDE_FLOAT)stored->normal[0];
         if (facing < 0.0L)
             continue;
 
@@ -359,19 +359,19 @@ int32_t CM_FindPlane(
              ++pointIndex) {
             const float *const point =
                 points[pointIndex];
-            const long double distance =
-                ((long double)point[2] *
-                     (long double)stored->normal[2] +
-                 (long double)point[1] *
-                     (long double)stored->normal[1]) +
-                (long double)point[0] *
-                    (long double)stored->normal[0] -
-                (long double)stored->dist;
+            const WIDE_FLOAT distance =
+                ((WIDE_FLOAT)point[2] *
+                     (WIDE_FLOAT)stored->normal[2] +
+                 (WIDE_FLOAT)point[1] *
+                     (WIDE_FLOAT)stored->normal[1]) +
+                (WIDE_FLOAT)point[0] *
+                    (WIDE_FLOAT)stored->normal[0] -
+                (WIDE_FLOAT)stored->dist;
 
             if (distance <
-                    -(long double)
+                    -(WIDE_FLOAT)
                         CM_PATCH_POINT_PLANE_EPSILON ||
-                (long double)
+                (WIDE_FLOAT)
                         CM_PATCH_POINT_PLANE_EPSILON <
                     distance) {
                 break;
@@ -420,21 +420,21 @@ int32_t CM_PointOnPlaneSide(const vec3_t point, int32_t planeIndex)
 
     const patchPlane_t *const plane =
         &cm_patchPlanes[planeIndex];
-    const long double distance =
-        ((long double)point[2] *
-             (long double)plane->normal[2] +
-         (long double)point[1] *
-             (long double)plane->normal[1]) +
-        (long double)point[0] *
-            (long double)plane->normal[0] -
-        (long double)plane->dist;
+    const WIDE_FLOAT distance =
+        ((WIDE_FLOAT)point[2] *
+             (WIDE_FLOAT)plane->normal[2] +
+         (WIDE_FLOAT)point[1] *
+             (WIDE_FLOAT)plane->normal[1]) +
+        (WIDE_FLOAT)point[0] *
+            (WIDE_FLOAT)plane->normal[0] -
+        (WIDE_FLOAT)plane->dist;
 
-    if ((long double)CM_PATCH_POINT_PLANE_EPSILON <
+    if ((WIDE_FLOAT)CM_PATCH_POINT_PLANE_EPSILON <
         distance) {
         return CM_WINDING_SIDE_FRONT;
     }
     if (distance <
-        -(long double)CM_PATCH_POINT_PLANE_EPSILON) {
+        -(WIDE_FLOAT)CM_PATCH_POINT_PLANE_EPSILON) {
         return CM_WINDING_SIDE_BACK;
     }
     return CM_WINDING_SIDE_ON;
@@ -527,11 +527,11 @@ int32_t CM_EdgePlaneNum(
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
         offsetPoint[axis] = (float)(
-            (long double)
+            (WIDE_FLOAT)
                     cm_patchPlanes[adjacentPlane]
                         .normal[axis] *
                 4.0L +
-            (long double)point0[axis]);
+            (WIDE_FLOAT)point0[axis]);
     }
 
     if (reversePoints != qfalse) {
@@ -678,9 +678,9 @@ qboolean CM_ValidateFacet(
     for (int32_t axis = 0;
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
-        if ((long double)maxs[axis] -
-                    (long double)mins[axis] >
-                (long double)
+        if ((WIDE_FLOAT)maxs[axis] -
+                    (WIDE_FLOAT)mins[axis] >
+                (WIDE_FLOAT)
                     CM_PATCH_WORLD_COORD_LIMIT ||
             mins[axis] >=
                 (float)CM_PATCH_WORLD_COORD_LIMIT ||
@@ -773,8 +773,8 @@ void CM_AddFacetBevels(facet_t *facet)
              axis < CM_PATCH_VECTOR_AXIS_COUNT;
              ++axis) {
             edge[axis] = (float)(
-                (long double)winding->p[pointIndex][axis] -
-                (long double)winding->p[nextIndex][axis]);
+                (WIDE_FLOAT)winding->p[pointIndex][axis] -
+                (WIDE_FLOAT)winding->p[nextIndex][axis]);
         }
 
         if ((double)VectorNormalize(edge) <
@@ -811,12 +811,12 @@ void CM_AddFacetBevels(facet_t *facet)
                  * round only the final value to the float bevel-distance
                  * slot. */
                 bevel[3] = (float)(
-                    (long double)winding->p[pointIndex][0] *
-                        (long double)bevel[0] +
-                    ((long double)winding->p[pointIndex][1] *
-                         (long double)bevel[1] +
-                     (long double)winding->p[pointIndex][2] *
-                         (long double)bevel[2]));
+                    (WIDE_FLOAT)winding->p[pointIndex][0] *
+                        (WIDE_FLOAT)bevel[0] +
+                    ((WIDE_FLOAT)winding->p[pointIndex][1] *
+                         (WIDE_FLOAT)bevel[1] +
+                     (WIDE_FLOAT)winding->p[pointIndex][2] *
+                         (WIDE_FLOAT)bevel[2]));
 
                 qboolean hasBackPoint = qfalse;
                 int32_t checkPoint;
@@ -829,18 +829,18 @@ void CM_AddFacetBevels(facet_t *facet)
                      * of each group and every remainder point
                      * (0x0041f470..0x0041f486) sum (Z+X)+Y. */
                     const float *const point = winding->p[checkPoint];
-                    long double dot;
+                    WIDE_FLOAT dot;
                     if (checkPoint < (winding->numpoints & ~3) &&
                         (checkPoint & 3) != 0) {
-                        dot = ((long double)point[2] * (long double)bevel[2] +
-                               (long double)point[1] * (long double)bevel[1]) +
-                              (long double)point[0] * (long double)bevel[0];
+                        dot = ((WIDE_FLOAT)point[2] * (WIDE_FLOAT)bevel[2] +
+                               (WIDE_FLOAT)point[1] * (WIDE_FLOAT)bevel[1]) +
+                              (WIDE_FLOAT)point[0] * (WIDE_FLOAT)bevel[0];
                     } else {
-                        dot = ((long double)point[2] * (long double)bevel[2] +
-                               (long double)point[0] * (long double)bevel[0]) +
-                              (long double)point[1] * (long double)bevel[1];
+                        dot = ((WIDE_FLOAT)point[2] * (WIDE_FLOAT)bevel[2] +
+                               (WIDE_FLOAT)point[0] * (WIDE_FLOAT)bevel[0]) +
+                              (WIDE_FLOAT)point[1] * (WIDE_FLOAT)bevel[1];
                     }
-                    const float dist = (float)(dot - (long double)bevel[3]);
+                    const float dist = (float)(dot - (WIDE_FLOAT)bevel[3]);
 
                     if ((double)dist >
                         CM_PATCH_BEVEL_PLANE_EPSILON) {
@@ -1239,15 +1239,15 @@ void CM_SetGridWrapWidth(cGrid_t *grid)
         int32_t axis;
 
         for (axis = 0; axis < 3; ++axis) {
-            const long double delta =
-                (long double)grid->points[0][y][axis] -
-                (long double)
+            const WIDE_FLOAT delta =
+                (WIDE_FLOAT)grid->points[0][y][axis] -
+                (WIDE_FLOAT)
                     grid->points[grid->width - 1][y][axis];
 
             if (delta <
-                    -(long double)CM_PATCH_GRID_POINT_EPSILON ||
+                    -(WIDE_FLOAT)CM_PATCH_GRID_POINT_EPSILON ||
                 delta >
-                    (long double)CM_PATCH_GRID_POINT_EPSILON) {
+                    (WIDE_FLOAT)CM_PATCH_GRID_POINT_EPSILON) {
                 break;
             }
         }
@@ -1274,23 +1274,23 @@ void CM_SubdivideGridColumns(cGrid_t *grid, int32_t maxError)
         int32_t y;
 
         for (y = 0; y < grid->height; ++y) {
-            long double bend[3];
+            WIDE_FLOAT bend[3];
 
             for (int32_t axis = 0; axis < 3; ++axis) {
                 bend[axis] =
-                    ((long double)grid->points[x][y][axis] +
-                     (long double)grid->points[x + 2][y][axis]) -
-                    ((long double)grid->points[x + 1][y][axis] +
-                     (long double)grid->points[x + 1][y][axis]);
+                    ((WIDE_FLOAT)grid->points[x][y][axis] +
+                     (WIDE_FLOAT)grid->points[x + 2][y][axis]) -
+                    ((WIDE_FLOAT)grid->points[x + 1][y][axis] +
+                     (WIDE_FLOAT)grid->points[x + 1][y][axis]);
             }
             /* The x87 stack sums y^2 + z^2 first, then adds x^2. */
-            const long double lengthSquared =
+            const WIDE_FLOAT lengthSquared =
                 bend[0] * bend[0] +
                 (bend[1] * bend[1] +
                  bend[2] * bend[2]);
             /* 0x0041de61..0x0041de6b converts the integer with FILD and
              * stores it to a float local before the later x87 comparison. */
-            if ((long double)maxErrorAsFloat <
+            if ((WIDE_FLOAT)maxErrorAsFloat <
                 sqrtl(lengthSquared) * 0.25L) {
                 break;
             }
@@ -1332,11 +1332,11 @@ void CM_SubdivideGridColumns(cGrid_t *grid, int32_t maxError)
 
             for (int32_t axis = 0; axis < 3; ++axis) {
                 const float midpoint01 = (float)(
-                    ((long double)point0[axis] +
-                     (long double)point1[axis]) * 0.5L);
-                const long double midpoint12Extended =
-                    ((long double)point1[axis] +
-                     (long double)point2[axis]) * 0.5L;
+                    ((WIDE_FLOAT)point0[axis] +
+                     (WIDE_FLOAT)point1[axis]) * 0.5L);
+                const WIDE_FLOAT midpoint12Extended =
+                    ((WIDE_FLOAT)point1[axis] +
+                     (WIDE_FLOAT)point2[axis]) * 0.5L;
                 const float midpoint12 =
                     (float)midpoint12Extended;
 
@@ -1347,7 +1347,7 @@ void CM_SubdivideGridColumns(cGrid_t *grid, int32_t maxError)
                 /* FST stores midpoint12 to float but retains the extended
                  * value in ST0 for the center calculation. */
                 grid->points[x + 2][y][axis] = (float)(
-                    ((long double)midpoint01 +
+                    ((WIDE_FLOAT)midpoint01 +
                      midpoint12Extended) * 0.5L);
             }
         }
@@ -1365,12 +1365,12 @@ qboolean CM_ComparePoints(const vec3_t left, const vec3_t right)
     for (int32_t axis = 0;
          axis < CM_PATCH_VECTOR_AXIS_COUNT;
          ++axis) {
-        const long double delta =
-            (long double)left[axis] -
-            (long double)right[axis];
+        const WIDE_FLOAT delta =
+            (WIDE_FLOAT)left[axis] -
+            (WIDE_FLOAT)right[axis];
         if (delta <
-                -(long double)CM_PATCH_GRID_POINT_EPSILON ||
-            (long double)CM_PATCH_GRID_POINT_EPSILON <
+                -(WIDE_FLOAT)CM_PATCH_GRID_POINT_EPSILON ||
+            (WIDE_FLOAT)CM_PATCH_GRID_POINT_EPSILON <
                 delta) {
             return qfalse;
         }
@@ -1394,16 +1394,16 @@ void CM_RemoveDegenerateColumns(cGrid_t *grid)
             int32_t axis;
 
             for (axis = 0; axis < 3; ++axis) {
-                const long double delta =
-                    (long double)grid->points[x][y][axis] -
-                    (long double)
+                const WIDE_FLOAT delta =
+                    (WIDE_FLOAT)grid->points[x][y][axis] -
+                    (WIDE_FLOAT)
                         grid->points[x + 1][y][axis];
 
                 if (delta <
-                        -(long double)
+                        -(WIDE_FLOAT)
                             CM_PATCH_GRID_POINT_EPSILON ||
                     delta >
-                        (long double)
+                        (WIDE_FLOAT)
                             CM_PATCH_GRID_POINT_EPSILON) {
                     break;
                 }

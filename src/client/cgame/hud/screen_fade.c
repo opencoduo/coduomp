@@ -101,14 +101,14 @@ void CG_ScreenFade(void)
             if (deltaMs < CG_SCREEN_FADE_MAX_STEP_MS && deltaMs > 0) {
                 float currentForDirection = cgs.scrFadeAlphaCurrent;
                 float targetForDirection = cgs.scrFadeAlpha;
-                long double step =
-                    (long double)deltaMs / (long double)cgs.scrFadeDuration;
+                WIDE_FLOAT step =
+                    (WIDE_FLOAT)deltaMs / (WIDE_FLOAT)cgs.scrFadeDuration;
 
                 /* TEST AH,0x41 sends less, equal, and unordered through the
                  * rising arm; only ordered greater selects the falling arm. */
                 if (!(currentForDirection > targetForDirection)) {
                     /* 0xa85e: rising toward the target. */
-                    long double candidate =
+                    WIDE_FLOAT candidate =
                         step + cgs.scrFadeAlphaCurrent;
                     cgs.scrFadeAlphaCurrent = (float)candidate;
                     if (candidate > cgs.scrFadeAlpha) {
@@ -117,8 +117,8 @@ void CG_ScreenFade(void)
                     }
                 } else {
                     /* 0xa837: falling toward the target (currentValue -= step). */
-                    long double candidate =
-                        (long double)cgs.scrFadeAlphaCurrent - step;
+                    WIDE_FLOAT candidate =
+                        (WIDE_FLOAT)cgs.scrFadeAlphaCurrent - step;
                     cgs.scrFadeAlphaCurrent = (float)candidate;
                     if (candidate < cgs.scrFadeAlpha) {
                         /* overshot down -> snap to target */

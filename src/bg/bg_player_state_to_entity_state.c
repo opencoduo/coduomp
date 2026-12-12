@@ -69,9 +69,9 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
     }
 
     int32_t movementDir = ps->movementDir;
-    long double movementYaw = (long double)movementDir;
+    WIDE_FLOAT movementYaw = (WIDE_FLOAT)movementDir;
     if (movementDir > BG_MOVEMENT_DIR_FOLD_LIMIT) {
-        movementYaw -= (long double)BG_MOVEMENT_DIR_FULL_RANGE;
+        movementYaw -= (WIDE_FLOAT)BG_MOVEMENT_DIR_FULL_RANGE;
     }
     es->clientInfoLeanYawPayload = (float)movementYaw;
 
@@ -141,8 +141,8 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
              * st0 while FST writes the rounded float used by later paths. The
              * first (negative) compare consumes the retained quotient; only
              * the upper-bound compare reloads the rounded copy. */
-            long double fractionWide =
-                (long double)elapsed / (long double)duration;
+            WIDE_FLOAT fractionWide =
+                (WIDE_FLOAT)elapsed / (WIDE_FLOAT)duration;
             fraction = (float)fractionWide;
             if (fractionWide < 0.0L) {
                 fraction = 0.0f;

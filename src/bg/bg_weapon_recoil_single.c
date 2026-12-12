@@ -78,8 +78,8 @@ qboolean BG_CalculateWeaponPosition_GunRecoil_SingleAngle(float *pValue /*EDX*/,
     }
 
     /* --- 0x30015642: integrate position and clamp to [-posLimit, posLimit] --- */
-    long double integratedWide =
-        (long double)dt * (*pRate) + (*pValue); /* FLD dt; FMUL [ECX]; FADD [EDX] */
+    WIDE_FLOAT integratedWide =
+        (WIDE_FLOAT)dt * (*pRate) + (*pValue); /* FLD dt; FMUL [ECX]; FADD [EDX] */
     integrated = (float)integratedWide;          /* FST [esp+0x4] */
     *pValue = (float)integratedWide;             /* FST [EDX], x87 value retained */
 
@@ -103,32 +103,32 @@ qboolean BG_CalculateWeaponPosition_GunRecoil_SingleAngle(float *pValue /*EDX*/,
 
     /* --- 0x300156a6: restoring acceleration toward 0, opposing sign(value) --- */
     if (*pValue > 0.0f) {                    /* FLD [EDX];FCOMP 0.0f; JNZ==le -> 0x300156c1 */
-        *pRate = (float)((long double)*pRate - (long double)dt * springAccel); /* FLD dt;FMUL springAccel;FSUBR [ECX];FSTP [ECX] */
+        *pRate = (float)((WIDE_FLOAT)*pRate - (WIDE_FLOAT)dt * springAccel); /* FLD dt;FMUL springAccel;FSUBR [ECX];FSTP [ECX] */
     } else if (*pValue < 0.0f) {             /* 0x300156c1: FLD [EDX];FCOMP 0.0f; JP==ge -> skip */
-        *pRate = (float)((long double)*pRate + (long double)dt * springAccel); /* FADD [ECX];FSTP [ECX] */
+        *pRate = (float)((WIDE_FLOAT)*pRate + (WIDE_FLOAT)dt * springAccel); /* FADD [ECX];FSTP [ECX] */
     }
     /* *pValue == 0.0f leaves *pRate unchanged (0x300156dc reached directly). */
 
     /* --- 0x300156dc: damping --- */
     {
         /* damped = *pRate - dt*(*pRate)*dampCoef  == *pRate * (1 - dt*dampCoef) */
-        long double damped =
-            *pRate - (long double)dt * (*pRate) * dampCoef; /* FLD dt;FMUL [ECX];FMUL dampCoef;FSUBR [ECX] */
-        long double extra =
-            (long double)dt * dampAccel;                    /* FLD dt;FMUL dampAccel (pushed after FCOM) */
+        WIDE_FLOAT damped =
+            *pRate - (WIDE_FLOAT)dt * (*pRate) * dampCoef; /* FLD dt;FMUL [ECX];FMUL dampCoef;FSUBR [ECX] */
+        WIDE_FLOAT extra =
+            (WIDE_FLOAT)dt * dampAccel;                    /* FLD dt;FMUL dampAccel (pushed after FCOM) */
         *pRate = (float)damped;                              /* FST [ECX], x87 value retained */
 
         /* Sign of `damped` (FCOM 0.0f at 0x300156e8, read at 0x300156fa) selects
          * whether the additional dampAccel pull subtracts or adds; either way it
          * pulls toward 0, and if it overshoots 0 the rate snaps to 0. */
         if (damped > 0.0f) {                 /* JNZ==le -> 0x30015712 (add branch) */
-            long double r = damped - extra;  /* FSUBP; FST [ECX] */
+            WIDE_FLOAT r = damped - extra;  /* FSUBP; FST [ECX] */
             *pRate = (float)r;
             if (r < 0.0f) {                  /* FCOMP 0.0f; JP==ge keeps, else fall */
                 *pRate = 0.0f;               /* 0x30015723 */
             }
         } else {
-            long double r = damped + extra;  /* FADDP; FST [ECX] */
+            WIDE_FLOAT r = damped + extra;  /* FADDP; FST [ECX] */
             *pRate = (float)r;
             if (r > 0.0f) {                  /* FCOMP 0.0f; JNZ==le keeps, else fall */
                 *pRate = 0.0f;               /* 0x30015723 */

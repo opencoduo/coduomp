@@ -100,9 +100,9 @@ void CG_OffsetFirstPersonView(void)
         distance = cg.predictedPlayerState.adsFraction * 19.0f;
         /* 0x3003fcc9..0x3003fcfb keeps each multiply/add wide until the
          * endpoint component's binary32 store. */
-        traceEnd[0] = (float)((long double)cg.refdef.vieworg[0] + (long double)distance * forward[0]);
-        traceEnd[1] = (float)((long double)cg.refdef.vieworg[1] + (long double)distance * forward[1]);
-        traceEnd[2] = (float)((long double)cg.refdef.vieworg[2] + (long double)distance * forward[2]);
+        traceEnd[0] = (float)((WIDE_FLOAT)cg.refdef.vieworg[0] + (WIDE_FLOAT)distance * forward[0]);
+        traceEnd[1] = (float)((WIDE_FLOAT)cg.refdef.vieworg[1] + (WIDE_FLOAT)distance * forward[1]);
+        traceEnd[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)distance * forward[2]);
 
         CG_Trace(
             CG_FIRST_PERSON_TRACE_HANDLE,
@@ -155,14 +155,14 @@ void CG_OffsetFirstPersonView(void)
 
         /* 0x3003fe4e..0x3003fe7c stores the two differences only after
          * both products; sinRollSinPitch was already rounded above. */
-        bobDirection[0] = (float)((long double)cosRoll * sinYaw - (long double)sinRollSinPitch * cosYaw);
-        bobDirection[1] = (float)(-(long double)cosRoll * cosYaw - (long double)sinRollSinPitch * sinYaw);
+        bobDirection[0] = (float)((WIDE_FLOAT)cosRoll * sinYaw - (WIDE_FLOAT)sinRollSinPitch * cosYaw);
+        bobDirection[1] = (float)(-(WIDE_FLOAT)cosRoll * cosYaw - (WIDE_FLOAT)sinRollSinPitch * sinYaw);
         bobDirection[2] = -sinRoll * cosPitch;
 
         /* 0x3003fe92..0x3003fec8 rounds after each complete origin update. */
-        cg.refdef.vieworg[0] = (float)((long double)cg.refdef.vieworg[0] + (long double)horizontalBob * bobDirection[0]);
-        cg.refdef.vieworg[1] = (float)((long double)cg.refdef.vieworg[1] + (long double)horizontalBob * bobDirection[1]);
-        cg.refdef.vieworg[2] = (float)((long double)cg.refdef.vieworg[2] + (long double)horizontalBob * bobDirection[2]);
+        cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)cg.refdef.vieworg[0] + (WIDE_FLOAT)horizontalBob * bobDirection[0]);
+        cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)cg.refdef.vieworg[1] + (WIDE_FLOAT)horizontalBob * bobDirection[1]);
+        cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)horizontalBob * bobDirection[2]);
     }
 
     /* 0x3003fe37..0x3003ff53: the local impact kick rises for 150 ms and falls
@@ -180,15 +180,15 @@ void CG_OffsetFirstPersonView(void)
 
         if (elapsedFloat < (float)CG_IMPACT_KICK_RISE_MS) {
             phase = elapsedFloat / (float)CG_IMPACT_KICK_RISE_MS;
-            cg.refdef.vieworg[2] = (float)((long double)cg.refdef.vieworg[2] + (long double)cg.landChange * phase);
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)cg.landChange * phase);
         } else if (elapsedFloat < (float)CG_IMPACT_KICK_TOTAL_MS) {
             /* 0x3003ff25/0x3003ff2b: (elapsedFloat - 150.0f) is rounded to a float
              * slot and reloaded at 0x3003ff2f before the divide (Class 1). */
             float fallElapsed = elapsedFloat - (float)CG_IMPACT_KICK_RISE_MS;
             /* 0x3003ff2f..0x3003ff53 retains divide/subtract precision until
              * the phase store, then multiply/add precision until the Z store. */
-            phase = (float)(1.0L - (long double)fallElapsed / CG_IMPACT_KICK_FALL_MS);
-            cg.refdef.vieworg[2] = (float)((long double)cg.refdef.vieworg[2] + (long double)cg.landChange * phase);
+            phase = (float)(1.0L - (WIDE_FLOAT)fallElapsed / CG_IMPACT_KICK_FALL_MS);
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)cg.landChange * phase);
         }
     }
 

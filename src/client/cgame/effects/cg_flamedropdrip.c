@@ -97,7 +97,7 @@ flameChunk_t *CG_FlameDropDrip(flameChunk_t *parent /* [esp+4] */,
         chunk->driftSpeed = 0.0f;               // 30027b65
     } else {
         chunk->driftSpeed = (float)(
-            (long double)chunk->driftSpeed * (long double)0.6f);
+            (WIDE_FLOAT)chunk->driftSpeed * (WIDE_FLOAT)0.6f);
     }
 
     // 30027b6f..30027bee: perturb the drift direction (field_88/8c/90) by an
@@ -107,20 +107,20 @@ flameChunk_t *CG_FlameDropDrip(flameChunk_t *parent /* [esp+4] */,
     /* FILD feeds FMUL directly at 0x30027b7e/b82, 0x30027ba3/ba7 and 0x30027bd0/bd4
      * (no intervening store), so rand() stays exact in 80-bit -- no (float) cast. */
     chunk->driftDir[0] = (float)(
-        (long double)chunk->driftDir[0] +
-        (((long double)coduo_crt_rand() *
-              (long double)FLAME_DRIP_RAND_NORM * 2.0L) -
-         1.0L) * (long double)0.05f);
+        (WIDE_FLOAT)chunk->driftDir[0] +
+        (((WIDE_FLOAT)coduo_crt_rand() *
+              (WIDE_FLOAT)FLAME_DRIP_RAND_NORM * 2.0L) -
+         1.0L) * (WIDE_FLOAT)0.05f);
     chunk->driftDir[1] = (float)(
-        (long double)chunk->driftDir[1] +
-        (((long double)coduo_crt_rand() *
-              (long double)FLAME_DRIP_RAND_NORM * 2.0L) -
-         1.0L) * (long double)0.05f);
+        (WIDE_FLOAT)chunk->driftDir[1] +
+        (((WIDE_FLOAT)coduo_crt_rand() *
+              (WIDE_FLOAT)FLAME_DRIP_RAND_NORM * 2.0L) -
+         1.0L) * (WIDE_FLOAT)0.05f);
     chunk->driftDir[2] = (float)(
-        (long double)chunk->driftDir[2] +
-        (((long double)coduo_crt_rand() *
-              (long double)FLAME_DRIP_RAND_NORM * 2.0L) -
-         1.0L) * (long double)0.05f);
+        (WIDE_FLOAT)chunk->driftDir[2] +
+        (((WIDE_FLOAT)coduo_crt_rand() *
+              (WIDE_FLOAT)FLAME_DRIP_RAND_NORM * 2.0L) -
+         1.0L) * (WIDE_FLOAT)0.05f);
 
     // 30027bf4/30027c00: renormalize the drift direction in place (ESI = &field_88).
     // The returned length (left on ST0) is discarded (FSTP ST0).
@@ -135,9 +135,9 @@ flameChunk_t *CG_FlameDropDrip(flameChunk_t *parent /* [esp+4] */,
     // gives a*2; FCOM 290.0f; when a*2 >= 290 or is unordered the value is
     // replaced by 290.0f before the store.
     {
-        long double sizeTarget = (long double)a + (long double)a;
-        if (!(sizeTarget < (long double)290.0f)) {
-            sizeTarget = (long double)290.0f;
+        WIDE_FLOAT sizeTarget = (WIDE_FLOAT)a + (WIDE_FLOAT)a;
+        if (!(sizeTarget < (WIDE_FLOAT)290.0f)) {
+            sizeTarget = (WIDE_FLOAT)290.0f;
         }
         // 30027c3f FSTP float [EBX+0x5c]: the dword receives the FLOAT BITS of
         // sizeTarget (startSpeedBits is the dual-role uint32_t field).
@@ -165,26 +165,26 @@ flameChunk_t *CG_FlameDropDrip(flameChunk_t *parent /* [esp+4] */,
     // FILD 30027c68 feeds FMUL 30027c6c with no store, and nothing narrows the
     // left factor before the FMULP at 30027c80 -- so neither the (float) nor the
     // (double) cast the recon used belongs here.
-    long double endTimeFull =
-        ((long double)coduo_crt_rand() *
-             (long double)FLAME_DRIP_RAND_NORM * 2.0L +
-         (long double)1.4f) *
-            ((long double)parent->endTime -
-             (long double)parent->spawnTime) +
-        (long double)chunk->spawnTime;
+    WIDE_FLOAT endTimeFull =
+        ((WIDE_FLOAT)coduo_crt_rand() *
+             (WIDE_FLOAT)FLAME_DRIP_RAND_NORM * 2.0L +
+         (WIDE_FLOAT)1.4f) *
+            ((WIDE_FLOAT)parent->endTime -
+             (WIDE_FLOAT)parent->spawnTime) +
+        (WIDE_FLOAT)chunk->spawnTime;
     chunk->endTime = (double)endTimeFull;
 
     // 30027c88..30027cbe: field_138 = (max(a, 3.0) * 25.0 / 3.0)
     //                                 / (field_50 - field_48).
     // FLD a; FCOMP 3.0 => when a <= 3.0 or unordered use 3.0, else use a.
     {
-        long double aClamped =
-            !(a > 3.0f) ? 3.0L : (long double)a;   // includes unordered
+        WIDE_FLOAT aClamped =
+            !(a > 3.0f) ? 3.0L : (WIDE_FLOAT)a;   // includes unordered
         // 30027cb7 FXCH/FSUB/FDIVP: the denominator uses the UNROUNDED endTime
         // retained on the x87 stack by the FST above, not the stored double.
         chunk->lifeRate = (double)(
-            (aClamped * (long double)(1.0 / 3.0) * 25.0L) /
-            (endTimeFull - (long double)chunk->spawnTime));
+            (aClamped * (WIDE_FLOAT)(1.0 / 3.0) * 25.0L) /
+            (endTimeFull - (WIDE_FLOAT)chunk->spawnTime));
     }
 
     // 30027cc4..30027ced: field_130 = cg_flameTime
@@ -194,12 +194,12 @@ flameChunk_t *CG_FlameDropDrip(flameChunk_t *parent /* [esp+4] */,
     // unbroken to the single FSTP double at 30027ced -- no (float)/(double)
     // narrowing of the rand term. (30027cd9 reloads the STORED endTime double.)
     chunk->lifeStartTime = (double)(
-        (long double)coduo_crt_rand() *
-            (long double)FLAME_DRIP_RAND_NORM *
-            ((long double)chunk->endTime -
-             (long double)chunk->spawnTime) *
-            (long double)chunk->lifeRate +
-        (long double)cg_flameTime);
+        (WIDE_FLOAT)coduo_crt_rand() *
+            (WIDE_FLOAT)FLAME_DRIP_RAND_NORM *
+            ((WIDE_FLOAT)chunk->endTime -
+             (WIDE_FLOAT)chunk->spawnTime) *
+            (WIDE_FLOAT)chunk->lifeRate +
+        (WIDE_FLOAT)cg_flameTime);
 
     // 30027cd1: MOV EAX,EBX — return the new chunk.
     return chunk;

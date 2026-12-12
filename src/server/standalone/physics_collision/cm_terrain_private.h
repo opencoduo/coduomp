@@ -1,6 +1,7 @@
 #ifndef CODUO_CM_TERRAIN_PRIVATE_H
 #define CODUO_CM_TERRAIN_PRIVATE_H
 
+#include "compat/coduo_x87_eval.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -12,7 +13,7 @@
 
 int32_t CM_LittleShort(int16_t value);
 uint32_t CM_LittleLong(uint32_t value);
-long double CM_LittleFloat(float value);
+WIDE_FLOAT CM_LittleFloat(float value);
 #ifdef CODUO_COLLISION_DIGEST
 /* Collision-parity harness only (see cm_collision_digest.c) — not part of the
  * reconstruction. coduo_engine_digest_curve_collide remains in the engine's

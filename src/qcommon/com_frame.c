@@ -42,8 +42,8 @@ int32_t Com_ModifyMsec(int32_t msec)
     }
 
     if (com_fixedtime->integer == 0) {
-        msec = coduo_fp_to_i32_extended((long double)msec *
-                                        (long double)com_timescale->value);
+        msec = coduo_fp_to_i32_extended((WIDE_FLOAT)msec *
+                                        (WIDE_FLOAT)com_timescale->value);
     } else {
         msec = com_fixedtime->integer;
     }

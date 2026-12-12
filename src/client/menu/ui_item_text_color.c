@@ -32,16 +32,16 @@ void Item_TextColor(itemDef_t *item, vec4_t color)
             /* FST-keep at 0x4001744a..0x40017450: the store rounds
              * foreColor[3] to float, but the FCOMP tests the unrounded
              * 80-bit difference. */
-            long double fadedAlpha =
-                (long double)item->window.foreColor[3] - fadeAmount;
+            WIDE_FLOAT fadedAlpha =
+                (WIDE_FLOAT)item->window.foreColor[3] - fadeAmount;
             item->window.foreColor[3] = (float)fadedAlpha;
             if (fadedAlpha <= 0.0f) {
                 item->window.flags &= ~(WINDOW_FADINGOUT | WINDOW_VISIBLE);
             }
         } else {
             /* FST-keep at 0x4001746f..0x40017475: as above. */
-            long double fadedAlpha =
-                (long double)fadeInAmount + item->window.foreColor[3];
+            WIDE_FLOAT fadedAlpha =
+                (WIDE_FLOAT)fadeInAmount + item->window.foreColor[3];
             item->window.foreColor[3] = (float)fadedAlpha;
             if (fadedAlpha >= fadeClamp) {
                 item->window.foreColor[3] = fadeClamp;
@@ -59,7 +59,7 @@ void Item_TextColor(itemDef_t *item, vec4_t color)
         for (component = 0; component < 4; ++component) {
             dimmed[component] = menu->focusColor[component] * 0.8f;
         }
-        fraction = (float)((coduo_x87_sinl((long double)pulseStep) + 1.0f) *
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0f) *
                            0.5f);
         LerpColor(color, menu->focusColor, dimmed, fraction);
     } else if (item->textStyle == UI_TEXT_STYLE_PULSE) {
@@ -74,7 +74,7 @@ void Item_TextColor(itemDef_t *item, vec4_t color)
             for (component = 0; component < 4; ++component) {
                 dimmed[component] = item->window.foreColor[component] * 0.8f;
             }
-            fraction = (float)((coduo_x87_sinl((long double)pulseStep) +
+            fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) +
                                 1.0f) * 0.5f);
             LerpColor(color, item->window.foreColor, dimmed, fraction);
         } else {

@@ -168,19 +168,19 @@ int32_t CM_PointLeafnum_r(const vec3_t point, int32_t nodeNum)
     while (nodeNum >= 0) {
         const collisionNode_t *const node = &cm_nodes[nodeNum];
         const cplane_t *const plane = node->plane;
-        long double distance;
+        WIDE_FLOAT distance;
         if (plane->type < 3) {
-            distance = (long double)point[plane->type] -
-                       (long double)plane->dist;
+            distance = (WIDE_FLOAT)point[plane->type] -
+                       (WIDE_FLOAT)plane->dist;
         } else {
             distance =
-                (((long double)plane->normal[2] *
-                      (long double)point[2] +
-                  (long double)plane->normal[1] *
-                      (long double)point[1]) +
-                 (long double)plane->normal[0] *
-                     (long double)point[0]) -
-                (long double)plane->dist;
+                (((WIDE_FLOAT)plane->normal[2] *
+                      (WIDE_FLOAT)point[2] +
+                  (WIDE_FLOAT)plane->normal[1] *
+                      (WIDE_FLOAT)point[1]) +
+                 (WIDE_FLOAT)plane->normal[0] *
+                     (WIDE_FLOAT)point[0]) -
+                (WIDE_FLOAT)plane->dist;
         }
         nodeNum = distance < 0.0L
                       ? node->children[1]

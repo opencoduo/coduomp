@@ -1463,7 +1463,7 @@ uint8_t *R_MipMap(char *name, uint8_t *pixels,
     }
 
     const float neighborWeight = (float)(
-        0.25L * (1.0L - (long double)centerWeight));
+        0.25L * (1.0L - (WIDE_FLOAT)centerWeight));
     for (int32_t outputY = 0; outputY < outputHeight; ++outputY) {
         for (int32_t outputX = 0; outputX < outputWidth; ++outputX) {
             for (int32_t channel = 0; channel < 4; ++channel) {
@@ -1473,10 +1473,10 @@ uint8_t *R_MipMap(char *name, uint8_t *pixels,
                     source[sourceRowBytes + channel + 4];
                 destination[channel] =
                     coduo_fp_to_u8_extended(
-                        (long double)centerWeight *
-                            (long double)source[channel] +
-                        (long double)neighborWeight *
-                            (long double)sampleSum);
+                        (WIDE_FLOAT)centerWeight *
+                            (WIDE_FLOAT)source[channel] +
+                        (WIDE_FLOAT)neighborWeight *
+                            (WIDE_FLOAT)sampleSum);
             }
             source += 8;
             destination += 4;
@@ -1737,9 +1737,9 @@ image_t *R_LoadCubeMapImage(const char *name, uint32_t flags,
                             R_PIXEL_COMPONENT_COUNT];
                     /* Stored as float and rounded by FastRound
                      * (0x00508219..0x0050828c). */
-                    pixel[0] = (uint8_t)FastRound((float)(((long double)normal[0] + 1.0L) * (long double)encodeScale));
-                    pixel[1] = (uint8_t)FastRound((float)(((long double)normal[1] + 1.0L) * (long double)encodeScale));
-                    pixel[2] = (uint8_t)FastRound((float)(((long double)normal[2] + 1.0L) * (long double)encodeScale));
+                    pixel[0] = (uint8_t)FastRound((float)(((WIDE_FLOAT)normal[0] + 1.0L) * (WIDE_FLOAT)encodeScale));
+                    pixel[1] = (uint8_t)FastRound((float)(((WIDE_FLOAT)normal[1] + 1.0L) * (WIDE_FLOAT)encodeScale));
+                    pixel[2] = (uint8_t)FastRound((float)(((WIDE_FLOAT)normal[2] + 1.0L) * (WIDE_FLOAT)encodeScale));
                     pixel[3] = UINT8_MAX;
                 }
             }
@@ -3162,33 +3162,33 @@ void R_HeightmapImage(uint8_t *pixels, int32_t width, int32_t height,
             const int32_t verticalDifference =
                 pixels[below] + pixels[below + 1] + pixels[below + 2] -
                 pixels[above] - pixels[above + 1] - pixels[above + 2];
-            const long double normalXRaw =
-                (long double)horizontalDifference *
-                (long double)gradientScale;
-            const long double normalYRaw =
-                (long double)verticalDifference *
-                (long double)gradientScale;
+            const WIDE_FLOAT normalXRaw =
+                (WIDE_FLOAT)horizontalDifference *
+                (WIDE_FLOAT)gradientScale;
+            const WIDE_FLOAT normalYRaw =
+                (WIDE_FLOAT)verticalDifference *
+                (WIDE_FLOAT)gradientScale;
             const float normalY = (float)normalYRaw;
             const float normalZSquared = normalZ * normalZ;
             /* 0x00507b3c stores normalY without popping. Its length term is
              * retained-Y times rounded-Y, while X remains wholly retained. */
-            const long double inverseLengthRaw = 1.0L / sqrtl(
-                normalYRaw * (long double)normalY +
+            const WIDE_FLOAT inverseLengthRaw = 1.0L / sqrtl(
+                normalYRaw * (WIDE_FLOAT)normalY +
                 normalXRaw * normalXRaw +
-                (long double)normalZSquared);
+                (WIDE_FLOAT)normalZSquared);
             const float inverseLength = (float)inverseLengthRaw;
 
             /* Each channel is stored as float and rounded by FastRound
              * (0x00507b68..0x00507bd5); the low byte is kept. */
             normalPixels[pixel] = (uint8_t)FastRound(
                 (float)((normalXRaw * inverseLengthRaw + 1.0L) *
-                        (long double)encodeScale));
+                        (WIDE_FLOAT)encodeScale));
             normalPixels[pixel + 1] = (uint8_t)FastRound(
-                (float)(((long double)normalY * inverseLength + 1.0L) *
-                        (long double)encodeScale));
+                (float)(((WIDE_FLOAT)normalY * inverseLength + 1.0L) *
+                        (WIDE_FLOAT)encodeScale));
             normalPixels[pixel + 2] = (uint8_t)FastRound(
-                (float)(((long double)normalZ * inverseLength + 1.0L) *
-                        (long double)encodeScale));
+                (float)(((WIDE_FLOAT)normalZ * inverseLength + 1.0L) *
+                        (WIDE_FLOAT)encodeScale));
             normalPixels[pixel + 3] = pixels[pixel + 3];
         }
     }
@@ -4264,9 +4264,9 @@ qboolean R_CreateImageInternal(image_t *image, uint8_t *pixels,
         for (int32_t pixelIndex = 0; pixelIndex < pixelCount; ++pixelIndex) {
             for (int32_t channel = 0; channel < 4; ++channel) {
                 const int32_t componentIndex = pixelIndex * 4 + channel;
-                long double scaled =
-                    (long double)colorScale[channel] *
-                    (long double)pixels[componentIndex];
+                WIDE_FLOAT scaled =
+                    (WIDE_FLOAT)colorScale[channel] *
+                    (WIDE_FLOAT)pixels[componentIndex];
 
                 if (scaled < 0.0L)
                     scaled = 0.0L;
