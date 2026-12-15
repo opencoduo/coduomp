@@ -5041,11 +5041,13 @@ void GL_SetupVBO(void);
 void GL_CheckErrors(const char *location);
 qboolean R_GetModeInfo(int32_t *width, int32_t *height,
                        float *windowAspect, int32_t mode);
+int32_t coduomp_renderer_video_mode_count_compat(void);
 typedef qboolean (*coduomp_display_mode_available_callback_t)(
     int32_t width, int32_t height);
 void coduomp_renderer_publish_available_video_modes_compat(
     coduomp_display_mode_available_callback_t modeAvailable);
 enum {
+    R_CUSTOM_VIDEO_MODE = -1,
     /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): unlike custom mode -1,
      * this resolves the active display's hardware-sized automatic mode on
      * every vid_restart. */

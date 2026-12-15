@@ -16,7 +16,6 @@ enum {
     R_MIN_HARDWARE_LIGHTS = 8,
     R_MAX_HARDWARE_LIGHTS = 16,
     R_GL_ERROR_STRING_SIZE = 64,
-    R_CUSTOM_VIDEO_MODE = -1,
     R_VIDEO_MODE_COUNT = 13
 };
 
@@ -208,6 +207,13 @@ void GL_CheckErrors(const char *location)
              errorString, location);
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: numbered presets span the original and appended
+ * tables. Custom and automatic modes are outside this range. */
+int32_t coduomp_renderer_video_mode_count_compat(void)
+{
+    return R_VIDEO_MODE_COUNT + (int32_t)(sizeof(coduompModernVideoModes) / sizeof(coduompModernVideoModes[0]));
+}
+
 /* Source: CoDUOMP.exe 0x004c1730..0x004c179f.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004c1730_004c179f.mcode.
  * Name and signature: exact same-module Mac symbol R_GetModeInfo. The Mac body
@@ -217,12 +223,8 @@ qboolean R_GetModeInfo(int32_t *width, int32_t *height,
                        float *windowAspect, int32_t mode)
 {
     const renderer_video_mode_t *videoMode;
-    const int32_t modernModeCount =
-        (int32_t)(sizeof(coduompModernVideoModes) /
-                  sizeof(coduompModernVideoModes[0]));
 
-    if (mode < R_CUSTOM_VIDEO_MODE ||
-        mode >= R_VIDEO_MODE_COUNT + modernModeCount) {
+    if (mode < R_CUSTOM_VIDEO_MODE || mode >= coduomp_renderer_video_mode_count_compat()) {
         return qfalse;
     }
 
@@ -255,10 +257,7 @@ qboolean R_GetModeInfo(int32_t *width, int32_t *height,
 void coduomp_renderer_publish_available_video_modes_compat(
     coduomp_display_mode_available_callback_t modeAvailable)
 {
-    const int32_t modeCount =
-        R_VIDEO_MODE_COUNT +
-        (int32_t)(sizeof(coduompModernVideoModes) /
-                  sizeof(coduompModernVideoModes[0]));
+    const int32_t modeCount = coduomp_renderer_video_mode_count_compat();
     uint32_t availableModes = 0;
 
     for (int32_t mode = 0; mode < modeCount; ++mode) {

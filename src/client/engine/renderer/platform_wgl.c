@@ -1078,17 +1078,20 @@ renderer_mode_set_result_t GLW_SetMode(
     ri.Printf(R_PRINT_ALL, " %d %d %s\n",
               glConfig.vidWidth, glConfig.vidHeight, modeKind);
 
-    if (windowMode == CODUOMP_WINDOW_MODE_WINDOWED) {
-        if (mode != R_CURRENT_DISPLAY_VIDEO_MODE) {
-            while (rendererWin32DesktopWidth < glConfig.vidWidth ||
-                   rendererWin32DesktopHeight < glConfig.vidHeight) {
-                --mode;
-                (void)R_GetModeInfo(
-                    &glConfig.vidWidth, &glConfig.vidHeight,
-                    &glConfig.windowAspect, mode);
-            }
-            ri.Cvar_Set("r_mode", va("%d", mode));
+    if (windowMode == CODUOMP_WINDOW_MODE_WINDOWED && mode != R_CURRENT_DISPLAY_VIDEO_MODE) {
+        /* NOT_FROM_ORIGINAL_SOURCE: the original decrements past custom mode
+         * and retries with unchanged dimensions. For an oversized custom
+         * window, try the numbered presets from the last down to zero. */
+        while (rendererWin32DesktopWidth < glConfig.vidWidth || rendererWin32DesktopHeight < glConfig.vidHeight) {
+            if (mode == R_CUSTOM_VIDEO_MODE)
+                mode = coduomp_renderer_video_mode_count_compat();
+            if (mode <= 0)
+                return R_MODE_SET_INVALID;
+            --mode;
+            if (R_GetModeInfo(&glConfig.vidWidth, &glConfig.vidHeight, &glConfig.windowAspect, mode) == qfalse)
+                return R_MODE_SET_INVALID;
         }
+        ri.Cvar_Set("r_mode", va("%d", mode));
     }
 
     if ((rendererWin32DesktopColorBits <

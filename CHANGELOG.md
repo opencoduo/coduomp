@@ -34,6 +34,7 @@ This is a feature-oriented summary of lasting, user-visible differences from the
 
 - Extends client support to macOS and Linux.
 - The graphics menu adds a Current Display option and filters modern presets through 3840 x 2160 to resolutions reported by the selected display.
+- On Windows, an oversized custom window now falls back to a resolution that fits the selected desktop. The saved custom width and height are preserved.
 - The Monitor selector chooses the display used for window placement, fullscreen presentation, and resolution discovery on Windows, macOS, and Linux. Its archived `r_display` cvar uses a zero-based index (default `0`); apply the graphics settings or run `vid_restart` after changing it. An unavailable selection falls back to the first display.
 - `r_fullscreen` selects Windowed (`0`), Fullscreen (`1`, the default), or Borderless (`2`). Fullscreen keeps the OS display mode and other monitors active. On macOS and Linux, Fullscreen enters desktop fullscreen while Borderless remains an undecorated desktop-sized window.
 - Widescreen support covers the gameplay FOV, menus, HUD, reticles, optical overlays, and full-screen effects; classic fitted 4:3 remains selectable.
