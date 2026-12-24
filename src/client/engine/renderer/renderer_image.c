@@ -1773,6 +1773,14 @@ image_t *R_LoadCubeMapImage(const char *name, uint32_t flags,
             if (facePixels[face] == NULL)
                 return NULL;
 
+            /* NOT_FROM_ORIGINAL_SOURCE: the face flips and the GL_RGBA upload
+             * below address width*height*4 bytes, so every face must decode
+             * to RGBA pixels; compressed faces are smaller. */
+            if (faceFormat != GL_RGBA) {
+                ri.Printf(R_PRINT_WARNING, "Cube map face images must not be compressed ('%s')\n", faceName);
+                return NULL;
+            }
+
             if (face == 0) {
                 width = faceWidth;
                 height = faceHeight;
@@ -1915,11 +1923,13 @@ void R_LoadSingleDelayedImage(image_t *image)
     R_LoadImage(image->imgName, &pixels, &width, &height, &format,
                 &mipMapsAvailable, R_IMAGE_LOAD_PIXELS);
 
+    /* NOT_FROM_ORIGINAL_SOURCE: a compressed image that lost its mip chain
+     * since the scan is also a change when picmip would reduce it. */
     if (pixels == NULL ||
         width != image->width || height != image->height ||
         format != image->internalFormat ||
         (format != GL_RGBA && mipMapsAvailable == qfalse &&
-         (image->flags & IMAGE_FLAG_MIPMAP) != 0)) {
+         ((image->flags & IMAGE_FLAG_MIPMAP) != 0 || R_PicmipForImageFlags(image->flags) != 0))) {
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
         R_FreeImageAllocations();
         ri.Printf(
@@ -2086,6 +2096,19 @@ image_t *R_FindImageFile(const char *name, uint32_t textureTarget,
         R_LoadImage(name, &pixels, &width, &height, &format,
                     &mipMapsAvailable, loadMode);
 
+        /* NOT_FROM_ORIGINAL_SOURCE: a compressed image without a mip chain
+         * holds only its base level, so neither picmip nor the maximum
+         * texture size may step to a smaller source level. */
+        if (mipMapsAvailable == qfalse && format != 0) {
+            if (width > glConfig.maxTextureSize || height > glConfig.maxTextureSize) {
+                ri.Printf(R_PRINT_WARNING, "WARNING: image '%s' exceeds the maximum texture size and has no mipmaps\n",
+                          name);
+                R_FreeImageAllocations();
+                return NULL;
+            }
+            if (R_PicmipForImageFlags(flags) != 0)
+                flags &= ~(IMAGE_FLAG_ALLOW_PICMIP | IMAGE_FLAG_USE_PICMIP2);
+        }
 
         if (mipMapsAvailable == qfalse &&
             (flags & IMAGE_FLAG_MIPMAP) != 0) {
@@ -2532,12 +2555,14 @@ void LoadImageTile(image_t *image, image_t *destinationImage,
                  image->imgName);
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: a compressed image that lost its mip chain
+     * since the scan is also a change when picmip would reduce it. */
     if ((uint32_t)sourceWidth + sourceHeight !=
             (uint32_t)image->width + image->height ||
         (sourceWidth != image->width && sourceWidth != image->height) ||
         format != image->internalFormat ||
         (format != GL_RGBA && mipMapsAvailable == qfalse &&
-         (image->flags & IMAGE_FLAG_MIPMAP) != 0)) {
+         ((image->flags & IMAGE_FLAG_MIPMAP) != 0 || R_PicmipForImageFlags(image->flags) != 0))) {
         ri.Error(ERR_DROP,
                  "\x15image '%s' changed between initial scan and actual "
                  "load\n",
