@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "compat/coduo_native_x87.h"
 
 #include "gl_api.h"
 #include "gl_state.h"
@@ -211,7 +212,8 @@ void R_Init(void)
             (WIDE_FLOAT)R_PI_F *
             (WIDE_FLOAT)R_INV_180_F;
 
-        tr.sinTable[waveIndex] = (float)sinl(angle);
+        /* 0x004c4e6f: FSIN on the unrounded angle, then the float store. */
+        tr.sinTable[waveIndex] = (float)coduo_x87_sinl(angle);
         tr.squareTable[waveIndex] =
             waveIndex < R_WAVE_TABLE_HALF ? 1.0f : -1.0f;
         const WIDE_FLOAT sawToothRaw =

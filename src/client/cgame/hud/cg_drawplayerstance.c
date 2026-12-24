@@ -167,9 +167,9 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
                      * from the FILD'd REMAINING TIME (ST0). The whole chain, the
                      * FSIN (0x3002f14a) and the FABS (0x3002f15a) stay in 80-bit
                      * registers; the ONLY rounding is the drawColor[3] store
-                     * (FSTP 0x3002f15c) -- hence one expression through sinl/fabsl
+                     * (FSTP 0x3002f15c) -- hence one expression through the FSIN boundary and fabsl
                      * (sinf would round both the argument and the result). */
-                    drawColor[3] = (float)fabsl(sinl(
+                    drawColor[3] = (float)fabsl(coduo_x87_sinl(
                         (WIDE_FLOAT)remaining
                              * (WIDE_FLOAT)0.0006666666595f  /* 0x3007c1f8 */
                              * (WIDE_FLOAT)540.0f            /* 0x3007c1f4 */
