@@ -1329,7 +1329,6 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                             }
                         }
                     } else {
-                        Scr_DumpScriptThreads();
                         Scr_TerminalError("potential infinite loop in script");
                     }
                 }
@@ -1368,7 +1367,6 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                         }
                     }
                 } else {
-                    Scr_DumpScriptThreads();
                     Scr_TerminalError("potential infinite loop in script");
                 }
                 break;

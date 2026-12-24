@@ -263,7 +263,9 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         }
     }
 
-    if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
+    /* The UI handle is tested again before the trailing refresh
+     * (0x00419f21..0x00419f28). */
+    if ((cls.keyCatchers & KEYCATCH_UI) != 0 && coduo_uiVm != NULL) {
         (void)VM_Call(
             coduo_uiVm, UIVM_REFRESH, cls.realtime,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);

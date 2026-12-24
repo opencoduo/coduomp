@@ -7,6 +7,7 @@
 #include "script_compile_load.h"
 #include "script_compile_statements.h"
 #include "script_error_reporting.h"
+#include "script_import_fields.h"
 #include "script_memory.h"
 #include "script_source_positions.h"
 #include "script_string.h"
@@ -98,7 +99,7 @@ void Scr_BeginLoadScripts(void)
     script_codeSize = 0;
     script_codeEnd = NULL;
     SL_BeginLoadScripts();
-    script_parseErrorCount = 0;
+    script_importFieldBuffer = NULL;
     Scr_BeginLoadAnimTrees();
 }
 
