@@ -301,8 +301,9 @@ void Hunk_SetLowUsedInternal(size_t lowUsed)
     hunk.lowUsed = lowUsed;
 }
 
-/* CoDUOMP.exe 0x00435750, the retained empty body that directly follows
- * Com_TouchMemory, matching the same-module Mac Com_InitZoneMemory placement. */
+/* CoDUOMP.exe 0x00435750, the retained empty body beside Com_TouchMemory.
+ * The same-module Mac Com_InitZoneMemory is also a lone return adjacent to
+ * Com_TouchMemory. */
 void Com_InitZoneMemory(void)
 {
 }
