@@ -7,6 +7,20 @@
 
 #include <stdint.h>
 
+enum {
+    PM_WEAPON_BITSET_CAPACITY = WEAPON_BITSET_WORD_COUNT * 32
+};
+
+/* NOT_FROM_ORIGINAL_SOURCE: the requested weapon is a client byte; numbers past
+ * the ownership bitset are not owned instead of reading the adjacent fields. */
+static qboolean pm_compat_weapon_owned(const playerState_t *ps, int32_t weapon)
+{
+    if (weapon < 0 || weapon >= PM_WEAPON_BITSET_CAPACITY) {
+        return qfalse;
+    }
+    return Com_BitCheck(ps->weaponBits, weapon) != qfalse;
+}
+
 #define PM_CHANGE_ADS_EPSILON 9.9999997e-05f
 #define PM_AIM_SPREAD_SCALE_ALT_SWITCH_MIN 128.0f
 /*
@@ -149,9 +163,9 @@ qboolean PM_Weapon_FinishWeaponChange(void)
 
     requestedWeapon = 0;
     if ((ps->playerStateFlags & PMF_LADDER) == 0 &&
-        Com_BitCheck(ps->weaponBits, pm->command.weapon) != qfalse) {
+        pm_compat_weapon_owned(ps, pm->command.weapon)) {
         if ((ps->playerStateFlags & PMF_WEAPON_DISABLED) == 0 &&
-            Com_BitCheck(ps->weaponBits, pm->command.weapon) != qfalse &&
+            pm_compat_weapon_owned(ps, pm->command.weapon) &&
             ((ps->entityStateFlags & EF_IN_VEHICLE) == 0 ||
              (ps->entityStateFlags & EF_VEHICLE_ALLOW_WEAPON) != 0 ||
              BG_AllowPlayerWeaponAtVehiclePos(ps->vehicleType,
@@ -362,7 +376,7 @@ void PM_Weapon_CheckForChangeWeapon(void)
         ((ps->playerStateFlags & PMF_FOLLOW) != 0 &&
          currentWeapon != 0) ||
         (requestedWeapon != 0 &&
-         Com_BitCheck(ps->weaponBits, requestedWeapon) == qfalse)) {
+         !pm_compat_weapon_owned(ps, requestedWeapon))) {
         if (currentWeapon != 0 &&
             Com_BitCheck(ps->weaponBits, currentWeapon) == qfalse) {
             PM_BeginWeaponChange(currentWeapon, 0);
