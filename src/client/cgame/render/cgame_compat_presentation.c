@@ -520,7 +520,7 @@ void cgame_compat_project_server_hud_item(cgAlignedDrawItem *item, const hudElem
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit group offset for the recovered
- * CG_DrawTeamInfo chat strip, whose image and text use different draw paths.
+ * CG_DrawChatMessages chat strip, whose image and text use different draw paths.
  * Applying this same virtual translation to both keeps the group intact. */
 float cgame_compat_left_hud_virtual_offset(void)
 {
@@ -686,7 +686,7 @@ void cgame_compat_draw_physical_quad_pic(
     float s1, float t1, float s2, float t2,
     float angleDegrees, int32_t shaderHandle)
 {
-    trap_R_DrawQuadPic(
+    trap_R_DrawStretchPicRotate(
         CG_FloatBits(cgame_compat_physical_overlay_input_x(x)),
         CG_FloatBits(y), CG_FloatBits(width), CG_FloatBits(height),
         CG_FloatBits(s1), CG_FloatBits(t1),

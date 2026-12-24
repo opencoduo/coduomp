@@ -158,8 +158,8 @@ void cgame_compat_demo_rewind(int32_t processedSnapshotNum,
                               int32_t clientNum)
 {
     trap_MSS_StopSounds(0);
-    trap_FX_FreeSystem();
-    trap_MapRestartResetRenderer();
+    trap_FX_FreeActive();
+    trap_UI_CloseAllMenus();
     CG_InitLocalEntities();
     CG_InitMarkPolys();
     if (cg_flameChunks != NULL)
