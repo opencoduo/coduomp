@@ -633,6 +633,13 @@ void Scr_ConstructMessageString(uint32_t index, char *buffer, uint32_t size,
     }
 
     if (needsPlainMarker) {
+        /* NOT_FROM_ORIGINAL_SOURCE: the per-parameter checks let used reach
+         * size - 1, but the closing marker and its terminator need two bytes
+         * inside the caller's size-byte buffer. Count the marker like a
+         * one-byte prefix so a message without room for it takes the existing
+         * too-long error on the last parameter. */
+        game_compat_script_check_message_length(paramCount > index ? paramCount - 1 : index,
+                                                modeName, size, used, 1, 0);
         buffer[used] = SCRIPT_PLAIN_SEPARATOR;
         buffer[used + 1] = '\0';
     }
@@ -1287,6 +1294,23 @@ static uint8_t *game_compat_script_spawn_entity_byte_slot(gentity_t *ent, size_t
 static uint16_t *game_compat_script_entity_string_slot(gentity_t *ent, size_t offset)
 {
     return (uint16_t *)(void *)game_compat_script_spawn_entity_byte_slot(ent, offset);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: getent/getentarray index script_entity_fields with
+ * the entity-class offset of a field name. Client fields share that class but
+ * store CLIENT_FIELD_CLASS_OFFSET | index, which is not an index into this
+ * table, so only offsets before the table's terminator resolve to an entry. */
+static const script_entity_field_t *game_compat_script_entity_table_field(int32_t fieldIndex)
+{
+    const uint32_t fieldCount = sizeof(script_entity_fields) / sizeof(script_entity_fields[0]) - 1;
+
+    if (fieldIndex < 0 ||
+        ((uint32_t)fieldIndex & SCRIPT_ENTITY_FIELD_CLIENT_MASK) == SCRIPT_ENTITY_FIELD_CLIENT_VALUE ||
+        (uint32_t)fieldIndex >= fieldCount) {
+        return NULL;
+    }
+
+    return &script_entity_fields[(uint32_t)fieldIndex];
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: local helper extracted from recovered script builtin behavior (game_compat_script_entity_classname). */
@@ -2000,7 +2024,12 @@ void Scr_GetEnt(void)
         return;
     }
 
-    field = &script_entity_fields[(uint32_t)fieldIndex];
+    /* NOT_FROM_ORIGINAL_SOURCE: a client-field offset has no entry in the
+     * entity field table and takes the non-string-field return. */
+    field = game_compat_script_entity_table_field(fieldIndex);
+    if (field == NULL) {
+        return;
+    }
     if (field->type != SCRIPT_SPAWN_FIELD_STRING) {
         return;
     }
@@ -2053,7 +2082,12 @@ void Scr_GetEntArray(void)
         return;
     }
 
-    field = &script_entity_fields[(uint32_t)fieldIndex];
+    /* NOT_FROM_ORIGINAL_SOURCE: a client-field offset has no entry in the
+     * entity field table and takes the non-string-field return. */
+    field = game_compat_script_entity_table_field(fieldIndex);
+    if (field == NULL) {
+        return;
+    }
     if (field->type != SCRIPT_SPAWN_FIELD_STRING) {
         return;
     }
@@ -4808,7 +4842,12 @@ void Scr_ParseGameTypeList(void)
             continue;
         }
 
-        if (Q_stricmp(&cursor[entryLength - extensionLength],
+        /* NOT_FROM_ORIGINAL_SOURCE: the file-list filter matches the dotless
+         * suffix "gsc", so an entry can be shorter than ".gsc". Test the
+         * extension only when the entry can hold it, keeping the suffix
+         * pointer inside fileList; a shorter entry keeps its full name. */
+        if (entryLength >= extensionLength &&
+            Q_stricmp(&cursor[entryLength - extensionLength],
                       GAMETYPE_SCRIPT_EXTENSION) == 0) {
             cursor[entryLength - extensionLength] = '\0';
         }
