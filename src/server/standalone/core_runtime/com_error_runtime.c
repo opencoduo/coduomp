@@ -89,7 +89,7 @@ void Com_Error(errorParm_t code, const char *format, ...)
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted diagnostic to the global
      * error buffer and its downstream fixed destinations. The retail body
      * formats with the CRT vsprintf (CoDUOMP.exe 0x0043a09a); the shared
-     * adapter keeps its floating conversions. */
+     * adapter reproduces its conversions. */
     (void)coduo_crt_vsnprintf(com_errorMessage, sizeof(com_errorMessage) - 1, format, args);
     va_end(args);
     com_errorMessage[sizeof(com_errorMessage) - 1] = '\0';

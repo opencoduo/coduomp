@@ -146,7 +146,7 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use.
      * The retail body formats with the CRT vsprintf (0x0043a09a); the shared
-     * adapter keeps its floating conversions within the bounded message. */
+     * adapter reproduces its conversions within the bounded message. */
     va_start(args, format);
     (void)coduo_crt_vsnprintf(com_errorMessage, sizeof(com_errorMessage) - 1, format, args);
     va_end(args);

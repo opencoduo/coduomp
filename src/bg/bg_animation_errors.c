@@ -1,6 +1,7 @@
 #include "bg_animation.h"
 #include "bg_animation_services.h"
 #include "compat/coduo_int32_bits.h"
+#include "compat/crt/format_compat.h"
 #include "qcommon/com_parse.h"
 #include "com_parse_error_binding.h"
 
@@ -31,9 +32,12 @@ void BG_AnimParseError(const char *format, ...)
 
     va_start(arguments, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted animation-parser
-     * diagnostic to its fixed destination. */
-    (void)vsnprintf(message, sizeof(message), format, arguments);
+     * diagnostic to its fixed destination. The Windows bodies format with
+     * their module CRT vsprintf (game 0x200595aa); the shared adapter
+     * reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, arguments);
     va_end(arguments);
+    message[sizeof(message) - 1] = '\0';
 
     if (bgPlayerAnimScriptPath == NULL) {
         COM_PARSE_ERROR(ERR_DROP, "\x15" "%s", message);

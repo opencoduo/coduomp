@@ -18,7 +18,7 @@ int32_t Com_VPrintf(const char *format, va_list args)
     struct tm *localTime;
 
     /* The retail Com_VPrintf (CoDUOMP.exe 0x00439ab2) formats with the CRT
-     * _vsnprintf; the shared adapter keeps its count bound and floating
+     * _vsnprintf; the shared adapter reproduces its count bound and
      * conversions, and the final byte stays a terminator. */
     (void)coduo_crt_vsnprintf(text, sizeof(text), format, args);
     text[sizeof(text) - 1] = '\0';

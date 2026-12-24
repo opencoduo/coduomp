@@ -31,7 +31,7 @@ int32_t Com_sprintf(char *destination, size_t destinationSize,
 
     va_start(arguments, format);
     /* The Windows wrappers call the module CRT _vsnprintf; the shared adapter
-     * keeps its count result and floating conversions on every host. */
+     * reproduces its count result and conversions on every host. */
     result = coduo_crt_vsnprintf(destination, destinationSize, format, arguments);
     va_end(arguments);
 
