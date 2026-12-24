@@ -141,7 +141,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
             float frameTime = (float)(WIDE_FLOAT)cg.frametime;
             float dtSeconds = (float)(
                 (WIDE_FLOAT)frameTime * (WIDE_FLOAT)0.001f);
-            trap_DObjAdvanceServerTime(registered->viewDObjSelf, dtSeconds);
+            trap_DObjUpdateInfo(registered->viewDObjSelf, dtSeconds);
         }
 
         /* 30045eb5..30045f14: calculate every view-weapon DObj bone using a
@@ -219,7 +219,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
                 /* 30046164..30046172: bone-matrix table = trap(0xa0, self, 0);
                  * 300461f6/30046204: entry at table + (bone << 6) — a 0x40-byte
                  * (16-float) stride. */
-                DObjSkelMat *boneMatrixTable = trap_DObjGetBoneMatrices(registered->viewDObjSelf);
+                DObjSkelMat *boneMatrixTable = trap_DObjGetMatrixArray(registered->viewDObjSelf);
                 matrix43_t placement;
                 DObjSkelMat worldMatrix;
 
@@ -253,7 +253,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
             if (flashBone > -1) {
                 /* 3004627a..30046324: same bone-matrix composition as the
                  * tag_brass block, on the tag_flash bone. */
-                DObjSkelMat *boneMatrixTable = trap_DObjGetBoneMatrices(registered->viewDObjSelf);
+                DObjSkelMat *boneMatrixTable = trap_DObjGetMatrixArray(registered->viewDObjSelf);
                 matrix43_t placement;
                 DObjSkelMat worldMatrix;
                 vec3_t flameViewAngles;

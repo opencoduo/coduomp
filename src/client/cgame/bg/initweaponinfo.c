@@ -7,7 +7,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30010df0..0x30010f65
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30010df0_30010f65.mcode
 //
-// InitWeaponInfo — the weapon-info registration entry point. It:
+// BG_SetupWeaponInfo — the weapon-info registration entry point. It:
 //   1. Allocates (or fetches) the engine-owned bg_weaponInfos pointer array via
 //      CG_GET_WEAPON_INFO_MEMORY (trap 0xcb), storing the base at bg_weaponInfos; a NULL return
 //      is a fatal "Could not allocate WeaponInfo array" error. The trap also
@@ -24,15 +24,15 @@
 //      BG_ParseWeaponInfoFiles(argv, argc) which populates the weaponInfo_t records.
 //      If loadedFlag != 0 (array already populated): it instead recounts the
 //      non-NULL entries in bg_weaponInfos[1..127] into bg_numWeapons.
-//   4. Runs the derived-table passes: BG_SetupWeaponADSRates,
+//   4. Runs the derived-table passes: BG_SetupTransitionTimes,
 //      BG_SetupAmmoIndexes, BG_SetupSharedAmmoIndexes, BG_SetupClipIndexes,
-//      BG_FillInWeaponItems, BG_SetupAltWeaponIndexes.
+//      BG_FillInWeaponItems, BG_SetupWeaponAlts.
 //
 // Naming: the .mcode header name "fire_artillery_barrage" is a pure size-only
 // corpus guess and is REJECTED (this function does no artillery/fire logic; it
 // registers weapon info). Named by behavior — the weaponInfo_t array allocation,
 // the "Could not allocate WeaponInfo array" fatal string, and the weapon-list
-// parse — matching the cgame_mp.dll "InitWeaponInfo" name-bank entry.
+// parse — matching the cgame_mp.dll "BG_SetupWeaponInfo" name-bank entry.
 //
 // A /GS stack cookie (__security_cookie snapshotted at 0x30010e00, checked via
 // __security_check_cookie 0x30061639 at the RET) and the __chkstk 0x220c-byte
@@ -50,7 +50,7 @@ enum {
     BG_WEAPON_LIST_BUFSIZE = 8192   /* 0x2208 cookie - 0x208 buffer start */
 };
 
-void InitWeaponInfo(void)
+void BG_SetupWeaponInfo(void)
 {
     char weaponListBuf[BG_WEAPON_LIST_BUFSIZE];
     char *argv[MAX_WEAPONS];
@@ -182,10 +182,10 @@ void InitWeaponInfo(void)
     }
 
     // 0x30010f36..0x30010f4f: run the derived-table registration passes.
-    BG_SetupWeaponADSRates();
+    BG_SetupTransitionTimes();
     BG_SetupAmmoIndexes();
     BG_SetupSharedAmmoIndexes();
     BG_SetupClipIndexes();
     BG_FillInWeaponItems();
-    BG_SetupAltWeaponIndexes();
+    BG_SetupWeaponAlts();
 }

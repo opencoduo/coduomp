@@ -4,7 +4,7 @@
 #include "client/cgame/client_recovered.h"
 
 /*
- * SortStringPtrsCaseInsensitive — qsort() string-pointer comparator.
+ * compare_impact_files — qsort() string-pointer comparator.
  *
  * NAMING: the mechanical `# name G_ClientCanSpectateTeam` is a pure size match
  * (win size 0x19 == corpus size 0x19) and is REJECTED — the body is a two-level
@@ -36,7 +36,7 @@
  * (items.c) qsort comparator, but the caller's list contents are not proven to
  * be weapon-file names, so that name is not adopted here.
  */
-int SortStringPtrsCaseInsensitive(const void *a, const void *b)
+int compare_impact_files(const void *a, const void *b)
 {
     const char *s1 = *(const char *const *)a;
     const char *s2 = *(const char *const *)b;

@@ -92,12 +92,12 @@ enum {
  * struct/table reconstruction proves a final owner and field name.
  */
 
-/* hudElemSortCompare (0x3002a400) — qsort comparator ordering
+/* compare_hudelems (0x3002a400) — qsort comparator ordering
  * hudElem_t entries ascending by their float sortKey (+0x6c).
  * Each qsort element is a `hudElem_t *`,
  * so the void* args point to stored pointers. Used only as the qsort callback in
  * CG_GetSortedHudElems (0x3002a440). */
-int hudElemSortCompare(const void *a, const void *b);
+int compare_hudelems(const void *a, const void *b);
 
 /* LAG_SAMPLES — the lagometer ring capacity (a power of two). Proven from the
  * ring index being masked with 0x7f before every access (& (LAG_SAMPLES-1)). */
@@ -581,7 +581,7 @@ typedef struct consoleCommand_s {
 extern const consoleCommand_t cg_consoleCommands[];
 
 /* Console-command handlers installed by cg_consoleCommands[]. */
-void CG_PrintViewOriginAndSpin_f(void); /* 0x300172d0 */
+void CG_Viewpos_f(void); /* 0x300172d0 */
 void CG_ScoresDown_f(void);             /* 0x30017330 */
 void CG_ScoresUp_f(void);               /* 0x30017310 */
 void CG_SizeUp_f(void);                 /* 0x30017270 */
@@ -590,7 +590,7 @@ void CG_NextWeapon_f(void);             /* 0x300474c0 */
 void CG_PrevWeapon_f(void);             /* 0x30047550 */
 void CG_AltWeapon_f(void);              /* 0x30047400 */
 void CG_WeaponSlot_f(void);             /* 0x30047750 */
-void CG_Tcmd_f(void);                   /* 0x30017210 */
+void CG_TargetCommand_f(void);                   /* 0x30017210 */
 void CG_LoadHud_f(void);                /* 0x30017380 */
 void CG_Fade_f(void);                   /* 0x300173c0 */
 void CG_FxSetTestPosition(void);         /* 0x3003f390 */
@@ -604,7 +604,7 @@ void CG_QuickMessage_f(void);   /* 0x300176f0 */
 void CG_QuickMap_f(void);         /* 0x30017750 */
 void CG_VoiceChat_f(void);            /* 0x30017780 */
 void CG_TeamVoiceChat_f(void);        /* 0x30017820 */
-void CG_OpenWMPurchase_f(void);       /* 0x30017720 */
+void CG_Purchase_f(void);       /* 0x30017720 */
 /* CG_InitConsoleCommands (0x30017920): register every cgame console command with
  * the engine (trap CG_ADD_COMMAND). Walks cg_consoleCommands[] registering each
  * name, then registers a fixed list of server-forwarded command names so they show

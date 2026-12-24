@@ -19,14 +19,14 @@
 //     * argc == 2: use the currently-loaded shellshock cvars; token 1 is the
 //       <duration> in seconds.
 //     * argc == 3: token 2 is a <filename?>; load "scripts/<filename>.shock"
-//       first (CG_ShellShockLoad). If that load fails, do nothing further; if it
+//       first (CG_LoadShellShockCvars). If that load fails, do nothing further; if it
 //       succeeds, fall through to the argc==2 body (token 1 = <duration>).
 //     * otherwise: print the usage string and return.
 //   - In the argc==2 body it reads token 1 into a 256-byte buffer via
 //     trap_Argv(1, ...), converts it to seconds with atof, rounds
 //     (seconds * 1000) to an integer millisecond duration, resolves the loaded
 //     cg_shock_* cvars into the manual shellshock parameter block
-//     cgs.shellshocks[0] (CG_SetShellShockParams), and arms the effect by
+//     cgs.shellshocks[0] (CG_SetShellShockParmsFromCvars), and arms the effect by
 //     recording the current cg.time as cg.shellShockStartTime and the rounded
 //     duration as cg.shellShockDuration. The scene reader (0x30042160) then plays
 //     the manual shellshock from these three globals.
@@ -35,7 +35,7 @@
 // server 0xde) and is REJECTED: there is no argument-concatenation behavior. The
 // name is proven by the emitted usage string
 // "USAGE: cg_shellshock <duration> <filename?>\n" (0x30076978), the optional
-// CG_ShellShockLoad("scripts/%s.shock") call, and the arming of the shellshock
+// CG_LoadShellShockCvars("scripts/%s.shock") call, and the arming of the shellshock
 // start-time/duration globals consumed by the scene reader.
 //
 // /GS notes: this function owns a 256-byte stack buffer, so MSVC emits the
@@ -69,7 +69,7 @@ void CG_ShellShock_f(void)
     /* 0x300174d4..0x300174db: dispatch on argc via (argc-2) then DEC. */
     if (argc != 2 && argc != 3) {
         /* 0x300174dc: neither 2 nor 3 tokens -> print usage and return. */
-        Com_PrintMessage("USAGE: cg_shellshock <duration> <filename?>\n");
+        CG_Printf("USAGE: cg_shellshock <duration> <filename?>\n");
         return;
     }
 
@@ -77,7 +77,7 @@ void CG_ShellShock_f(void)
         /* 0x300174fa: token 2 is a shellshock definition name; load
          * "scripts/<name>.shock" first. On failure, stop. */
         trap_Argv(2, token, (int32_t)sizeof(token));
-        if (CG_ShellShockLoad(token) == 0) {
+        if (CG_LoadShellShockCvars(token) == 0) {
             return;
         }
         /* success falls through into the argc==2 body (0x3001751e). */
@@ -96,7 +96,7 @@ void CG_ShellShock_f(void)
 
     /* 0x3001755f..0x30017564: resolve the loaded cg_shock_* cvars into the
      * manual shellshock parameter block (destination passed in ESI). */
-    CG_SetShellShockParams(&cgs.shellshocks[0]);
+    CG_SetShellShockParmsFromCvars(&cgs.shellshocks[0]);
 
     /* 0x30017569..0x30017577: arm the manual shellshock for the scene reader:
      * record the current game time as the start and the rounded duration. */

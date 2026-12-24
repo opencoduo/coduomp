@@ -98,7 +98,7 @@ void CL_AddConsoleInfoColor(const vec3_t color,
  * initial color enables inline ^n color changes and otherwise the
  * caller-supplied color remains fixed. Newline and carriage-return bytes are
  * metadata separators and are not stored. */
-void CL_AddConsoleInfoString(const char *text, int32_t initialColor)
+void CL_AddDeathMessageText(const char *text, int32_t initialColor)
 {
     int32_t color =
         initialColor < 0 ? CON_DEFAULT_COLOR : initialColor;
@@ -335,8 +335,8 @@ void CL_DeathMessagePrint(
     if (attackerName[0] != '\0') {
         CL_AddConsoleInfoColor(attackerColor,
                                CON_DEATH_COLOR_FIRST_TAG);
-        CL_AddConsoleInfoString(attackerName, CON_DEFAULT_COLOR);
-        CL_AddConsoleInfoString(" ", CON_DEFAULT_COLOR);
+        CL_AddDeathMessageText(attackerName, CON_DEFAULT_COLOR);
+        CL_AddDeathMessageText(" ", CON_DEFAULT_COLOR);
     }
 
     CL_AddConsoleInfoColor(victimColor,
@@ -358,10 +358,10 @@ void CL_DeathMessagePrint(
             CON_DEATH_ICON_HEIGHT_TAG);
     (void)coduomp_console_add_encoded_cell(heightCell);
 
-    CL_AddConsoleInfoString(victimName, CON_DEATH_VICTIM_NAME_TAG);
-    CL_AddConsoleInfoString(" ", CON_DEFAULT_COLOR);
+    CL_AddDeathMessageText(victimName, CON_DEATH_VICTIM_NAME_TAG);
+    CL_AddDeathMessageText(" ", CON_DEFAULT_COLOR);
     CL_AddConsoleInfoColor(weaponColor, CON_DEATH_COLOR_FIRST_TAG);
-    CL_AddConsoleInfoString(weaponName, CON_DEFAULT_COLOR);
+    CL_AddDeathMessageText(weaponName, CON_DEFAULT_COLOR);
 
     if (destination != CON_DEST_MINICONSOLE) {
         Con_Linefeed(destination, messageTime);

@@ -277,7 +277,7 @@ void CG_CalcVehicleViewPos(void)
                 viewAngles[2] = (float)(-
                     ((WIDE_FLOAT)coduo_int32_from_bits(cg.predictedPlayerState.deltaAngles[2]) *
                      (WIDE_FLOAT)bams)); /* bare FILD @0x30040cb5; FCHS @0x30040cc1 */
-                trap_VehViewAngleDelta(viewAngles);
+                trap_SetViewAngles(viewAngles);
             }
         }
 
@@ -511,12 +511,12 @@ copy_sway_origin:
         /* seat_selector (0x300411cb): */
         if (viewMode == VEHICLE_VIEW_MODE_SEAT) {
             /* seat-1 blend (0x300411d4..0x300412ba):
-             * CG_GetRiderTagName(ps.vehiclePosition) — 0x300411dc MOV EAX,ECX with
+             * BG_GetVehiclePosTag(ps.vehiclePosition) — 0x300411dc MOV EAX,ECX with
              * ECX still holding 0x304837d8 — into secondaryMat, then a
              * 12.0 (0x3007bdc4 = 0x41400000; 432.0f is the PRECEDING dword
              * 0x3007bdc0) / 32.0 (0x3007bdd0) blend. 0x3007bcec=0.0. */
             const char *riderTag =
-                CG_GetRiderTagName(cg.predictedPlayerState.vehiclePosition);
+                BG_GetVehiclePosTag(cg.predictedPlayerState.vehiclePosition);
             if (!CG_DObjGetWorldTagMatrix(dobj, riderTag, cent, &secondaryMat)) {
                 /* 0x300411f0 JZ 0x300412bf: a failed rider-tag lookup FALLS INTO
                  * the tag_aimdownbarrel/tag_barrel arm, it does not trace. */

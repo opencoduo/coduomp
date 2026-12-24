@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30025990..0x30025c5c
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30025990_30025c5c.mcode
 //
-// CG_ComputeFlameChunkOrigin (0x30025990) — per-frame update of a flame chunk's
+// CG_FlameCalcOrg (0x30025990) — per-frame update of a flame chunk's
 // world position. The .mcode mechanical pre-hint "ClientConnect" (a game_mp_uo
 // SERVER function, size-matched) is REJECTED: there is no connection/userinfo work
 // here. This function is cgame flame-effect math — it resolves an entity's DObj
@@ -40,7 +40,7 @@
 
 enum { CG_FLAME_CHUNK_STATIC_MODE_LIMIT = 2 }; /* +0x2c < 2 selects the vertical-drift term */
 
-void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t out)
+void CG_FlameCalcOrg(flameChunk_t *f, int32_t cg_flameTime, vec3_t out)
 {
     /* 0x30025990..0x300259de: three x87 temporaries computed up front for both paths.
      *   driftRadius   = f->expansionRate * -1.5f
@@ -99,7 +99,7 @@ void CG_ComputeFlameChunkOrigin(flameChunk_t *f, int32_t cg_flameTime, vec3_t ou
                        (centity_t *)entity);
 
         /* 0x30025a31: boneTable = trap(CG_DOBJ_GET_BONE_MATRICES, self, 0). */
-        DObjSkelMat *boneTable = trap_DObjGetBoneMatrices(self);
+        DObjSkelMat *boneTable = trap_DObjGetMatrixArray(self);
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (boneTable == NULL) {
             return;

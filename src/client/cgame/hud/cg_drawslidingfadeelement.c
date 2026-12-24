@@ -7,7 +7,7 @@
 #include "client/cgame/globals.h"
 
 /*
- * CG_DrawSlidingFadeElement (0x3001af10)
+ * CG_DrawGameMessages (0x3001af10)
  *
  * A member of the developer HUD / fade-draw cluster (0x3001af10..0x3001d264),
  * sibling of CG_DrawScoreboardFadeElement (0x3001afd0, trap 0x1b),
@@ -55,7 +55,7 @@
 /* trap 0x1a's trailing mode/count argument; role only, exact meaning unproven. */
 enum { CG_SLIDING_FADE_DRAW_MODE = 2 };
 
-void CG_DrawSlidingFadeElement(void)
+void CG_DrawGameMessages(void)
 {
     float x_coord;
     float alpha;
@@ -129,5 +129,5 @@ void CG_DrawSlidingFadeElement(void)
     float deadAlphaCopy = alpha;
     int32_t yArg = y;
     (void)deadAlphaCopy;
-    trap_DrawSlidingFadeElement(yArg, xArg, alpha, CG_SLIDING_FADE_DRAW_MODE);
+    trap_DrawNotifyLines(yArg, xArg, alpha, CG_SLIDING_FADE_DRAW_MODE);
 }

@@ -4,7 +4,7 @@
 // CG_Tracer — build the moving/animated bullet-tracer geometry for one
 // shot, from the muzzle point (startOrigin, register EDI/EAX) toward the bullet
 // impact point (endOrigin, register ECX), and hand two computed vec3 endpoints plus
-// a width to the tracer polygon builder CG_DrawMovingTracerPoly (0x30048460).
+// a width to the tracer polygon builder CG_DrawTracer (0x30048460).
 //
 // NAME ADJUDICATION: the .mcode's mechanical `# name G_RunItem` is a broad-corpus
 // SIZE-GUESS (win 0x15f ~ matched 0x160 from game_mp.dll) and is REJECTED — this is a
@@ -13,7 +13,7 @@
 // reconstructed) — the direct-surface branch of that function calls this at 0x30048e28 —
 // and is corroborated by the behavior: it reuses the same tracer-mode selection
 // (bg_weaponInfos[idx]->ammoType in {3,4,5} -> mode A) and the same
-// width/length twins as CG_AddMovingTracer, and it feeds CG_DrawMovingTracerPoly.
+// width/length twins as CG_AddMovingTracer, and it feeds CG_DrawTracer.
 // The name is the Mac PowerPC traceback symbol (Q3 CG_Tracer).
 //
 // ABI (proven from this body + the caller's call site 0x30048e20..0x30048e2b, which is
@@ -139,8 +139,8 @@ void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin,
     head[2] = (float)((WIDE_FLOAT)dir[2] * headScalar +
                       (WIDE_FLOAT)startOrigin[2]);
 
-    /* 30048b00..30048b57: CG_DrawMovingTracerPoly(tail, head, tracerWidth).
+    /* 30048b00..30048b57: CG_DrawTracer(tail, head, tracerWidth).
      * PUSH tracerWidth (as its int slot); PUSH &head; EDI=&tail; CALL 0x30048460;
      * ADD ESP,8 (caller cleans the two pushed args). */
-    CG_DrawMovingTracerPoly(tail, head, tracerWidth);
+    CG_DrawTracer(tail, head, tracerWidth);
 }

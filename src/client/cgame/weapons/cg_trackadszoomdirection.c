@@ -4,7 +4,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30045480..0x30045543
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30045480_30045543.mcode
 //
-// CG_TrackAdsZoomDirection — once-per-frame tracker that detects when the local
+// CG_CalculateWeaponPostion_PositionToADS — once-per-frame tracker that detects when the local
 // player's aim-down-sight (ADS) transition *begins* and records its direction
 // into cg.weaponPosition.adsZoomingIn, then advances cg.weaponPosition.prevAdsFraction for the next frame.
 //
@@ -28,7 +28,7 @@
 // odd only for equal => PF=0 => JNP taken). A paired `JP t` is the negation
 // (taken when B != A or unordered).
 
-void CG_TrackAdsZoomDirection(void)
+void CG_CalculateWeaponPostion_PositionToADS(void)
 {
     /*
      * 0x30045480..0x30045496: gate on the current predicted weapon supporting

@@ -88,7 +88,7 @@ void CG_SetNextSnap(snapshot_t *snap)
         }
     }
 
-    CG_RefreshWeaponInfosForConfigString(
+    CG_UpdateHandViewmodels(
         CG_ConfigString(snap->ps.viewModelIndex + 405));
 
     cg.crosshairHealthEntNum = snap->ps.stats[STAT_IDENT_CLIENT_NUM];
@@ -115,15 +115,15 @@ void CG_SetNextSnap(snapshot_t *snap)
             ((cent->nextState.eFlags ^ cent->currentState.eFlags) & EF_DOBJ_STATE_CHANGED) != 0) {
             memcpy(&cg.snap->ps, &snap->ps,
                    sizeof(playerState_t));
-            CG_TransitionEntity(cent);
+            CG_ResetEntity(cent);
 
             /* 0x3003d009..0x3003d031 selects the reset branch from the
              * old cg.snap state before the REP MOVSD at 0x3003d08f. The
              * previous reconstruction repeated these comparisons after the
              * copy, when health and clientNum necessarily matched, and
-             * therefore skipped CG_SnapshotTransitionStage2 on a spawn. */
+             * therefore skipped CG_Respawn on a spawn. */
             if (resetPlayerState) {
-                CG_SnapshotTransitionStage2();
+                CG_Respawn();
             } else {
                 cg.predictedError[0] = 0.0f;
                 cg.predictedError[1] = 0.0f;
@@ -135,7 +135,7 @@ void CG_SetNextSnap(snapshot_t *snap)
                snap->ps.psClientNum != cg.snap->ps.psClientNum) {
         memcpy(&cg.snap->ps, &snap->ps,
                sizeof(playerState_t));
-        CG_SnapshotTransitionStage2();
+        CG_Respawn();
     }
 
 
@@ -146,7 +146,7 @@ void CG_SetNextSnap(snapshot_t *snap)
         memcpy(&cent->nextState, entity, sizeof(*entity));
         if (cent->currentValid == 0 ||
             ((cent->nextState.eFlags ^ cent->currentState.eFlags) & EF_DOBJ_STATE_CHANGED) != 0) {
-            CG_TransitionEntity(cent);
+            CG_ResetEntity(cent);
         }
     }
 
@@ -164,7 +164,7 @@ void CG_SetNextSnap(snapshot_t *snap)
             }
             struct DObj_s *handle = trap_GetDObj(entityClientNum);
             clientInfo_t *anim = &bgs.clientinfo[entityClientNum];
-            CG_BuildCorpseDObjModels(
+            BG_UpdatePlayerDObj(
                 anim,
                 handle, &cent->nextState,
                 cent->corpseTagState);

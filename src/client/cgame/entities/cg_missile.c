@@ -28,7 +28,7 @@
 //     verify via __security_check_cookie (0x30061639) on exit — not source-level;
 //     omitted from the body.
 //   * VectorNormalize (0x30049700) takes its vec3 pointer in ESI (register arg).
-//   * CG_RefreshEntityDObjAnimTree (0x30021ea0) takes cent->currentState.number in ESI plus its
+//   * CG_PreProcess_GetDObj (0x30021ea0) takes cent->currentState.number in ESI plus its
 //     two stack args (eType, animTreeParam), caller-cleaned; the cleanup is folded
 //     into the ADD ESP,0x10 after the following trap-0xa5 call.
 //   * AnglesToAxisNegRight (0x3004c200) takes out-axis in EAX and source angles in EDX.
@@ -181,7 +181,7 @@ void CG_Missile(centity_t *cent /* EBX */)
      * ECX-slot arg = cent->currentState.eType, EAX-slot arg = wi->clipModelHandle; ESI carries
      * cent->currentState.number (register). Caller-cleaned; the cleanup folds into the ADD
      * ESP,0x10 after the trap-0xa5 call below. */
-    CG_RefreshEntityDObjAnimTree(cent->currentState.number, cent->currentState.eType,
+    CG_PreProcess_GetDObj(cent->currentState.number, cent->currentState.eType,
                                  wi->clipModelHandle);
 
     /* 0x3001efbb: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number).

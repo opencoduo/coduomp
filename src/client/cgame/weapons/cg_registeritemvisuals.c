@@ -22,7 +22,7 @@
 
 #include "client/cgame/client_recovered.h"
 
-/* Model categories passed to CG_RegisterModel for the two model-name slots.
+/* Model categories passed to trap_R_RegisterModel for the two model-name slots.
  * 0x30044b0f..b18: NEG EDX; SBB EDX,EDX; ADD EDX,7 computes 7 when the loop index
  * (EDI) is 0 and 6 when it is 1 — i.e. category 7 for worldModel, 6 for iconModel. */
 enum {
@@ -63,16 +63,16 @@ void CG_RegisterItemVisuals(int itemNum)
         const char *name = modelNames[i];
         /* 0x30044b04..b0d: TEST name; CMP byte[name],0 — non-NULL and non-empty. */
         if (name != 0 && name[0] != '\0')
-            *modelHandleSlot = CG_RegisterModel(name, modelCategories[i]);
+            *modelHandleSlot = trap_R_RegisterModel(name, modelCategories[i]);
         modelHandleSlot++;
     }
 
     /* 0x30044b38..b43: register the HUD icon shader (gitem_t.hudIcon, +0x10) and
      * cache its handle in itemInfo->iconShader (+0x0c). This is the generic
      * material/shader register (0x3003db80), reused here for an item icon; the
-     * declaration's "CG_RegisterMaterial" name is a first-caller misnomer.
+     * declaration's "trap_R_RegisterShader" name is a first-caller misnomer.
      * No NULL check on hudIcon (the machine code registers unconditionally). */
-    itemInfo->iconShader = CG_RegisterMaterial(item->hudIcon,
+    itemInfo->iconShader = trap_R_RegisterShader(item->hudIcon,
                                                     CG_ITEM_ICON_SHADER_PARAM);
 
     /* 0x30044b46..b5f: if the pickup-sound name (gitem_t.pickupSound, +0x04) is

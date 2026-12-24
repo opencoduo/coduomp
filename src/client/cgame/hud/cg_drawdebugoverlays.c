@@ -4,7 +4,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30018730..0x30018768
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30018730_30018768.mcode
 //
-// CG_DrawDebugOverlays — the small debug-HUD dispatcher that draws the optional
+// CG_DrawUpperRight — the small debug-HUD dispatcher that draws the optional
 // snapshot-timing line and the renderer-stats overlay, one above the other, in a
 // shared right-aligned text column. Called with no arguments and its result
 // discarded by the cgame 2D-draw dispatcher at 0x3001bfe0 (CALL 0x30018730 at
@@ -21,7 +21,7 @@
 // Naming. The .mcode size-guess "PM_Weapon_ReloadDelayedAction" is REJECTED: this
 // routine touches no weapon/rechamber state — it only reads two draw-enable gates
 // and calls the two debug-HUD line drawers. The symbolized Mac cgame names the
-// corresponding dispatcher CG_DrawDebugOverlays.
+// corresponding dispatcher CG_DrawUpperRight.
 //
 // Machine-code proof (ESP tracked from entry; entry has no stack args):
 //   30018730 PUSH ECX                  reserve one 4-byte stack local `y` at [ESP].
@@ -49,7 +49,7 @@
 // modeled here as ordinary float pass/return. The entry PUSH 0x0 passes the same
 // 0.0f the local was initialized to, so `y` is 0.0f on the CG_DrawSnapshot call.
 
-void CG_DrawDebugOverlays(void)
+void CG_DrawUpperRight(void)
 {
     float y = 0.0f;
 

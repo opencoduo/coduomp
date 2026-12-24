@@ -1,6 +1,6 @@
 // Source: uo_cgame_mp_x86.dll 0x3003ba10..0x3003c0e7
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003ba10_3003c0e7.mcode
-// CG_SetShellShockParams — resolve the 27 cg_shock_* vmCvars into one runtime block.
+// CG_SetShellShockParmsFromCvars — resolve the 27 cg_shock_* vmCvars into one runtime block.
 
 #include "../client_recovered.h"
 
@@ -32,7 +32,7 @@ enum {
     (field_) = shockUnitValue_;                                                  \
 } while (0)
 
-void CG_SetShellShockParams(shellshock_t *out)
+void CG_SetShellShockParmsFromCvars(shellshock_t *out)
 {
     float period = cg_shockParamTargets[SHOCK_VIEW_KICK_PERIOD]->value;
 

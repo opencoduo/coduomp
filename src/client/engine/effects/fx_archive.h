@@ -155,9 +155,9 @@ void CFxArchive_ArchiveVec3(fx_archive_t *archive, vec3_t value);
 void CFxArchive_SetModel(fx_archive_t *archive, int32_t index,
                          DObj *model);
 void CFxArchive_ArchiveModel(fx_archive_t *archive, DObj **model);
-DObj *CFxArchive_ReadModel(fx_archive_t *archive);
-int32_t CFxArchive_ReadShader(fx_archive_t *archive);
 DObj *CFxArchive_ReadEffectID(fx_archive_t *archive);
+int32_t CFxArchive_ReadShader(fx_archive_t *archive);
+DObj *CFxArchive_ReadModel(fx_archive_t *archive);
 void CFxArchive_WriteModel(fx_archive_t *archive, const DObj *model);
 void CFxArchive_WriteShader(fx_archive_t *archive, int32_t shader);
 void CFxArchive_WriteEffectID(fx_archive_t *archive,

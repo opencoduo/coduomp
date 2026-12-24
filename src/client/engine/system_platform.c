@@ -605,14 +605,14 @@ void Sys_OpenURL(const char *url, qboolean doExit)
 
 /* Source: CoDUOMP.exe 0x0046b3f0, recovered from an exporter gap. Name and
  * empty platform-hook behavior: exact same-module Mac symbol
- * Sys_LoadingKeepAlive. */
-void Sys_LoadingKeepAlive(void)
+ * Sys_BeginProfiling. */
+void Sys_BeginProfiling(void)
 {
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: shared expression of the Win32 message-pump and
  * display-idle reset inlined at CoDUOMP.exe 0x0043028c..0x004302e1 and
- * 0x0041d01b..0x0041d070. The original out-of-line Sys_LoadingKeepAlive
+ * 0x0041d01b..0x0041d070. The original out-of-line Sys_BeginProfiling
  * function above is independently empty. The final imported call takes
  * ES_DISPLAY_REQUIRED to reset the display idle timer. */
 void coduomp_loading_keepalive(void)

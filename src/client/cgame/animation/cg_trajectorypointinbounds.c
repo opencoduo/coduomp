@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30005d70..0x30005df7
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30005d70_30005df7.mcode
 //
-// CG_TrajectoryPointInBounds - evaluate an entity's position trajectory at a
+// BG_PlayerTouchesItem - evaluate an entity's position trajectory at a
 // given time and report whether a reference point lies inside an axis-aligned
 // box centred on that position (x,y in [-36,36], z in [-88,18]).
 //
@@ -10,7 +10,7 @@
 // and touches no weapon/pmove state. It calls BG_EvaluateTrajectory (identified
 // by that callee's own "BG_EvaluateTrajectory: unknown trType: %i" diagnostic
 // string) and performs three axis bounds tests. The provisional-by-role name
-// CG_TrajectoryPointInBounds reflects the proven behavior; the exact original
+// BG_PlayerTouchesItem reflects the proven behavior; the exact original
 // source name is unresolved (the sole caller 0x30035680 uses the result to gate
 // setting entity flag 0x80, i.e. an interaction/proximity gate).
 //
@@ -45,7 +45,7 @@ _Static_assert(offsetof(playerState_t, psOrigin) == 0x14,
 #define CG_TRAJBOX_Z_MAX 18.0f
 #define CG_TRAJBOX_Z_MIN (-88.0f)
 
-qboolean CG_TrajectoryPointInBounds(const centity_t *entity,
+qboolean BG_PlayerTouchesItem(const centity_t *entity,
                                     const playerState_t *ps,
                                     int32_t atTime)
 {

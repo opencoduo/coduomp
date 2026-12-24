@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30016470..0x300164ab
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30016470_300164ab.mcode
 //
-// CG_FreeRegisteredHandlesHigh — release the high block (table indices 64..1022)
+// CG_FreeEntityDObjInfo — release the high block (table indices 64..1022)
 // of the parallel "DObj info" registration table (cg.dObjInfoKeys[] at 0x30487af8
 // / cg.dObjInfoHandles[] at 0x30488af4) and null both arrays for each freed slot.
 //
@@ -21,7 +21,7 @@
 // matched a same-size game_mp_uo symbol) and is REJECTED — the body has nothing to
 // do with any "static" allocation: it issues the DObj-registration RELEASE trap
 // (0xa8) in a loop over the upper table range and nulls the two DObj-info arrays.
-// The name CG_FreeRegisteredHandlesHigh is the caller-observed role name already
+// The name CG_FreeEntityDObjInfo is the caller-observed role name already
 // recorded in client_recovered.h for 0x30016470; adopted here. Exact original
 // engine/source symbol unproven (no cgame syscall-id name table recovered);
 // role-named from behavior + call graph.
@@ -39,14 +39,14 @@
  * 0x300163d0 covers 0..63. */
 /* One past the last freed index (CMP ESI,0x3ff / JL): indices run 64..1022, i.e.
  * the full 1023-entry table minus the low block. */
-void CG_FreeRegisteredHandlesHigh(void)
+void CG_FreeEntityDObjInfo(void)
 {
     int32_t i;
 
     for (i = CG_DOBJINFO_LOW_COUNT; i < ENTITYNUM_NONE; i++) {
         /* 0x30016480..0x30016495: PUSH 1; PUSH i; PUSH 0xa8; CALL [cgame_syscall];
          * ADD ESP,0xc. Release the registration keyed by table index i. */
-        trap_SafeClientDObjFree(i, 1);
+        trap_SafeDObjFree(i, 1);
 
         /* 0x3001648e / 0x30016498: both arrays zeroed for this slot (EDI == 0). */
         cg.dObjInfoKeys[i] = 0;

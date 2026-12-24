@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x300213c0..0x30021531
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300213c0_30021531.mcode
 //
-// CG_AddHudHeadIconSprite (0x300213c0) — build one camera-facing head-icon sprite
+// CG_CEntityFloatSprite (0x300213c0) — build one camera-facing head-icon sprite
 // refEntity_t at a client entity's interpolated origin and submit it to the render
 // scene via trap_R_AddRefEntityToScene (cgame syscall id 0x3d). Called by
 // CG_VehicleOwnerIcon (0x30021540) once per rotating-icon pulse phase.
@@ -35,7 +35,7 @@
 /* _ftol2's argument arrives on the x87 stack and truncates toward zero. Only the
  * low byte of its EAX result is consumed here as the alpha channel. */
 
-void CG_AddHudHeadIconSprite(centity_t *cent, qhandle_t material, int32_t yaw,
+void CG_CEntityFloatSprite(centity_t *cent, qhandle_t material, int32_t yaw,
                              int32_t drawFlag, int32_t secondaryAngle, float alphaScale)
 {
     /* ---- Third-person renderfx gate (0x300213cc..0x30021408) ----------------------

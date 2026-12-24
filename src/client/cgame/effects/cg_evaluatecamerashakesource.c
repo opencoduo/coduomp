@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001b390..0x3001b414
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001b390_3001b414.mcode
 //
-// CG_EvaluateCameraShakeSource — evaluate one active camera-shake ("earthquake")
+// CG_UpdateCameraShake — evaluate one active camera-shake ("earthquake")
 // source for the current frame. Returns qtrue and writes the scaled amplitude
 // and the raw time falloff back into the source while it is still live; returns
 // qfalse when the elapsed time is out of range [0, duration).
@@ -30,7 +30,7 @@ _Static_assert(offsetof(cg_shakeSource_t, origin) == 0x10, "shake origin @+0x10"
 _Static_assert(offsetof(cg_shakeSource_t, scaledAmplitude) == 0x1c, "shake scaledAmplitude @+0x1c");
 _Static_assert(offsetof(cg_shakeSource_t, timeFalloff) == 0x20, "shake timeFalloff @+0x20");
 
-qboolean CG_EvaluateCameraShakeSource(cg_shakeSource_t *source)
+qboolean CG_UpdateCameraShake(cg_shakeSource_t *source)
 {
     // 0x3001b393-0x3001b39d: elapsed = cg.time - source->startMsec (signed int32).
     // MOV EAX,[cg.time]; SUB EAX,[ESI]; MOV [ESP],EAX; JS -> return 0.

@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003f9f0..0x3003fb51
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003f9f0_3003fb51.mcode
 //
-// CG_UpdateViewKick — advance the persistent first-person view-kick spring.
+// CG_KickAngles — advance the persistent first-person view-kick spring.
 //
 // Naming: the .mcode header carried the size-guess "CG_FlameAdjustSpeed"
 // (win size 0x161 vs matched 0x160). That name is REJECTED: the body never
@@ -9,7 +9,7 @@
 // toward zero using per-weapon "view-kick center speed" magnitudes and clamps
 // the offset to +/-10 degrees. The weapon-info fields it multiplies by are the
 // recovered-server weaponInfo_s::adsViewKickCenterSpeed (+0x404) and
-// hipViewKickCenterSpeed (+0x44c); the name CG_UpdateViewKick is the proven
+// hipViewKickCenterSpeed (+0x44c); the name CG_KickAngles is the proven
 // role (exact original source name unproven).
 //
 // Machine-code facts pinned:
@@ -29,7 +29,7 @@
 
 #include <math.h>
 
-void CG_UpdateViewKick(void)
+void CG_KickAngles(void)
 {
     /* ESI = cg.frametime (elapsed ms this client frame); return if <= 0. */
     int32_t remaining = cg.frametime;

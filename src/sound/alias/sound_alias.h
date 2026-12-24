@@ -21,17 +21,17 @@ int32_t Com_SoundAliasIndex(const snd_alias_t *alias,
                             sndAliasBank_t bank);
 const char *Com_SoundAliasString(const char *name, sndAliasBank_t bank);
 int32_t Com_SoundAliasChecksum(sndAliasBank_t bank);
-qboolean Com_SoundAliasSubtitleReferenceExists(
+qboolean Com_StringEdReferenceExists(
     const char *subtitle);
-const char *Com_SoundAliasSubtitleReferenceForText(
+const char *Com_GetSubtitleStringEdReference(
     const char *englishText);
 
-void Com_WriteSoundAliasSubtitleEntry(
+void Com_WriteStringEdReferenceToFile(
     const char *reference, const char *englishText,
     int32_t fileHandle);
-void Com_UpdateSoundAliasSubtitleFile(
+void Com_SetStringEdReference(
     const char *subtitle, const char *englishText);
-void Com_LocalizeSoundAliasCsvFile(
+void Com_ProcessSoundAliasFileLocalization(
     const char *csvPath, const char *unusedPath);
 void COM_WriteFinalStringEdFile(
     const char *sourcePath, const char *destinationPath);

@@ -71,7 +71,7 @@ void CG_SpawnFlameChunkOnBone(centity_t *slot, const vec3_t pos,
 
     /* 0x30023d86..0x30023da1: pool exhausted -> report and return. */
     if (chunk == NULL) {
-        Com_PrintMessage("Out of flame chunks\n");
+        CG_Printf("Out of flame chunks\n");
         return;
     }
 
@@ -151,7 +151,7 @@ void CG_SpawnFlameChunkOnBone(centity_t *slot, const vec3_t pos,
             CG_DObjCalcBone(dobjSelf, calcBoneIndex, ent);
 
             /* 0x30023e5f..0x30023e78: fetch the entity's per-bone matrix table. */
-            DObjSkelMat *boneTable = trap_DObjGetBoneMatrices(dobjSelf);
+            DObjSkelMat *boneTable = trap_DObjGetMatrixArray(dobjSelf);
             if (boneTable == NULL) {
                 /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
                 chunk->boneHandle = 0;
@@ -240,7 +240,7 @@ position_ready:
 
     /* 0x30023faf: compute the chunk's initial world origin (into field_d8 vec3),
      * using cg_flameTime and the trajectory just stamped. */
-    CG_ComputeFlameChunkOrigin(chunk, originFlameTime, &chunk->worldPos[0]);
+    CG_FlameCalcOrg(chunk, originFlameTime, &chunk->worldPos[0]);
 
     /* 0x30023fb4..0x30023fbe: re-stamp the drift-start timestamp after the origin
      * compute (the compute may have advanced internal state). */

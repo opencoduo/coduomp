@@ -107,7 +107,7 @@ qboolean CG_DObjGetBoneBoundsWireframe(struct DObj_s *self,
     trap_DObjBuildPartCollisionTable(self, partTable);
 
     /* 30020074: EAX = trap(0xa0, self, 0) -> base of the per-bone matrix table. */
-    DObjSkelMat *matrixTable = trap_DObjGetBoneMatrices(self);
+    DObjSkelMat *matrixTable = trap_DObjGetMatrixArray(self);
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (matrixTable == NULL || partTable[boneHandle] == NULL) {

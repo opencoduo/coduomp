@@ -42,13 +42,13 @@
  *     must be SET to proceed to drawing. (JZ 0x3001c0f1)
  *
  * Always-run pre-pass once past the guards (0x3001c015..0x3001c01f):
- *   CG_UpdateScreenFade(); CG_DrawFlashDamage(); CG_DrawScreenBlend();
+ *   CG_ScreenFade(); CG_DrawFlashDamage(); CG_DrawScreenBlend();
  *
  * pmType dispatch (EAX = cg.snap->ps.pmType, MOV EAX,[cg.snap]; MOV EAX,[EAX+0x10]):
  *   - PM_TYPE_INTERMISSION (5): CG_DrawIntermission(); POP ECX; RET — this branch
  *     returns directly, skipping the fade-overlay tail. (0x3001c02f..0x3001c037)
- *   - PM_TYPE_SPECTATOR (4): CG_DrawSpectatorMessage(); CG_DrawSpectatorHud();
- *     CG_DrawTeamInfo(); then the scoreboard gate: if
+ *   - PM_TYPE_SPECTATOR (4): CG_DrawSpectator(); CG_DrawSpectatorHud();
+ *     CG_DrawChatMessages(); then the scoreboard gate: if
  *     cg_drawStatus_vmCvar.integer == 0 jump straight to the scoreboard tail
  *     at 0x3001c091 (skipping the overlay/hud-elem block), else jump to
  *     CG_DrawHudElems() at 0x3001c08c (skipping Menu_PaintAll + lagometer).
@@ -60,7 +60,7 @@
  *   - dead states (psPmType >= 6): JGE skips straight to the common tail.
  *
  * Common tail from 0x3001c074:
- *   CG_DrawTeamInfo(); then if cg_drawStatus_vmCvar.integer != 0:
+ *   CG_DrawChatMessages(); then if cg_drawStatus_vmCvar.integer != 0:
  *     Menu_PaintAll(); CG_DrawLagometer(); (fall into) CG_DrawHudElems();
  *   else jump past those to the scoreboard block. (The SPECTATOR branch's
  *   0x3001c08c entry lands on CG_DrawHudElems() only; its 0x3001c091 entry lands
@@ -69,11 +69,11 @@
  * Scoreboard block from 0x3001c091:
  *   if (!CG_DrawScoreboard()) { CG_ResetScreenFadeA(); CG_ResetScreenFadeB(); }
  *   CG_DrawCrosshair(); CG_DrawMatchTimeout(); CG_DrawObjectiveHud();
- *   CG_DrawTimerHud(); CG_DrawInfoScreens(); CG_DrawWeaponStance();
+ *   CG_DrawTimerHud(); CG_DrawDebugOverlays(); CG_DrawWeaponStance();
  *   if (!CG_DrawScoreboard()) {              // called a SECOND time, 0x3001c0c2
  *       CG_DrawSpawnOverlay();
- *       CG_DrawSlidingFadeElement(); CG_DrawScoreboardFadeElement();
- *       CG_DrawDebugFadeElement();  CG_DrawFixedFadeElement();
+ *       CG_DrawGameMessages(); CG_DrawBoldGameMessages();
+ *       CG_DrawMiniConsole();  CG_DrawSubtitles();
  *       cgame_syscall(CG_NOTIFY_PLAYER_SPAWNED, 100);      // trap(0x1e, 100), 0x3001c0e4
  *   }
  *   // when the 2nd CG_DrawScoreboard() returns nonzero, JNZ jumps to the tail
@@ -96,7 +96,7 @@
  * y = 100. CG_Draw2D inlines it. */
 void CG_DrawSay(void)
 {
-    trap_NotifyPlayerSpawned(CG_DRAW_SAY_Y);
+    trap_DrawSay(CG_DRAW_SAY_Y);
 }
 
 void CG_Draw2D(void)
@@ -112,12 +112,12 @@ void CG_Draw2D(void)
     }
     if (cg.screenReadyState != 0 ||
         cg_draw2D_vmCvar.integer == 0) {
-        CG_ScreenFade(); /* fade-overlay tail at 0x3001c0f1 */
+        CG_DrawFlashFade(); /* fade-overlay tail at 0x3001c0f1 */
         return;
     }
 
     /* Always-run pre-pass. */
-    CG_UpdateScreenFade();
+    CG_ScreenFade();
     CG_DrawFlashDamage();
     CG_DrawDamageDirectionIndicators(); /* 0x3001a980 (was provisionally CG_DrawScreenBlend) */
 
@@ -129,9 +129,9 @@ void CG_Draw2D(void)
     }
 
     if (pmType == PM_TYPE_SPECTATOR) {
-        CG_DrawSpectatorMessage();
+        CG_DrawSpectator();
         CG_DrawCrosshairNames();
-        CG_DrawTeamInfo();
+        CG_DrawChatMessages();
         if (cg_drawStatus_vmCvar.integer != 0) {
             /* JMP 0x3001c08c: draw hud elements only, skip Menu_PaintAll +
              * lagometer, then continue into the scoreboard block. */
@@ -147,42 +147,42 @@ void CG_Draw2D(void)
             CG_DrawWeaponSelect();
         }
         /* fall through to the common tail below. */
-        CG_DrawTeamInfo(); /* 0x3001c074 */
+        CG_DrawChatMessages(); /* 0x3001c074 */
         if (cg_drawStatus_vmCvar.integer != 0) {
             Menu_PaintAll();
-            CG_VoiceMenuTimeout();
+            CG_DrawTimedMenus();
             CG_DrawHudElems();
         }
     } else {
         /* dead states (psPmType >= 6): JGE straight to the common tail. */
-        CG_DrawTeamInfo(); /* 0x3001c074 */
+        CG_DrawChatMessages(); /* 0x3001c074 */
         if (cg_drawStatus_vmCvar.integer != 0) {
             Menu_PaintAll();
-            CG_VoiceMenuTimeout();
+            CG_DrawTimedMenus();
             CG_DrawHudElems();
         }
     }
 
     /* Scoreboard block (0x3001c091). */
     if (!CG_DrawScoreboard()) {
-        CG_DrawSpectatorFollowHints();
-        CG_DrawFollowingMessage();
+        CG_DrawSpectatorMessage();
+        CG_DrawFollow();
     }
     CG_DrawVote();
     CG_DrawMatchTimeout();  /* 0x3001bbd0, reconstructed: match-timeout/paused overlay */
     CG_DrawLagometer();
-    CG_DrawExpiringIconGrid();
-    CG_DrawInfoScreens();   /* 0x3001b360: was mis-named CG_DrawScoresHud; developer info-overlay dispatcher */
-    CG_DrawDebugOverlays();
+    CG_DrawPerformanceWarnings();
+    CG_DrawDebugOverlays();   /* 0x3001b360: was mis-named CG_DrawScoresHud; developer info-overlay dispatcher */
+    CG_DrawUpperRight();
 
     if (!CG_DrawScoreboard()) { /* second call, 0x3001c0c2 */
         CG_DrawCenterString();
-        CG_DrawSlidingFadeElement();
-        CG_DrawScoreboardFadeElement();
-        CG_DrawDebugFadeElement();
-        CG_DrawFixedFadeElement();
+        CG_DrawGameMessages();
+        CG_DrawBoldGameMessages();
+        CG_DrawMiniConsole();
+        CG_DrawSubtitles();
         CG_DrawSay(); /* inlined: trap(0x1e, 100) at 0x3001c0e4 */
     }
 
-    CG_ScreenFade(); /* fade-overlay tail at 0x3001c0f1 */
+    CG_DrawFlashFade(); /* fade-overlay tail at 0x3001c0f1 */
 }

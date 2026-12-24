@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3002da90..0x3002dce8
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002da90_3002dce8.mcode
 //
-// CG_UIDisplayContextInit — install the original populated function-pointer and
+// CG_LoadHudMenu — install the original populated function-pointer and
 // asset slots of the static ui_shared display context (displayContextDef_t at
 // 0x30421f60), publish it as the global DC (0x30134d2c), then load the HUD menu
 // list named by the cg_hudFiles cvar. The original seven empty callback slots
@@ -37,7 +37,7 @@
 // PM_Weapon_CheckForDeployBreakdown (win size 0x258 == matched 0x258). REJECTED: there is no
 // aim-down-sight lerp math here — this is the ui_shared display-context installer.
 // The real behavior (fill DC, set DC, load the HUD menu list) is the CoD/Q3
-// front-end UI_Init/String_Init-style bootstrap; named CG_UIDisplayContextInit for
+// front-end UI_Init/String_Init-style bootstrap; named CG_LoadHudMenu for
 // its proven role. The mechanical export mislabeled the DC backing store and the
 // ownerDraw/menu count with the same wrong `pm_updateaimdownsightlerp` owner; those
 // are corrected in globals.{h,c}.
@@ -134,7 +134,7 @@ static void cgame_compat_execute_text(int32_t executionMode, const char *text)
     cgame_syscall(CG_SEND_CONSOLE_COMMAND, (intptr_t)text);
 }
 
-void CG_UIDisplayContextInit(void)
+void CG_LoadHudMenu(void)
 {
     displayContextDef_t *display = &g_uiDCInstance;
     char cvarValue[MAX_STRING_CHARS]; // [ESP+0x14]: cg_hudFiles value buffer
@@ -161,7 +161,7 @@ void CG_UIDisplayContextInit(void)
     display->translateString     = trap_SE_TranslateReference;     // +0x1c
     display->getLocalizedString  = CG_SafeTranslateString;         // +0x20
     display->localizeWithBinding = CG_TranslateMessage;            // +0x24
-    display->registerModel       = CG_RegisterModel;               // +0x2c
+    display->registerModel       = trap_R_RegisterModel;               // +0x2c
     display->modelBounds         = trap_R_ModelBounds;             // +0x30
     display->fillRect            = CG_FillRect;                    // +0x34
     display->drawRect            = CG_DrawRect;                    // +0x38
@@ -172,7 +172,7 @@ void CG_UIDisplayContextInit(void)
     display->renderScene         = trap_R_RenderScene;             // +0x4c
     display->registerFont        = trap_R_RegisterFont;            // +0x50
     display->ownerDrawItem       = CG_OwnerDraw;                   // +0x54
-    display->ownerDrawValue      = CG_OwnerDrawValue;              // +0x58
+    display->ownerDrawValue      = CG_GetValue;              // +0x58
     display->ownerDrawVisible    = CG_OwnerDrawVisible;            // +0x5c
     display->runScript           = CG_RunMenuScript;               // +0x60
     display->getTeamColor        = CG_GetTeamColor;                // +0x64

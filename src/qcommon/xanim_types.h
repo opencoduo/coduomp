@@ -254,7 +254,7 @@ typedef struct XAnimInfo {
 /* Both engines use the same 12-byte deferred-notify record.  The Windows
  * client name is retained for the word at +0x04; the Linux server transports
  * its script notify handle through the same notify-type field.  Windows cgame
- * CG_SetGunHandFromNotetracks consumes type 1 from this exact record domain. */
+ * CG_ProcessClientNoteTracks consumes type 1 from this exact record domain. */
 enum { XANIM_NOTIFY_CLIENT = 1 };
 
 typedef struct xanim_deferred_notify_s {

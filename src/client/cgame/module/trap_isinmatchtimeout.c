@@ -4,7 +4,7 @@
 
 /* Return nonzero while the match is in a timeout. The original wrapper pushes
  * only syscall 0x82 (CG_IS_IN_MATCH_TIMEOUT). */
-int32_t trap_IsInMatchTimeout(void)
+int32_t trap_CL_IsInMatchTimeout(void)
 {
     return (int32_t)cgame_syscall(CG_IS_IN_MATCH_TIMEOUT);
 }

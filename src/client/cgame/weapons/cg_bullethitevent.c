@@ -6,7 +6,7 @@
 // bullet tracer from the correct muzzle tag (a plain-weapon "tag_flash", or, for a
 // vehicle-mounted weapon, "tag_altfire" / "tag_secondary_flash").
 //
-// NAME: the function names itself. Its sole Com_PrintMessage argument (0x30049013) is
+// NAME: the function names itself. Its sole CG_Printf argument (0x30049013) is
 // the .rdata string at 0x3007a7f4, "CG_BulletHitEvent: unknown vehicle position\n"
 // (dumped via objdump -s -j .rdata; referenced ONLY here), printed when a vehicle
 // weapon reports a mount position that is neither 1 nor 2. The .mcode's mechanical
@@ -32,7 +32,7 @@
 //   0x30048d60 CG_BulletTrajectoryEffects(vec3_t impactOrigin, int entityNum, int weaponIndex,
 //     int surfaceType, const char *tagName): EAX=impactOrigin=origin, ESI=entityNum,
 //     EDI=weaponIndex, stack=[surfaceType, tagName]; ADD ESP,8 (caller-cleaned).
-//   0x3002b2b0 Com_PrintMessage(const char *fmt, ...): the "unknown vehicle position"
+//   0x3002b2b0 CG_Printf(const char *fmt, ...): the "unknown vehicle position"
 //     diagnostic (single pushed const char*; ADD ESP,4).
 //
 // .rdata string constant (dumped via objdump -s -j .rdata; never guessed):
@@ -243,7 +243,7 @@ void CG_BulletHitEvent(int32_t fireEntityNum, vec3_t origin, vec3_t effectDir1,
         }
 
         /* 30049013..30049025: a vehicle weapon reported an unknown mount position. */
-        Com_PrintMessage("CG_BulletHitEvent: unknown vehicle position\n");
+        CG_Printf("CG_BulletHitEvent: unknown vehicle position\n");
         return;
     }
 

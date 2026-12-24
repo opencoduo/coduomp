@@ -90,31 +90,31 @@ void CG_ConfigStringModified(void)
     } else if (index == CS_FOGVARS) {
         CG_ParseFog();
     } else if (index >= CS_MODELS && index < CS_SOUNDS) {
-        cgs.gameModels[index - CS_MODELS] = CG_RegisterModel(value, 7);
+        cgs.gameModels[index - CS_MODELS] = trap_R_RegisterModel(value, 7);
     } else if (index >= CS_EFFECTS && index < CS_FX) {
         cgs.effectDefs[index - CS_EFFECTS] = (uint32_t)trap_FX_RegisterEffect(value);
     } else if (index >= CS_SHELLSHOCKS &&
                index < CS_SHELLSHOCKS + CS_SHELLSHOCKS_COUNT) {
         shellshock_t *params;
 
-        if (value[0] == '\0' || CG_ShellShockLoad(value) == 0) {
+        if (value[0] == '\0' || CG_LoadShellShockCvars(value) == 0) {
             return;
         }
         params = index == CS_SHELLSHOCKS
                      ? &cgs.shellshocks[0]
                      : &cgs.shellshocks[index - CS_SHELLSHOCKS];
-        CG_SetShellShockParams(params);
+        CG_SetShellShockParmsFromCvars(params);
     } else if (index >= CS_SCRIPTMENUS &&
                index < CS_SCRIPTMENUS + CS_SCRIPTMENUS_COUNT) {
         CG_PrecacheScriptMenu(index);
     } else if (index >= CS_STATUS_ICONS && index < CS_HEAD_ICONS) {
         trap_R_RegisterShaderNoMip(CG_ConfigString(index), CG_ASSET_SORT_2D);
     } else if (index >= CS_HEAD_ICONS && index < CS_LOCATIONS) {
-        CG_RegisterMaterial(CG_ConfigString(index), CG_ASSET_SORT_2D);
+        trap_R_RegisterShader(CG_ConfigString(index), CG_ASSET_SORT_2D);
     } else if (index >= CS_SHADERS && index < CS_SHADERS + CS_SHADERS_COUNT) {
         CG_RegisterServerShader(index);
     } else if (index == CS_CLIENT_STATE_11) {
-        CG_ConfigString11Modified();
+        CG_NorthDirectionChanged();
     } else if (index == CS_WIND) {
         enum { CG_WIND_CONFIG_VALUE_COUNT = 4 };
         float windValues[CG_WIND_CONFIG_VALUE_COUNT];

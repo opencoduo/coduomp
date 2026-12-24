@@ -22,7 +22,7 @@
 //
 // ESI throughout the body is `model = &cent->corpseModelInfo` (LEA ESI,[EDI+0xf4]);
 // EDI+0x208 is `cent->lerpOrigin`, the world-origin/angles context handed to
-// CG_AddCameraShake and the effect spawners.
+// CG_StartShakeCamera and the effect spawners.
 
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
@@ -66,7 +66,7 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
         /* 0x300236a6: a queued event id of 0 is invalid. Only report it (once) when
          * cg_debugevents_vmCvar.integer is on, then return. */
         if (cg_debugevents_vmCvar.integer != 0) {
-            Com_PrintMessage("CG_EntityPreEvent:ZERO EVENT\n");
+            CG_Printf("CG_EntityPreEvent:ZERO EVENT\n");
         }
         return;
     }
@@ -81,7 +81,7 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
      * and the event's name. cg_eventNames is the CS-independent event-name table
      * (0x30082774). Reads model->number ([ESI]) as the "ent" number. */
     if (cg_debugevents_vmCvar.integer != 0) {
-        Com_PrintMessage("ent:%3i  preevent:%3i CG_EntityPreEvent:%s\n",
+        CG_Printf("ent:%3i  preevent:%3i CG_EntityPreEvent:%s\n",
                          (int)model->numberBits, (int)event,
                          cg_eventNames[event]);
     }
@@ -123,7 +123,7 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
     /* target[3] (0x300237dc): id 173. Add a fixed-size camera shake at the entity's
      * weapon-origin context, then run a weapon effect with the alt flag set. */
     case EV_FIRE_WEAPON_MG42:
-        CG_AddCameraShake(cent->lerpOrigin, MODEL_SHAKE_AMPLITUDE,
+        CG_StartShakeCamera(cent->lerpOrigin, MODEL_SHAKE_AMPLITUDE,
                           MODEL_SHAKE_DURATION, MODEL_SHAKE_RADIUS);
         CG_FireWeapon(MODEL_WEAPON_EFFECT_FLAG_ALT, cent, model, event,
                                   MODEL_WEAPON_EFFECT_MODE_0);
@@ -188,7 +188,7 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
         WIDE_FLOAT duration = model->earthquake.durationMs;
         int32_t durationMsec = coduo_fp_to_i32_extended(duration);
         float amplitude = model->earthquake.scale; /* 0x30023878, after _ftol2 */
-        CG_AddCameraShake(cent->lerpOrigin, amplitude, durationMsec, radius);
+        CG_StartShakeCamera(cent->lerpOrigin, amplitude, durationMsec, radius);
         return;
     }
 

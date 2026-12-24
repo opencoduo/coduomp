@@ -62,7 +62,7 @@ const char *GL_DepthFuncToString(uint32_t depthFunc)
  * callers in the debug glBegin/glDrawArrays/glDrawElements wrappers.
  * Provisional name by exact role. The shared result buffer and hexadecimal
  * fallback are both observable original behavior. */
-const char *GL_PrimitiveModeToString(uint32_t primitiveMode)
+const char *PrimToString(uint32_t primitiveMode)
 {
     const char *name;
 
@@ -111,7 +111,7 @@ const char *GL_PrimitiveModeToString(uint32_t primitiveMode)
  * compiler lookup tables at 0x004c983c..0x004c9a34. This helper is called by
  * the debug OpenGL wrappers for capability, array, combiner, buffer, and
  * related GLenum arguments. Provisional name by exact role. */
-const char *GL_EnumToString(uint32_t value)
+const char *CapToString(uint32_t value)
 {
     switch (value) {
     case GL_ADD: return "GL_ADD";

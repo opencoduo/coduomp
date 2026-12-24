@@ -77,7 +77,7 @@ void CG_DrawHudElemShader(cgAlignedDrawItem *item, hudElem_t *elem)
      * body. R_IMAGE_TRACK_HUD is the machine's literal registration value 5.
      */
     qhandle_t hShader =
-        CG_RegisterMaterial(shaderName, R_IMAGE_TRACK_HUD);
+        trap_R_RegisterShader(shaderName, R_IMAGE_TRACK_HUD);
 
     /*
      * 3002a20b..a21d: interpolate the element's animated destination size.

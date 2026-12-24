@@ -25,7 +25,7 @@ void CG_RegisterSounds(void)
                        CG_MAX_VOICE_CHATS);
     memoryAfter = coduo_int32_from_bits(
         (uint32_t)trap_MemoryRemaining());
-    Com_PrintMessage("voice chat memory size = %d\n",
+    CG_Printf("voice chat memory size = %d\n",
                      coduo_int32_from_bits((uint32_t)memoryBefore -
                                       (uint32_t)memoryAfter));
 

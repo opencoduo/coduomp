@@ -7,7 +7,7 @@
  * (stack), projection (stack), axis (stack), radius (stack), maxPoints
  * (stack), pointBuffer (stack), maxFragments (stack), fragmentBuffer (EDX) and
  * markShader (ECX) with syscall 0x2b (CG_CM_MARKFRAGMENTS). */
-int32_t trap_CM_MarkFragments(int32_t numPoints, const vec3_t *points, const vec3_t projection,
+int32_t trap_R_MarkFragments(int32_t numPoints, const vec3_t *points, const vec3_t projection,
                               const vec3_t *axis, float radius, int32_t maxPoints, polyVert_t *pointBuffer,
                               int32_t maxFragments, markFragment_t *fragmentBuffer, qhandle_t markShader)
 {

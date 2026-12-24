@@ -79,7 +79,7 @@ qboolean Com_IsValidAliasName(const char *name)
 /* CoDUOMP.exe 0x004385c0..0x00438766 and coduo_lnxded
  * 0x0806e8fa..0x0806ea00; canonical name confirmed by the supporting Mac
  * engine symbol. */
-qboolean Com_SoundAliasSubtitleReferenceExists(const char *subtitle)
+qboolean Com_StringEdReferenceExists(const char *subtitle)
 {
     void *fileBuffer;
     char *parseCursor;
@@ -124,7 +124,7 @@ qboolean Com_SoundAliasSubtitleReferenceExists(const char *subtitle)
 /* CoDUOMP.exe 0x00438770..0x004389ee and coduo_lnxded
  * 0x0806ea00..0x0806eb5f; canonical name confirmed by the supporting Mac
  * engine symbol. */
-const char *Com_SoundAliasSubtitleReferenceForText(const char *englishText)
+const char *Com_GetSubtitleStringEdReference(const char *englishText)
 {
     void *fileBuffer;
     char *parseCursor;

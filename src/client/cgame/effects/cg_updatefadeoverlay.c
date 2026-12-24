@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003b7e0..0x3003b871
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003b7e0_3003b871.mcode
 //
-// CG_UpdateFadeOverlay — advance one timed 2D fade overlay for the current frame
+// CG_DrawShellShockSavedScreenBlend — advance one timed 2D fade overlay for the current frame
 // and, while it is visible, drive it through the engine via the CG_R_SAVE_SCREEN /
 // CG_R_BLEND_SAVED_SCREEN syscall pair.
 //
@@ -26,7 +26,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-qboolean CG_UpdateFadeOverlay(shellshock_t *overlay, int32_t startTime,
+qboolean CG_DrawShellShockSavedScreenBlend(shellshock_t *overlay, int32_t startTime,
                               int32_t duration)
 {
     /* 3003b7e3 TEST EAX,EAX / JZ  0x3003b861 : startTime == 0  (no active overlay).

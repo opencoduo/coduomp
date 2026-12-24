@@ -48,11 +48,11 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     cgs.serverCommandSequence = serverCommandSequence;
 
     cgs.media.whiteShader =
-        CG_RegisterMaterial("white", R_IMAGE_TRACK_HUD);
+        trap_R_RegisterShader("white", R_IMAGE_TRACK_HUD);
     cgs.media.hudSoftLineShader =
-        CG_RegisterMaterial("hudSoftLine", R_IMAGE_TRACK_HUD);
+        trap_R_RegisterShader("hudSoftLine", R_IMAGE_TRACK_HUD);
     cgs.media.hudSoftLineHShader =
-        CG_RegisterMaterial("hudSoftLineH", R_IMAGE_TRACK_HUD);
+        trap_R_RegisterShader("hudSoftLineH", R_IMAGE_TRACK_HUD);
 
     CG_RegisterCvars();
     CG_InitConsoleCommands();
@@ -86,7 +86,7 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
 
     CG_ParseServerinfo();
     CG_ParseWolfinfo();
-    InitWeaponInfo();
+    BG_SetupWeaponInfo();
     CGScr_LoadAnimTrees();
 
     CG_LoadingString("collision map");
@@ -111,8 +111,8 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     CG_RegisterGraphics();
 
     CG_LoadingString("clients");
-    CG_RegisterMenuAssets();
-    CG_UIDisplayContextInit();
+    CG_AssetCache();
+    CG_LoadHudMenu();
     CG_InitFlameChunks();
     CG_InitLocalEntities();
     CG_InitMarkPolys();
@@ -130,6 +130,6 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     trap_R_FinishLoadingModels();
     trap_MSS_StopSounds(0);
     CG_StartAmbient();
-    CG_BuildVoteHudStrings();
-    CG_BuildTimeoutHudStrings();
+    CG_InitVote();
+    CG_InitMatchTimeout();
 }

@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001e960..0x3001e9eb
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001e960_3001e9eb.mcode
 //
-// CG_CreateMG42WeaponAnimTree — build the "MG42" weapon XAnim tree for the
+// CG_GetMG42Anims — build the "MG42" weapon XAnim tree for the
 // weapon owned by the given effect slot and return its engine tree handle.
 //
 // Naming: the .mcode header name "ObjectiveStateIndexFromString" is a size-only
@@ -21,7 +21,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-XAnim *CG_CreateMG42WeaponAnimTree(centity_t *slot)
+XAnim *CG_GetMG42Anims(centity_t *slot)
 {
     // 3001e960 MOV ECX,[EAX+0xcc]      -> weapon index held in the effect slot
     // 3001e966 MOV EDX,[0x30134cd8]    -> bg_weaponInfos base (weaponInfo_t**)

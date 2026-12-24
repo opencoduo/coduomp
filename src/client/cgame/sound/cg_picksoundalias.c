@@ -23,7 +23,7 @@ _Static_assert(sizeof(cgVoiceChatEntry_t) == 0x1244,
 // Source: uo_cgame_mp_x86.dll 0x30039f10..0x30039fb4
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30039f10_30039fb4.mcode
 //
-// CG_PickSoundAlias - client sound-alias picker.
+// CG_GetVoiceChat - client sound-alias picker.
 //
 // Behavior: linearly scan the passed per-locale alias table for the entry whose
 // name case-insensitively matches `name`; on a hit, pick one of that entry's
@@ -51,7 +51,7 @@ _Static_assert(sizeof(cgVoiceChatEntry_t) == 0x1244,
 // The prologue saves ECX/EBP/ESI/EDI; EBX is neither saved nor restored here,
 // confirming it is a caller-owned input, not a local.
 
-qboolean CG_PickSoundAlias(cgVoiceChatTable_t *table,
+qboolean CG_GetVoiceChat(cgVoiceChatTable_t *table,
                            const char *name,
                            const char **outSoundName,
                            qhandle_t *outIcon,

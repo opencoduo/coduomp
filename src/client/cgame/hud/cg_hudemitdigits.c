@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 /*
- * CG_HudEmitDigits (0x30031300) — HUD number element of the CG_R_TEXT_PAINT emit family
+ * CG_DrawPlayerHealth (0x30031300) — HUD number element of the CG_R_TEXT_PAINT emit family
  * (siblings CG_HudEmitIconOrValue 0x30030f10, CG_DrawPlayerLocation 0x30031280).
  * It draws ONE per-client integer HUD value into a caller-supplied rect, EITHER as a
  * single icon shader stretched to the whole rect (icon mode, hIcon != 0) OR — when no
@@ -45,7 +45,7 @@
  * (a pure win-size 0x20e ~= matched-size guess) is REJECTED — this routine interpolates
  * no player state; it reads one integer, clamps it, and issues 2D HUD draw traps
  * (trap_R_SetColor / CG_DrawPic in icon mode; trap_R_DrawStretchPic per digit in number
- * mode). Named CG_HudEmitDigits by proven role; exact original cgame symbol unproven, and
+ * mode). Named CG_DrawPlayerHealth by proven role; exact original cgame symbol unproven, and
  * trap 54/72/73 keep the honest CG_R_TEXT_PAINT / trap_R_* names like the rest of the family.
  */
 
@@ -94,7 +94,7 @@ enum { CG_NUMBER_SHADER_MINUS = 10 };
 #define CG_HUD_DIGIT_ADVANCE_SCALE 20.0f /* .rdata 0x3007be04 */
 #define CG_HUD_DIGIT_HEIGHT_SCALE  32.0f /* .rdata 0x3007bdd0 */
 
-void CG_HudEmitDigits(qhandle_t hIcon /*ECX*/,
+void CG_DrawPlayerHealth(qhandle_t hIcon /*ECX*/,
                       const vec4_t color /*EDX*/,
                       const rectDef_t *rect /*stack arg0, ESI*/,
                       float charScale /*stack arg1*/)

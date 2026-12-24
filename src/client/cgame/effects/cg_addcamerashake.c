@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001b420..0x3001b543
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001b420_3001b543.mcode
 //
-// CG_AddCameraShake — register a new active camera-shake ("earthquake") source.
+// CG_StartShakeCamera — register a new active camera-shake ("earthquake") source.
 //
 // The .mcode assigned name `script_method_scriptbuiltin_viewkick` (a size-match
 // against game_mp_uo coverage, win size 0x123 == matched size 0x123) is REJECTED
@@ -9,7 +9,7 @@
 // kick math. It builds a cg_shakeSource_t on the stack and REP MOVSDs it (9 dwords
 // == 0x24) into a slot of the fixed 4-slot cg.shakeSources[] table at 0x3048b52c.
 // That is the write side of the camera-shake trio whose evaluator
-// (CG_EvaluateCameraShakeSource, 0x3001b390) and aggregate walker (0x3001b550)
+// (CG_UpdateCameraShake, 0x3001b390) and aggregate walker (0x3001b550)
 // are already recovered; the struct/field names come from that proven trio.
 //
 // Client register/stack ABI (proven at all three call sites — 0x300237ee,
@@ -28,7 +28,7 @@
 /* cg_shakeSource_t layout is asserted where it is consumed
  * (FUN_3001b390_3001b414.c); not repeated here. */
 
-void CG_AddCameraShake(const vec3_t origin, float amplitude,
+void CG_StartShakeCamera(const vec3_t origin, float amplitude,
                        int32_t duration, float radius)
 {
     /* 3001b420 FLD [ESP+4] (amplitude) ; 3001b427 FCOMP 0.0f (.rdata 0x3007bcec)
@@ -76,7 +76,7 @@ void CG_AddCameraShake(const vec3_t origin, float amplitude,
      * direct call evaluates its time/distance falloff before slot selection.
      * EAX is discarded at 0x3001b479; only the two output fields matter here. */
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (CG_EvaluateCameraShakeSource(&src) == qfalse) {
+    if (CG_UpdateCameraShake(&src) == qfalse) {
         return;
     }
 

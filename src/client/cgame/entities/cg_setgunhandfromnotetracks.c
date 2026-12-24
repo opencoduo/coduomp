@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 /*
- * CG_SetGunHandFromNotetracks (0x3001f760) — record which hand holds the gun for a
+ * CG_ProcessClientNoteTracks (0x3001f760) — record which hand holds the gun for a
  * given client by scanning the notetrack list of the animation currently bound on
  * the active DObj.
  *
@@ -15,7 +15,7 @@
  *   - Ignore an out-of-range client: `TEST EDI,EDI; JL` rejects clientNum < 0 and
  *     `CMP EDI,0x40; JGE` rejects clientNum >= 64 (MAX_CLIENTS). clientNum arrives in
  *     EDI (register-arg ABI); expressed here as an ordinary parameter.
- *   - trap_XAnimGetNotetracks(&list) (cgame_syscall id 0x99) returns the entry count
+ *   - trap_DObjGetClientNotifyList(&list) (cgame_syscall id 0x99) returns the entry count
  *     and writes a pointer to the engine's xanim_deferred_notify_t[] into `list`. A count <= 0
  *     ends the routine (JLE 0x3001f7ff).
  *   - For each entry, only kind == 1 is processed (MOVZX EAX,word[+0x04]; DEC EAX;
@@ -41,7 +41,7 @@
  * index into xanim_deferred_notify_t[] (the proven 12-byte stride), which is
  * address-identical.
  */
-void CG_SetGunHandFromNotetracks(int clientNum)
+void CG_ProcessClientNoteTracks(int clientNum)
 {
     xanim_deferred_notify_t *list;
     int count;
@@ -50,7 +50,7 @@ void CG_SetGunHandFromNotetracks(int clientNum)
     if (clientNum < 0 || clientNum >= MAX_CLIENTS_IN_SNAPSHOT)
         return;
 
-    count = trap_XAnimGetNotetracks(&list);
+    count = trap_DObjGetClientNotifyList(&list);
     if (count <= 0)
         return;
 

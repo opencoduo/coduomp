@@ -161,7 +161,7 @@ qboolean MenuParse_itemDef(menuDef_t *menu, int32_t sourceHandle)
     if (!Item_Parse(sourceHandle, item)) {
         return qfalse;
     }
-    Item_PostParse(item);
+    Item_InitControls(item);
     item->parent = menu;
     ++menu->itemCount;
     return qtrue;

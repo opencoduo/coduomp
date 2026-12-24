@@ -235,7 +235,7 @@ void CG_CalcVehicleViewValues(void)
     AnglesSubtract(angleDelta, cg.adsViewErrorAngles, angleDelta);
 
     /* 0x3004075d: hand the adjusted angle triple to the engine. */
-    trap_VehViewAngleDelta(angleDelta);
+    trap_SetViewAngles(angleDelta);
 
     /* 0x3004076c: finalAxis = viewAxis * cg.vehicleViewPrevAxis (the just-latched
      * transposed tag basis), then recover its Euler angles. AxisToAngles writes into

@@ -43,7 +43,7 @@
 //   0x300177bd MOV EAX,0x30077b28           "cgame"           (domain, in EAX)
 //   0x300177c2 MOV ECX,0x300768c8           "CGAME_NOSPECTATORVOICECHAT" (in ECX)
 //   0x300177c7 CALL 0x3002d6e0              EAX = CG_SafeTranslateString_Internal(domain, ref)
-//   0x300177cc PUSH EAX / PUSH 0x300768c4   Com_PrintMessage("%s\n", translated)
+//   0x300177cc PUSH EAX / PUSH 0x300768c4   CG_Printf("%s\n", translated)
 //   0x300177d2 CALL 0x3002b2b0 / ADD ESP,8
 //   0x300177da .. /GS epilogue, ADD ESP,0x44 / RET
 //
@@ -84,9 +84,9 @@ void CG_VoiceChat_f(void)
     if (snap != NULL &&
         snap->ps.pmType != PM_TYPE_INTERMISSION &&
         (snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) == 0) {
-        // 0x300177bd..0x300177d7: Com_PrintMessage("%s\n", localized text). The
+        // 0x300177bd..0x300177d7: CG_Printf("%s\n", localized text). The
         // translator takes (domain, reference) in (EAX, ECX) at the call site.
-        Com_PrintMessage("%s\n", CG_SafeTranslateString_Internal("cgame", "CGAME_NOSPECTATORVOICECHAT"));
+        CG_Printf("%s\n", CG_SafeTranslateString_Internal("cgame", "CGAME_NOSPECTATORVOICECHAT"));
         return;
     }
 

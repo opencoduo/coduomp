@@ -82,7 +82,7 @@ void BG_CalculateView_Velocity(bg_view_angle_state_t *state,
 void BG_CalculateViewAngles(bg_view_angle_state_t *state,
                             vec3_t viewAngles);
 
-WIDE_FLOAT BG_SmoothWeaponSwayValue(float target, float current, float rate,
+WIDE_FLOAT BG_WeaponTrackValue(float target, float current, float rate,
                                      int32_t msec);
 void BG_CalculateWeaponPosition_Sway(const playerState_t *ps,
                                      vec3_t previousViewAngles,

@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30044890..0x30044a07
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30044890_30044a07.mcode
 //
-// CG_RefreshWeaponDObjModelSet -- rebuild the first-person view-weapon DObj model
+// CG_ChangeViewmodelDobj -- rebuild the first-person view-weapon DObj model
 // set for one already-registered weapon whose config-string name has changed, and
 // re-cache that name.
 //
@@ -44,7 +44,7 @@
  * "tag_weapon". */
 enum { CG_WEAPON_DOBJ_MODEL_SET_COUNT = 2 };
 
-void CG_RefreshWeaponDObjModelSet(int weaponIndex, const char *configName)
+void CG_ChangeViewmodelDobj(int weaponIndex, const char *configName)
 {
     /* 0x3004489f..0x300448aa: weaponIndex 0 is the null slot -> nothing to do. */
     if (weaponIndex == 0) {
@@ -83,7 +83,7 @@ void CG_RefreshWeaponDObjModelSet(int weaponIndex, const char *configName)
 
     /* 0x300448e9..0x300448fa: release the weapon's existing DObj model registration
      * (keyed by weaponIndex + the handle band base), flag 0. */
-    (void)trap_SafeClientDObjFree(dobjHandle, 0);
+    (void)trap_SafeDObjFree(dobjHandle, 0);
 
     /* The two-element model set assembled on the stack and handed to
      * CG_CLIENT_DOBJ_CREATE below. */
@@ -111,16 +111,16 @@ void CG_RefreshWeaponDObjModelSet(int weaponIndex, const char *configName)
      * back to the just-built "xmodel/<handModel>" path. Category 0x6.
      * NOTE(arg order): the bytes push the name pointer LAST (PUSH 0x6; PUSH name),
      * i.e. the model NAME is the cdecl first argument and 0x6 the second. The shared
-     * CG_RegisterModel decl and the sibling reconstructions (CG_BuildCorpseDObjModels
+     * trap_R_RegisterModel decl and the sibling reconstructions (CG_BuildCorpseDObjModels
      * et al.) express the arguments in (category, name) order; kept consistent with
      * the corpus decl here. */
-    modelSet[0].modelIndex = (int16_t)CG_RegisterModel(
+    modelSet[0].modelIndex = (int16_t)trap_R_RegisterModel(
         configName[0] != '\0' ? configName : handModelPath, 6);
 
     /* 0x3004493a..0x3004495f: register the hands XModel path itself and wrap the
      * resulting handle into an engine DObj model object; that object is element 0.
      * Element 0 has no attach tag (tagName NULL) and flags 0. */
-    int16_t handModelIndex = (int16_t)CG_RegisterModel(handModelPath, 6);
+    int16_t handModelIndex = (int16_t)trap_R_RegisterModel(handModelPath, 6);
     modelSet[0].model = (XModel *)(intptr_t)cgame_syscall(
         CG_DOBJ_WRAP_MODEL, handModelIndex);
     modelSet[0].tagName = 0;             /* 0x3004495b (base+0x04 = 0) */
@@ -135,7 +135,7 @@ void CG_RefreshWeaponDObjModelSet(int weaponIndex, const char *configName)
 
     /* 0x3004497e..0x30044998: register it, store the 16-bit handle in the element,
      * and wrap the handle into a DObj object stored as the element's object. */
-    modelSet[1].modelIndex = (int16_t)CG_RegisterModel(gunModelPath, 6);
+    modelSet[1].modelIndex = (int16_t)trap_R_RegisterModel(gunModelPath, 6);
     modelSet[1].model = (XModel *)(intptr_t)cgame_syscall(
         CG_DOBJ_WRAP_MODEL, modelSet[1].modelIndex);
     modelSet[1].tagName = "tag_weapon"; /* 0x300449b4 (0x30079a7c) */
@@ -144,7 +144,7 @@ void CG_RefreshWeaponDObjModelSet(int weaponIndex, const char *configName)
     /* 0x300449a3..0x300449c0: commit the rebuilt two-element model set to the
      * engine, forwarding the tag-setup state token captured above. (The 0xa7 return
      * is discarded.) */
-    (void)trap_ClientDObjCreate(modelSet, CG_WEAPON_DOBJ_MODEL_SET_COUNT, runtimeTree, dobjHandle);
+    (void)trap_DObjCreate(modelSet, CG_WEAPON_DOBJ_MODEL_SET_COUNT, runtimeTree, dobjHandle);
 
     /* 0x300449c9..0x300449de: re-acquire the weapon's DObj self handle for the
      * refreshed registration and cache it back into the record. */

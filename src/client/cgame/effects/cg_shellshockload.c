@@ -1,14 +1,14 @@
 // Source: uo_cgame_mp_x86.dll 0x3003b950..0x3003ba04
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003b950_3003ba04.mcode
 //
-// CG_ShellShockLoad — load and apply a shellshock (.shock) parameter definition
+// CG_LoadShellShockCvars — load and apply a shellshock (.shock) parameter definition
 // file named `name`. Strict translation of the i386 machine code.
 //
 // Naming: the .mcode carries the size-guessed bank name CG_DrawSelectedPlayerName
 // (matched only by win size 0xb4). REJECTED: this function opens
 // "scripts/%s.shock" (global 0x3007a404) and parses it against the 27 cg_shock_*
 // cvar names (cg_shockParamNames, 0x30085dc0) — it is the shellshock parameter
-// loader, not a player-name drawer. Callees va (0x3004e8a0) and Com_PrintMessage
+// loader, not a player-name drawer. Callees va (0x3004e8a0) and CG_Printf
 // (0x3002b2b0) are already reconstructed; the engine services are reached through
 // the cgame syscall pointer *0x30085e9c (cgame_syscall).
 //
@@ -20,7 +20,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-int CG_ShellShockLoad(const char *name)
+int CG_LoadShellShockCvars(const char *name)
 {
     int fileHandle;        // 0x3003b950 PUSH ECX: local out slot at [ESP+0x14]/[ESP+0x24]
     int length;            // EDI: byte length returned by CG_FS_FOPEN_FILE
@@ -41,7 +41,7 @@ int CG_ShellShockLoad(const char *name)
     // Signed length < 0 (JGE not taken) => open failed.
     if (length < 0) {
         // 0x3003b979..0x3003b98c
-        Com_PrintMessage("^1couldn't open '%s'\n", path);
+        CG_Printf("^1couldn't open '%s'\n", path);
         return 0; // XOR EAX,EAX ; RET
     }
 

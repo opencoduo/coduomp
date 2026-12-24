@@ -4,7 +4,7 @@
 #include "client/cgame/client_recovered.h"
 
 /*
- * Q_StripToAlphanumeric (0x3003aa20)
+ * CG_RemoveNonAlphaNumChars (0x3003aa20)
  *
  * Filters a NUL-terminated string in place, keeping only the ASCII
  * alphanumeric bytes 'a'..'z', 'A'..'Z' and '0'..'9'; every other byte
@@ -66,7 +66,7 @@
  * the byte was kept; the write index (dst) advances only on kept bytes, so
  * dst <= src always and the in-place compaction never overwrites unread input.
  */
-void Q_StripToAlphanumeric(char *str)
+void CG_RemoveNonAlphaNumChars(char *str)
 {
     int dst = 0;                 /* ESI: next write slot in str */
 

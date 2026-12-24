@@ -4,7 +4,7 @@
 
 /* Load a menu file. The original wrapper forwards menuFile (EAX) with syscall
  * 0x7b (CG_R_REGISTERMENU). */
-int32_t trap_R_RegisterMenu(const char *menuFile)
+int32_t trap_UI_LoadMenu(const char *menuFile)
 {
     return (int32_t)cgame_syscall(CG_R_REGISTERMENU, (intptr_t)menuFile);
 }

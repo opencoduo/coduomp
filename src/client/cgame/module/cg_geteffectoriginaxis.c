@@ -5,7 +5,7 @@
 #include "client/cgame/globals.h"
 
 /*
- * CG_GetEffectOriginAxis — cgame script/VM builtin (dispatched from the builtin
+ * CG_GetEntityOrientation — cgame script/VM builtin (dispatched from the builtin
  * table at 0x3002af.., sole caller 0x3002b085) that returns the placement of one
  * entity from cg_entities: it copies the stored world origin to
  * *outOrigin and derives an orientation axis from the slot's stored Euler angles
@@ -43,7 +43,7 @@
  * outAxis in EDX. Modeled as ordered parameters; no calling-convention attribute is
  * added because the syntax-only build does not require one.
  */
-void CG_GetEffectOriginAxis(int32_t effectIndex, vec3_t outOrigin, axis_t outAxis)
+void CG_GetEntityOrientation(int32_t effectIndex, vec3_t outOrigin, axis_t outAxis)
 {
     vec3_t right;
 

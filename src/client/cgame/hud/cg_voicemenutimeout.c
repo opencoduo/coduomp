@@ -11,13 +11,13 @@ enum { CG_VOICE_MENU_TIMEOUT_MS = 2500 };
 // match and is rejected. The machine code is a timed menu-housekeeping routine:
 // once cg.voiceMenuStartTime is armed, 2500 ms later it closes the "voiceMenu"
 // menu and resets the "cl_conXOffset" cvar to "0". A defensible name is
-// CG_VoiceMenuTimeout; the exact original symbol is unproven, so the C symbol is
+// CG_DrawTimedMenus; the exact original symbol is unproven, so the C symbol is
 // kept address-shaped with the working name recorded here.
 //
 // Menus_FindByName (0x300518e0) and Menus_Close (0x30051970) both take the menu
 // argument in EBX; their signatures live in client_recovered.h.
 
-void CG_VoiceMenuTimeout(void)
+void CG_DrawTimedMenus(void)
 {
     /*
      * 0x3001ab00..0x3001ab07: load the armed start time; zero means the timer

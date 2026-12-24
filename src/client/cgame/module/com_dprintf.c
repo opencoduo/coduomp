@@ -15,7 +15,7 @@
 // PPC 0x5a) and is REJECTED: there is no entity/spawn/script-model behavior here;
 // the body is a developer gate around a vsprintf + print. Size is not evidence.
 // The name Com_DPrintf is proven by the call graph: it is the developer-gated
-// twin of the print backend Com_PrintMessage (0x3002b2b0), differing from the
+// twin of the print backend CG_Printf (0x3002b2b0), differing from the
 // unconditional Com_Printf (0x3002b420) only by the developer_vmCvar.integer gate.
 //
 // Structure (proven instruction-by-instruction):
@@ -34,9 +34,9 @@
 //   0x3002b49f PUSH EDX                    vsprintf arg1 = buffer
 //   0x3002b4a0 CALL 0x3005b538             vsprintf(buffer, format, args)
 //   0x3002b4a5 LEA EAX,[ESP+0xc]           EAX = &buffer   (frame+0, args on stack)
-//   0x3002b4a9 PUSH EAX                    Com_PrintMessage vararg = buffer
-//   0x3002b4aa PUSH 0x30076cd8             Com_PrintMessage format = "%s"
-//   0x3002b4af CALL 0x3002b2b0             Com_PrintMessage("%s", buffer)
+//   0x3002b4a9 PUSH EAX                    CG_Printf vararg = buffer
+//   0x3002b4aa PUSH 0x30076cd8             CG_Printf format = "%s"
+//   0x3002b4af CALL 0x3002b2b0             CG_Printf("%s", buffer)
 //   0x3002b4b4 ADD ESP,0x14               caller-clean both calls' 5 pushed dwords
 //   0x3002b4b7 MOV ECX,[ESP+0x400]         \  MSVC /GS epilogue: reload canary and
 //   0x3002b4be CALL 0x30061639            /  verify it via __security_check_cookie
@@ -76,5 +76,5 @@ void Com_DPrintf(const char *format, ...)
 
     // 0x3002b4a5..0x3002b4af: emit the formatted text through the print backend
     // with the literal format "%s", so buffer is printed verbatim.
-    Com_PrintMessage("%s", buffer);
+    CG_Printf("%s", buffer);
 }

@@ -4,7 +4,7 @@
 
 /* Free a client DObj handle. The original wrapper forwards handle (ECX) and
  * releaseRuntimeTree (EAX) with syscall 0xa8 (CG_SAFE_CLIENT_DOBJ_FREE). */
-void trap_SafeClientDObjFree(int32_t handle, qboolean releaseRuntimeTree)
+void trap_SafeDObjFree(int32_t handle, qboolean releaseRuntimeTree)
 {
     cgame_syscall(CG_SAFE_CLIENT_DOBJ_FREE, handle, releaseRuntimeTree);
 }

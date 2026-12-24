@@ -2075,12 +2075,12 @@ void BG_SetupWeaponInfo(void)
         }
     }
 
-    BG_SetupWeaponADSRates();
+    BG_SetupTransitionTimes();
     BG_SetupAmmoIndexes();
     BG_SetupSharedAmmoIndexes();
     BG_SetupClipIndexes();
     BG_FillInWeaponItems();
-    BG_SetupAltWeaponIndexes();
+    BG_SetupWeaponAlts();
     BG_SetupWeaponHintStrings();
 
     Com_DPrintf("----------------------\n");

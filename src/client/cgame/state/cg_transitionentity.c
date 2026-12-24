@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003c7c0..0x3003c97f
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003c7c0_3003c97f.mcode
 //
-// CG_TransitionEntity — commit a client entity (cg_entities[] centity_t /
+// CG_ResetEntity — commit a client entity (cg_entities[] centity_t /
 // centity_t) from its incoming snapshot state to its current render state and
 // run the per-entityType transition work. This is the canonical Quake3/CoD cgame
 // "transition" step: currentState = nextState, then evaluate the entity's motion
@@ -18,7 +18,7 @@
 // basis, and the real CG_PlayerShadow is a different function (0x30032c20). This body
 // does no shadow projection — it copies snapshot->current state, evaluates two
 // trajectories via BG_EvaluateTrajectory, and dispatches on nextState.eType calling
-// CG_ResetPlayerEntity and a DObj-clone trap. Named CG_TransitionEntity from that
+// CG_ResetPlayerEntity and a DObj-clone trap. Named CG_ResetEntity from that
 // proven behaviour (the classic id-Tech/CoD per-entity transition routine).
 //
 // Instruction-level proof of the shared prologue (0x3003c7c0..0x3003c828):
@@ -49,7 +49,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-void CG_TransitionEntity(centity_t *cent /* [ESP+0xc] */)
+void CG_ResetEntity(centity_t *cent /* [ESP+0xc] */)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     if ((cent->nextState.eType == ET_PLAYER ||

@@ -1,6 +1,6 @@
 // FUN_30037e90_30038051  (0x30037e90..0x30038051)  uo_cgame_mp_x86.dll
 //
-// CG_RegisterScoreboardShaders — precache every shader the multiplayer
+// CG_RegisterScoreboardGraphics — precache every shader the multiplayer
 // scoreboard draws.
 //
 // This is the shader-registration step of the scoreboard subsystem. The sibling
@@ -29,7 +29,7 @@
 // a *server* script command from game_mp_uo.dll (wrong DLL), matched only by byte
 // size (0x1c1 == 0x1c1) with zero behavioral basis (see memory
 // size-match-name-is-noise). The body proves scoreboard shader precaching in
-// cgame, so it is named CG_RegisterScoreboardShaders from that role. Exact
+// cgame, so it is named CG_RegisterScoreboardGraphics from that role. Exact
 // original CoD symbol unproven.
 //
 // Identities proven from bytes / call graph:
@@ -54,7 +54,7 @@
 
 enum { CG_SB_REGISTER_SHADER_SORT = 5 };
 
-void CG_RegisterScoreboardShaders(void)
+void CG_RegisterScoreboardGraphics(void)
 {
     char cvarValue[MAX_STRING_CHARS];
 

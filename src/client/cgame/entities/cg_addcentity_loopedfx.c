@@ -5,7 +5,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30021a30..0x30021ba5
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30021a30_30021ba5.mcode
 //
-// CG_AddCEntity_LoopedFx (eType 10 handler; EAX=cent, proven by the CG_AddCEntity
+// CG_LoopFx (eType 10 handler; EAX=cent, proven by the CG_AddCEntity
 // dispatcher 0x30022170). The .mcode's size-matched "AngleVectors" guess is
 // REJECTED: the body contains no sin/cos, no FSINCOS and no euler->basis math. It
 // is the looped-effect emitter tail that shares cgs.effectDefs, the 0xe7/0xe8 play
@@ -40,7 +40,7 @@
 //   30021b5b FUCOMPP 0.0f vs |dir|^2;             TEST AH,0x44; JNP -> |dir|^2==0 takes
 //            the origin-only play path.
 
-void CG_AddCEntity_LoopedFx(centity_t *cent)
+void CG_LoopFx(centity_t *cent)
 {
     // Phase 1: advance the emission cadence toward cg.time.
     int32_t entryTime = cg.time;
@@ -102,7 +102,7 @@ void CG_AddCEntity_LoopedFx(centity_t *cent)
     int32_t fxId = cent->currentState.loopedFxId;
 
     if (fxId <= 0 || fxId >= 80) {
-        Com_PrintMessage("ERROR: CG_PlayFx called with invalid effect id %i\n", fxId);
+        CG_Printf("ERROR: CG_PlayFx called with invalid effect id %i\n", fxId);
         return;
     }
 
@@ -122,6 +122,6 @@ void CG_AddCEntity_LoopedFx(centity_t *cent)
     if (dirLen2 != 0.0f) {
         trap_FX_PlayEffectID(coduo_int32_from_bits(handle), cent->lerpOrigin, cent->currentState.effectEndOrigin);
     } else {
-        trap_PlayEffectOrigin(coduo_int32_from_bits(handle), cent->lerpOrigin);
+        trap_FX_PlaySimpleEffectID(coduo_int32_from_bits(handle), cent->lerpOrigin);
     }
 }

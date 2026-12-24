@@ -4,7 +4,7 @@
 #include "client/cgame/globals.h"
 
 // Source RVA: 0x3001c490
-void CG_AdjustFrom640Rect(float *x, float *y, float *w, float *h)
+void CG_AdjustFrom640(float *x, float *y, float *w, float *h)
 {
     *x *= cgs.screenXScale;
     *y *= cgs.screenYScale;

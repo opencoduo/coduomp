@@ -7,7 +7,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3002f910..0x3002f9c1
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002f910_3002f9c1.mcode
 //
-// CG_DrawSpinningPic — HUD draw-command handler that draws one HUD-scaled 2D pic
+// CG_DrawPlayerCompass — HUD draw-command handler that draws one HUD-scaled 2D pic
 // (`rect` = {x,y,w,h}, shader `hShader`) rotated by a time-animated spin angle and
 // modulated by `color`. It is a member of the cgame HUD-command dispatcher family at
 // 0x300320e0 (sole call site 0x3003249f); the sibling CG_DrawPlayerAmmoBackdrop
@@ -19,7 +19,7 @@
 //      anchor constants (-25, 25, 345, 160). The x/y anchors keep the element pinned
 //      while w/h scale directly.
 //   2. Advance and read the rotating element's spin angle (cg.hudSpinAngle,
-//      0x3048b5cc) via CG_UpdateHudSpinAngle (0x3001d3a0), which derives it from
+//      0x3048b5cc) via CG_UpdateCompassOrientation (0x3001d3a0), which derives it from
 //      cg.time. The four scaled coordinates (h, w, y, x) are its cdecl float args;
 //      its return value is discarded.
 //   3. trap_R_SetColor(color) -> CG_DrawRotatedPic(x, y, w, h, spinAngle, hShader) ->
@@ -33,7 +33,7 @@
 // The .mcode size-matched candidate "PlayerCmd_isOnGround" is REJECTED by behavior:
 // this reads no usercmd/ground state and issues 2D-draw cgame traps (R_SetColor,
 // rotated-pic draw). Size is not evidence. The exact original cgame symbol is
-// unproven (no cgame syscall/symbol table recovered), so CG_DrawSpinningPic is a
+// unproven (no cgame syscall/symbol table recovered), so CG_DrawPlayerCompass is a
 // proven-role provisional name.
 
 // HUD virtual-screen anchor constants for this element (from .rdata float table).
@@ -44,7 +44,7 @@ enum { HUD_SPIN_ANCHOR_UNUSED = 0 };
 #define HUD_SPIN_Y_SLIDE  (160.0f)  /* 0x3007be90: extra y offset scaled by (scale-1) */
 #define HUD_SCALE_ONE     (1.0f)    /* 0x3007bce0: 1.0 baseline for the (scale-1) term */
 
-void CG_DrawSpinningPic(const rectDef_t *rect, qhandle_t hShader,
+void CG_DrawPlayerCompass(const rectDef_t *rect, qhandle_t hShader,
                         const float *color)
 {
     // 0x3002f913..0x3002f927  FLD [EAX]; FSUB -25; FMUL scale; FSUB 25; FSTP [ESP+0xc]
@@ -72,9 +72,9 @@ void CG_DrawSpinningPic(const rectDef_t *rect, qhandle_t hShader,
     // 0x3002f971  CALL 0x3001d3a0 — advance the spinning HUD element's angle from
     // cg.time toward its target. The four scaled floats (h, w, y, x) sit in the
     // outgoing stack slots because the compiler reused this frame, but the callee
-    // reads NONE of them (proven from its own .mcode): CG_UpdateHudSpinAngle takes
+    // reads NONE of them (proven from its own .mcode): CG_UpdateCompassOrientation takes
     // no arguments and its return value is ignored.
-    CG_UpdateHudSpinAngle();
+    CG_UpdateCompassOrientation();
 
     // 0x3002f976..0x3002f97d  PUSH color; PUSH 0x48; CALL [cgame_syscall]:
     //   trap(72, color) -> set the 2D draw color modulation. Return value ignored.

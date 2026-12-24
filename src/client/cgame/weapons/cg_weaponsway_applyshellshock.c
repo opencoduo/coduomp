@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30044c10..0x30044cbe
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30044c10_30044cbe.mcode
 //
-// CG_WeaponSway_ApplyShellShock — the cgame-side weapon-sway entry point.
+// CG_CalculateWeaponPosition_Sway — the cgame-side weapon-sway entry point.
 //
 // NOTE on the assigned mechanical name: the .mcode header carries the size-guess
 // "PlayerCmd_isInVehicle" (matched purely on byte size 0xae). That is REJECTED:
@@ -46,7 +46,7 @@
  * registers (documented on BG_CalculateWeaponPosition_Sway's declaration).
  */
 
-void CG_WeaponSway_ApplyShellShock(void)
+void CG_CalculateWeaponPosition_Sway(void)
 {
     /* bg_weaponInfos[cg.predictedPlayerState.currentWeapon] (0x30044c13..0x30044c1e):
      * EAX = currentWeapon; ECX = bg_weaponInfos; EDX = bg_weaponInfos[EAX]. */

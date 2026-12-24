@@ -34,5 +34,5 @@
 void CG_EndShellShockMouse(void)
 {
     cg.shellshockMouseSensitivityScale = 1.0f;
-    trap_SetShellshockMouseLimits(0.0f, 0.0f);
+    trap_CapTurnRate(0.0f, 0.0f);
 }

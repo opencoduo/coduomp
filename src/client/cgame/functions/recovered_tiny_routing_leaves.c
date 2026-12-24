@@ -6,27 +6,27 @@
 
 #include <string.h>
 
-void CG_SelectWeapon(int32_t weapon) /* 0x300474b0 */
+void CG_SelectWeaponIndex(int32_t weapon) /* 0x300474b0 */
 {
     CG_FinishWeaponChange(weapon, cg_weaponSelect_vmCvar.integer);
 }
 
-void *CG_RegisterDObjModel(const char *name) /* 0x30004d60 */
+void *BG_GetXModel(const char *name) /* 0x30004d60 */
 {
     enum { DOBJ_MODEL_CATEGORY = 7 };
-    qhandle_t handle = CG_RegisterModel(name, DOBJ_MODEL_CATEGORY);
+    qhandle_t handle = trap_R_RegisterModel(name, DOBJ_MODEL_CATEGORY);
     return (void *)(intptr_t)cgame_syscall(CG_DOBJ_WRAP_MODEL, handle);
 }
 
-void CG_AddCEntityIfValid(centity_t *cent) /* 0x3001f6f0 */
+void CG_AddCEntity(centity_t *cent) /* 0x3001f6f0 */
 {
     if (cent->currentState.eType < 16) {
         CG_CalcEntityLerpPositions(cent);
-        CG_AddCEntity(cent);
+        CG_ProcessEntity(cent);
     }
 }
 
-XAnim *CG_CreateTurretAnimTree(int32_t eType, int32_t entityNum) /* 0x30021e80 */
+XAnim *CG_GetAnimations(int32_t eType, int32_t entityNum) /* 0x30021e80 */
 {
     if (eType != ET_TURRET) {
         return NULL;
@@ -39,7 +39,7 @@ XAnim *CG_CreateTurretAnimTree(int32_t eType, int32_t entityNum) /* 0x30021e80 *
     intptr_t displacement = (intptr_t)coduo_int32_from_bits(offsetBits);
     centity_t *entity = (centity_t *)(
         (uintptr_t)(void *)cg_entities + (uintptr_t)displacement);
-    return CG_CreateMG42WeaponAnimTree(entity);
+    return CG_GetMG42Anims(entity);
 }
 
 void CG_AddBufferedVoiceChat(const cgVoiceChatMsg_t *msg) /* 0x3003a130 */

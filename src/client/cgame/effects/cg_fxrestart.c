@@ -7,6 +7,6 @@
 void CG_FxRestart(void)
 {
     Com_Printf("FX Restarting so off-line changes are loaded.\n");
-    trap_FX_FreeActive();
+    trap_FX_FreeSystem();
     trap_FX_InitSystem();
 }

@@ -4,7 +4,7 @@
 
 /* Return the hunk bytes in use. The original wrapper pushes only syscall 0x3f
  * (CG_HUNK_USED). */
-int32_t trap_Hunk_Used(void)
+int32_t trap_hunkUsed(void)
 {
     return (int32_t)cgame_syscall(CG_HUNK_USED);
 }

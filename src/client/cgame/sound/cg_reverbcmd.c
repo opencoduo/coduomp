@@ -16,7 +16,7 @@
 //   - trap_Argc()  == cgame_syscall(12)          -> EAX = console argument count
 //   - trap_Argv()  == cgame_syscall(13, n, buf, len) -> copy argv[n] into buffer
 //   - atof (0x3005b969)                          -> parse a numeric substring
-//   - Com_PrintMessage (0x3002b2b0)              -> variadic print backend
+//   - CG_Printf (0x3002b2b0)              -> variadic print backend
 //   - cgame_syscall(CG_MSS_SET_ENVIRONMENT_EFFECTS == 0xdd, name, a, b) -> 3-arg cgame sound trap
 //   - g_textScratchBuffer == 0x300da488[1024]    -> shared 1024-byte text buffer
 //
@@ -54,8 +54,8 @@ void CG_ReverbCmd(void)
     /* PUSH 0xc / CALL *cgame_syscall / ADD ESP,4 ; CMP EAX,4 / JZ 0x3003aa95 */
     int32_t argc = trap_Argc();
     if (argc != 4) {
-        /* PUSH EAX (argc) / PUSH fmt / CALL Com_PrintMessage / ADD ESP,8 / RET */
-        Com_PrintMessage("ERROR: CG_ReverbCmd called with %i args (should be 4)\n",
+        /* PUSH EAX (argc) / PUSH fmt / CALL CG_Printf / ADD ESP,8 / RET */
+        CG_Printf("ERROR: CG_ReverbCmd called with %i args (should be 4)\n",
                          argc);
         return;
     }

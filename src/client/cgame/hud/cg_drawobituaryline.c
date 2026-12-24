@@ -33,7 +33,7 @@
 // with trap 52, and emits trap 54. The exact original CoD symbol and the engine
 // services behind traps 52/54 are unproven (no cgame syscall-id table is recovered,
 // matching how CG_R_TEXT_WIDTH/54/58/... are treated in client_recovered.h), so the
-// function keeps a behavioral name (CG_DrawObituaryLine) and traps 52/54 keep their
+// function keeps a behavioral name (CG_DrawKiller) and traps 52/54 keep their
 // honest role names.
 //
 // Register-argument ABI (matches the family): the object pointer arrives in ESI
@@ -88,7 +88,7 @@
  * EAX at 0x30031acc is 0x30074a0c ("" in .rdata).
  */
 
-void CG_DrawObituaryLine(rectDef_t *obj, intptr_t regWord,
+void CG_DrawKiller(rectDef_t *obj, intptr_t regWord,
                          intptr_t arg0, intptr_t arg1, intptr_t arg2)
 {
     /* 0x30031a90 MOV AL,[cg.killerName]; TEST AL,AL; JZ epilogue */

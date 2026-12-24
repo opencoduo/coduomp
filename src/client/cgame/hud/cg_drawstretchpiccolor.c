@@ -6,7 +6,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30032050..0x300320d8
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30032050_300320d8.mcode
 //
-// CG_DrawStretchPicColor — draw shader `hShader` as a 2D stretch-pic filling the
+// CG_DrawMenuShader — draw shader `hShader` as a 2D stretch-pic filling the
 // virtual-640x480 rectangle `rect` (a float[4] = {x, y, width, height}) in the
 // given `color`. It sets the 2D draw color from the caller's float[4] (r,g,b,a)
 // via trap_R_SetColor (cgame trap 72), draws the shader as a stretch-pic scaled
@@ -63,7 +63,7 @@
 // this cluster; not adopted because the proven behavior is a colored rect draw,
 // not a script field set. Exact CoD symbol unproven; role name used.
 
-void CG_DrawStretchPicColor(const rectDef_t *rect, qhandle_t hShader,
+void CG_DrawMenuShader(const rectDef_t *rect, qhandle_t hShader,
                             const float *color)
 {
     /* 0x30032053..0x30032089 computes and spills all four products before

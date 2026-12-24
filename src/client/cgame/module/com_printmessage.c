@@ -7,7 +7,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3002b2b0..0x3002b2fc
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002b2b0_3002b2fc.mcode
 //
-// Com_PrintMessage: the low-level variadic print backend that both Com_Printf
+// CG_Printf: the low-level variadic print backend that both Com_Printf
 // (0x3002b420) and Com_DPrintf (0x3002b470) route their formatted text through.
 // It formats (format, ...) into a fixed 1024-byte stack buffer and emits the
 // result to the engine console via the cgame print trap (CG_PRINT, id 0).
@@ -15,9 +15,9 @@
 // The .mcode's mechanical name BG_GetVehiclePosOffset is a pure size match
 // (win 0x4c == corpus 0x4c) and is REJECTED: there is no vehicle table, no vec3
 // read, and no offset arithmetic here. The body is a vsprintf + cgame_syscall(0)
-// print emitter. Size is not evidence. The name Com_PrintMessage is proven by the
+// print emitter. Size is not evidence. The name CG_Printf is proven by the
 // call graph — it is the shared backend Com_DPrintf (0x3002b470) invokes as
-// Com_PrintMessage("%s", buffer) — and matches its established use across the
+// CG_Printf("%s", buffer) — and matches its established use across the
 // codebase (client_recovered.h).
 //
 // Structure (proven instruction-by-instruction):
@@ -51,7 +51,7 @@
 // (0x3002b2e9/0x3002b2f0) are compiler-generated MSVC /GS stack-protector code, not
 // source statements: they are emitted because this function has a large stack
 // buffer. The original C body is just the vsprintf + print below.
-void Com_PrintMessage(const char *format, ...)
+void CG_Printf(const char *format, ...)
 {
     // 0x3002b2bb..0x3002b2d7: format the message into a fixed 1024-byte buffer.
     // va_start yields &format+1, i.e. the address of the first vararg slot

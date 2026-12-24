@@ -4,7 +4,7 @@
 
 /* Free every active effect. The original wrapper pushes only syscall 0xec
  * (CG_FX_FREE_ACTIVE). */
-int32_t trap_FX_FreeActive(void)
+int32_t trap_FX_FreeSystem(void)
 {
     return (int32_t)cgame_syscall(CG_FX_FREE_ACTIVE);
 }

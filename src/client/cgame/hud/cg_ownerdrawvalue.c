@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30031720..0x30031864
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30031720_30031864.mcode
 //
-// CG_OwnerDrawValue -- numeric-value callback installed in DC slot +0x58.
+// CG_GetValue -- numeric-value callback installed in DC slot +0x58.
 // It returns HUD values used by Item_OwnerDraw_Paint color ranges.  The switch
 // and all integer-to-float conversions below come directly from x87 FILD/FIDIV.
 
@@ -17,7 +17,7 @@ enum cgOwnerDrawValueId {
     CG_ODV_CLIP = 70
 };
 
-float CG_OwnerDrawValue(int32_t ownerDraw, int32_t colorRangeType)
+float CG_GetValue(int32_t ownerDraw, int32_t colorRangeType)
 {
     int32_t clientNum = cg.snap->ps.psClientNum;
 

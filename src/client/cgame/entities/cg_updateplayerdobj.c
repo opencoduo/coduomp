@@ -23,7 +23,7 @@ void CG_UpdatePlayerDObj(centity_t *cent)
         return;
     }
     clientInfo_t *state = &bgs.clientinfo[clientNum];
-    CG_BuildCorpseDObjModels(
+    BG_UpdatePlayerDObj(
         state, handle,
         &cent->corpseModelInfo, cent->corpseTagState);
 }

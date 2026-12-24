@@ -157,7 +157,7 @@ const char cg_originTagName[11] = "tag_origin";
  * registered/removed by CG_InitConsoleCommands (0x30017920).
  * PE_RELOCATION_VALUES_VERIFIED: all name and handler pointers match the PE. */
 const consoleCommand_t cg_consoleCommands[] = {
-    { "viewpos", CG_PrintViewOriginAndSpin_f },
+    { "viewpos", CG_Viewpos_f },
     { "+scores", CG_ScoresDown_f },
     { "-scores", CG_ScoresUp_f },
     { "sizeup", CG_SizeUp_f },
@@ -166,7 +166,7 @@ const consoleCommand_t cg_consoleCommands[] = {
     { "weapprev", CG_PrevWeapon_f },
     { "weapalt", CG_AltWeapon_f },
     { "weaponslot", CG_WeaponSlot_f },
-    { "tcmd", CG_Tcmd_f },
+    { "tcmd", CG_TargetCommand_f },
     { "loadhud", CG_LoadHud_f },
     { "fade", CG_Fade_f },
     { "fxSetTestPosition", CG_FxSetTestPosition },
@@ -180,7 +180,7 @@ const consoleCommand_t cg_consoleCommands[] = {
     { "mp_quickmap", CG_QuickMap_f },
     { "VoiceChat", CG_VoiceChat_f },
     { "VoiceTeamChat", CG_TeamVoiceChat_f },
-    { "mp_Purchase", CG_OpenWMPurchase_f },
+    { "mp_Purchase", CG_Purchase_f },
     { "mr", NULL },     /* registered name-only; NULL handler */
     { NULL, NULL }
 };

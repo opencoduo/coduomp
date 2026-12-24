@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3000fe00..0x3000fed1
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3000fe00_3000fed1.mcode
 //
-// CG_AllocWeaponInfo — allocate and default-initialize a weaponInfo_t record during
+// InitWeaponInfo — allocate and default-initialize a weaponInfo_t record during
 // weapon-definition parsing.
 //
 // The .mcode header's assigned name `Scr_PlayerKilled` is REJECTED: it was a pure
@@ -9,7 +9,7 @@
 // machine code allocates a 0x4bc-byte weaponInfo_t, registers it in the bg_weaponInfos
 // pointer array, and defaults its string fields — it is weapon-info allocation, not
 // a script player-killed callback. Name is provisional-by-role (no cgame symbol
-// table recovered); the "CG_AllocWeaponInfo" role is proven by:
+// table recovered); the "InitWeaponInfo" role is proven by:
 //   - allocation size 0x4bc == sizeof(weaponInfo_t) (server weaponInfo_s extent);
 //   - the result stored into bg_weaponInfos[index] (0x30134cd8) with weaponIndex
 //     (+0x00) = index and name (+0x04) = CopyString("");
@@ -50,7 +50,7 @@
  * "" literal.
  */
 /* NOT_FROM_ORIGINAL_SOURCE: source-level factoring of the two identical byte
- * copy loops emitted inside CG_AllocWeaponInfo. */
+ * copy loops emitted inside InitWeaponInfo. */
 static char *cgame_compat_copy_weapon_field_string(const char *src)
 {
     char *dst = (char *)(intptr_t)cgame_syscall(CG_HUNK_ALLOC_LOW_ALIGN_EXPLICIT, 1, 1);
@@ -65,7 +65,7 @@ static char *cgame_compat_copy_weapon_field_string(const char *src)
     return dst;
 }
 
-weaponInfo_t *CG_AllocWeaponInfo(int32_t fieldCount, int32_t index,
+weaponInfo_t *InitWeaponInfo(int32_t fieldCount, int32_t index,
                                const parseField_t *fields)
 {
     weaponInfo_t *weaponInfo;

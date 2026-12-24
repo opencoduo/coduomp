@@ -99,7 +99,7 @@ void CG_ResetPlayerEntity(entityState_t *renderEntity)
      * promoted float yaw with "%i", which prints the low word of the double
      * instead of the angle; this prints it with "%f". */
     if (cg_debugposition_vmCvar.integer != 0) {
-        Com_PrintMessage("%i ResetPlayerEntity yaw=%f\n",
+        CG_Printf("%i ResetPlayerEntity yaw=%f\n",
                          (int32_t)renderEntity->numberBits,
                          (double)state->torsoYawAngle);
     }

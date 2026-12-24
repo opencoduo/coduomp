@@ -12,7 +12,7 @@
 // by the registered asset strings ("lagometer", "hintActivate", "hudStanceStand",
 // "levelshots/%s.tga", "menu/art/unknownmap", the " - textures"/" - models"/" - items"/
 // " - inline models"/" - server models"/" - game media done" CG_LoadingString markers)
-// and by the call graph (CG_RegisterItems, CG_RegisterImpactEffects, CG_ShellShockLoad).
+// and by the call graph (CG_RegisterItems, CG_RegisterImpactEffects, CG_LoadShellShockCvars).
 //
 // ABI: __cdecl, no args, no return. /GS-protected: on entry the routine snapshots the
 // MSVC __security_cookie into a frame slot ([ESP+0xa0]) and verifies it via
@@ -47,11 +47,11 @@ enum {
 };
 
 /* The SHADER_LIGHTMAP_* registration-type values formerly defined here were
- * promoted to client_recovered.h (next to CG_RegisterMaterial) once a second
+ * promoted to client_recovered.h (next to trap_R_RegisterShader) once a second
  * consumer (CG_DrawCrosshair) needed them. */
 
 /* Convenience: register a 2D HUD/icon shader via the load-screen-pumping wrapper at
- * 0x3003db80 (CG_RegisterMaterial, the generic material-registration wrapper;
+ * 0x3003db80 (trap_R_RegisterShader, the generic material-registration wrapper;
  * it forwards (name, lightmap) to trap CG_REGISTER_MATERIAL and returns the qhandle_t).
  * Every "PUSH lightmap; PUSH name; CALL 0x3003db80; ADD ESP,8; MOV [slot],EAX" site
  * below is exactly one of these calls. */
@@ -90,11 +90,11 @@ void CG_RegisterGraphics(void)
      * (read as [ESI + 0x30085d70]); each is registered into cgs.media.numberShaders[i]. */
     for (i = 0; i < NUM_HUD_NUMBER_SHADERS; i++) {
         cgs.media.numberShaders[i] =
-            CG_RegisterMaterial(cg_numberShaderNames[i], R_IMAGE_TRACK_HUD);
+            trap_R_RegisterShader(cg_numberShaderNames[i], R_IMAGE_TRACK_HUD);
     }
 
     /*
-     * Flat 2D HUD/icon shader registration. Each `slot = CG_RegisterMaterial(name, lm)`
+     * Flat 2D HUD/icon shader registration. Each `slot = trap_R_RegisterShader(name, lm)`
      * below pairs the destination global with the shader NAME the machine code actually
      * registers into that slot's address — proven by tracking which registration's result is
      * in EAX at each `MOV [slot],EAX` (the store lags one register call behind the operand
@@ -112,62 +112,62 @@ void CG_RegisterGraphics(void)
      * correct. The bindings below follow the machine code; the shifted label COMMENTS in
      * globals.h should be reconciled by the coordinator (not renamed here to bound blast radius).
      */
-    cgs.media.netShader          = CG_RegisterMaterial("gfx/2d/net.tga", R_IMAGE_TRACK_HUD);   /* 0x3044b6e8 */
-    cgs.media.lagometerShader                = CG_RegisterMaterial("lagometer", R_IMAGE_TRACK_HUD);
-    cgs.media.connectionShader               = CG_RegisterMaterial("headiconDisconnected", R_IMAGE_TRACK_HUD);   /* 0x3044b6d4 */
-    cgs.media.youInKillCamIcon               = CG_RegisterMaterial("headiconYouInKillCam", R_IMAGE_TRACK_HUD);   /* 0x3044b6d8 */
+    cgs.media.netShader          = trap_R_RegisterShader("gfx/2d/net.tga", R_IMAGE_TRACK_HUD);   /* 0x3044b6e8 */
+    cgs.media.lagometerShader                = trap_R_RegisterShader("lagometer", R_IMAGE_TRACK_HUD);
+    cgs.media.connectionShader               = trap_R_RegisterShader("headiconDisconnected", R_IMAGE_TRACK_HUD);   /* 0x3044b6d4 */
+    cgs.media.youInKillCamIcon               = trap_R_RegisterShader("headiconYouInKillCam", R_IMAGE_TRACK_HUD);   /* 0x3044b6d8 */
 
     /* 0x3002bb3b-0x3002bbc2: twelve consecutive registrations whose handles are
      * deliberately DISCARDED (no MOV between the CALLs) — precache side effect
      * only; the kill-feed / binocular / artillery icons resolve by name later. */
-    (void)CG_RegisterMaterial("killIconMelee", R_IMAGE_TRACK_HUD);            /* 0x30077544 */
-    (void)CG_RegisterMaterial("killIconSuicide", R_IMAGE_TRACK_HUD);          /* 0x300774ec */
-    (void)CG_RegisterMaterial("killIconFalling", R_IMAGE_TRACK_HUD);          /* 0x300774dc */
-    (void)CG_RegisterMaterial("killIconCrush", R_IMAGE_TRACK_HUD);            /* 0x300774cc */
-    (void)CG_RegisterMaterial("killIconCrushTank", R_IMAGE_TRACK_HUD);        /* 0x300774b8 */
-    (void)CG_RegisterMaterial("killIconCrushJeep", R_IMAGE_TRACK_HUD);        /* 0x300774a4 */
-    (void)CG_RegisterMaterial("killIconDrown", R_IMAGE_TRACK_HUD);            /* 0x30077494 */
-    (void)CG_RegisterMaterial("killIconSlime", R_IMAGE_TRACK_HUD);            /* 0x300782f8 */
-    (void)CG_RegisterMaterial("killIconDied", R_IMAGE_TRACK_HUD);             /* 0x30077554 */
-    (void)CG_RegisterMaterial("killIconHeadShot", R_IMAGE_TRACK_HUD);         /* 0x300774fc */
-    (void)CG_RegisterMaterial("gfx/icons/hud@bino_owned", R_IMAGE_TRACK_HUD); /* 0x30077528 */
-    (void)CG_RegisterMaterial("gfx/icons/hud@artillery", R_IMAGE_TRACK_HUD);  /* 0x30077510 */
+    (void)trap_R_RegisterShader("killIconMelee", R_IMAGE_TRACK_HUD);            /* 0x30077544 */
+    (void)trap_R_RegisterShader("killIconSuicide", R_IMAGE_TRACK_HUD);          /* 0x300774ec */
+    (void)trap_R_RegisterShader("killIconFalling", R_IMAGE_TRACK_HUD);          /* 0x300774dc */
+    (void)trap_R_RegisterShader("killIconCrush", R_IMAGE_TRACK_HUD);            /* 0x300774cc */
+    (void)trap_R_RegisterShader("killIconCrushTank", R_IMAGE_TRACK_HUD);        /* 0x300774b8 */
+    (void)trap_R_RegisterShader("killIconCrushJeep", R_IMAGE_TRACK_HUD);        /* 0x300774a4 */
+    (void)trap_R_RegisterShader("killIconDrown", R_IMAGE_TRACK_HUD);            /* 0x30077494 */
+    (void)trap_R_RegisterShader("killIconSlime", R_IMAGE_TRACK_HUD);            /* 0x300782f8 */
+    (void)trap_R_RegisterShader("killIconDied", R_IMAGE_TRACK_HUD);             /* 0x30077554 */
+    (void)trap_R_RegisterShader("killIconHeadShot", R_IMAGE_TRACK_HUD);         /* 0x300774fc */
+    (void)trap_R_RegisterShader("gfx/icons/hud@bino_owned", R_IMAGE_TRACK_HUD); /* 0x30077528 */
+    (void)trap_R_RegisterShader("gfx/icons/hud@artillery", R_IMAGE_TRACK_HUD);  /* 0x30077510 */
 
-    cgs.media.tracerShader             = CG_RegisterMaterial("gfx/misc/tracer", R_IMAGE_TRACK_EFFECT);     /* 0x3044b6e4, lm 4 */
-    cgs.media.selectShader             = CG_RegisterMaterial("gfx/2d/select", R_IMAGE_TRACK_HUD);          /* 0x3044b6dc */
-    cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE] = CG_RegisterMaterial("hintActivate", R_IMAGE_TRACK_HUD);
-    cgs.media.usableHintShaders[CURSOR_HINT_NOACTIVATE] = CG_RegisterMaterial("hintNoActivate", R_IMAGE_TRACK_HUD);
-    cgs.media.usableHintShaders[CURSOR_HINT_DOOR] = CG_RegisterMaterial("hintDoor", R_IMAGE_TRACK_HUD);
-    cgs.media.usableHintShaders[CURSOR_HINT_DOOR_LOCKED] = CG_RegisterMaterial("hintNoDoor", R_IMAGE_TRACK_HUD);
-    cgs.media.usableHintShaders[CURSOR_HINT_MG42] = CG_RegisterMaterial("hintMg42", R_IMAGE_TRACK_HUD);
-    cgs.media.usableHintShaders[CURSOR_HINT_LMG] = CG_RegisterMaterial("hintLMGMount", R_IMAGE_TRACK_HUD);
-    cgs.media.usableHintShaders[CURSOR_HINT_HEALTH] = CG_RegisterMaterial("hintHealth", R_IMAGE_TRACK_HUD);
-    cgs.media.usableHintShaders[CURSOR_HINT_LADDER] = CG_RegisterMaterial("hintLadder", R_IMAGE_TRACK_HUD);
-    cgs.media.weaponHudIcons[0]               = CG_RegisterMaterial("hintFriendly", R_IMAGE_TRACK_HUD);           /* 0x3044b720 */
+    cgs.media.tracerShader             = trap_R_RegisterShader("gfx/misc/tracer", R_IMAGE_TRACK_EFFECT);     /* 0x3044b6e4, lm 4 */
+    cgs.media.selectShader             = trap_R_RegisterShader("gfx/2d/select", R_IMAGE_TRACK_HUD);          /* 0x3044b6dc */
+    cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE] = trap_R_RegisterShader("hintActivate", R_IMAGE_TRACK_HUD);
+    cgs.media.usableHintShaders[CURSOR_HINT_NOACTIVATE] = trap_R_RegisterShader("hintNoActivate", R_IMAGE_TRACK_HUD);
+    cgs.media.usableHintShaders[CURSOR_HINT_DOOR] = trap_R_RegisterShader("hintDoor", R_IMAGE_TRACK_HUD);
+    cgs.media.usableHintShaders[CURSOR_HINT_DOOR_LOCKED] = trap_R_RegisterShader("hintNoDoor", R_IMAGE_TRACK_HUD);
+    cgs.media.usableHintShaders[CURSOR_HINT_MG42] = trap_R_RegisterShader("hintMg42", R_IMAGE_TRACK_HUD);
+    cgs.media.usableHintShaders[CURSOR_HINT_LMG] = trap_R_RegisterShader("hintLMGMount", R_IMAGE_TRACK_HUD);
+    cgs.media.usableHintShaders[CURSOR_HINT_HEALTH] = trap_R_RegisterShader("hintHealth", R_IMAGE_TRACK_HUD);
+    cgs.media.usableHintShaders[CURSOR_HINT_LADDER] = trap_R_RegisterShader("hintLadder", R_IMAGE_TRACK_HUD);
+    cgs.media.weaponHudIcons[0]               = trap_R_RegisterShader("hintFriendly", R_IMAGE_TRACK_HUD);           /* 0x3044b720 */
 
-    cgs.media.stanceHudShaders[0]             = CG_RegisterMaterial("hudStanceStand", R_IMAGE_TRACK_HUD);         /* 0x3044bb24 */
-    cgs.media.stanceHudShaders[1]             = CG_RegisterMaterial("hudStanceCrouch", R_IMAGE_TRACK_HUD);        /* 0x3044bb28 */
-    cgs.media.stanceHudShaders[2]             = CG_RegisterMaterial("hudStanceProne", R_IMAGE_TRACK_HUD);         /* 0x3044bb2c */
-    cgs.media.stanceHudShaders[3]             = CG_RegisterMaterial("hudStanceSprint", R_IMAGE_TRACK_HUD);        /* 0x3044bb30 */
-    cgs.media.stanceHudShaders[4]             = CG_RegisterMaterial("hudStanceFlash", R_IMAGE_TRACK_HUD);         /* 0x3044bb34 */
-    cgs.media.stanceHudShaders[5]             = CG_RegisterMaterial("hudFatigueStand", R_IMAGE_TRACK_HUD);        /* 0x3044bb38 */
-    cgs.media.stanceHudShaders[6]             = CG_RegisterMaterial("hudFatigueCrouch", R_IMAGE_TRACK_HUD);       /* 0x3044bb3c */
-    cgs.media.stanceHudShaders[7]             = CG_RegisterMaterial("hudFatigueProne", R_IMAGE_TRACK_HUD);        /* 0x3044bb40 */
-    cgs.media.stanceHudShaders[8]             = CG_RegisterMaterial("hudFatigueSprint", R_IMAGE_TRACK_HUD);       /* 0x3044bb44 */
+    cgs.media.stanceHudShaders[0]             = trap_R_RegisterShader("hudStanceStand", R_IMAGE_TRACK_HUD);         /* 0x3044bb24 */
+    cgs.media.stanceHudShaders[1]             = trap_R_RegisterShader("hudStanceCrouch", R_IMAGE_TRACK_HUD);        /* 0x3044bb28 */
+    cgs.media.stanceHudShaders[2]             = trap_R_RegisterShader("hudStanceProne", R_IMAGE_TRACK_HUD);         /* 0x3044bb2c */
+    cgs.media.stanceHudShaders[3]             = trap_R_RegisterShader("hudStanceSprint", R_IMAGE_TRACK_HUD);        /* 0x3044bb30 */
+    cgs.media.stanceHudShaders[4]             = trap_R_RegisterShader("hudStanceFlash", R_IMAGE_TRACK_HUD);         /* 0x3044bb34 */
+    cgs.media.stanceHudShaders[5]             = trap_R_RegisterShader("hudFatigueStand", R_IMAGE_TRACK_HUD);        /* 0x3044bb38 */
+    cgs.media.stanceHudShaders[6]             = trap_R_RegisterShader("hudFatigueCrouch", R_IMAGE_TRACK_HUD);       /* 0x3044bb3c */
+    cgs.media.stanceHudShaders[7]             = trap_R_RegisterShader("hudFatigueProne", R_IMAGE_TRACK_HUD);        /* 0x3044bb40 */
+    cgs.media.stanceHudShaders[8]             = trap_R_RegisterShader("hudFatigueSprint", R_IMAGE_TRACK_HUD);       /* 0x3044bb44 */
 
     cgs.media.hudObjectiveReserved            = 0;   /* MOV [0x3044bb48],0 — reserved slot zeroed */
 
-    cgs.media.objectiveShaders[0]             = CG_RegisterMaterial("hudObjective", R_IMAGE_TRACK_HUD);           /* 0x3044bb4c */
-    cgs.media.objectiveShaders[1]             = CG_RegisterMaterial("hudObjectiveUp", R_IMAGE_TRACK_HUD);         /* 0x3044bb50 */
-    cgs.media.objectiveShaders[2]             = CG_RegisterMaterial("hudObjectiveDown", R_IMAGE_TRACK_HUD);       /* 0x3044bb54 */
+    cgs.media.objectiveShaders[0]             = trap_R_RegisterShader("hudObjective", R_IMAGE_TRACK_HUD);           /* 0x3044bb4c */
+    cgs.media.objectiveShaders[1]             = trap_R_RegisterShader("hudObjectiveUp", R_IMAGE_TRACK_HUD);         /* 0x3044bb50 */
+    cgs.media.objectiveShaders[2]             = trap_R_RegisterShader("hudObjectiveDown", R_IMAGE_TRACK_HUD);       /* 0x3044bb54 */
 
     /* The compass and hit-direction materials occupy the next media slots. */
-    cgs.media.compassFriendlyShaders[0] = CG_RegisterMaterial("gfx/hud/hud@objective_friendly.tga", R_IMAGE_TRACK_HUD);
-    cgs.media.compassFriendlyShaders[1] = CG_RegisterMaterial("gfx/hud/hud@objective_friendly_chat.tga", R_IMAGE_TRACK_HUD);
-    cgs.media.compassTankShaders[0] = CG_RegisterMaterial("gfx/hud/hud@objective_tank.tga", R_IMAGE_TRACK_HUD);
-    cgs.media.compassTankShaders[1] = CG_RegisterMaterial("gfx/hud/hud@objective_jeep.dds", R_IMAGE_TRACK_HUD);
-    cgs.media.compassTankShaders[2] = CG_RegisterMaterial("gfx/hud/hud@objective_flak_88.dds", R_IMAGE_TRACK_HUD);
-    cgs.media.hitDirectionShader = (qhandle_t)CG_RegisterMaterial("hudHitDirection", R_IMAGE_TRACK_HUD);
+    cgs.media.compassFriendlyShaders[0] = trap_R_RegisterShader("gfx/hud/hud@objective_friendly.tga", R_IMAGE_TRACK_HUD);
+    cgs.media.compassFriendlyShaders[1] = trap_R_RegisterShader("gfx/hud/hud@objective_friendly_chat.tga", R_IMAGE_TRACK_HUD);
+    cgs.media.compassTankShaders[0] = trap_R_RegisterShader("gfx/hud/hud@objective_tank.tga", R_IMAGE_TRACK_HUD);
+    cgs.media.compassTankShaders[1] = trap_R_RegisterShader("gfx/hud/hud@objective_jeep.dds", R_IMAGE_TRACK_HUD);
+    cgs.media.compassTankShaders[2] = trap_R_RegisterShader("gfx/hud/hud@objective_flak_88.dds", R_IMAGE_TRACK_HUD);
+    cgs.media.hitDirectionShader = (qhandle_t)trap_R_RegisterShader("hudHitDirection", R_IMAGE_TRACK_HUD);
 
     /* Three UI checkbox shaders via a DIRECT trap_R_RegisterShader(name, 5) — not the
      * load-screen-pumping wrapper. Each is preceded by an inlined load-screen update (the
@@ -190,24 +190,24 @@ void CG_RegisterGraphics(void)
                                 R_IMAGE_TRACK_HUD));
 
     /* Remaining 2D media handles. */
-    cgs.media.backTileShader   = CG_RegisterMaterial("gfx/2d/backtile", R_IMAGE_TRACK_HUD);      /* 0x3044b6f0 */
-    cgs.media.hudNoWeaponIcon  = CG_RegisterMaterial("hudNoWeaponIcon", R_IMAGE_TRACK_HUD);      /* 0x3044b6f4 */
-    cgs.media.flareShader      = CG_RegisterMaterial("flareShader", R_IMAGE_TRACK_EFFECT);       /* 0x3044bba0, lm 4 */
-    cgs.media.hudColorBar      = CG_RegisterMaterial("hudColorBar", R_IMAGE_TRACK_HUD);          /* 0x3044b6c0 */
-    cgs.media.hudAlliedIcon    = CG_RegisterMaterial("hudAlliedIcon", R_IMAGE_TRACK_HUD);        /* 0x3044b6bc */
-    cgs.media.hudAxisIcon      = CG_RegisterMaterial("hudAxisIcon", R_IMAGE_TRACK_HUD);          /* 0x3044b6b8 */
-    cgs.media.headiconAxisFlag = CG_RegisterMaterial("gfx/hud/headicon@axis_flag", R_IMAGE_TRACK_HUD);     /* 0x3044bbac */
-    cgs.media.headiconAlliesFlag = CG_RegisterMaterial("gfx/hud/headicon@allies_flag", R_IMAGE_TRACK_HUD); /* 0x3044bba8 */
+    cgs.media.backTileShader   = trap_R_RegisterShader("gfx/2d/backtile", R_IMAGE_TRACK_HUD);      /* 0x3044b6f0 */
+    cgs.media.hudNoWeaponIcon  = trap_R_RegisterShader("hudNoWeaponIcon", R_IMAGE_TRACK_HUD);      /* 0x3044b6f4 */
+    cgs.media.flareShader      = trap_R_RegisterShader("flareShader", R_IMAGE_TRACK_EFFECT);       /* 0x3044bba0, lm 4 */
+    cgs.media.hudColorBar      = trap_R_RegisterShader("hudColorBar", R_IMAGE_TRACK_HUD);          /* 0x3044b6c0 */
+    cgs.media.hudAlliedIcon    = trap_R_RegisterShader("hudAlliedIcon", R_IMAGE_TRACK_HUD);        /* 0x3044b6bc */
+    cgs.media.hudAxisIcon      = trap_R_RegisterShader("hudAxisIcon", R_IMAGE_TRACK_HUD);          /* 0x3044b6b8 */
+    cgs.media.headiconAxisFlag = trap_R_RegisterShader("gfx/hud/headicon@axis_flag", R_IMAGE_TRACK_HUD);     /* 0x3044bbac */
+    cgs.media.headiconAlliesFlag = trap_R_RegisterShader("gfx/hud/headicon@allies_flag", R_IMAGE_TRACK_HUD); /* 0x3044bba8 */
 
     /* " - models" phase banner (built inline, printed with LOADING... prefix). */
     CG_LoadingString(" - models");
 
-    cgs.media.voiceChatIcon    = (uint32_t)CG_RegisterMaterial("headiconVoiceChat", R_IMAGE_TRACK_UI);  /* 0x3044b6cc, lm 2 */
-    cgs.media.balloonShader  = CG_RegisterMaterial("headiconTalkBalloon", R_IMAGE_TRACK_UI);          /* 0x3044b6d0, lm 2 */
-    cgs.media.railCoreShader    = CG_RegisterMaterial("railCore", 1);   /* 0x3044b6c8, lm 1 (EBP=1 at the call site) */
+    cgs.media.voiceChatIcon    = (uint32_t)trap_R_RegisterShader("headiconVoiceChat", R_IMAGE_TRACK_UI);  /* 0x3044b6cc, lm 2 */
+    cgs.media.balloonShader  = trap_R_RegisterShader("headiconTalkBalloon", R_IMAGE_TRACK_UI);          /* 0x3044b6d0, lm 2 */
+    cgs.media.railCoreShader    = trap_R_RegisterShader("railCore", 1);   /* 0x3044b6c8, lm 1 (EBP=1 at the call site) */
 
     /* Second cgame media batch (black/white and friends). */
-    CG_RegisterScoreboardShaders();
+    CG_RegisterScoreboardGraphics();
 
     /* Zero the complete per-item and per-weapon render caches. The original
      * REP STOSD counts are 0x900 and 0x3880 dwords respectively, exactly the
@@ -226,8 +226,8 @@ void CG_RegisterGraphics(void)
      * at 0x3002c5fd puts that handle into 0x3044bba4 — the slot's mechanical
      * label "markShadowFadeShader" predates this proof; it actually holds the
      * wake material handle. */
-    cgs.media.shadowMarkShader     = CG_RegisterMaterial("markShadow", R_IMAGE_TRACK_EFFECT);   /* 0x3044bb9c, lm 4 */
-    cgs.media.wakeMarkShader = CG_RegisterMaterial("wake", R_IMAGE_TRACK_EFFECT);         /* 0x3044bba4, lm 4 */
+    cgs.media.shadowMarkShader     = trap_R_RegisterShader("markShadow", R_IMAGE_TRACK_EFFECT);   /* 0x3044bb9c, lm 4 */
+    cgs.media.wakeMarkShader = trap_R_RegisterShader("wake", R_IMAGE_TRACK_EFFECT);         /* 0x3044bba4, lm 4 */
 
     /* " - inline models" phase banner. */
     CG_LoadingString(" - inline models");
@@ -245,9 +245,9 @@ void CG_RegisterGraphics(void)
             int axis;
 
             Com_sprintf(name, sizeof(name), "*%i", i);          /* "*1", "*2", ... */
-            model = CG_RegisterModel(name, 7);
+            model = trap_R_RegisterModel(name, 7);
             /* 0x3002c67b: MOV [EBP*4+0x30448de8],EAX executes BEFORE the trap
-             * CALL at 0x3002c682 — the stored handle is CG_RegisterModel's
+             * CALL at 0x3002c682 — the stored handle is trap_R_RegisterModel's
              * return; the trap's own return value is discarded. */
             cgs.inlineDrawModel[i] = model;
             /* trap CG_R_MODEL_BOUNDS (0x4d): fills the two bounds vec3s read by
@@ -282,7 +282,7 @@ void CG_RegisterGraphics(void)
         }
         /* EDI begins at 0x304480e8 = &cgs.gameModels[1], while ESI begins at
          * CS_MODELS + 1 (0x196); element 0 is the empty-model sentinel. */
-        cgs.gameModels[i + 1] = CG_RegisterModel(cs, 7);
+        cgs.gameModels[i + 1] = trap_R_RegisterModel(cs, 7);
     }
 
     /* Precache the CS_EFFECTS config strings into cgs.effectDefs[1..79]; effect id 0 is unused
@@ -305,11 +305,11 @@ void CG_RegisterGraphics(void)
              * jumping to the code after it (CG_RegisterImpactEffects). */
             break;
         }
-        if (CG_ShellShockLoad(cs) == 0) {
+        if (CG_LoadShellShockCvars(cs) == 0) {
             /* 0x3002c7f8: CG_Error(fmt, cs) directly (fmt + one arg), NOT via va. */
             CG_Error("couldn't register shell shock '%s' -- see console\n", cs);
         }
-        CG_SetShellShockParams(&cgs.shellshocks[i + 1]);
+        CG_SetShellShockParmsFromCvars(&cgs.shellshocks[i + 1]);
     }
 
     /*

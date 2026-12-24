@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3002dcf0..0x3002dded
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002dcf0_3002dded.mcode
 //
-// CG_RegisterMenuAssets — precache the ui_shared.c cachedAssets_t scrollbar,
+// CG_AssetCache — precache the ui_shared.c cachedAssets_t scrollbar,
 // slider, and gradient-bar shaders used by the in-game menu/HUD widgets.
 //
 // The .mcode header's mechanical name "PlayerCmd_takeWeapon" is a pure size
@@ -35,7 +35,7 @@
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
 
-void CG_RegisterMenuAssets(void)
+void CG_AssetCache(void)
 {
     /* 0x3002dcf0..0x3002dd08: gradient bar */
     CG_DrawInformation(qfalse);

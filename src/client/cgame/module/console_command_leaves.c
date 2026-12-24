@@ -5,7 +5,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-void CG_Tcmd_f(void) /* 0x30017210 */
+void CG_TargetCommand_f(void) /* 0x30017210 */
 {
     int32_t target = cg.crosshairClientNum;
     int32_t expiry =
@@ -49,12 +49,12 @@ void CG_LoadHud_f(void) /* 0x30017380 */
 void CG_ShellShock_Save_f(void) /* 0x300175f0 */
 {
     if (trap_Argc() != 2) {
-        Com_PrintMessage("USAGE: cg_shellshock_save <name>\n");
+        CG_Printf("USAGE: cg_shellshock_save <name>\n");
         return;
     }
     char name[64];
     trap_Argv(1, name, sizeof(name));
-    CG_ShellShockSave(name);
+    CG_SaveShellShockCvars(name);
 }
 
 void CG_TellTarget_f(void) /* 0x30017660 */
@@ -76,7 +76,7 @@ void CG_TeamVoiceChat_f(void) /* 0x30017820 */
     snapshot_t *snap = cg.snap;
     if (snap != NULL && snap->ps.pmType != PM_TYPE_INTERMISSION &&
         (snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) == 0) {
-        Com_PrintMessage("%s\n", CG_SafeTranslateString_Internal("cgame", "CGAME_NOSPECTATORVOICECHAT"));
+        CG_Printf("%s\n", CG_SafeTranslateString_Internal("cgame", "CGAME_NOSPECTATORVOICECHAT"));
         return;
     }
     char token[64];

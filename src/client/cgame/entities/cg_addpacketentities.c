@@ -15,10 +15,10 @@
  * that (1) advances every incoming-snapshot entity's DObj animation, (2) rebuilds
  * the local player's predicted-event centity from the predicted playerState, and
  * (3) adds every snapshot entity — plus that predicted-event centity — to the
- * render/sound scene via CG_AddCEntity (0x30022170). Proven from:
+ * render/sound scene via CG_ProcessEntity (0x30022170). Proven from:
  *   - iterating cg.nextSnap->entities[0..numEntities) twice (stride 0xf4 = the
  *     CoD entityState_t size), the classic CG_AddPacketEntities loop shape;
- *   - CG_AddCEntity (0x30022170) being invoked on each entity and on
+ *   - CG_ProcessEntity (0x30022170) being invoked on each entity and on
  *     cg.predictedPlayerEntity, i.e. adding client entities to the scene;
  *   - BG_PlayerStateToEntityState (0x30006590) projecting cg.predictedPlayerState
  *     into the local-player entityState template, then MOVSD.REP-copying that
@@ -73,12 +73,12 @@ void CG_AddPacketEntities(void)
             float frameMilliseconds = (float)cg.frametime;
             float dtSeconds = (float)(
                 (WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
-            trap_DObjAdvanceServerTime(dObjHandle, dtSeconds);
+            trap_DObjUpdateInfo(dObjHandle, dtSeconds);
 
             /* 3001f883: re-read cg.nextSnap->entities[i].number into EDI, then
-             * CG_SetGunHandFromNotetracks(entityNum) (CALL 0x3001f760). The reload
+             * CG_ProcessClientNoteTracks(entityNum) (CALL 0x3001f760). The reload
              * is the compiler re-fetching the entity number across the trap call. */
-            CG_SetGunHandFromNotetracks(cg.nextSnap->entities[i].number);
+            CG_ProcessClientNoteTracks(cg.nextSnap->entities[i].number);
         }
     }
 
@@ -193,20 +193,20 @@ void CG_AddPacketEntities(void)
             float frameMilliseconds = (float)cg.frametime;
             float dtSeconds = (float)(
                 (WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
-            trap_DObjAdvanceServerTime(dObjHandle, dtSeconds);
-            /* 3001faa2: CG_SetGunHandFromNotetracks(cg.nextSnap->ps.psClientNum). */
-            CG_SetGunHandFromNotetracks(cg.nextSnap->ps.psClientNum);
+            trap_DObjUpdateInfo(dObjHandle, dtSeconds);
+            /* 3001faa2: CG_ProcessClientNoteTracks(cg.nextSnap->ps.psClientNum). */
+            CG_ProcessClientNoteTracks(cg.nextSnap->ps.psClientNum);
         }
 
         /* 3001fab6: add the predicted-event centity to the scene when its eType
-         * is below ET_EVENTS, the ordinary CG_AddCEntity switch domain. */
+         * is below ET_EVENTS, the ordinary CG_ProcessEntity switch domain. */
         {
             centity_t *predicted = &cg.predictedPlayerEntity;
             if (predicted->currentState.eType < ET_EVENTS) {
                 /* 3001fabf: CG_CalcEntityLerpPositions(predicted) (stack arg). */
                 CG_CalcEntityLerpPositions(predicted);
-                /* 3001facc: CG_AddCEntity(predicted) (EAX=cent). */
-                CG_AddCEntity(predicted);
+                /* 3001facc: CG_ProcessEntity(predicted) (EAX=cent). */
+                CG_ProcessEntity(predicted);
             }
         }
     }
@@ -223,8 +223,8 @@ void CG_AddPacketEntities(void)
         if (cent->currentState.eType < ET_EVENTS) {
             /* 3001fb09: CG_CalcEntityLerpPositions(cent) (stack arg). */
             CG_CalcEntityLerpPositions(cent);
-            /* 3001fb14: CG_AddCEntity(cent) (EAX=cent). */
-            CG_AddCEntity(cent);
+            /* 3001fb14: CG_ProcessEntity(cent) (EAX=cent). */
+            CG_ProcessEntity(cent);
         }
     }
 

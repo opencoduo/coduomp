@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003c630..0x3003c742
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003c630_3003c742.mcode
 //
-// CG_ShellShockCalcVibrate — advance the shellshock screen-blur displacement
+// CG_UpdateShellShockCamera — advance the shellshock screen-blur displacement
 // for the current frame. This is the third of the three per-frame sub-updates the
 // shellshock dispatcher CG_UpdateShellShock (0x3003c750) fans out to, alongside the
 // camera update (0x3003c230) and the mouse-input update
@@ -14,7 +14,7 @@
 // script-arg parse, no enum validation, and no trap/syscall of its own. It is pure
 // x87 float math that reads a blur-parameter block and a precomputed noise table and
 // stores the two screen-blur components. The same-module PPC bank proves the
-// CG_ShellShockCalcVibrate source identity.
+// CG_UpdateShellShockCamera source identity.
 //
 // ABI: EAX = duration, EDX = the shellshock parameter block, [ESP+0x18] = elapsed.
 // Proven at the sole call site 0x3003c778 (`MOV ESI,elapsed`/`MOV EAX,EDI(duration)`/
@@ -60,7 +60,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-void CG_ShellShockCalcVibrate(int32_t duration,
+void CG_UpdateShellShockCamera(int32_t duration,
                               const shellshock_t *params,
                               int32_t elapsed)
 {

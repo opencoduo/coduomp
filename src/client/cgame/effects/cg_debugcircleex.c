@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001db70..0x3001dc8e
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001db70_3001dc8e.mcode
 //
-// CG_DebugCircleEx — draw a debug circle/arc as a 16-point fan connected by 15
+// CG_DebugArc — draw a debug circle/arc as a 16-point fan connected by 15
 // debug lines. Around `center`, it lays down 16 points on a circle of the given
 // `radius`, sweeping from `startAngle` to `endAngle`, then issues one
 // CG_ADD_DEBUG_LINE (cgame trap 202) per adjacent point pair in `color`.
@@ -11,9 +11,9 @@
 // builtin, and this function does no damage — it computes sin/cos ring points and
 // calls the debug-line trap. It sits immediately after CG_DebugBox (0x3001d970)
 // in the same debug-draw cluster; the same-module PPC bank (cgame_mp.dll) lists
-// CG_DebugArc / CG_DebugCircleEx / CG_DebugBox as neighbors. The explicit
+// CG_DebugArc / CG_DebugArc / CG_DebugBox as neighbors. The explicit
 // start/end angle range (the "Ex" arc bounds) plus the 16-point sin/cos ring name
-// this the circle/arc variant CG_DebugCircleEx. Name is role-derived from the PPC
+// this the circle/arc variant CG_DebugArc. Name is role-derived from the PPC
 // bank + behavior; exact spelling (Circle vs CircleEx vs Arc) not binary-proven.
 //
 // Register-arg ABI (this i386 build): `center` arrives in EAX (moved to ESI and
@@ -69,7 +69,7 @@ enum {
     CG_DEBUG_CIRCLE_POINTS = 16   /* CMP EDI,0x10 in the point-build loop */
 };
 
-void CG_DebugCircleEx(const vec3_t center, int flag, float radius,
+void CG_DebugArc(const vec3_t center, int flag, float radius,
                       float startAngle, float endAngle,
                       const float color[4], int param)
 {

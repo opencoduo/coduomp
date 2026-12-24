@@ -23,7 +23,7 @@ void CG_QuickMap_f(void) /* 0x30017750 */
     cgame_compat_open_active_player_menu("UIMENU_QUICKMAP");
 }
 
-void CG_OpenWMPurchase_f(void) /* 0x30017720 */
+void CG_Purchase_f(void) /* 0x30017720 */
 {
     cgame_compat_open_active_player_menu("UIMENU_WM_PURCHASE");
 }
@@ -59,7 +59,7 @@ void CG_AddLagometerFrameInfo(void) /* 0x30018a10 */
         coduo_int32_from_bits((uint32_t)lagometer.frameCount + 1u);
 }
 
-void CG_AdjustFrom640(float *x, float *y) /* 0x3001c4c0 */
+void UnresolvedFunction_3001c4c0(float *x, float *y) /* 0x3001c4c0 */
 {
     *x *= cgs.screenXScale;
     *y *= cgs.screenYScale;

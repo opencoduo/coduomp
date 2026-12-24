@@ -145,7 +145,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
 
     if ((cg.nextSnap->ps.playerStateFlags &
          CG_FRAME_VIEW_KICK_FLAG_0x80000) != 0) {
-        CG_UpdateViewKick();
+        CG_KickAngles();
     } else {
         cg.viewKickVel[0] = 0.0f;
         cg.viewKickVel[1] = 0.0f;
@@ -158,16 +158,16 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     cameraClipped = CG_CalcViewValues();
 
     if (cg.lockedViewFace == 0) {
-        CG_CalcViewShake();
+        CG_ShakeCamera();
         AnglesToAxisNegRight(cg.refdef.viewaxis, cg.refdefViewAngles);
-        CG_UpdateShellShockCamera();
+        CG_PerturbCamera();
     }
 
     CG_DrawSkyBoxPortal();
     trap_FX_AdjustTime(cg.time);
     trap_FX_AdjustCamera(&cg.refdef);
 
-    CG_UpdatePeriodicEffect();
+    updateTestFX();
     CG_AddPacketEntities();
     CG_AddMarks();
     CG_AddLocalEntities();
@@ -182,7 +182,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     if (cg_weaponSelect_vmCvar.integer < 0 || cg_weaponSelect_vmCvar.integer > bg_numWeapons) {
         int32_t slot;
 
-        Com_PrintMessage(cg_invalidWeaponSelectWarning,
+        CG_Printf(cg_invalidWeaponSelectWarning,
                          cg_weaponSelect_vmCvar.integer, bg_numWeapons);
 
         /* 0x3004266f..0x300426b5: replay every nonzero inventory-slot byte
@@ -226,6 +226,6 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     trap_MSS_UpdateLoopingSounds();
 
     if (cg_stats_vmCvar.integer != qfalse) {
-        Com_PrintMessage(cg_clientFrameDiagnostic, cg.clientFrame);
+        CG_Printf(cg_clientFrameDiagnostic, cg.clientFrame);
     }
 }

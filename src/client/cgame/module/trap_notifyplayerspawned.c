@@ -4,7 +4,7 @@
 
 /* Pass one integer to the engine's say-line draw service. The original wrapper
  * forwards value (EAX) with syscall 0x1e (CG_NOTIFY_PLAYER_SPAWNED). */
-void trap_NotifyPlayerSpawned(int32_t value)
+void trap_DrawSay(int32_t value)
 {
     cgame_syscall(CG_NOTIFY_PLAYER_SPAWNED, value);
 }

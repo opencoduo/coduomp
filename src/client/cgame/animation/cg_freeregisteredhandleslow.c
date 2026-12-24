@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x300163d0..0x300163fe
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300163d0_300163fe.mcode
 //
-// CG_FreeRegisteredHandlesLow — release the low block (table indices 0..63) of
+// CG_FreeClientDObjInfo — release the low block (table indices 0..63) of
 // the parallel "DObj info" registration table (cg.dObjInfoKeys[] at 0x30487af8 /
 // cg.dObjInfoHandles[] at 0x30488af4) and null both arrays for each freed slot.
 //
@@ -24,7 +24,7 @@
 // DObj-info arrays. (The mechanical globals export even mislabeled slot 0 of
 // those arrays as "pm_clearaimdownsightflag" because this was the first writer to
 // touch the datum — see globals.c; the array shape has since been repaired.) The
-// name CG_FreeRegisteredHandlesLow is the caller-observed role name already
+// name CG_FreeClientDObjInfo is the caller-observed role name already
 // recorded in client_recovered.h for 0x300163d0; adopted here. Exact original
 // engine/source symbol unproven (no cgame syscall-id name table recovered);
 // role-named from behavior + call graph.
@@ -39,14 +39,14 @@
 
 /* Number of low-block table entries freed by this helper (indices 0..63); the
  * high helper at 0x30016470 covers 64..1022. Loop bound: CMP ESI,0x40 / JL. */
-void CG_FreeRegisteredHandlesLow(void)
+void CG_FreeClientDObjInfo(void)
 {
     int32_t i;
 
     for (i = 0; i < CG_DOBJINFO_LOW_COUNT; i++) {
         /* 0x300163d6..0x300163eb: PUSH 1; PUSH i; PUSH 0xa8; CALL [cgame_syscall];
          * ADD ESP,0xc. Release the registration keyed by table index i. */
-        trap_SafeClientDObjFree(i, 1);
+        trap_SafeDObjFree(i, 1);
 
         /* 0x300163e4 / 0x300163ee: both arrays zeroed for this slot (EDI == 0). */
         cg.dObjInfoKeys[i] = 0;

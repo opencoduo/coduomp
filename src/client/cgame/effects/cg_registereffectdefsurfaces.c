@@ -6,7 +6,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001dcc0..0x3001dd2e
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001dcc0_3001dd2e.mcode
 //
-// CG_RegisterEffectDefSurfaces: register the engine effect handles for every
+// CG_RegisterImpactEffectsOfType: register the engine effect handles for every
 // surface type of one effect type, returning the number of surface slots that were
 // missing a definition (so the caller can report a total).
 //
@@ -54,11 +54,11 @@
 //   3001dce1 PUSH ESI                                     CG_SURFACE_TYPE_TO_NAME arg = i
 //   3001dce2 PUSH 0xc9                                    command = CG_SURFACE_TYPE_TO_NAME
 //   3001dce7 CALL [cgame_syscall]                         EAX = surfaceName(i)
-//   3001dced PUSH EAX                                     Com_PrintMessage 2nd %s
+//   3001dced PUSH EAX                                     CG_Printf 2nd %s
 //   3001dcee MOV EAX,[ESP+0x20]                           = effectTypeName (arg0)
-//   3001dcf2 PUSH EAX                                     Com_PrintMessage 1st %s
+//   3001dcf2 PUSH EAX                                     CG_Printf 1st %s
 //   3001dcf3 PUSH 0x30077104                              format string
-//   3001dcf8 CALL 0x3002b2b0                              Com_PrintMessage(fmt,...)
+//   3001dcf8 CALL 0x3002b2b0                              CG_Printf(fmt,...)
 //   3001dcfd ADD ESP,0x14                                 pop 5 dwords (2 trap + 3 print)
 //   3001dd00 INC EBX                                      ++missing
 //  store-zero path (0x3001dd01):
@@ -87,7 +87,7 @@ enum {
     CG_SURFACE_MAX_INDEX = 23     /* CMP ESI,0x17 / JZ: index exempt from the warning */
 };
 
-int32_t CG_RegisterEffectDefSurfaces(const effectDef_t *defs,
+int32_t CG_RegisterImpactEffectsOfType(const effectDef_t *defs,
                                      const char *effectTypeName,
                                      qhandle_t *handles)
 {
@@ -103,7 +103,7 @@ int32_t CG_RegisterEffectDefSurfaces(const effectDef_t *defs,
             if (defs[i].name[1] == 0 && i != CG_SURFACE_MAX_INDEX) {
                 const char *surfaceName =
                     (const char *)(intptr_t)cgame_syscall(CG_SURFACE_TYPE_TO_NAME, i);
-                Com_PrintMessage(
+                CG_Printf(
                     "no entry for effect type '%s' on surface type '%s'\n",
                     effectTypeName, surfaceName);
                 ++missing;

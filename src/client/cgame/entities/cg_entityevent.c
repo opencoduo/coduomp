@@ -54,7 +54,7 @@
 #include <stddef.h>
 
 /* The vmCvar_t handle at 0x30413100 that the taunt/voice events set via
- * trap_Cvar_SetValue. Kept as its mechanical 32-bit slot; treated as a vmCvar_t at
+ * trap_Cvar_SetVar. Kept as its mechanical 32-bit slot; treated as a vmCvar_t at
  * the call boundary. Exact cvar name unresolved. */
 
 /* The event callees below now use their centrally declared recovered names.
@@ -166,7 +166,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted)
     /* --- ZERO EVENT trace ------------------------------------------------- */
     if (event == EV_NONE) {
         if (cg_debugevents_vmCvar.integer) {
-            Com_PrintMessage("CG_EntityEvent:ZERO EVENT\n");
+            CG_Printf("CG_EntityEvent:ZERO EVENT\n");
         }
         return;
     }
@@ -185,12 +185,12 @@ void CG_EntityEvent(centity_t *self, int event, int predicted)
     if (cg_debugevents_vmCvar.integer) {
         /* 0x3002285a..0x30022863: PUSH EDI(event); PUSH ECX(entityNum); PUSH fmt
          * — entityNum is the first vararg, event the second. */
-        Com_PrintMessage("ent:%3i  event:%3i ", self->currentState.number, event);
+        CG_Printf("ent:%3i  event:%3i ", self->currentState.number, event);
         /* 0x30022868 reloads the cvar after the first print. Preserve that
          * second gate in case the callback changes the cached value. */
         if (cg_debugevents_vmCvar.integer) {
             const char *eventName = cg_eventNames[event];
-            Com_PrintMessage("CG_EntityEvent:%s\n", eventName);
+            CG_Printf("CG_EntityEvent:%s\n", eventName);
         }
     }
 
@@ -354,7 +354,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted)
         if (cg_eventDemoGate != 0) {
             return;
         }
-        trap_Cvar_SetValue(&cl_stance_vmCvar, voice);
+        trap_Cvar_SetVar(&cl_stance_vmCvar, voice);
         return;
     }
 
@@ -439,7 +439,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted)
         }
         if ((cg.snap->ps.playerStateFlags & WEAPON_FIRE_FLAGS) != 0
             && (uint32_t)self->currentState.number == (uint32_t)cg.snap->ps.psClientNum) {
-            CG_SetSelectedWeapon(wparm);
+            CG_ItemPickup(wparm);
         }
         return;
     }
@@ -453,7 +453,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted)
         }
         if ((cg.snap->ps.playerStateFlags & WEAPON_FIRE_FLAGS) != 0
             && (uint32_t)self->currentState.number == (uint32_t)cg.snap->ps.psClientNum) {
-            CG_SetSelectedWeapon(wparm);
+            CG_ItemPickup(wparm);
         }
         return;
     }
@@ -948,7 +948,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted)
         return;
 
     case EV_DEBUG_LINE:  /* 0xc2, 0x300234e6 */
-        CG_AddLightningBeam(self);
+        CG_Beam(self);
         return;
 
     case EV_PLAY_FX:  /* 0xc3, 0x300234f5 */

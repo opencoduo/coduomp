@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 /*
- * CG_DrawExpiringIconGrid (0x3001b170)
+ * CG_DrawPerformanceWarnings (0x3001b170)
  *
  * NAME ADJUDICATION: the mechanical `# name Com_Compress` in the .mcode is a pure
  * size-guess (win size 0x13b == corpus size 0x13b) and is REJECTED — the machine
@@ -48,7 +48,7 @@
  *   .rdata floats: 32.0f [0x3007bdd0], 34.0f [0x3007bf20], 68.0f [0x3007bf1c]
  */
 
-void CG_DrawExpiringIconGrid(void)
+void CG_DrawPerformanceWarnings(void)
 {
     /* now = (int32_t)cgame_syscall(CG_MILLISECONDS): engine milliseconds. Single dword pushed,
      * left on the stack and folded into the later combined ADD ESP,0x10 cleanup. */
@@ -60,7 +60,7 @@ void CG_DrawExpiringIconGrid(void)
      * id last; caller cleans them with the same ADD ESP,0x10. */
     const statmon_entry_t *list;
     int32_t count;
-    trap_GetExpiringIconList(&list, &count);
+    trap_GetStatsArray(&list, &count);
 
     /* Grid cursor in virtual 640x480 space (MOV [esp+8]=2.0f, [esp+0xc]=200.0f). */
     float x = 2.0f;

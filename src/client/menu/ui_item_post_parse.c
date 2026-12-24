@@ -7,7 +7,7 @@
 
 void Com_Printf(const char *format, ...);
 
-void Item_PostParse(itemDef_t *item)
+void Item_InitControls(itemDef_t *item)
 {
     if (item == NULL || item->type != ITEM_TYPE_LISTBOX)
         return;

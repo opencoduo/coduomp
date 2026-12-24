@@ -29,7 +29,7 @@
 //     present with cgame_syscall(CG_UPDATE_SCREEN). The pump only runs when
 //     cg.snap == NULL AND the reentry latch cg_updateScreenActive == 0, exactly the
 //     CG_DrawActive loading-screen gate. The first pump calls the wrapper
-//     CG_DrawFilledBarStyled (0x3001c860); the second inlines that wrapper's body
+//     CG_HorizontalPercentBar (0x3001c860); the second inlines that wrapper's body
 //     (same {0.5,0.5,0.5,0.3}/{1,1,1,0.3} colors, flags 0x18, rect 200,468,240,10)
 //     into a direct CG_FilledBar (0x3001c5d0) call — semantically identical.
 //   * Config-string reads are inlined as
@@ -47,7 +47,7 @@
 // __security_check_cookie 0x30061639 on exit), the Q_atoi JMP-thunk (0x3005b6ce ->
 // 0x3005b646, modeled as coduo_crt_atoi), the interleaved x87 stretch-pic frame
 // build, and the register-argument ABIs of Info_ValueForKey (ECX/EBX),
-// CG_DrawFilledBarStyled/CG_FilledBar (EBX/ECX/EDX). Omitted from the body.
+// CG_HorizontalPercentBar/CG_FilledBar (EBX/ECX/EDX). Omitted from the body.
 
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
@@ -192,7 +192,7 @@ cgame_compat_register_assets_loading_pump(void)
 
     if (expectedHunkUsage > 0) {                        /* 0x30038aa9 TEST + 0x30038acf JLE */
         int32_t currentHunkUsage = coduo_int32_from_bits(
-            (uint32_t)trap_Hunk_Used()); /* 0x30038ad1 trap(0x3f) */
+            (uint32_t)trap_hunkUsed()); /* 0x30038ad1 trap(0x3f) */
         /* 0x30038add FILD currentHunkUsage; 0x30038ae4 FIDIV expectedHunkUsage keep
          * both byte counts exact (they exceed 2^24, so (float) casts would round --
          * Class 4). 0x30038ae8 FST(float) stores the rounded fraction but *keeps*
@@ -204,7 +204,7 @@ cgame_compat_register_assets_loading_pump(void)
         if (frac > 1.0f) {                              /* 0x30038aec FCOMP 1.0; TEST 0x41 */
             loadFraction = 1.0f;                        /* 0x30038af9 store 0x3f800000 */
         }
-        CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x30038b1a */
+        CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x30038b1a */
     }
 
     /* Force an out-of-frame present so the load screen animates, then release the
@@ -237,7 +237,7 @@ void CG_SetConfigValues(void)
          index < CS_SCRIPTMENUS + CS_SCRIPTMENUS_COUNT; index++) {
         const char *name = cgame_compat_config_string_inline(index);
         if (name[0] != '\0' &&
-            trap_R_RegisterMenu(name) == 0) {
+            trap_UI_LoadMenu(name) == 0) {
             CG_Error("Could not load script menu file '%s'\n", name);
         }
     }
@@ -250,10 +250,10 @@ void CG_SetConfigValues(void)
         (void)cgame_syscall(CG_R_REGISTERSHADER, (intptr_t)name, R_IMAGE_TRACK_HUD);
     }
 
-    /* HUD materials [38, 53): register each via CG_RegisterMaterial (no pump).
+    /* HUD materials [38, 53): register each via trap_R_RegisterShader (no pump).
      * (0x30038b50..0x30038b8b.) */
     for (index = CS_HEAD_ICONS; index < CS_LOCATIONS; index++) {
-        (void)CG_RegisterMaterial(cgame_compat_config_string_inline(index),
+        (void)trap_R_RegisterShader(cgame_compat_config_string_inline(index),
                                   R_IMAGE_TRACK_HUD);
     }
 

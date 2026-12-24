@@ -5,7 +5,7 @@
 #include "client/cgame/globals.h"
 
 /*
- * CG_DrawDebugFadeElement (0x3001b070)
+ * CG_DrawMiniConsole (0x3001b070)
  *
  * A member of the developer HUD / debug-draw cluster (0x3001af10..0x3001d264),
  * sibling of CG_DrawFixedFadeElement (0x3001b0f0). When its developer/debug gate
@@ -52,7 +52,7 @@
  * one definition instead of each carrying a divergent file-local copy).
  */
 
-void CG_DrawDebugFadeElement(void)
+void CG_DrawMiniConsole(void)
 {
     int32_t gate = con_minicon_vmCvar.integer;
     float alpha;
@@ -84,5 +84,5 @@ void CG_DrawDebugFadeElement(void)
      * promoted to double; the trap's CG_FloatBits reproduces that exactly. Exactly four
      * dwords are pushed (id + three args) and cleaned by ADD ESP,0x10.
      */
-    trap_DrawDebugFadeElement(a, b, alpha);
+    trap_DrawMiniConsole(a, b, alpha);
 }

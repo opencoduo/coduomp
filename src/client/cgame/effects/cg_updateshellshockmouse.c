@@ -51,7 +51,7 @@ void CG_UpdateShellShockMouse(shellshock_t *params, int32_t startTime,
     /* [ECX+0x68]: disabled mouse effect restores neutral limits. */
     if (params->mouseEnabled == 0) {
         cg.shellshockMouseSensitivityScale = 1.0f;
-        trap_SetShellshockMouseLimits(0.0f, 0.0f);
+        trap_CapTurnRate(0.0f, 0.0f);
         return;
     }
 
@@ -87,7 +87,7 @@ void CG_UpdateShellShockMouse(shellshock_t *params, int32_t startTime,
             float color = invFrac * params->mouseMaxPitchSpeed;
             float alpha = invFrac * params->mouseMaxYawSpeed;
 
-            trap_SetShellshockMouseLimits(color, alpha);
+            trap_CapTurnRate(color, alpha);
             return;
         }
         /* frac == 1.0f exactly: fall through to the finished end-state below. */
@@ -96,5 +96,5 @@ void CG_UpdateShellShockMouse(shellshock_t *params, int32_t startTime,
     /* Finished (t >= duration, or frac exactly 1.0f): use the end-state values. */
     cg.shellshockMouseSensitivityScale = params->mouseSensitivityScale;
 
-    trap_SetShellshockMouseLimits(params->mouseMaxPitchSpeed, params->mouseMaxYawSpeed);
+    trap_CapTurnRate(params->mouseMaxPitchSpeed, params->mouseMaxYawSpeed);
 }

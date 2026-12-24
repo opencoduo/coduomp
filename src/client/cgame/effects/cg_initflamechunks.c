@@ -31,10 +31,10 @@
 //   0x300279f8 CALL CG_ClearFlameChunks (0x30025570).
 //   loop1 0x30027a00..0x30027a2f: EBX = 0..42 (CMP EBX,0x2b / JL):
 //              Com_sprintf(buf, 64, "flamethrowerFire%i", EBX + 2);
-//              cg_flameFireMaterials[EBX] = CG_RegisterMaterial(buf, 4);
+//              cg_flameFireMaterials[EBX] = trap_R_RegisterShader(buf, 4);
 //   loop2 0x30027a33..0x30027a63: EBX = 0..5 (via EBP = EBX+1; CMP EBX,6 / JL):
 //              Com_sprintf(buf, 64, "flameSmoke%i", EBX + 1);
-//              cg_flameSmokeMaterials[EBX] = CG_RegisterMaterial(buf, 4).
+//              cg_flameSmokeMaterials[EBX] = trap_R_RegisterShader(buf, 4).
 //   0x30027a65 PUSH "fx/smoke/smoke_flamethrower.efx"; PUSH 0xe2; CALL [cgame_syscall]
 //              -> cgs.media.flameSmokeEffect      = cgame_syscall(CG_FX_REGISTER_EFFECT, name).
 //   0x30027a75 PUSH "fx/smoke/smoke_flamethrower_lg.efx"; PUSH 0xe2; CALL syscall
@@ -69,14 +69,14 @@ void CG_InitFlameChunks(void)
      * counter passed to the format is EBX + 2 (LEA EAX,[EBX+2]); loop bound EBX < 0x2b. */
     for (i = 0; i < 43; ++i) {
         Com_sprintf(nameBuf, 64, "flamethrowerFire%i", i + 2);
-        cg_flameFireMaterials[i] = CG_RegisterMaterial(nameBuf, 4);
+        cg_flameFireMaterials[i] = trap_R_RegisterShader(nameBuf, 4);
     }
 
     /* loop2 0x30027a33: register the flame-smoke sprite materials.
      * counter passed to the format is EBX + 1 (LEA EBP,[EBX+1]); loop bound EBX < 6. */
     for (i = 0; i < 6; ++i) {
         Com_sprintf(nameBuf, 64, "flameSmoke%i", i + 1);
-        cg_flameSmokeMaterials[i] = CG_RegisterMaterial(nameBuf, 4);
+        cg_flameSmokeMaterials[i] = trap_R_RegisterShader(nameBuf, 4);
     }
 
     /* 0x30027a65 / 0x30027a75: register the two flamethrower smoke effects.

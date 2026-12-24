@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30025c60..0x30025ccf
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30025c60_30025ccf.mcode
 //
-// CG_AdvanceFlameChunkSize (0x30025c60) — advance one flame chunk's radius
+// CG_AdjustFlameSize (0x30025c60) — advance one flame chunk's radius
 // (+0xe4) toward its target startSpeedBits (+0x5c) at a per-frame rate, then clamp
 // it to the flame subsystem maximum (290.0).
 //
@@ -29,7 +29,7 @@
 // Consumed both as the FCOMP compare bound and as the clamp value.
 #define CG_FLAME_SIZE_MAX 290.0f
 
-void CG_AdvanceFlameChunkSize(flameChunk_t *f /* EAX */, int32_t flameTime)
+void CG_AdjustFlameSize(flameChunk_t *f /* EAX */, int32_t flameTime)
 {
     // 30025c63: if (radius < startSpeedBits) advance toward the target.
     // FCOMP radius vs startSpeedBits (a float here); TEST AH,0x5; JP skips the

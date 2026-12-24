@@ -4,7 +4,7 @@
 
 /* Reset the UI for a map restart. The original wrapper pushes only syscall
  * 0x7e (CG_MAP_RESTART_RESET_RENDERER). */
-void trap_MapRestartResetRenderer(void)
+void trap_UI_CloseAllMenus(void)
 {
     cgame_syscall(CG_MAP_RESTART_RESET_RENDERER);
 }

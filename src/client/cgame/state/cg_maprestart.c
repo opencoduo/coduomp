@@ -6,7 +6,7 @@
 // REJECTED: it is a broad corpus name attached by a size match (win 0x1e1 vs
 // 0x1e0) with no supporting behavior, and this function draws nothing. The body
 // is self-identifying: when the developer/debug-print flag is set it emits the
-// literal "CG_MapRestart\n" (0x3007a324) via Com_PrintMessage, then tears down and
+// literal "CG_MapRestart\n" (0x3007a324) via CG_Printf, then tears down and
 // re-initialises the cgame local-entity / mark-poly / weapon subsystems and forces
 // a handful of cvars back to their restart defaults. The name CG_MapRestart is
 // taken from that print string.
@@ -34,18 +34,18 @@
 
 void CG_MapRestart(qboolean restart)
 {
-    /* if (cg_showmiss_vmCvar.integer) Com_PrintMessage("CG_MapRestart\n");
-     *   MOV EAX,[cg_showmiss_vmCvar.integer]; CMP EAX,0(ESI); JZ; PUSH str; CALL Com_PrintMessage; ADD ESP,4. */
+    /* if (cg_showmiss_vmCvar.integer) CG_Printf("CG_MapRestart\n");
+     *   MOV EAX,[cg_showmiss_vmCvar.integer]; CMP EAX,0(ESI); JZ; PUSH str; CALL CG_Printf; ADD ESP,4. */
     if (cg_showmiss_vmCvar.integer != 0) {
-        Com_PrintMessage("CG_MapRestart\n");
+        CG_Printf("CG_MapRestart\n");
     }
 
-    /* if (cgs.localServer) { cgame_syscall(0xcc, 1); InitWeaponInfo(); }
+    /* if (cgs.localServer) { cgame_syscall(0xcc, 1); BG_SetupWeaponInfo(); }
      *   CMP [cgs.localServer],0; JZ; PUSH 1; PUSH 0xcc; CALL *cgame_syscall; ADD ESP,8;
      *   CALL 0x30010df0. */
     if (cgs.localServer != 0) {
         cgame_syscall(CG_FREE_WEAPON_INFO_MEMORY, 1);
-        InitWeaponInfo();
+        BG_SetupWeaponInfo();
     }
 
     /* Reset the center-print / weapon-select / fade-overlay timers and the
@@ -61,7 +61,7 @@ void CG_MapRestart(qboolean restart)
      * two post-init engine traps that always follow this pair in the reset paths. */
     CG_InitLocalEntities();                     /* CALL 0x3002a9e0 */
     CG_InitMarkPolys();                         /* CALL 0x3002e400 */
-    trap_FX_FreeSystem();                 /* PUSH 0xed; CALL *cgame_syscall */
+    trap_FX_FreeActive();                 /* PUSH 0xed; CALL *cgame_syscall */
 
     /* Clear the vote-time / timeout-HUD-end-time state and re-arm the
      * add-scale-fade guard (0x304831bc <- 1) before the next batch of traps.
@@ -105,9 +105,9 @@ void CG_MapRestart(qboolean restart)
         CG_CloseScriptMenu();                   /* CALL 0x3003a950 */
         CG_CloseScriptMenu();                   /* CALL 0x3003a950 (issued twice) */
         trap_Cvar_Set(ui_scriptMenuAllowResponseCvarName, "1"); /* value "1" @0x30077398 */
-        trap_MapRestartResetRenderer();             /* PUSH 0x7e; CALL *cgame_syscall */
+        trap_UI_CloseAllMenus();             /* PUSH 0x7e; CALL *cgame_syscall */
     }
-    trap_MapRestartResetRenderer();                 /* PUSH 0x7e; CALL *cgame_syscall (always) */
+    trap_UI_CloseAllMenus();                 /* PUSH 0x7e; CALL *cgame_syscall (always) */
 
     /* If the scoreboard is up, clear it and latch cg.time as the fade start.
      *   EAX = cg.showScores; if (EAX) { ECX = cg.time;

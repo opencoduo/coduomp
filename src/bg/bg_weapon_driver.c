@@ -232,7 +232,7 @@ void PM_Weapon(void)
                 move->ps->weaponTime = 1600;
 
                 /* 0x30014911 JMP 0x30013a00: tail call. */
-                PM_RemoveEmptyClipOnlyWeapon();
+                PM_SwitchIfEmpty();
                 return;
             }
             /* grenadeTimeLeft > 50: 0x30014916 falls through to the "adjust ground
@@ -300,11 +300,11 @@ void PM_Weapon(void)
                 int32_t commandIndex =
                     coduo_server_randrange(0, script->commandCount);
 
-                /* 0x30014982..0x30014992: BG_AnimScriptAnimation(&script->commands[idx],
+                /* 0x30014982..0x30014992: BG_ExecuteCommand(&script->commands[idx],
                  * ps, setTimer=1, allowContinue=0, checkDuration=1). SHL EDX,4 shows
                  * bg_anim_script_command_t is 0x10 bytes; LEA [EDX + ESI + 0x8c] where
                  * ESI = script, +0x8c = script->commands[0]. */
-                BG_AnimScriptAnimation(&script->commands[commandIndex], ps,
+                BG_ExecuteCommand(&script->commands[commandIndex], ps,
                                        qtrue, qfalse, qtrue);
             }
         }

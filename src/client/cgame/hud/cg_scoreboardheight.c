@@ -3,7 +3,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30036e50..0x30036ecb
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30036e50_30036ecb.mcode
 //
-// CG_ScoreboardHeight — measure the multiplayer scoreboard.
+// CG_DrawScoreboard_ListHeight — measure the multiplayer scoreboard.
 //
 // The .mcode header's mechanical guess "turret_think_client" is REJECTED: it was
 // assigned purely by matched byte size (0x7b == 0x7b), which the naming rules
@@ -38,7 +38,7 @@ enum {
     SB_HEADER_LINES       = 2,  // line count credited for the team header block
 };
 
-float CG_ScoreboardHeight(int32_t *lineCount)
+float CG_DrawScoreboard_ListHeight(int32_t *lineCount)
 {
     // 0x30036e50 FLD 10.0 ; 0x30036e56 MOV [EAX],0
     // Base height and line count assume no team-scores header.

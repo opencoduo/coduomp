@@ -87,11 +87,11 @@ int32_t BG_PlayAnimName(playerState_t *player, const char *animationName,
 }
 
 /*
- * Windows retains BG_AnimScriptAnimation for this command runner at
+ * Windows retains BG_ExecuteCommand for this command runner at
  * 0x300030a0/0x20003080. Linux emits the same operation graph at RVA
- * 0x0001c1a9 under the swapped symbol BG_ExecuteCommand.
+ * 0x0001c1a9 under the swapped symbol BG_AnimScriptAnimation.
  */
-int32_t BG_AnimScriptAnimation(const bg_anim_script_command_t *command,
+int32_t BG_ExecuteCommand(const bg_anim_script_command_t *command,
                                playerState_t *player, qboolean setTimer,
                                qboolean restartSame, qboolean force)
 {
@@ -135,11 +135,11 @@ int32_t BG_AnimScriptAnimation(const bg_anim_script_command_t *command,
 }
 
 /*
- * Windows retains BG_ExecuteCommand for this selector at
+ * Windows retains BG_AnimScriptAnimation for this selector at
  * 0x300031d0/0x200031b0. Linux emits the same operation graph at RVA
- * 0x0001c377 under the swapped symbol BG_AnimScriptAnimation.
+ * 0x0001c377 under the swapped symbol BG_ExecuteCommand.
  */
-int32_t BG_ExecuteCommand(playerState_t *player, int32_t stateIndex,
+int32_t BG_AnimScriptAnimation(playerState_t *player, int32_t stateIndex,
                           int32_t animGroup, qboolean restartSame)
 {
     bg_anim_script_t *script = NULL;
@@ -166,7 +166,7 @@ int32_t BG_ExecuteCommand(playerState_t *player, int32_t stateIndex,
     }
 
     BG_UpdateConditionValue(clientNum, ANIM_COND_MOVETYPE, animGroup, qtrue);
-    return BG_AnimScriptAnimation(
+    return BG_ExecuteCommand(
                &script->commands[clientNum % script->commandCount], player,
                qfalse, restartSame, qfalse) != -1;
 }
@@ -207,7 +207,7 @@ int32_t BG_AnimScriptStateChange(playerState_t *player, int32_t fromState,
         return -1;
     }
 
-    return BG_AnimScriptAnimation(
+    return BG_ExecuteCommand(
         &script->commands[coduo_server_randrange(0, script->commandCount)],
         player,
         qtrue, qfalse, qfalse);
@@ -235,7 +235,7 @@ int32_t BG_AnimScriptEvent(playerState_t *player, bg_anim_event_t event,
         return -1;
     }
 
-    return BG_AnimScriptAnimation(
+    return BG_ExecuteCommand(
         &script->commands[coduo_server_randrange(0, script->commandCount)],
         player,
         qtrue, restartSame, force);

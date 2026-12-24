@@ -4,7 +4,7 @@
 
 /* Execute a console command string immediately. The original wrapper forwards
  * command (EAX) with syscall 0xfa (CG_EXECUTE_COMMAND). */
-void trap_ExecuteCommand(const char *command)
+void trap_ExecuteString(const char *command)
 {
     cgame_syscall(CG_EXECUTE_COMMAND, (intptr_t)command);
 }

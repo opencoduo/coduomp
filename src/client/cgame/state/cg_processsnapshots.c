@@ -34,7 +34,7 @@
 //     last, caller-cleaned.
 //   - CG_Error (0x3002b300): one format-string dword, caller-cleaned (ADD ESP,4).
 //   - CG_ReadNextSnapshot (0x3003d220): no args, returns snapshot_t * in EAX.
-//   - CG_SnapshotTransitionStage2 (0x30034d40), CG_SetNextSnap (0x3003cc10, one arg),
+//   - CG_Respawn (0x30034d40), CG_SetNextSnap (0x3003cc10, one arg),
 //     CG_SetInitialSnapshot (0x3003c9d0, arg in EAX), CG_SetFrameInterpolation
 //     (0x3001f710, no args), CG_ResetSnapshotEntityEffects (0x3003ca30, no args): all
 //     return void.
@@ -103,7 +103,7 @@ void CG_ProcessSnapshots(void)
                               CG_FloatBits(1.0f), 0);
 
                 /* 3003d38f..3003d39d: finish the transition for this first snapshot. */
-                CG_SnapshotTransitionStage2();
+                CG_Respawn();
                 CG_SetNextSnap(snap);
                 CG_TransitionSnapshot();
             }

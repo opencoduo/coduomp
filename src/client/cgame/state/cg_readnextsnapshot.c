@@ -7,7 +7,7 @@
 //
 // Name evidence: the function pushes the warning string 0x3007a484
 // "WARNING: CG_ReadNextSnapshot: way out of range, %i > %i\n" (globals.mcode:1892)
-// to Com_PrintMessage, which names the function directly. Its caller
+// to CG_Printf, which names the function directly. Its caller
 // CG_ProcessSnapshots (0x3003d2d0) references the sibling string
 // "CG_ProcessSnapshots: n < cg.latestSnapshotNum". The mechanical size-matched
 // name "KeywordHash_Key" is REJECTED: this reads snapshots, not a hash key.
@@ -46,7 +46,7 @@ snapshot_t *CG_ReadNextSnapshot(void)
     int32_t warningLimit = coduo_int32_from_bits(
         (uint32_t)processed + (uint32_t)CG_SNAPSHOT_RANGE_WARN);
     if (latest > warningLimit) {
-        Com_PrintMessage("WARNING: CG_ReadNextSnapshot: way out of range, %i > %i\n",
+        CG_Printf("WARNING: CG_ReadNextSnapshot: way out of range, %i > %i\n",
                          latest, processed);
         /* 0x3003d241/0x3003d247: reload both counters after the call. */
         latest = cg.latestSnapshotNum;

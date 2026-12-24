@@ -56,7 +56,7 @@ void UI_GetGameTypesList(void)
             ui_joinGameTypes[ui_joinGameTypeCount].gameType =
                 ui_gameTypes[ui_gameTypeCount].gameType;
             {
-                char *fileText = UI_LoadMenuTextFile(
+                char *fileText = GetMenuBuffer(
                     va("maps/mp/gametypes/%s.txt", filename));
                 const char *displayName;
 

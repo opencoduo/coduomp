@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30032780..0x300327ec
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30032780_300327ec.mcode
 //
-// CG_KeyEvent — cgame VM key-event handler (vmMain command index 7, invoked as
+// CG_KeyInterceptEvent — cgame VM key-event handler (vmMain command index 7, invoked as
 // handler(key, down); key in EAX, down in ECX from the caller at 0x3002afeb).
 // It processes only scoreboard scroll keys, and only while the scoreboard is
 // showing and only on key-press; every other key/state returns qfalse (key not
@@ -25,7 +25,7 @@
 
 #include "client/cgame/client_recovered.h"
 
-qboolean CG_KeyEvent(int32_t key, qboolean down)
+qboolean CG_KeyInterceptEvent(int32_t key, qboolean down)
 {
     /* 0x30032780: only key-press events are considered. */
     if (!down) {

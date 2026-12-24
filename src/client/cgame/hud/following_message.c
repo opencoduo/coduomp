@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /*
- * CG_DrawFollowingMessage (0x3001bee0)
+ * CG_DrawFollow (0x3001bee0)
  *
  * Draws the horizontally-centered "following <player>" HUD banner while the local
  * player is spectating another client in first person. It is the follow-mode twin
@@ -119,7 +119,7 @@ enum {
 static const char CG_FOLLOW_FORMAT[] = "CGAME_FOLLOWING\x15: %s";
 static const char CG_FOLLOW_KEY[]    = "spectator follow string";
 
-qboolean CG_DrawFollowingMessage(void)
+qboolean CG_DrawFollow(void)
 {
     /* 0x3001bee3 snapshots cg.snap before writing the color, then uses that
      * exact pointer for both the flag and followed-client-number reads. */

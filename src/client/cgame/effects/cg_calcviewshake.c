@@ -1,17 +1,17 @@
 // Source: uo_cgame_mp_x86.dll 0x3001b550..0x3001b720
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001b550_3001b720.mcode
 //
-// CG_CalcViewShake — apply the aggregate camera-shake ("earthquake") to the current
+// CG_ShakeCamera — apply the aggregate camera-shake ("earthquake") to the current
 // view for this frame. This is the read/apply end of the camera-shake trio:
 //   - CG_AddCameraShake (0x3001b420) registers sources into cg.shakeSources[4];
-//   - CG_EvaluateCameraShakeSource (0x3001b390) scores one live source;
+//   - CG_UpdateCameraShake (0x3001b390) scores one live source;
 //   - this walks all four, takes the strongest surviving source's scaledAmplitude
 //     (also merging an external amplitude cg.shakeExternAmplitude), then jitters the
 //     view origin and drives three sinusoidal view-sway angles by that magnitude.
 //
 // The .mcode size-guess name "Item_Slider_Paint" is REJECTED (the real
 // Item_Slider_Paint is 0x30056c80). This body does no widget/slider drawing: it reads
-// cg.time and cg.shakeSources[], calls CG_EvaluateCameraShakeSource, and accumulates
+// cg.time and cg.shakeSources[], calls CG_UpdateCameraShake, and accumulates
 // onto cg.refdef.vieworg and the effect spin-angle triple — camera-shake view math.
 // Name is role-derived from that proven call graph; exact original symbol unproved.
 //
@@ -23,7 +23,7 @@
 // so the exact evaluation order is preserved. Constants are dumped from .rdata, never
 // guessed.
 //
-// Callees: 0x3001b390 = CG_EvaluateCameraShakeSource (per-source scorer, ESI = source);
+// Callees: 0x3001b390 = CG_UpdateCameraShake (per-source scorer, ESI = source);
 //          0x3005b879 = rand() (returns int in [0, 0x7fff]).
 
 #include "client/cgame/client_recovered.h"
@@ -45,7 +45,7 @@
 #define CG_SHAKE_RAND_NORM  3.0517578125e-05f  // 0x3007bec0 == 1/32768
 #define CG_SHAKE_ORG_SCALE  0.8f         // 0x3007bdf0
 
-void CG_CalcViewShake(void)
+void CG_ShakeCamera(void)
 {
     // 0x3001b553-0x3001b576: timePhase = cg.time * (1/600). cg.time is FILD'd as
     // a signed int32 (0x3001b553 `db 05`) straight into the FMUL at 0x3001b563
@@ -70,7 +70,7 @@ void CG_CalcViewShake(void)
     // running maximum (skip when scaledAmplitude <= maxAmplitude).
     for (int i = 0; i < 4; i++) {
         cg_shakeSource_t *source = &cg.shakeSources[i];
-        if (CG_EvaluateCameraShakeSource(source)) {
+        if (CG_UpdateCameraShake(source)) {
             if (source->scaledAmplitude > maxAmplitude) {
                 maxAmplitude = source->scaledAmplitude;
                 maxTimeFalloff = source->timeFalloff;

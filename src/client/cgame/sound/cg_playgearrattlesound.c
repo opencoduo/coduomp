@@ -3,7 +3,7 @@
 
 #include "../client_recovered.h"
 
-int32_t CG_PlayGearRattleSound(int32_t entityNum, qboolean sprinting,
+int32_t CG_EquipmentSound(int32_t entityNum, qboolean sprinting,
                                qboolean running)
 {
     const char *soundName;

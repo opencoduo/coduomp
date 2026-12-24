@@ -320,13 +320,13 @@ void CG_AddFlameChunks(void)
                              * on the child at the parent's field_130 time. Two separate
                              * callees (NOT the pool merge helper 0x300257e0):
                              *   PUSH Q_rint(field_130); MOV EAX,child; CALL 0x30025c60
-                             *     -> CG_AdvanceFlameChunkSize(child, flameTime).
+                             *     -> CG_AdjustFlameSize(child, flameTime).
                              *   PUSH Q_rint(field_130); PUSH child; CALL 0x30025da0
                              *     -> CG_MoveFlameChunk(child, flameTime). */
                             {
                                 int32_t rt = coduo_fp_to_i32_extended(
                                     (WIDE_FLOAT)cur->lifeStartTime); /* 0x30027fe9: FLD m64; no m32 spill */
-                                CG_AdvanceFlameChunkSize(child, rt);        /* 0x30027ff7, EAX=child */
+                                CG_AdjustFlameSize(child, rt);        /* 0x30027ff7, EAX=child */
                                 rt = coduo_fp_to_i32_extended(
                                     (WIDE_FLOAT)cur->lifeStartTime);       /* 0x30027ffc: second FLD m64 */
                                 CG_MoveFlameChunk(child, rt);       /* 0x3002800c */
@@ -423,8 +423,8 @@ void CG_AddFlameChunks(void)
                                             int32_t rt;
                                             /* 0x300281fb..0x30028219: rt = Q_rint((float)field_130 + 1300.0f(c3c8)). */
                                             rt = coduo_fp_to_i32_extended((float)cur->lifeStartTime + 1300.0f);
-                                            /* 0x3002821a: CG_ComputeFlameChunkOrigin(parent, rt, computeOut). */
-                                            CG_ComputeFlameChunkOrigin(cur, rt, computeOut);
+                                            /* 0x3002821a: CG_FlameCalcOrg(parent, rt, computeOut). */
+                                            CG_FlameCalcOrg(cur, rt, computeOut);
                                             /* 0x3002821f..0x30028285: hit[i] = computeOut[i] - offset[i]*4.0f(be40). */
                                             hit[0] = computeOut[0] - cur->centerOffset[0] * 4.0f;
                                             hit[1] = computeOut[1] - cur->centerOffset[1] * 4.0f;
@@ -912,13 +912,13 @@ void CG_AddFlameChunks(void)
                                          *   (parent->lifeStartTime - field_48) / (field_50 - field_48). */
                                         smoke->lifeFraction = (float)((cur->lifeStartTime - smoke->spawnTime)
                                             / (smoke->endTime - smoke->spawnTime));
-                                        /* 0x30028ec3..0x30028ed4: CG_AdvanceFlameChunkSize(smoke,
+                                        /* 0x30028ec3..0x30028ed4: CG_AdjustFlameSize(smoke,
                                          *   _ftol2(parent->lifeStartTime)).  Each site loads
                                          *   the double directly into ST0; there is no m32 spill. */
                                         {
                                             int32_t st = coduo_fp_to_i32_extended(
                                                 (WIDE_FLOAT)cur->lifeStartTime); /* 0x30028ec3 */
-                                            CG_AdvanceFlameChunkSize(smoke, st);        /* 0x30028ed1 */
+                                            CG_AdjustFlameSize(smoke, st);        /* 0x30028ed1 */
                                             st = coduo_fp_to_i32_extended(
                                                 (WIDE_FLOAT)cur->lifeStartTime); /* 0x30028ed6 */
                                             CG_MoveFlameChunk(smoke, st);       /* 0x30028ee6 */
@@ -936,7 +936,7 @@ finalize_child:
                                 int32_t ft = cg_flameTime; /* 0x30028ef0 */
                                 child->lifeFraction = (float)(((double)ft - child->spawnTime)
                                                           / (child->endTime - child->spawnTime));
-                                CG_AdvanceFlameChunkSize(child, ft);        /* 0x30028f18, EAX=child */
+                                CG_AdjustFlameSize(child, ft);        /* 0x30028f18, EAX=child */
                                 CG_MoveFlameChunk(child, ft);       /* 0x30028f22 */
                             }
 
@@ -1019,7 +1019,7 @@ finalize_child:
                 /* 0x30029069..0x300290a9: final size-advance + finalize + relink for this
                  * chunk.
                  *   field_e8 = ((double)cg_flameTime - field_48)/(field_50 - field_48);
-                 *   CG_AdvanceFlameChunkSize(cur, (int)cg_flameTime);
+                 *   CG_AdjustFlameSize(cur, (int)cg_flameTime);
                  *   CG_MoveFlameChunk(cur, (int)cg_flameTime);
                  *   ESI restored from [ESP+0x58] (2 pushes deep = base+0x50, the
                  *   loop-top latch written once at 0x30027e0a) — the machine reuses
@@ -1029,7 +1029,7 @@ finalize_child:
                     int32_t ft = cg_flameTime;       /* 0x30029069 FILD/MOV */
                     cur->lifeFraction = (float)(((double)ft - cur->spawnTime)
                                             / (cur->endTime - cur->spawnTime));
-                    CG_AdvanceFlameChunkSize(cur, ft);                  /* 0x30029091, EAX=cur */
+                    CG_AdjustFlameSize(cur, ft);                  /* 0x30029091, EAX=cur */
                     CG_MoveFlameChunk(cur, ft);                 /* 0x3002909b */
                 }
                 goto outer_advance;

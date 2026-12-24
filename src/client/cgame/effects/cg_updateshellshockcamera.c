@@ -4,7 +4,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003b670..0x3003b7d4
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003b670_3003b7d4.mcode
 //
-// CG_UpdateShellShockCamera — per-frame view-axis perturbation for the
+// CG_PerturbCamera — per-frame view-axis perturbation for the
 // shellshock screen-blur effect. Runs during the refdef/view-setup pass (sole
 // caller 0x300425de, immediately after the viewaxis is built at 0x3004c200) and
 // rotates the current view axis (cg.refdef.viewaxis, stored as the three
@@ -15,7 +15,7 @@
 // NAME: the exact CoD source symbol is unproven. The role is proven from the
 // machine code (reads cg.shellshockScreenBlurX/Y, builds a blur-tilt basis,
 // MatrixMultiplies it into cg.refdef.viewaxis). The same-module PPC bank lists a
-// CG_UpdateShellShockCamera in the shellshock family. Its cluster position and
+// CG_PerturbCamera in the shellshock family. Its cluster position and
 // matching camera-axis behavior identify this Windows body with that symbol.
 // The .mcode size-guess "PM_Jump" is REJECTED: this function does no jump-input
 // check, no jump velocity, and touches no playerState/pml — it is a pure x87
@@ -32,7 +32,7 @@
 //   - MatrixMultiply(in1, in2, out): in1(lhs)=ECX, in2(rhs)=EAX, out=EDX; all
 //     three are row-major float[3][3] (axis_t). (0x3004a5b0)
 
-void CG_UpdateShellShockCamera(void)
+void CG_PerturbCamera(void)
 {
     /* 0x3003b670..0x3003b69b: run only if either blur component is nonzero.
      * FUCOMPP against 0.0f at .rdata 0x3007bcec (exact address dumped: the

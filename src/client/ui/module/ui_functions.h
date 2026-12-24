@@ -56,7 +56,7 @@ void UI_RunMenuScript(char **arguments);
 void UI_Shutdown(void);
 void UI_KeyEvent(int32_t key, qboolean down);
 void UI_MouseEvent(int32_t deltaX, int32_t deltaY);
-void UI_Refresh(int32_t realtime);
+void _UI_Refresh(int32_t realtime);
 qboolean UI_IsFullscreen(void);
 int32_t UI_SetActiveMenu(int32_t menu);
 int32_t _UI_GetActiveMenu(void);
@@ -295,6 +295,6 @@ qboolean UI_CursorInRect(int32_t x, int32_t y, int32_t width,
                          int32_t height);
 int32_t UI_ParseInfos(char *buffer, int32_t maxInfos, char **infos);
 void UI_LoadArenasFromFile(const char *filename);
-char *UI_LoadMenuTextFile(const char *filename);
+char *GetMenuBuffer(const char *filename);
 
 #endif

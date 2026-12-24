@@ -108,10 +108,10 @@ void CL_JoystickEvent(int32_t value,
 }
 
 /*
- * Mac MP symbols include CL_InitKeyCommands; the dedicated build keeps the
+ * Mac MP symbols include CL_InitInput; the dedicated build keeps the
  * early Com_Init client key-command registration hook as a no-op.
  */
-void CL_InitKeyCommands(void)
+void CL_InitInput(void)
 {
 }
 

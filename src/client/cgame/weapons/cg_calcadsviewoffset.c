@@ -3,7 +3,7 @@
 // Source: uo_cgame_mp_x86.dll 0x300451a0..0x30045225
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300451a0_30045225.mcode
 //
-// CG_CalcAdsViewOffset — compute the aim-down-sight (ADS) view-relative offset
+// CG_CalculateWeaponPosition_SaveOffsetMovement — compute the aim-down-sight (ADS) view-relative offset
 // for a world point `pos`, storing the result into the cgame global vec3
 // cg.adsViewOffset, or zeroing it when ADS is not active.
 //
@@ -19,7 +19,7 @@
 // pointer parameter; no calling-convention attribute is added because the
 // syntax-only build does not require one.
 
-void CG_CalcAdsViewOffset(const vec3_t pos)
+void CG_CalculateWeaponPosition_SaveOffsetMovement(const vec3_t pos)
 {
     /*
      * 0x300451a0..0x300451b6: look up the current predicted weapon's definition

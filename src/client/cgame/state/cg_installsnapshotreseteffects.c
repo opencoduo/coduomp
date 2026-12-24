@@ -57,5 +57,5 @@ void CG_SetInitialSnapshot(snapshot_t *snap)
     cgame_syscall(CG_MSS_FADE_ALL_SOUNDS, CG_FloatBits(1.0f), 0);
 
     /* Tail call into the next snapshot-transition stage (0x30034d40). */
-    CG_SnapshotTransitionStage2();
+    CG_Respawn();
 }

@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x300430a0..0x3004318c
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300430a0_3004318c.mcode
 //
-// CG_SpawnRailCoreSegment — allocate and initialize one rail-trail "core" segment
+// CG_RailTrail2 — allocate and initialize one rail-trail "core" segment
 // as a fading local entity. This is NOT Pmove: the mechanical .mcode name "Pmove"
 // was a size guess (function size 0xec matched a Pmove of the same size) and is
 // rejected. The body allocates a localEntity_t via CG_AllocLocalEntity (the
@@ -21,7 +21,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-void CG_SpawnRailCoreSegment(const vec3_t start, const vec3_t end,
+void CG_RailTrail2(const vec3_t start, const vec3_t end,
                              const vec3_t colorRGB)
 {
     localEntity_t *le;

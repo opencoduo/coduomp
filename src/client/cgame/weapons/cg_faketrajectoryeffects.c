@@ -89,7 +89,7 @@ void CG_FakeTrajectoryEffects(int32_t entityNum, int32_t weaponIndex,
                            cg.refdef.vieworg,
                            vec3_origin, entityNum);
         if (aimTrace.allsolid != 0 || aimTrace.startsolid != 0) {
-            Com_PrintMessage(cg_fakeTrajectoryStartedInSolidMessage,
+            CG_Printf(cg_fakeTrajectoryStartedInSolidMessage,
                              cg.time);
         }
 

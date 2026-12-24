@@ -5,7 +5,7 @@
 #include "client/cgame/globals.h"
 
 /*
- * CG_GetEntityOriginAxis (provisional-by-role) — a cgame script/VM builtin
+ * CG_GetDObjOrientation (provisional-by-role) — a cgame script/VM builtin
  * (sibling of CG_GetEffectOriginAxis at 0x3002ae70; both dispatched from the
  * builtin table in 0x3002af00..0x3002b148, this one from the arm at 0x3002b06c
  * which loads ECX=[EBP+0xc], EDX=[EBP+0x10], EAX=[EBP+0x14]). Given an entity/tag
@@ -56,7 +56,7 @@
  * All copies are 32-bit MOVs (plain dword copies), so the fields carry through as
  * their float bit patterns; represented as float vector assignments.
  */
-void CG_GetEntityOriginAxis(int32_t index, vec3_t outOrigin, axis_t outAxis)
+void CG_GetDObjOrientation(int32_t index, vec3_t outOrigin, axis_t outAxis)
 {
     if (index < 0) {
         /* 0x3002adef: negative index falls to the always-taken JL and returns. */

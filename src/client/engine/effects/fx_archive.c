@@ -104,8 +104,8 @@ void CFxArchive_SetModel(fx_archive_t *archive, int32_t index,
 }
 
 /* Source: CoDUOMP.exe 0x0049fd70..0x0049fd8e.
- * Name: same-module Mac symbol CFxArchive::ReadModel. */
-DObj *CFxArchive_ReadModel(fx_archive_t *archive)
+ * Name: same-module Mac symbol CFxArchive::ReadEffectID. */
+DObj *CFxArchive_ReadEffectID(fx_archive_t *archive)
 {
     int16_t index = CFxArchive_ReadShort(archive);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
@@ -150,8 +150,8 @@ int32_t CFxArchive_ReadShader(fx_archive_t *archive)
 }
 
 /* Source: CoDUOMP.exe 0x0049fe00..0x0049fe66.
- * Name: same-module Mac symbol CFxArchive::ReadEffectID. */
-DObj *CFxArchive_ReadEffectID(fx_archive_t *archive)
+ * Name: same-module Mac symbol CFxArchive::ReadModel. */
+DObj *CFxArchive_ReadModel(fx_archive_t *archive)
 {
     char name[FX_ARCHIVE_ASSET_NAME_CAPACITY];
     uint8_t length = CFxArchive_ReadByte(archive);
@@ -241,7 +241,7 @@ void CFxArchive_ArchiveData(fx_archive_t *archive, void *data,
 void CFxArchive_ArchiveModel(fx_archive_t *archive, DObj **model)
 {
     if (archive->loading != 0) {
-        *model = CFxArchive_ReadModel(archive);
+        *model = CFxArchive_ReadEffectID(archive);
     } else {
         CFxArchive_WriteModel(archive, *model);
     }
@@ -302,7 +302,7 @@ void CFxArchive_ArchiveEffectID(fx_archive_t *archive,
                                 DObj **effectId)
 {
     if (archive->loading != 0) {
-        *effectId = CFxArchive_ReadEffectID(archive);
+        *effectId = CFxArchive_ReadModel(archive);
     } else {
         CFxArchive_WriteEffectID(archive, *effectId);
     }

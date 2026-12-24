@@ -4,7 +4,7 @@
 
 /* Draw the debug console overlay. The original wrapper forwards x (stack), y
  * (EDX) and alpha (stack) with syscall 0x1c (CG_DRAW_DEBUG_FADE_ELEMENT). */
-void trap_DrawDebugFadeElement(int32_t x, int32_t y, float alpha)
+void trap_DrawMiniConsole(int32_t x, int32_t y, float alpha)
 {
     cgame_syscall(CG_DRAW_DEBUG_FADE_ELEMENT, x, y, CG_FloatBits(alpha));
 }

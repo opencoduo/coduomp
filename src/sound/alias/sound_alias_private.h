@@ -38,7 +38,7 @@ void FS_Rename(const char *sourcePath, const char *destinationPath);
 void FS_Remove(const char *path);
 void FS_BuildOSPath(const char *base, const char *game,
                     const char *qpath, char *osPath);
-void FS_Copyfiles(const char *sourceOSPath, char *destinationOSPath);
+void FS_CopyFile(const char *sourceOSPath, char *destinationOSPath);
 
 void *Hunk_AllocateTempMemoryInternal(size_t size);
 void Hunk_SetMarkTemp(void);

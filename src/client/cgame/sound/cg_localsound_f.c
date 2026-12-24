@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003ac00..0x3003ac90
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003ac00_3003ac90.mcode
 //
-// CG_LocalSound_f — the enable-gated console-command variant of CG_LocalSound.
+// CG_LocalAnnouncerSound — the enable-gated console-command variant of CG_LocalSound.
 // It plays a numbered local (non-positional) sound named by a CS_SOUNDS config
 // string.
 //
@@ -28,7 +28,7 @@
 //   - Q_atoi(0x3005b6ce -> body 0x3005b646)       -> parse the numeric argument
 //   - CG_ConfigString(0x3002c990)                 -> gameState config string lookup
 //   - CG_PlaySoundAliasByName(0x3002ca80)              -> play it (custom register ABI)
-//   - Com_PrintMessage(0x3002b2b0)                -> variadic print backend
+//   - CG_Printf(0x3002b2b0)                -> variadic print backend
 //   - cg.snap == *(snapshot_t **)0x30459160     -> current snapshot pointer
 //   - g_textScratchBuffer == 0x300da488[1024]     -> shared 1024-byte text buffer
 //   All comparisons are signed (JLE at 0x3003ac4f, JG at 0x3003ac56); 0x295 == 661
@@ -37,7 +37,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-void CG_LocalSound_f(void)
+void CG_LocalAnnouncerSound(void)
 {
     /* MOV EAX,[0x3045884c] / TEST EAX,EAX / JZ 0x3003ac8f : enable gate. */
     if (!cg_announcerSounds_vmCvar.integer) {
@@ -47,8 +47,8 @@ void CG_LocalSound_f(void)
     /* PUSH 0xc / CALL *cgame_syscall / ADD ESP,4 ; CMP EAX,2 / JZ 0x3003ac2c */
     int argc = trap_Argc();
     if (argc != 2) {
-        /* PUSH EAX (argc) / PUSH fmt / CALL Com_PrintMessage / ADD ESP,8 / RET */
-        Com_PrintMessage("ERROR: CG_LocalSound called with %i args (should be 2)\n",
+        /* PUSH EAX (argc) / PUSH fmt / CALL CG_Printf / ADD ESP,8 / RET */
+        CG_Printf("ERROR: CG_LocalSound called with %i args (should be 2)\n",
                          argc);
         return;
     }
@@ -64,9 +64,9 @@ void CG_LocalSound_f(void)
     /* TEST EAX,EAX / JLE 0x3003ac7c ; CMP EAX,0x100 / JG 0x3003ac7c
      * (signed: reject index <= 0 or > 256) */
     if (soundIndex <= 0 || soundIndex > CS_SOUNDS_COUNT) {
-        /* PUSH 0x100 / PUSH EAX (soundIndex) / PUSH fmt / CALL Com_PrintMessage
+        /* PUSH 0x100 / PUSH EAX (soundIndex) / PUSH fmt / CALL CG_Printf
          * / ADD ESP,0xc / RET  (cdecl: fmt, soundIndex, 256) */
-        Com_PrintMessage(
+        CG_Printf(
             "ERROR: CG_LocalSound called with index %i (should be in range[1,%i])\n",
             soundIndex, CS_SOUNDS_COUNT);
         return;

@@ -229,7 +229,7 @@ extern cvar_t *sv_running;
 void FS_CheckFileSystemStarted(void);
 void FS_BuildOSPath(const char *base, const char *game, const char *qpath,
                     char *ospath);
-void FS_Copyfiles(const char *sourceOSPath, char *destOSPath);
+void FS_CopyFile(const char *sourceOSPath, char *destOSPath);
 void FS_Remove(const char *osPath);
 qboolean FS_FileExists(const char *qpath);
 void FS_Rename(const char *from, const char *to);
@@ -275,7 +275,7 @@ char **Sys_ListFiles(const char *directory, const char *extension,
                      qboolean wantsubs);
 void Sys_FreeFileList(char **list);
 void Sys_Mkdir(char *path);
-void Sys_LoadingKeepAlive(void);
+void Sys_BeginProfiling(void);
 void Sys_InitStreamThread(void);
 void Sys_ShutdownStreamThread(void);
 void Cmd_RemoveCommand(const char *name);

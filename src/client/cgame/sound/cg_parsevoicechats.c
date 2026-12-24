@@ -121,17 +121,17 @@ qboolean CG_ParseVoiceChats(const char *fileName, cgVoiceChatTable_t *table,
              * (0x30039b52 je) and token=="}". The block registers headiconVoiceChat FIRST
              * (0x30039b9b) then sets the unget flag UNCONDITIONALLY (0x30039be6), even
              * when token==NULL. A prior pass omitted the empty-token case (it fell to the
-             * else arm and called CG_RegisterMaterial("")), and guarded the unget with
+             * else arm and called trap_R_RegisterShader("")), and guarded the unget with
              * token != NULL. */
             if (token == NULL || token[0] == '\0' ||
                 Q_stricmpn(token, "}", 99999) == 0) {
-                icon = CG_RegisterMaterial("headiconVoiceChat",
+                icon = trap_R_RegisterShader("headiconVoiceChat",
                                            CG_VOICE_DEFAULT_ICON_SORT);
                 Com_UngetToken();
             } else {
-                icon = CG_RegisterMaterial(token, CG_VOICE_DEFAULT_ICON_SORT);
+                icon = trap_R_RegisterShader(token, CG_VOICE_DEFAULT_ICON_SORT);
                 if (icon == 0) {
-                    icon = CG_RegisterMaterial("headiconVoiceChat",
+                    icon = trap_R_RegisterShader("headiconVoiceChat",
                                                CG_VOICE_DEFAULT_ICON_SORT);
                 }
             }

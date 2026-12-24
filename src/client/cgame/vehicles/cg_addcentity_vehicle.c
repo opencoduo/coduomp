@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30021660..0x30021851
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30021660_30021851.mcode
 //
-// CG_AddCEntity_Vehicle — the ET_VEHICLE (currentState.eType 12, shared with 13)
+// CG_Vehicle — the ET_VEHICLE (currentState.eType 12, shared with 13)
 // arm of CG_AddCEntity's dispatch (0x30022170, jump-table slot 12/13 == 0x300221e3
 // -> CALL 0x30021660). It does two things for one vehicle client entity:
 //   (1) builds and submits its animated DObj render model (an RT_MODEL refEntity_t
@@ -15,9 +15,9 @@
 // the client vehicle centity render handler by the call graph: CG_AddCEntity
 // (0x30022170) routes eType 12/13 here (EAX=cent, kept in EBX), and the body mirrors
 // the eType-0 handler CG_General (0x3001e430) almost line for line — same EF_NODRAW
-// gate, same CG_RefreshEntityDObjAnimTree, same CG_DOBJ_GET_HANDLE acquire, same
+// gate, same CG_PreProcess_GetDObj, same CG_DOBJ_GET_HANDLE acquire, same
 // zero-fill-and-fill refEntity_t submitted via trap_R_AddRefEntityToScene — then adds
-// the vehicle-specific head-icon draw. `CG_AddCEntity_Vehicle` is the caller-observed
+// the vehicle-specific head-icon draw. `CG_Vehicle` is the caller-observed
 // name already recorded in client_recovered.h for 0x30021660; adopted here.
 //
 // ABI: cent arrives in EBX (register argument; the dispatcher keeps cent there across
@@ -60,7 +60,7 @@ enum { CG_VEHICLE_HEADICON_YAW = 100 };
 static qboolean cgame_compat_reported_invalid_vehicle_occupant;
 static qboolean cgame_compat_reported_invalid_vehicle_driver;
 
-void CG_AddCEntity_Vehicle(centity_t *cent /* EBX */)
+void CG_Vehicle(centity_t *cent /* EBX */)
 {
     /* 0x30021678: MOV AL,[EBX+8]; TEST AL,AL; JS -> low byte's sign bit = eFlags bit 7. */
     if (cent->currentState.eFlags & EF_NODRAW)
@@ -77,7 +77,7 @@ void CG_AddCEntity_Vehicle(centity_t *cent /* EBX */)
     qhandle_t modelHandle = cgs.gameModels[modelIndex];
     int32_t eType = cent->currentState.eType;
     int32_t entityNum = cent->currentState.number;
-    CG_RefreshEntityDObjAnimTree(entityNum, eType, modelHandle);
+    CG_PreProcess_GetDObj(entityNum, eType, modelHandle);
 
     /* 0x3002169e..0x300216b3: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number).
      * A zero handle means no DObj skeleton -> nothing to render, and no head icon. */
@@ -228,8 +228,8 @@ void CG_AddCEntity_Vehicle(centity_t *cent /* EBX */)
         (uint32_t)headIconCsIndex +
         (uint32_t)CG_HEADICON_CONFIGSTRING_BASE);
     const char *iconName = CG_ConfigString(iconConfigStringIndex);
-    qhandle_t material = CG_RegisterMaterial(iconName, 5);
+    qhandle_t material = trap_R_RegisterShader(iconName, 5);
     if (material != 0) {
-        CG_AddHudHeadIconSprite(cent, material, CG_VEHICLE_HEADICON_YAW, 0, 0, 1.0f);
+        CG_CEntityFloatSprite(cent, material, CG_VEHICLE_HEADICON_YAW, 0, 0, 1.0f);
     }
 }

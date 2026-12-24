@@ -11,7 +11,7 @@ void CG_FillRotatedRect(const vec4_t color, float x, float y,
                            int32_t rotation, int32_t pivot)
 {
     cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
-    trap_R_DrawStretchPicRotate(x * cgs.screenXScale, y * cgs.screenYScale,
+    trap_R_DrawStretchPicGradient(x * cgs.screenXScale, y * cgs.screenYScale,
                                 width * cgs.screenXScale, height * cgs.screenYScale,
                                 0.0f, 0.0f, 0.0f, 0.0f, cgs.media.whiteShader, rotation, pivot);
     cgame_syscall(CG_R_SETCOLOR, 0);

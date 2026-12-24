@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30021ea0..0x30021f9d
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30021ea0_30021f9d.mcode
 //
-// CG_RefreshEntityDObjAnimTree — refresh the per-entity DObj model registration
+// CG_PreProcess_GetDObj — refresh the per-entity DObj model registration
 // for the client entity whose table index is `entityNum` (register argument ESI).
 // Given the entity's eType and its animTreeParam (a registered model handle), it:
 //   1. acquires the entity's engine DObj handle (CG_DOBJ_GET_HANDLE / trap 0xa5),
@@ -12,7 +12,7 @@
 //      trap 0xa8) and clears the cached info,
 //   4. builds a one-element DObj model set for the new handle
 //      (CG_CLIENT_DOBJ_CREATE / trap 0xa7), and for the MG42 eType (11) first
-//      constructs the weapon anim tree (CG_CreateMG42WeaponAnimTree, 0x3001e960)
+//      constructs the weapon anim tree (CG_GetMG42Anims, 0x3001e960)
 //      and instantiates it (CG_XANIM_CREATE_TREE / trap 134 == 0x86), then
 //   5. caches the new (eType, dObjHandle) pair back into the DObj-info table.
 // Returns the acquired DObj handle (EAX) on the build path; returns 0 on the
@@ -22,7 +22,7 @@
 // (win size 0xfd matched a same-size server symbol) and is REJECTED — this
 // function contains no floating point at all (no cross product / normalize /
 // dot), only integer engine syscalls and a DObj-registration table. The name
-// CG_RefreshEntityDObjAnimTree is the caller-observed name already recorded in
+// CG_PreProcess_GetDObj is the caller-observed name already recorded in
 // client_recovered.h for 0x30021ea0 (assigned by the CG_General reconstruction),
 // adopted here; the DObj-info table names (cg.dObjInfoKeys/cg.dObjInfoHandles)
 // follow the same-module cgame PPC accessor cluster CG_SetDObjInfo /
@@ -40,7 +40,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-struct DObj_s *CG_RefreshEntityDObjAnimTree(int32_t entityNum, int32_t eType,
+struct DObj_s *CG_PreProcess_GetDObj(int32_t entityNum, int32_t eType,
                                       int32_t animTreeParam)
 {
     /* One DObjModel descriptor handed to CG_CLIENT_DOBJ_CREATE. Recovered
@@ -85,7 +85,7 @@ struct DObj_s *CG_RefreshEntityDObjAnimTree(int32_t entityNum, int32_t eType,
             /* 30021ee8 PUSH 0x1 / PUSH ESI / PUSH 0xa8 / CALL -> release the stale
              *   DObj registration for this index (flag 1). ADD ESP,0xc.
              * 30021ef9 XOR EBX,EBX ; store 0 into both cached table slots. */
-            trap_SafeClientDObjFree(entityNum, 1);
+            trap_SafeDObjFree(entityNum, 1);
             dObjHandle = 0;
             cg.dObjInfoKeys[entityNum] = 0;
             cg.dObjInfoHandles[entityNum] = 0;
@@ -113,9 +113,9 @@ struct DObj_s *CG_RefreshEntityDObjAnimTree(int32_t entityNum, int32_t eType,
     if (eType == ET_TURRET) {
         /* 30021f1a MOV EAX,ESI / IMUL EAX,EAX,0x288 / ADD EAX,0x3048c6e0 ->
          *   &cg_effectSlots[entityNum] (centity_t, stride 0x288), passed in
-         *   EAX (register argument) to CG_CreateMG42WeaponAnimTree. Index the typed
+         *   EAX (register argument) to CG_GetMG42Anims. Index the typed
          *   cg_entities[] base by entity number, matching the other centity consumers. */
-        XAnim *masterTree = CG_CreateMG42WeaponAnimTree(
+        XAnim *masterTree = CG_GetMG42Anims(
             cg_entities + entityNum);
 
         /* 30021f2c TEST EAX,EAX / JZ 0x30021f41: only instantiate a non-zero tree.
@@ -140,7 +140,7 @@ struct DObj_s *CG_RefreshEntityDObjAnimTree(int32_t entityNum, int32_t eType,
     /* 30021f43 PUSH ESI / PUSH EAX / PUSH 0x1 / LEA ECX,[ESP+0x18] / PUSH ECX /
      *   PUSH 0xa7 / CALL -> CG_CLIENT_DOBJ_CREATE(&element, 1, animTreeInstance,
      *   entityNum). ADD ESP shared with the following syscall's cleanup. */
-    trap_ClientDObjCreate(&element, 1, animTreeInstance, entityNum);
+    trap_DObjCreate(&element, 1, animTreeInstance, entityNum);
 
     /* 30021f70..0x30021f84 publishes both cache words between pushing the
      * entity-number argument and invoking CG_DOBJ_GET_HANDLE. In logical source

@@ -7,8 +7,8 @@
 
 /* Sources: CoDUOMP.exe 0x004389f0..0x00438a88 and coduo_lnxded
  * 0x0806eb5f..0x0806ec2a.
- * Name: same-module Mac symbol Com_WriteSoundAliasSubtitleEntry. */
-void Com_WriteSoundAliasSubtitleEntry(
+ * Name: same-module Mac symbol Com_WriteStringEdReferenceToFile. */
+void Com_WriteStringEdReferenceToFile(
     const char *reference, const char *englishText,
     int32_t fileHandle)
 {
@@ -37,10 +37,10 @@ void Com_WriteSoundAliasSubtitleEntry(
 
 /* Sources: CoDUOMP.exe 0x00438a90..0x00438e2b and coduo_lnxded
  * 0x0806ec2b..0x0806ef7d.
- * Name: same-module Mac symbol Com_UpdateSoundAliasSubtitleFile. The existing
+ * Name: same-module Mac symbol Com_SetStringEdReference. The existing
  * StringEd file is rewritten through temp.st so an existing reference can be
  * replaced without disturbing unrelated entries or the final ENDMARKER. */
-void Com_UpdateSoundAliasSubtitleFile(
+void Com_SetStringEdReference(
     const char *subtitle, const char *englishText)
 {
     static const char subtitleFile[] =
@@ -117,7 +117,7 @@ void Com_UpdateSoundAliasSubtitleFile(
                         temporaryHandle);
                 }
 
-                Com_WriteSoundAliasSubtitleEntry(
+                Com_WriteStringEdReferenceToFile(
                     reference, englishText, temporaryHandle);
                 found = qtrue;
 
@@ -154,7 +154,7 @@ void Com_UpdateSoundAliasSubtitleFile(
     }
 
     if (!found) {
-        Com_WriteSoundAliasSubtitleEntry(
+        Com_WriteStringEdReferenceToFile(
             reference, englishText, temporaryHandle);
     }
 
@@ -171,15 +171,15 @@ void Com_UpdateSoundAliasSubtitleFile(
                    temporaryFile, temporaryOSPath);
     FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
                    subtitleFile, subtitleOSPath);
-    FS_Copyfiles(temporaryOSPath, subtitleOSPath);
+    FS_CopyFile(temporaryOSPath, subtitleOSPath);
     FS_Remove(temporaryOSPath);
 }
 
 /* Sources: CoDUOMP.exe 0x00438e30..0x004395c5 and coduo_lnxded
  * 0x0806ef7e..0x0806fa61.
- * Name: same-module Mac symbol Com_LocalizeSoundAliasCsvFile. The second path
+ * Name: same-module Mac symbol Com_ProcessSoundAliasFileLocalization. The second path
  * argument is present in the source ABI but is never read by this body. */
-void Com_LocalizeSoundAliasCsvFile(
+void Com_ProcessSoundAliasFileLocalization(
     const char *csvPath, const char *unusedPath)
 {
     static const char temporaryCsv[] =
@@ -356,7 +356,7 @@ void Com_LocalizeSoundAliasCsvFile(
             if (characterIndex < subtitleLength ||
                 strncmp(subtitle, subtitlePrefix,
                         sizeof(subtitlePrefix) - 1) != 0 ||
-                !Com_SoundAliasSubtitleReferenceExists(subtitle)) {
+                !Com_StringEdReferenceExists(subtitle)) {
                 shouldLocalize = qtrue;
             }
         }
@@ -383,7 +383,7 @@ void Com_LocalizeSoundAliasCsvFile(
 
             if (field == SND_ALIAS_FIELD_SUBTITLE) {
                 const char *outputText =
-                    Com_SoundAliasSubtitleReferenceForText(
+                    Com_GetSubtitleStringEdReference(
                         cellValues[SND_ALIAS_FIELD_SUBTITLE]);
 
                 if (outputText == NULL) {
@@ -402,7 +402,7 @@ void Com_LocalizeSoundAliasCsvFile(
                             cellValues[SND_ALIAS_FIELD_NAME]);
                     }
                     outputText = Q_strupr(subtitleReference);
-                    Com_UpdateSoundAliasSubtitleFile(
+                    Com_SetStringEdReference(
                         subtitleReference,
                         cellValues[SND_ALIAS_FIELD_SUBTITLE]);
                     ++localizedCount;
@@ -454,7 +454,7 @@ void Com_LocalizeSoundAliasCsvFile(
     FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
                    csvPath, csvOSPath);
     if (localizedCount != 0)
-        FS_Copyfiles(temporaryOSPath, csvOSPath);
+        FS_CopyFile(temporaryOSPath, csvOSPath);
     FS_Remove(temporaryOSPath);
     Com_Printf("Localized %i sound alias subtitles\n",
                localizedCount);

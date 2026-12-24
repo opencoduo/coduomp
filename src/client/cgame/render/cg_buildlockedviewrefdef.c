@@ -8,7 +8,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30040360..0x30040568
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30040360_30040568.mcode
 //
-// CG_BuildLockedViewRefdef (name provisional): build cg.refdef for the special
+// CG_CalcCubemapViewValues (name provisional): build cg.refdef for the special
 // "locked" square-viewport render used when cg.lockedViewFace != 0. The caller,
 // the refdef dispatcher at 0x30041a30, zeroes the whole cg.refdef block, then
 // calls this routine on the cg.lockedViewFace != 0 branch (and returns straight
@@ -47,7 +47,7 @@ enum {
 // square fov spans the full [-fov/2, +fov/2] across the (size+2)-wide viewport.
 #define RAD_TO_DEG_TIMES_TWO 114.59155902616465 /* 0x405ca5dc_1a63c1f8, == 360/pi */
 
-void CG_BuildLockedViewRefdef(void)
+void CG_CalcCubemapViewValues(void)
 {
     // 0x30040361..0x30040368: cg.refdef view rect origin x = y = 0.
     cg.refdef.x = 0;

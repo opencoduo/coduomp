@@ -93,10 +93,10 @@ int32_t BG_PlayAnim(playerState_t *player, uint32_t animationIndex,
 int32_t BG_PlayAnimName(playerState_t *player, const char *animationName,
                         uint32_t bodyPart, qboolean setTimer,
                         qboolean restartSame, qboolean force);
-int32_t BG_AnimScriptAnimation(const bg_anim_script_command_t *command,
+int32_t BG_ExecuteCommand(const bg_anim_script_command_t *command,
                                playerState_t *player, qboolean setTimer,
                                qboolean restartSame, qboolean force);
-int32_t BG_ExecuteCommand(playerState_t *player, int32_t stateIndex,
+int32_t BG_AnimScriptAnimation(playerState_t *player, int32_t stateIndex,
                           int32_t animGroup, qboolean restartSame);
 int32_t BG_AnimScriptStateChange(playerState_t *player, int32_t fromState,
                                  int32_t toState);

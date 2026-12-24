@@ -18,7 +18,7 @@
 //                when 0 (no weapon equipped). EDI (playedHandle) pre-zeroed.
 //  - 0x30042c51  IMUL EAX,EAX,0x1c4 ; ADD EAX,0x30413580  ->  &cg_weaponInfos[w].
 //  - 0x30042c5f  push &list ; push 0x99 ; call [0x30085e9c] ; add esp,8
-//                == trap_XAnimGetNotetracks(&list) -> count (EAX). JLE ret.
+//                == trap_DObjGetClientNotifyList(&list) -> count (EAX). JLE ret.
 //  - per notetrack (ESI steps by 0xc): read name = *(char**)(list + ESI) (+0x00),
 //                Q_stricmp against "noteTrackSoundA".."noteTrackSoundD" in order;
 //                first match loads the matching weapon handle (+0x118..+0x124) into
@@ -47,7 +47,7 @@ void CG_ProcessWeaponNoteTracks(void)
     /* 0x30042c5f..0x30042c6f: fetch the notetrack list of the currently bound
      * animation. trap id 0x99; returns the record count (signed). */
     xanim_deferred_notify_t *list = NULL;
-    int count = trap_XAnimGetNotetracks(&list);
+    int count = trap_DObjGetClientNotifyList(&list);
 
     /* 0x30042c72: JLE ret — nothing to do on zero or negative count. */
     if (count <= 0) {

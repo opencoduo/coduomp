@@ -19,9 +19,9 @@
 // Shape: this handler is CG_AddCEntity_General (0x3001e430) plus CG_Mover's
 // (0x3001f120) static-inline-model branch:
 //   * Like CG_General, it (re)binds the entity's DObj anim tree via
-//     CG_RefreshEntityDObjAnimTree(cent->currentState.eType, cgs.gameModels[modelIndex])
+//     CG_PreProcess_GetDObj(cent->currentState.eType, cgs.gameModels[modelIndex])
 //     (entityNum in ESI), and — on the DObj-model path — fills the lighting origin via
-//     CG_SetupWeaponLightingOrigin(cent, &re) before submitting.
+//     CG_LockLightingOrigin(cent, &re) before submitting.
 //   * Like CG_Mover, it early-outs on a null DObj skeleton only when
 //     solid != SOLID_BMODEL, and when
 //     solid == SOLID_BMODEL it draws a static
@@ -70,7 +70,7 @@ void CG_ScriptMover(centity_t *cent /* one 32-bit stack arg */)
     qhandle_t modelHandle = cgs.gameModels[modelIndex];
     int32_t eType = cent->currentState.eType;
     int32_t entityNum = cent->currentState.number;
-    CG_RefreshEntityDObjAnimTree(entityNum, eType, modelHandle);
+    CG_PreProcess_GetDObj(entityNum, eType, modelHandle);
 
     /* 0x3001f2a2..0x3001f2b0: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number).
      * The two anim-tree args are cleaned together with this call's two args by the
@@ -128,12 +128,12 @@ void CG_ScriptMover(centity_t *cent /* one 32-bit stack arg */)
     } else {
         /* 0x3001f35d..0x3001f37b: animated DObj model. Remember the skeleton handle
          * (re+0x90) and owning centity (re+0x94), reType RT_MODEL, and fill the
-         * lighting origin via CG_SetupWeaponLightingOrigin(cent, &re)
+         * lighting origin via CG_LockLightingOrigin(cent, &re)
          * (ECX = cent, EDX = &re). */
         re.dobj = dobj;
         re.owner = cent;
         re.reType = RT_MODEL;
-        CG_SetupWeaponLightingOrigin(cent, &re);
+        CG_LockLightingOrigin(cent, &re);
     }
 
     /* 0x3001f39b..0x3001f3a8: trap_R_AddRefEntityToScene(&re)

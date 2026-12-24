@@ -25,7 +25,7 @@
 //      bit 7 set (EF_NODRAW = 0x80), skip everything and return.
 //   3. Refresh the entity's DObj weapon anim tree: load
 //      cgs.gameModels[cent->currentState.modelIndex] from the registered-model table at
-//      0x304480e4, and call CG_RefreshEntityDObjAnimTree(cent->currentState.eType, thatParam) with
+//      0x304480e4, and call CG_PreProcess_GetDObj(cent->currentState.eType, thatParam) with
 //      ESI = cent->currentState.number (register arg). It is caller-cleaned (plain RET); the two
 //      pushed args' cleanup is deferred and folded into the `ADD ESP,0x10` after the
 //      following trap 0xa5 call, so no `ADD ESP,8` follows the CALL at 0x3001e469 itself.
@@ -42,7 +42,7 @@
 //        - re.dobj       = handle (ESI, store at re+0x90)
 //        - re.owner      = cent   (EBX, store at re+0x94)
 //        - re.reType     = RT_MODEL (1)
-//        - CG_SetupWeaponLightingOrigin(cent, &re) (ECX = cent, EDX = &re): fills
+//        - CG_LockLightingOrigin(cent, &re) (ECX = cent, EDX = &re): fills
 //          re.lightingOrigin and OR-s in RF_LIGHTING_ORIGIN.
 //   6. Submit: `MOV EAX,EDX(=&re); PUSH EAX; PUSH 0x3d; CALL [cgame_syscall]; ADD ESP,8`
 //      = trap_R_AddRefEntityToScene(&re).
@@ -76,7 +76,7 @@ void CG_General(centity_t *cent /* EBX */)
     qhandle_t modelHandle = cgs.gameModels[modelIndex];
     int32_t eType = cent->currentState.eType;
     int32_t entityNum = cent->currentState.number;
-    CG_RefreshEntityDObjAnimTree(entityNum, eType, modelHandle);
+    CG_PreProcess_GetDObj(entityNum, eType, modelHandle);
 
     /* 0x3001e46e: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number). */
     entityNum = cent->currentState.number;
@@ -114,8 +114,8 @@ void CG_General(centity_t *cent /* EBX */)
     re.owner = cent;
     re.reType = RT_MODEL;
 
-    /* 0x3001e4e7: CG_SetupWeaponLightingOrigin(cent, &re) — ECX = cent, EDX = &re. */
-    CG_SetupWeaponLightingOrigin(cent, &re);
+    /* 0x3001e4e7: CG_LockLightingOrigin(cent, &re) — ECX = cent, EDX = &re. */
+    CG_LockLightingOrigin(cent, &re);
 
     /* 0x3001e4ee: trap_R_AddRefEntityToScene(&re). */
     trap_R_AddRefEntityToScene(&re);

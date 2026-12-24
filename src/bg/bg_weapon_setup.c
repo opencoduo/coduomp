@@ -46,7 +46,7 @@ enum {
  * store the result as binary32.  The Windows loop is merely four-way unrolled.
  * The two fallback dwords are the exact stored reciprocals of 300 and 500 ms.
  */
-void BG_SetupWeaponADSRates(void)
+void BG_SetupTransitionTimes(void)
 {
     int32_t weapon;
 
@@ -315,7 +315,7 @@ void BG_SetupClipIndexes(void)
     }
 }
 
-void BG_SetupAltWeaponIndexes(void)
+void BG_SetupWeaponAlts(void)
 {
     int32_t weapon;
 

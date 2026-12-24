@@ -43,7 +43,7 @@ UI_EXPORT intptr_t UI_ABI_CDECL vmMain(
         UI_MouseEvent((int32_t)arg0, (int32_t)arg1);
         return 0;
     case UIVM_REFRESH:
-        UI_Refresh((int32_t)arg0);
+        _UI_Refresh((int32_t)arg0);
         return 0;
     case UIVM_IS_FULLSCREEN:
         return UI_IsFullscreen();

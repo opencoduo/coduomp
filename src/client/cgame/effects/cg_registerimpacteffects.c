@@ -10,7 +10,7 @@
 // Naming: the .mcode header's "G_TryPushingEntity" is a size-match against
 // game_mp.dll and is REJECTED — this function does no entity push/physics; it lists
 // fx CSV files (CG_FS_GETFILELIST), formats paths with va, sorts them with qsort,
-// drives the Com parse-session tokenizer, and calls CG_RegisterEffectDefSurfaces.
+// drives the Com parse-session tokenizer, and calls CG_RegisterImpactEffectsOfType.
 // The name CG_RegisterImpactEffects comes from the same-module PPC bank
 // (cgame_mp.dll) and this proven behavior.
 //
@@ -104,7 +104,7 @@ void CG_RegisterImpactEffects(void)
 
     /* Sort the file names case-insensitively so parse order is deterministic. */
     coduo_crt_qsort(fileNames, (size_t)numFiles, sizeof(fileNames[0]),
-                        SortStringPtrsCaseInsensitive);
+                        compare_impact_files);
 
     /* Zero the per-effect-type surface tables (STOSD.REP, 0x2100 dwords == the whole
      * effectDef_t[22][24] == 0x8400 bytes). */
@@ -162,7 +162,7 @@ void CG_RegisterImpactEffects(void)
      * one effectDef_t[24] row per iteration.) */
     missing = 0;
     for (i = 0; i < CG_IMPACT_EFFECT_TYPES; i++) {
-        missing += CG_RegisterEffectDefSurfaces(defTables[i],
+        missing += CG_RegisterImpactEffectsOfType(defTables[i],
                                                 effectTypeNames[i],
                                                 effectHandleRows[i]);
     }

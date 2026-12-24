@@ -16,8 +16,8 @@ qboolean DObjSkelAreBonesUpToDate(const DObj *obj,
                                   const uint32_t *partBits);
 qboolean DObjSkelIsBoneUpToDate(const DObj *obj, int32_t boneIndex);
 int32_t DObjGetAllocSkelSize(const DObj *obj);
-qboolean DObjRefreshEvalStorageKey(DObj *obj, int32_t key);
-qboolean DObjSkelExists(const DObj *obj, int32_t key);
+qboolean DObjSkelExists(DObj *obj, int32_t key);
+qboolean DObjSkelIsCurrent(const DObj *obj, int32_t key);
 void DObjCreateSkel(DObj *obj, dobj_eval_storage_t *storage);
 uint8_t DObjGetNumModels(const DObj *obj);
 XModel *DObjGetModel(const DObj *obj, int32_t modelIndex);

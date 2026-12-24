@@ -33,8 +33,8 @@
 //   * text path gate: msg->voiceOnly (ESI+0xc) == 0 AND cg_noVoiceText_vmCvar.integer
 //     (0x304505cc) == 0.
 //   * CG_AddToTeamChat(msg->text) takes its arg in ECX (MOV ECX,ESI after ADD
-//     ESI,0xa6); then Com_PrintMessage(va(": %s\n", msg->text)); the two va() args and
-//     the one Com_PrintMessage arg are cleaned together (ADD ESP,0xc).
+//     ESI,0xa6); then CG_Printf(va(": %s\n", msg->text)); the two va() args and
+//     the one CG_Printf arg are cleaned together (ADD ESP,0xc).
 
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
@@ -81,7 +81,7 @@ void CG_PlayVoiceChat(cgVoiceChatMsg_t *msg)
     if (msg->voiceOnly == 0 && cg_noVoiceText_vmCvar.integer == 0) {
         CG_AddToTeamChat(msg->text);
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        Com_PrintMessage("%s", va(": %s\n", msg->text));
+        CG_Printf("%s", va(": %s\n", msg->text));
     }
     /* 0x3003a12a..0x3003a12b: POP ESI / RET. */
 }
