@@ -51,7 +51,8 @@ static inline qboolean client_compat_validate_format_signature(
         }
         if ((expected == 's' && *cursor != 's') ||
             (expected == 'i' && *cursor != 'd' && *cursor != 'i') ||
-            (expected == 'f' && *cursor != 'f' && *cursor != 'F' &&
+            /* The legacy CRT reads 'F' as an ignored size prefix, not a conversion. */
+            (expected == 'f' && *cursor != 'f' &&
              *cursor != 'e' && *cursor != 'E' && *cursor != 'g' &&
              *cursor != 'G')) {
             return qfalse;

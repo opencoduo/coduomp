@@ -380,7 +380,10 @@ static void coduo_crt_output_text(coduo_crt_output_conversion_t *conversion, va_
                 break;
             ++end;
         }
+        /* Retail keeps one text pointer for both widths; a later conversion
+         * that reuses it must not pair this length with a stale narrow pointer. */
         conversion->wideText = text;
+        conversion->text = (const char *)text;
         conversion->textLength = (int32_t)(end - text);
     } else {
         const char *text = va_arg(*arguments, const char *);
@@ -412,6 +415,7 @@ static void coduo_crt_output_counted(coduo_crt_output_conversion_t *conversion, 
     const int32_t length = coduo_crt_output_int16_from_bits(counted->length);
     if ((conversion->flags & CODUO_CRT_OUTPUT_WIDE_CHAR) != 0) {
         conversion->wideText = counted->buffer;
+        conversion->text = (const char *)counted->buffer;
         conversion->textLength = length / 2;
         conversion->wide = 1;
     } else {
@@ -438,36 +442,12 @@ static void coduo_crt_output_character(coduo_crt_output_conversion_t *conversion
     conversion->text = buffer;
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: n (0x2005b2c4..0x2005b2ef) stores the count so far
- * as a short for h and an int otherwise; a C99 or wider host width stores
- * through its own type. Nothing is printed. */
-static void coduo_crt_output_count(coduo_crt_output_conversion_t *conversion, int32_t written, va_list *arguments)
+/* NOT_FROM_ORIGINAL_SOURCE: n (0x2005b2c4..0x2005b2ef). Retail stores the count
+ * so far through the pointer argument; no maintained format uses n, so the
+ * argument is consumed without the store and nothing is printed. */
+static void coduo_crt_output_count(coduo_crt_output_conversion_t *conversion, va_list *arguments)
 {
-    void *const destination = va_arg(*arguments, void *);
-
-    switch (conversion->hostWidth) {
-    case CODUO_CRT_HOST_WIDTH_LONG:
-        *(long *)destination = written;
-        break;
-    case CODUO_CRT_HOST_WIDTH_LONG_LONG:
-        *(long long *)destination = written;
-        break;
-    case CODUO_CRT_HOST_WIDTH_SIZE:
-        *(size_t *)destination = (size_t)(uint32_t)written;
-        break;
-    case CODUO_CRT_HOST_WIDTH_INTMAX:
-        *(intmax_t *)destination = written;
-        break;
-    case CODUO_CRT_HOST_WIDTH_PTRDIFF:
-        *(ptrdiff_t *)destination = written;
-        break;
-    default:
-        if ((conversion->flags & CODUO_CRT_OUTPUT_SHORT) != 0)
-            *(short *)destination = (short)coduo_crt_output_int16_from_bits(coduo_int32_bits(written));
-        else
-            *(int *)destination = written;
-        break;
-    }
+    (void)va_arg(*arguments, void *);
     conversion->noOutput = 1;
 }
 
@@ -711,7 +691,7 @@ static int32_t coduo_crt_output(coduo_crt_output_stream_t *stream, const char *f
                 break;
             }
             case 'n':
-                coduo_crt_output_count(&conversion, stream->written, arguments);
+                coduo_crt_output_count(&conversion, arguments);
                 break;
             default:
                 break;
