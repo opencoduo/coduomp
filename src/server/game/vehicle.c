@@ -3043,7 +3043,11 @@ void Scr_Vehicle_Think(gentity_t *ent)
     }
 
     VEH_Backup(ent);
+    /* 0x20049bb0..0x20049bbc clears 14 dwords from 0x200aa41c: the ground
+     * trace and the hit/walkable flags stored after it. */
     memset(&vehLastGroundTrace, 0, sizeof(vehLastGroundTrace));
+    vehGroundTraceHit = qfalse;
+    vehGroundTraceWalkable = qfalse;
 
     for (int slot = 1; slot < VEH_PASSENGER_SLOT_COUNT; slot++) {
         const int passengerNum = vehicleState->passengerEntityNums[slot];
