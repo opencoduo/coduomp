@@ -13,21 +13,6 @@ enum : int32_t {
     GENERIC_PARSER_TEXT_POOL_SIZE = 10240
 };
 
-/* Source: CoDUOMP.exe 0x004b30e0..0x004b312d. The original emits an
- * unquoted string unless it is empty or contains a literal space. */
-bool AppendQuotedText(const char *text, CTextPool **activePool)
-{
-    if (std::strchr(text, ' ') == nullptr && text[0] != '\0') {
-        (*activePool)->AllocText(text, false, activePool);
-        return true;
-    }
-
-    (*activePool)->AllocText("\"", false, activePool);
-    (*activePool)->AllocText(text, false, activePool);
-    (*activePool)->AllocText("\"", false, activePool);
-    return true;
-}
-
 } // namespace
 
 /* Source: CoDUOMP.exe 0x004b2c80..0x004b2ca4.
@@ -386,6 +371,22 @@ bool CGPValue::Parse(char **data, CTextPool **activePool)
     }
 }
 
+/* Source: CoDUOMP.exe 0x004b30e0..0x004b312d.
+ * Name: CGPObject::WriteText. It emits an unquoted string unless the string is
+ * empty or contains a literal space. */
+bool CGPObject::WriteText(CTextPool **activePool, const char *text)
+{
+    if (std::strchr(text, ' ') == nullptr && text[0] != '\0') {
+        (*activePool)->AllocText(text, false, activePool);
+        return true;
+    }
+
+    (*activePool)->AllocText("\"", false, activePool);
+    (*activePool)->AllocText(text, false, activePool);
+    (*activePool)->AllocText("\"", false, activePool);
+    return true;
+}
+
 /* Source: CoDUOMP.exe 0x004b3420..0x004b3618. The Mac traceback table omits
  * this leaf method; its output grammar and ownership are fully proven by the
  * Windows body. */
@@ -398,13 +399,13 @@ bool CGPValue::Write(CTextPool **activePool, int32_t indentLevel)
     for (int32_t indent = 0; indent < indentLevel; ++indent) {
         (*activePool)->AllocText("\t", false, activePool);
     }
-    AppendQuotedText(name, activePool);
+    WriteText(activePool, name);
 
     /* CoDUOMP.exe 0x004b349d..0x004b34e2: a single value follows the name on
      * the same line; only the list form starts a new line (0x004b352f). */
     if (values->next == nullptr) {
         (*activePool)->AllocText("\t\t", false, activePool);
-        AppendQuotedText(values->name, activePool);
+        WriteText(activePool, values->name);
         (*activePool)->AllocText("\r\n", false, activePool);
         return true;
     }
@@ -419,7 +420,7 @@ bool CGPValue::Write(CTextPool **activePool, int32_t indentLevel)
         for (int32_t indent = 0; indent < indentLevel + 1; ++indent) {
             (*activePool)->AllocText("\t", false, activePool);
         }
-        AppendQuotedText(value->name, activePool);
+        WriteText(activePool, value->name);
         (*activePool)->AllocText("\r\n", false, activePool);
     }
 
@@ -680,7 +681,7 @@ bool CGPGroup::Write(CTextPool **activePool, int32_t indentLevel)
         for (int32_t indent = 0; indent < indentLevel; ++indent) {
             (*activePool)->AllocText("\t", false, activePool);
         }
-        AppendQuotedText(name, activePool);
+        WriteText(activePool, name);
         (*activePool)->AllocText("\r\n", false, activePool);
         for (int32_t indent = 0; indent < indentLevel; ++indent) {
             (*activePool)->AllocText("\t", false, activePool);

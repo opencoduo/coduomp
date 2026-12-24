@@ -13,7 +13,6 @@ extern "C" {
 extern uint16_t script_currentFunctionRoot;
 extern int32_t script_pendingScriptLoadCount;
 extern scr_script_load_record_t *script_pendingScriptLoadCursor;
-extern int32_t script_parseErrorCount;
 
 qboolean Scr_IsIdentifier(const char *text);
 uint32_t Scr_GetFunctionHandle(const char *scriptName,

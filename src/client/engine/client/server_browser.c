@@ -28,6 +28,8 @@ static char cl_serverIPAddress[128];
 enum {
     LAN_SERVER_INFO_STRING_SIZE = MAX_STRING_CHARS,
     LAN_SERVER_PRINT_MESSAGE_CAPACITY = LAN_SERVER_INFO_STRING_SIZE + 1,
+    /* Bytes the newline append writes after the text: '\n' and the NUL. */
+    LAN_SERVER_PRINT_NEWLINE_SUFFIX_SIZE = 2,
     LAN_SERVER_CACHE_VERSION = 3,
     LAN_ADD_SERVER_DUPLICATE = 0,
     LAN_ADD_SERVER_ADDED = 1,
@@ -678,8 +680,9 @@ void CL_ServerInfoPacket(netadr_t address, msg_t *message,
         return;
 
     const size_t messageLength = strlen(printMessage);
-    if (printMessage[messageLength - 1] != '\n') {
-        /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
+    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
+    if (printMessage[messageLength - 1] != '\n' &&
+        messageLength + LAN_SERVER_PRINT_NEWLINE_SUFFIX_SIZE <= sizeof(printMessage)) {
         printMessage[messageLength] = '\n';
         printMessage[messageLength + 1] = '\0';
     }
