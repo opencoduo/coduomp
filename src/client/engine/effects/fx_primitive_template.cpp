@@ -29,8 +29,8 @@ fx_pool_allocator_t fxPrimitiveTemplateAllocator = { /* original 0x0389ffe8 */
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004a5fd0_004a607c.mcode.
  * The same-module Mac build names the generated vector cleanup
  * CMediaHandles::~CMediaHandles.  The Windows calls pass the complete
- * CPrimitiveTemplate address, and the maintained flat class owns the same five
- * vectors directly, so its default destructor expresses the proven ownership
+ * CPrimitiveTemplate address, and the maintained class owns the same five
+ * CMediaHandles members directly, so its default destructor expresses the proven ownership
  * without inventing an unproven base-class split. */
 CPrimitiveTemplate::~CPrimitiveTemplate() = default;
 
@@ -823,7 +823,7 @@ qboolean CPrimitiveTemplate::ParseShaders(CGPValue *value)
         do {
             fx_template_resource_t resource{};
             resource.handle = SFxHelper_RegisterShader(entry->name);
-            resources.push_back(resource);
+            resources.AddHandle(resource);
             entry = entry->next;
         } while (entry != nullptr);
     } else {
@@ -834,7 +834,7 @@ qboolean CPrimitiveTemplate::ParseShaders(CGPValue *value)
         }
         fx_template_resource_t resource{};
         resource.handle = SFxHelper_RegisterShader(entry->name);
-        resources.push_back(resource);
+        resources.AddHandle(resource);
     }
     return qtrue;
 }
@@ -852,7 +852,7 @@ qboolean CPrimitiveTemplate::ParseSounds(CGPValue *value)
         do {
             fx_template_resource_t resource{};
             resource.handle = SFxHelper_RegisterSound(entry->name);
-            resources.push_back(resource);
+            resources.AddHandle(resource);
             entry = entry->next;
         } while (entry != nullptr);
     } else {
@@ -863,7 +863,7 @@ qboolean CPrimitiveTemplate::ParseSounds(CGPValue *value)
         }
         fx_template_resource_t resource{};
         resource.handle = SFxHelper_RegisterSound(entry->name);
-        resources.push_back(resource);
+        resources.AddHandle(resource);
     }
     return qtrue;
 }
@@ -881,7 +881,7 @@ qboolean CPrimitiveTemplate::ParseModels(CGPValue *value)
         do {
             fx_template_resource_t resource{};
             resource.model = SFxHelper_RegisterModel(entry->name);
-            resources.push_back(resource);
+            resources.AddHandle(resource);
             entry = entry->next;
         } while (entry != nullptr);
     } else {
@@ -892,7 +892,7 @@ qboolean CPrimitiveTemplate::ParseModels(CGPValue *value)
         }
         fx_template_resource_t resource{};
         resource.model = SFxHelper_RegisterModel(entry->name);
-        resources.push_back(resource);
+        resources.AddHandle(resource);
     }
     flags |= FX_PRIMITIVE_FLAG_USE_MODEL;
     return qtrue;
@@ -916,7 +916,7 @@ qboolean CPrimitiveTemplate::ParseImpactFxStrings(CGPValue *value)
                     "^1FxTemplate: Impact effect file not found.\n");
                 return qfalse;
             }
-            impactEffects.push_back(effectId);
+            impactEffects.AddHandle(effectId);
             entry = entry->next;
         } while (entry != nullptr);
     } else {
@@ -932,7 +932,7 @@ qboolean CPrimitiveTemplate::ParseImpactFxStrings(CGPValue *value)
                 "FxTemplate: Impact effect file not found.\n");
             return qfalse;
         }
-        impactEffects.push_back(effectId);
+        impactEffects.AddHandle(effectId);
     }
     flags |= FX_PRIMITIVE_FLAG_USE_PHYSICS |
              FX_PRIMITIVE_FLAG_IMPACT_EFFECTS;
@@ -957,7 +957,7 @@ qboolean CPrimitiveTemplate::ParseDeathFxStrings(CGPValue *value)
                     "^1FxTemplate: Death effect file not found.\n");
                 return qfalse;
             }
-            deathEffects.push_back(effectId);
+            deathEffects.AddHandle(effectId);
             entry = entry->next;
         } while (entry != nullptr);
     } else {
@@ -972,7 +972,7 @@ qboolean CPrimitiveTemplate::ParseDeathFxStrings(CGPValue *value)
             SFxHelper_Print("^1FxTemplate: Death effect file not found.\n");
             return qfalse;
         }
-        deathEffects.push_back(effectId);
+        deathEffects.AddHandle(effectId);
     }
 
     flags |= FX_PRIMITIVE_FLAG_DEATH_EFFECTS;
@@ -997,7 +997,7 @@ qboolean CPrimitiveTemplate::ParseEmitterFxStrings(CGPValue *value)
                     "^1FxTemplate: Emitter effect file not found.\n");
                 return qfalse;
             }
-            emitterEffects.push_back(effectId);
+            emitterEffects.AddHandle(effectId);
             entry = entry->next;
         } while (entry != nullptr);
     } else {
@@ -1012,7 +1012,7 @@ qboolean CPrimitiveTemplate::ParseEmitterFxStrings(CGPValue *value)
             SFxHelper_Print("^1FxTemplate: Emitter effect file not found.\n");
             return qfalse;
         }
-        emitterEffects.push_back(effectId);
+        emitterEffects.AddHandle(effectId);
     }
 
     flags |= FX_PRIMITIVE_FLAG_EMITTER_EFFECTS;
@@ -1036,7 +1036,7 @@ qboolean CPrimitiveTemplate::ParsePlayFxStrings(CGPValue *value)
                 SFxHelper_Print("^1FxTemplate: Effect file not found.\n");
                 return qfalse;
             }
-            playEffects.push_back(effectId);
+            playEffects.AddHandle(effectId);
             entry = entry->next;
         } while (entry != nullptr);
     } else {
@@ -1051,7 +1051,7 @@ qboolean CPrimitiveTemplate::ParsePlayFxStrings(CGPValue *value)
             SFxHelper_Print("^1FxTemplate: Effect file not found.\n");
             return qfalse;
         }
-        playEffects.push_back(effectId);
+        playEffects.AddHandle(effectId);
     }
     return qtrue;
 }

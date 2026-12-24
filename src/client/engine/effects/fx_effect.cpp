@@ -32,7 +32,7 @@ void CEffect::SetShaderTexCoord(float s, float t)
 /* Source: CoDUOMP.exe 0x004aebf0..0x004aec11.
  * Name is derived from the proved CEffect+0x20 destination field. The
  * nonnull path transports three raw float dwords. */
-void CEffect::SetTraceMins(const vec3_t value)
+void CEffect::SetMin(const vec3_t value)
 {
     if (value != nullptr) {
         memcpy(&traceMins[0], &value[0], sizeof(traceMins[0]));

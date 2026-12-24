@@ -305,7 +305,7 @@ int32_t CFxScheduler::RegisterEffect(const char *name,
  * Exact source name is absent from the Mac build; the Windows register flow
  * proves a scheduler helper that validates a source effect ID, reserves a new
  * unnamed slot, deep-copies it, and returns the temporary copy. */
-sfx_effect_template_t *CFxScheduler::CopyEffectTemplate(
+sfx_effect_template_t *CFxScheduler::GetEffectCopy(
     int32_t sourceEffectId, int32_t *copyEffectId)
 {
     if (sourceEffectId < 1 ||
@@ -339,11 +339,11 @@ sfx_effect_template_t *CFxScheduler::CopyEffectTemplate(
  * Exact source name is absent from the Mac build.  This overload performs the
  * original map subscript lookup—therefore inserting a zero-valued entry for an
  * unknown source name—then delegates to the ID-based copy helper above. */
-sfx_effect_template_t *CFxScheduler::CopyEffectTemplate(
+sfx_effect_template_t *CFxScheduler::GetEffectCopy(
     const char *sourceName, int32_t *copyEffectId)
 {
     const int32_t sourceEffectId = effectIdsByName[sourceName];
-    return CopyEffectTemplate(sourceEffectId, copyEffectId);
+    return GetEffectCopy(sourceEffectId, copyEffectId);
 }
 
 /* Source: CoDUOMP.exe 0x004a6db0..0x004a6e03.
@@ -371,9 +371,9 @@ CPrimitiveTemplate *CFxScheduler::FindPrimitiveTemplate(
 }
 
 /* Source: CoDUOMP.exe 0x004af490..0x004af496.
- * The Mac compiler inlined std::list::size; this role name preserves the
- * scheduler-level accessor represented by the Windows body. */
-int32_t CFxScheduler::GetScheduledEffectCount() const
+ * Name: CFxScheduler::NumScheduledFx, the scheduler accessor whose
+ * std::list::size body the Mac compiler inlined. */
+int32_t CFxScheduler::NumScheduledFx() const
 {
     return static_cast<int32_t>(scheduledEffects.size());
 }

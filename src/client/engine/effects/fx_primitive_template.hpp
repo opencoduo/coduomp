@@ -93,6 +93,9 @@ enum fx_spawn_flag_e {
 typedef struct fx_float_range_s {
     float start;
     float end;
+
+    /* CFxRange::GetVal (CoDUOMP.exe 0x004a5ee0). */
+    float GetVal() const;
 } fx_float_range_t;
 
 typedef struct fx_vector_range_s {
@@ -204,6 +207,28 @@ static_assert(sizeof(fx_template_resource_t) == 0x04,
  * order. On the original MSVC i386 build each vector occupies 16 bytes, giving
  * the 0x288-byte object and the offsets cited beside the grouped fields. Native
  * 64-bit builds intentionally use their platform's pointer/vector layout. */
+/* CMediaHandles: CoDUOMP.exe AddHandle 0x004aac80, GetHandle 0x004a5e70 and
+ * operator= 0x004a61d0.  The i386 class holds four-byte handles; the element
+ * type is a template parameter so the model list's pointer-bearing entries
+ * widen with the host platform. */
+template <typename T>
+class CMediaHandles {
+public:
+    void AddHandle(const T &item) { mediaList.push_back(item); }
+    T GetHandle() const;
+    /* 0x004a61d0 empties the destination, then appends every handle in order. */
+    void operator=(const CMediaHandles &that)
+    {
+        mediaList.clear();
+        for (size_t index = 0; index < that.mediaList.size(); ++index) {
+            mediaList.push_back(that.mediaList[index]);
+        }
+    }
+
+private:
+    std::vector<T> mediaList;
+};
+
 class CPrimitiveTemplate {
 public:
     CPrimitiveTemplate();
@@ -294,11 +319,11 @@ private:
     fx_float_range_t count;             /* +0x054 */
     fx_float_range_t life;              /* +0x05c */
     int32_t cullRange;                  /* +0x064 */
-    std::vector<fx_template_resource_t> resources; /* +0x068 */
-    std::vector<int32_t> impactEffects; /* +0x078 */
-    std::vector<int32_t> deathEffects;  /* +0x088 */
-    std::vector<int32_t> emitterEffects;/* +0x098 */
-    std::vector<int32_t> playEffects;   /* +0x0a8 */
+    CMediaHandles<fx_template_resource_t> resources; /* +0x068 */
+    CMediaHandles<int32_t> impactEffects; /* +0x078 */
+    CMediaHandles<int32_t> deathEffects;  /* +0x088 */
+    CMediaHandles<int32_t> emitterEffects;/* +0x098 */
+    CMediaHandles<int32_t> playEffects;   /* +0x0a8 */
     uint32_t flags;                     /* +0x0b8 */
     uint32_t parameterFlags;            /* +0x0bc */
     uint32_t spawnFlags;                /* +0x0c0 */
