@@ -600,6 +600,24 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
         ri.Hunk_Alloc((size_t)rendererWorldData.numnodes *
                       sizeof(*rendererWorldData.nodes));
 
+    /* NOT_FROM_ORIGINAL_SOURCE: a node names a BSP plane, and each child is
+     * an existing leaf or a node whose index exceeds the parent's (preorder
+     * emission), so R_SetParentAndCell and every root walk terminate. */
+    for (int32_t nodeIndex = 0; nodeIndex < nodeCount; ++nodeIndex) {
+        qboolean nodeIsValid = coduomp_renderer_plane_index_is_valid(diskNodes[nodeIndex].planeNum);
+        for (int32_t childIndex = 0; childIndex < 2; ++childIndex) {
+            const int32_t diskChild = diskNodes[nodeIndex].children[childIndex];
+            if ((diskChild >= 0 && (diskChild <= nodeIndex || diskChild >= nodeCount)) ||
+                (diskChild < 0 && diskChild < -leafCount)) {
+                nodeIsValid = qfalse;
+            }
+        }
+        if (nodeIsValid == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid node %i in %s", nodeIndex, rendererWorldData.name);
+            return;
+        }
+    }
+
     for (int32_t nodeIndex = 0; nodeIndex < nodeCount; ++nodeIndex) {
         mnode_t *node =
             &rendererWorldData.nodes[nodeIndex];

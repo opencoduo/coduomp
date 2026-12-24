@@ -178,9 +178,12 @@ static qboolean coduo_compat_collision_bsp_references_are_valid(
             (uint32_t)nodes[nodeIndex].planeNum >= planeCount) {
             return qfalse;
         }
+        /* NOT_FROM_ORIGINAL_SOURCE: a child node index must exceed its
+         * parent's, as BSP compilers emit nodes in preorder, so every node
+         * walk from the root terminates. */
         for (int32_t childIndex = 0; childIndex < 2; ++childIndex) {
             const int32_t child = nodes[nodeIndex].children[childIndex];
-            if ((child >= 0 && (uint32_t)child >= nodeCount) ||
+            if ((child >= 0 && ((uint32_t)child >= nodeCount || (uint32_t)child <= nodeIndex)) ||
                 (child < 0 && child < -(int32_t)leafCount)) {
                 return qfalse;
             }
@@ -208,6 +211,11 @@ static qboolean coduo_compat_collision_bsp_references_are_valid(
 
     for (uint32_t leafIndex = 0; leafIndex < leafCount; ++leafIndex) {
         const dleaf_t *const leaf = &leafs[leafIndex];
+        /* NOT_FROM_ORIGINAL_SOURCE: a leaf cluster is -1 (no visibility) or
+         * nonnegative, so cluster consumers that skip only -1 never form a
+         * negative PVS byte index. */
+        if (leaf->cluster < -1)
+            return qfalse;
         if (coduo_compat_collision_span_is_valid(
                 leaf->firstLeafBrush, leaf->numLeafBrushes,
                 leafBrushCount) == qfalse ||
