@@ -893,14 +893,15 @@ void Sys_ShowConsole(int32_t visibility, qboolean quitOnClose)
 #endif
 }
 
+#if defined(_WIN32)
 /* Source: CoDUOMP.exe 0x0046f760..0x0046f8e3.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046f760_0046f8e4.mcode.
- * Name and argument: exact same-module Mac symbol Sys_Print. The Windows
- * console keeps only the last 16383 source bytes, expands line endings to
- * CRLF, and strips id color escapes before appending to its edit control. */
-void Sys_Print(const char *text)
+ * Name: Conbuf_AppendText; the Windows image's static-object order keys its
+ * retained-length static under this function name. The Windows console keeps
+ * only the last 16383 source bytes, expands line endings to CRLF, and strips
+ * id color escapes before appending to its edit control. */
+static void Conbuf_AppendText(const char *text)
 {
-#if defined(_WIN32)
     char output[SYS_CONSOLE_PRINT_BUFFER_CAPACITY];
     size_t sourceLength = strlen(text);
     if (sourceLength > SYS_CONSOLE_PRINT_SOURCE_LIMIT) {
@@ -949,6 +950,15 @@ void Sys_Print(const char *text)
     SendMessageA((HWND)sysConsoleOutputWindow, EM_SCROLLCARET, 0, 0);
     SendMessageA((HWND)sysConsoleOutputWindow, EM_REPLACESEL, FALSE,
                  (LPARAM)output);
+}
+#endif
+
+/* Sys_Print (same-module Mac symbol) forwards to the console buffer; the
+ * Windows image folds it away, so its callers reach 0x0046f760 directly. */
+void Sys_Print(const char *text)
+{
+#if defined(_WIN32)
+    Conbuf_AppendText(text);
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: native terminal output corresponding to the
      * Win32 edit-control console boundary. */

@@ -43,6 +43,8 @@ public:
     void SetInOrderNext(CGPObject *object);
     void SetInOrderPrevious(CGPObject *object);
 
+    bool WriteText(CTextPool **activePool, const char *text);
+
     const char *name;
     CGPObject *next;
     CGPObject *sortedNext;
