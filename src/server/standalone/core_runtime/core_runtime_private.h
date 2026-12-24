@@ -184,7 +184,7 @@ void Com_SetRecommended(void);
 void CL_Disconnect(qboolean showMainMenu);
 void CL_Shutdown(void);
 void CL_ShutdownAll(void);
-void CL_InitKeyCommands(void);
+void CL_InitInput(void);
 void CL_StartHunkUsers(void);
 void CL_CDDialog(void);
 void Sys_Input(void);

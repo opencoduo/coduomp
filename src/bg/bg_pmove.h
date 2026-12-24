@@ -129,7 +129,7 @@ qboolean PM_Weapon_AllowReload(void);
 void PM_Weapon_ReloadDelayedAction(void);
 qboolean PM_Weapon_FinishReload(qboolean pendingInterrupt);
 void PM_Weapon_CheckForReload(void);
-void PM_RemoveEmptyClipOnlyWeapon(void);
+void PM_SwitchIfEmpty(void);
 void PM_BeginWeaponDeploy(void);
 void PM_BeginWeaponBreakingdown(void);
 void PM_BeginWeaponChange(int32_t currentWeapon, int32_t nextWeapon);
@@ -176,7 +176,7 @@ void PM_SetProneMovementOverride(void);
 #define PM_WEAPON_LMG_ADS_FRACTION_MIN 0.99f
 
 /* Original BG/viewheight dependencies used by the shared pmove cluster. */
-int32_t BG_ExecuteCommand(playerState_t *ps, int32_t stateIndex,
+int32_t BG_AnimScriptAnimation(playerState_t *ps, int32_t stateIndex,
                           int32_t moveType, qboolean restartSame);
 WIDE_FLOAT PM_GetViewHeightLerp(int32_t fromViewheight,
                                  int32_t toViewheight);

@@ -85,7 +85,7 @@ typedef struct bg_anim_slot_s {
  * modules use that same word as pmType; those module-local meanings are the
  * sole intentional module-specific union in the common physical layout.
  *
- * Windows cgame CG_TransitionEntity copies the complete 0x4d0 live-player row
+ * Windows cgame CG_ResetEntity copies the complete 0x4d0 live-player row
  * into a corpse row and restores only animTree.  The corpse/model-effect types
  * formerly maintained by the reconstruction were therefore partial overlay
  * views of this record, not separate original structures.

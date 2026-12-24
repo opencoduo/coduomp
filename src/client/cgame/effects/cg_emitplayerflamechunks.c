@@ -1253,7 +1253,7 @@ region_c_outOfChunks:
      * Reached from the main-loop alloc-fail exit (0x30024957 JE 0x30025201) and
      * from the terminal-chunk spawn failure (0x30025282 JE 0x30025203): print
      * once, then early epilogue + RET (no info writeback). */
-    Com_PrintMessage("Out of flame chunks\n");    /* 0x30025203 PUSH 0x300777b8; CALL 0x3002b2b0 */
+    CG_Printf("Out of flame chunks\n");    /* 0x30025203 PUSH 0x300777b8; CALL 0x3002b2b0 */
     return;                                        /* 0x30025210..0x3002521a: POP regs; ADD ESP,0x158; RET */
 
 region_c_infoWriteback:

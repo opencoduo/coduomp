@@ -41,7 +41,7 @@ void Com_Printf(const char *format, ...);
 void *Hunk_AllocateTempMemoryInternal(size_t size);
 void Hunk_FreeTempMemory(void *ptr);
 void FS_CheckFileSystemStarted(void);
-void Sys_LoadingKeepAlive(void);
+void Sys_BeginProfiling(void);
 void Sys_Mkdir(char *path);
 int32_t Sys_Stat(const char *path, struct stat *statbuf);
 const char *Sys_DefaultCDPath(void);
@@ -223,7 +223,7 @@ static inline void filesystem_compat_report_unsupported_pak_language(
 
 static inline void filesystem_compat_loading_keepalive(void)
 {
-    Sys_LoadingKeepAlive();
+    Sys_BeginProfiling();
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: use the same localization owner as the Windows

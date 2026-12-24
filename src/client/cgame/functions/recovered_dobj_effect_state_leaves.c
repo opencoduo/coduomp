@@ -55,7 +55,7 @@ void CG_DObjUpdateInfo(struct DObj_s *effectContext)
      * host compiler would materialize the float constant as an m80 value. */
     float seconds;
     cgame_compat_effect_seconds(cg.frametime, &seconds);
-    (void)trap_DObjAdvanceServerTime(effectContext, seconds);
+    (void)trap_DObjUpdateInfo(effectContext, seconds);
 }
 
 // Source RVA: 0x30016400
@@ -77,15 +77,15 @@ qboolean CG_CheckDObjInfoMatches(int32_t entityNum, uint32_t key,
 }
 
 // Source RVA: 0x30016440
-void CG_FreeClientDObjInfo(int32_t entityNum)
+void CG_SafeDObjFree(int32_t entityNum)
 {
-    (void)trap_SafeClientDObjFree(entityNum, 1);
+    (void)trap_SafeDObjFree(entityNum, 1);
     cg.dObjInfoKeys[entityNum] = 0;
     cg.dObjInfoHandles[entityNum] = 0;
 }
 
 // Source RVA: 0x300357d0
-int32_t GetEntityTypeIfModelLoaded(int32_t entityNum)
+int32_t CG_EntityType(int32_t entityNum)
 {
     centity_t *entity = cgame_compat_unchecked_cgentity(entityNum);
     if (entity->currentValid == 0)

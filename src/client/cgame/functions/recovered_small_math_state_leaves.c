@@ -12,7 +12,7 @@ int32_t CG_FloatSign(float value)
 }
 
 // Source RVA: 0x30004d40
-qboolean IsNonzero(int32_t value)
+qboolean trap_DObjExists(int32_t value)
 {
     return value != 0 ? qtrue : qfalse;
 }
@@ -42,7 +42,7 @@ void NoOp(int32_t unused)
 }
 
 // Source RVA: 0x3003c1b0
-void ClearShellshockBlur(void)
+void CG_EndShellShockCamera(void)
 {
     cg.shellshockScreenBlurX = 0.0f;
     cg.shellshockScreenBlurY = 0.0f;

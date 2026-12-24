@@ -39,7 +39,7 @@ void RENDERER_GL_API_CALL GL_LogAlphaFunc(uint32_t func, float reference)
 void RENDERER_GL_API_CALL GL_LogBegin(uint32_t mode)
 {
     fprintf(rendererGlLogFile, "glBegin( %s )\n",
-            GL_PrimitiveModeToString(mode));
+            PrimToString(mode));
     fflush(rendererGlLogFile);
     rendererGlBeginDriver(mode);
 }
@@ -84,7 +84,7 @@ void RENDERER_GL_API_CALL GL_LogBindProgramARB(uint32_t target,
                                                uint32_t program)
 {
     fprintf(rendererGlLogFile, "glBindProgramARB( %s, %u )\n",
-            GL_EnumToString(target), program);
+            CapToString(target), program);
     fflush(rendererGlLogFile);
     rendererGlBindProgramARBDriver(target, program);
 }
@@ -104,7 +104,7 @@ void RENDERER_GL_API_CALL GL_LogBindBufferARB(uint32_t target,
                                               uint32_t buffer)
 {
     fprintf(rendererGlLogFile, "glBindBufferARB( %s, %u )\n",
-            GL_EnumToString(target), buffer);
+            CapToString(target), buffer);
     fflush(rendererGlLogFile);
     rendererGlBindBufferARBDriver(target, buffer);
 }
@@ -119,8 +119,8 @@ void RENDERER_GL_API_CALL GL_LogBufferDataARB(uint32_t target, GLsizeiptrARB siz
                                               uint32_t usage)
 {
     fprintf(rendererGlLogFile, "glBufferDataARB( %s, %zu, %p, %s )\n",
-            GL_EnumToString(target), (size_t)size, data,
-            GL_EnumToString(usage));
+            CapToString(target), (size_t)size, data,
+            CapToString(usage));
     fflush(rendererGlLogFile);
     rendererGlBufferDataARBDriver(target, size, data, usage);
 }
@@ -131,7 +131,7 @@ void *RENDERER_GL_API_CALL GL_LogMapBufferARB(uint32_t target,
                                               uint32_t access)
 {
     fprintf(rendererGlLogFile, "glMapBufferARB( %s, %s )\n",
-            GL_EnumToString(target), GL_EnumToString(access));
+            CapToString(target), CapToString(access));
     fflush(rendererGlLogFile);
     return rendererGlMapBufferARBDriver(target, access);
 }
@@ -141,7 +141,7 @@ void *RENDERER_GL_API_CALL GL_LogMapBufferARB(uint32_t target,
 uint8_t RENDERER_GL_API_CALL GL_LogUnmapBufferARB(uint32_t target)
 {
     fprintf(rendererGlLogFile, "glUnmapBufferARB( %s )\n",
-            GL_EnumToString(target));
+            CapToString(target));
     fflush(rendererGlLogFile);
     return rendererGlUnmapBufferARBDriver(target);
 }
@@ -285,7 +285,7 @@ void RENDERER_GL_API_CALL GL_LogDepthRange(double nearValue, double farValue)
 void RENDERER_GL_API_CALL GL_LogDisable(uint32_t capability)
 {
     fprintf(rendererGlLogFile, "glDisable( %s )\n",
-            GL_EnumToString(capability));
+            CapToString(capability));
     fflush(rendererGlLogFile);
     rendererGlDisableDriver(capability);
 }
@@ -294,7 +294,7 @@ void RENDERER_GL_API_CALL GL_LogDisable(uint32_t capability)
 void RENDERER_GL_API_CALL GL_LogDisableClientState(uint32_t capability)
 {
     fprintf(rendererGlLogFile, "glDisableClientState( %s )\n",
-            GL_EnumToString(capability));
+            CapToString(capability));
     fflush(rendererGlLogFile);
     rendererGlDisableClientStateDriver(capability);
 }
@@ -305,7 +305,7 @@ void RENDERER_GL_API_CALL GL_LogDrawElements(uint32_t mode, int32_t count,
                                               const void *indices)
 {
     fprintf(rendererGlLogFile, "glDrawElements( %s, %d, %s, %s )\n",
-            GL_PrimitiveModeToString(mode), count, GL_TypeToString(type),
+            PrimToString(mode), count, GL_TypeToString(type),
             GL_MemoryPointerToString(indices));
     fflush(rendererGlLogFile);
     rendererGlDrawElementsDriver(mode, count, type, indices);
@@ -318,7 +318,7 @@ void RENDERER_GL_API_CALL GL_LogDrawRangeElementsEXT(
 {
     fprintf(rendererGlLogFile,
             "glDrawRangeElementsEXT( %s, %u, %u, %d, %s, %s )\n",
-            GL_PrimitiveModeToString(mode), start, end, count,
+            PrimToString(mode), start, end, count,
             GL_TypeToString(type), GL_MemoryPointerToString(indices));
     fflush(rendererGlLogFile);
     rendererGlDrawRangeElementsEXTDriver(mode, start, end, count, type,
@@ -329,7 +329,7 @@ void RENDERER_GL_API_CALL GL_LogDrawRangeElementsEXT(
 void RENDERER_GL_API_CALL GL_LogEnable(uint32_t capability)
 {
     fprintf(rendererGlLogFile, "glEnable( %s )\n",
-            GL_EnumToString(capability));
+            CapToString(capability));
     fflush(rendererGlLogFile);
     rendererGlEnableDriver(capability);
 }
@@ -338,13 +338,13 @@ void RENDERER_GL_API_CALL GL_LogEnable(uint32_t capability)
 void RENDERER_GL_API_CALL GL_LogEnableClientState(uint32_t capability)
 {
     fprintf(rendererGlLogFile, "glEnableClientState( %s )\n",
-            GL_EnumToString(capability));
+            CapToString(capability));
     fflush(rendererGlLogFile);
     rendererGlEnableClientStateDriver(capability);
 }
 
 /* Source: CoDUOMP.exe 0x004ca510..0x004ca548. The original logger deliberately
- * prints both GLenum values numerically instead of using GL_EnumToString. */
+ * prints both GLenum values numerically instead of using CapToString. */
 void RENDERER_GL_API_CALL GL_LogHint(uint32_t target, uint32_t mode)
 {
     fprintf(rendererGlLogFile, "glHint( 0x%x, 0x%x )\n", target, mode);
@@ -409,7 +409,7 @@ void RENDERER_GL_API_CALL GL_LogFogi(uint32_t parameter, int32_t value)
     rendererGlFogiDriver(parameter, value);
 }
 
-/* Source: CoDUOMP.exe 0x004ca6b0..0x004ca733. GL_EnumToString uses one shared
+/* Source: CoDUOMP.exe 0x004ca6b0..0x004ca733. CapToString uses one shared
  * fallback buffer, so the original copies the first result before asking for
  * the second. The 1024-byte local and stack-cookie instrumentation are compiler
  * shape; retaining the local preserves the observable two-result behavior. */
@@ -417,9 +417,9 @@ void RENDERER_GL_API_CALL GL_LogPolygonMode(uint32_t face, uint32_t mode)
 {
     char faceName[MAX_STRING_CHARS];
 
-    strcpy(faceName, GL_EnumToString(face));
+    strcpy(faceName, CapToString(face));
     fprintf(rendererGlLogFile, "glPolygonMode( %s, %s )\n",
-            faceName, GL_EnumToString(mode));
+            faceName, CapToString(mode));
     fflush(rendererGlLogFile);
     rendererGlPolygonModeDriver(face, mode);
 }
@@ -447,15 +447,15 @@ void RENDERER_GL_API_CALL GL_LogTexCoordPointer(int32_t size, uint32_t type,
 }
 
 /* Source: CoDUOMP.exe 0x004ca7f0..0x004ca888. The target is copied because
- * GL_EnumToString's fallback buffer is shared with the parameter conversion. */
+ * CapToString's fallback buffer is shared with the parameter conversion. */
 void RENDERER_GL_API_CALL GL_LogTexEnvf(uint32_t target, uint32_t parameter,
                                         float value)
 {
     char targetName[MAX_STRING_CHARS];
 
-    strcpy(targetName, GL_EnumToString(target));
+    strcpy(targetName, CapToString(target));
     coduo_crt_fprintf(rendererGlLogFile, "glTexEnvf( %s, %s, %g )\n",
-                      targetName, GL_EnumToString(parameter), (double)value);
+                      targetName, CapToString(parameter), (double)value);
     fflush(rendererGlLogFile);
     rendererGlTexEnvfDriver(target, parameter, value);
 }
@@ -468,10 +468,10 @@ void RENDERER_GL_API_CALL GL_LogTexEnvi(uint32_t target, uint32_t parameter,
     char targetName[MAX_STRING_CHARS];
     char parameterName[MAX_STRING_CHARS];
 
-    strcpy(targetName, GL_EnumToString(target));
-    strcpy(parameterName, GL_EnumToString(parameter));
+    strcpy(targetName, CapToString(target));
+    strcpy(parameterName, CapToString(parameter));
     fprintf(rendererGlLogFile, "glTexEnvi( %s, %s, %s )\n",
-            targetName, parameterName, GL_EnumToString((uint32_t)value));
+            targetName, parameterName, CapToString((uint32_t)value));
     fflush(rendererGlLogFile);
     rendererGlTexEnviDriver(target, parameter, value);
 }

@@ -6,7 +6,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30042110..0x3004215b
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30042110_3004215b.mcode
 //
-// CG_UpdatePeriodicEffect - throttled periodic effect emitter. Once its interval
+// updateTestFX - throttled periodic effect emitter. Once its interval
 // is armed and enough client-game time has elapsed since the last emit, it
 // registers a single stored effect name and replays the returned handle at a
 // fixed stored world origin, then re-stamps the emit time. It is otherwise a no-op.
@@ -43,7 +43,7 @@
 //   30042154 MOV [0x3048b050],EDX              cg.periodicEffectLastTime = cg.time
 //   3004215a RET
 
-void CG_UpdatePeriodicEffect(void)
+void updateTestFX(void)
 {
     int32_t interval = cg.periodicEffectInterval;
 
@@ -62,7 +62,7 @@ void CG_UpdatePeriodicEffect(void)
 
     qhandle_t effect = (qhandle_t)trap_FX_RegisterEffect(cg.periodicEffectName);
 
-    trap_PlayEffectOrigin((int32_t)effect, cg.periodicEffectOrigin);
+    trap_FX_PlaySimpleEffectID((int32_t)effect, cg.periodicEffectOrigin);
 
     cg.periodicEffectLastTime = cg.time;
 }

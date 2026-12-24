@@ -5,7 +5,7 @@
 #include "client/cgame/globals.h"
 
 /*
- * CG_AddCEntity — add one client entity (centity_t) to the current render/sound
+ * CG_ProcessEntity — add one client entity (centity_t) to the current render/sound
  * frame, dispatching on its currentState.eType. This is the canonical Quake3/CoD
  * per-entity switch: run the shared per-entity setup, then route the entity to
  * the eType-specific handler (general model, player, item, missile, mover, ...),
@@ -14,7 +14,7 @@
  * Rejected .mcode header name `BG_SetupTransitionTimes`: pure size guess (win
  * size 0xb8 == matched size 0xb8, per the .mcode name_evidence) and contradicted
  * by the machine code, which does no transition-time / player-state work. The
- * function is proven to be CG_AddCEntity by:
+ * function is proven to be CG_ProcessEntity by:
  *   - a jump table over currentState.eType at +0x4 (CODUO_HOST_ENTITY_STATE_
  *     ETYPE_OFFSET = 0x004; the entity object is the stride-0x288
  *     centity_t whose currentState is at +0);
@@ -48,10 +48,10 @@
  *   eType  7 -> 0x30022224  (bare epilogue: no handler, no-op)
  *   eType  8 -> 0x300221d6  PUSH EBX; CALL 0x3001f260      CG_ScriptMover(cent)             (stack)
  *   eType  9 -> 0x300221f7  CALL 0x30021860               CG_AddCEntity_SoundBlend(cent)   (EAX=cent)
- *   eType 10 -> 0x30022200  MOV EAX,EBX; CALL 0x30021a30   CG_AddCEntity_LoopedFx(cent)     (EAX=cent)
+ *   eType 10 -> 0x30022200  MOV EAX,EBX; CALL 0x30021a30   CG_LoopFx(cent)     (EAX=cent)
  *   eType 11 -> 0x3002218d  CALL 0x3001eca0               CG_AddCEntity_Turret(cent)       (EAX=cent)
- *   eType 12 -> 0x300221e3  CALL 0x30021660               CG_AddCEntity_Vehicle(cent)      (EAX=cent)
- *   eType 13 -> 0x300221e3  CALL 0x30021660               CG_AddCEntity_Vehicle(cent)      (shared with 12)
+ *   eType 12 -> 0x300221e3  CALL 0x30021660               CG_Vehicle(cent)      (EAX=cent)
+ *   eType 13 -> 0x300221e3  CALL 0x30021660               CG_Vehicle(cent)      (shared with 12)
  *   eType 14 -> 0x30022216  (default: "Bad entity type: %i\n")
  *   eType 15 -> 0x300221ec  MOV ESI,EBX; CALL 0x30021540   CG_VehicleOwnerIcon(cent)        (ESI=cent)
  *   default   -> 0x30022216  PUSH eType; PUSH fmt; CALL CG_Error; ADD ESP,0x8
@@ -63,7 +63,7 @@
  * Note slot 14 falls into the same default as any out-of-range eType, and slot 7
  * is a genuine no-op (its table entry is the shared epilogue address).
  */
-void CG_AddCEntity(centity_t *cent)
+void CG_ProcessEntity(centity_t *cent)
 {
     /* Shared per-entity setup run before the eType dispatch (EAX=cent). */
     CG_EntityEffects(cent);
@@ -79,7 +79,7 @@ void CG_AddCEntity(centity_t *cent)
         CG_Player(cent);
         break;
     case ET_PLAYER_CORPSE:
-        CG_AddPlayerCorpseEntity(cent);
+        CG_Corpse(cent);
         break;
     case ET_ITEM:
         CG_Item(cent);
@@ -103,15 +103,15 @@ void CG_AddCEntity(centity_t *cent)
         CG_SoundBlend(cent);
         break;
     case ET_LOOPED_FX:
-        CG_AddCEntity_LoopedFx(cent);
+        CG_LoopFx(cent);
         break;
     case ET_TURRET:
-        CG_AddCEntity_ET11(cent);
+        CG_mg42(cent);
         break;
     case ET_VEHICLE:
     case ET_VEHICLE_CORPSE:
         /* Vehicle and vehicle-corpse share table entry 0x300221e3. */
-        CG_AddCEntity_Vehicle(cent);
+        CG_Vehicle(cent);
         break;
     case ET_VEHICLE_OWNER_ICON:
         CG_VehicleOwnerIcon(cent);

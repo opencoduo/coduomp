@@ -6,10 +6,10 @@
 // Source: uo_cgame_mp_x86.dll 0x30018770..0x30018a0a
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30018770_30018a0a.mcode
 //
-// CG_DrawTeamInfo: draw the team-chat scroll ring at the top-left of the HUD.
+// CG_DrawChatMessages: draw the team-chat scroll ring at the top-left of the HUD.
 // Each still-visible ring line (cgs.teamChatMsgs[]) is drawn as a dim, fading
 // full-width hudColorBar background strip with the wrapped chat text over it.
-// This is the id-Tech CG_DrawTeamInfo, drawn every visible frame by
+// This is the id-Tech CG_DrawChatMessages, drawn every visible frame by
 // CG_Draw2D (0x3001bfe0, calls at 0x3001c047 and 0x3001c074).
 //
 // The .mcode name "Reached_BinaryMover" is a pure size match against a
@@ -43,7 +43,7 @@
 // The dense per-line ESP-relative stack shuffling was resolved by tracking the
 // frame pointer through the loop body; the slot roles below are base-relative
 // (base = the loop-top ESP), not the raw [ESP+X] literals.
-void CG_DrawTeamInfo(void)
+void CG_DrawChatMessages(void)
 {
     /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): one explicit group
      * translation is reused for both the chat strip image and its text. */

@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30037810..0x300378a4
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30037810_300378a4.mcode
 //
-// CG_DrawScoreboard_ScoresList — draws every scoreboard score row that belongs
+// CG_DrawTeamOfClientScore — draws every scoreboard score row that belongs
 // to one team section, advancing (and returning) the running y position.
 //
 // Behavior proven from the machine code:
@@ -25,11 +25,11 @@
 //     entry matched, that slot still holds the caller's incoming y, so y passes
 //     through unchanged.
 //
-// Naming note: CG_DrawScoreboard_ScoresList / CG_DrawClientScore /
+// Naming note: CG_DrawTeamOfClientScore / CG_DrawClientScore /
 // CG_DrawScoreboard_GetTeamColor are role-proven from behavior and the call
 // graph (invoked once per team section by CG_DrawScoreboardBody, 0x30037b50,
 // which owns this scoreboard cluster). The names are corroborated by the
-// same-module PPC name bank (CG_DrawScoreboard_ScoresList, CG_DrawClientScore,
+// same-module PPC name bank (CG_DrawTeamOfClientScore, CG_DrawClientScore,
 // CG_DrawScoreboard_GetTeamColor); PPC RVAs do not map to these Windows RVAs, so
 // they are anchors, not authority — behavior/call-graph evidence is the basis.
 // Rejected the .mcode size-guess name "Item_CorrectedTextRect" (assigned only by
@@ -44,7 +44,7 @@
 
 #include "client/cgame/client_recovered.h"
 
-float CG_DrawScoreboard_ScoresList(const cgScoreboardDrawCtx_t *drawCtx,
+float CG_DrawTeamOfClientScore(const cgScoreboardDrawCtx_t *drawCtx,
                                    float y, team_t team, float rowScale,
                                    int *rowCounter) {
     vec4_t rowColor;

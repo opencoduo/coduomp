@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003a250..0x3003a403
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003a250_3003a403.mcode
 //
-// CG_VoiceChat (0x3003a250) — the voice-chat DISPLAY routine. Called (fastcall,
+// CG_VoiceChatLocal (0x3003a250) — the voice-chat DISPLAY routine. Called (fastcall,
 // ECX=&message) by CG_ParseVoiceChat (0x3003a410) after it decodes an incoming
 // server "vchat"/"vtchat"/"vttchat" command. Assembles a cgVoiceChatMsg_t descriptor
 // and hands it to CG_PlayVoiceChat (0x30039ff0), which plays the voice sound, stamps
@@ -36,7 +36,7 @@
 //     (cg_voiceChatTables[1] @ 0x301b3b28). (The redundant TEST EAX,EAX / JZ that guards
 //     the team compare is a compiler artifact of the shared infoValid test; the
 //     JZ can never fire here because we already returned when infoValid==0.)
-//   * CG_PickSoundAlias(table, voiceChatString, &sndA, &sndB, &pickedText) — EBX carries
+//   * CG_GetVoiceChat(table, voiceChatString, &sndA, &sndB, &pickedText) — EBX carries
 //     the table base; the 3 outputs land in local ints. On qfalse (no matching alias)
 //     jump to the epilogue (0x3003a2c6..0x3003a2c8).
 //   * non-team gate (0x3003a2d5..0x3003a2e1): if mode != 1 (not a team message) AND
@@ -71,7 +71,7 @@
 // is arg4 `color`. There is no source bug here.)
 //
 // TYPE NOTE: cgVoiceChatMsg_t.soundName is modeled as const char* (its CG_PlayVoiceChat
-// contract), but CG_PickSoundAlias returns int32 sound handles; the DLL stores the raw
+// contract), but CG_GetVoiceChat returns int32 sound handles; the DLL stores the raw
 // dword either way, so the pick output is written through soundName as a resolved sound
 // reference. Not re-typing another function's struct here.
 //
@@ -90,7 +90,7 @@ static const char openVoiceChatFormat[]  = "%s %s(%s): %c%c%s";
 
 enum { CG_VOICECHAT_COLOR_ESCAPE = 0x5e /* '^' */ };
 
-void CG_VoiceChat(cgVoiceChatMessage_t *msg, int32_t mode, int32_t voiceOnly,
+void CG_VoiceChatLocal(cgVoiceChatMessage_t *msg, int32_t mode, int32_t voiceOnly,
                   int32_t clientNum, int32_t color, const char *voiceChatString)
 {
     clientInfo_t *element;
@@ -124,7 +124,7 @@ void CG_VoiceChat(cgVoiceChatMessage_t *msg, int32_t mode, int32_t voiceOnly,
     }
 
     /* 0x3003a2a7..0x3003a2c8: resolve the token to a sound + head-icon handle. */
-    if (!CG_PickSoundAlias(aliasTable, voiceChatString, &sndA, &sndB, &pickedText)) {
+    if (!CG_GetVoiceChat(aliasTable, voiceChatString, &sndA, &sndB, &pickedText)) {
         return;
     }
 

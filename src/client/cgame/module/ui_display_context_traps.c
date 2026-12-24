@@ -336,7 +336,7 @@ qboolean trap_DObjSetControlRotTransIndex(struct DObj_s *obj, const uint32_t *pa
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003ebd0..0x3003ebe9; retail retains this wrapper without a caller.
-void trap_DObjCreate(const DObjModel *models, uint16_t numModels, XAnimTree *tree, int32_t handle)
+void UnresolvedFunction_3003ebd0(const DObjModel *models, uint16_t numModels, XAnimTree *tree, int32_t handle)
 {
     cgame_syscall(CG_DOBJ_CREATE, (intptr_t)models, numModels, (intptr_t)tree, handle);
 }

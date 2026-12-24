@@ -46,7 +46,7 @@ qboolean CG_CalcViewValues(void)
     /* Locked/cube-face rendering owns a complete special refdef and never runs
      * the normal FOV/projection path. */
     if (cg.lockedViewFace != 0) {
-        CG_BuildLockedViewRefdef();
+        CG_CalcCubemapViewValues();
         return qfalse;
     }
 
@@ -72,7 +72,7 @@ qboolean CG_CalcViewValues(void)
         cg.refdef.viewaxis[1][1] = 0.0f - right[1];
         cg.refdef.viewaxis[1][2] = 0.0f - right[2];
 
-        return CG_CalcViewProjection();
+        return CG_CalcFov();
     }
 
     /* 0x30041b1d..0x30041ba6: cache the exact bob phase and the speed input used
@@ -197,7 +197,7 @@ qboolean CG_CalcViewValues(void)
         cg.refdef.viewaxis[1][2] = 0.0f - right[2];
     }
 
-    if (CG_CalcViewProjection() != qfalse || cameraClipped != qfalse) {
+    if (CG_CalcFov() != qfalse || cameraClipped != qfalse) {
         return qtrue;
     }
     return qfalse;

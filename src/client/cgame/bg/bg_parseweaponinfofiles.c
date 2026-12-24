@@ -43,9 +43,9 @@ void BG_ParseWeaponInfoFiles(const char **argv, int argc)
     ((char *)cg_emptyString)[0] = '\0';
 
     /* Index zero is the "none" sentinel weaponInfo_t. */
-    weaponInfo_t *none = CG_AllocWeaponInfo(BG_WEAPON_FIELD_COUNT, 0,
+    weaponInfo_t *none = InitWeaponInfo(BG_WEAPON_FIELD_COUNT, 0,
                                           bg_weaponFieldDefs);
-    CG_CopyString("none", (char **)&none->pickupName);
+    SetConfigString("none", (char **)&none->pickupName);
     bg_numWeapons = 0;
 
     for (i = 0; i < argc; ++i) {
@@ -56,7 +56,7 @@ void BG_ParseWeaponInfoFiles(const char **argv, int argc)
 
         bg_numWeapons = coduo_int32_from_bits(
             (uint32_t)bg_numWeapons + 1u);
-        weapon = CG_AllocWeaponInfo(BG_WEAPON_FIELD_COUNT, bg_numWeapons,
+        weapon = InitWeaponInfo(BG_WEAPON_FIELD_COUNT, bg_numWeapons,
                                     bg_weaponFieldDefs);
 
         const size_t folderLength = strlen(bg_weaponDefsPath);
@@ -122,13 +122,13 @@ void BG_ParseWeaponInfoFiles(const char **argv, int argc)
                 "\x15\"%s\" is not a valid weapon file", filename);
         }
 
-        CG_CopyString(argv[i], (char **)&weapon->pickupName);
+        SetConfigString(argv[i], (char **)&weapon->pickupName);
 
         if (!ParseConfigStringToStruct(weapon, bg_weaponFieldDefs,
                                       BG_WEAPON_FIELD_COUNT, text,
                                       WEAPON_FIELD_CUSTOM_TYPE_LIMIT,
                                       BG_ParseWeaponInfoSpecificFieldType,
-                                      CG_WeaponInfoSetString)) {
+                                      SetConfigString2)) {
             bg_weaponInfos[bg_numWeapons] = NULL;
             bg_numWeapons = coduo_int32_from_bits(
                 (uint32_t)bg_numWeapons - 1u);

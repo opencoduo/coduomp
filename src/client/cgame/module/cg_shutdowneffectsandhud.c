@@ -6,7 +6,7 @@
 
 
 /*
- * CG_ShutdownEffectsAndHud (0x3002e390)
+ * CG_Shutdown (0x3002e390)
  *
  * Effect/HUD subsystem shutdown-reset path. Takes no arguments (the prologue's
  * PUSH ECX only reserves a 4-byte scratch slot for the float pushed to the
@@ -38,7 +38,7 @@
  * issues CG_MSS_FADE_ALL_SOUNDS(1.0f, 0). Exact original source name unresolved.
  */
 
-void CG_ShutdownEffectsAndHud(void)
+void CG_Shutdown(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: discard local tracking when the module unloads. */
     coduomp_reset_spectator_lock();
@@ -49,7 +49,7 @@ void CG_ShutdownEffectsAndHud(void)
     cgame_syscall(CG_MSS_FADE_ALL_SOUNDS, CG_FloatBits(1.0f), 0);
 
     /* trap(0xec): no arguments. */
-    trap_FX_FreeActive();
+    trap_FX_FreeSystem();
 
     /* trap(0xc1, buffer): hand the flame-chunk pool buffer back to the engine,
      * then null the pointer. (0x30134ce8 resolved to cg_flameChunks by the
@@ -58,9 +58,9 @@ void CG_ShutdownEffectsAndHud(void)
     cg_flameChunks = NULL;
 
     /* Free the per-weapon DObj handle band and the full registered-handle table. */
-    CG_FreeWeaponDObjHandles();
-    CG_FreeRegisteredHandlesLow();
-    CG_FreeRegisteredHandlesHigh();
+    CG_FreeWeapons();
+    CG_FreeClientDObjInfo();
+    CG_FreeEntityDObjInfo();
 
     /* trap(0xcc, 0). */
     cgame_syscall(CG_FREE_WEAPON_INFO_MEMORY, 0);

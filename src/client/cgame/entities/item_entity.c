@@ -42,7 +42,7 @@
 //      CG_Error("No XModel loaded for item index %i (%s)", itemIndex,
 //      item->pickupName). Continues either way.
 //   6. 0x3001e727: refresh the DObj anim tree:
-//      CG_RefreshEntityDObjAnimTree(cent->currentState.eType, itemInfo->modelHandle) with
+//      CG_PreProcess_GetDObj(cent->currentState.eType, itemInfo->modelHandle) with
 //      ESI = cent->currentState.number (register arg); caller-cleaned, its 8 bytes are folded
 //      into the ADD ESP,0x10 after the following trap 0xa5 call.
 //   7. 0x3001e736: handle = cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number)
@@ -113,7 +113,7 @@ void CG_Item(centity_t *cent /* EBX */)
 
     /* 0x3001e727: (re)bind the entity's DObj weapon anim tree. First stack arg is
      * cent->currentState.eType, second is itemInfo->modelHandle; entityNum is passed in ESI. */
-    CG_RefreshEntityDObjAnimTree(cent->currentState.number, cent->currentState.eType,
+    CG_PreProcess_GetDObj(cent->currentState.number, cent->currentState.eType,
                                  itemInfo->modelHandle);
 
     /* 0x3001e736: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number). */

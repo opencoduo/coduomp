@@ -9,7 +9,7 @@
 #define SYS_CONFIGURE_PLATFORM_STUB_RESULT ((int32_t)0)
 #define SYS_DEFAULT_USERNAME "player"
 
-void Sys_LoadingKeepAlive(void)
+void Sys_BeginProfiling(void)
 {
 }
 

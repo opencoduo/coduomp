@@ -31,7 +31,7 @@
 #include <stdint.h>
 
 /*
- * The qsort comparator hudElemSortCompare (0x3002a400) is reconstructed in its own
+ * The qsort comparator compare_hudelems (0x3002a400) is reconstructed in its own
  * artifact (src/client/cgame/hud/hudelemsortcompare.c) and declared in globals.h.
  * It compares two hud elements by their float sortKey (hudElem_t+0x6c) ascending.
  */
@@ -71,7 +71,7 @@ int CG_GetSortedHudElems(hudElem_t **sortedList)
     /* PUSH 0x3002a400; PUSH 4; PUSH ESI; PUSH EDX; CALL qsort; ADD ESP,0x10.
      * cdecl args (base, count, size, cmp); element size 4 = sizeof(hudElem_t *). */
     coduo_crt_qsort(sortedList, (size_t)count, sizeof(sortedList[0]),
-                        hudElemSortCompare);
+                        compare_hudelems);
 
     /* MOV EAX,ESI: return the total number of gathered elements. */
     return count;

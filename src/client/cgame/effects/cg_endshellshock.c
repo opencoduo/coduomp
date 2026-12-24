@@ -47,10 +47,10 @@ void CG_EndShellShock(void)
 
     /* Restore neutral mouse sensitivity and clear the pitch/yaw speed limits. */
     cg.shellshockMouseSensitivityScale = 1.0f;
-    trap_SetShellshockMouseLimits(0.0f, 0.0f);
+    trap_CapTurnRate(0.0f, 0.0f);
 
     /* Clear the screen blur: both components 0, push the cleared amount. */
     cg.shellshockScreenBlurX = 0.0f;
     cg.shellshockScreenBlurY = 0.0f;
-    trap_SetShellshockScreenBlur(0);
+    trap_SetUserCmdInShellshock(0);
 }

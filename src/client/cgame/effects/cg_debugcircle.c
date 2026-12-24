@@ -8,7 +8,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001d9f0..0x3001db64
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001d9f0_3001db64.mcode
 //
-// CG_DebugCircle — draw a debug circle of `radius` around `center`, oriented in
+// CG_DebugCircleEx — draw a debug circle of `radius` around `center`, oriented in
 // the plane PERPENDICULAR to a direction vector `dir`, as 16 CG_ADD_DEBUG_LINE
 // (trap 0xca == 202) segments in `color`. Sits in the debug-draw cluster
 // immediately after CG_DebugBox (0x3001d970) and before CG_DebugCircleEx
@@ -42,7 +42,7 @@
 // args and are opaque here (duration/depth flags). Typed as int to match the
 // sibling CG_DebugBox/CG_DebugCircleEx `int param` / `int flag`.
 
-void CG_DebugCircle(const vec3_t dir, const vec3_t center, float radius,
+void CG_DebugCircleEx(const vec3_t dir, const vec3_t center, float radius,
                     const float color[4], int param, int flag)
 {
     /*

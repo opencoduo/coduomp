@@ -12,7 +12,7 @@
 //      per-frame Y/Z view-kick nudge, and
 //   3. a time-based recoil bump on Z (rise over the first 150 ms after the last
 //      impact event, then decay over the following 300 ms).
-// Finally CG_CalcAdsViewOffset projects the finished point to cg.adsViewOffset.
+// Finally CG_CalculateWeaponPosition_SaveOffsetMovement projects the finished point to cg.adsViewOffset.
 //
 // NAME ADJUDICATION: the .mcode pre-hint "Info_SetValueForKey_Big" is a pure
 // size match (win 0x24e ~= corpus 0x24d) and is REJECTED per the naming rules.
@@ -71,10 +71,10 @@
 //   300453de PUSH EDI ; CALL 0x300450e0               ; CG_CalculateWeaponPosition_ToWorldPosition(out)
 //   300453f3 EAX = cg.time - kickTime                 ; ms since last impact event
 //   30045401 CMP EAX,0x96 ; JGE                        ; 150 ms rise window
-//   3004540c out[2] += (float)elapsed * kick * 0.25 / 150.0 ; then CG_CalcAdsViewOffset(out); RET
+//   3004540c out[2] += (float)elapsed * kick * 0.25 / 150.0 ; then CG_CalculateWeaponPosition_SaveOffsetMovement(out); RET
 //   3004543c CMP EAX,0x1c2 ; JGE 0x30045472            ; 450 ms total window
 //   30045443 out[2] += (float)(450-elapsed)*kick*0.25/300.0 ; decay
-//   30045472 MOV ECX,EDI ; CALL 0x300451a0             ; CG_CalcAdsViewOffset(out); RET
+//   30045472 MOV ECX,EDI ; CALL 0x300451a0             ; CG_CalculateWeaponPosition_SaveOffsetMovement(out); RET
 //
 // BOTH the yaw (block #1) and mid (block #2) sincos phases are a literal 0 (they
 // reload slot [esp+0x1c] which was set to 0.0*DEG2RAD at 0x300452cc-d8 and copied
@@ -179,5 +179,5 @@ void CG_CalculateWeaponPosition(vec3_t out /* EAX -> EDI: in/out view offset vec
 
     /* 0x30045432 / 0x30045474: derive the ADS view offset from the finished point
      * (ECX = EDI = out). */
-    CG_CalcAdsViewOffset(out);
+    CG_CalculateWeaponPosition_SaveOffsetMovement(out);
 }

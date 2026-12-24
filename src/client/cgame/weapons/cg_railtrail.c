@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30043190..0x300435b6
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30043190_300435b6.mcode
 //
-// CG_RailTrail -- emit rail-core local entities through CG_SpawnRailCoreSegment.
+// CG_RailTrail -- emit rail-core local entities through CG_RailTrail2.
 // Identity is proven by its sole caller in CG_EntityEvent and by the callee at
 // 0x300430a0, which creates RT_RAIL_CORE local entities using the railCore shader.
 // The .mcode Item_Model_Paint label is rejected as a forbidden size match.
@@ -38,37 +38,37 @@ void CG_RailTrail(int32_t colorIndex, const vec3_t start, const vec3_t end)
      * so the core runs from end back to start. */
     switch (colorIndex) {
     case RAIL_COLOR_CYAN:
-        CG_SpawnRailCoreSegment(end, start, color);
+        CG_RailTrail2(end, start, color);
         return;
     case RAIL_COLOR_RED:
         color[0] = 1.0f;
         color[1] = 0.0f;
         color[2] = 0.0f;
-        CG_SpawnRailCoreSegment(end, start, color);
+        CG_RailTrail2(end, start, color);
         return;
     case RAIL_COLOR_YELLOW:
         color[0] = 1.0f;
         color[1] = 1.0f;
         color[2] = 0.0f;
-        CG_SpawnRailCoreSegment(end, start, color);
+        CG_RailTrail2(end, start, color);
         return;
     case RAIL_COLOR_GREEN:
         color[0] = 0.0f;
         color[1] = 1.0f;
         color[2] = 0.0f;
-        CG_SpawnRailCoreSegment(end, start, color);
+        CG_RailTrail2(end, start, color);
         return;
     case RAIL_COLOR_BLUE:
         color[0] = 0.0f;
         color[1] = 0.0f;
         color[2] = 1.0f;
-        CG_SpawnRailCoreSegment(end, start, color);
+        CG_RailTrail2(end, start, color);
         return;
     case RAIL_COLOR_WHITE:
         color[0] = 1.0f;
         color[1] = 1.0f;
         color[2] = 1.0f;
-        CG_SpawnRailCoreSegment(end, start, color);
+        CG_RailTrail2(end, start, color);
         return;
     default:
         break;
@@ -112,7 +112,7 @@ void CG_RailTrail(int32_t colorIndex, const vec3_t start, const vec3_t end)
         }
 
         for (i = 0; i < RAIL_RING_SEGMENTS; ++i) {
-            CG_SpawnRailCoreSegment(points[i],
+            CG_RailTrail2(points[i],
                                     points[(i + 1) & (RAIL_RING_SEGMENTS - 1)],
                                     color);
         }
@@ -165,17 +165,17 @@ void CG_RailTrail(int32_t colorIndex, const vec3_t start, const vec3_t end)
         c001[1] = start[1];
         c001[2] = start[2] + span[2];
 
-        CG_SpawnRailCoreSegment(end, c011, color);
-        CG_SpawnRailCoreSegment(end, c101, color);
-        CG_SpawnRailCoreSegment(end, c110, color);
-        CG_SpawnRailCoreSegment(start, c100, color);
-        CG_SpawnRailCoreSegment(start, c010, color);
-        CG_SpawnRailCoreSegment(start, c001, color);
-        CG_SpawnRailCoreSegment(c101, c001, color);
-        CG_SpawnRailCoreSegment(c001, c011, color);
-        CG_SpawnRailCoreSegment(c011, c010, color);
-        CG_SpawnRailCoreSegment(c101, c100, color);
-        CG_SpawnRailCoreSegment(c100, c110, color);
-        CG_SpawnRailCoreSegment(c110, c010, color);
+        CG_RailTrail2(end, c011, color);
+        CG_RailTrail2(end, c101, color);
+        CG_RailTrail2(end, c110, color);
+        CG_RailTrail2(start, c100, color);
+        CG_RailTrail2(start, c010, color);
+        CG_RailTrail2(start, c001, color);
+        CG_RailTrail2(c101, c001, color);
+        CG_RailTrail2(c001, c011, color);
+        CG_RailTrail2(c011, c010, color);
+        CG_RailTrail2(c101, c100, color);
+        CG_RailTrail2(c100, c110, color);
+        CG_RailTrail2(c110, c010, color);
     }
 }

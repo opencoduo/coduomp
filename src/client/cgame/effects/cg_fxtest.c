@@ -29,7 +29,7 @@ void CG_FxTest(void)
 
     effect = (qhandle_t)trap_FX_RegisterEffect(cg.periodicEffectName);
     Com_Printf("Spawning Fx %s with ID: %d\n", cg.periodicEffectName, effect);
-    trap_PlayEffectOrigin((int32_t)effect, cg.periodicEffectOrigin);
+    trap_FX_PlaySimpleEffectID((int32_t)effect, cg.periodicEffectOrigin);
     cg.periodicEffectLastTime = cg.time;
 
     if (cgame_syscall(CG_ARGC) == 3) {

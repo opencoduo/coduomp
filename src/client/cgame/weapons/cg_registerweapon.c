@@ -157,7 +157,7 @@ void CG_RegisterWeapon(int weaponIndex)
         }
         Com_sprintf(handModelPath, sizeof(handModelPath), "xmodel/%s",
                     weapon->handModel);
-        models[0].modelIndex = (int16_t)CG_RegisterModel(
+        models[0].modelIndex = (int16_t)trap_R_RegisterModel(
             handModelPath, CG_REGISTER_VIEW_MODEL_CATEGORY);
         models[0].model = (XModel *)(intptr_t)cgame_syscall(
             CG_DOBJ_WRAP_MODEL, models[0].modelIndex);
@@ -166,14 +166,14 @@ void CG_RegisterWeapon(int weaponIndex)
 
         Com_sprintf(gunModelPath, sizeof(gunModelPath), "xmodel/%s",
                     weapon->gunModel);
-        models[1].modelIndex = (int16_t)CG_RegisterModel(
+        models[1].modelIndex = (int16_t)trap_R_RegisterModel(
             gunModelPath, CG_REGISTER_VIEW_MODEL_CATEGORY);
         models[1].model = (XModel *)(intptr_t)cgame_syscall(
             CG_DOBJ_WRAP_MODEL, models[1].modelIndex);
         models[1].tagName = "tag_weapon";
         models[1].ignoreCollision = 0;
 
-        trap_ClientDObjCreate(models, CG_WEAPON_DOBJ_MODEL_COUNT, xanimTree,
+        trap_DObjCreate(models, CG_WEAPON_DOBJ_MODEL_COUNT, xanimTree,
                               weaponIndex + CG_VIEW_WEAPON_DOBJ_HANDLE_BASE);
         weaponInfo->viewDObjSelf = trap_GetDObj(weaponIndex + CG_VIEW_WEAPON_DOBJ_HANDLE_BASE);
         /* 0x30043ba0..0x30043bb6: strncpy of 63 bytes (PUSH 0x3f) into the
@@ -182,7 +182,7 @@ void CG_RegisterWeapon(int weaponIndex)
     }
 
     if (weapon->worldModel[0] != '\0') {
-        weaponInfo->worldModelHandle = CG_RegisterModel(
+        weaponInfo->worldModelHandle = trap_R_RegisterModel(
             weapon->worldModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
     }
     if (weapon->worldModel[0] != '\0' && weaponInfo->worldModelHandle == 0) {
@@ -192,20 +192,20 @@ void CG_RegisterWeapon(int weaponIndex)
 
     weaponInfo->viewModelHandle =
         weapon->viewModel[0] != '\0'
-            ? CG_RegisterModel(weapon->viewModel, CG_REGISTER_WEAPON_MODEL_CATEGORY)
+            ? trap_R_RegisterModel(weapon->viewModel, CG_REGISTER_WEAPON_MODEL_CATEGORY)
             : 0;
     weaponInfo->pickupModelHandle =
         weapon->pickupModel[0] != '\0'
-            ? CG_RegisterModel(weapon->pickupModel, CG_REGISTER_WEAPON_MODEL_CATEGORY)
+            ? trap_R_RegisterModel(weapon->pickupModel, CG_REGISTER_WEAPON_MODEL_CATEGORY)
             : 0;
 
     weaponInfo->itemHudIconShader =
-        CG_RegisterMaterial(item->hudIcon, CG_REGISTER_WEAPON_SHADER_SORT);
+        trap_R_RegisterShader(item->hudIcon, CG_REGISTER_WEAPON_SHADER_SORT);
     weaponInfo->itemSelectIconShader =
-        CG_RegisterMaterial(va("%s_select", item->hudIcon),
+        trap_R_RegisterShader(va("%s_select", item->hudIcon),
                             CG_REGISTER_WEAPON_SHADER_SORT);
     weaponInfo->itemAmmoIconShader =
-        CG_RegisterMaterial(item->ammoIcon, CG_REGISTER_WEAPON_SHADER_SORT);
+        trap_R_RegisterShader(item->ammoIcon, CG_REGISTER_WEAPON_SHADER_SORT);
 
     if (weapon->reticleCenter[0] != '\0') {
         if (cg.snap == NULL && cg_updateScreenActive == 0) {
@@ -268,13 +268,13 @@ void CG_RegisterWeapon(int weaponIndex)
             if (expectedUsage > 0) {
                 WIDE_FLOAT fractionRaw =
                     (WIDE_FLOAT)coduo_int32_from_bits(
-                        (uint32_t)trap_Hunk_Used()) /
+                        (uint32_t)trap_hunkUsed()) /
                     (WIDE_FLOAT)expectedUsage;
                 float fraction = (float)fractionRaw;
                 if (fractionRaw > 1.0f) {
                     fraction = 1.0f;
                 }
-                CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f,
+                CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f,
                                        fraction);
             }
 
@@ -339,13 +339,13 @@ void CG_RegisterWeapon(int weaponIndex)
             if (expectedUsage > 0) {
                 WIDE_FLOAT fractionRaw =
                     (WIDE_FLOAT)coduo_int32_from_bits(
-                        (uint32_t)trap_Hunk_Used()) /
+                        (uint32_t)trap_hunkUsed()) /
                     (WIDE_FLOAT)expectedUsage;
                 float fraction = (float)fractionRaw;
                 if (fractionRaw > 1.0f) {
                     fraction = 1.0f;
                 }
-                CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f,
+                CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f,
                                        fraction);
             }
 
@@ -410,13 +410,13 @@ void CG_RegisterWeapon(int weaponIndex)
             if (expectedUsage > 0) {
                 WIDE_FLOAT fractionRaw =
                     (WIDE_FLOAT)coduo_int32_from_bits(
-                        (uint32_t)trap_Hunk_Used()) /
+                        (uint32_t)trap_hunkUsed()) /
                     (WIDE_FLOAT)expectedUsage;
                 float fraction = (float)fractionRaw;
                 if (fractionRaw > 1.0f) {
                     fraction = 1.0f;
                 }
-                CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f,
+                CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f,
                                        fraction);
             }
 
@@ -484,7 +484,7 @@ void CG_RegisterWeapon(int weaponIndex)
     }
 
     if (weapon->clipModel[0] != '\0') {
-        weaponInfo->clipModelHandle = CG_RegisterModel(
+        weaponInfo->clipModelHandle = trap_R_RegisterModel(
             weapon->clipModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
         if (weaponInfo->clipModelHandle == 0) {
             CG_Error(
@@ -504,7 +504,7 @@ void CG_RegisterWeapon(int weaponIndex)
         (float)(WIDE_FLOAT)coduo_int32_from_bits((uint32_t)weapon->projectileDLight);
 
     if (weapon->hudIcon[0] != '\0') {
-        weaponInfo->hudIconShader = CG_RegisterMaterial(
+        weaponInfo->hudIconShader = trap_R_RegisterShader(
             weapon->hudIcon, CG_REGISTER_WEAPON_SHADER_SORT);
         cgs.media.weaponHudIcons[weaponIndex] = (qhandle_t)weaponInfo->hudIconShader;
     } else {
@@ -512,15 +512,15 @@ void CG_RegisterWeapon(int weaponIndex)
             cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE];
     }
     if (weapon->killIcon[0] != '\0') {
-        (void)CG_RegisterMaterial(weapon->killIcon,
+        (void)trap_R_RegisterShader(weapon->killIcon,
                                        CG_REGISTER_WEAPON_SHADER_SORT);
     }
     if (weapon->modeIcon[0] != '\0') {
-        weaponInfo->modeIconShader = CG_RegisterMaterial(
+        weaponInfo->modeIconShader = trap_R_RegisterShader(
             weapon->modeIcon, CG_REGISTER_WEAPON_SHADER_SORT);
     }
     if (weapon->ammoIcon[0] != '\0') {
-        weaponInfo->ammoIconShader = CG_RegisterMaterial(
+        weaponInfo->ammoIconShader = trap_R_RegisterShader(
             weapon->ammoIcon, CG_REGISTER_WEAPON_SHADER_SORT);
         cgs.media.weaponAmmoIcons[weaponIndex] = (qhandle_t)weaponInfo->ammoIconShader;
     } else {

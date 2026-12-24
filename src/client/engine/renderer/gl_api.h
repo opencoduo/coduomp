@@ -26,8 +26,8 @@ void QGL_EnableDrawProfiling(qboolean enable);
 
 const char *GL_BooleanToString(uint8_t value);
 const char *GL_DepthFuncToString(uint32_t depthFunc);
-const char *GL_PrimitiveModeToString(uint32_t primitiveMode);
-const char *GL_EnumToString(uint32_t value);
+const char *PrimToString(uint32_t primitiveMode);
+const char *CapToString(uint32_t value);
 const char *GL_TypeToString(uint32_t type);
 const char *GL_MemoryPointerToString(const void *pointerOrOffset);
 void GL_BlendFactorToString(uint32_t factor, char *buffer);

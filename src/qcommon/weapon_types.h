@@ -170,10 +170,10 @@ typedef enum weaponState_e {
  */
 typedef struct weaponInfo_s {
     int32_t weaponIndex;      /* +0x00, this weapon's registration index. Written by
-                               * CG_AllocWeaponInfo (0x3000fe00: MOV [EBX],ESI) to the
+                               * InitWeaponInfo (0x3000fe00: MOV [EBX],ESI) to the
                                * index it was registered under; matches server
                                * weaponInfo_s::weaponIndex (BG_GetWeaponForInfo reads it). */
-    const char *pickupName;   /* +0x04, weapon "pickup"/config name; CG_AllocWeaponInfo
+    const char *pickupName;   /* +0x04, weapon "pickup"/config name; InitWeaponInfo
                                * initializes it to the shared empty string via CopyString(""). */
     const char *displayName;  /* +0x08, localized display-name reference */
     const char *aiOverlayDescription; /* +0x0c, AI overlay localization reference */
@@ -584,7 +584,7 @@ typedef struct weaponInfo_s {
     float swayVertScale;      /* +0x2f8: hip vertical position scale */
     float swayShellShockScale; /* +0x2fc, weapon key "swayShellShockScale": the weapon's
                                * fully-shell-shocked view-sway multiplier. The weapon-sway
-                               * shell-shock scaler CG_WeaponSway_ApplyShellShock (0x30044c10)
+                               * shell-shock scaler CG_CalculateWeaponPosition_Sway (0x30044c10)
                                * eases from 1.0f toward this value over the active shell-shock
                                * time window and passes the eased scale to the hip->ADS sway
                                * blend transform. Matches server weaponInfo_s::swayShellShockScale
@@ -609,7 +609,7 @@ typedef struct weaponInfo_s {
                                * path for a weapon with this set. Matches server
                                * weaponInfo_s::raiseEnabled (+0x324, weapon key "boltAction"). */
     int32_t adsEnabled;       /* +0x328, weapon key "aimDownSight": nonzero if this weapon
-                               * supports aim-down-sight. CG_CalcAdsViewOffset (0x300451a0)
+                               * supports aim-down-sight. CG_CalculateWeaponPosition_SaveOffsetMovement (0x300451a0)
                                * gates its ADS view-offset computation on
                                * bg_weaponInfos[currentWeapon]->adsEnabled != 0. Matches server
                                * weaponInfo_s::adsEnabled (+0x328). */
@@ -632,7 +632,7 @@ typedef struct weaponInfo_s {
                                * server weaponInfo_s::specialTimeEnabled (+0x338). */
     int32_t cloth;           /* +0x33c: server weaponInfo_s::cloth */
     int32_t clipRequired;     /* +0x340, weapon key "clipOnly": nonzero for weapons that cannot
-                               * fire without a clip. PM_RemoveEmptyClipOnlyWeapon (0x30013a00)
+                               * fire without a clip. PM_SwitchIfEmpty (0x30013a00)
                                * gates its whole body on this being set (drops a spent clipOnly
                                * weapon). Matches server weaponInfo_s::clipRequired (+0x340). */
     int32_t wideListIcon;     /* +0x344, weapon key "wideListIcon": nonzero for weapons
@@ -677,7 +677,7 @@ typedef struct weaponInfo_s {
                                * UO_WEAPON_INFO_OFFSET_RELOAD_START_AMMO_ADD). */
     const char *altWeaponName; /* +0x368, the configured NAME of this weapon's alt-fire
                                * weapon (the "altWeapon" weapon key), before it is resolved
-                               * to an index. Proven by BG_SetupAltWeaponIndexes (0x30010c30):
+                               * to an index. Proven by BG_SetupWeaponAlts (0x30010c30):
                                * it reads this pointer, gates on *altWeaponName != 0 to
                                * decide the weapon has an alt, Q_stricmp's it against every
                                * bg_weaponInfos[]->pickupName (+0x4) to find the match, then stores
@@ -687,7 +687,7 @@ typedef struct weaponInfo_s {
                                * as +0x368..+0x36c padding; the string deref proves it a
                                * const char*. Matches server weaponInfo_s::altWeaponName. */
     int32_t altWeapon;        /* +0x36c, this weapon's alt-fire weapon index. Resolved from
-                               * altWeaponName (+0x368) by BG_SetupAltWeaponIndexes (0x30010c30),
+                               * altWeaponName (+0x368) by BG_SetupWeaponAlts (0x30010c30),
                                * which also zeroes it for every entry before the resolve pass.
                                * Consumed by
                                * CG_FinishWeaponChange (0x30047390): a selection request equal
@@ -767,7 +767,7 @@ typedef struct weaponInfo_s {
     float fireViewkickAdsYawMax;   /* +0x400 */
     float adsViewKickCenterSpeed; /* +0x404, weapon key "adsViewKickCenterSpeed": the per-second
                                * centering acceleration (deg/s^2 scale) applied to the ADS
-                               * view-kick offset. CG_UpdateViewKick (0x3003f9f0) selects this
+                               * view-kick offset. CG_KickAngles (0x3003f9f0) selects this
                                * field over hipViewKickCenterSpeed when the predicted player's
                                * adsFraction (cg.predictedPlayerState.adsFraction) is >= 0.5, then
                                * multiplies it by the signed restoring direction and dt to
@@ -808,7 +808,7 @@ typedef struct weaponInfo_s {
     float fireViewkickHipYawMin;   /* +0x444 */
     float fireViewkickHipYawMax;   /* +0x448 */
     float hipViewKickCenterSpeed; /* +0x44c, weapon key "hipViewKickCenterSpeed": the hip-fire
-                               * counterpart of adsViewKickCenterSpeed. CG_UpdateViewKick
+                               * counterpart of adsViewKickCenterSpeed. CG_KickAngles
                                * (0x3003f9f0) uses it when adsFraction < 0.5. Read as
                                * FMUL float [EAX+0x44c] at 0x3003fa95. Matches server
                                * weaponInfo_s::hipViewKickCenterSpeed (+0x44c). */
@@ -857,7 +857,7 @@ typedef struct weaponInfo_s {
                                * ADS-rate precompute (BG_CalcWeaponADSFireDelayRates, 0x300101d0):
                                * for each registered weapon it stores 1.0f/adsOutTime when
                                * adsOutTime > 0, else the default 1.0f/500. Last field of the
-                               * record; fills it to the allocated 0x4bc size (CG_AllocWeaponInfo).
+                               * record; fills it to the allocated 0x4bc size (InitWeaponInfo).
                                * Matches server weaponInfo_s::adsFireDelayOutRate (+0x4b8). */
 } weaponInfo_t;
 

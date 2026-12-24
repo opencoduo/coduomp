@@ -6,7 +6,7 @@
 // Source: uo_cgame_mp_x86.dll 0x300302d0..0x3003039c
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300302d0_3003039c.mcode
 //
-// CG_DrawHudSlidePicColor — draw shader `hShader` as a 2D stretch-pic in `color`,
+// CG_DrawPlayerCompassBack — draw shader `hShader` as a 2D stretch-pic in `color`,
 // with the rect `rect` (a float[4] = {x, y, width, height}) transformed by the HUD
 // "slide" animation fraction cg_hudCompassSize_vmCvar.value (0x3048c4a8) before the usual
 // virtual-640x480 -> real-screen scaling. It is a near-identical sibling of
@@ -68,7 +68,7 @@
 // CoD source symbol unproven (same-module PPC bank exposes no matching entry at this
 // address); role name used with an uncertainty note.
 
-void CG_DrawHudSlidePicColor(const rectDef_t *rect, qhandle_t hShader,
+void CG_DrawPlayerCompassBack(const rectDef_t *rect, qhandle_t hShader,
                              const float *color)
 {
     /* Constants from .rdata (natural-form): -25.0 (0x3007be9c), 25.0 (0x3007be98),

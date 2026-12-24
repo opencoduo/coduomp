@@ -40,7 +40,7 @@ qboolean CL_DObjCreateSkelForBone(DObj *obj, int32_t boneIndex)
         return qfalse;
     }
 
-    if (DObjRefreshEvalStorageKey(
+    if (DObjSkelExists(
             obj, dobj_skelCacheKey) != qfalse) {
         return DObjSkelIsBoneUpToDate(obj, boneIndex);
     }
@@ -62,7 +62,7 @@ qboolean CL_DObjCreateSkelForBones(
         return qfalse;
     }
 
-    if (DObjRefreshEvalStorageKey(
+    if (DObjSkelExists(
             obj, dobj_skelCacheKey) != qfalse) {
         return DObjSkelAreBonesUpToDate(obj, partBits);
     }

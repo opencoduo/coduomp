@@ -48,7 +48,7 @@ int32_t DObjGetAllocSkelSize(const DObj *obj)
 }
 
 /* Sources: CoDUOMP.exe 0x00494c60 and coduo_lnxded 0x080c6a4a. */
-qboolean DObjRefreshEvalStorageKey(DObj *obj, int32_t key)
+qboolean DObjSkelExists(DObj *obj, int32_t key)
 {
     if (obj->skeletonCacheKey == key) {
         return obj->evaluationStorage != NULL ? qtrue : qfalse;
@@ -61,8 +61,8 @@ qboolean DObjRefreshEvalStorageKey(DObj *obj, int32_t key)
 }
 
 /* Sources: CoDUOMP.exe 0x00494c90 and coduo_lnxded 0x080c6a96.
- * Name: exact same-version Mac symbol DObjSkelExists. */
-qboolean DObjSkelExists(const DObj *obj, int32_t key)
+ * Name: exact same-version Mac symbol DObjSkelIsCurrent. */
+qboolean DObjSkelIsCurrent(const DObj *obj, int32_t key)
 {
     return obj->skeletonCacheKey == key && obj->evaluationStorage != NULL
                ? qtrue

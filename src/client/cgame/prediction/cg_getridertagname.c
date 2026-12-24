@@ -27,7 +27,7 @@
 // and this 65-byte cgame routine is a string-table accessor, not a script command.
 // Named by behavior from the resolved .rdata strings (tag_player /
 // tag_secondary_player / tag_passenger[2..4] / *unused*). The exact original symbol
-// is unproven; `CG_GetRiderTagName` describes the proven role (map a rider/seat
+// is unproven; `BG_GetVehiclePosTag` describes the proven role (map a rider/seat
 // slot index to its model-attach tag name).
 
 #include "client/cgame/globals.h"
@@ -54,7 +54,7 @@ enum {
     RIDER_TAG_COUNT            = 7
 };
 
-const char *CG_GetRiderTagName(int index)
+const char *BG_GetVehiclePosTag(int index)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     if (index < 0 || index >= RIDER_TAG_COUNT) {

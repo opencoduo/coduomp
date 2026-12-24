@@ -87,10 +87,10 @@ gitem_t *BG_FindItemForWeapon(int32_t weapon);
 gitem_t *BG_FindItem(const char *pickupName);
 
 void BG_FillInWeaponItems(void);
-void BG_SetupWeaponADSRates(void);
+void BG_SetupTransitionTimes(void);
 void BG_SetupAmmoIndexes(void);
 void BG_SetupSharedAmmoIndexes(void);
 void BG_SetupClipIndexes(void);
-void BG_SetupAltWeaponIndexes(void);
+void BG_SetupWeaponAlts(void);
 
 #endif

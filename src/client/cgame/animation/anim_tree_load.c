@@ -33,7 +33,7 @@
  *   lea  ecx,[esp+8] ; push ecx             ; runtimeAnimations (frame+4; esp already
  *                                            ; -4 from pushing &runtimeAnimationCount)
  *   push 0x3053a440 ; call CGScr_InitAnimTreeParse  ; install parse/load context
- *   push CG_AllocAnimTree ; call [cg_scriptImports.precacheAnimTrees]
+ *   push Hunk_AllocXAnimCreate ; call [cg_scriptImports.precacheAnimTrees]
  *   call BG_FindAnimTrees                   ; 0x30005be0 (resolves "multiplayer")
  *   call [cg_scriptImports.endLoadAnimTrees] ; close the anim-tree load pass
  *   call BG_FinalizePlayerAnims              ; 0x300016a0
@@ -68,7 +68,7 @@ void CGScr_LoadAnimTrees(void)
     BG_AnimParseAnimScript(&bgs.animationTable, runtimeAnimations,
                            &runtimeAnimationCount);
 
-    Scr_PrecacheAnimTrees(CG_AllocAnimTree);
+    Scr_PrecacheAnimTrees(Hunk_AllocXAnimCreate);
 
     BG_FindAnimTrees();
 

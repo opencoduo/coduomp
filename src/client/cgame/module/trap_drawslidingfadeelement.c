@@ -5,7 +5,7 @@
 /* Draw the notify lines. The original wrapper forwards x (stack), y (stack),
  * alpha (stack) and mode (ECX) with syscall 0x1a
  * (CG_DRAW_SLIDING_FADE_ELEMENT). */
-void trap_DrawSlidingFadeElement(int32_t x, int32_t y, float alpha, int32_t mode)
+void trap_DrawNotifyLines(int32_t x, int32_t y, float alpha, int32_t mode)
 {
     cgame_syscall(CG_DRAW_SLIDING_FADE_ELEMENT, x, y, CG_FloatBits(alpha), mode);
 }

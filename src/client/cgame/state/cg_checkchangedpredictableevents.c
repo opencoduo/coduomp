@@ -33,7 +33,7 @@ void CG_CheckChangedPredictableEvents(playerState_t *ps)
         int32_t showMiss = cg_showmiss_vmCvar.integer;
         cg.predictableEvents[predictedSlot] = event;
         if (showMiss != 0) {
-            Com_PrintMessage("WARNING: changed predicted event\n");
+            CG_Printf("WARNING: changed predicted event\n");
         }
 
 next_sequence:

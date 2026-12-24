@@ -36,7 +36,7 @@
 //     x = (640 - roundedWidth) / 2  (SAR by 1 after CDQ/SUB, signed round-toward-zero).
 //   - draw text: trap 54((float)x, 100.0f, 0, 1/3f, &scratch, str, 0, 0, 3).
 //   - icon blink: `TEST AH,0x2` == (cg.time & 0x200); when set, skip the icon.
-//   - icon: h = CG_RegisterMaterial("gfx/2d/net.tga", 5) (generic shader register);
+//   - icon: h = trap_R_RegisterShader("gfx/2d/net.tga", 5) (generic shader register);
 //     CG_DrawPic(296.0f, 416.0f, 48.0f, 48.0f, h).
 
 /* CMD_BACKUP is the id-Tech usercmd ring size (128). The oldest cmd still buffered
@@ -50,7 +50,7 @@ enum { CMD_BACKUP = 128 };
 /* Text metrics/draw constants proven from the .rdata immediates in this function. */
 enum {
     CG_DISCONNECT_TEXT_STYLE  = 3,   /* trap-54 final mode word (PUSH 3) */
-    CG_DISCONNECT_ICON_FLAG   = 5,   /* CG_RegisterMaterial NoMip/type flag */
+    CG_DISCONNECT_ICON_FLAG   = 5,   /* trap_R_RegisterShader NoMip/type flag */
 };
 #define CG_VIRTUAL_SCREEN_WIDTH   640.0f   /* MOV ECX,0x280 == 640 */
 #define CG_DISCONNECT_TEXT_SCALE  (1.0f / 3.0f) /* 0x3eaaaaab */
@@ -128,7 +128,7 @@ void CG_DrawDisconnect(void)
     }
 
     /* 0x30018b91..0x30018bb7: register and draw the connection-lost net icon. */
-    qhandle_t icon = CG_RegisterMaterial(cg_connectionInterruptedIconPath,
+    qhandle_t icon = trap_R_RegisterShader(cg_connectionInterruptedIconPath,
                                               CG_DISCONNECT_ICON_FLAG);
     CG_DrawPic(CG_DISCONNECT_ICON_X, CG_DISCONNECT_ICON_Y,
                CG_DISCONNECT_ICON_W, CG_DISCONNECT_ICON_H, icon);

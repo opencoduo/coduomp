@@ -1175,19 +1175,19 @@ void CL_StartHunkUsers(void)
     if (cls.rendererStarted == qfalse) {
         cls.rendererStarted = qtrue;
         CL_InitRenderer();
-        Sys_PumpEvents();
+        Sys_LoadingKeepAlive();
     }
 
     if (cls.soundStarted == qfalse) {
         cls.soundStarted = qtrue;
         MSS_Init();
-        Sys_PumpEvents();
+        Sys_LoadingKeepAlive();
     }
 
     if (cls.uiStarted == qfalse) {
         cls.uiStarted = qtrue;
         CL_InitUI();
-        Sys_PumpEvents();
+        Sys_LoadingKeepAlive();
     }
 }
 
@@ -1529,7 +1529,7 @@ void CL_Init(void)
     cls.realtime = 0;
     cls.realTime = 0;
 
-    CL_InitKeyCommands();
+    CL_InitInput();
 
     cl_noprint = Cvar_Get("cl_noprint", "0", 0);
     cl_autocmd = Cvar_Get("cl_autocmd", "1", CVAR_ARCHIVE);
@@ -1792,7 +1792,7 @@ void CL_Shutdown(void)
     MSS_Shutdown();
     CL_ShutdownRef();
     CL_ShutdownUI();
-    CL_ShutdownKeyCommands();
+    CL_ShutdownInput();
 
     Cmd_RemoveCommand("cmd");
     Cmd_RemoveCommand("configstrings");

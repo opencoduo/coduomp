@@ -11,7 +11,7 @@
 //      origin; and
 //   3. loops over three 500ms-offset phases across a 1500ms cycle, computing a
 //      per-phase alpha and yaw and submitting one sprite each via
-//      CG_AddHudHeadIconSprite (0x300213c0).
+//      CG_CEntityFloatSprite (0x300213c0).
 //
 // The .mcode mechanical name `PM_Weapon_CheckFiringAmmo` is REJECTED: it is a pure
 // size match. This function performs no player-move / weapon / ammo work — it is a
@@ -22,7 +22,7 @@
 // Machine-code facts pinned:
 //  - 0x30021548/4d: PUSH 5, PUSH "gfx/hud/headicon@us_rank1.dds" (0x30077184),
 //    CALL 0x3003db80, ADD ESP,8 ->
-//    qhandle_t = CG_RegisterMaterial("gfx/hud/headicon@us_rank1.dds", 5). That
+//    qhandle_t = trap_R_RegisterShader("gfx/hud/headicon@us_rank1.dds", 5). That
 //    callee is the generic CG material-registration wrapper (already named for its
 //    flame caller); this HUD-icon caller confirms it is generic, and it is reused
 //    here as-is rather than aliased.
@@ -44,7 +44,7 @@
 //    base in ST(1), exp 1.5 (double, 0x3007c278) in ST(0)).
 //  - spin: `_ftol2` truncates phaseRem * 0.053333335f toward zero;
 //          yaw: `_ftol2` truncates cent->currentState.iconBaseYaw - spin toward zero.
-//  - 0x30021630: CG_AddHudHeadIconSprite(cent, material, yaw, 0, 180, (float)alphaScale)
+//  - 0x30021630: CG_CEntityFloatSprite(cent, material, yaw, 0, 180, (float)alphaScale)
 //    cdecl, 6 args, ADD ESP,0x18.
 
 #include "compat/libm/coduo_wide_math.h"
@@ -81,7 +81,7 @@ void CG_VehicleOwnerIcon(centity_t *cent)
     /* Registration is idempotent inside the callee; the returned handle is reused
      * for every sprite this frame. The flame-caller name is kept (same address,
      * no alias); the generic role is confirmed by this HUD-icon call site. */
-    qhandle_t material = CG_RegisterMaterial("gfx/hud/headicon@us_rank1.dds", 5);
+    qhandle_t material = trap_R_RegisterShader("gfx/hud/headicon@us_rank1.dds", 5);
 
     /* Publish the current render origin into the +0x208 block the sprite builder
      * reads as the world origin (raw component copy). */
@@ -146,6 +146,6 @@ void CG_VehicleOwnerIcon(centity_t *cent)
         int32_t yaw = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)cent->currentState.iconBaseYaw - (WIDE_FLOAT)spin);
 
-        CG_AddHudHeadIconSprite(cent, material, yaw, 0, CG_HEADICON_ARG_ANGLE, alphaScale);
+        CG_CEntityFloatSprite(cent, material, yaw, 0, CG_HEADICON_ARG_ANGLE, alphaScale);
     }
 }

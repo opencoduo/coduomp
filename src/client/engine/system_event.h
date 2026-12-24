@@ -12,7 +12,7 @@ void Sys_QueEvent(int32_t time, sysEventType_t type,
                   int32_t value, int32_t value2,
                   int32_t payloadLength, void *payload);
 void Sys_ClearEventQueue(void);
-void Sys_PumpEvents(void);
+void Sys_LoadingKeepAlive(void);
 sysEvent_t Sys_GetEvent(void);
 
 /* NOT_FROM_ORIGINAL_SOURCE: available slots for bounded native event pumps. */

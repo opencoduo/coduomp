@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001b360..0x3001b38b
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001b360_3001b38b.mcode
 //
-// CG_DrawInfoScreens — per-frame developer info-overlay dispatcher.
+// CG_DrawDebugOverlays — per-frame developer info-overlay dispatcher.
 //
 // Naming: the mechanical pre-hint "Cmd_Fogswitch_f" is a pure size match
 // (win size 0x2b == corpus size 0x2b) and is REJECTED: this is not a console
@@ -40,7 +40,7 @@
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
 
-void CG_DrawInfoScreens(void)
+void CG_DrawDebugOverlays(void)
 {
     /* Priority-ordered: first enabled overlay wins; only one is drawn. */
     if (cg_drawSoundOverlay_vmCvar.integer != 0) {
@@ -52,7 +52,7 @@ void CG_DrawInfoScreens(void)
         return;
     }
     if (cg_drawShader_vmCvar.integer != 0) {
-        CG_DrawViewInfoOverlay();            /* JMP 0x3001b2b0 */
+        CG_DrawShader();            /* JMP 0x3001b2b0 */
         return;
     }
     /* RET: no overlay enabled. */

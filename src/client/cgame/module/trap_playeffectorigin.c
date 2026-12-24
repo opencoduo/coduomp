@@ -4,7 +4,7 @@
 
 /* Play a registered effect at origin. The original wrapper forwards effect
  * (ECX) and origin (EAX) with syscall 0xe7 (CG_PLAY_EFFECT_ORIGIN). */
-void trap_PlayEffectOrigin(int32_t effect, const vec3_t origin)
+void trap_FX_PlaySimpleEffectID(int32_t effect, const vec3_t origin)
 {
     cgame_syscall(CG_PLAY_EFFECT_ORIGIN, effect, (intptr_t)origin);
 }

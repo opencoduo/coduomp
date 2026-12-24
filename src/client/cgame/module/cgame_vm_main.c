@@ -41,7 +41,7 @@ CGAME_EXPORT intptr_t CGAME_ABI_CDECL vmMain(
         break;
 
     case CGVM_SHUTDOWN:
-        CG_ShutdownEffectsAndHud();
+        CG_Shutdown();
         break;
 
     case CGVM_CONSOLE_COMMAND:
@@ -63,7 +63,7 @@ CGAME_EXPORT intptr_t CGAME_ABI_CDECL vmMain(
         break;
 
     case CGVM_KEY_EVENT:
-        return (intptr_t)CG_KeyEvent(coduo_int32_from_bits((uint32_t)arg0),
+        return (intptr_t)CG_KeyInterceptEvent(coduo_int32_from_bits((uint32_t)arg0),
                                      coduo_int32_from_bits((uint32_t)arg1));
 
     case CGVM_MOUSE_EVENT: {
@@ -102,14 +102,14 @@ CGAME_EXPORT intptr_t CGAME_ABI_CDECL vmMain(
         break;
 
     case CGVM_GET_ENTITY_ORIGIN_AXIS:
-        CG_GetEntityOriginAxis(
+        CG_GetDObjOrientation(
             coduo_int32_from_bits((uint32_t)arg0),
             (float *)(uintptr_t)arg1,
             (float (*)[3])(uintptr_t)arg2);
         break;
 
     case CGVM_GET_EFFECT_ORIGIN_AXIS:
-        CG_GetEffectOriginAxis(
+        CG_GetEntityOrientation(
             coduo_int32_from_bits((uint32_t)arg0),
             (float *)(uintptr_t)arg1,
             (float (*)[3])(uintptr_t)arg2);
@@ -140,7 +140,7 @@ CGAME_EXPORT intptr_t CGAME_ABI_CDECL vmMain(
         float amplitude = *(const float *)(uintptr_t)arg0;
         float radius = (float)radiusValue;
         const float *origin = (const float *)(uintptr_t)arg2;
-        CG_AddCameraShake(origin, amplitude, duration, radius);
+        CG_StartShakeCamera(origin, amplitude, duration, radius);
         break;
     }
 

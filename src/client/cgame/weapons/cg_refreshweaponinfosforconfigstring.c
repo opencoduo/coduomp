@@ -7,7 +7,7 @@
 #include <string.h>
 
 /*
- * CG_RefreshWeaponInfosForConfigString (0x30044a10)
+ * CG_UpdateHandViewmodels (0x30044a10)
  *
  * Walk the registered-weapon table and, for every weapon whose cached name no
  * longer matches the supplied config string, (re)register that weapon from the
@@ -57,13 +57,13 @@
  * walk over cg_weaponInfos[i].name that is exactly array[i].name (stride 0x1c4,
  * name at +0x64), so it is expressed as the array access, not pointer math.
  */
-void CG_RefreshWeaponInfosForConfigString(const char *configString)
+void CG_UpdateHandViewmodels(const char *configString)
 {
     int32_t i;
 
     for (i = 1; i <= bg_numWeapons; i++) {
         if (strcmp(cg_weaponInfos[i].name, configString) != 0) {
-            CG_RefreshWeaponDObjModelSet(i, configString);
+            CG_ChangeViewmodelDobj(i, configString);
         }
     }
 }

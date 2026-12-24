@@ -35,12 +35,12 @@
 //   cg_viewsize cvar is used. Matches Quake3: `if (pm_type == PM_INTERMISSION)`.
 //
 // CLAMP (0x3003f528..0x3003f574): viewsize = cg_viewSizeCvar.integer.
-//   if (viewsize < 30)  { trap_Cvar_SetValue(&cg_viewSizeCvar,"30");  viewsize=30;  }
-//   else if (viewsize > 100){ trap_Cvar_SetValue(&cg_viewSizeCvar,"100"); viewsize=100; }
+//   if (viewsize < 30)  { trap_Cvar_SetVar(&cg_viewSizeCvar,"30");  viewsize=30;  }
+//   else if (viewsize > 100){ trap_Cvar_SetVar(&cg_viewSizeCvar,"100"); viewsize=100; }
 //   Instruction proof: CMP ESI,0x1e ; JGE (signed >=30) ; else the <30 branch sets
 //   "30". CMP ESI,0x64 ; JLE (signed <=100) ; else the >100 branch sets "100". Each
 //   set is trap(0xa, &cg_viewSizeCvar, string) with ADD ESP,0xc (three dwords,
-//   caller-cleaned) — the vmCvar-handle cvar-set (trap_Cvar_SetValue, id 10).
+//   caller-cleaned) — the vmCvar-handle cvar-set (trap_Cvar_SetVar, id 10).
 //
 // LETTERBOX (0x3003f576..0x3003f592): heightSize = viewsize; if (cg_letterbox_vmCvar.integer)
 //   heightSize = Q_rint((float)viewsize * 0.85f). The float const at 0x3007be84 is
@@ -86,10 +86,10 @@ void CG_CalcVrect(void)
         int32_t viewsize = cg_viewSizeCvar.integer;
 
         if (viewsize < CG_VIEWSIZE_MIN) {
-            trap_Cvar_SetValue(&cg_viewSizeCvar, "30");
+            trap_Cvar_SetVar(&cg_viewSizeCvar, "30");
             viewsize = CG_VIEWSIZE_MIN;
         } else if (viewsize > CG_VIEWSIZE_MAX) {
-            trap_Cvar_SetValue(&cg_viewSizeCvar, "100");
+            trap_Cvar_SetVar(&cg_viewSizeCvar, "100");
             viewsize = CG_VIEWSIZE_MAX;
         }
         widthSize = viewsize;

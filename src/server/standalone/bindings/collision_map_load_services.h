@@ -1,11 +1,11 @@
 #ifndef CODUO_COLLISION_MAP_LOAD_SERVICES_H
 #define CODUO_COLLISION_MAP_LOAD_SERVICES_H
 
-void Sys_LoadingKeepAlive(void);
+void Sys_BeginProfiling(void);
 
 /* NOT_FROM_ORIGINAL_SOURCE: the dedicated original retains an out-of-line
  * empty platform hook where the Windows client inlines a message pump. */
-#define COLLISION_MAP_LOADING_KEEPALIVE() Sys_LoadingKeepAlive()
+#define COLLISION_MAP_LOADING_KEEPALIVE() Sys_BeginProfiling()
 
 #ifdef CODUO_COLLISION_DIGEST
 void coduo_engine_emit_collision_digest(const char *mapName);

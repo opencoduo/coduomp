@@ -31,7 +31,7 @@ enum {
  * UI_Alloc                          0x3004fd50  0x40011870
  * UI_InitMemory                     0x3004fda0  0x400118c0
  * UI_OutOfMemory                    0x3004fdb0  0x400118d0
- * String_Hash                       0x3004fdc0  0x400118e0
+ * hashForString                       0x3004fdc0  0x400118e0
  * String_Alloc                      0x3004fe00  0x40011920
  * String_Init                       0x3004ffb0  0x40011ad0
  *
@@ -77,7 +77,7 @@ qboolean UI_OutOfMemory(void)
     return outOfMemory;
 }
 
-int32_t String_Hash(const char *string)
+int32_t hashForString(const char *string)
 {
     uint32_t hash = 0;
     uint32_t index;
@@ -107,7 +107,7 @@ const char *String_Alloc(const char *string)
         return emptyStr;
     }
 
-    hash = String_Hash(string);
+    hash = hashForString(string);
     entry = strHandle[hash];
     while (entry != NULL) {
         if (strcmp(string, entry->str) == 0) {

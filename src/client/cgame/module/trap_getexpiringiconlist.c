@@ -5,7 +5,7 @@
 /* Return the status-monitor icon array and its length. The original wrapper
  * forwards list (ECX) and count (EAX) with syscall 0xbf
  * (CG_GET_EXPIRING_ICON_LIST). */
-void trap_GetExpiringIconList(const statmon_entry_t **list, int32_t *count)
+void trap_GetStatsArray(const statmon_entry_t **list, int32_t *count)
 {
     cgame_syscall(CG_GET_EXPIRING_ICON_LIST, (intptr_t)list, (intptr_t)count);
 }

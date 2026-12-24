@@ -74,8 +74,8 @@ void FS_BuildOSPath(const char *base, const char *game,
 qboolean FS_DirectoryHasNonDotEntries(const char *path);
 FILE *FS_FileForHandle(int32_t handle);
 qboolean FS_CreatePath(char *osPath);
-void FS_Copyfiles(const char *sourceOSPath, char *destOSPath);
-void FS_CopyFile(const char *sourceQPath, const char *destQPath);
+void FS_CopyFile(const char *sourceOSPath, char *destOSPath);
+void FS_CopyFileOS(const char *sourceQPath, const char *destQPath);
 void FS_Remove(const char *osPath);
 qboolean FS_FileExists(const char *qpath);
 qboolean FS_SV_FileExists(const char *qpath);

@@ -265,7 +265,7 @@ int32_t FS_FOpenFileRead_Internal(const char *qpath, int32_t *handle,
                 FS_BuildOSPath_Internal(
                     fs_basepath->string, directory->gamedir,
                     qpath, copyPath, quiet);
-                FS_Copyfiles(sourcePath, copyPath);
+                FS_CopyFile(sourcePath, copyPath);
             }
             const int32_t fileLength = FS_filelength(*handle);
             /* NOT_FROM_ORIGINAL_SOURCE: a live loose-file handle must publish

@@ -17,7 +17,7 @@
 //   - Q_atoi(0x3005b6ce -> body 0x3005b646)       -> parse the numeric argument
 //   - CG_ConfigString(0x3002c990)                 -> gameState config string lookup
 //   - CG_PlaySoundAliasByName(0x3002ca80)              -> play it (custom register ABI)
-//   - Com_PrintMessage(0x3002b2b0)                -> variadic print backend
+//   - CG_Printf(0x3002b2b0)                -> variadic print backend
 //   - cg.snap == *(snapshot_t **)0x30459160     -> current snapshot pointer
 //   - g_textScratchBuffer == 0x300da488[1024]     -> shared 1024-byte text buffer
 //   All comparisons are signed (JLE at 0x3003abb2, JG at 0x3003abb9); 0x295 == 661
@@ -31,8 +31,8 @@ void CG_LocalSound(void)
     /* PUSH 0xc / CALL *cgame_syscall / ADD ESP,4 ; CMP EAX,2 / JZ 0x3003ab8f */
     int argc = trap_Argc();
     if (argc != 2) {
-        /* PUSH EAX (argc) / PUSH fmt / CALL Com_PrintMessage / ADD ESP,8 / RET */
-        Com_PrintMessage("ERROR: CG_LocalSound called with %i args (should be 2)\n",
+        /* PUSH EAX (argc) / PUSH fmt / CALL CG_Printf / ADD ESP,8 / RET */
+        CG_Printf("ERROR: CG_LocalSound called with %i args (should be 2)\n",
                          argc);
         return;
     }
@@ -48,9 +48,9 @@ void CG_LocalSound(void)
     /* TEST EAX,EAX / JLE 0x3003abdf ; CMP EAX,0x100 / JG 0x3003abdf
      * (signed: reject index <= 0 or > 256) */
     if (soundIndex <= 0 || soundIndex > CS_SOUNDS_COUNT) {
-        /* PUSH 0x100 / PUSH EAX (soundIndex) / PUSH fmt / CALL Com_PrintMessage
+        /* PUSH 0x100 / PUSH EAX (soundIndex) / PUSH fmt / CALL CG_Printf
          * / ADD ESP,0xc / RET  (cdecl: fmt, soundIndex, 256) */
-        Com_PrintMessage(
+        CG_Printf(
             "ERROR: CG_LocalSound called with index %i (should be in range[1,%i])\n",
             soundIndex, CS_SOUNDS_COUNT);
         return;

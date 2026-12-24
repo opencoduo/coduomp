@@ -78,14 +78,14 @@ public:
     void AddPrimitiveToEffect(sfx_effect_template_t *effectTemplate,
                               CPrimitiveTemplate *primitiveTemplate);
     int32_t ParseEffect(const char *name, CGPGroup *parser);
-    sfx_effect_template_t *CopyEffectTemplate(
+    sfx_effect_template_t *GetEffectCopy(
         int32_t sourceEffectId, int32_t *copyEffectId);
-    sfx_effect_template_t *CopyEffectTemplate(
+    sfx_effect_template_t *GetEffectCopy(
         const char *sourceName, int32_t *copyEffectId);
     static CPrimitiveTemplate *FindPrimitiveTemplate(
         const sfx_effect_template_t *effectTemplate,
         const char *primitiveName);
-    int32_t GetScheduledEffectCount() const;
+    int32_t NumScheduledFx() const;
     void Clean(bool freeTemplates, int32_t preserveEffectId);
     void PlayEffect(int32_t effectId, const vec3_t origin);
     void PlayEffect(int32_t effectId, const vec3_t origin,

@@ -4,7 +4,7 @@
 #include "client/cgame/client_recovered.h"
 
 /*
- * Q_StripControl0x19 (0x3003a9f0)
+ * CG_RemoveChatEscapeChar (0x3003a9f0)
  *
  * Removes every occurrence of the control byte 0x19 (25, ASCII EM) from a
  * NUL-terminated string, in place, and returns nothing.
@@ -54,7 +54,7 @@
  */
 #define Q_STRIP_CONTROL_CHAR ((char)0x19)
 
-void Q_StripControl0x19(char *str)
+void CG_RemoveChatEscapeChar(char *str)
 {
     int dst = 0;                 /* ECX: next write slot in str */
 

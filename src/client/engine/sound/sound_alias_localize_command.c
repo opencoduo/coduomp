@@ -44,7 +44,7 @@ void Com_WriteLocalizedSoundAliasFiles(void)
     FS_BuildOSPath(
         fs_basepath->string, fs_currentGameDir,
         localStringEdPath, localStringEdOSPath);
-    FS_Copyfiles(sourceStringEdOSPath, localStringEdOSPath);
+    FS_CopyFile(sourceStringEdOSPath, localStringEdOSPath);
     if (FS_FileExists(localStringEdPath) == qfalse) {
         Com_Printf(
             "WARNING: Could not make local copy of StringEd file %s\n",
@@ -73,7 +73,7 @@ void Com_WriteLocalizedSoundAliasFiles(void)
         Com_sprintf(
             aliasPath, (int32_t)sizeof(aliasPath),
             "soundaliases/%s", files[fileIndex]);
-        Com_LocalizeSoundAliasCsvFile(aliasPath, NULL);
+        Com_ProcessSoundAliasFileLocalization(aliasPath, NULL);
         Hunk_ClearToMarkTemp();
     }
 

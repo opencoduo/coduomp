@@ -66,7 +66,7 @@ void CG_TouchItem(centity_t *cent)
     // origin is inside this item's pickup box at cg.time. atTime = cg.time
     // arrives in EAX; the entity in ECX; the reference base (&cg.predictedPlayerState)
     // in ESI. Bail if the player is not touching the item.
-    if (!CG_TrajectoryPointInBounds(
+    if (!BG_PlayerTouchesItem(
             cent, &cg.predictedPlayerState,
             cg.time)) {
         return;

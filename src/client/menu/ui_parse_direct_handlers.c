@@ -283,7 +283,7 @@ qboolean ItemParse_maxChars(itemDef_t *item, int handle)
 }
 
 // Source RVA: 0x30059cb0
-qboolean ItemParse_maxCharsGotoNext(itemDef_t *item, int handle)
+qboolean Item_Parse_maxCharsGotoNext(itemDef_t *item, int handle)
 {
     Item_ValidateTypeData(item, handle);
     editFieldDef_t *edit = (editFieldDef_t *)item->typeData;
@@ -628,7 +628,7 @@ qboolean MenuParse_execKeyInt(menuDef_t *menu, int handle)
 // Source RVA: 0x3005a960
 qboolean MenuParse_popup(menuDef_t *menu, int handle) { (void)handle; menu->window.flags |= WINDOW_MODAL; return qtrue; }
 // Source RVA: 0x3005a980
-qboolean MenuParse_outOfBoundsClick(menuDef_t *menu, int handle) { (void)handle; menu->window.flags |= WINDOW_OOB_CLICK; return qtrue; }
+qboolean MenuParse_outOfBounds(menuDef_t *menu, int handle) { (void)handle; menu->window.flags |= WINDOW_OOB_CLICK; return qtrue; }
 
 #undef PARSE_ITEM_STRING
 #undef PARSE_ITEM_SCRIPT

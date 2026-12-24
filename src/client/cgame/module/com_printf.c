@@ -9,7 +9,7 @@
 //
 // Com_Printf: the unconditional variadic diagnostic printer. It formats the
 // caller's (format, ...) message into a fixed 1024-byte stack buffer, then emits
-// the result verbatim through the print backend Com_PrintMessage("%s", buffer)
+// the result verbatim through the print backend CG_Printf("%s", buffer)
 // (0x3002b2b0 -> cgame_syscall(CG_PRINT, buffer), trap id 0). Unlike its
 // developer-gated twin Com_DPrintf (0x3002b470), which is identical except for a
 // leading `developer` cvar gate, Com_Printf always formats and prints.
@@ -18,7 +18,7 @@
 // (win 0x4e == PPC 0x4e) and is REJECTED: there is no player-number/script
 // behavior here; the body is a vsprintf + print. Size is not evidence. The name
 // Com_Printf is proven by the call graph: it is the ungated twin of Com_DPrintf
-// (0x3002b470) and shares the same print backend Com_PrintMessage (0x3002b2b0),
+// (0x3002b470) and shares the same print backend CG_Printf (0x3002b2b0),
 // and is already woven through the reconstructed callers as Com_Printf.
 //
 // Argument boundary (proven, and the discriminant vs the error sibling):
@@ -42,9 +42,9 @@
 //   0x3002b446 PUSH EDX                    vsprintf arg1 = buffer
 //   0x3002b447 CALL 0x3005b538             vsprintf(buffer, format, args)
 //   0x3002b44c LEA EAX,[ESP+0xc]           EAX = &buffer   (frame+0, args on stack)
-//   0x3002b450 PUSH EAX                    Com_PrintMessage vararg = buffer
-//   0x3002b451 PUSH 0x30076cd8             Com_PrintMessage format = "%s"
-//   0x3002b456 CALL 0x3002b2b0             Com_PrintMessage("%s", buffer)
+//   0x3002b450 PUSH EAX                    CG_Printf vararg = buffer
+//   0x3002b451 PUSH 0x30076cd8             CG_Printf format = "%s"
+//   0x3002b456 CALL 0x3002b2b0             CG_Printf("%s", buffer)
 //   0x3002b45b MOV ECX,[ESP+0x414]         \  MSVC /GS epilogue: reload the canary
 //   0x3002b462 CALL 0x30061639             /  (5 pushed dwords still on stack) and
 //                                             verify it via __security_check_cookie
@@ -79,5 +79,5 @@ void Com_Printf(const char *format, ...)
 
     // 0x3002b44c..0x3002b456: emit the formatted text through the print backend
     // with the literal format "%s", so buffer is printed verbatim.
-    Com_PrintMessage("%s", buffer);
+    CG_Printf("%s", buffer);
 }

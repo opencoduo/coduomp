@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30034d40..0x30034eb2
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30034d40_30034eb2.mcode
 //
-// CG_SnapshotTransitionStage2 (0x30034d40) — the second stage of the client's
+// CG_Respawn (0x30034d40) — the second stage of the client's
 // snapshot-transition, tail-JMP'd into from CG_SetInitialSnapshot
 // (0x3003c9d0) and also called directly from the initial-snapshot install path in
 // CG_ProcessSnapshots (0x3003d0cd, guarded by the "not yet initialized" test on
@@ -31,7 +31,7 @@
 // Naming: the .mcode header carries the SIZE-GUESS name "CG_AddScaleFade" (matched
 // only on byte size 0x172~0x174, zero behavioral basis) — REJECTED; this function
 // scales/fades nothing. The address already has an established caller-observed name,
-// CG_SnapshotTransitionStage2 (client_recovered.h, referenced by CG_ProcessSnapshots
+// CG_Respawn (client_recovered.h, referenced by CG_ProcessSnapshots
 // / CG_SetInitialSnapshot reconstructions), which is retained. Many of the
 // zeroed globals list this function as owner= only because it is their first toucher
 // (it merely resets them here); their identities live at their own addresses.
@@ -54,7 +54,7 @@ _Static_assert(offsetof(snapshot_t, ps.commandTime) == 0x0c,
 _Static_assert(offsetof(snapshot_t, ps.currentWeapon) == 0xe4,
                "cg.snap->ps.currentWeapon read at MOV EAX,[EDX+0xe4]");
 
-void CG_SnapshotTransitionStage2(void)
+void CG_Respawn(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: clear predicted event history across different lives or sessions. */
     coduomp_predicted_events_reset();

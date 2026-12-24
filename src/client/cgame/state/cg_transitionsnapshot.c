@@ -118,7 +118,7 @@ void CG_TransitionSnapshot(void)
             anim->animTree = savedAnimTree;
 
             /* Release this client's DObj registration and clear its cached slot. */
-            trap_SafeClientDObjFree(clientNum, 1);
+            trap_SafeDObjFree(clientNum, 1);
             cg.dObjInfoKeys[clientNum] = 0;
             cg.dObjInfoHandles[clientNum] = 0;
         }

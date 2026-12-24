@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30023c30..0x30023d44
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30023c30_30023d44.mcode
 //
-// CG_UpdateFlameChunk (0x30023c30) — advance one flame chunk one frame. Given the
+// CG_FlameAdjustSpeed (0x30023c30) — advance one flame chunk one frame. Given the
 // per-frame time delta `dt`, it accumulates the drift timer driftSpeed (+0x94),
 // recomputes the size target startSpeedBits (+0x5c) from the chunk's sound/smoke
 // rates, clamps the target to the 290.0 maximum, and finally writes the per-frame
@@ -18,7 +18,7 @@
 // (+0x48) and birthTime (+0xa4). Its sole caller is CG_MoveFlameChunk
 // (0x30025faa), which passes the chunk in EAX and -x as dt, and it shares the flame
 // clock cg_flameTime with the rest of the flame subsystem. The role name
-// CG_UpdateFlameChunk (per-frame chunk advance) is provisional-by-role.
+// CG_FlameAdjustSpeed (per-frame chunk advance) is provisional-by-role.
 //
 // Float constants are dumped by exact .rdata address (see #defines); adjacent
 // pool slots at 0x3007bce0..bcec are 1.0/2.0/0.5/0.0 respectively — this function
@@ -59,7 +59,7 @@
 // shared global cg_flameTime (declared in globals.h, included via
 // client_recovered.h), produced by the subsystem tick at 0x30023b0b / 0x30024105.
 
-void CG_UpdateFlameChunk(flameChunk_t *f /* EAX */, float dt /* stack */)
+void CG_FlameAdjustSpeed(flameChunk_t *f /* EAX */, float dt /* stack */)
 {
     int32_t kind;
 

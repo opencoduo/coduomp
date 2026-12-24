@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001bd50..0x3001bed8
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001bd50_3001bed8.mcode
 //
-// CG_DrawSpectatorFollowHints — draw the spectator "follow" key-hint HUD: up to
+// CG_DrawSpectatorMessage — draw the spectator "follow" key-hint HUD: up to
 // three bottom-of-screen text lines that tell a spectator who is following a player
 // which keys advance to the next/previous player and which stops following. Each
 // line is "<localized label>: <bound key(s)>" (built with va(label, keyString)),
@@ -80,7 +80,7 @@ static const char *cgame_compat_format_follow_hint(
     return va(format, keyString);
 }
 
-void CG_DrawSpectatorFollowHints(void)
+void CG_DrawSpectatorMessage(void)
 {
     /* The cvar dword is read at 0x3001bd53 before the four color stores and the
      * captured value is tested afterward. */

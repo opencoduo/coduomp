@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3002ddf0..0x3002de88
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002ddf0_3002de88.mcode
 //
-// CG_BuildVoteHudStrings(void) — rebuild the four "vote" HUD display values from
+// CG_InitVote(void) — rebuild the four "vote" HUD display values from
 // their config strings at gamestate setup. This is the sibling of
 // CG_BuildTimeoutHudStrings (0x3002de90): the two batch builders are invoked
 // back-to-back by the cgame gamestate/config setup routine (0x3002df30, which does
@@ -79,7 +79,7 @@
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
 
-void CG_BuildVoteHudStrings(void)
+void CG_InitVote(void)
 {
     /* Vote-time config string parsed to an integer time via Q_atoi. */
     cgs.voteTime = coduo_crt_atoi(&cgs.gameState.stringData[cgs.gameState.stringOffsets[CS_VOTE_TIME]]);

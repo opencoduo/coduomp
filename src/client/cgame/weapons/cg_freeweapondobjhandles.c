@@ -5,7 +5,7 @@
 #include "../globals.h"
 
 /*
- * CG_FreeWeaponDObjHandles (0x30044a80)
+ * CG_FreeWeapons (0x30044a80)
  *
  * Shutdown/reset helper: release the per-weapon DObj/model registration for every
  * registered weapon. For each weapon index i in 1..bg_numWeapons, ask the
@@ -54,7 +54,7 @@
  * exit (0x30044ab1): pop esi ; ret
  */
 
-void CG_FreeWeaponDObjHandles(void)
+void CG_FreeWeapons(void)
 {
     uint32_t indexBits = 1u;
 
@@ -65,7 +65,7 @@ void CG_FreeWeaponDObjHandles(void)
         /* 0x30044a90..0x30044aa3: PUSH 1; LEA EAX,[i+0x400]; PUSH EAX; PUSH 0xa8;
          * CALL [cgame_syscall]; ADD ESP,0xc. Release the DObj registration keyed
          * by (i + 0x400) for weapon i, with flag 1. */
-        trap_SafeClientDObjFree(key, 1);
+        trap_SafeDObjFree(key, 1);
         indexBits += 1u;
     } while (coduo_int32_from_bits(indexBits) <= bg_numWeapons);
 }

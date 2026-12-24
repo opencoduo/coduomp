@@ -28,7 +28,7 @@ enum {
 /* A file-local copy of the match-timeout query. The original pushes only
  * syscall 0x82 (CG_IS_IN_MATCH_TIMEOUT); the result feeds
  * cg_pmove.adsInputBlocked. */
-static int32_t UnresolvedFunction_300357f0(void)
+static int32_t CG_IsInMatchTimeout(void)
 {
     return (int32_t)cgame_syscall(CG_IS_IN_MATCH_TIMEOUT);
 }
@@ -53,9 +53,9 @@ void CG_PredictPlayerState_Internal(void)
     cg_pmove.trace2 = CG_TraceCapsule;
     cg_pmove.trace3 = CG_TraceCapsule;
     cg_pmove.pointContents = CG_PointContents;
-    cg_pmove.entityType = GetEntityTypeIfModelLoaded;
+    cg_pmove.entityType = CG_EntityType;
     cg_pmove.adsInputBlocked = coduo_int32_from_bits(
-        (uint32_t)UnresolvedFunction_300357f0());
+        (uint32_t)CG_IsInMatchTimeout());
 
     cg_pmove.traceMask = cg.predictedPlayerState.pmType < PM_TYPE_DEAD
                              ? MASK_PLAYERSOLID
@@ -71,7 +71,7 @@ void CG_PredictPlayerState_Internal(void)
     usercmd_t oldestCmd;
     if (trap_GetUserCmd(oldestCmdNumber, &oldestCmd) == 0) {
         if (cg_showmiss_vmCvar.integer != 0) {
-            Com_PrintMessage("exceeded PACKET_BACKUP on commands\n");
+            CG_Printf("exceeded PACKET_BACKUP on commands\n");
         }
         return;
     }
@@ -193,7 +193,7 @@ void CG_PredictPlayerState_Internal(void)
                 (oldPlayerState.psOrigin[0] != adjustedOrigin[0] ||
                  oldPlayerState.psOrigin[1] != adjustedOrigin[1] ||
                  oldPlayerState.psOrigin[2] != adjustedOrigin[2])) {
-                Com_PrintMessage("prediction error\n");
+                CG_Printf("prediction error\n");
             }
 
             vec3_t miss;
@@ -219,7 +219,7 @@ void CG_PredictPlayerState_Internal(void)
             const float missDistance = (float)missDistanceRaw;
             if (missDistanceRaw > 0.1f) {
                 if (cg_showmiss_vmCvar.integer != 0) {
-                    Com_PrintMessage("Prediction miss: %f\n",
+                    CG_Printf("Prediction miss: %f\n",
                                      (double)missDistance);
                 }
 
@@ -238,7 +238,7 @@ void CG_PredictPlayerState_Internal(void)
                         decay = 0.0f;
                     }
                     if (decay > 0.0f && cg_showmiss_vmCvar.integer != 0) {
-                        Com_PrintMessage("Double prediction decay: %f\n",
+                        CG_Printf("Double prediction decay: %f\n",
                                          (double)decay);
                     }
                     cg.predictedError[0] = (float)(
@@ -405,12 +405,12 @@ next_command:
     int32_t verbosePrediction = cg_showmiss_vmCvar.integer;
     cg.currentWeaponInfo = selectedWeapon;
     if (verbosePrediction > 1) {
-        Com_PrintMessage("[%i : %i] ", cmd->commandTime,
+        CG_Printf("[%i : %i] ", cmd->commandTime,
                          cg.time);
     }
     if (predictionRan == qfalse) {
         if (cg_showmiss_vmCvar.integer != 0) {
-            Com_PrintMessage("no prediction run\n");
+            CG_Printf("no prediction run\n");
         }
         return;
     }

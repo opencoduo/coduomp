@@ -4,7 +4,7 @@
 
 /* Set whether user commands are generated in shell shock. The original wrapper
  * forwards blur (EAX) with syscall 0x57 (CG_SET_SHELLSHOCK_SCREEN_BLUR). */
-void trap_SetShellshockScreenBlur(int32_t blur)
+void trap_SetUserCmdInShellshock(int32_t blur)
 {
     cgame_syscall(CG_SET_SHELLSHOCK_SCREEN_BLUR, blur);
 }

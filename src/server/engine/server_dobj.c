@@ -41,7 +41,7 @@ qboolean SV_DObjCreateSkelForBone(int32_t entityNum, int32_t boneIndex)
         return qfalse;
     }
 
-    if (DObjRefreshEvalStorageKey(obj, dobj_skelCacheKey) != qfalse) {
+    if (DObjSkelExists(obj, dobj_skelCacheKey) != qfalse) {
         return DObjSkelIsBoneUpToDate(obj, boneIndex);
     }
 
@@ -62,7 +62,7 @@ qboolean SV_DObjCreateSkelForBones(int32_t entityNum,
         return qfalse;
     }
 
-    if (DObjRefreshEvalStorageKey(obj, dobj_skelCacheKey) != qfalse) {
+    if (DObjSkelExists(obj, dobj_skelCacheKey) != qfalse) {
         return DObjSkelAreBonesUpToDate(obj, partBits);
     }
 

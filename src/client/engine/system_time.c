@@ -97,7 +97,7 @@ char *Sys_DateTimeStamp(void)
  * float, FISTP it under the active rounding mode, and return the signed dword.
  * Masked x87 invalid conversions produce INT32_MIN. The active mode is the
  * process round-to-nearest default, reproduced portably on every host. */
-int32_t Sys_RoundFloatToInt(float value)
+int32_t fastftol(float value)
 {
     return coduo_fp_round_to_i32_f32(value);
 }
@@ -114,6 +114,6 @@ void Sys_SnapVector(vec3_t vector)
          * for masked invalid conversions), then FILD/FSTP converts that
          * integer back to a float. */
         vector[component] =
-            (float)Sys_RoundFloatToInt(vector[component]);
+            (float)fastftol(vector[component]);
     }
 }

@@ -28,7 +28,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0xc, "rectDef_t.h +0xc");
 #endif
 
 /*
- * CG_HudEmitIconOrValue (0x30030f10) — an ITERATOR-DRIVEN member of the CG_R_TEXT_PAINT
+ * CG_DrawSelectedPlayerHealth (0x30030f10) — an ITERATOR-DRIVEN member of the CG_R_TEXT_PAINT
  * HUD emit family that draws ONE per-client HUD element inside a caller-supplied
  * rect. Like its siblings (CG_DrawSelectedPlayerName 0x30031020,
  * CG_DrawSelectedPlayerLocation 0x300311f0) it advances/clamps the shared HUD emit
@@ -80,7 +80,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0xc, "rectDef_t.h +0xc");
  * precaches nothing; it advances the HUD emit cursor and issues the 2D draw traps
  * trap_R_SetColor / CG_DrawPic / trap_R_Text_Width / trap_R_Text_Paint, i.e. it is the icon/value
  * member of the trap-54 HUD emit family documented in client_recovered.h. Named
- * CG_HudEmitIconOrValue by proven role; exact original cgame symbol unproven (no
+ * CG_DrawSelectedPlayerHealth by proven role; exact original cgame symbol unproven (no
  * cgame syscall-id/symbol table recovered), and trap 54 keeps the honest CG_R_TEXT_PAINT
  * name like the rest of the family.
  */
@@ -91,7 +91,7 @@ static const char CG_HUD_EMIT_VALUE_FORMAT[] = "%i";
 /* The value-text buffer size (MOV ESI,0x10 -> Com_sprintf size argument). */
 enum { CG_HUD_EMIT_VALUE_BUFSIZE = 16 };
 
-void CG_HudEmitIconOrValue(qhandle_t hIcon /*ECX*/,
+void CG_DrawSelectedPlayerHealth(qhandle_t hIcon /*ECX*/,
                            const rectDef_t *rect /*EBX*/,
                            int32_t drawParamA /*stack arg0, EBP*/,
                            int32_t drawParamB /*stack arg1*/,

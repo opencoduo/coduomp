@@ -9,7 +9,7 @@
 // byte size 0x39a≈0x39c, which the naming rules forbid). It is REJECTED: this body
 // is the cgame mark/decal projector — it gates on cg_addMarks, uses
 // VectorNormalize2 / PerpendicularVector / RotatePointAroundVector to build a
-// decal quad, clips it via trap_CM_MarkFragments, packs an RGBA color per vertex,
+// decal quad, clips it via trap_R_MarkFragments, packs an RGBA color per vertex,
 // and emits the result via trap_R_AddPolyToScene or CG_AllocMark. No player-unlink
 // behavior is present.
 //
@@ -22,7 +22,7 @@
 //     __security_check_cookie (0x30061639) at the epilogue.
 //   - Q_rint (0x3006be3c) consumes its argument on the x87 stack; here it is a
 //     plain float->int round of value*255 for each color channel.
-//   - trap_CM_MarkFragments (CG_CM_MARKFRAGMENTS) is issued through cgame_syscall
+//   - trap_R_MarkFragments (CG_CM_MARKFRAGMENTS) is issued through cgame_syscall
 //     with the UO-specific 10-argument shape transcribed exactly in push order
 //     below; it returns the fragment count in EAX.
 
@@ -48,7 +48,7 @@ void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir,
                                        * indexed with a 32-byte polyVert_t stride)   */
     markFragment_t markFragments[384];/* trap output fragments (maxFragments 0x180)  */
     uint8_t  colorInt[4];             /* [esp+0x10]: packed RGBA byte quad           */
-    int32_t  numFragments;            /* trap_CM_MarkFragments return value          */
+    int32_t  numFragments;            /* trap_R_MarkFragments return value          */
 
     /* 3002e536 / 3002e54b: both marks-subsystem gates. */
     if (cg_marks_vmCvar.integer == 0) {
@@ -110,7 +110,7 @@ void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir,
      * fragment count. Args transcribed in exact push order (reversed to C order):
      * (id, numPoints=4, points, origin, axis, radius, maxPoints=1024, pointBuffer,
      * maxFragments=384, fragmentBuffer, markShader). */
-    numFragments = coduo_int32_from_bits((uint32_t)trap_CM_MarkFragments(
+    numFragments = coduo_int32_from_bits((uint32_t)trap_R_MarkFragments(
                                           4,                    /* numPoints     */
                                           markPoints,           /* source quad   */
                                           origin,               /* projection origin */

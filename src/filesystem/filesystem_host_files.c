@@ -21,10 +21,10 @@ enum {
 };
 
 /* Source: CoDUOMP.exe 0x0042ccb0..0x0042cda7. The binary's own diagnostics
- * identify this low-level host-path helper as FS_Copyfiles. The Linux body
+ * identify this low-level host-path helper as FS_CopyFile. The Linux body
  * agrees on journal exclusions, allocation, transfer sizes, error behavior,
  * destination creation, and ownership. */
-void FS_Copyfiles(const char *sourceOSPath, char *destOSPath)
+void FS_CopyFile(const char *sourceOSPath, char *destOSPath)
 {
     if (strstr(sourceOSPath, "journal.dat") != NULL ||
         strstr(sourceOSPath, "journaldata.dat") != NULL) {
@@ -84,10 +84,10 @@ void FS_Copyfiles(const char *sourceOSPath, char *destOSPath)
 }
 
 /* Source: CoDUOMP.exe 0x0042cdb0..0x0042cf4a. Name: exact same-module Mac
- * symbol FS_CopyFile. Both original bodies perform the same low-level copy;
+ * symbol FS_CopyFileOS. Both original bodies perform the same low-level copy;
  * compiler factoring differs, so the maintained common body calls the proven
- * FS_Copyfiles operation. */
-void FS_CopyFile(const char *sourceQPath, const char *destQPath)
+ * FS_CopyFile operation. */
+void FS_CopyFileOS(const char *sourceQPath, const char *destQPath)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: both qpaths must remain below the selected
      * game root. */
@@ -121,7 +121,7 @@ void FS_CopyFile(const char *sourceQPath, const char *destQPath)
         return;
     }
 
-    FS_Copyfiles(sourceOSPath, destOSPath);
+    FS_CopyFile(sourceOSPath, destOSPath);
 }
 
 /* Source: CoDUOMP.exe 0x0042cf50..0x0042cf57. Name and direct CRT operation:
@@ -257,7 +257,7 @@ void coduomp_fs_root_rename(const char *root,
     }
 
     if (rename(sourceOSPath, destOSPath) != 0) {
-        FS_Copyfiles(sourceOSPath, destOSPath);
+        FS_CopyFile(sourceOSPath, destOSPath);
         FS_Remove(sourceOSPath);
     }
     filesystem_compat_host_paths_changed();
@@ -313,7 +313,7 @@ void FS_Rename(const char *sourceQPath, const char *destQPath)
         return;
     }
 
-    FS_Copyfiles(sourceOSPath, destOSPath);
+    FS_CopyFile(sourceOSPath, destOSPath);
     FS_Remove(sourceOSPath);
     filesystem_compat_host_paths_changed();
 }

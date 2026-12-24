@@ -27,7 +27,7 @@
 //                                           //   (startTime==0) or clock ran backwards
 //   CG_UpdateShellShockSound(params, elapsed, duration);         // 0x3003c230
 //   CG_UpdateShellShockMouse(params, elapsed, duration);         // 0x3003c530
-//   CG_ShellShockCalcVibrate(duration, params, elapsed);         // 0x3003c630
+//   CG_UpdateShellShockCamera(duration, params, elapsed);         // 0x3003c630
 //   cgame_syscall(CG_SET_SHELLSHOCK_SCREEN_BLUR, elapsed < duration);               // trap 0x57
 //
 // The final trap pushes a boolean: SETL AL after CMP ESI,EDI is the SIGNED
@@ -50,7 +50,7 @@
 // Naming: the .mcode header's size-matched "Item_GetEditFieldDef" guess is REJECTED
 // (no edit-field / item work — this fans out the three shellshock sub-updates and
 // issues the shellshock screen-state trap). The two already-reconstructed sibling
-// updates (CG_UpdateShellShockMouse 0x3003c530, CG_ShellShockCalcVibrate
+// updates (CG_UpdateShellShockMouse 0x3003c530, CG_UpdateShellShockCamera
 // 0x3003c630) both name THIS function CG_UpdateShellShock, so that binding is adopted.
 // NAMING CONFLICT: globals.c notes also call the *caller* leg 0x300424e0
 // CG_UpdateShellShock; the two are distinct functions (0x300424e0 selects the active
@@ -75,8 +75,8 @@ void CG_UpdateShellShock(int32_t startTime, shellshock_t *params, int32_t durati
     CG_UpdateShellShockSound(params, elapsed, duration);
     CG_UpdateShellShockMouse(params, elapsed, duration);
     /* The blur update reads the same params base held in EBX at the call site. */
-    CG_ShellShockCalcVibrate(duration, params, elapsed);
+    CG_UpdateShellShockCamera(duration, params, elapsed);
 
     /* qtrue while still inside the active window, qfalse the frame it expires. */
-    trap_SetShellshockScreenBlur((elapsed < duration) ? qtrue : qfalse);
+    trap_SetUserCmdInShellshock((elapsed < duration) ? qtrue : qfalse);
 }

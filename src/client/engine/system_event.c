@@ -86,10 +86,10 @@ void Sys_ClearEventQueue(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046bb20_0046bb7b.mcode and PE imports
  * identifying PeekMessageA, GetMessageA, TranslateMessage, DispatchMessageA,
  * and SetThreadExecutionState.
- * Name: exact same-module Mac symbol Sys_PumpEvents. The Windows routine
+ * Name: exact same-module Mac symbol Sys_LoadingKeepAlive. The Windows routine
  * services at most one pending WM_POWERBROADCAST message per call, then keeps
  * the display awake. */
-void Sys_PumpEvents(void)
+void Sys_LoadingKeepAlive(void)
 {
 #if defined(_WIN32)
     MSG message;

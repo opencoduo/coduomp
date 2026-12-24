@@ -11,9 +11,9 @@ static char *uiMenuTextFailureResult;
 
 // Source: uo_ui_mp_x86.dll 0x40008c30..0x40008cd6
 // Evidence: cgame_mp/mcode/uo_ui_mp_x86/FUN_40008c30_40008cd6.mcode
-// Role name: UI_LoadMenuTextFile; exact menu diagnostics, 32 KiB bound, shared
+// Role name: GetMenuBuffer; exact menu diagnostics, 32 KiB bound, shared
 // buffer, and filesystem syscall path establish the behavior.
-char *UI_LoadMenuTextFile(const char *filename)
+char *GetMenuBuffer(const char *filename)
 {
     int32_t handle;
     int32_t length = trap_FS_FOpenFile(filename, &handle, FS_READ);

@@ -99,7 +99,7 @@ void CG_AddMovingTracer(localEntity_t *le)
         (WIDE_FLOAT)dir[2] * length + pos[2]);
 
     /*
-     * 0x3002ab7c-0x3002abb3: CG_DrawMovingTracerPoly(pos, endPoint, width).
+     * 0x3002ab7c-0x3002abb3: CG_DrawTracer(pos, endPoint, width).
      *   LEA EDI,[&pos] (the tail point, register arg) ; PUSH EDX (= width dword,
      *   reloaded from the int slot) ; PUSH EAX (= &endPoint, the head point) ;
      *   CALL 0x30048460 ; ADD ESP,0x8  (the two stack args are caller-cleaned; the
@@ -108,5 +108,5 @@ void CG_AddMovingTracer(localEntity_t *le)
      * The width dword is the mode-selected width float's bit pattern, which the
      * callee reads back as `float ptr` — so passing the float value reproduces it.
      */
-    CG_DrawMovingTracerPoly(pos, endPoint, width);
+    CG_DrawTracer(pos, endPoint, width);
 }

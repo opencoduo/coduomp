@@ -82,7 +82,7 @@ void CG_OwnerDraw(float x, float y, float w, float h,
 
     switch (ownerDraw) {
     case CG_OD_HUD_DIGITS:
-        CG_HudEmitDigits(background, color, &rect, textScale);
+        CG_DrawPlayerHealth(background, color, &rect, textScale);
         return;
     case CG_PLAYER_AMMO_VALUE:
     case CG_PLAYER_AMMOCLIP_VALUE:
@@ -122,14 +122,14 @@ void CG_OwnerDraw(float x, float y, float w, float h,
                               (intptr_t)color, textStyle);
         return;
     case CG_OD_TEAM_BACKGROUND:
-        CG_EmitLocalTeamBackground(&rect, color);
+        CG_DrawTeamColor(&rect, color);
         return;
     case CG_OD_GAMETYPE:
         CG_DrawGameType(&rect, font, scaleBits,
                         (intptr_t)color, textStyle);
         return;
     case CG_OD_ICON_OR_VALUE:
-        CG_HudEmitIconOrValue(background, &rect, font,
+        CG_DrawSelectedPlayerHealth(background, &rect, font,
                               scaleBits, color, textStyle);
         return;
     case CG_AREA_SYSTEMCHAT:
@@ -145,7 +145,7 @@ void CG_OwnerDraw(float x, float y, float w, float h,
                         (intptr_t)color);
         return;
     case CG_OD_OBITUARY:
-        CG_DrawObituaryLine(&rect, font, scaleBits,
+        CG_DrawKiller(&rect, font, scaleBits,
                             (intptr_t)color, textStyle);
         return;
     case CG_1STPLACE:
@@ -178,23 +178,23 @@ void CG_OwnerDraw(float x, float y, float w, float h,
         CG_DrawPlayerWeaponModeIcon(1, &rect, color);
         return;
     case CG_OD_SPINNING_PIC:
-        CG_DrawSpinningPic(&rect, background, color);
+        CG_DrawPlayerCompass(&rect, background, color);
         return;
     case CG_OD_SLIDE_PIC:
-        CG_DrawHudSlidePicColor(&rect, background, color);
+        CG_DrawPlayerCompassBack(&rect, background, color);
         return;
     case CG_OD_OBJECTIVE_POINTERS:
         CG_DrawPlayerCompassPointers(&rect, color);
         return;
     case CG_OD_STAT_BAR:
-        CG_DrawStatBarWithDecay(color, &rect, background);
+        CG_DrawPlayerBarHealth(color, &rect, background);
         return;
     case CG_PLAYER_BAR_HEALTH_TITLE:
         CG_DrawPlayerBarHealthTitle(&rect, font, scaleBits,
                                     (intptr_t)color, textStyle);
         return;
     case CG_OD_STRETCH_PIC:
-        CG_DrawStretchPicColor(&rect, background, color);
+        CG_DrawMenuShader(&rect, background, color);
         return;
     case CG_OD_ROTATED_TAG:
         CG_DrawTankBody(&rect, font, background, color);

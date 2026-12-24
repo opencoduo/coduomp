@@ -19,7 +19,7 @@
 // menu-close traps and cvar resets.
 //
 // All calls go through the cgame VM syscall pointer *0x30085e9c (cgame_syscall):
-//   trap(125, menuName)      -> trap_CloseUIMenu  (2 dwords cleaned: id + ptr)
+//   trap(125, menuName)      -> trap_UI_ClosePopup  (2 dwords cleaned: id + ptr)
 //   trap(9, name, value)     -> trap_Cvar_Set     (3 dwords cleaned: id + 2 ptrs)
 // Args are pushed right-to-left, so the trailing PUSH of the id/count is arg0.
 // The two ADD ESP balances (0x40 after the first six calls, 0x24 after the last
@@ -29,8 +29,8 @@
 void CG_CloseScriptMenu(void)
 {
     /* 0x3003a950..0x3003a967: close both script-popup menus by name. */
-    trap_CloseUIMenu(g_str_UIMENU_SCRIPT_POPUP);
-    trap_CloseUIMenu(g_str_UIMENU_SCRIPT_POPUP_NO_MOUSE);
+    trap_UI_ClosePopup(g_str_UIMENU_SCRIPT_POPUP);
+    trap_UI_ClosePopup(g_str_UIMENU_SCRIPT_POPUP_NO_MOUSE);
 
     /* 0x3003a96a..0x3003a9b2: reset the active/new script-menu cvars. Each
      * trap_Cvar_Set(name, value) pushes value, then name, then the id 9.

@@ -323,7 +323,7 @@ void CG_UpdateFlamethrowerSounds(void)
                         chunk->worldPos[1],
                         chunk->worldPos[2]
                     };
-                    CG_ComputeFlameChunkOrigin(chunk, flameTime, soundOrigin);
+                    CG_FlameCalcOrg(chunk, flameTime, soundOrigin);
                     /* 0x3002955a..0x30029568: after the two still-live compute
                      * arguments and the entity-number push, LEA [ESP+0x38]
                      * resolves back to that same output vec3 at the pre-call

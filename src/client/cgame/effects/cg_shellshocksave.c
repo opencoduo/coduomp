@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003b880..0x3003b943
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003b880_3003b943.mcode
 //
-// CG_ShellShockSave — serialize the current cg_shock_* cvar values to a
+// CG_SaveShellShockCvars — serialize the current cg_shock_* cvar values to a
 // shellshock (.shock) parameter file named `name`. This is the write-side
 // counterpart to CG_ShellShockLoad (0x3003b950), which lives immediately after
 // it and parses such a file back into the same cvars.
@@ -25,13 +25,13 @@
 // shellshock cvar table (cg_shockParamNames, 0x30085dc0) via CG_COM_SAVE_CVARS_TO_BUFFER and writes
 // the text to "scripts/%s.shock" (0x3007a404) — the exact inverse of
 // CG_ShellShockLoad. The broad-corpus/id-Tech name for that role is
-// CG_ShellShockSave. CG_COM_SAVE_CVARS_TO_BUFFER (0x14) is the write-side counterpart to the parse
+// CG_SaveShellShockCvars. CG_COM_SAVE_CVARS_TO_BUFFER (0x14) is the write-side counterpart to the parse
 // trap CG_COM_LOAD_CVARS_FROM_BUFFER (0x15) that CG_ShellShockLoad uses; both take
 // (cg_shockParamNames, 27, buffer, ...). CG_FS_WRITE (0x11) matches the server
 // bank trap_FS_Write(buffer, length, handle); CG_FS_FOPEN_FILE (0xf) and
 // CG_FS_FCLOSE_FILE (0x12) are the same FS traps CG_ShellShockLoad proves.
 //
-// ABI: int CG_ShellShockSave(const char *name). MOV EAX,0x10008 / CALL __chkstk
+// ABI: int CG_SaveShellShockCvars(const char *name). MOV EAX,0x10008 / CALL __chkstk
 // (0x30060a30) reserves the 0x10008-byte frame (a 0x10000 text buffer plus the
 // fileHandle out slot and the /GS canary). MOV EAX,[__security_cookie] (0x30081650)
 // / MOV [ESP+0x10008],EAX snapshots the cookie; both exits reload it and tail-check
@@ -53,7 +53,7 @@
 #include <stdint.h>
 #include <string.h>
 
-int CG_ShellShockSave(const char *name)
+int CG_SaveShellShockCvars(const char *name)
 {
     char buf[65536];   // SP_base+0x4: serialized-text buffer, size 0x10000
     int32_t fileHandle;  // SP_base+0x0: FS_FOpenFileByMode out slot

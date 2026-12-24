@@ -354,7 +354,7 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 void SCR_UpdateScreen(void)
 {
     if (cls.state == CA_LOADING)
-        Sys_PumpEvents();
+        Sys_LoadingKeepAlive();
 
     if (scr_initialized == qfalse ||
         scr_updateScreenRecursionGuard != qfalse) {

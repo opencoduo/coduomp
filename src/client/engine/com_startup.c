@@ -67,8 +67,8 @@ const char *Com_GetBuildVersion(void)
 
 /* Source: CoDUOMP.exe 0x0043b2c0..0x0043b2e8. Exact symbol is absent from
  * the Mac traceback table; the same multiplier, signed-byte input, mask, and
- * nonzero increment are inlined into Com_ConfigureChecksum. */
-static uint32_t Com_ConfigureChecksumValue(
+ * nonzero increment are inlined into Com_ConfigureFileChanged. */
+static uint32_t Com_ConfigureChecksum(
     const int8_t *data, int32_t length)
 {
     uint32_t checksum = 0;
@@ -188,9 +188,9 @@ void Script_Init(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0043b2f0_0043b35a.mcode and the
  * original strings at 0x005986c8..0x005986fa.
  * Name and return role: exact same-module Mac symbol
- * Com_ConfigureChecksum. Input bytes are sign-extended before the original
+ * Com_ConfigureFileChanged. Input bytes are sign-extended before the original
  * 32-bit wrapping multiply/add; the final mask reserves zero as "unset". */
-qboolean Com_ConfigureChecksum(void)
+qboolean Com_ConfigureFileChanged(void)
 {
     void *fileBuffer;
     const int32_t fileLength =
@@ -202,7 +202,7 @@ qboolean Com_ConfigureChecksum(void)
                   "EXE_ERR_NOT_FOUND\x15" "configure_mp.csv");
     }
 
-    checksum = Com_ConfigureChecksumValue(
+    checksum = Com_ConfigureChecksum(
         (const int8_t *)fileBuffer, fileLength);
     FS_FreeFile(fileBuffer);
     return Sys_ConfigureChecksumChanged((int32_t)checksum);
@@ -475,7 +475,7 @@ parsing_complete:
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0043bc10_0043c254.mcode, exact PE
  * strings and cvar operands, and the same-module Mac symbol Com_Init.
  * The source-level calls below retain the original order while replacing
- * MSVC's inlined Cvar_Init, Cbuf_Init, Key_Init, SL_Init, and VM_Init bodies
+ * MSVC's inlined Cvar_Init, Cbuf_Init, CL_InitKeyCommands, SL_Init, and VM_Init bodies
  * with their recovered boundaries. The two stock logo assignments are
  * intentionally consecutive: the Windows executable performs both. */
 void Com_Init(char *commandLine)
@@ -507,7 +507,7 @@ void Com_Init(char *commandLine)
     qboolean allowDownloadConfigured =
         Cvar_FindVar("cl_allowDownload") != NULL ? qtrue : qfalse;
     (void)Cvar_Get("cl_allowDownload", "1", CVAR_ARCHIVE);
-    Key_Init();
+    CL_InitKeyCommands();
     /* A prior process may have crashed while a server mod was active. The
      * selected provider resets only transient in-memory ownership here; no
      * server-cache directory is enumerated or mounted during normal startup. */
@@ -557,7 +557,7 @@ void Com_Init(char *commandLine)
     com_recommendedSet =
         Cvar_Get("com_recommendedSet", "0", CVAR_ARCHIVE);
     if (com_recommendedSet->integer == 0 ||
-        Com_ConfigureChecksum() != qfalse) {
+        Com_ConfigureFileChanged() != qfalse) {
         Com_SetRecommended(qfalse);
         (void)Cvar_Set2("com_recommendedSet", "1", qtrue);
     }

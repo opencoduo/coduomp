@@ -90,7 +90,7 @@ void CG_PlayerSprites(centity_t *cent)
                 (uint32_t)cent->currentState.iHeadIcon +
                 (uint32_t)CG_HEADICON_CONFIGSTRING_BASE);
             const char *name = CG_ConfigString(configStringIndex);
-            qhandle_t shader = CG_RegisterMaterial(name, R_IMAGE_TRACK_HUD);
+            qhandle_t shader = trap_R_RegisterShader(name, R_IMAGE_TRACK_HUD);
             if (shader != 0) {
                 CG_PlayerFloatSprite(cent, shader, 0, 0);
                 size = CG_HEADICON_SPRITE_SIZE;

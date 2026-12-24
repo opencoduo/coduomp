@@ -497,7 +497,7 @@ void IN_Button0Up(void)
 }
 
 /* These unused generic button wrappers are present in the Windows image but
- * are not installed by CL_InitKeyCommands. Their names follow the proven
+ * are not installed by CL_InitInput. Their names follow the proven
  * transmitted bit and neighboring exact IN_Button0/IN_Button5 names. */
 void IN_Button1Down(void)
 {
@@ -1132,7 +1132,7 @@ void Key_Bindlist_f(void)
 /* Source: CoDUOMP.exe 0x0040f010..0x0040f04f, recovered from the executable
  * gap after Key_Bindlist_f. The Windows compiler inlines this complete
  * source-level registration wrapper into Com_Init. */
-void Key_Init(void)
+void CL_InitKeyCommands(void)
 {
     Cmd_AddCommand("bind", Key_Bind_f);
     Cmd_AddCommand("unbind", Key_Unbind_f);
@@ -1572,9 +1572,9 @@ void Key_ClearStates(void)
 /* Source: CoDUOMP.exe 0x0040d130..0x0040d48c.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040d130_0040d48d.mcode.
  * Name and no-argument signature: exact same-module Mac symbol
- * CL_InitKeyCommands. Every command/handler pair and the two cvar stores
+ * CL_InitInput. Every command/handler pair and the two cvar stores
  * below are present in the original registration order. */
-void CL_InitKeyCommands(void)
+void CL_InitInput(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: private client commands, never server requests. */
     Cmd_AddCommand("coduomp_specnext", coduomp_spectator_wheel_next_f);
@@ -1641,9 +1641,9 @@ void CL_InitKeyCommands(void)
 /* Source: CoDUOMP.exe 0x0040d490..0x0040d6ae.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040d490_0040d6af.mcode.
  * Provisional symmetric name: the function removes, in exact machine-code
- * order, every gameplay key command installed by CL_InitKeyCommands at
+ * order, every gameplay key command installed by CL_InitInput at
  * 0x0040d130. */
-void CL_ShutdownKeyCommands(void)
+void CL_ShutdownInput(void)
 {
     Cmd_RemoveCommand("centerview");
     /* NOT_FROM_ORIGINAL_SOURCE: remove local wheel commands with input handlers. */

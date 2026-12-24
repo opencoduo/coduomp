@@ -64,7 +64,7 @@ void CL_WWWDownload(void)
 
         if (rename(cls.staticDownload.downloadTempName,
                    destinationPath) != 0) {
-            FS_Copyfiles(
+            FS_CopyFile(
                 cls.staticDownload.downloadTempName,
                 destinationPath);
             FS_Remove(cls.staticDownload.downloadTempName);

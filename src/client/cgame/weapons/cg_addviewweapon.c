@@ -63,8 +63,8 @@ void CG_AddViewWeapon(void)
 
     CG_RegisterWeapon(ps->currentWeapon);
     cgWeaponInfo_t *wi = &cg_weaponInfos[ps->currentWeapon];
-    CG_WeaponSway_ApplyShellShock();
-    CG_TrackAdsZoomDirection();
+    CG_CalculateWeaponPosition_Sway();
+    CG_CalculateWeaponPostion_PositionToADS();
 
     vec3_t positionOffset;
     CG_CalculateWeaponPosition(positionOffset);

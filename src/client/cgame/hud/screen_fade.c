@@ -6,7 +6,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001a7c0..0x3001a8db
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001a7c0_3001a8db.mcode
 //
-// CG_ScreenFade — advance the cgs.scrFade timed alpha animator by real elapsed time
+// CG_DrawFlashFade — advance the cgs.scrFade timed alpha animator by real elapsed time
 // and, if the resulting alpha is positive, fill the whole virtual 640x480 screen
 // with an opaque-black quad at that alpha. Runs once per frame with no arguments.
 //
@@ -15,7 +15,7 @@
 // input). This function reads no vector, takes no arguments, performs no atan2 or
 // FSQRT, references no 180-degree/BAMS constant, and its only floating math is a
 // simple linear step of one scalar toward a target. It is a timed screen-fade
-// drawer. The chosen name CG_ScreenFade matches the same-module cgame_mp.dll PPC
+// drawer. The chosen name CG_DrawFlashFade matches the same-module cgame_mp.dll PPC
 // symbol by behavior (advance a timed fade fraction, then draw a fullscreen black
 // quad); it is provisional (no cgame symbol table recovered), not a size match.
 //
@@ -69,7 +69,7 @@ enum { CG_SCREEN_VIRTUAL_WIDTH = 640, CG_SCREEN_VIRTUAL_HEIGHT = 480 };
  * than 0 ms and strictly less than this cap (skips paused/hitched frames). */
 enum { CG_SCREEN_FADE_MAX_STEP_MS = 500 };
 
-void CG_ScreenFade(void)
+void CG_DrawFlashFade(void)
 {
     /* ECX in the machine code: the value written back to cg_screenFadeLastMs at the
      * draw label. It stays 0 unless the trap_Milliseconds() path runs and sets it to

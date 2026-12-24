@@ -282,7 +282,7 @@ void PM_Weapon_FireWeapon(qboolean delayExpired)
                     ? EV_FIRE_WEAPON_LASTSHOT
                     : EV_FIRE_WEAPON);
     PM_Weapon_AddFiringAimSpreadScale();
-    PM_RemoveEmptyClipOnlyWeapon();
+    PM_SwitchIfEmpty();
 }
 
 void PM_Weapon_FireMelee(void)

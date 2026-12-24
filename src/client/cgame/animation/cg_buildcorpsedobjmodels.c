@@ -1,13 +1,13 @@
 // Source: uo_cgame_mp_x86.dll 0x300058f0..0x30005b50
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300058f0_30005b50.mcode
 //
-// CG_BuildCorpseDObjModels -- (re)build the DObj model set for one corpse
+// BG_UpdatePlayerDObj -- (re)build the DObj model set for one corpse
 // model-part and commit it to the engine.
 //
 // NAMING ADJUDICATION: the .mcode header carries the mechanical working name
 // "G_FreeVehicle", assigned ONLY by a corpus size match (win 0x260 ~ 0x261).
 // That is REJECTED: this function does not free a vehicle. The machine code
-// registers a base model plus up to six attach models (CG_RegisterModel,
+// registers a base model plus up to six attach models (trap_R_RegisterModel,
 // 0x3003d940), wraps each registered handle into an engine DObj model object
 // (CG_DOBJ_WRAP_MODEL, trap 0x32), optionally appends the corpse's held-weapon
 // world model (cg_weaponInfos[weaponIndex].worldModelHandle), releases any prior
@@ -42,7 +42,7 @@
  */
 enum { DOBJ_CORPSE_MODEL_SET_MAX = 1 + CLIENT_INFO_ATTACHMENT_COUNT + 1 };
 
-void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
+void BG_UpdatePlayerDObj(clientInfo_t *info, struct DObj_s *dobjHandle,
                               entityState_t *renderEntity,
                               uint8_t *generationOut)
 {
@@ -79,7 +79,7 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
      * 0x30005944 loads the first byte of modelName; ESI = &modelName. */
     if (info->infoValid == 0 || info->modelName[0] == '\0') {
         /* 0x30005b33 error/cleanup tail: CG_SAFE_CLIENT_DOBJ_FREE(handleKey, 1). */
-        trap_SafeClientDObjFree(renderEntity->numberBits, 1);
+        trap_SafeDObjFree(renderEntity->numberBits, 1);
         return;
     }
 
@@ -95,7 +95,7 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
         }
         /* 0x3000597f: release the existing registration before rebuilding.
          * CG_SAFE_CLIENT_DOBJ_FREE(handleKey = renderEntity->number, 0). */
-        trap_SafeClientDObjFree(renderEntity->numberBits, 0);
+        trap_SafeDObjFree(renderEntity->numberBits, 0);
     }
 
     /* --- build the model set on the stack --- */
@@ -104,11 +104,11 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
     /* 0x30005991: runtime animation tree saved for the commit trap. */
     XAnimTree *animTree = info->animTree;
 
-    /* Base model = element 0. 0x30005997: CG_RegisterModel(7, modelName) for the
+    /* Base model = element 0. 0x30005997: trap_R_RegisterModel(7, modelName) for the
      * 16-bit handle; a zero handle warns "Could not load model '%s'". A second
-     * CG_RegisterModel call (0x300059c3) is wrapped by CG_DOBJ_WRAP_MODEL into the
+     * trap_R_RegisterModel call (0x300059c3) is wrapped by CG_DOBJ_WRAP_MODEL into the
      * element's engine object. Both registrations are emitted by the original. */
-    int16_t modelIndex = (int16_t)CG_RegisterModel(info->modelName, 7);
+    int16_t modelIndex = (int16_t)trap_R_RegisterModel(info->modelName, 7);
     elements[0].modelIndex = modelIndex;
     if (modelIndex == 0) {
         Com_Error(ERR_DROP, bg_couldNotLoadModelErrorFormat,
@@ -116,7 +116,7 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
     }
     elements[0].model =
         (XModel *)(intptr_t)cgame_syscall(
-            CG_DOBJ_WRAP_MODEL, CG_RegisterModel(info->modelName, 7));
+            CG_DOBJ_WRAP_MODEL, trap_R_RegisterModel(info->modelName, 7));
     elements[0].tagName = 0;   /* 0x300059d1 [ESP+0x1c]=0 */
     elements[0].ignoreCollision = 0; /* 0x300059d5 [ESP+0x24]=0 */
 
@@ -131,7 +131,7 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
             continue; /* 0x300059f7 CMP [EDI],0; JZ skip */
         }
         int16_t attachModelIndex =
-            (int16_t)CG_RegisterModel(info->attachModelNames[i], 7);
+            (int16_t)trap_R_RegisterModel(info->attachModelNames[i], 7);
         elements[count].modelIndex = attachModelIndex;
         if (attachModelIndex == 0) {
             Com_Error(ERR_DROP, bg_couldNotLoadModelErrorFormat,
@@ -140,7 +140,7 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
         elements[count].model =
             (XModel *)(intptr_t)cgame_syscall(
                 CG_DOBJ_WRAP_MODEL,
-                CG_RegisterModel(info->attachModelNames[i], 7));
+                trap_R_RegisterModel(info->attachModelNames[i], 7));
         /* 0x30005a34 addresses the same-index entry in the parallel tag array. */
         elements[count].tagName = info->attachTagNames[i];
         elements[count].ignoreCollision = 0; /* 0x30005a3f [ESI+0xc]=0 */
@@ -157,7 +157,7 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
         qhandle_t worldModel = weaponInfo->worldModelHandle;
         if (worldModel != 0) {
             /* The weapon's world model handle is wrapped directly (no
-             * CG_RegisterModel). 0x30005a86 PUSH worldModel; PUSH 0x32. */
+             * trap_R_RegisterModel). 0x30005a86 PUSH worldModel; PUSH 0x32. */
             elements[count].model =
                 (XModel *)(intptr_t)cgame_syscall(
                     CG_DOBJ_WRAP_MODEL, worldModel);
@@ -179,7 +179,7 @@ void CG_BuildCorpseDObjModels(clientInfo_t *info, struct DObj_s *dobjHandle,
     /* Commit the model set. 0x30005acc..0x30005ae9:
      * cgame_syscall(0xa7, &elements, count, animTree, renderEntity->number).
      * The count is passed as a 16-bit value (MOVZX EAX,BP). */
-    trap_ClientDObjCreate(&elements[0], (uint16_t)count, animTree, (int)renderEntity->numberBits);
+    trap_DObjCreate(&elements[0], (uint16_t)count, animTree, (int)renderEntity->numberBits);
 
     /* 0x30005aef snapshots the rebuild word immediately after the trap, before
      * the cached weapon-index store at 0x30005afa. */

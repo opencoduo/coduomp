@@ -136,8 +136,9 @@ static uint8_t game_compat_hud_elem_color_byte_from_float(float value)
         (WIDE_FLOAT)value + 0.5L);
 }
 
-/* NOT_FROM_ORIGINAL_SOURCE: factored ceil helper used by timer/clock methods. */
-static int game_compat_hud_elem_ceil_milliseconds(float value)
+/* Source: game_mp_x86.dll 0x20026d60. Retail keeps this body unreferenced; its
+ * timer/clock callers carry inlined copies. */
+static int HudElem_CeilToInt(float value)
 {
     volatile float milliseconds = value;
 
@@ -501,7 +502,7 @@ static void HECmd_SetTimer_Internal(int elemIndex, int elemType, const char *met
     }
 
     targetTime =
-        game_compat_hud_elem_ceil_milliseconds(Scr_GetFloat(0) *
+        HudElem_CeilToInt(Scr_GetFloat(0) *
                                  HUDELEM_SECONDS_TO_MILLISECONDS);
     if (targetTime < 1 && elemType != HE_TYPE_TIMER_UP) {
         Scr_ParamError(
@@ -535,7 +536,7 @@ static void HECmd_SetClock_Internal(int elemIndex, int elemType, const char *met
     }
 
     targetTime =
-        game_compat_hud_elem_ceil_milliseconds(Scr_GetFloat(0) *
+        HudElem_CeilToInt(Scr_GetFloat(0) *
                                  HUDELEM_SECONDS_TO_MILLISECONDS);
     if (targetTime < 1 && elemType != HE_TYPE_CLOCK_UP) {
         Scr_ParamError(
@@ -546,7 +547,7 @@ static void HECmd_SetClock_Internal(int elemIndex, int elemType, const char *met
     }
 
     duration =
-        game_compat_hud_elem_ceil_milliseconds(Scr_GetFloat(1) *
+        HudElem_CeilToInt(Scr_GetFloat(1) *
                                  HUDELEM_SECONDS_TO_MILLISECONDS);
     if (duration < 1) {
         Scr_ParamError(

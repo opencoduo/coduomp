@@ -156,10 +156,10 @@ extern int32_t statmonEntryCount;
 extern const vec4_t colorBlack;               /* original 0x0058fb98 */
 extern const vec4_t colorWhite;               /* original 0x0058fc68 */
 uint32_t Sys_Milliseconds(void);
-qboolean Com_ConfigureChecksum(void);
+qboolean Com_ConfigureFileChanged(void);
 void Com_SetRecommended(qboolean restartSound);
 char *Sys_DateTimeStamp(void);
-int32_t Sys_RoundFloatToInt(float value);
+int32_t fastftol(float value);
 void Sys_SnapVector(vec3_t vector);
 qboolean Sys_DetectSSESupport(void);
 sysCpuClass_t Sys_DetectCpuClass(void);
@@ -192,7 +192,7 @@ void Key_Unbind_f(void);
 void Key_Unbindall_f(void);
 void Key_Bind_f(void);
 void Key_Bindlist_f(void);
-void Key_Init(void);
+void CL_InitKeyCommands(void);
 void Key_WriteBindings(int32_t fileHandle);
 void Key_ClearStates(void);
 void Key_Shutdown(void);
@@ -221,7 +221,7 @@ void StatMon_Warning(int32_t entryIndex, int32_t durationMsec,
                      const char *shaderName);
 void StatMon_GetStatsArray(statmon_entry_t **entries, int32_t *entryCount);
 void StatMon_Reset(void);
-void Sys_LoadingKeepAlive(void);
+void Sys_BeginProfiling(void);
 void VM_Clear(void);
 void Sys_ListFilteredFiles(const char *directory, const char *subdirectory,
                            const char *filter, char **list,

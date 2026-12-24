@@ -11,7 +11,7 @@ enum {
 // Source: uo_cgame_mp_x86.dll 0x3001b2b0..0x3001b35a
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001b2b0_3001b35a.mcode
 //
-// CG_DrawViewInfoOverlay — a cgame client HUD debug/diagnostic overlay. It asks
+// CG_DrawShader — a cgame client HUD debug/diagnostic overlay. It asks
 // the engine (cgame trap 110) to format the current view/camera state into three
 // text lines, and if that query succeeds it draws the three lines as stacked HUD
 // text elements at x=8, y=240/256/272 via CG_Trap54DrawElement (the trap-54 2D
@@ -85,7 +85,7 @@ enum {
 // resolved here (it is only forwarded as a pointer to the unrecovered trap-110
 // service), so it is referenced by its existing mechanical globals.h name.
 
-void CG_DrawViewInfoOverlay(void)
+void CG_DrawShader(void)
 {
     /* Three text buffers the trap-110 query fills. Their sizes come from the
      * frame layout (materialName at frame+0, surfaceFlags at frame+0x40,
@@ -101,7 +101,7 @@ void CG_DrawViewInfoOverlay(void)
      * returns nonzero on success.
      * The two global vec3 addresses (view origin + forward direction, adjacent in
      * memory) are forwarded as pointers; the three buffers are output text lines. */
-    if (coduo_int32_from_bits((uint32_t)trap_GetViewInfo(
+    if (coduo_int32_from_bits((uint32_t)trap_R_PickShader(
             cg.refdef.vieworg, cg.refdef.viewaxis[0], materialName, surfaceFlags, contents,
             sizeof(surfaceFlags))) != 0) {
         /* Draw the three filled lines as stacked HUD text elements. position is

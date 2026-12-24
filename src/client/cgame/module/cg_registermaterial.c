@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003db80..0x3003dd9f
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003db80_3003dd9f.mcode
 //
-// CG_RegisterMaterial (0x3003db80) — register a render MATERIAL by name and
+// trap_R_RegisterShader (0x3003db80) — register a render MATERIAL by name and
 // return its qhandle_t, pumping the connect/loading screen once first.
 //
 // This is the generic material register; the earlier first-caller-derived
@@ -32,15 +32,15 @@
 //     (virtual 640x480 scaled by cgs_screenX/YScale, texcoords 0,0..1,1);
 //   - read "com_expectedhunkusage", and if > 0 divide the current hunk usage
 //     (trap 0x3f) by it, clamp to 1.0, and draw the loading bar via
-//     CG_DrawFilledBarStyled(200, 468, 240, 10, frac);
+//     CG_HorizontalPercentBar(200, 468, 240, 10, frac);
 //   - trap_UpdateScreen (trap 0x19) to force an out-of-frame present.
 //
 // Name adjudication: the .mcode size-guess "Weapon_Melee" (from game_mp_uo, wrong
 // DLL) is REJECTED — this fires no weapon; it registers a material. The canonical
-// address decl CG_RegisterMaterial(const char *name, int param) at 0x3003db80 is
+// address decl trap_R_RegisterShader(const char *name, int param) at 0x3003db80 is
 // CORRECT (the many callers CALL this exact address); its comment's vague "flame
 // warm-up work guarded by an internal flag" is precisely this loading-screen pump.
-// The resolved source-level symbol is CG_RegisterMaterial.
+// The resolved source-level symbol is trap_R_RegisterShader.
 //
 // One extra call vs CG_DrawActive: CG_DrawInformation(0) (0x3002a530) is invoked
 // once right before EACH RegisterShader as a loading pump; its return is discarded.
@@ -59,7 +59,7 @@
 #include <stdint.h>
 #include <string.h>
 
-qhandle_t CG_RegisterMaterial(const char *name, int param)
+qhandle_t trap_R_RegisterShader(const char *name, int param)
 {
     /* Run the loading-screen pump only when no snapshot is installed yet and no
      * redraw is already in progress; otherwise skip straight to the register. */
@@ -156,7 +156,7 @@ qhandle_t CG_RegisterMaterial(const char *name, int param)
             loadFraction = 0.8f;
 
             if (expectedHunkUsage > 0) {                   /* 0x3003dcf2 TEST + 0x3003dd1a JLE */
-                int32_t currentHunkUsage = (int32_t)trap_Hunk_Used(); /* 0x3003dd1c trap(0x3f) */
+                int32_t currentHunkUsage = (int32_t)trap_hunkUsed(); /* 0x3003dd1c trap(0x3f) */
                 WIDE_FLOAT loadFractionWide =
                     (WIDE_FLOAT)currentHunkUsage /
                     (WIDE_FLOAT)expectedHunkUsage;
@@ -165,7 +165,7 @@ qhandle_t CG_RegisterMaterial(const char *name, int param)
                     loadFraction = 1.0f;                   /* 0x3003dd43 store 0x3f800000 */
                 }
                 /* Draw the fixed-rect filled loading bar. */
-                CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x3003dd62 */
+                CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x3003dd62 */
             }
         }
 

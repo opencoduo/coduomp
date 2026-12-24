@@ -562,7 +562,7 @@ qboolean CG_PlayerVehiclePositionAndBlend(centity_t *rider)
             return qfalse;
         }
 
-        const char *tagName = CG_GetRiderTagName(
+        const char *tagName = BG_GetVehiclePosTag(
             rider->currentState.stateFilter & CG_VEHICLE_SEAT_ROLE_MASK); /* 0x300339d5 */
 
         DObjSkelMat worldMatrix;                         /* [ESP+0x2c] */

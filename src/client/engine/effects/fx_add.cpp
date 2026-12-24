@@ -205,7 +205,7 @@ CParticle *FX_AddParticle(
     particle->SetRotationVelocity(rotationDelta);
     particle->SetRotationAcceleration(rotationAccel);
     particle->SetElasticity(elasticity);
-    particle->SetTraceMins(traceMins);
+    particle->SetMin(traceMins);
     particle->SetTraceMaxs(traceMaxs);
     particle->SetImpactEffectID(impactEffectId);
     particle->SetDeathEffectID(deathEffectId);
@@ -446,7 +446,7 @@ CTail *FX_AddTail(
     tail->flags = flags;
     tail->renderEntity.spriteShaderHandle = shaderHandle;
     tail->SetElasticity(elasticity);
-    tail->SetTraceMins(traceMins);
+    tail->SetMin(traceMins);
     tail->SetTraceMaxs(traceMaxs);
     tail->SetDeathEffectID(deathEffectId);
     tail->SetImpactEffectID(impactEffectId);
@@ -640,7 +640,7 @@ CEmitter *FX_AddEmitter(
     emitter->flags = flags;
     emitter->SetModel(model);
     emitter->SetElasticity(elasticity);
-    emitter->SetTraceMins(traceMins);
+    emitter->SetMin(traceMins);
     emitter->SetTraceMaxs(traceMaxs);
     emitter->SetDeathEffectID(deathEffectId);
     emitter->SetImpactEffectID(impactEffectId);
@@ -830,7 +830,7 @@ COrientedParticle *FX_AddOrientedParticle(
     particle->SetRotationVelocity(rotationDelta);
     particle->SetRotationAcceleration(rotationAccel);
     particle->SetElasticity(elasticity);
-    particle->SetTraceMins(traceMins);
+    particle->SetMin(traceMins);
     particle->SetTraceMaxs(traceMaxs);
     particle->SetDeathEffectID(deathEffectId);
     particle->SetImpactEffectID(impactEffectId);

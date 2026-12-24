@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /*
- * CG_DrawSpectatorMessage (0x3001b720)
+ * CG_DrawSpectator (0x3001b720)
  *
  * Draws the horizontally-centered "CGAME_SPECTATOR" HUD message. It first
  * resolves the localized text via CG_SafeTranslateString_Internal("cgame", "CGAME_SPECTATOR"),
@@ -78,7 +78,7 @@ enum {
 #define CG_SPEC_Y            443.0f /* 0x43dd8000; fixed y coordinate           */
 #define CG_SPEC_SCALE        (1.0f / 3.0f) /* 0x3eaaaaab; measure + draw scale  */
 
-void CG_DrawSpectatorMessage(void)
+void CG_DrawSpectator(void)
 {
     /* 0x3001b72e..0x3001b746 initializes the complete local before the
      * translation call; the trap later receives this exact stack object. */

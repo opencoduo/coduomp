@@ -20,7 +20,7 @@
 // then draws the center reticle (with the grenade cook-off pulse
 // growing it and playing a per-second pulse sound) and four side reticle
 // pieces spread apart by the stance-blended weapon spread, each submitted as a
-// 0/90-degree rotated quad through trap_R_DrawQuadPic with per-piece texture
+// 0/90-degree rotated quad through trap_R_DrawStretchPicRotate with per-piece texture
 // flips.
 //
 // The previous C artifact for this range was a plausible rewrite (fabricated
@@ -281,7 +281,7 @@ void CG_DrawCrosshair(void)
                     // = cg_crosshairNoGun_vmCvar.string, engine-filled; default
                     // "gfx/reticle/hud@center_ads.tga"); skip the draw if that
                     // fails too.
-                    hShader = (int32_t)CG_RegisterMaterial(
+                    hShader = (int32_t)trap_R_RegisterShader(
                         cg_crosshairNoGun_vmCvar.string, R_IMAGE_TRACK_HUD);
                     /* 0x3001a011 reloads the pointer even when registration
                      * returns zero. */

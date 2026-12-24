@@ -12,7 +12,7 @@
 //   callee-saved. No calling-convention attribute is added (syntax-only build).
 //
 // The .mcode header's size-matched guess "CG_PlayerTurretPositionAndBlend" is
-// REJECTED: the body calls the flame-cluster helpers CG_ComputeFlameChunkOrigin
+// REJECTED: the body calls the flame-cluster helpers CG_FlameCalcOrg
 // (0x30025990), CG_FlamethrowerTrace (0x30025cd0) and CG_FlameDropDrip
 // (0x30027ad0), indexes cg_flameInfo[chunk->ownerInfoIndex], and reads/writes flameChunk_t
 // fields — it is flame-chunk finalize, not turret math.
@@ -20,7 +20,7 @@
 // callees; the only spelling difference is AngleNormalize180Accurate versus the recovered
 // accuracy-qualified wrapper. This resolves the source name.
 //
-// This function calls CG_UpdateFlameChunk(0x30023c30) with EAX = the chunk
+// This function calls CG_FlameAdjustSpeed(0x30023c30) with EAX = the chunk
 // pointer to advance the chunk's per-frame drift/size state. (Adjudicated: that
 // helper was once mis-modelled on a provisional cg_adsAnimState_t as
 // CG_PlayADSAnim; the machine code proves it operates on flameChunk_t, so it now
@@ -58,7 +58,7 @@
  * Trace bounds (.data): 0x300851d0 = maxs {2,2,2}, 0x300851c4 = mins {-2,-2,-2};
  * only maxs[0] (2.0f) is read as a scalar; both are passed by address to the trace. */
 
-/* CG_UpdateFlameChunk (0x30023c30) advances the drift/size state of the chunk.
+/* CG_FlameAdjustSpeed (0x30023c30) advances the drift/size state of the chunk.
  * Declared in client_recovered.h; no local extern needed. */
 
 void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
@@ -179,7 +179,7 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
 
         x *= elapsedF8;
         /* Advance the chunk (dt = -x), then stamp field_f8 = (double)flameTime. */
-        CG_UpdateFlameChunk(chunk, (float)(-x)); /* EAX=chunk, [ESP]=-x */
+        CG_FlameAdjustSpeed(chunk, (float)(-x)); /* EAX=chunk, [ESP]=-x */
         chunk->endTimeCopy3 = (double)flameTime;
     }
 
@@ -198,7 +198,7 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
             if (elapsed80 > 20.0) {
                 float origin[3];         /* [ESP+0x44] */
 
-                CG_ComputeFlameChunkOrigin(chunk, flameTime, origin); /* into [ESP+0x44] */
+                CG_FlameCalcOrg(chunk, flameTime, origin); /* into [ESP+0x44] */
 
                 /* When the chunk's own end-time (field_d0) has already passed
                  * (field_d0 >= flameTime) or it is a smoke chunk (field_2c == 5),
@@ -224,7 +224,7 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                     float dist;
                     int32_t futureTime = coduo_int32_from_bits(
                         (uint32_t)flameTime + 350u); /* LEA EAX,[EDI+350] */
-                    CG_ComputeFlameChunkOrigin(chunk, futureTime, futureOrigin);
+                    CG_FlameCalcOrg(chunk, futureTime, futureOrigin);
                     dist = VectorDistance(futureOrigin, cg_flameDamageTrace.endpos);
 
                     if (dist < 2.0f && cg_flameDamageTrace.fraction == 1.0f) {
@@ -235,7 +235,7 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                         chunk->posCopy[1] = cg_flameDamageTrace.endpos[1];
                         chunk->posCopy[2] = cg_flameDamageTrace.endpos[2];
                         chunk->endTimeCopy = (double)futureTime; /* FILD [ESP+0x58] @0x30026093 */
-                        CG_ComputeFlameChunkOrigin(chunk, flameTime, &chunk->localPos[0]);
+                        CG_FlameCalcOrg(chunk, flameTime, &chunk->localPos[0]);
                         chunk->driftStartTime = (double)flameTime;
                     } else {
                         /* Run a fresh flame-damage trace into cg_flameDamageTrace.
@@ -246,7 +246,7 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                          * passed where the caller-observed decl models flags/arg2 ints;
                          * reproduced faithfully.)
                          *
-                         * [ESP+0x44] is one shared buffer that CG_ComputeFlameChunkOrigin
+                         * [ESP+0x44] is one shared buffer that CG_FlameCalcOrg
                          * last wrote as futureOrigin at 0x30026055 (LEA ECX,[ESP+0x44]);
                          * nothing rewrites it before this trace (VectorDistance only
                          * reads it), so the DLL passes the futureOrigin value here.
@@ -280,7 +280,7 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
                             ((WIDE_FLOAT)futureTime -
                              (WIDE_FLOAT)chunk->endTimeCopy) * /* FILD @0x3002613a */
                             (WIDE_FLOAT)cg_flameDamageTrace.fraction);
-                        CG_ComputeFlameChunkOrigin(chunk, flameTime, origin);
+                        CG_FlameCalcOrg(chunk, flameTime, origin);
 
                         if ((double)flameTime < chunk->endTimeCopy) {
                             /* Not yet at end time: adopt the computed origin. */
@@ -503,6 +503,6 @@ void CG_MoveFlameChunk(flameChunk_t *chunk, int32_t flameTime)
     /* ---- Common tail (0x3002659b) ----
      * Recompute the chunk's world origin into field_d8/dc/e0 and record this chunk
      * as the last one processed this frame. */
-    CG_ComputeFlameChunkOrigin(chunk, flameTime, &chunk->worldPos[0]);
+    CG_FlameCalcOrg(chunk, flameTime, &chunk->worldPos[0]);
     cg_lastFlameChunkProcessed = chunk;
 }

@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30048460..0x300489f6
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30048460_300489f6.mcode
 //
-// CG_DrawMovingTracerPoly - submit the moving tracer as a camera-facing ribbon
+// CG_DrawTracer - submit the moving tracer as a camera-facing ribbon
 // plus a camera-facing square centered halfway along it. Original ABI: tail in
 // EDI, head and width on the stack. Name is proven by both tracer call sites and
 // corroborated by the same-module PPC symbol bank. The VEH_UpdateClient size
@@ -9,7 +9,7 @@
 
 #include "client/cgame/client_recovered.h"
 
-void CG_DrawMovingTracerPoly(const vec3_t tailPoint, const vec3_t headPoint,
+void CG_DrawTracer(const vec3_t tailPoint, const vec3_t headPoint,
                              float width)
 {
     polyVert_t verts[4];

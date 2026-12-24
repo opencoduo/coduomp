@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30037b50..0x30037d8d
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30037b50_30037d8d.mcode
 //
-// CG_DrawScoreboardBody — draw the whole multiplayer scoreboard for one frame:
+// CG_DrawScoreboard_ScoresList — draw the whole multiplayer scoreboard for one frame:
 // the objective-info band, the localized column headers, the four team sections
 // (the two scored teams in lead order, then free-for-all, then spectators), and
 // the scroll indicators when the list overflows; finally it clamps the scroll
@@ -15,16 +15,16 @@
 // scoreboard-draw cluster:
 //   * it registers the {1,1,1,alpha} draw color, calls
 //     CG_DrawObjectiveInfo (0x30036900, "scoreboard objective info"),
-//     CG_ScoreboardHeight (0x30036e50), CG_DrawScoreboard_ListColumnHeaders
+//     CG_DrawScoreboard_ListHeight (0x30036e50), CG_DrawScoreboard_ListColumnHeaders
 //     (0x30036d60), CG_DrawScoreboard_ListBanner (0x30037090) and
-//     CG_DrawScoreboard_ScoresList (0x30037810) — the entire scoreboard section
+//     CG_DrawTeamOfClientScore (0x30037810) — the entire scoreboard section
 //     drawer family, all of which name THIS address as their sole caller;
 //   * it reads/writes the scoreboard state globals cg.scoreboardOverflowed,
 //     cg.teamScores[], cg.scoreboardTeamCount[], cg_scoreboardLeadTeam and
 //     cg.scoreboardScrollPos.
-// The name CG_DrawScoreboardBody is the role already used by every callee's
+// The name CG_DrawScoreboard_ScoresList is the role already used by every callee's
 // reconstruction comment and by the client_recovered.h forward decl
-// (void CG_DrawScoreboardBody(float fadeAlpha)); exact original CoD symbol
+// (void CG_DrawScoreboard_ScoresList(float fadeAlpha)); exact original CoD symbol
 // unproven, so it is a proven-role name, not an RVA/size match.
 //
 // ABI (i386, evidence): one cdecl stack arg (fadeAlpha, [ESP+0x20] read before the
@@ -55,7 +55,7 @@
 #define CG_SB_WIDTH_SCROLLING      374.0f
 #define CG_SB_WIDTH_FULL           382.0f
 
-void CG_DrawScoreboardBody(float fadeAlpha)
+void CG_DrawScoreboard_ScoresList(float fadeAlpha)
 {
     /* 0x30037b6c..0x30037b84: the shared draw color is {1,1,1,alpha}. */
     cgScoreboardDrawCtx_t drawCtx;
@@ -78,7 +78,7 @@ void CG_DrawScoreboardBody(float fadeAlpha)
                                                   CG_SB_OBJECTIVE_BAND_START_Y);
 
     /* 0x30037b98: measure the full list height and its line count. */
-    float listHeight = CG_ScoreboardHeight(&lineCount);
+    float listHeight = CG_DrawScoreboard_ListHeight(&lineCount);
 
     /* 0x30037b9d..0x30037bc7: if the list is taller than the space below the band
      * (432 - startY < listHeight), reserve a scrollbar column: use the narrower
@@ -131,7 +131,7 @@ void CG_DrawScoreboardBody(float fadeAlpha)
         y = CG_DrawScoreboard_ListBanner(&drawCtx, y, boardWidth,
                                         CG_SB_TEAM_BANNER_HEIGHT, leadTeam,
                                         &sectionLine);
-        y = (float)((WIDE_FLOAT)CG_DrawScoreboard_ScoresList(
+        y = (float)((WIDE_FLOAT)CG_DrawTeamOfClientScore(
                         &drawCtx, y, leadTeam, boardWidth, &sectionLine) +
                     (WIDE_FLOAT)CG_SB_SECTION_GAP);
 
@@ -143,7 +143,7 @@ void CG_DrawScoreboardBody(float fadeAlpha)
         y = CG_DrawScoreboard_ListBanner(&drawCtx, y, boardWidth,
                                         CG_SB_TEAM_BANNER_HEIGHT, trailTeam,
                                         &sectionLine);
-        y = (float)((WIDE_FLOAT)CG_DrawScoreboard_ScoresList(
+        y = (float)((WIDE_FLOAT)CG_DrawTeamOfClientScore(
                         &drawCtx, y, trailTeam, boardWidth, &sectionLine) +
                     (WIDE_FLOAT)CG_SB_SECTION_GAP);
     }
@@ -153,7 +153,7 @@ void CG_DrawScoreboardBody(float fadeAlpha)
         y = CG_DrawScoreboard_ListBanner(&drawCtx, y, boardWidth,
                                         CG_SB_TEAM_BANNER_HEIGHT, TEAM_FREE,
                                         &sectionLine);
-        y = (float)((WIDE_FLOAT)CG_DrawScoreboard_ScoresList(
+        y = (float)((WIDE_FLOAT)CG_DrawTeamOfClientScore(
                         &drawCtx, y, TEAM_FREE, boardWidth, &sectionLine) +
                     (WIDE_FLOAT)CG_SB_SECTION_GAP);
     }
@@ -165,7 +165,7 @@ void CG_DrawScoreboardBody(float fadeAlpha)
         y = CG_DrawScoreboard_ListBanner(&drawCtx, y, boardWidth,
                                         CG_SB_TEAM_BANNER_HEIGHT, TEAM_SPECTATOR,
                                         &sectionLine);
-        (void)CG_DrawScoreboard_ScoresList(&drawCtx, y, TEAM_SPECTATOR, boardWidth,
+        (void)CG_DrawTeamOfClientScore(&drawCtx, y, TEAM_SPECTATOR, boardWidth,
                                            &sectionLine);
     }
 

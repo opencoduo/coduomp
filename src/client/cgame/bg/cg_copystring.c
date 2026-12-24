@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3000fd90..0x3000fdd2
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3000fd90_3000fdd2.mcode
 //
-// CG_CopyString — duplicate a NUL-terminated string into an engine-allocated
+// SetConfigString — duplicate a NUL-terminated string into an engine-allocated
 // buffer, returning the empty-string singleton when the source is empty.
 //
 // The .mcode header's assigned name `BG_GetAnimString` is REJECTED. It is a pure
@@ -33,7 +33,7 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-char *CG_CopyString(const char *src, char **out)
+char *SetConfigString(const char *src, char **out)
 {
     /* 0x3000fd90: CMP byte ptr [EDI],0 / JNE — empty-source fast path. */
     if (*src == '\0') {

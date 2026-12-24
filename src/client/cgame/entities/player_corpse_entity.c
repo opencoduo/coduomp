@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x300346c0..0x3003482f
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300346c0_3003482f.mcode
 //
-// CG_AddPlayerCorpseEntity (role name) — the eType == ET_PLAYER_CORPSE (== 2)
+// CG_Corpse (role name) — the eType == ET_PLAYER_CORPSE (== 2)
 // member of the cgame per-entity render dispatch table (jump table at
 // 0x30022228, dispatched by the eType switch at 0x30022170 on
 // currentState.eType). CoD:UO's ET_PLAYER_CORPSE is the "script cloneplayer
@@ -128,7 +128,7 @@ _Static_assert(offsetof(entityState_t, fTorsoHeight) == 0xe8,
 #define CG_CORPSE_FLAG_LIGHTOFS_LOW  ((uint32_t)0x40) /* -> +12.0f lighting-origin Z */
 #define CG_CORPSE_FLAG_LIGHTOFS_HIGH ((uint32_t)0x20) /* -> +20.0f lighting-origin Z */
 
-void CG_AddPlayerCorpseEntity(centity_t *cent)
+void CG_Corpse(centity_t *cent)
 {
     entityState_t *modelInfo = &cent->corpseModelInfo; /* cent+0xf4 */
 
@@ -154,7 +154,7 @@ void CG_AddPlayerCorpseEntity(centity_t *cent)
     /* First DObj handle query; its result and the two sub-objects drive the
      * model-part state (re)bind. trap(0xa5, modelPartIndex) -> handle. */
     struct DObj_s *dobjHandle = trap_GetDObj(modelPartIndex);
-    CG_BuildCorpseDObjModels(corpseInfo, dobjHandle,
+    BG_UpdatePlayerDObj(corpseInfo, dobjHandle,
                              modelInfo, cent->corpseTagState);
 
     /* Re-query the DObj handle for the render entity; a zero handle means the

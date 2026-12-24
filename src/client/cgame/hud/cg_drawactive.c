@@ -57,7 +57,7 @@ enum {
 };
 
 /* The fixed loading progress-bar rectangle (virtual 640x480 UI coords), pushed as
- * float bit patterns to CG_DrawFilledBarStyled at 0x3001c2f8..0x3001c30c. */
+ * float bit patterns to CG_HorizontalPercentBar at 0x3001c2f8..0x3001c30c. */
 enum {
     /* kept as named float constants below; enum only groups the concept */
     LOADBAR_UNUSED = 0
@@ -192,7 +192,7 @@ void CG_DrawActive(int32_t stereoView)
 
         if (expectedHunkUsage > 0) {                       /* 0x3001c29b TEST + 0x3001c2c1 JLE */
             int32_t currentHunkUsage = coduo_int32_from_bits(
-                (uint32_t)trap_Hunk_Used());    /* 0x3001c2c3 trap(0x3f) */
+                (uint32_t)trap_hunkUsed());    /* 0x3001c2c3 trap(0x3f) */
             /* frac = currentHunkUsage / expectedHunkUsage, computed entirely in
              * integer-sourced x87: FILD [ESP+0xc] (0x3001c2cf) then FIDIV
              * [ESP+0x1c] (0x3001c2d6) -- NEITHER operand is rounded to float
@@ -211,7 +211,7 @@ void CG_DrawActive(int32_t stereoView)
                 loadFraction = 1.0f;                       /* 0x3001c2eb store 0x3f800000 */
             }
             /* Draw the fixed-rect gray-on-white filled progress bar. */
-            CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x3001c30c */
+            CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x3001c30c */
         }
 
         /* Force an out-of-frame present so the load screen animates. */
@@ -309,7 +309,7 @@ void CG_DrawActive(int32_t stereoView)
             int32_t swayDuration = cg.shellShockSwayDuration; /* 0x3001c45d ECX */
             int32_t swayStart = cg.shellShockSwayStartTime;   /* 0x3001c463 EAX */
             shellshock_t *swayParams = cg.shellShockSwayParams; /* 0x3001c468 ESI */
-            CG_UpdateFadeOverlay(swayParams, swayStart, swayDuration);
+            CG_DrawShellShockSavedScreenBlend(swayParams, swayStart, swayDuration);
         }
 
         /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): one isolated

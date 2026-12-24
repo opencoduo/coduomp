@@ -133,5 +133,5 @@ void CG_DrawRotatedPic(float x, float y, float w, float h, float angle, int32_t 
     verts[7] = (float)(((WIDE_FLOAT)cx_hh + (WIDE_FLOAT)negSxHh) + (WIDE_FLOAT)cy); /* v3.y  [0x40] */
 
     /* cgame_syscall(76, &verts[0], cg_rotatedPicShaderParams, hShader). */
-    trap_R_DrawRotatedQuad(&verts[0], cg_rotatedPicShaderParams, hShader);
+    trap_R_DrawQuadPic(&verts[0], cg_rotatedPicShaderParams, hShader);
 }

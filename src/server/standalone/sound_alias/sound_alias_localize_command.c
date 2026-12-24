@@ -43,7 +43,7 @@ void Com_LocalizeSoundAliasSubtitleText(void)
     fclose(writableProbe);
     FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
                    SOUND_ALIAS_SUBTITLE_STRING_FILE, localStringEdPath);
-    FS_Copyfiles(sourceStringEdPath, localStringEdPath);
+    FS_CopyFile(sourceStringEdPath, localStringEdPath);
 
     if (!FS_FileExists(SOUND_ALIAS_SUBTITLE_STRING_FILE)) {
         Com_Printf("WARNING: Could not make local copy of StringEd file %s\n",
@@ -68,7 +68,7 @@ void Com_LocalizeSoundAliasSubtitleText(void)
         Hunk_SetMarkTemp();
         Com_sprintf(csvPath, sizeof(csvPath), SOUND_ALIAS_CSV_QPATH_FORMAT,
                     soundAliasFiles[fileIndex]);
-        Com_LocalizeSoundAliasCsvFile(csvPath, localStringEdPath);
+        Com_ProcessSoundAliasFileLocalization(csvPath, localStringEdPath);
         Hunk_ClearToMarkTemp();
     }
 

@@ -54,7 +54,7 @@ static inline void bg_compat_prone_debug_circle(
     const vec3_t center, float radius, const vec3_t normal,
     bg_prone_debug_color_t color)
 {
-    CG_DebugCircle(normal, center, radius,
+    CG_DebugCircleEx(normal, center, radius,
                    bg_compat_prone_debug_color(color),
                    cg_debugProneCheckDepthCheck.integer, qtrue);
 }

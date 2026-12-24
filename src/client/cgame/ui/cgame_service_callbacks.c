@@ -89,17 +89,17 @@ static void cgame_compat_publish_selected_player(void)
         trap_Cvar_Set("cg_selectedPlayer", va("%d", cg_hudEmitClientTable[selected]));
 }
 
-void CG_SelectedPlayerPublish(void) /* 0x3002ea90 */
+void CG_SetSelectedPlayerName(void) /* 0x3002ea90 */
 {
     cgame_compat_publish_selected_player();
 }
 
-void CG_SelectedPlayerClamp(void) /* 0x3002ead0 */
+void CG_GetSelectedPlayer(void) /* 0x3002ead0 */
 {
     if (cg_currentSelectedPlayer_vmCvar.integer < 0 || cg_currentSelectedPlayer_vmCvar.integer >= cg_hudEmitCount) cg_currentSelectedPlayer_vmCvar.integer = 0;
 }
 
-void CG_SelectedPlayerNext(void) /* 0x3002eaf0 */
+void CG_SelectNextPlayer(void) /* 0x3002eaf0 */
 {
     int32_t selected = cg_currentSelectedPlayer_vmCvar.integer;
     const int32_t count = cg_hudEmitCount;
@@ -114,7 +114,7 @@ void CG_SelectedPlayerNext(void) /* 0x3002eaf0 */
         trap_Cvar_Set("cg_selectedPlayer", va("%d", cg_hudEmitClientTable[selected]));
 }
 
-void CG_SelectedPlayerPrev(void) /* 0x3002eb40 */
+void CG_SelectPrevPlayer(void) /* 0x3002eb40 */
 {
     int32_t selected = cg_currentSelectedPlayer_vmCvar.integer;
     const int32_t count = cg_hudEmitCount;

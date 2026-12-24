@@ -59,8 +59,6 @@ static uint32_t FX_NextRandom15(void)
     return sharedRandSeed >> FX_RANDOM_RESULT_SHIFT;
 }
 
-float FX_RandomFloatRange(const fx_float_range_t &range);
-
 enum class coduomp_fx_vector_sum_order { xyz, yzx, xzy, zxy, zyx };
 
 /* NOT_FROM_ORIGINAL_SOURCE: source-level factoring of the repeated vector-
@@ -75,7 +73,7 @@ static void coduomp_fx_sample_vector_range(const fx_vector_range_t &range, const
             const fx_float_range_t componentRange = {
                 range.start[component], range.end[component]
             };
-            sampled[component] = FX_RandomFloatRange(componentRange);
+            sampled[component] = componentRange.GetVal();
         }
         return;
     }
@@ -85,7 +83,7 @@ static void coduomp_fx_sample_vector_range(const fx_vector_range_t &range, const
         const fx_float_range_t componentRange = {
             range.start[component], range.end[component]
         };
-        local[component] = FX_RandomFloatRange(componentRange);
+        local[component] = componentRange.GetVal();
     }
     for (int32_t component = 0; component < 3; ++component) {
         const WIDE_FLOAT x = static_cast<WIDE_FLOAT>(local[0]) * axis[0][component];
@@ -123,13 +121,13 @@ static intptr_t FX_FloatVmArgument(float value)
 
 /* Source: CoDUOMP.exe 0x004a5e70..0x004a5eaa.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004a5e70_004a5eaa.mcode.
- * Role name: the same i386 body serves every four-byte media/effect vector;
- * maintained native source keeps it generic so pointer-bearing resources
- * widen with their host platform. */
+ * Name: CMediaHandles::GetHandle; the same i386 body serves every four-byte
+ * media/effect list, and the template keeps pointer-bearing resources
+ * widening with their host platform. */
 template <typename T>
-T FX_RandomElement(const std::vector<T> &values)
+T CMediaHandles<T>::GetHandle() const
 {
-    if (values.empty()) {
+    if (mediaList.empty()) {
         T emptyValue{};
         /* The stock helper returns a zero dword.  Pointer-bearing native
          * resource unions widen to eight bytes, and value-initializing their
@@ -141,23 +139,24 @@ T FX_RandomElement(const std::vector<T> &values)
     }
 
     const uint32_t index =
-        (FX_NextRandom15() * static_cast<uint32_t>(values.size())) >>
+        (FX_NextRandom15() * static_cast<uint32_t>(mediaList.size())) >>
         FX_RANDOM_ELEMENT_SCALE_SHIFT;
-    return values[index];
+    return mediaList[index];
 }
 
 /* Source: CoDUOMP.exe 0x004a5ee0..0x004a5f4e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004a5ee0_004a5f4e.mcode.
- * Role name: choose a uniformly distributed value in the half-open range. */
-float FX_RandomFloatRange(const fx_float_range_t &range)
+ * Name: CFxRange::GetVal; chooses a uniformly distributed value in the
+ * half-open range. */
+float fx_float_range_t::GetVal() const
 {
-    if (range.start == range.end) {
-        return range.start;
+    if (start == end) {
+        return start;
     }
 
     const float randomValue = static_cast<float>(FX_NextRandom15());
     /* Keep the range arithmetic wide until the returned float is stored. */
-    return static_cast<float>((static_cast<WIDE_FLOAT>(range.end) - range.start) * randomValue / 32768.0f + range.start);
+    return static_cast<float>((static_cast<WIDE_FLOAT>(end) - start) * randomValue / 32768.0f + start);
 }
 
 /* Source: CoDUOMP.exe 0x004a5f50..0x004a5fcc.
@@ -688,7 +687,7 @@ void FX_Add(void)
         SFxHelper_Print("Active    FX: %i\n", fxActiveEffectCount);
         SFxHelper_Print("Drawn     FX: %i\n", fxDrawnEffectCount);
         SFxHelper_Print("Scheduled FX: %i\n",
-                        fxScheduler.GetScheduledEffectCount());
+                        fxScheduler.NumScheduledFx());
     }
 }
 
@@ -707,7 +706,7 @@ fx_effect_slot_t *FX_GetNextEffectSlot(fx_effect_slot_t *slot)
 qboolean FX_ActiveFx(void)
 {
     return (fxActiveEffectCount > 0 ||
-            fxScheduler.GetScheduledEffectCount() > 0)
+            fxScheduler.NumScheduledFx() > 0)
         ? qtrue
         : qfalse;
 }
@@ -1088,7 +1087,7 @@ void CFxScheduler::PlayEffect(
                 spawnDelay = static_cast<WIDE_FLOAT>(static_cast<float>(spawnIndex)) * evenSpawnDelay +
                              primitiveTemplate->delay.start;
             } else {
-                spawnDelay = FX_RandomFloatRange(primitiveTemplate->delay);
+                spawnDelay = primitiveTemplate->delay.GetVal();
             }
 
             const int32_t delayMilliseconds =
@@ -1274,8 +1273,8 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
         float sinPolar;
         float cosPolar;
         coduo_x87_sincosf(polar, &sinPolar, &cosPolar);
-        const float radius = FX_RandomFloatRange(primitiveTemplate->radius);
-        const float height = FX_RandomFloatRange(primitiveTemplate->height);
+        const float radius = primitiveTemplate->radius.GetVal();
+        const float height = primitiveTemplate->height.GetVal();
         const float equatorialRadius = radius * sinPolar;
         vec3_t radialOffset = {
             equatorialRadius * sinAzimuth,
@@ -1292,10 +1291,10 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
         }
     } else if ((primitiveTemplate->spawnFlags &
                 FX_SPAWNFLAG_ORIGIN_ON_CYLINDER) != 0) {
-        const float height = FX_RandomFloatRange(primitiveTemplate->height);
+        const float height = primitiveTemplate->height.GetVal();
         const float axialOffset = static_cast<float>(
             (static_cast<WIDE_FLOAT>(coduo_crt_randf()) * 2.0f - 1.0f) * height * 0.5f);
-        const float radius = FX_RandomFloatRange(primitiveTemplate->radius);
+        const float radius = primitiveTemplate->radius.GetVal();
         vec3_t unrotatedOffset;
         for (int32_t component = 0; component < 3; ++component)
             unrotatedOffset[component] = spawnAxis[1][component] * radius;
@@ -1376,7 +1375,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
         if ((primitiveTemplate->spawnFlags &
              FX_SPAWNFLAG_AFFECTED_BY_WIND) != 0) {
             const float windScale =
-                FX_RandomFloatRange(primitiveTemplate->windModifier) *
+                primitiveTemplate->windModifier.GetVal() *
                 0.009999999776482582f;
             for (int32_t component = 0; component < 3; ++component)
                 velocity[component] = static_cast<float>(
@@ -1399,7 +1398,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
                 }
             }
         }
-        acceleration[2] = FX_RandomFloatRange(primitiveTemplate->gravity) + acceleration[2];
+        acceleration[2] = primitiveTemplate->gravity.GetVal() + acceleration[2];
 
         if (timeOffset > 0) {
             const float elapsed = static_cast<float>(timeOffset) *
@@ -1448,7 +1447,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
             if ((primitiveTemplate->spawnFlags &
                  FX_SPAWNFLAG_TRACE_IMPACT_EFFECT) != 0) {
                 const int32_t impactEffect =
-                    FX_RandomElement(primitiveTemplate->impactEffects);
+                    primitiveTemplate->impactEffects.GetHandle();
                 axis_t impactAxis;
                 for (int32_t component = 0; component < 3; ++component)
                     impactAxis[0][component] = trace.normal[component];
@@ -1496,14 +1495,14 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
                     primitiveTemplate->rgb.start.start[component],
                     primitiveTemplate->rgb.start.end[component]
                 };
-                colorStart[component] = FX_RandomFloatRange(startRange);
+                colorStart[component] = startRange.GetVal();
             }
             for (int32_t component = 0; component < 3; ++component) {
                 const fx_float_range_t endRange = {
                     primitiveTemplate->rgb.end.start[component],
                     primitiveTemplate->rgb.end.end[component]
                 };
-                colorEnd[component] = FX_RandomFloatRange(endRange);
+                colorEnd[component] = endRange.GetVal();
             }
         }
     }
@@ -1523,13 +1522,13 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
 
     const float rotation =
-        FX_RandomFloatRange(primitiveTemplate->rotation);
+        primitiveTemplate->rotation.GetVal();
     float rotationDelta =
-        FX_RandomFloatRange(primitiveTemplate->rotationDelta);
+        primitiveTemplate->rotationDelta.GetVal();
     float rotationAccel =
-        FX_RandomFloatRange(primitiveTemplate->rotationAccel);
+        primitiveTemplate->rotationAccel.GetVal();
     const float rotationClamp =
-        FX_RandomFloatRange(primitiveTemplate->rotationClamp);
+        primitiveTemplate->rotationClamp.GetVal();
     /* Keep the product live through the sign test, including tiny nonzero inputs. */
     if ((primitiveTemplate->spawnFlags &
          FX_SPAWNFLAG_OPPOSITE_ROTATION) != 0 &&
@@ -1547,35 +1546,35 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     switch (primitiveTemplate->primitiveType) {
     case FX_PRIMITIVE_TYPE_PARTICLE: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const int32_t impactEffect =
-            FX_RandomElement(primitiveTemplate->impactEffects);
+            primitiveTemplate->impactEffects.GetHandle();
         const int32_t deathEffect =
-            FX_RandomElement(primitiveTemplate->deathEffects);
+            primitiveTemplate->deathEffects.GetHandle();
         const float elasticity =
-            FX_RandomFloatRange(primitiveTemplate->elasticity.parm);
+            primitiveTemplate->elasticity.parm.GetVal();
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float alphaParm =
-            FX_RandomFloatRange(primitiveTemplate->alpha.parm);
+            primitiveTemplate->alpha.parm.GetVal();
         const float alphaEnd =
-            FX_RandomFloatRange(primitiveTemplate->alpha.end);
+            primitiveTemplate->alpha.end.GetVal();
         const float alphaStart =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float size2Parm =
-            FX_RandomFloatRange(primitiveTemplate->size2.parm);
+            primitiveTemplate->size2.parm.GetVal();
         const float size2End =
-            FX_RandomFloatRange(primitiveTemplate->size2.end);
+            primitiveTemplate->size2.end.GetVal();
         const float size2Start =
-            FX_RandomFloatRange(primitiveTemplate->size2.start);
+            primitiveTemplate->size2.start.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddParticle(
             boltFrame, spawnOrigin, velocity, velocityGoal, acceleration,
             primitiveTemplate->nonUniformScale,
@@ -1592,23 +1591,23 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_LINE: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float alphaParm =
-            FX_RandomFloatRange(primitiveTemplate->alpha.parm);
+            primitiveTemplate->alpha.parm.GetVal();
         const float alphaEnd =
-            FX_RandomFloatRange(primitiveTemplate->alpha.end);
+            primitiveTemplate->alpha.end.GetVal();
         const float alphaStart =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddLine(boltFrame, spawnOrigin, secondOrigin,
                          sizeStart, sizeEnd, sizeParm,
                          alphaStart, alphaEnd, alphaParm,
@@ -1619,35 +1618,35 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_TAIL: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const int32_t impactEffect =
-            FX_RandomElement(primitiveTemplate->impactEffects);
+            primitiveTemplate->impactEffects.GetHandle();
         const int32_t deathEffect =
-            FX_RandomElement(primitiveTemplate->deathEffects);
+            primitiveTemplate->deathEffects.GetHandle();
         const float elasticity =
-            FX_RandomFloatRange(primitiveTemplate->elasticity.parm);
+            primitiveTemplate->elasticity.parm.GetVal();
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float alphaParm =
-            FX_RandomFloatRange(primitiveTemplate->alpha.parm);
+            primitiveTemplate->alpha.parm.GetVal();
         const float alphaEnd =
-            FX_RandomFloatRange(primitiveTemplate->alpha.end);
+            primitiveTemplate->alpha.end.GetVal();
         const float alphaStart =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float lengthParm =
-            FX_RandomFloatRange(primitiveTemplate->length.parm);
+            primitiveTemplate->length.parm.GetVal();
         const float lengthEnd =
-            FX_RandomFloatRange(primitiveTemplate->length.end);
+            primitiveTemplate->length.end.GetVal();
         const float lengthStart =
-            FX_RandomFloatRange(primitiveTemplate->length.start);
+            primitiveTemplate->length.start.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddTail(
             boltFrame, spawnOrigin, velocity, velocityGoal, acceleration,
             sizeStart, sizeEnd, sizeParm,
@@ -1662,35 +1661,35 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_CYLINDER: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float alphaParm =
-            FX_RandomFloatRange(primitiveTemplate->alpha.parm);
+            primitiveTemplate->alpha.parm.GetVal();
         const float alphaEnd =
-            FX_RandomFloatRange(primitiveTemplate->alpha.end);
+            primitiveTemplate->alpha.end.GetVal();
         const float alphaStart =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float lengthParm =
-            FX_RandomFloatRange(primitiveTemplate->length.parm);
+            primitiveTemplate->length.parm.GetVal();
         const float lengthEnd =
-            FX_RandomFloatRange(primitiveTemplate->length.end);
+            primitiveTemplate->length.end.GetVal();
         const float lengthStart =
-            FX_RandomFloatRange(primitiveTemplate->length.start);
+            primitiveTemplate->length.start.GetVal();
         const float size2Parm =
-            FX_RandomFloatRange(primitiveTemplate->size2.parm);
+            primitiveTemplate->size2.parm.GetVal();
         const float size2End =
-            FX_RandomFloatRange(primitiveTemplate->size2.end);
+            primitiveTemplate->size2.end.GetVal();
         const float size2Start =
-            FX_RandomFloatRange(primitiveTemplate->size2.start);
+            primitiveTemplate->size2.start.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddCylinder(
             boltFrame, spawnOrigin, spawnAxis[0],
             sizeStart, sizeEnd, sizeParm,
@@ -1709,7 +1708,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
                 primitiveTemplate->angle.start[component],
                 primitiveTemplate->angle.end[component]
             };
-            angleOffset[component] = FX_RandomFloatRange(range);
+            angleOffset[component] = range.GetVal();
         }
         vec3_t angles;
         vectoangles(spawnAxis[0], angles);
@@ -1721,39 +1720,39 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
                 primitiveTemplate->angleDelta.start[component],
                 primitiveTemplate->angleDelta.end[component]
             };
-            angularVelocity[component] = FX_RandomFloatRange(range);
+            angularVelocity[component] = range.GetVal();
         }
 
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const float variance =
-            FX_RandomFloatRange(primitiveTemplate->variance);
+            primitiveTemplate->variance.GetVal();
         const float density =
-            FX_RandomFloatRange(primitiveTemplate->density);
+            primitiveTemplate->density.GetVal();
         const int32_t emitterEffect =
-            FX_RandomElement(primitiveTemplate->emitterEffects);
+            primitiveTemplate->emitterEffects.GetHandle();
         const int32_t impactEffect =
-            FX_RandomElement(primitiveTemplate->impactEffects);
+            primitiveTemplate->impactEffects.GetHandle();
         const int32_t deathEffect =
-            FX_RandomElement(primitiveTemplate->deathEffects);
+            primitiveTemplate->deathEffects.GetHandle();
         const float elasticity =
-            FX_RandomFloatRange(primitiveTemplate->elasticity.parm);
+            primitiveTemplate->elasticity.parm.GetVal();
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float alphaParm =
-            FX_RandomFloatRange(primitiveTemplate->alpha.parm);
+            primitiveTemplate->alpha.parm.GetVal();
         const float alphaEnd =
-            FX_RandomFloatRange(primitiveTemplate->alpha.end);
+            primitiveTemplate->alpha.end.GetVal();
         const float alphaStart =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddEmitter(
             boltFrame, spawnOrigin, velocity, velocityGoal, acceleration,
             sizeStart, sizeEnd, sizeParm,
@@ -1768,19 +1767,19 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_SOUND: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         SFxHelper_PlaySound(spawnOrigin, ENTITYNUM_NONE, resource.handle);
         break;
     }
     case FX_PRIMITIVE_TYPE_DECAL: {
         const float alpha =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float radius =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         const int32_t temporary = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         (void)VM_Call(
             coduo_cgameVm, CGVM_IMPACT_MARK,
             resource.handle, reinterpret_cast<intptr_t>(spawnOrigin),
@@ -1793,35 +1792,35 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_ORIENTED_PARTICLE: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const int32_t impactEffect =
-            FX_RandomElement(primitiveTemplate->impactEffects);
+            primitiveTemplate->impactEffects.GetHandle();
         const int32_t deathEffect =
-            FX_RandomElement(primitiveTemplate->deathEffects);
+            primitiveTemplate->deathEffects.GetHandle();
         const float elasticity =
-            FX_RandomFloatRange(primitiveTemplate->elasticity.parm);
+            primitiveTemplate->elasticity.parm.GetVal();
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float alphaParm =
-            FX_RandomFloatRange(primitiveTemplate->alpha.parm);
+            primitiveTemplate->alpha.parm.GetVal();
         const float alphaEnd =
-            FX_RandomFloatRange(primitiveTemplate->alpha.end);
+            primitiveTemplate->alpha.end.GetVal();
         const float alphaStart =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float size2Parm =
-            FX_RandomFloatRange(primitiveTemplate->size2.parm);
+            primitiveTemplate->size2.parm.GetVal();
         const float size2End =
-            FX_RandomFloatRange(primitiveTemplate->size2.end);
+            primitiveTemplate->size2.end.GetVal();
         const float size2Start =
-            FX_RandomFloatRange(primitiveTemplate->size2.start);
+            primitiveTemplate->size2.start.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddOrientedParticle(
             boltFrame, spawnOrigin, spawnAxis[0], velocity, velocityGoal,
             acceleration, primitiveTemplate->nonUniformScale,
@@ -1838,25 +1837,25 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_ELECTRICITY: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const float electricityParm =
-            FX_RandomFloatRange(primitiveTemplate->elasticity.parm);
+            primitiveTemplate->elasticity.parm.GetVal();
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float alphaParm =
-            FX_RandomFloatRange(primitiveTemplate->alpha.parm);
+            primitiveTemplate->alpha.parm.GetVal();
         const float alphaEnd =
-            FX_RandomFloatRange(primitiveTemplate->alpha.end);
+            primitiveTemplate->alpha.end.GetVal();
         const float alphaStart =
-            FX_RandomFloatRange(primitiveTemplate->alpha.start);
+            primitiveTemplate->alpha.start.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddElectricity(
             boltFrame, spawnOrigin, secondOrigin,
             sizeStart, sizeEnd, sizeParm,
@@ -1868,7 +1867,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_FX_RUNNER: {
         const int32_t effectId =
-            FX_RandomElement(primitiveTemplate->playEffects);
+            primitiveTemplate->playEffects.GetHandle();
         const sfx_bolt_info_t *runnerBoltInfo =
             boltFrame.frame != nullptr ? &boltFrame.frame->boltInfo : nullptr;
         PlayEffect(effectId, spawnOrigin, spawnAxis, runnerBoltInfo);
@@ -1876,15 +1875,15 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_LIGHT: {
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         const float sizeParm =
-            FX_RandomFloatRange(primitiveTemplate->size.parm);
+            primitiveTemplate->size.parm.GetVal();
         const float sizeEnd =
-            FX_RandomFloatRange(primitiveTemplate->size.end);
+            primitiveTemplate->size.end.GetVal();
         const float sizeStart =
-            FX_RandomFloatRange(primitiveTemplate->size.start);
+            primitiveTemplate->size.start.GetVal();
         (void)FX_AddLight(boltFrame, spawnOrigin,
                           sizeStart, sizeEnd, sizeParm,
                           colorStart, colorEnd, colorParm,
@@ -1894,21 +1893,21 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
     }
     case FX_PRIMITIVE_TYPE_CAMERA_SHAKE: {
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const int32_t radius = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->radius));
+            (WIDE_FLOAT)primitiveTemplate->radius.GetVal());
         const float amplitude =
-            FX_RandomFloatRange(primitiveTemplate->elasticity.parm);
+            primitiveTemplate->elasticity.parm.GetVal();
         SFxHelper_CameraShake(spawnOrigin, amplitude, radius, lifetime);
         break;
     }
     case FX_PRIMITIVE_TYPE_FLASH: {
         const fx_template_resource_t resource =
-            FX_RandomElement(primitiveTemplate->resources);
+            primitiveTemplate->resources.GetHandle();
         const int32_t lifetime = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)FX_RandomFloatRange(primitiveTemplate->life));
+            (WIDE_FLOAT)primitiveTemplate->life.GetVal());
         const float colorParm =
-            FX_RandomFloatRange(primitiveTemplate->rgb.parm);
+            primitiveTemplate->rgb.parm.GetVal();
         (void)FX_AddFlash(spawnOrigin, colorStart, colorEnd, colorParm,
                           lifetime, resource.handle, primitiveTemplate->flags,
                           primitiveTemplate->parameterFlags);

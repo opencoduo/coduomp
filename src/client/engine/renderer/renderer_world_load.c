@@ -312,9 +312,9 @@ void ParseTriangleSoup(
 /* Source: CoDUOMP.exe 0x0050be60..0x0050c240.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0050be60_0050c240.mcode.
  * Name, four-lump/placement signature, ParseTriangleSoup boundary, and
- * Sys_PumpEvents boundary: exact same-module Mac symbol R_LoadSurfaces.
+ * Sys_LoadingKeepAlive boundary: exact same-module Mac symbol R_LoadSurfaces.
  * Windows LTCG inlines ShaderForShaderNum, ParseTriangleSoup, and the Win32
- * body of Sys_PumpEvents; this source restores those original calls. */
+ * body of Sys_LoadingKeepAlive; this source restores those original calls. */
 void R_LoadSurfaces(
     const lump_t *surfaceLump,
     const lump_t *vertexLump,
@@ -452,7 +452,7 @@ void R_LoadSurfaces(
             }
         }
 
-        Sys_PumpEvents();
+        Sys_LoadingKeepAlive();
     }
 
     ri.Hunk_FreeTempMemory(surfaceGroupMarkers);

@@ -16,7 +16,7 @@
 // PM_Footsteps — update the current pmove player's horizontal speed, locomotion
 // animation, bob cycle, and footstep event. The mechanical Window_Paint label is
 // rejected: the body exclusively reads pm/player-state movement
-// fields and calls BG_ExecuteCommand, BG_UpdateConditionValue,
+// fields and calls BG_AnimScriptAnimation, BG_UpdateConditionValue,
 // PM_ShouldMakeFootsteps, and PM_FootstepEvent. The same-module PPC name bank carries
 // PM_Footsteps in this exact movement cluster.
 //
@@ -94,7 +94,7 @@ void PM_Footsteps(void)
     int32_t direction;
     float horizontalSpeed;
     WIDE_FLOAT horizontalSpeedX87;
-    /* airborneBobRate is kept in st0 across the BG_ExecuteCommand call
+    /* airborneBobRate is kept in st0 across the BG_AnimScriptAnimation call
      * (0x3000bd00) and consumed by the bobCycle FMUL (0x3000bd16) without ever
      * being stored -- WIDE_FLOAT keeps the intermediate from narrowing. */
     WIDE_FLOAT airborneBobRate;
@@ -122,7 +122,7 @@ void PM_Footsteps(void)
     if ((ps->entityStateFlags & PM_FOOTSTEPS_DISABLE_MASK) != 0) {
         if ((ps->entityStateFlags & PM_FOOTSTEPS_SPECIAL_DISABLE_MASK) != 0) {
             if (ps->viewHeightTarget == ps->proneViewHeight) {
-                if (BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+                if (BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                       PM_FOOTSTEPS_ANIM_IDLE_PRONE,
                                       qtrue) >= 0) {
                     return;
@@ -130,7 +130,7 @@ void PM_Footsteps(void)
                 move = pm;
                 ps = move->ps;
             } else if (ps->viewHeightTarget == ps->crouchViewHeight) {
-                if (BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+                if (BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                       PM_FOOTSTEPS_ANIM_IDLE_CROUCH,
                                       qtrue) >= 0) {
                     return;
@@ -139,7 +139,7 @@ void PM_Footsteps(void)
                 ps = move->ps;
             }
         }
-        (void)BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+        (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                 PM_FOOTSTEPS_ANIM_IDLE, qtrue);
         return;
     }
@@ -176,7 +176,7 @@ void PM_Footsteps(void)
                     ((WIDE_FLOAT)ps->walkSpeedScale * PM_FOOTSTEPS_AIRBORNE_SPEED_UNIT) *
                     PM_FOOTSTEPS_AIRBORNE_WALK_BOB_SCALE;
             }
-            animResult = BG_ExecuteCommand(
+            animResult = BG_AnimScriptAnimation(
                 ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                 !(ps->velocity[2] >= 0.0f) ? PM_FOOTSTEPS_ANIM_AIRBORNE_DOWN
                                            : PM_FOOTSTEPS_ANIM_AIRBORNE_UP,
@@ -218,20 +218,20 @@ void PM_Footsteps(void)
         }
 
         if (ps->viewHeightTarget == ps->proneViewHeight) {
-            animResult = BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                            PM_FOOTSTEPS_ANIM_IDLE_PRONE,
                                            qtrue);
             move = pm;
             ps = move->ps;
         } else if (ps->viewHeightTarget == ps->crouchViewHeight) {
-            animResult = BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                            PM_FOOTSTEPS_ANIM_IDLE_CROUCH,
                                            qtrue);
             move = pm;
             ps = move->ps;
         }
         if (animResult < 0) {
-            (void)BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+            (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                     PM_FOOTSTEPS_ANIM_IDLE, qtrue);
         }
         return;
@@ -341,7 +341,7 @@ void PM_Footsteps(void)
         }
     }
 
-    animResult = BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+    animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                    animCommand, qtrue);
     animChanged = PM_ShouldMakeFootsteps();
 
@@ -359,26 +359,26 @@ void PM_Footsteps(void)
             return;
         }
         if (ps->viewHeightTarget == ps->proneViewHeight) {
-            animResult = BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                            PM_FOOTSTEPS_ANIM_IDLE_PRONE,
                                            qtrue);
             move = pm;
             ps = move->ps;
         } else if (ps->viewHeightTarget == ps->crouchViewHeight) {
-            animResult = BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                            PM_FOOTSTEPS_ANIM_IDLE_CROUCH,
                                            qtrue);
             move = pm;
             ps = move->ps;
         }
         if (animResult < 0) {
-            (void)BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+            (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                     PM_FOOTSTEPS_ANIM_IDLE, qtrue);
         }
         return;
     }
     if (animResult < 0) {
-        (void)BG_ExecuteCommand(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+        (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
                                 PM_FOOTSTEPS_ANIM_IDLE, qtrue);
         move = pm;
         ps = move->ps;

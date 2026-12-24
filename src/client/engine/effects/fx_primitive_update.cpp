@@ -910,11 +910,13 @@ void CDecal::RotatePoints()
             static_cast<WIDE_FLOAT>(yz) * z -
             static_cast<WIDE_FLOAT>(firstSin) * x);
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        /* The Z row has no X contribution; adding X shears the polygon on
-         * every update, including when both angular velocities are zero. */
+        /* 0x004a4a71..0x004a4a7a adds x times the float at 0x005b9b3c,
+         * which is 0.0f: the term only affects the sign of a zero result
+         * and propagates a non-finite x. */
         rotated[2] = static_cast<float>(
             -static_cast<WIDE_FLOAT>(secondSin) * y +
-            static_cast<WIDE_FLOAT>(secondCos) * z);
+            static_cast<WIDE_FLOAT>(secondCos) * z +
+            static_cast<WIDE_FLOAT>(x) * 0.0f);
         for (int component = 0; component < 3; ++component) {
             points[pointIndex][component] = rotated[component];
         }

@@ -4,7 +4,7 @@
 
 /* Shut the effect system down. The original wrapper pushes only syscall 0xed
  * (CG_FX_FREE_SYSTEM). */
-int32_t trap_FX_FreeSystem(void)
+int32_t trap_FX_FreeActive(void)
 {
     return (int32_t)cgame_syscall(CG_FX_FREE_SYSTEM);
 }

@@ -5,7 +5,7 @@
 #include "client/cgame/globals.h"
 
 /*
- * CG_DrawFixedFadeElement (0x3001b0f0)
+ * CG_DrawSubtitles (0x3001b0f0)
  *
  * A member of the developer HUD / debug-draw cluster (0x3001af10..0x3001d264).
  * When its enable gate is set it emits a single fixed-position 2D draw at screen
@@ -38,7 +38,7 @@
  * emitters reuse one definition instead of each carrying a divergent copy).
  */
 
-void CG_DrawFixedFadeElement(void)
+void CG_DrawSubtitles(void)
 {
     float alpha;
     int32_t x;
@@ -61,5 +61,5 @@ void CG_DrawFixedFadeElement(void)
      * (MOV EAX,[0x304583c8]; PUSH EAX), i.e. by bit pattern, not promoted to
      * double; the trap's CG_FloatBits reproduces that exactly.
      */
-    trap_DrawFixedFadeElement(x, y, alpha, 2);
+    trap_DrawSubtitles(x, y, alpha, 2);
 }

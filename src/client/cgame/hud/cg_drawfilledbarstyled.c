@@ -5,7 +5,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001c860..0x3001c8da
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001c860_3001c8da.mcode
 //
-// CG_DrawFilledBarStyled — thin wrapper that draws one styled filled progress bar
+// CG_HorizontalPercentBar — thin wrapper that draws one styled filled progress bar
 // via CG_FilledBar (0x3001c5d0). It fixes the bar's fill color to gray (0.5,0.5,0.5)
 // at alpha 0.3 and its background/border color to white (1.0,1.0,1.0) at alpha 0.3,
 // selects bar flags 0x18 (fill-color-from-ECX + skip-alpha-fade), passes no third
@@ -42,7 +42,7 @@
 // fillColor, and the (unused here) third color in EBX/ECX/EDX (register-arg ABI),
 // and the rect/border-color/fraction on the stack.
 
-void CG_DrawFilledBarStyled(float x, float y, float width, float height, float frac)
+void CG_HorizontalPercentBar(float x, float y, float width, float height, float frac)
 {
     // Fill color (passed to CG_FilledBar in ECX; selected by flag CG_FILLEDBAR_FILLCOLOR).
     vec4_t fillColor   = { 0.5f, 0.5f, 0.5f, 0.3f };

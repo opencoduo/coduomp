@@ -34,14 +34,14 @@
 //   30022748 CALL *cgame_syscall     ;  ADD ESP,0x10 ; RET
 //   30022752 push EDX/EAX/0xe7       -> trap(0xe7, handle, origin)
 //   30022759 CALL *cgame_syscall     ;  ADD ESP,0x0c ; RET
-//   30022763 invalid: push EAX(fxId), push str; CALL Com_PrintMessage; ADD ESP,8; RET
+//   30022763 invalid: push EAX(fxId), push str; CALL CG_Printf; ADD ESP,8; RET
 
 void CG_PlayFx(centity_t *self, const vec_t *dir)
 {
     int32_t fxId = self->currentState.eventParm;
 
     if (fxId <= 0 || fxId >= 80) {
-        Com_PrintMessage("ERROR: CG_PlayFx called with invalid effect id %i\n", fxId);
+        CG_Printf("ERROR: CG_PlayFx called with invalid effect id %i\n", fxId);
         return;
     }
 
@@ -50,7 +50,7 @@ void CG_PlayFx(centity_t *self, const vec_t *dir)
     if (dir != NULL) {
         trap_FX_PlayEffectID(coduo_int32_from_bits(handle), self->lerpOrigin, dir);
     } else {
-        trap_PlayEffectOrigin(coduo_int32_from_bits(handle), self->lerpOrigin);
+        trap_FX_PlaySimpleEffectID(coduo_int32_from_bits(handle), self->lerpOrigin);
     }
 }
 

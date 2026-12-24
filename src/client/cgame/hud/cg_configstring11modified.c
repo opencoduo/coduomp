@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001d380..0x3001d39b
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001d380_3001d39b.mcode
 //
-// CG_ConfigString11Modified — the cgame "config string 11 changed" handler.
+// CG_NorthDirectionChanged — the cgame "config string 11 changed" handler.
 // Config string 11 (0x30440a2c == &cgs.gameState.stringOffsets[11], i.e.
 // stringOffsets[11]) is read as the byte offset of that config string into the
 // packed character heap cgs.gameState.stringData (0x30442a00); the resulting C
@@ -35,7 +35,7 @@
 #include "compat/crt/atof_compat.h"
 #include "client/cgame/client_recovered.h"
 
-void CG_ConfigString11Modified(void)
+void CG_NorthDirectionChanged(void)
 {
     /* Config string N = &cgs.gameState.stringData[cgs.gameState.stringOffsets[N]];
      * here N = 11. Parse it as a float (atof returns a double in ST(0)); the FSTP

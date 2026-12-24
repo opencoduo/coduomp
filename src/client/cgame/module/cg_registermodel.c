@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3003d940..0x3003db5f
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3003d940_3003db5f.mcode
 //
-// CG_RegisterModel(const char *name, int category) -> qhandle_t model handle.
+// trap_R_RegisterModel(const char *name, int category) -> qhandle_t model handle.
 //
 // Register a render model by name and return its engine qhandle_t
 // (0 => the model could not be loaded). This is a thin trap wrapper with an
@@ -28,7 +28,7 @@
 // TWIN: CG_RegisterShader (0x3003db80) is byte-for-byte identical to this
 // function except its terminal trap id is CG_REGISTER_MATERIAL (0x30, register
 // shader/material) instead of CG_R_REGISTER_MODEL (0x2d, register model). They
-// are the classic id-Tech CG_RegisterModel / CG_RegisterShader register pair,
+// are the classic id-Tech trap_R_RegisterModel / CG_RegisterShader register pair,
 // each carrying the same loading-screen pump so that both model and shader
 // precache passes update the screen.
 //
@@ -40,7 +40,7 @@
 // loading art, and forwards (name, category) to the register-MODEL trap 0x2d,
 // with the qhandle_t consumed as a model handle by every caller
 // (CG_BuildCorpseDObjModels category 7, CG_RegisterItemVisuals categories 6/7).
-// The name CG_RegisterModel is already used across the corpus (globals.h weapon
+// The name trap_R_RegisterModel is already used across the corpus (globals.h weapon
 // registration comments) for 0x3003d940; this reconstruction confirms it.
 //
 // i386/ABI facts recorded but NOT source-level behavior:
@@ -61,13 +61,13 @@
 #include <stdint.h>
 
 /*
- * CG_RegisterModel (0x3003d940).
+ * trap_R_RegisterModel (0x3003d940).
  *
  * `name` is the first stack argument ([ESP+0x60] after SUB ESP,0x5c) and
  * `category` the second ([ESP+0x64]); both are forwarded to the register trap in
  * that order. The intervening loading-screen pump uses neither argument.
  */
-qhandle_t CG_RegisterModel(const char *name, int category)
+qhandle_t trap_R_RegisterModel(const char *name, int category)
 {
     /* ---- Loading-screen pump: only while connecting (no snapshot) and not
      *      already redrawing. Otherwise jump straight to the registration. ---- */
@@ -164,7 +164,7 @@ qhandle_t CG_RegisterModel(const char *name, int category)
         loadFraction = 0.8f;
 
         if (expectedHunkUsage > 0) {                   /* 0x3003dab2 TEST + 0x3003dada JLE */
-            int32_t currentHunkUsage = (int32_t)trap_Hunk_Used();  /* 0x3003dadc trap(0x3f) */
+            int32_t currentHunkUsage = (int32_t)trap_hunkUsed();  /* 0x3003dadc trap(0x3f) */
             /* Both integers are loaded with FILD and divided in x87 extended
              * precision.  0x3003daf3 stores the rounded drawing argument but
              * leaves the quotient live for the following comparison. */
@@ -176,7 +176,7 @@ qhandle_t CG_RegisterModel(const char *name, int category)
                 loadFraction = 1.0f;                   /* 0x3003db03 store 0x3f800000 */
             }
             /* Draw the fixed-rect gray-on-white filled progress bar. */
-            CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x3003db22 */
+            CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f, loadFraction); /* 0x3003db22 */
         }
 
         /* Force an out-of-frame present so the load screen animates. */

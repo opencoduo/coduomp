@@ -5,7 +5,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3002f9d0..0x3002fc9e
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002f9d0_3002fc9e.mcode
 //
-// CG_DrawStatBarWithDecay (provisional role name) — draws a 2D HUD "stat bar"
+// CG_DrawPlayerBarHealth (provisional role name) — draws a 2D HUD "stat bar"
 // whose fill fraction is health/maxHealth taken from the current snapshot's
 // embedded playerState, clamped to [0.0,1.0], plus a trailing "ghost" segment
 // that lags/decays toward the live value over time so a drop animates.
@@ -55,7 +55,7 @@ _Static_assert(CODUO_ARRAY_OFFSET(playerState_t, stats, STAT_MAX_HEALTH) == 0x12
 _Static_assert(offsetof(playerState_t, psClientNum) == 0xd4,
                "playerState client number at +0xd4");
 
-void CG_DrawStatBarWithDecay(float *color /* ESI */,
+void CG_DrawPlayerBarHealth(float *color /* ESI */,
                              const rectDef_t *rect /* EDI */,
                              int32_t hShader)
 {

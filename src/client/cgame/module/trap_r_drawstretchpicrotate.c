@@ -6,7 +6,7 @@
  * forwards x (stack), y (stack), w (stack), h (stack), s1 (stack), t1 (stack),
  * s2 (stack), t2 (stack), hShader (stack), rotation (stack) and pivot (stack)
  * with syscall 0x4a (CG_R_DRAW_STRETCH_PIC_ROTATE). */
-void trap_R_DrawStretchPicRotate(float x, float y, float w, float h, float s1, float t1, float s2, float t2,
+void trap_R_DrawStretchPicGradient(float x, float y, float w, float h, float s1, float t1, float s2, float t2,
                                  qhandle_t hShader, int32_t rotation, int32_t pivot)
 {
     cgame_syscall(CG_R_DRAW_STRETCH_PIC_ROTATE, CG_FloatBits(x), CG_FloatBits(y), CG_FloatBits(w),

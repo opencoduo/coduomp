@@ -32,7 +32,7 @@ cgVoiceChatTable_t *CG_VoiceChatListForClient(int32_t clientNum) /* 0x30039fc0 *
     return &cg_voiceChatTables[1];
 }
 
-void CG_ResetEntity(centity_t *cent) /* 0x3003c9a0 */
+void CG_TransitionEntity(centity_t *cent) /* 0x3003c9a0 */
 {
     memcpy(&cent->currentState, &cent->nextState, sizeof(cent->nextState));
     cent->currentValid = 1;

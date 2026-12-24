@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3002de90..0x3002df22
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002de90_3002df22.mcode
 //
-// CG_BuildTimeoutHudStrings(void) — rebuild the two "timeout" HUD display values
+// CG_InitMatchTimeout(void) — rebuild the two "timeout" HUD display values
 // from their config strings when the scoreboard is enabled. Reads the timeout
 // end-time config string, parses it to an integer time, and (if nonzero) adds the
 // current engine milliseconds to make an absolute end time; then formats the
@@ -67,7 +67,7 @@
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
 
-void CG_BuildTimeoutHudStrings(void)
+void CG_InitMatchTimeout(void)
 {
     /* 0x3002de97 MOV [cgs.timeoutActive],0 executes on BOTH paths (before the branch).
      * 0x3002de90 CMP [timescale],1 / 0x3002dea1 JNE 0x3002deae: the rebuild runs when

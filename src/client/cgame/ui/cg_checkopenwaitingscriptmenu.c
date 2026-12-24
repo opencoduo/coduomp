@@ -24,7 +24,7 @@
 // (cgame_syscall), via the existing wrappers:
 //   trap_Cvar_VariableStringBuffer(name, buf, size)  -> trap id 0xb
 //   trap_Cvar_Set(name, value)                       -> trap id 9
-//   trap_UIMenuIsOpen(menuName) -> int               -> trap id 124 (0x7c)
+//   trap_UI_Popup(menuName) -> int               -> trap id 124 (0x7c)
 //   Q_atoi(string) -> int                            -> call 0x3005b6ce (thunk)
 //
 // A single 0x400-byte stack scratch buffer at [ESP+0x00] is reused for every
@@ -71,7 +71,7 @@ void CG_CheckOpenWaitingScriptMenu(void)
         }
 
         /* 0x3003a8b6..0x3003a8c8: query whether that popup menu is already open. */
-        if (trap_UIMenuIsOpen(popupMenu) != 0) {
+        if (trap_UI_Popup(popupMenu) != 0) {
             /* 0x3003a8ca..0x3003a8f5: the popup is open — the menu has been shown,
              * so clear the "waiting" cvar set. */
             trap_Cvar_Set(g_str_ui_waitingScriptMenu, g_str_empty);

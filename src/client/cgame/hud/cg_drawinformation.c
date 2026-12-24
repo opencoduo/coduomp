@@ -61,7 +61,7 @@ void CG_DrawInformation(qboolean force)
         CG_CloseScriptMenu();
         CG_CloseScriptMenu();
         trap_Cvar_Set(ui_scriptMenuAllowResponseCvarName, "1");
-        trap_MapRestartResetRenderer();
+        trap_UI_CloseAllMenus();
         trap_MSS_StopSounds(0);
         trap_Cvar_Set("cl_serverloadwaiting", "1");
     }
@@ -248,14 +248,14 @@ void CG_DrawInformation(qboolean force)
              * preserves both the single rounding and the unrounded compare. */
             WIDE_FLOAT progressRaw =
                 (WIDE_FLOAT)coduo_int32_from_bits(
-                    (uint32_t)trap_Hunk_Used()) /
+                    (uint32_t)trap_hunkUsed()) /
                 expectedHunkUsage;
             float progress = (float)progressRaw; /* 0x3002a973 FST DWORD [0x8] */
 
             if (progressRaw > 1.0f) {
                 progress = 1.0f;                 /* 0x3002a984 MOV [0x8],0x3f800000 */
             }
-            CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f,
+            CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f,
                                    progress);
         }
     }

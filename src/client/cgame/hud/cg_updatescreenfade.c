@@ -1,9 +1,9 @@
 // Source: uo_cgame_mp_x86.dll 0x3001ab90..0x3001acb6
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001ab90_3001acb6.mcode
 //
-// CG_UpdateScreenFade — advance and draw the full-screen fade/flash overlay.
+// CG_ScreenFade — advance and draw the full-screen fade/flash overlay.
 //
-// NAME: reuses the converged symbol CG_UpdateScreenFade already assigned to
+// NAME: reuses the converged symbol CG_ScreenFade already assigned to
 // 0x3001ab90 by the CG_Draw2D callee cluster in client_recovered.h
 // (ABI void(void), which this body confirms: no args, no register inputs, no
 // consumed return, plain RET). The body both advances the fade state and, when
@@ -33,7 +33,7 @@
 #include "client/cgame/globals.h"
 #include "client/cgame/client_recovered.h"
 
-void CG_UpdateScreenFade(void)
+void CG_ScreenFade(void)
 {
     /* 0x3001ab90..aba6: FLD 0.0 / FLD rate / FUCOMPP; equal => JNP taken => exit.
      * The fade is inactive while rate == 0.0f. */

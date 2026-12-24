@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x3001e380..0x3001e42a
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3001e380_3001e42a.mcode
 //
-// CG_SetupWeaponLightingOrigin (provisional, role-derived name)
+// CG_LockLightingOrigin (provisional, role-derived name)
 //
 // Given a client entity (centity_t, in ECX as `this`) and an
 // output refEntity_t (in EDX), fill the refEntity's lightingOrigin from the
@@ -42,7 +42,7 @@
 
 #include <string.h>
 
-void CG_SetupWeaponLightingOrigin(centity_t *ent /* ECX */,
+void CG_LockLightingOrigin(centity_t *ent /* ECX */,
                                   refEntity_t *re /* EDX */)
 {
     /* MOV EAX,[ECX+8]; TEST AH,AH; JNS -> test the sign bit of the AH byte, i.e.

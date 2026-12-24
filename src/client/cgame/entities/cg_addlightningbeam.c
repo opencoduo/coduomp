@@ -8,7 +8,7 @@
 #include <string.h>
 
 /*
- * CG_AddLightningBeam (0x3001f3c0) — build one RT_BEAM render entity from a
+ * CG_Beam (0x3001f3c0) — build one RT_BEAM render entity from a
  * source effect object's two endpoints and submit it to the current render scene.
  *
  * The .mcode header's size-matched name PerpendicularVector is REJECTED: this
@@ -52,7 +52,7 @@
  * fields, not its distinct interpolated lerpOrigin at +0x208.
  */
 
-void CG_AddLightningBeam(const centity_t *src)
+void CG_Beam(const centity_t *src)
 {
     refEntity_t re;
 

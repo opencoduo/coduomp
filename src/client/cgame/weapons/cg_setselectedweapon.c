@@ -4,7 +4,7 @@
 // Source: uo_cgame_mp_x86.dll 0x30022660..0x300226b9
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_30022660_300226b9.mcode
 //
-// Role: CG_SetSelectedWeapon — commit an auto/initial weapon selection. Given a
+// Role: CG_ItemPickup — commit an auto/initial weapon selection. Given a
 // weapon index (in EAX), it latches the index and three cg.time snapshots, then
 // — only when the index names a real weapon row of the HUD ammo-item table AND no
 // weapon is currently selected — writes the "cg_weaponSelect" cvar to the weapon
@@ -22,7 +22,7 @@
 // (0x3048ae38/3c/40/44) carry that same wrong owner=vectordistance2d label. The
 // behavior (latch a weapon index + time, gate on a valid weapon row and "nothing
 // selected", set cg_weaponSelect) is a weapon-select commit; named
-// CG_SetSelectedWeapon by proven role. Distinct from CG_FinishWeaponChange
+// CG_ItemPickup by proven role. Distinct from CG_FinishWeaponChange
 // (0x30047390), which sets the same cvar unconditionally from the requested index
 // (no ammo-item/kind gate and no "cg_weaponSelect_vmCvar.integer==0" guard) and also asserts
 // cl_run. The id-to-name binding rests on behavior/call-graph, not a symbol table.
@@ -31,7 +31,7 @@
 // weapon (the weapon index the row belongs to). The mechanical exporter
 // split those two fields out as the bogus "vectordistance2d" globals 0x300827c0/
 // 0x300827c4; they are element-0-relative field accesses into this one array.
-void CG_SetSelectedWeapon(int32_t weaponIndex)
+void CG_ItemPickup(int32_t weaponIndex)
 {
     /* 0x30022660 MOV ECX,[0x304831b0]: read the current game time (cg.time) once
      * into ECX; it is stamped into three snapshot slots below. */

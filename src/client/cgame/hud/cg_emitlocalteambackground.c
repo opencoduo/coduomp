@@ -21,7 +21,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "rect->h +0x0c");
 #endif
 
 /*
- * CG_EmitLocalTeamBackground (0x300316b0) — a member of the same HUD emit family as
+ * CG_DrawTeamColor (0x300316b0) — a member of the same HUD emit family as
  * CG_DrawPlayerLocation (0x30031280). It draws the team-colored background bar behind
  * the local player's HUD element:
  *
@@ -71,7 +71,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "rect->h +0x0c");
  *   300316ed ADD  ESP,0x14                unwind the five pushed dwords
  *   300316f0 RET
  */
-void CG_EmitLocalTeamBackground(rectDef_t *rect, const vec4_t color)
+void CG_DrawTeamColor(rectDef_t *rect, const vec4_t color)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     const int32_t clientNum = cg.snap->ps.psClientNum;

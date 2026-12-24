@@ -20,7 +20,7 @@
  *   PM_Weapon_ReloadDelayedAction      0x30013320  0x20013260
  *   PM_Weapon_FinishReload             0x30013470  0x200133b0
  *   PM_Weapon_CheckForReload           0x300136d0  0x20013610
- *   PM_RemoveEmptyClipOnlyWeapon       0x30013a00  0x20013940
+ *   PM_SwitchIfEmpty       0x30013a00  0x20013940
  *
  * The Linux game bodies at RVAs 0x00033c78, 0x00034320, 0x0003454b,
  * 0x00034659, 0x0003517e, 0x000352d2, 0x00035564, 0x000358b2, and
@@ -457,7 +457,7 @@ void PM_Weapon_CheckForReload(void)
     }
 }
 
-void PM_RemoveEmptyClipOnlyWeapon(void)
+void PM_SwitchIfEmpty(void)
 {
     playerState_t *const ps = pm->ps;
     const int32_t weapon = ps->currentWeapon;

@@ -55,9 +55,9 @@ void CG_ServerCommand(void)
         CG_PlayClientSoundAliasByName(cgs.media.talkSound);
         /* 0x3003adfa..0x3003ae11: strncpy(name, text, 0x95); name[0x95] = 0. */
         Q_strncpyz(name, text, (int32_t)sizeof(name));
-        Q_StripControl0x19(name);
+        CG_RemoveChatEscapeChar(name);
         CG_AddToTeamChat(name);
-        Com_PrintMessage("%s\n", name);
+        CG_Printf("%s\n", name);
         return;
     case 'i':   /* 0x3003ae4a */
         /* 0x3003ae5c: raw localize syscall, as in the 'h' leg. */
@@ -67,13 +67,13 @@ void CG_ServerCommand(void)
         CG_PlayClientSoundAliasByName(cgs.media.talkSound);
         /* 0x3003ae76..0x3003ae8d: strncpy(name, text, 0x95); name[0x95] = 0. */
         Q_strncpyz(name, text, (int32_t)sizeof(name));
-        Q_StripControl0x19(name);
+        CG_RemoveChatEscapeChar(name);
         CG_AddToTeamChat(name);
-        Com_PrintMessage("%s\n", name);
+        CG_Printf("%s\n", name);
         return;
-    case 'j': CG_ParseVoiceChat(0); return;   /* 0x3003aec6 */
-    case 'k': CG_ParseVoiceChat(1); return;   /* 0x3003aee5 */
-    case 'l': CG_ParseVoiceChat(2); return;   /* 0x3003af04 */
+    case 'j': CG_VoiceChat(0); return;   /* 0x3003aec6 */
+    case 'k': CG_VoiceChat(1); return;   /* 0x3003aee5 */
+    case 'l': CG_VoiceChat(2); return;   /* 0x3003af04 */
     case 'm':   /* 0x3003af23 */
         value = coduo_crt_atoi(CG_Argv(1));
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
@@ -119,44 +119,44 @@ void CG_ServerCommand(void)
         trap_Cvar_VariableStringBuffer("cg_autodemo", name, 2);
         if (coduo_crt_atoi(name) != 1) return;
         trap_Cvar_VariableStringBuffer("name", name, 32);
-        Q_StripToAlphanumeric(name);
+        CG_RemoveNonAlphaNumChars(name);
         text = trap_DateTimeStamp();
         /* 0x3003b195..0x3003b1a8: the name pointer pushed for the (no-argument)
          * trap_DateTimeStamp stays on the stack as va's THIRD argument:
          * va("record %s-%s", stamp, name). */
-        trap_ExecuteCommand(va("record %s-%s", text, name));
+        trap_ExecuteString(va("record %s-%s", text, name));
         return;
     case 'D':   /* 0x3003b1cf */
         trap_Cvar_VariableStringBuffer("cg_autodemo", name, 2);
         if (coduo_crt_atoi(name) == 1)
-            trap_ExecuteCommand("stoprecord");
+            trap_ExecuteString("stoprecord");
         return;
     case 'E':   /* 0x3003b221 */
         trap_Cvar_VariableStringBuffer("cg_autoscreenshot", name, 2);
         if (coduo_crt_atoi(name) != 1) return;
         trap_Cvar_VariableStringBuffer("name", name, 32);
-        Q_StripToAlphanumeric(name);
+        CG_RemoveNonAlphaNumChars(name);
         text = trap_DateTimeStamp();
         /* 0x3003b26b..0x3003b27e: same stamp-then-name order as the 'C' leg. */
-        trap_ExecuteCommand(va("screenshotJPEG %s-%s", text, name));
+        trap_ExecuteString(va("screenshotJPEG %s-%s", text, name));
         return;
     case 'F':   /* 0x3003b2a5 */
         trap_FX_RewindTime(coduo_crt_atoi(CG_Argv(1)));
         return;
-    case 'S': CG_LocalSound_f(); return;      /* 0x3003b08c */
+    case 'S': CG_LocalAnnouncerSound(); return;      /* 0x3003b08c */
     default:    /* 0x3003b2dc */
         trap_Argv(0, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-        Com_PrintMessage("Unknown client game command: %s\n",
+        CG_Printf("Unknown client game command: %s\n",
                          g_textScratchBuffer);
         value = trap_Argc();
         if (value > 1) {
-            Com_PrintMessage("Arguments(%i):", value - 1);
+            CG_Printf("Arguments(%i):", value - 1);
             for (int32_t i = 1; i < value; ++i) {
                 trap_Argv(i, g_textScratchBuffer,
                           sizeof(g_textScratchBuffer));
-                Com_PrintMessage(" %s", g_textScratchBuffer);
+                CG_Printf(" %s", g_textScratchBuffer);
             }
-            Com_PrintMessage("\n");
+            CG_Printf("\n");
         }
         return;
     }

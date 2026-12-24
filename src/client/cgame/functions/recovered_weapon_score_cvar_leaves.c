@@ -36,7 +36,7 @@ void CG_ScoresUp_f(void) /* 0x30017310: release of the +scores command */
 }
 
 // Source RVA: 0x30037e20
-qboolean IsScoreboardShowing(void)
+qboolean CG_ScoreboardDisplayed(void)
 {
     return cg.showScores != qfalse ? qtrue : qfalse;
 }

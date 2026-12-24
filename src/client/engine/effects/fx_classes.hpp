@@ -19,7 +19,7 @@ public:
     virtual void Archive(fx_archive_t &archive);
 
     void SetShaderTexCoord(float s, float t);
-    void SetTraceMins(const vec3_t value);
+    void SetMin(const vec3_t value);
     void SetTraceMaxs(const vec3_t value);
     void SetFlags(uint32_t value);
     void ClearFlags(uint32_t mask);

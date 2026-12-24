@@ -34,7 +34,7 @@
  * before returning.  The Windows sway body below inlines the same source
  * operation instead of calling this function; Linux calls it four times.
  */
-WIDE_FLOAT BG_SmoothWeaponSwayValue(float target, float current, float rate,
+WIDE_FLOAT BG_WeaponTrackValue(float target, float current, float rate,
                                      int32_t msec)
 {
     const WIDE_FLOAT delta =

@@ -1,7 +1,7 @@
 // Source: uo_cgame_mp_x86.dll 0x300402b0..0x3004035f
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_300402b0_3004035f.mcode
 //
-// CG_CalcViewProjection (provisional name; address-anchored below because the
+// CG_CalcFov (provisional name; address-anchored below because the
 // exact original cgame symbol is not proven). Role proven from behavior:
 //
 //   1. Calls CG_GetViewFov (0x3003ffc0), which leaves the current horizontal FOV
@@ -47,7 +47,7 @@
 #define MARK_EXCLUDE_NONE  (-1)
 #define MARK_PASS_MASK     ((int32_t)RDF_DRAW_SKYBOX)
 
-qboolean CG_CalcViewProjection(void)
+qboolean CG_CalcFov(void)
 {
     /*
      * CG_GetViewFov returns the horizontal FOV (degrees) on the x87 stack; keep it

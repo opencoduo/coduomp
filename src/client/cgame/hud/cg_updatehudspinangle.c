@@ -8,14 +8,14 @@
 #include <stdint.h>
 
 /*
- * CG_UpdateHudSpinAngle (0x3001d3a0) — advance the angle of the time-animated
+ * CG_UpdateCompassOrientation (0x3001d3a0) — advance the angle of the time-animated
  * spinning HUD element (cg.hudSpinAngle, 0x3048b5cc) toward a target angle using a
  * critically-damped angular spring, integrated in fixed <= 5 ms substeps.
  *
  * NAME ADJUDICATION: the .mcode header's pre-hint "PM_BeginWeaponChange" (a pure
  * size match, win 0x326 vs matched 0x325) is REJECTED. This function touches no
  * pmove/playerState/weapon state; it reads cg.time and HUD spin globals and writes
- * cg.hudSpinAngle. Role name CG_UpdateHudSpinAngle (already in client_recovered.h).
+ * cg.hudSpinAngle. Role name CG_UpdateCompassOrientation (already in client_recovered.h).
  *
  * ABI (proven from this body, superseding the earlier caller-observed guess): NO
  * arguments. The sole caller CG_DrawSpinningPic (0x3002f910) pre-stores four scaled
@@ -58,7 +58,7 @@
 #define HUDSPIN_VEL_MAX      (30000.0f) /* 0x3007bef4 / +0x46ea6000 */
 #define HUDSPIN_VEL_MIN      (-30000.0f)/* 0x3007bef0 / +0xc6ea6000 */
 
-void CG_UpdateHudSpinAngle(void)
+void CG_UpdateCompassOrientation(void)
 {
     /* 0x3001d3a3..0x3001d3e3: target = BAMS-fold of (cg.refdefViewAngles[1] - baseTime). */
     WIDE_FLOAT targetRaw =

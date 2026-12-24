@@ -103,7 +103,7 @@ void Com_Init(char *commandLine)
     Cmd_Init();
     Com_StartupVariable(NULL);
     Com_StartupVariable("developer");
-    CL_InitKeyCommands();
+    CL_InitInput();
     FS_InitFilesystem();
     Com_InitJournaling();
 

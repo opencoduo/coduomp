@@ -229,7 +229,7 @@ float CG_DrawObjectiveInfo(const cgScoreboardDrawCtx_t *drawCtx,
              * the single rounding and the unrounded compare. (Same shape as
              * cg_drawinformation.c.) */
             int32_t hunkUsed = coduo_int32_from_bits(
-                (uint32_t)trap_Hunk_Used());
+                (uint32_t)trap_hunkUsed());
             WIDE_FLOAT progressRaw =
                 (WIDE_FLOAT)hunkUsed / (WIDE_FLOAT)expectedHunkUsage;
             float progress = (float)progressRaw; /* 0x30036c7b FST DWORD [0x10] */
@@ -237,7 +237,7 @@ float CG_DrawObjectiveInfo(const cgScoreboardDrawCtx_t *drawCtx,
             if (progressRaw > 1.0f) {
                 progress = 1.0f;                 /* 0x30036c8c MOV [0x10],0x3f800000 */
             }
-            CG_DrawFilledBarStyled(200.0f, 468.0f, 240.0f, 10.0f,
+            CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f,
                                    progress);
         }
 

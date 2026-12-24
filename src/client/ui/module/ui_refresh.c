@@ -13,7 +13,7 @@ enum {
 // Source: uo_ui_mp_x86.dll 0x40008a90..0x40008bf0
 // Evidence: cgame_mp/mcode/uo_ui_mp_x86/FUN_40008a90_40008bf0.mcode
 // Same-module PPC symbol/call graph: _UI_Refresh.
-void UI_Refresh(int32_t realtime)
+void _UI_Refresh(int32_t realtime)
 {
     int32_t sampleTotal;
 

@@ -47,7 +47,7 @@ void CG_LoadingString(const char *text) /* 0x3002a4e0 */
     }
     if (text != NULL && text[0] != '\0') {
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        Com_PrintMessage("%s", va("LOADING... %s\n", text));
+        CG_Printf("%s", va("LOADING... %s\n", text));
     }
     cgame_syscall(CG_UPDATE_SCREEN);
 }

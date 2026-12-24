@@ -110,7 +110,7 @@ qboolean ItemParse_special(itemDef_t *item, int32_t sourceHandle);
 qboolean ItemParse_cvarTest(itemDef_t *item, int32_t sourceHandle);
 qboolean ItemParse_cvar(itemDef_t *item, int32_t sourceHandle);
 qboolean ItemParse_maxChars(itemDef_t *item, int32_t sourceHandle);
-qboolean ItemParse_maxCharsGotoNext(itemDef_t *item,
+qboolean Item_Parse_maxCharsGotoNext(itemDef_t *item,
                                     int32_t sourceHandle);
 qboolean ItemParse_maxPaintChars(itemDef_t *item, int32_t sourceHandle);
 qboolean ItemParse_cvarFloat(itemDef_t *item, int32_t sourceHandle);
@@ -149,7 +149,7 @@ qboolean MenuParse_cinematic(menuDef_t *menu, int32_t sourceHandle);
 qboolean MenuParse_ownerdrawFlag(menuDef_t *menu, int32_t sourceHandle);
 qboolean MenuParse_ownerdraw(menuDef_t *menu, int32_t sourceHandle);
 qboolean MenuParse_popup(menuDef_t *menu, int32_t sourceHandle);
-qboolean MenuParse_outOfBoundsClick(menuDef_t *menu,
+qboolean MenuParse_outOfBounds(menuDef_t *menu,
                                     int32_t sourceHandle);
 qboolean MenuParse_soundLoop(menuDef_t *menu, int32_t sourceHandle);
 qboolean MenuParse_fadeClamp(menuDef_t *menu, int32_t sourceHandle);
@@ -161,7 +161,7 @@ qboolean MenuParse_execKeyInt(menuDef_t *menu, int32_t sourceHandle);
 qboolean MenuParse_visible(menuDef_t *menu, int32_t sourceHandle);
 qboolean MenuParse_itemDef(menuDef_t *menu, int32_t sourceHandle);
 
-void Item_PostParse(itemDef_t *item);
+void Item_InitControls(itemDef_t *item);
 void Menu_PostParse(menuDef_t *menu);
 
 #ifdef __cplusplus
