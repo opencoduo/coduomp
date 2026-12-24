@@ -1044,6 +1044,25 @@ uint16_t Scr_GetConstString(uint32_t index)
     return 0;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: an animation value names a node of a loaded
+ * animation tree only when ConnectScriptToAnim resolved it. A reference whose
+ * #using_animtree failed to load keeps an unresolved cell, and slot 0 of each
+ * tree row is reserved and NULL. Return the tree only when the tree index is
+ * in range, its tree is loaded, and the animation index is one of its nodes. */
+static XAnim *scr_compat_anim_ref_tree(scr_anim_t animRef)
+{
+    if (animRef.treeIndex >= SCRIPT_ANIM_TREE_SLOT_COUNT) {
+        return NULL;
+    }
+
+    XAnim *tree = script_animTrees[xanim_activePoolPayloadSlot][animRef.treeIndex];
+    if (tree == NULL || animRef.animIndex >= tree->nodeCount) {
+        return NULL;
+    }
+
+    return tree;
+}
+
 /* Source: CoDUOMP.exe 0x00490070..0x004901b7.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00490070_004901b8.mcode. */
 const char *Scr_GetDebugString(uint32_t index)
@@ -1086,8 +1105,12 @@ const char *Scr_GetDebugString(uint32_t index)
         scr_anim_t animRef;
 
         memcpy(&animRef, &value->payload, sizeof(animRef));
-        debugString = XAnimGetAnimName(
-            Scr_GetAnims(animRef.treeIndex), animRef.animIndex);
+        /* NOT_FROM_ORIGINAL_SOURCE: an animation outside a loaded tree keeps
+         * the type-name debug string instead of reading a tree. */
+        if (scr_compat_anim_ref_tree(animRef) != NULL) {
+            debugString = XAnimGetAnimName(
+                Scr_GetAnims(animRef.treeIndex), animRef.animIndex);
+        }
     }
 
     return debugString;
@@ -1103,22 +1126,28 @@ scr_anim_t Scr_GetAnim(uint32_t index, XAnimTree *runtimeTree)
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (value->type == SCRIPT_VAR_ANIMATION) {
             memcpy(&animRef, &value->payload, sizeof(animRef));
-            if (runtimeTree == NULL) {
-                return animRef;
-            }
+            /* NOT_FROM_ORIGINAL_SOURCE: callers index the animation's tree,
+             * so an animation outside a loaded tree raises a script error. */
+            if (scr_compat_anim_ref_tree(animRef) == NULL) {
+                script_errorMessage = "anim is not in a loaded animtree";
+            } else {
+                if (runtimeTree == NULL) {
+                    return animRef;
+                }
 
-            XAnim *animTree =
-                script_animTrees[xanim_activePoolPayloadSlot]
-                                [animRef.treeIndex];
-            if (animTree == runtimeTree->sourceTree) {
-                return animRef;
-            }
+                XAnim *animTree =
+                    script_animTrees[xanim_activePoolPayloadSlot]
+                                    [animRef.treeIndex];
+                if (animTree == runtimeTree->sourceTree) {
+                    return animRef;
+                }
 
-            script_errorMessage =
-                va("anim '%s' in animtree '%s' does not belong to the "
-                   "entity's animtree '%s'",
-                   XAnimGetAnimName(animTree, animRef.animIndex),
-                   animTree->name, runtimeTree->sourceTree->name);
+                script_errorMessage =
+                    va("anim '%s' in animtree '%s' does not belong to the "
+                       "entity's animtree '%s'",
+                       XAnimGetAnimName(animTree, animRef.animIndex),
+                       animTree->name, runtimeTree->sourceTree->name);
+            }
         } else {
             script_errorMessage =
                 va("cannot cast %s to anim",
