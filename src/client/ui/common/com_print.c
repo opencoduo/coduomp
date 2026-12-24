@@ -32,7 +32,7 @@ void Com_Printf(const char *format, ...)
     va_start(arguments, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound formatted errors to the fixed message
      * buffer. The vsprintf at 0x400077e7 reaches the module CRT _output
-     * (0x4001fb6b); the shared adapter keeps its floating conversions. */
+     * (0x4001fb6b); the shared adapter reproduces its conversions. */
     (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, arguments);
     va_end(arguments);
     message[sizeof(message) - 1] = '\0';

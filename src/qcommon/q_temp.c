@@ -55,7 +55,7 @@ char *va(const char *format, ...)
 
     va_start(arguments, format);
     /* The retail entries call the module CRT _vsnprintf; the shared adapter
-     * keeps its count result and floating conversions on every host. */
+     * reproduces its count result and conversions on every host. */
     length = coduo_crt_vsnprintf(q_vaTempBuffer, sizeof(q_vaTempBuffer),
                                  format, arguments);
     va_end(arguments);

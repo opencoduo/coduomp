@@ -62,7 +62,7 @@ void CG_Printf(const char *format, ...)
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use.
      * The vsprintf at 0x3002b2d7 reaches the module CRT _output (0x3005cbdb); the
-     * shared adapter keeps its floating conversions within the bounded buffer. */
+     * shared adapter reproduces its conversions within the bounded buffer. */
     va_start(args, format);
     (void)coduo_crt_vsnprintf(buffer, sizeof(buffer) - 1, format, args);
     va_end(args);
