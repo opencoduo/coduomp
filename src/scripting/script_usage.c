@@ -126,10 +126,11 @@ WIDE_FLOAT Scr_GetEntryUsage(script_variable_type_t type,
     return 0.0f;
 }
 
-/* Linux coduo_lnxded 0x080a944f returns the sum as raw st(0) with no float
- * store.  The long-double carrier preserves that unspilled x87 result for the
- * native evaluation. Windows likewise performs the expression without an
- * intervening binary32 spill and defines the maintained behavior. */
+/* Scr_GetEntryUsage(script_variable_node_s *) overload: CoDUOMP.exe retains
+ * the body at 0x004868e0 while its Windows callers inline it; coduo_lnxded
+ * keeps it as a called function (0x080a942c, called from 0x080a98c5). The sum
+ * is returned as raw st(0) with no float store, which the long-double carrier
+ * preserves. */
 WIDE_FLOAT
 Scr_GetEntryUsageForNode(script_variable_node_t *node)
 {

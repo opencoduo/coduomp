@@ -301,8 +301,8 @@ void Hunk_SetLowUsedInternal(size_t lowUsed)
     hunk.lowUsed = lowUsed;
 }
 
-/* CoDUOMP.exe 0x004360d0; coduo_lnxded 0x0806c7df.  Exact same-module Mac
- * symbol: Com_InitZoneMemory. */
+/* CoDUOMP.exe 0x00435750, the retained empty body that directly follows
+ * Com_TouchMemory, matching the same-module Mac Com_InitZoneMemory placement. */
 void Com_InitZoneMemory(void)
 {
 }

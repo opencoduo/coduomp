@@ -853,6 +853,7 @@ int32_t trap_BoldGameMessage(const char *message, int32_t lineWidth);
 const char *trap_CL_GetServerIPAddress(void);
 void trap_CL_LookupColor(uint8_t colorCode, vec4_t color);
 void trap_DObjCreate(const DObjModel *models, uint16_t numModels, XAnimTree *tree, int32_t handle);
+void BG_DObjCreate(const DObjModel *models, uint16_t numModels, XAnimTree *tree, int32_t handle);
 int32_t trap_CM_InlineModel(int32_t index);
 void trap_CM_LoadMap(const char *mapname);
 int32_t trap_R_MarkFragments(int32_t numPoints, const vec3_t *points, const vec3_t projection,

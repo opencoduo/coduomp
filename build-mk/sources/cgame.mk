@@ -2,6 +2,7 @@ include build-mk/sources/common.mk
 
 CGAME_C_SOURCES := \
 	src/client/cgame/animation/anim_tree_load.c \
+	src/client/cgame/animation/bg_dobjcreate.c \
 	src/client/cgame/animation/cg_buildcorpsedobjmodels.c \
 	src/client/cgame/animation/cg_calcentitylerppositions.c \
 	src/client/cgame/animation/cg_createmg42weaponanimtree.c \

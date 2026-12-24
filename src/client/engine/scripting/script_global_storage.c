@@ -62,7 +62,6 @@ uint16_t script_loadScriptCodeRoot;
 uint8_t script_loadScriptsActive;
 uint8_t script_loadAnimTreesActive;
 uint8_t *script_codeEnd;
-int32_t script_parseErrorCount;
 int32_t xanim_activePoolPayloadSlot;
 int32_t script_activeAnimTreeHandle; /* original 0x009d65c8 */
 int32_t script_animCheckEnabled;

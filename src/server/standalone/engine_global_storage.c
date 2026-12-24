@@ -202,7 +202,6 @@ uint8_t script_memoryTrailingZeroBits[SCRIPT_MEMORY_LOOKUP_COUNT];
 uint16_t script_animArrayHandle;
 uint16_t *script_objectIdToVariable;
 uint32_t script_parameterCount;
-int32_t script_parseErrorCount;
 scr_ast_script_root_t *script_parseRoot;
 char *script_parseSource;
 int32_t script_parseSourceDone;
