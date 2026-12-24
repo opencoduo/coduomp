@@ -18,6 +18,7 @@
 #include "game_functions.h"
 #include "scr_vm.h"
 #include "level_locals.h"
+#include "compat/crt/format_compat.h"
 
 /*
  * Global syscall function pointer.
@@ -621,10 +622,12 @@ void G_LogPrintf(const char *format, ...)
     }
 
     va_start(args, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted log record to its fixed
-     * destination. */
-    (void)vsnprintf(message, sizeof(message), format, args);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. game 0x2002c909 calls the module CRT vsprintf
+     * (0x200595aa); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, args);
     va_end(args);
+    message[sizeof(message) - 1] = '\0';
 
     seconds = (lvl->time / 1000) % 60;
     Com_sprintf(line, MAX_STRING_CHARS, "%3i:%i%i %s",

@@ -19,6 +19,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 enum {
     FX_STATMON_WARNING_DURATION_MSEC = 3000,
@@ -242,9 +243,12 @@ void SFxHelper_Print(const char *format, ...)
     va_list args;
 
     va_start(args, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    (void)vsnprintf(text, sizeof(text), format, args);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x004aa607 calls the CRT vsprintf
+     * (0x0056d475); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(text, sizeof(text) - 1, format, args);
     va_end(args);
+    text[sizeof(text) - 1] = '\0';
 
     Com_Printf("%s", text);
 }

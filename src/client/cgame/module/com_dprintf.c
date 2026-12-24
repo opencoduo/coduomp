@@ -3,6 +3,7 @@
 
 #include <stdarg.h>
 #include <stdint.h>
+#include "compat/crt/format_compat.h"
 
 // Source: uo_cgame_mp_x86.dll 0x3002b470..0x3002b4ca
 // Evidence: cgame_mp/mcode/uo_cgame_mp_x86/FUN_3002b470_3002b4ca.mcode
@@ -71,8 +72,12 @@ void Com_DPrintf(const char *format, ...)
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     va_start(args, format);
-    (void)vsnprintf(buffer, sizeof(buffer), format, args);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. cgame 0x3002b4a0 calls the module CRT vsprintf
+     * (0x3005b538); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(buffer, sizeof(buffer) - 1, format, args);
     va_end(args);
+    buffer[sizeof(buffer) - 1] = '\0';
 
     // 0x3002b4a5..0x3002b4af: emit the formatted text through the print backend
     // with the literal format "%s", so buffer is printed verbatim.

@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 enum {
     PC_COLOR_COMPONENT_COUNT = 4,
@@ -310,10 +311,12 @@ void PC_SourceWarning(int32_t sourceHandle, const char *format, ...)
     int32_t line = 0;
 
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    (void)vsnprintf(pc_sourceWarningMessage,
-                    sizeof(pc_sourceWarningMessage), format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. UI 0x40011b57 and cgame 0x30050037 call the module CRT
+     * vsprintf; the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(pc_sourceWarningMessage, sizeof(pc_sourceWarningMessage) - 1, format, arguments);
     va_end(arguments);
+    pc_sourceWarningMessage[sizeof(pc_sourceWarningMessage) - 1] = '\0';
 
     filename[0] = '\0';
     trap_PC_SourceFileAndLine(sourceHandle, filename, &line);
@@ -328,10 +331,12 @@ void PC_SourceError(int32_t sourceHandle, const char *format, ...)
     int32_t line = 0;
 
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    (void)vsnprintf(pc_sourceErrorMessage, sizeof(pc_sourceErrorMessage),
-                    format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. UI 0x40011bd7 calls the module CRT vsprintf (0x4001df31);
+     * the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(pc_sourceErrorMessage, sizeof(pc_sourceErrorMessage) - 1, format, arguments);
     va_end(arguments);
+    pc_sourceErrorMessage[sizeof(pc_sourceErrorMessage) - 1] = '\0';
 
     filename[0] = '\0';
     trap_PC_SourceFileAndLine(sourceHandle, filename, &line);

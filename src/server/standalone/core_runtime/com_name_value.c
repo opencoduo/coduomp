@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 /*
  * Small engine name/value variable node used by the openlog helper family.
@@ -366,7 +367,9 @@ void Com_LogPrintf(const char *format, ...)
     }
 
     va_start(ap, format);
-    vfprintf(com_openLogFile, format, ap);
+    /* CoDUOMP.exe Log_Write writes this record with the CRT vfprintf
+     * (0x004426f4 -> 0x0056e931); the shared adapter reproduces it. */
+    (void)coduo_crt_vfprintf(com_openLogFile, format, ap);
     va_end(ap);
     fflush(com_openLogFile);
 }

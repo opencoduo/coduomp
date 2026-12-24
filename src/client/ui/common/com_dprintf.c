@@ -2,6 +2,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include "compat/crt/format_compat.h"
 
 enum {
     COM_DEVELOPER_MESSAGE_SIZE = 4096
@@ -21,9 +22,11 @@ void Com_DPrintf(const char *format, ...)
     }
 
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound developer diagnostics to the fixed
-     * message buffer. */
-    (void)vsnprintf(message, sizeof(message), format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. UI 0x4000772c calls the module CRT vsprintf (0x4001df31);
+     * the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, arguments);
     va_end(arguments);
+    message[sizeof(message) - 1] = '\0';
     Com_Printf("%s", message);
 }

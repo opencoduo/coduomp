@@ -14,10 +14,12 @@ void Com_Error(errorParm_t level, const char *format, ...)
 
     (void)level;
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound formatted diagnostics to the fixed
-     * message buffer. */
-    (void)vsnprintf(message, sizeof(message), format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. UI 0x40007787 calls the module CRT vsprintf (0x4001df31);
+     * the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, arguments);
     va_end(arguments);
+    message[sizeof(message) - 1] = '\0';
     trap_Error(va("%s", message));
 }
 

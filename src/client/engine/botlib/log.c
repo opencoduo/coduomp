@@ -5,6 +5,7 @@
 
 #include <stdarg.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 /* Original botlib log state at 0x009a73a0 and 0x009a77a0. */
 static char logFilename[MAX_OSPATH];
@@ -85,7 +86,9 @@ void Log_Write(const char *format, ...)
 
     va_list args;
     va_start(args, format);
-    vfprintf(logFile, format, args);
+    /* 0x004426f4 writes with the CRT vfprintf (0x0056e931); the shared
+     * adapter reproduces it. */
+    (void)coduo_crt_vfprintf(logFile, format, args);
     va_end(args);
     fflush(logFile);
 }
