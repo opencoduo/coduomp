@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "core_runtime_private.h"
+#include "compat/crt/format_compat.h"
 
 void Sys_Error(const char *format, ...)
 {
@@ -28,10 +29,12 @@ void Sys_Error(const char *format, ...)
     CL_Shutdown();
 
     va_start(argptr, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted fatal diagnostic to its
-     * fixed destination. */
-    (void)vsnprintf(message, sizeof(message), format, argptr);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe Sys_Error calls the CRT vsprintf at
+     * 0x0046b42c; the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, argptr);
     va_end(argptr);
+    message[sizeof(message) - 1] = '\0';
 
     fprintf(stderr, "Sys_Error: %s\n", message);
     Sys_Exit(SYS_ERROR_EXIT_STATUS);

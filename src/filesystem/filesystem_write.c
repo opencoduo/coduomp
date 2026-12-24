@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 enum {
     FS_PRINTF_BUFFER_SIZE = 4096
@@ -19,12 +20,15 @@ void FS_Printf(int32_t fileHandle, const char *format, ...)
     va_list arguments;
 
     va_start(arguments, format);
+    /* 0x0042e36b formats with the CRT vsprintf (0x0056d475); the shared
+     * adapter reproduces its conversions. */
     const int32_t formattedLength =
-        vsnprintf(buffer, sizeof(buffer), format, arguments);
+        coduo_crt_vsnprintf(buffer, sizeof(buffer), format, arguments);
     va_end(arguments);
 
     /* NOT_FROM_ORIGINAL_SOURCE: write only a complete formatted record that
-     * fits the fixed staging buffer. */
+     * fits the fixed staging buffer. An exact fit leaves no terminator and is
+     * rejected with longer output. */
     if (formattedLength < 0 ||
         (size_t)formattedLength >= sizeof(buffer)) {
         Com_Printf("FS_Printf: formatted output exceeds %i bytes\n",
@@ -32,7 +36,8 @@ void FS_Printf(int32_t fileHandle, const char *format, ...)
         return;
     }
 
-    (void)FS_Write(buffer, formattedLength, fileHandle);
+    /* 0x0042e377..0x0042e38e: the written length is the text's strlen. */
+    (void)FS_Write(buffer, (int32_t)strlen(buffer), fileHandle);
 }
 
 /* Source: CoDUOMP.exe 0x0042e290..0x0042e333 and coduo_lnxded

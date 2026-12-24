@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 enum {
     COM_PARSE_INITIAL_LINE = 1,
@@ -194,10 +195,13 @@ void Com_ScriptError(const char *format, ...)
     va_list arguments;
 
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted parser diagnostic to its
-     * fixed destination. */
-    (void)vsnprintf(message, sizeof(message), format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x0044e69b and the module bodies (game
+     * 0x20056bcb, cgame 0x3004d39b, UI 0x400053ab) call their CRT vsprintf;
+     * the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, arguments);
     va_end(arguments);
+    message[sizeof(message) - 1] = '\0';
     COM_PARSE_ERROR(ERR_DROP, "\x15" "File %s, line %i: %s",
                     com_parseSession->name, com_parseSession->line, message);
 }
@@ -212,10 +216,13 @@ void Com_ScriptWarning(const char *format, ...)
     va_list arguments;
 
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted parser diagnostic to its
-     * fixed destination. */
-    (void)vsnprintf(message, sizeof(message), format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x0044e70b calls the CRT vsprintf
+     * (0x0056d475), as do the module bodies; the shared adapter reproduces
+     * its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, arguments);
     va_end(arguments);
+    message[sizeof(message) - 1] = '\0';
     COM_PARSE_PRINT("File %s, line %i: %s", com_parseSession->name,
                     com_parseSession->line, message);
 }

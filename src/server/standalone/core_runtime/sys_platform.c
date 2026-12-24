@@ -19,7 +19,8 @@ void Sys_Warning(const char *format, ...)
 
     va_start(argptr, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted warning to its fixed
-     * destination. */
+     * destination. This Linux platform warning has no Windows counterpart,
+     * so the host formatter is kept. */
     (void)vsnprintf(message, sizeof(message), format, argptr);
     va_end(argptr);
 

@@ -36,6 +36,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #endif
+#include "compat/crt/format_compat.h"
 
 enum {
     SYS_FUNCTION_SCAN_LIMIT = 1024,
@@ -639,9 +640,12 @@ _Noreturn void Sys_Error(const char *format, ...)
     va_list arguments;
 
     va_start(arguments, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    (void)vsnprintf(errorText, sizeof(errorText), format, arguments);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x0046b42c calls the CRT vsprintf
+     * (0x0056d475); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(errorText, sizeof(errorText) - 1, format, arguments);
     va_end(arguments);
+    errorText[sizeof(errorText) - 1] = '\0';
 
     Sys_Shutdown();
     RestoreSystemGammas();

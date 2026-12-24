@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 enum {
     SCRIPT_ERROR_PRINT_CHANNEL_DEFAULT = 0,
@@ -104,10 +105,12 @@ void CompileError(uint32_t sourcePos, const char *format, ...)
     Com_Printf("\n");
     Com_Printf("******* script compile error *******\n");
     va_start(args, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted diagnostic to its fixed
-     * destination. */
-    (void)vsnprintf(message, sizeof(message), format, args);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x00481a4b calls the CRT vsprintf
+     * (0x0056d475); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, args);
     va_end(args);
+    message[sizeof(message) - 1] = '\0';
 
     if (script_runtimeDebugReportFlag == qfalse) {
         Com_Printf("%s\n", message);
@@ -133,10 +136,12 @@ void CompileError2(script_codepos_t codePos, const char *format, ...)
     Com_Printf("\n");
     Com_Printf("******* script compile error *******\n");
     va_start(args, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted diagnostic to its fixed
-     * destination. */
-    (void)vsnprintf(message, sizeof(message), format, args);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x00481b0c calls the CRT vsprintf
+     * (0x0056d475); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, args);
     va_end(args);
+    message[sizeof(message) - 1] = '\0';
 
     Com_Printf("%s: ", message);
     Scr_PrintPrevCodePos(SCRIPT_ERROR_PRINT_CHANNEL_DEFAULT, codePos, 0);

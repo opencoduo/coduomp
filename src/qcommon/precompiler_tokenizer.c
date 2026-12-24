@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 void *GetMemory(size_t size);
 
@@ -139,10 +140,12 @@ void ScriptError(script_t *script, const char *format, ...)
     char message[PC_DIAGNOSTIC_CAPACITY];
     va_list args;
     va_start(args, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted script diagnostic to its
-     * fixed destination. */
-    (void)vsnprintf(message, sizeof(message), format, args);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x00447280 calls the CRT vsprintf
+     * (0x0056d475); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, args);
     va_end(args);
+    message[sizeof(message) - 1] = '\0';
 
     Com_Printf("^1Error: file %s, line %d: %s\n",
                script->filename, script->line, message);
@@ -159,10 +162,12 @@ void ScriptWarning(script_t *script, const char *format, ...)
     char message[PC_DIAGNOSTIC_CAPACITY];
     va_list args;
     va_start(args, format);
-    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted script diagnostic to its
-     * fixed destination. */
-    (void)vsnprintf(message, sizeof(message), format, args);
+    /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
+     * destination. CoDUOMP.exe 0x004472f0 calls the CRT vsprintf
+     * (0x0056d475); the shared adapter reproduces its conversions. */
+    (void)coduo_crt_vsnprintf(message, sizeof(message) - 1, format, args);
     va_end(args);
+    message[sizeof(message) - 1] = '\0';
 
     Com_Printf("file %s, line %d: %s\n",
                script->filename, script->line, message);

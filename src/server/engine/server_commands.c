@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "compat/crt/format_compat.h"
 
 enum {
     SERVER_COMMAND_RING_MASK = MAX_RELIABLE_COMMANDS - 1,
@@ -219,12 +220,15 @@ void SV_SendServerCommand(client_t *client, qboolean reliable,
     va_list arguments;
 
     va_start(arguments, format);
+    /* CoDUOMP.exe 0x00460e7e formats with the CRT vsprintf (0x0056d475); the
+     * shared adapter reproduces its conversions. */
     const int32_t commandLength =
-        vsnprintf(command, sizeof(command), format, arguments);
+        coduo_crt_vsnprintf(command, sizeof(command), format, arguments);
     va_end(arguments);
 
     /* NOT_FROM_ORIGINAL_SOURCE: queue only a complete formatted reliable
-     * command; truncation would change its protocol meaning. */
+     * command; truncation would change its protocol meaning. An exact fit
+     * leaves no terminator and is rejected with longer output. */
     if (commandLength < 0 ||
         (size_t)commandLength >= sizeof(command)) {
         Com_Printf("SV_SendServerCommand: formatted command too large\n");
