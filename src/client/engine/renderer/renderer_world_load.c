@@ -31,6 +31,33 @@ enum {
  * during the synchronous world load, for bounded partial light records. */
 static int32_t coduomp_rendererWorldFileLength;
 
+/* NOT_FROM_ORIGINAL_SOURCE: a signed first/count span read from the BSP must
+ * lie inside a table of limit records. */
+static qboolean coduomp_renderer_span_is_valid(int32_t first, int32_t count, int32_t limit)
+{
+    if (first < 0 || count < 0 || first > limit)
+        return qfalse;
+    return count <= limit - first ? qtrue : qfalse;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: record count of a lump of the world BSP being
+ * loaded; the shared load validator has already bounded every lump range. */
+static int32_t coduomp_renderer_world_lump_count(bspLumpIndex_t lumpIndex, size_t recordSize)
+{
+    const dheader_t *const header = (const dheader_t *)rendererWorldFileBase;
+    return (int32_t)((uint32_t)header->lumps[lumpIndex].filelen / recordSize);
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: collision-plane indexes authored in renderer lumps
+ * must name a record of this BSP's plane lump before CM_PlaneForIndex is
+ * asked to resolve them. */
+static qboolean coduomp_renderer_plane_index_is_valid(int32_t planeIndex)
+{
+    return planeIndex >= 0 && planeIndex < coduomp_renderer_world_lump_count(BSP_LUMP_PLANES, sizeof(dplane_t))
+               ? qtrue
+               : qfalse;
+}
+
 /* NOT_FROM_ORIGINAL_SOURCE: validate the complete renderer-owned triangle-
  * soup record graph before R_BuildLightmapMergability or R_LoadSurfaces turns
  * any disk field into an array index or pointer. */
@@ -489,6 +516,17 @@ void R_LoadSubmodels(const lump_t *submodelLump)
         ri.Hunk_Alloc((size_t)submodelCount *
                       sizeof(*rendererWorldData.bmodels));
 
+    /* NOT_FROM_ORIGINAL_SOURCE: every submodel surface span must lie inside
+     * the world surface table. */
+    for (int32_t submodelIndex = 0; submodelIndex < submodelCount; ++submodelIndex) {
+        if (coduomp_renderer_span_is_valid(diskSubmodels[submodelIndex].firstSurface,
+                                           diskSubmodels[submodelIndex].numSurfaces,
+                                           rendererWorldData.numsurfaces) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid submodel %i in %s", submodelIndex, rendererWorldData.name);
+            return;
+        }
+    }
+
     for (int32_t submodelIndex = 0;
          submodelIndex < submodelCount;
          ++submodelIndex) {
@@ -585,6 +623,19 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
     mnode_t *leafs = &rendererWorldData.nodes[nodeCount];
     for (int32_t leafIndex = 0; leafIndex < leafCount; ++leafIndex) {
         mnode_t *leaf = &leafs[leafIndex];
+        /* NOT_FROM_ORIGINAL_SOURCE: a leaf is outside every cell (-1) or names
+         * a loaded cell, and a nonempty light span lies inside the light-index
+         * lump. */
+        const int32_t diskCellNum = diskLeafs[leafIndex].cellNum;
+        const int32_t diskLightCount = diskLeafs[leafIndex].lightCount;
+        if ((diskCellNum != R_WORLD_NODE_NO_CELL &&
+             (diskCellNum < 0 || diskCellNum >= rendererWorldData.cellCount)) ||
+            (diskLightCount != 0 &&
+             coduomp_renderer_span_is_valid(diskLeafs[leafIndex].firstLightIndex, diskLightCount,
+                                            rendererWorldData.lightIndexCount) == qfalse)) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid leaf %i in %s", leafIndex, rendererWorldData.name);
+            return;
+        }
         leaf->cellIndex = diskLeafs[leafIndex].cellNum;
         leaf->data.leaf.cluster = diskLeafs[leafIndex].cluster;
         if (leaf->data.leaf.cluster >= rendererWorldData.numClusters) {
@@ -841,6 +892,24 @@ void R_LoadLights(const lump_t *lightLump)
         case R_LIGHT_TYPE_DIFFUSE_SUN:
         default:
             break;
+        }
+    }
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: after R_LoadLights, every light index in a leaf's
+ * span (past the leading sun marker that R_LoadNodesAndLeafs consumed) must
+ * name a loaded static light. */
+static void coduomp_renderer_validate_leaf_light_indexes(void)
+{
+    for (int32_t nodeIndex = rendererWorldData.numDecisionNodes; nodeIndex < rendererWorldData.numnodes; ++nodeIndex) {
+        const mnode_t *const leaf = &rendererWorldData.nodes[nodeIndex];
+        for (int32_t lightIndex = 0; lightIndex < leaf->data.leaf.lightCount; ++lightIndex) {
+            const int32_t worldLightIndex = rendererWorldData.lightIndexes[leaf->data.leaf.firstLightIndex + lightIndex];
+            if (worldLightIndex < 0 || worldLightIndex >= rendererWorldData.lightCount) {
+                ri.Error(ERR_DROP, "\x15" "LoadMap: invalid light index in leaf %i in %s",
+                         nodeIndex - rendererWorldData.numDecisionNodes, rendererWorldData.name);
+                return;
+            }
         }
     }
 }
@@ -1274,6 +1343,14 @@ int32_t R_FinishLoadingAABBTrees_r(renderer_aabb_tree_t *tree,
         return nextTreeIndex;
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: a tree's child span starts at the next
+     * unclaimed record and must end inside the AABB-tree lump; child indexes
+     * therefore always exceed their parent's. */
+    if (tree->childCount > rendererWorldData.aabbTreeCount - nextTreeIndex) {
+        ri.Error(ERR_DROP, "\x15" "LoadMap: invalid AABB tree children in %s", rendererWorldData.name);
+        return nextTreeIndex;
+    }
+
     tree->children = &rendererWorldData.aabbTrees[nextTreeIndex];
     nextTreeIndex = (int32_t)(
         (uint32_t)nextTreeIndex + (uint32_t)tree->childCount);
@@ -1314,6 +1391,14 @@ void R_LoadAABBTrees(const lump_t *aabbTreeLump)
          treeIndex < rendererWorldData.aabbTreeCount; ++treeIndex) {
         renderer_aabb_tree_t *tree =
             &rendererWorldData.aabbTrees[treeIndex];
+        /* NOT_FROM_ORIGINAL_SOURCE: a tree's surface span lies inside the
+         * world surface table and its child count is nonnegative. */
+        if (coduomp_renderer_span_is_valid(diskTrees[treeIndex].firstSurface, diskTrees[treeIndex].surfaceCount,
+                                           rendererWorldData.numsurfaces) == qfalse ||
+            diskTrees[treeIndex].childCount < 0) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid AABB tree %i in %s", treeIndex, rendererWorldData.name);
+            return;
+        }
         tree->surfaces =
             &rendererWorldData.surfaces[diskTrees[treeIndex].firstSurface];
         tree->surfaceCount = diskTrees[treeIndex].surfaceCount;
@@ -1353,6 +1438,18 @@ void R_LoadCells(const lump_t *cellLump)
          cellIndex < rendererWorldData.cellCount; ++cellIndex) {
         const renderer_disk_cell_t *diskCell = &diskCells[cellIndex];
         renderer_world_cell_t *cell = &rendererWorldData.cells[cellIndex];
+
+        /* NOT_FROM_ORIGINAL_SOURCE: a cell names a loaded AABB tree and its
+         * cull-group and occluder spans lie inside their index lumps. The
+         * portal span is checked once the portal table exists. */
+        if (diskCell->aabbTreeIndex < 0 || diskCell->aabbTreeIndex >= rendererWorldData.aabbTreeCount ||
+            coduomp_renderer_span_is_valid(diskCell->firstCullGroup, diskCell->cullGroupCount,
+                                           rendererWorldData.cullGroupIndexCount) == qfalse ||
+            coduomp_renderer_span_is_valid(diskCell->firstOccluder, diskCell->occluderCount,
+                                           rendererWorldData.occluderIndexCount) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cell %i in %s", cellIndex, rendererWorldData.name);
+            return;
+        }
 
         memcpy(cell->mins, diskCell->mins, sizeof(cell->mins));
         memcpy(cell->maxs, diskCell->maxs, sizeof(cell->maxs));
@@ -1437,6 +1534,17 @@ void R_LoadPortals(const lump_t *portalLump)
                      portalIndex, diskPortal->vertexCount);
         }
 
+        /* NOT_FROM_ORIGINAL_SOURCE: a portal names a BSP plane and a loaded
+         * cell, and its vertex span lies inside the portal-vertex lump. */
+        if (coduomp_renderer_plane_index_is_valid(diskPortal->planeIndex) == qfalse ||
+            diskPortal->cellIndex < 0 || diskPortal->cellIndex >= rendererWorldData.cellCount ||
+            coduomp_renderer_span_is_valid(diskPortal->firstVertex, diskPortal->vertexCount,
+                                           coduomp_renderer_world_lump_count(BSP_LUMP_PORTAL_VERTICES,
+                                                                             sizeof(vec3_t))) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid portal %i in %s", portalIndex, rendererWorldData.name);
+            return;
+        }
+
         const cplane_t *collisionPlane =
             ri.CM_PlaneForIndex(diskPortal->planeIndex);
 
@@ -1453,6 +1561,13 @@ void R_LoadPortals(const lump_t *portalLump)
          cellIndex < rendererWorldData.cellCount; ++cellIndex) {
         renderer_world_cell_t *cell = &rendererWorldData.cells[cellIndex];
         const ptrdiff_t firstPortal = cell->portalReference.firstPortal;
+        /* NOT_FROM_ORIGINAL_SOURCE: a cell's portal span lies inside the
+         * portal table. */
+        if (coduomp_renderer_span_is_valid((int32_t)firstPortal, cell->portalCount,
+                                           rendererWorldData.portalCount) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cell %i in %s", cellIndex, rendererWorldData.name);
+            return;
+        }
         cell->portalReference.portals =
             &rendererWorldData.portals[firstPortal];
     }
@@ -1485,6 +1600,14 @@ void R_LoadCullGroups(const lump_t *cullGroupLump)
         renderer_cull_group_t *group =
             &rendererWorldData.cullGroups[groupIndex];
 
+        /* NOT_FROM_ORIGINAL_SOURCE: a cull group's surface span lies inside
+         * the world surface table. */
+        if (coduomp_renderer_span_is_valid(diskGroup->firstSurface, diskGroup->surfaceCount,
+                                           rendererWorldData.numsurfaces) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cull group %i in %s", groupIndex, rendererWorldData.name);
+            return;
+        }
+
         memcpy(group->bounds[0], diskGroup->mins, sizeof(group->bounds[0]));
         memcpy(group->bounds[1], diskGroup->maxs, sizeof(group->bounds[1]));
         group->surfaces =
@@ -1515,6 +1638,12 @@ void R_LoadCullGroupIndexes(const lump_t *indexLump)
 
     for (int32_t index = 0;
          index < rendererWorldData.cullGroupIndexCount; ++index) {
+        /* NOT_FROM_ORIGINAL_SOURCE: every cull-group index names a loaded
+         * cull group. */
+        if (diskIndexes[index] < 0 || diskIndexes[index] >= rendererWorldData.cullGroupCount) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cull group index %i in %s", index, rendererWorldData.name);
+            return;
+        }
         rendererWorldData.cullGroupIndexes[index] =
             &rendererWorldData.cullGroups[diskIndexes[index]];
     }
@@ -1581,6 +1710,34 @@ void R_LoadOccluders(const lump_t *occluderLump,
         const renderer_disk_occluder_t *diskOccluder =
             &diskOccluders[occluderIndex];
         renderer_occluder_t *occluder = &occluders[occluderIndex];
+
+        /* NOT_FROM_ORIGINAL_SOURCE: occluder plane, edge, and vertex spans
+         * must lie inside the plane-index, edge, and portal-vertex lumps, each
+         * plane index must name a BSP plane, and every edge byte must select a
+         * plane and vertex inside those tables. Edge records are read from the
+         * start of the edge lump, as the loop below does. */
+        const int32_t portalVertexCount = coduomp_renderer_world_lump_count(BSP_LUMP_PORTAL_VERTICES, sizeof(vec3_t));
+        qboolean occluderIsValid =
+            coduomp_renderer_span_is_valid(diskOccluder->firstPlane, diskOccluder->planeCount, planeCount) &&
+            coduomp_renderer_span_is_valid(diskOccluder->firstEdge, diskOccluder->edgeCount, edgeCount) &&
+            coduomp_renderer_span_is_valid(diskOccluder->firstVertex, diskOccluder->vertexCount, portalVertexCount);
+        for (int32_t planeIndex = 0; occluderIsValid != qfalse && planeIndex < diskOccluder->planeCount; ++planeIndex) {
+            occluderIsValid =
+                coduomp_renderer_plane_index_is_valid(diskPlaneIndexes[diskOccluder->firstPlane + planeIndex]);
+        }
+        for (int32_t edgeIndex = 0; occluderIsValid != qfalse && edgeIndex < diskOccluder->edgeCount; ++edgeIndex) {
+            const renderer_disk_occluder_edge_t *diskEdge = &diskEdges[edgeIndex];
+            for (int32_t side = 0; side < 2; ++side) {
+                if (diskEdge->planeIndices[side] >= planeCount - diskOccluder->firstPlane ||
+                    diskEdge->vertexIndices[side] >= portalVertexCount - diskOccluder->firstVertex) {
+                    occluderIsValid = qfalse;
+                }
+            }
+        }
+        if (occluderIsValid == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid occluder %i in %s", occluderIndex, rendererWorldData.name);
+            return;
+        }
 
         occluder->planes = &planes[diskOccluder->firstPlane];
         occluder->planeCount = diskOccluder->planeCount;
@@ -1650,6 +1807,12 @@ void R_LoadOccluderIndexes(const lump_t *indexLump)
 
     for (int32_t index = 0;
          index < rendererWorldData.occluderIndexCount; ++index) {
+        /* NOT_FROM_ORIGINAL_SOURCE: every occluder index names a loaded
+         * occluder. */
+        if (diskIndexes[index] < 0 || diskIndexes[index] >= rendererWorldData.occluderCount) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid occluder index %i in %s", index, rendererWorldData.name);
+            return;
+        }
         rendererWorldData.occluderIndexes[index] =
             &rendererWorldData.occluders[diskIndexes[index]];
     }
@@ -1808,6 +1971,9 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     ri.Printf(R_PRINT_ALL, "Loading lights...\n");
     R_LoadLights(&header->lumps[BSP_LUMP_LIGHTS]);
+    /* NOT_FROM_ORIGINAL_SOURCE: leaf light indexes are checked once the light
+     * table exists. */
+    coduomp_renderer_validate_leaf_light_indexes();
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     R_LoadLightVisCache(&header->lumps[BSP_LUMP_LIGHT_VIS_CACHE]);
