@@ -735,8 +735,10 @@ void CG_AddFlameChunks(void)
                                         WIDE_FLOAT right =
                                             (WIDE_FLOAT)child->smokeDensityRate * 0.25f
                                             + 105.0f;
+                                        /* 0x30028aa8 FMUL 0.75 scales the right factor in st(0)
+                                         * before 0x30028aae FMULP multiplies it into the left. */
                                         child->smokeDensityRate = (float)(
-                                            left * right * 0.75f);                    /* be38 */
+                                            left * (right * 0.75f));                  /* be38 */
                                     }
                                     /* 0x30028ab3..0x30028b04: when the parent's owner (field_38) flame-info
                                      * clientFrame >= cg.clientFrame-1, bias field_e4 by

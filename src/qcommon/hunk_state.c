@@ -117,7 +117,7 @@ void Hunk_ClearToStart(void)
     hunk.highTemp = 0;
     hunk_used = 0;
 
-    Com_Printf("Hunk_ClearToStart: reset the hunk ok\n");
+    Com_Printf("Hunk_Clear: reset the hunk ok\n");
     Hunk_ClearData();
     FS_RefreshLookupCache();
 }

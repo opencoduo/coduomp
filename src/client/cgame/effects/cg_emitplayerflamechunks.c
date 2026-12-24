@@ -657,6 +657,7 @@ void CG_FireFlameChunks(vec3_t viewAngles, centity_t *cent, vec3_t flashOrigin,
      * rounded double from [0xf8] (0x30024810 FLD), but the back edge
      * (0x300251f4 JZ) re-enters at 0x30024817 with the UNROUNDED subtraction
      * result still in st0 - the FST at 0x300251de only rounds the memory copy.
+     * That subtraction's minuend is the rounded [0xf8] double, not st0.
      * The accum lerps and NB1 multiply by this DOUBLE cursor and by 80-bit
      * (1 - cursor) factors that are never stored; only NB2/NB3 reload the
      * rounded float copy from [0x10]. `cursor` models that st0 value. */
@@ -1064,8 +1065,12 @@ void CG_FireFlameChunks(vec3_t viewAngles, centity_t *cent, vec3_t flashOrigin,
          *   cursor -= timeStep (stays in st0 across the back edge; the FST at
          *   0x300251de only rounds the [0xf8] memory copy);
          *   info->field_40 = chunk;
-         *   continue while cg_flameTime >= chunkEndTime.  */
-        cursor = cursor - timeStep;
+         *   continue while cg_flameTime >= chunkEndTime.
+         * The subtraction itself reloads the rounded double: 0x300251cb FLD
+         * QWORD [0xf8] then 0x300251d2 FSUB QWORD [0x130], so each new cursor is
+         * the previous [0xf8] double minus timeStep; only that difference stays
+         * unrounded in st0 for the next iteration's lerps. */
+        cursor = (WIDE_FLOAT)emitTimeDbl - (WIDE_FLOAT)timeStep;
         emitTimeDbl = (double)cursor;                           /* FST double [0xf8] */
         info->ownerChunk = chunk;                               /* 0x300251db */
         if (!((double)cg_flameTime >=
