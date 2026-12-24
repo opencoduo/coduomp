@@ -3,6 +3,7 @@
 #include "script_callbacks.h"
 #include "script_code_emit.h"
 #include "script_compile_expr.h"
+#include "script_compile_load.h"
 #include "script_source_positions.h"
 #include "script_string.h"
 #include "script_variable.h"
@@ -37,8 +38,41 @@ enum {
     SCRIPT_OPCODE_DEVELOPER_COMMAND = 0x57,
     SCRIPT_OPCODE_BUILTIN_FUNCTION = 0x21,
     SCRIPT_OPCODE_BUILTIN_METHOD = 0x22,
-    SCRIPT_CALL_ARGUMENT_LIMIT = 256
+    SCRIPT_CALL_ARGUMENT_LIMIT = 256,
+    /* NOT_FROM_ORIGINAL_SOURCE: emission recursion bound; see
+     * scr_compat_enter_expression. */
+    SCRIPT_EXPRESSION_NESTING_LIMIT = 4096
 };
+
+/* NOT_FROM_ORIGINAL_SOURCE: expression emission recurses once per AST level,
+ * and left-recursive chains (field, index, binary operator, method) reach the
+ * emitter with a constant parser-stack depth, so the parser does not bound
+ * that recursion. EmitExpression, EmitPrimitiveExpression,
+ * EmitExpressionFieldObject, and EmitArrayVariableRef lie on every such
+ * recursion cycle and count one level each; a statement nested deeper than
+ * SCRIPT_EXPRESSION_NESTING_LIMIT levels is a compile error instead of
+ * exhausting the C stack. A level is one AST node, and shipped statements
+ * stay far below the limit. */
+static int32_t scr_compat_expressionDepth;
+
+void scr_compat_reset_expression_depth(void)
+{
+    scr_compat_expressionDepth = 0;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: see scr_compat_expressionDepth. */
+static void scr_compat_enter_expression(uint32_t sourcePos)
+{
+    if (++scr_compat_expressionDepth > SCRIPT_EXPRESSION_NESTING_LIMIT) {
+        CompileError(sourcePos, "expression nested too deeply (maximum %i)", SCRIPT_EXPRESSION_NESTING_LIMIT);
+    }
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: see scr_compat_expressionDepth. */
+static void scr_compat_leave_expression(void)
+{
+    --scr_compat_expressionDepth;
+}
 
 /* Source: CoDUOMP.exe 0x0047b900..0x0047b974.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047b900_0047b974.mcode. */
@@ -68,11 +102,13 @@ void EmitArrayVariableRef(
     scr_ast_node_t *objectNode, scr_ast_node_t *indexNode,
     uint32_t objectSourcePos, uint32_t indexSourcePos)
 {
+    scr_compat_enter_expression(objectSourcePos);
     EmitExpression(indexNode);
     EmitArrayExpressionRef(
         objectNode, objectSourcePos);
     EmitEvalArrayRef(
         objectSourcePos, indexSourcePos);
+    scr_compat_leave_expression();
 }
 
 /* Source: CoDUOMP.exe 0x0047b4d0..0x0047b4f9.
@@ -164,6 +200,14 @@ void AddExpressionListOpcodePos(scr_ast_list_head_t *list)
  * AddFilePrecache(unsigned short, unsigned int). */
 uint16_t AddFilePrecache(uint16_t filename, uint32_t sourcePos)
 {
+    /* NOT_FROM_ORIGINAL_SOURCE: never write past the pending-load records
+     * reserved by ScriptCompile. */
+    if (script_pendingScriptLoadCursor == NULL ||
+        script_pendingScriptLoadCursor >= scr_compat_pendingScriptLoadEnd) {
+        CompileError(sourcePos, "too many cross-script references");
+        return 0;
+    }
+
     SL_AddRefToString(filename);
     script_pendingScriptLoadCursor->filenameHandle = filename;
     script_pendingScriptLoadCursor->sourcePos = sourcePos;
@@ -948,6 +992,7 @@ void EmitPrimitiveExpressionList(scr_ast_list_head_t *list,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047c8f0_0047ca00.mcode. */
 void EmitPrimitiveExpression(scr_ast_node_t *node)
 {
+    scr_compat_enter_expression(0);
     switch (node->kind) {
     case SCR_AST_KIND_INTEGER_LITERAL:
         EmitGetInteger((int32_t)node->payload.literal.value);
@@ -1027,6 +1072,7 @@ void EmitPrimitiveExpression(scr_ast_node_t *node)
     default:
         break;
     }
+    scr_compat_leave_expression();
 }
 
 /* Source: CoDUOMP.exe 0x0047caa0..0x0047cb90.
@@ -1106,6 +1152,7 @@ void EmitBinaryEqualsOperatorExpression(scr_ast_node_t *refNode,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047cde0_0047ceee.mcode. */
 void EmitExpression(scr_ast_node_t *node)
 {
+    scr_compat_enter_expression(0);
     switch (node->kind) {
     case SCR_AST_KIND_PRIMITIVE_EXPRESSION:
         EmitPrimitiveExpression(node->payload.child.node);
@@ -1164,6 +1211,7 @@ void EmitExpression(scr_ast_node_t *node)
     default:
         break;
     }
+    scr_compat_leave_expression();
 }
 
 /* Source: CoDUOMP.exe 0x0047cf50..0x0047cfae.
@@ -1228,6 +1276,7 @@ void EmitArrayExpressionRef(scr_ast_node_t *node, uint32_t sourcePos)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047d090_0047d111.mcode. */
 void EmitExpressionFieldObject(scr_ast_node_t *node, uint32_t sourcePos)
 {
+    scr_compat_enter_expression(sourcePos);
     switch (node->kind) {
     case SCR_AST_KIND_REFERENCE_EXPRESSION:
         EmitVariableExpression(node->payload.child.node);
@@ -1255,6 +1304,7 @@ void EmitExpressionFieldObject(scr_ast_node_t *node, uint32_t sourcePos)
         EmitPrimitiveExpression(node);
         break;
     }
+    scr_compat_leave_expression();
 }
 
 /* Source: CoDUOMP.exe 0x0047d050..0x0047d086.

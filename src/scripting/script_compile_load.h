@@ -13,6 +13,9 @@ extern "C" {
 extern uint16_t script_currentFunctionRoot;
 extern int32_t script_pendingScriptLoadCount;
 extern scr_script_load_record_t *script_pendingScriptLoadCursor;
+/* NOT_FROM_ORIGINAL_SOURCE: one past the last pending-load record reserved by
+ * the active ScriptCompile frame. */
+extern scr_script_load_record_t *scr_compat_pendingScriptLoadEnd;
 
 qboolean Scr_IsIdentifier(const char *text);
 uint32_t Scr_GetFunctionHandle(const char *scriptName,
