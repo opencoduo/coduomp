@@ -29,6 +29,10 @@ enum {
     SCRIPT_VARIABLE_NODE_PACKED_INDEX_SHIFT = 8,
     SCRIPT_OBJECT_ID_MAP_COUNT = 65536,
     SCRIPT_CALL_STACK_COUNT = 32,
+    /* NOT_FROM_ORIGINAL_SOURCE: the developer-block backup slots are indexed
+     * by script_callStackDepth, whose in-frame domain is 1..32 inclusive, so
+     * they need one slot more than the 32-entry original storage. */
+    SCRIPT_FRAME_BACKUP_COUNT = SCRIPT_CALL_STACK_COUNT + 1,
     SCRIPT_ANIM_PROPERTY_NAME_COUNT = 3,
     SCRIPT_ANIM_SLOT_COUNT = 2,
     SCRIPT_ANIM_TREE_SLOT_COUNT = 128,

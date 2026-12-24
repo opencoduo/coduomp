@@ -433,10 +433,24 @@ void HudElem_SetBoolean(game_hudElem_t *elem, int fieldIndex)
         archived;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: method dispatch passes the receiver's object
+ * number without its class, so a non-hud receiver can arrive here. Every hud
+ * method resolves its element through this bound so the index stays inside
+ * g_hudelems; an out-of-range receiver raises a script object error. */
+static game_hudElem_t *game_compat_hudelem_from_method_object(int elemIndex)
+{
+    if ((uint32_t)elemIndex >= HUDELEM_COUNT) {
+        Scr_ObjectError("not a hud element");
+        return NULL;
+    }
+
+    return &g_hudelems[elemIndex];
+}
+
 /* VERIFIED_DECOMPILER(0x526f0, 626f0_script_method_hudelem_settext.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_SetText(int elemIndex)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     const char *value = Scr_GetIString(0);
 
     HudElem_ClearTypeSettings(elem);
@@ -447,7 +461,7 @@ void HECmd_SetText(int elemIndex)
 /* VERIFIED_DECOMPILER(0x52779, 62779_script_method_hudelem_setshader.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_SetShader(int elemIndex)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     int paramCount = Scr_GetNumParam();
     int materialIndex;
     int width;
@@ -493,7 +507,7 @@ void HECmd_SetShader(int elemIndex)
 /* VERIFIED_DECOMPILER(0x528ea, 628ea_FUN_000628ea.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 static void HECmd_SetTimer_Internal(int elemIndex, int elemType, const char *methodName)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     int paramCount = Scr_GetNumParam();
     int targetTime;
 
@@ -521,7 +535,7 @@ static void HECmd_SetTimer_Internal(int elemIndex, int elemType, const char *met
 /* VERIFIED_DECOMPILER(0x529c5, 629c5_FUN_000629c5.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 static void HECmd_SetClock_Internal(int elemIndex, int elemType, const char *methodName)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     int paramCount = Scr_GetNumParam();
     int targetTime;
     int duration;
@@ -624,7 +638,7 @@ void HECmd_SetClockUp(int elemIndex)
 /* VERIFIED_DECOMPILER(0x52cff, 62cff_script_method_hudelem_setvalue.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_SetValue(int elemIndex)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     float value = Scr_GetFloat(0);
 
     HudElem_ClearTypeSettings(elem);
@@ -635,7 +649,7 @@ void HECmd_SetValue(int elemIndex)
 /* VERIFIED_DECOMPILER(0x52d7e, 62d7e_script_method_hudelem_fadeovertime.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_FadeOverTime(int elemIndex)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     float fadeTimeSeconds = Scr_GetFloat(0);
 
     game_compat_hud_elem_validate_transition_time(fadeTimeSeconds, "fade time %g <= 0",
@@ -650,7 +664,7 @@ void HECmd_FadeOverTime(int elemIndex)
 /* VERIFIED_DECOMPILER(0x52e6c, 62e6c_script_method_hudelem_scaleovertime.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_ScaleOverTime(int elemIndex)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     int paramCount = Scr_GetNumParam();
     float scaleTimeSeconds;
     int width;
@@ -679,7 +693,7 @@ void HECmd_ScaleOverTime(int elemIndex)
 /* VERIFIED_DECOMPILER(0x52fae, 62fae_script_method_hudelem_moveovertime.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_MoveOverTime(int elemIndex)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
     float moveTimeSeconds = Scr_GetFloat(0);
 
     game_compat_hud_elem_validate_transition_time(moveTimeSeconds, "move time %g <= 0",
@@ -695,13 +709,13 @@ void HECmd_MoveOverTime(int elemIndex)
 /* VERIFIED_DECOMPILER(0x530a8, 630a8_script_method_hudelem_reset.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_Reset(int elemIndex)
 {
-    HudElem_SetDefaults(&g_hudelems[elemIndex]);
+    HudElem_SetDefaults(game_compat_hudelem_from_method_object(elemIndex));
 }
 
 /* VERIFIED_DECOMPILER(0x530e1, 630e1_script_method_hudelem_destroy.c, VERIFY-HUDELEM-PACKET-2026-06-17): DATAFLOW_VERIFIED */
 void HECmd_Destroy(int elemIndex)
 {
-    game_hudElem_t *elem = &g_hudelems[elemIndex];
+    game_hudElem_t *elem = game_compat_hudelem_from_method_object(elemIndex);
 
     if (elem->client.type == HE_TYPE_NONE) {
         Scr_Error("tried to free invalid hud element\n");

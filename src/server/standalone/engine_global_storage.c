@@ -175,8 +175,8 @@ const char *script_errorSource;
 script_vm_callback_slot_t
     script_exportCallbacks[SCRIPT_EXPORT_CALLBACK_COUNT];
 uint8_t script_forceErrorReport;
-script_codepos_t script_frameBackupCodepos[SCRIPT_CALL_STACK_COUNT];
-uint8_t script_frameBackupOpcode[SCRIPT_CALL_STACK_COUNT];
+script_codepos_t script_frameBackupCodepos[SCRIPT_FRAME_BACKUP_COUNT];
+uint8_t script_frameBackupOpcode[SCRIPT_FRAME_BACKUP_COUNT];
 uint16_t script_gameHandle;
 script_vm_callback_slot_t
     script_importCallbacks[SCRIPT_IMPORT_CALLBACK_COUNT];

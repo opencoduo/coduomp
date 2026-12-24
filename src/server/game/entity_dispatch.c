@@ -795,7 +795,10 @@ void trigger_use(gentity_t *ent)
         if (Q_strcasecmp(value, "HINT_INHERIT") == 0) {
             ent->s.cursorHint = CURSOR_HINT_INHERIT;
         } else {
-            for (index = 1; index < TRIGGER_USE_HINT_TABLE_LIMIT; index++) {
+            /* NOT_FROM_ORIGINAL_SOURCE: stop at the table's NULL terminator,
+             * as GScr_SetCursorHint does, so an unmatched value never reaches
+             * Q_strcasecmp as a NULL name and keeps the default hint. */
+            for (index = 1; index < TRIGGER_USE_HINT_TABLE_LIMIT && hintStrings[index] != NULL; index++) {
                 if (Q_strcasecmp(value, hintStrings[index]) == 0) {
                     ent->s.cursorHint = (int)index;
                     break;

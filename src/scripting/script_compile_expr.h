@@ -20,6 +20,8 @@ void EmitClearArrayVariable(scr_ast_node_t *objectNode,
                             uint32_t objectSourcePos,
                             uint32_t indexSourcePos);
 void EmitVariableExpression(scr_ast_node_t *node);
+/* NOT_FROM_ORIGINAL_SOURCE: clears the expression-emission nesting count. */
+void scr_compat_reset_expression_depth(void);
 int32_t EmitExpressionList(scr_ast_list_head_t *list);
 scr_ast_list_item_t *GetSingleParameter(scr_ast_list_head_t *list);
 void AddExpressionListOpcodePos(scr_ast_list_head_t *list);

@@ -10,8 +10,14 @@
 namespace {
 
 enum : int32_t {
-    GENERIC_PARSER_TEXT_POOL_SIZE = 10240
+    GENERIC_PARSER_TEXT_POOL_SIZE = 10240,
+    /* NOT_FROM_ORIGINAL_SOURCE: nesting limit for CGPGroup::Parse; shipped
+     * effect files nest groups at most two deep. */
+    GENERIC_PARSER_MAX_GROUP_DEPTH = 32
 };
+
+/* NOT_FROM_ORIGINAL_SOURCE: current CGPGroup::Parse group nesting depth. */
+int32_t coduomp_genericParserGroupDepth;
 
 } // namespace
 
@@ -652,9 +658,17 @@ bool CGPGroup::Parse(char **data, CTextPool **activePool)
         token = GetToken(data, true, true);
 
         if (std::strcmp(token, "{") == 0) {
+            /* NOT_FROM_ORIGINAL_SOURCE: nested groups recurse once per
+             * level, so their depth is bounded to keep the stack finite. */
+            if (coduomp_genericParserGroupDepth >= GENERIC_PARSER_MAX_GROUP_DEPTH) {
+                return false;
+            }
             CGPGroup *group = AddGroup(key, activePool);
             group->SetWriteable(writeable);
-            if (!group->Parse(data, activePool)) {
+            ++coduomp_genericParserGroupDepth;
+            const bool groupParsed = group->Parse(data, activePool);
+            --coduomp_genericParserGroupDepth;
+            if (!groupParsed) {
                 return false;
             }
         } else if (std::strcmp(token, "[") == 0) {

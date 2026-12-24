@@ -31,6 +31,13 @@ enum {
     SCRIPT_PARSE_INITIAL_START_STATE = 3
 };
 
+/* NOT_FROM_ORIGINAL_SOURCE: compound assignment emits its target expression
+ * twice (EmitBinaryEqualsOperatorExpression), so each parsed cross-script
+ * reference can write at most this many pending-load records. */
+#define SCRIPT_PENDING_LOAD_RECORDS_PER_REFERENCE 2
+
+scr_script_load_record_t *scr_compat_pendingScriptLoadEnd;
+
 /* Source: CoDUOMP.exe 0x0047fe10..0x0047fe45.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047fe10_0047fe45.mcode. */
 qboolean Scr_IsIdentifier(const char *text)
@@ -408,6 +415,9 @@ void ScriptCompile(scr_ast_script_root_t *script,
     script_activeAnimTreeHandle = 0;
     script_codegenMode = SCRIPT_CODEGEN_MODE_INTERN_STRINGS;
     script_codeNeedsDeferredCheck = qfalse;
+    /* NOT_FROM_ORIGINAL_SOURCE: a compile error leaves the expression nesting
+     * count of the aborted compile behind. */
+    scr_compat_reset_expression_depth();
 
     int32_t pendingLoadCapacity = script_pendingScriptLoadCount;
     scr_script_load_record_t *pendingLoads = NULL;
@@ -421,12 +431,18 @@ void ScriptCompile(scr_ast_script_root_t *script,
             return;
         }
 
+        /* NOT_FROM_ORIGINAL_SOURCE: reserve a record for every emission of a
+         * parsed reference, not only one per parse, so AddFilePrecache never
+         * writes past this storage. */
+        pendingLoadCapacity *= SCRIPT_PENDING_LOAD_RECORDS_PER_REFERENCE;
         uint32_t pendingLoadBytes =
             (uint32_t)pendingLoadCapacity *
             (uint32_t)sizeof(*pendingLoads);
         pendingLoads = SCRIPT_HOST_ALLOCA((size_t)pendingLoadBytes);
     }
     script_pendingScriptLoadCursor = pendingLoads;
+    scr_compat_pendingScriptLoadEnd =
+        pendingLoads != NULL ? pendingLoads + pendingLoadCapacity : NULL;
 
     EmitOpcode(SCRIPT_OPCODE_END, 0, 0);
     EmitThreadList(script->entries);
@@ -436,7 +452,15 @@ void ScriptCompile(scr_ast_script_root_t *script,
     SCRIPT_HUNK_COMMIT_TEMP();
     SCRIPT_HUNK_CLEAR_TEMP_HIGH();
 
-    int32_t pendingLoadCount = script_pendingScriptLoadCount;
+    /* NOT_FROM_ORIGINAL_SOURCE: load every record AddFilePrecache wrote.
+     * script_pendingScriptLoadCount is the parse count minus release-mode
+     * developer-block emissions, and a compound-assignment target in a
+     * developer block is emitted twice, so that count can drop below the
+     * number of records written outside developer blocks. */
+    const int32_t pendingLoadCount =
+        pendingLoads != NULL
+            ? (int32_t)(script_pendingScriptLoadCursor - pendingLoads)
+            : 0;
     for (int32_t index = 0; index < pendingLoadCount; ++index) {
         const char *filename =
             SL_ConvertToString(pendingLoads[index].filenameHandle);

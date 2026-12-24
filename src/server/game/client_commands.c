@@ -1061,6 +1061,20 @@ void G_SayTo(gentity_t *ent, gentity_t *other, int mode, int color,
            command, prefix, SAY_COLOR_ESCAPE, color, message));
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: one chat line is one log record, so line breaks
+ * in a client's message are logged as spaces; the delivered chat is unchanged. */
+static const char *game_compat_chat_log_text(const char *message, char *buffer, size_t bufferSize)
+{
+    size_t length = 0;
+
+    for (; message[length] != '\0' && length + 1 < bufferSize; ++length) {
+        const char character = message[length];
+        buffer[length] = (character == '\n' || character == '\r') ? ' ' : character;
+    }
+    buffer[length] = '\0';
+    return buffer;
+}
+
 /* VERIFIED_DECOMPILER(0x4b949, 5b949_G_Say.c, VERIFY-CLIENT-COMMANDS-CHAT-TEAM-2026-06-17): DATAFLOW_VERIFIED - mode fallback, clean name, team/dead prefixes, log formats, location prefixes, text copy, dedicated print, fanout, and target send checked. */
 void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *message)
 {
@@ -1069,6 +1083,7 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *message)
     char text[SAY_TEXT_COPY_SIZE];
     char namePrefix[SAY_NAME_BUFFER_SIZE];
     char messagePrefix[SAY_PREFIX_BUFFER_SIZE];
+    char logMessage[MAX_STRING_CHARS];
     const char *teamColor;
     const char *teamName;
     const char *squadName;
@@ -1114,7 +1129,8 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *message)
                        : "GAME_ALLIES";
         senderGuid = trap_GetGuid((uint32_t)ent->s.number);
         G_LogPrintf("sayteam;%d;%d;%s;%s\n",
-                    senderGuid, ent->s.number, cleanName, message);
+                    senderGuid, ent->s.number, cleanName,
+                    game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
 
         if (Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE) == 0) {
             Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
@@ -1151,7 +1167,8 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *message)
                         : "PATCH_1_5_SQUADBRAVO";
         senderGuid = trap_GetGuid((uint32_t)ent->s.number);
         G_LogPrintf("saysquad;%d;%d;%s;%s\n",
-                    senderGuid, ent->s.number, cleanName, message);
+                    senderGuid, ent->s.number, cleanName,
+                    game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
 
         if (Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE) == 0) {
             Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
@@ -1169,7 +1186,8 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *message)
         int senderGuid = trap_GetGuid((uint32_t)ent->s.number);
 
         G_LogPrintf("say;%d;%d;%s;%s\n",
-                    senderGuid, ent->s.number, cleanName, message);
+                    senderGuid, ent->s.number, cleanName,
+                    game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
         Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
                     "%s%s%s: ", namePrefix, cleanName, SAY_COLOR_RESET);
         color = SAY_COLOR_ALL;
@@ -1271,6 +1289,7 @@ void Cmd_Tell_f(gentity_t *ent)
     char arg[MAX_STRING_CHARS];
     char senderName[TELL_NAME_BUFFER_SIZE];
     char targetName[TELL_NAME_BUFFER_SIZE];
+    char logMessage[MAX_STRING_CHARS];
     const char *message;
     gentity_t *target;
     int targetClientNum;
@@ -1304,7 +1323,7 @@ void Cmd_Tell_f(gentity_t *ent)
     G_LogPrintf("tell;%d;%d;%s;%d;%d;%s;%s\n",
                 senderGuid, ent->s.number, senderName,
                 targetGuid, target->s.number, targetName,
-                message);
+                game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
 
     G_Say(ent, target, TELL_MODE, message);
     G_Say(ent, ent, TELL_MODE, message);
@@ -1585,6 +1604,18 @@ static int game_compat_command_callvote_client_from_arg(const char *command,
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: helper for callvote command allow-cvar dispatch. */
+/* NOT_FROM_ORIGINAL_SOURCE: vote strings are executed as console text, so a
+ * line break or other control byte in a client argument must not reach them. */
+static qboolean game_compat_callvote_has_control_byte(const char *text)
+{
+    for (; *text != '\0'; ++text) {
+        if ((uint8_t)*text < (uint8_t)' ') {
+            return qtrue;
+        }
+    }
+    return qfalse;
+}
+
 static qboolean game_compat_command_callvote_allowed_cvar(const char *command,
                                               int *allowVote)
 {
@@ -1686,7 +1717,8 @@ void Cmd_CallVote_f(gentity_t *ent)
 
     trap_Argv(1, command, CALLVOTE_ARG_BUFFER_SIZE);
     trap_Argv(2, arg, CALLVOTE_ARG_BUFFER_SIZE);
-    if (strchr(command, ';') != NULL || strchr(arg, ';') != NULL) {
+    if (strchr(command, ';') != NULL || strchr(arg, ';') != NULL ||
+        game_compat_callvote_has_control_byte(command) || game_compat_callvote_has_control_byte(arg)) {
         game_compat_command_send_literal_status(ent, "e \"GAME_INVALIDVOTESTRING\"");
         return;
     }
@@ -1729,7 +1761,7 @@ void Cmd_CallVote_f(gentity_t *ent)
         }
 
         trap_Argv(3, mapName, CALLVOTE_MAPNAME_BUFFER_SIZE);
-        if (trap_MapExists(mapName) == 0) {
+        if (game_compat_callvote_has_control_byte(mapName) || trap_MapExists(mapName) == 0) {
             trap_SendServerCommand((uint32_t)(int)(ent - g_entities),
                                    COMMAND_SEND_UNRELIABLE,
                                    "e \"\x15" "the server doesn't have that map\"");

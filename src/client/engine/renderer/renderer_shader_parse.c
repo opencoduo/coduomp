@@ -307,9 +307,9 @@ void ScanAndLoadShaderFiles(void)
         shaderTextLength += ri.FS_ReadFile(
             fileName, (void **)&fileBuffers[fileIndex]);
         if (fileBuffers[fileIndex] == NULL) {
-            ri.Error(
-                ERR_DROP,
-                va("EXE_ERR_COULDNT_LOAD\x15%s", fileName));
+            /* NOT_FROM_ORIGINAL_SOURCE: the file name is a format argument,
+             * not part of the format string. */
+            ri.Error(ERR_DROP, "EXE_ERR_COULDNT_LOAD\x15%s", fileName);
         }
     }
 
@@ -6980,6 +6980,13 @@ qboolean ParseStage(
         }
 
         if (Q_stricmp(token, "map") == 0) {
+            /* NOT_FROM_ORIGINAL_SOURCE: a bundle holds at most as many
+             * animation frames as its image array. */
+            if (bundle->numImageAnimations >= (int32_t)(sizeof(bundle->image) / sizeof(bundle->image[0]))) {
+                ri.Printf(R_PRINT_WARNING, "WARNING: too many 'map' specifications in shader '%s'\n",
+                          rendererParsedShader.name);
+                return qfalse;
+            }
             image_t **outImage =
                 &bundle->image[bundle->numImageAnimations];
 
@@ -7153,6 +7160,13 @@ qboolean ParseStage(
                     return qfalse;
                 }
 
+                /* NOT_FROM_ORIGINAL_SOURCE: a bundle holds at most as many
+                 * animation frames as its image array. */
+                if (bundle->numImageAnimations >= (int32_t)(sizeof(bundle->image) / sizeof(bundle->image[0]))) {
+                    ri.Printf(R_PRINT_WARNING, "WARNING: too many 'cubeMap' specifications in shader '%s'\n",
+                              rendererParsedShader.name);
+                    return qfalse;
+                }
                 bundle->image[bundle->numImageAnimations] =
                     image;
                 if (bundle->numImageAnimations == 0)
@@ -8048,6 +8062,13 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
             }
 
             if (stageActive != qfalse) {
+                /* NOT_FROM_ORIGINAL_SOURCE: a shader holds at most
+                 * R_MAX_SHADER_STAGES active stages. */
+                if (activeStageCount >= R_MAX_SHADER_STAGES) {
+                    ri.Printf(R_PRINT_WARNING, "WARNING: too many stages in shader '%s'\n",
+                              rendererParsedShader.name);
+                    return qfalse;
+                }
                 shaderStage_t *const stage =
                     &rendererParsedShaderStages[activeStageCount];
                 texModInfo_t (*const texMods)

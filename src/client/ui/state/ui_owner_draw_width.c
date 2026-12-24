@@ -1,5 +1,6 @@
 #include "../module/ui_functions.h"
 #include "client/common/client_legacy_crt.h"
+#include "client/common/client_format_validation.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -86,11 +87,15 @@ int32_t UI_OwnerDrawWidth(int32_t ownerDraw, int32_t font, float scale)
             va("ui_lastServerRefreshServers_%i", ui_netSource)));
         int32_t players = coduo_crt_atoi(UI_Cvar_VariableString(
             va("ui_lastServerRefreshPlayers_%i", ui_netSource)));
-        Com_sprintf(ui_ownerDrawWidthBuffer,
-                    sizeof(ui_ownerDrawWidthBuffer),
-                    UI_SafeTranslateString("GMI_EXE_REFRESHTOTALS"),
-                    players, servers);
-        text = ui_ownerDrawWidthBuffer;
+        const char *const format = UI_SafeTranslateString("GMI_EXE_REFRESHTOTALS");
+        /* NOT_FROM_ORIGINAL_SOURCE: accept only the two-integer conversion
+         * contract supplied by this call site, as UI_DrawServerRefreshTotals does. */
+        if (client_compat_validate_format_signature(format, "ii") == qfalse) {
+            text = format;
+        } else {
+            Com_sprintf(ui_ownerDrawWidthBuffer, sizeof(ui_ownerDrawWidthBuffer), format, players, servers);
+            text = ui_ownerDrawWidthBuffer;
+        }
         break;
     }
     default:
