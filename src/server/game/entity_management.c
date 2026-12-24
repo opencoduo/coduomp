@@ -1845,7 +1845,10 @@ void misc_spawner_think(gentity_t *ent)
 {
     const char *spawnItemName = SL_ConvertToString(ent->spawnItem);
     gitem_t *item = BG_FindItem(spawnItemName);
-    gentity_t *dropped = Drop_Item(ent, item, 0.0f, 0);
+    /* NOT_FROM_ORIGINAL_SOURCE: BG_FindItem returns NULL for an unknown
+     * spawnitem, and Drop_Item requires an item. A missing item takes the
+     * existing failed-to-drop warning instead of being dropped. */
+    gentity_t *dropped = item != NULL ? Drop_Item(ent, item, 0.0f, 0) : NULL;
 
     if (dropped == NULL) {
         G_Printf("-----> WARNING <-------\n");
