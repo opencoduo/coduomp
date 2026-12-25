@@ -124,6 +124,22 @@ qboolean Cvar_ValidateString(const char *name)
                : qfalse;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: a full cvar table is a fatal error, so names
+ * supplied by a server may create a cvar only while this many slots remain
+ * for the local game. Existing cvars can always be set. */
+enum { CODUO_CVAR_REMOTE_CREATE_RESERVE = 256 };
+
+/* NOT_FROM_ORIGINAL_SOURCE: returns qtrue when a server-supplied name is
+ * valid and either already exists or still fits outside the local reserve. */
+qboolean coduo_compat_cvar_remote_set_allowed(const char *name)
+{
+    if (Cvar_ValidateString(name) == qfalse)
+        return qfalse;
+    if (Cvar_FindVar(name) != NULL)
+        return qtrue;
+    return cvar_numIndexes < CVAR_MAX_COUNT - CODUO_CVAR_REMOTE_CREATE_RESERVE ? qtrue : qfalse;
+}
+
 /* Source: CoDUOMP.exe 0x0043d8f0..0x0043d932.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0043d8f0_0043d933.mcode.
  * Name: exact same-module Mac symbol Cvar_FindVar. */

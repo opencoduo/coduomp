@@ -3,6 +3,7 @@
 #include "qcommon/com_parse.h"
 #include "compat/crt/atoi_compat.h"
 #include "compat/coduo_int32_bits.h"
+#include "compat/coduo_os_random.h"
 #include "compat/crt/random_compat.h"
 #include "filesystem/filesystem.h"
 #include "qcommon/net_compare.h"
@@ -97,8 +98,15 @@ void SV_GetChallenge(netadr_t from)
         const uint32_t randomLow =
             (uint32_t)coduo_server_rand();
 
+        /* NOT_FROM_ORIGINAL_SOURCE: the two rand() draws above remain, and
+         * operating-system bits below the sign bit are mixed in so the number
+         * cannot be predicted from earlier challenges. */
+        uint32_t unpredictableBits = 0;
+        (void)coduo_os_random_bytes(&unpredictableBits, sizeof(unpredictableBits));
+        unpredictableBits &= (uint32_t)INT32_MAX;
+
         challenge->challengeNumber = coduo_int32_from_bits(
-            randomHigh ^ randomLow ^ (uint32_t)svs.time);
+            randomHigh ^ randomLow ^ (uint32_t)svs.time ^ unpredictableBits);
         challenge->address = from;
         challenge->authorizeStartTime = svs.realTime;
         challenge->firstPingMsec = 0;

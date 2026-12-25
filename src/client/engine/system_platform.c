@@ -3,6 +3,7 @@
 #include "client/common/client_legacy_crt.h"
 #include "client/cgame.h"
 #include "filesystem/filesystem.h"
+#include "filesystem/filesystem_path_security.h"
 #include "qcommon/game_module_abi_types.h"
 #include "networking/net_address.h"
 #include "platform/dynamic_library_boundary.h"
@@ -1183,6 +1184,10 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
     baseGame = cvar != NULL ? cvar->string : emptyString;
     cvar = Cvar_FindVar("fs_game");
     game = cvar != NULL ? cvar->string : emptyString;
+    /* NOT_FROM_ORIGINAL_SOURCE: a game directory that would leave the base
+     * path is not searched, as the filesystem already refuses it. */
+    if (game[0] != '\0' && coduo_compat_path_is_safe_relative(game) == qfalse)
+        game = emptyString;
 
     FS_BuildOSPath_Internal(basePath, game, dllName, dllPath, qfalse);
 

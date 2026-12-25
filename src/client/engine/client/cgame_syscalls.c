@@ -301,6 +301,12 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         Cvar_Update(CG_PTR(vmCvar_t, 1));
         return 0;
     case CG_CVAR_SET:
+        /* NOT_FROM_ORIGINAL_SOURCE: the cgame forwards server-supplied names
+         * here; an invalid name or a full cvar table would be fatal. */
+        if (coduo_compat_cvar_remote_set_allowed(CG_STRING(1)) == qfalse) {
+            Com_Printf("cgame cvar %s not accepted; ignored\n", CG_STRING(1));
+            return 0;
+        }
         Cvar_Set(CG_STRING(1), CG_STRING(2));
         /* NOT_FROM_ORIGINAL_SOURCE: cgame updates its policy inside the frame
          * scope, before drawing. Refresh both frontend and deferred transforms

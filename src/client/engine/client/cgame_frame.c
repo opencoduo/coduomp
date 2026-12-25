@@ -837,7 +837,11 @@ void CL_PacketEvent(netadr_t from, msg_t *message, int32_t time)
     const int32_t oldestReliableSequence = (int32_t)(
         (uint32_t)clc.reliableSequence -
         (uint32_t)CODUO_RELIABLE_COMMAND_COUNT);
-    if (clc.reliableAcknowledge < oldestReliableSequence) {
+    /* NOT_FROM_ORIGINAL_SOURCE: a server acknowledges only commands already
+     * sent, so an acknowledgement ahead of the sequence is treated like one
+     * that is too old. CL_WritePacket resends from the acknowledgement up to
+     * the sequence one command at a time. */
+    if (clc.reliableAcknowledge < oldestReliableSequence || clc.reliableAcknowledge > clc.reliableSequence) {
         clc.reliableAcknowledge = clc.reliableSequence;
         return;
     }

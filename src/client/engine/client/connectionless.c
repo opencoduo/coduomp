@@ -206,6 +206,13 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
                 "Unwanted challenge response received.  Ignored.\n");
             return;
         }
+        /* NOT_FROM_ORIGINAL_SOURCE: like connectResponse, a challenge is
+         * accepted only from the server being connected to, which stays the
+         * connection target. */
+        if (NET_CompareBaseAdr(address, clc.serverAddress) == qfalse) {
+            Com_Printf("challengeResponse from a different address.  Ignored.\n");
+            return;
+        }
 
         clc.challenge = coduo_crt_atoi(Cmd_Argv(1));
         clc.onlyVisibleClients =
@@ -272,6 +279,10 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         return;
     }
     if (Q_stricmp(command, "echo") == 0) {
+        /* NOT_FROM_ORIGINAL_SOURCE: no engine sends an out-of-band echo, so
+         * the reply is returned only to the server being joined or played. */
+        if (cls.state == CA_DISCONNECTED || NET_CompareBaseAdr(address, clc.serverAddress) == qfalse)
+            return;
         NET_OutOfBandPrint(NS_CLIENT, address, "%s", Cmd_Argv(1));
         return;
     }
