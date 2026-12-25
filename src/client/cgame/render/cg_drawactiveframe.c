@@ -20,6 +20,31 @@ enum {
     CG_FRAME_VIEW_KICK_FLAG_0x80000 = 0x80000
 };
 
+/* NOT_FROM_ORIGINAL_SOURCE: the original frame's out-of-range cg_weaponSelect
+ * repair (0x30042650..0x300426b5), factored so it can also run straight after
+ * the per-frame cvar refresh. */
+static void cgame_compat_repair_weapon_select(void)
+{
+    int32_t slot;
+
+    CG_Printf(cg_invalidWeaponSelectWarning,
+                     cg_weaponSelect_vmCvar.integer, bg_numWeapons);
+
+    /* 0x3004266f..0x300426b5: replay every nonzero inventory-slot byte
+     * through cg_weaponSelect, then leave the cvar at the literal "0". */
+    for (slot = 1; slot < WEAPSLOT_COUNT; ++slot) {
+        if (cg.predictedPlayerState.weaponSlots[slot] != 0) {
+            /* 0x3004267e: MOVSX EDX,AL — the slot byte is SIGN-extended
+             * into va("%i", ...), despite the unsigned storage. */
+            trap_Cvar_Set(
+                cg_weaponSelectCvarName,
+                va("%i",
+                   (int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slot]));
+        }
+    }
+    trap_Cvar_Set(cg_weaponSelectCvarName, "0");
+}
+
 void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
                         qboolean demoPlayback, int32_t lockedViewFace,
                         int32_t lockedViewSize, qboolean drawFrame)
@@ -64,6 +89,13 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     for (i = 0; i < CG_CVAR_TABLE_COUNT; ++i) {
         cgame_syscall(CG_CVAR_UPDATE,
                       (intptr_t)cg_cvarTable[i].vmCvar);
+    }
+    /* NOT_FROM_ORIGINAL_SOURCE: the selected weapon indexes the weapon table
+     * during snapshot processing and in weapon commands run between frames,
+     * so an out-of-range value is repaired as soon as it is refreshed. */
+    if (cg_weaponSelect_vmCvar.integer < 0 || cg_weaponSelect_vmCvar.integer > bg_numWeapons) {
+        cgame_compat_repair_weapon_select();
+        cgame_syscall(CG_CVAR_UPDATE, (intptr_t)&cg_weaponSelect_vmCvar);
     }
 
     /* Asset-registration status text owns the frame until it is cleared. */
@@ -180,24 +212,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     cg.refdef.time = cg.time;
 
     if (cg_weaponSelect_vmCvar.integer < 0 || cg_weaponSelect_vmCvar.integer > bg_numWeapons) {
-        int32_t slot;
-
-        CG_Printf(cg_invalidWeaponSelectWarning,
-                         cg_weaponSelect_vmCvar.integer, bg_numWeapons);
-
-        /* 0x3004266f..0x300426b5: replay every nonzero inventory-slot byte
-         * through cg_weaponSelect, then leave the cvar at the literal "0". */
-        for (slot = 1; slot < WEAPSLOT_COUNT; ++slot) {
-            if (cg.predictedPlayerState.weaponSlots[slot] != 0) {
-                /* 0x3004267e: MOVSX EDX,AL — the slot byte is SIGN-extended
-                 * into va("%i", ...), despite the unsigned storage. */
-                trap_Cvar_Set(
-                    cg_weaponSelectCvarName,
-                    va("%i",
-                       (int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slot]));
-            }
-        }
-        trap_Cvar_Set(cg_weaponSelectCvarName, "0");
+        cgame_compat_repair_weapon_select();
     }
 
     shellshockBlend = cg.zoomSensitivity;
