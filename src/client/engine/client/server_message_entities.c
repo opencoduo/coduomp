@@ -942,6 +942,20 @@ void CL_ParseDownload(msg_t *message)
  * Name and role: same-module Mac symbol CL_SystemInfoChanged. The system-info
  * configstring is index 1; the Windows source uses two 8192-byte Info_NextPair
  * work buffers before force-setting the received cvars. */
+/* NOT_FROM_ORIGINAL_SOURCE: cl_executeString and activeAction are run by the
+ * client frame, nextdemo by the demo player, and nextmap when a cinematic
+ * ends; a server's system info never legitimately carries them. */
+static qboolean coduomp_systeminfo_cvar_is_command_text(const char *name)
+{
+    static const char *const commandTextCvars[] = {"cl_executeString", "activeAction", "nextdemo", "nextmap"};
+
+    for (size_t i = 0; i < sizeof(commandTextCvars) / sizeof(commandTextCvars[0]); ++i) {
+        if (Q_stricmp(name, commandTextCvars[i]) == 0)
+            return qtrue;
+    }
+    return qfalse;
+}
+
 void CL_SystemInfoChanged(void)
 {
     const char *const systemInfo =
@@ -980,6 +994,12 @@ void CL_SystemInfoChanged(void)
             Info_NextPair(&cursor, key, value);
             if (key[0] == '\0')
                 break;
+            /* NOT_FROM_ORIGINAL_SOURCE: the server may not set the cvars
+             * whose values the client runs as console commands. */
+            if (coduomp_systeminfo_cvar_is_command_text(key) != qfalse) {
+                Com_Printf("Server attempted to set %s; ignored\n", key);
+                continue;
+            }
             Cvar_Set(key, value);
         }
     }
