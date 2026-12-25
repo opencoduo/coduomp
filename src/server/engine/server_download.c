@@ -14,6 +14,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum {
     SERVER_DOWNLOAD_FAILURE_BLOCK = 0,
@@ -220,6 +221,20 @@ qboolean SV_CheckFallbackURL(void)
     return qtrue;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: clients request only the referenced .pk3 packs
+ * that FS_ComparePaks lists, so the server sends no other file type. */
+static qboolean coduomp_server_download_is_pack(const char *fileName)
+{
+    static const char packExtension[] = ".pk3";
+    const size_t extensionLength = sizeof(packExtension) - 1;
+    const size_t nameLength = strlen(fileName);
+
+    return nameLength > extensionLength &&
+                   Q_stricmp(fileName + nameLength - extensionLength, packExtension) == 0
+               ? qtrue
+               : qfalse;
+}
+
 void SV_WriteDownloadToClient(client_t *client, msg_t *message)
 {
     char errorText[MAX_STRING_CHARS];
@@ -265,6 +280,16 @@ void SV_WriteDownloadToClient(client_t *client, msg_t *message)
             MSG_WriteLong(message, SERVER_DOWNLOAD_FAILURE_SIZE);
             MSG_WriteString(message, errorText);
             client->download.fileName[0] = '\0';
+            return;
+        }
+
+        /* NOT_FROM_ORIGINAL_SOURCE: a non-pack request is answered as a file
+         * the server does not have. */
+        if (coduomp_server_download_is_pack(client->download.fileName) == qfalse) {
+            Com_Printf("clientDownload: %d : \"%s\" is not a pk3 file\n", clientNum, client->download.fileName);
+            Com_sprintf(errorText, sizeof(errorText), "EXE_AUTODL_FILENOTONSERVER\x15%s", client->download.fileName);
+            SV_BadDownload(client, message);
+            MSG_WriteString(message, errorText);
             return;
         }
 
