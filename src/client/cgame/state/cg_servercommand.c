@@ -7,6 +7,7 @@
 #include "compat/crt/msvc_compat.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 /* NOT_FROM_ORIGINAL_SOURCE: cl_executeString and activeAction are run by the
  * client frame, nextdemo by the demo player, and nextmap when a cinematic
@@ -131,6 +132,12 @@ void CG_ServerCommand(void)
          * values the client runs as console commands. */
         if (cgame_compat_server_cvar_is_command_text(name) != qfalse) {
             CG_Printf("Server attempted to set %s; ignored\n", name);
+            return;
+        }
+        /* NOT_FROM_ORIGINAL_SOURCE: the engine's Cvar_Set treats a name with
+         * a backslash, quote or semicolon as a fatal error; skip such names. */
+        if (strchr(name, '\\') != NULL || strchr(name, '"') != NULL || strchr(name, ';') != NULL) {
+            CG_Printf("Server sent invalid cvar name %s; ignored\n", name);
             return;
         }
         trap_Cvar_Set(name, CG_Argv(2));

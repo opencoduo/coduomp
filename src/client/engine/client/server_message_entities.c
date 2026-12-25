@@ -1000,6 +1000,12 @@ void CL_SystemInfoChanged(void)
                 Com_Printf("Server attempted to set %s; ignored\n", key);
                 continue;
             }
+            /* NOT_FROM_ORIGINAL_SOURCE: Cvar_Set treats an invalid name as a
+             * fatal error, so a key that is not a valid cvar name is skipped. */
+            if (Cvar_ValidateString(key) == qfalse) {
+                Com_Printf("Server sent invalid cvar name %s; ignored\n", key);
+                continue;
+            }
             Cvar_Set(key, value);
         }
     }
