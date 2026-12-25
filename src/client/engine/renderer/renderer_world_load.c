@@ -617,6 +617,15 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
             return;
         }
     }
+    if (nodeCount != 0) {
+        int32_t *const nodeDepths = ri.Hunk_AllocateTempMemory((size_t)nodeCount * sizeof(*nodeDepths));
+        const int32_t invalidNode = coduo_compat_bsp_invalid_node_tree_index(diskNodes, nodeCount, nodeDepths);
+        ri.Hunk_FreeTempMemory(nodeDepths);
+        if (invalidNode != CODUO_BSP_VALIDATION_VALID) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid node %i in %s", invalidNode, rendererWorldData.name);
+            return;
+        }
+    }
 
     for (int32_t nodeIndex = 0; nodeIndex < nodeCount; ++nodeIndex) {
         mnode_t *node =
@@ -1335,6 +1344,11 @@ qboolean R_GetEntityToken(char *buffer, int32_t bufferSize)
     return qfalse;
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: internal-tree nesting of the active
+ * R_FinishLoadingAABBTrees_r walk; R_LoadAABBTrees clears it, since an
+ * error drop can leave a stale count. */
+static int32_t coduomp_aabbTreeLoadDepth;
+
 /* Source: CoDUOMP.exe 0x0050d760..0x0050d843.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0050d760_0050d843.mcode.
  * Name and recursive two-argument signature: exact same-module Mac symbol
@@ -1369,6 +1383,15 @@ int32_t R_FinishLoadingAABBTrees_r(renderer_aabb_tree_t *tree,
         return nextTreeIndex;
     }
 
+    /* NOT_FROM_ORIGINAL_SOURCE: this load walk and the runtime AABB walks
+     * recurse once per tree level, so the nesting stays within the shared
+     * BSP tree depth limit. */
+    if (coduomp_aabbTreeLoadDepth >= CODUO_BSP_TREE_MAX_DEPTH) {
+        ri.Error(ERR_DROP, "\x15" "LoadMap: AABB tree too deep in %s", rendererWorldData.name);
+        return nextTreeIndex;
+    }
+    ++coduomp_aabbTreeLoadDepth;
+
     tree->children = &rendererWorldData.aabbTrees[nextTreeIndex];
     nextTreeIndex = (int32_t)(
         (uint32_t)nextTreeIndex + (uint32_t)tree->childCount);
@@ -1380,6 +1403,7 @@ int32_t R_FinishLoadingAABBTrees_r(renderer_aabb_tree_t *tree,
         ExpandBounds(child->bounds[0], child->bounds[1],
                      tree->bounds[0], tree->bounds[1]);
     }
+    --coduomp_aabbTreeLoadDepth;
     return nextTreeIndex;
 }
 
@@ -1424,6 +1448,7 @@ void R_LoadAABBTrees(const lump_t *aabbTreeLump)
     }
 
     int32_t treeIndex = 0;
+    coduomp_aabbTreeLoadDepth = 0;
     while (treeIndex < rendererWorldData.aabbTreeCount) {
         treeIndex = R_FinishLoadingAABBTrees_r(
             &rendererWorldData.aabbTrees[treeIndex], treeIndex + 1);
