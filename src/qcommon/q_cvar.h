@@ -23,6 +23,7 @@ cvar_t *Cvar_FindVar(const char *name);
 cvar_t *Cvar_Set2(const char *name, const char *value, qboolean force);
 void Cvar_Set(const char *name, const char *value);
 qboolean Cvar_ValidateString(const char *name);
+qboolean coduo_compat_cvar_remote_set_allowed(const char *name);
 void Cvar_Register(vmCvar_t *vmCvar, const char *name,
                    const char *defaultValue, uint32_t flags);
 void Cvar_Update(vmCvar_t *vmCvar);
