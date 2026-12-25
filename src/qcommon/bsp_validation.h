@@ -64,4 +64,39 @@ static inline int32_t coduo_compat_bsp_invalid_load_lump_index(const void *fileD
     return coduo_compat_bsp_invalid_lump_index(&boundedHeader, fileLength);
 }
 
+/* NOT_FROM_ORIGINAL_SOURCE: recursive BSP node and AABB tree walks use one
+ * native stack frame per level, so map trees are limited to this depth. The
+ * deepest shipped node tree is 150 levels and the deepest AABB tree is 9. */
+enum {
+    CODUO_BSP_TREE_MAX_DEPTH = 8192
+};
+
+/* NOT_FROM_ORIGINAL_SOURCE: the caller has already proven that every child
+ * node index exceeds its parent's and lies inside the node table. This adds
+ * that no node has two parents, so each root walk visits a node at most once,
+ * and that no node lies deeper than CODUO_BSP_TREE_MAX_DEPTH. nodeDepths is
+ * nodeCount entries of caller scratch. A nonnegative result identifies the
+ * first offending child node. */
+static inline int32_t coduo_compat_bsp_invalid_node_tree_index(const dnode_t *nodes, int32_t nodeCount,
+                                                               int32_t *nodeDepths)
+{
+    for (int32_t nodeIndex = 0; nodeIndex < nodeCount; ++nodeIndex)
+        nodeDepths[nodeIndex] = 0;
+
+    for (int32_t nodeIndex = 0; nodeIndex < nodeCount; ++nodeIndex) {
+        /* A node no parent names (the root included) starts its own walk. */
+        const int32_t depth = nodeDepths[nodeIndex] != 0 ? nodeDepths[nodeIndex] : 1;
+        for (int32_t childIndex = 0; childIndex < 2; ++childIndex) {
+            const int32_t child = nodes[nodeIndex].children[childIndex];
+            if (child < 0)
+                continue;
+            if (nodeDepths[child] != 0 || depth >= CODUO_BSP_TREE_MAX_DEPTH)
+                return child;
+            nodeDepths[child] = depth + 1;
+        }
+    }
+
+    return CODUO_BSP_VALIDATION_VALID;
+}
+
 #endif

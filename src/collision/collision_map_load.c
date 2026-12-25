@@ -189,6 +189,13 @@ static qboolean coduo_compat_collision_bsp_references_are_valid(
             }
         }
     }
+    if (nodeCount != 0) {
+        int32_t *const nodeDepths = Hunk_AllocateTempMemoryInternal((size_t)nodeCount * sizeof(*nodeDepths));
+        const int32_t invalidNode = coduo_compat_bsp_invalid_node_tree_index(nodes, (int32_t)nodeCount, nodeDepths);
+        Hunk_FreeTempMemory(nodeDepths);
+        if (invalidNode != CODUO_BSP_VALIDATION_VALID)
+            return qfalse;
+    }
 
     const dleaf_t *const leafs =
         (const dleaf_t *)(fileBase + leafLump->fileofs);
