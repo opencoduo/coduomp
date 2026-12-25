@@ -279,6 +279,10 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         return;
     }
     if (Q_stricmp(command, "echo") == 0) {
+        /* NOT_FROM_ORIGINAL_SOURCE: no engine sends an out-of-band echo, so
+         * the reply is returned only to the server being joined or played. */
+        if (cls.state == CA_DISCONNECTED || NET_CompareBaseAdr(address, clc.serverAddress) == qfalse)
+            return;
         NET_OutOfBandPrint(NS_CLIENT, address, "%s", Cmd_Argv(1));
         return;
     }
