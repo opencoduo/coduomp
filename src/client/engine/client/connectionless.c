@@ -206,6 +206,13 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
                 "Unwanted challenge response received.  Ignored.\n");
             return;
         }
+        /* NOT_FROM_ORIGINAL_SOURCE: like connectResponse, a challenge is
+         * accepted only from the server being connected to, which stays the
+         * connection target. */
+        if (NET_CompareBaseAdr(address, clc.serverAddress) == qfalse) {
+            Com_Printf("challengeResponse from a different address.  Ignored.\n");
+            return;
+        }
 
         clc.challenge = coduo_crt_atoi(Cmd_Argv(1));
         clc.onlyVisibleClients =
