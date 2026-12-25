@@ -4,8 +4,23 @@
 
 #include "../client_recovered.h"
 #include "compat/crt/atof_compat.h"
+#include "compat/crt/msvc_compat.h"
 
 #include <stdlib.h>
+
+/* NOT_FROM_ORIGINAL_SOURCE: cl_executeString and activeAction are run by the
+ * client frame, nextdemo by the demo player, and nextmap when a cinematic
+ * ends; none is set by a server in the stock game scripts. */
+static qboolean cgame_compat_server_cvar_is_command_text(const char *name)
+{
+    static const char *const commandTextCvars[] = {"cl_executeString", "activeAction", "nextdemo", "nextmap"};
+
+    for (size_t i = 0; i < sizeof(commandTextCvars) / sizeof(commandTextCvars[0]); ++i) {
+        if (coduo_crt_stricmp(name, commandTextCvars[i]) == 0)
+            return qtrue;
+    }
+    return qfalse;
+}
 
 void CG_ServerCommand(void)
 {
@@ -112,6 +127,12 @@ void CG_ServerCommand(void)
     case 'v':   /* 0x3003b0da */
         /* 0x3003b0e4..0x3003b104: strncpy(name, argv1, 0x95); name[0x95] = 0. */
         Q_strncpyz(name, CG_Argv(1), (int32_t)sizeof(name));
+        /* NOT_FROM_ORIGINAL_SOURCE: a server may not set the cvars whose
+         * values the client runs as console commands. */
+        if (cgame_compat_server_cvar_is_command_text(name) != qfalse) {
+            CG_Printf("Server attempted to set %s; ignored\n", name);
+            return;
+        }
         trap_Cvar_Set(name, CG_Argv(2));
         return;
     case 'B': CG_MapRestart(qfalse); return;  /* 0x3003b12c */
