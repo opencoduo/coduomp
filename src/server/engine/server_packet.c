@@ -559,8 +559,13 @@ void SV_PacketEvent(netadr_t from, msg_t *message)
                 const int32_t reliableBacklog = (int32_t)(
                     (uint32_t)client->reliableSequence -
                     (uint32_t)client->reliableAcknowledge);
-                if (reliableBacklog <
-                    MAX_RELIABLE_COMMANDS) {
+                /* NOT_FROM_ORIGINAL_SOURCE: a client acknowledges only
+                 * commands already sent, so a backlog below zero (an
+                 * acknowledgement ahead of the sequence or far enough behind
+                 * to wrap) is treated like an overfull one. Gamestate resends
+                 * replay the backlog one command at a time. */
+                if (reliableBacklog >= 0 &&
+                    reliableBacklog < MAX_RELIABLE_COMMANDS) {
                     SV_Netchan_Decode(
                         client, message->data + message->readcount,
                         message->cursize - message->readcount);
