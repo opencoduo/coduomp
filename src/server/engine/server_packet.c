@@ -48,6 +48,74 @@ enum {
  * prior-command time. */
 static uint32_t sv_lastRemoteCommandTime;
 
+/* NOT_FROM_ORIGINAL_SOURCE: status and info replies are much larger than the
+ * queries that request them, so each source address and the server as a whole
+ * answer only a bounded number of queries per period. */
+enum {
+    CODUOMP_QUERY_ADDRESS_SLOT_COUNT = 256,
+    CODUOMP_QUERY_ADDRESS_BURST = 10,
+    CODUOMP_QUERY_ADDRESS_PERIOD_MSEC = 1000,
+    CODUOMP_QUERY_TOTAL_BURST = 50,
+    CODUOMP_QUERY_TOTAL_PERIOD_MSEC = 20
+};
+
+typedef struct coduomp_query_bucket_s {
+    netadr_t address;
+    uint32_t lastTime;
+    int32_t burst;
+} coduomp_query_bucket_t;
+
+static coduomp_query_bucket_t coduomp_queryAddressBuckets[CODUOMP_QUERY_ADDRESS_SLOT_COUNT];
+static coduomp_query_bucket_t coduomp_queryTotalBucket;
+
+/* NOT_FROM_ORIGINAL_SOURCE: leaky bucket; returns qtrue when the query is
+ * answered. Each elapsed period returns one unit of the burst allowance. */
+static qboolean coduomp_query_bucket_allows(coduomp_query_bucket_t *bucket, uint32_t now, int32_t burstLimit,
+                                            int32_t periodMsec)
+{
+    const int32_t interval = (int32_t)(now - bucket->lastTime);
+    const int32_t expired = interval / periodMsec;
+
+    if (interval < 0 || expired >= bucket->burst) {
+        bucket->burst = 0;
+        bucket->lastTime = now;
+    } else {
+        bucket->burst -= expired;
+        bucket->lastTime = now - (uint32_t)(interval % periodMsec);
+    }
+
+    if (bucket->burst >= burstLimit)
+        return qfalse;
+    ++bucket->burst;
+    return qtrue;
+}
+
+/* NOT_FROM_ORIGINAL_SOURCE: loopback queries are always answered; others pass
+ * the per-address limit and then the overall limit. */
+static qboolean coduomp_query_reply_allowed(netadr_t from)
+{
+    if (NET_IsLocalAddress(from) != qfalse)
+        return qtrue;
+
+    uint32_t hash = (uint32_t)from.type;
+    for (size_t i = 0; i < sizeof(from.ip); ++i)
+        hash = hash * 31u + from.ip[i];
+    for (size_t i = 0; i < sizeof(from.ipx); ++i)
+        hash = hash * 31u + from.ipx[i];
+
+    coduomp_query_bucket_t *const bucket = &coduomp_queryAddressBuckets[hash % CODUOMP_QUERY_ADDRESS_SLOT_COUNT];
+    if (bucket->lastTime == 0 || NET_CompareBaseAdr(bucket->address, from) == qfalse) {
+        memset(bucket, 0, sizeof(*bucket));
+        bucket->address = from;
+    }
+
+    const uint32_t now = Com_Milliseconds();
+    if (coduomp_query_bucket_allows(bucket, now, CODUOMP_QUERY_ADDRESS_BURST, CODUOMP_QUERY_ADDRESS_PERIOD_MSEC) == qfalse)
+        return qfalse;
+    return coduomp_query_bucket_allows(&coduomp_queryTotalBucket, now, CODUOMP_QUERY_TOTAL_BURST,
+                                       CODUOMP_QUERY_TOTAL_PERIOD_MSEC);
+}
+
 extern serverStatic_t svs;
 extern cvar_t *sv_maxclients;
 extern cvar_t *sv_disableClientConsole;
@@ -484,9 +552,13 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *message)
     }
 
     if (Q_stricmp(command, "getstatus") == 0) {
-        SVC_Status(from);
+        /* NOT_FROM_ORIGINAL_SOURCE: bounded reply rate. */
+        if (coduomp_query_reply_allowed(from) != qfalse)
+            SVC_Status(from);
     } else if (Q_stricmp(command, "getinfo") == 0) {
-        SVC_Info(from);
+        /* NOT_FROM_ORIGINAL_SOURCE: bounded reply rate. */
+        if (coduomp_query_reply_allowed(from) != qfalse)
+            SVC_Info(from);
     } else if (Q_stricmp(command, "getchallenge") == 0) {
         SV_GetChallenge(from);
     } else if (Q_stricmp(command, "connect") == 0) {
