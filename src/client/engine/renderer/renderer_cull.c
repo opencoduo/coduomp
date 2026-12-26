@@ -61,6 +61,7 @@ cull_result_t R_CullLocalBox(const vec3_t bounds[2])
                            (WIDE_FLOAT)transformed[j][1] * (WIDE_FLOAT)frust->normal[1]) +
                           (WIDE_FLOAT)transformed[j][0] * (WIDE_FLOAT)frust->normal[0];
             dists[j] = (float)distanceRaw;
+            (void)dists;
             if (distanceRaw > (WIDE_FLOAT)frust->distance) {
                 front = 1;
                 if (back)
