@@ -3,6 +3,8 @@
 #include "gl_api.h"
 #include "gl_state.h"
 
+#include "compat/coduo_int32_bits.h"
+
 #include <string.h>
 
 /* Original storage: fog count 0x04884dd4, nine 0x40-byte fog records at
@@ -233,8 +235,10 @@ void R_SetFog(int32_t fogIndex, int32_t fogStart, int32_t fogEnd,
     } else {
         rendererFogs[R_FOG_TRANSITION_TO].startTime =
             tr.refdef.time;
+        /* NOT_FROM_ORIGINAL_SOURCE: the transition time comes from server fog
+         * text; sum it with the original 32-bit wrap. */
         rendererFogs[R_FOG_TRANSITION_TO].finishTime =
-            tr.refdef.time + fogEnd;
+            coduo_wrap_add_i32(tr.refdef.time, fogEnd);
     }
 }
 
@@ -301,10 +305,12 @@ void R_SetFrameFog(void)
         to->finishTime = 0;
         current->dirty = qtrue;
     } else {
+        /* NOT_FROM_ORIGINAL_SOURCE: 32-bit wrapping differences, as the original
+         * SUB instructions compute for any transition time. */
         int32_t transitionDuration =
-            to->finishTime - to->startTime;
+            coduo_wrap_sub_i32(to->finishTime, to->startTime);
         const int32_t transitionElapsed =
-            currentTime - to->startTime;
+            coduo_wrap_sub_i32(currentTime, to->startTime);
         WIDE_FLOAT transitionFraction;
 
         if (transitionDuration <= 0)
