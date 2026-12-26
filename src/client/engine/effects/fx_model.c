@@ -62,7 +62,7 @@ DObj *CFxModel_Register(const char *name)
      * RegisterModel(name, 9), tests AX, and stores that renderer handle into
      * the DObj descriptor. This is not an SL_GetString call. */
     int16_t rendererModelHandle = (int16_t)
-        rendererExports.RegisterModel(name, FX_MODEL_RENDERER_LOAD_MODE);
+        re.RegisterModel(name, FX_MODEL_RENDERER_LOAD_MODE);
     if (rendererModelHandle == 0) {
         FxMem_FreeModel(&fxModelAllocator, registration);
         return NULL;

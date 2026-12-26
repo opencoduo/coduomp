@@ -187,8 +187,8 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     MSS_ErrorCleanup();
     Com_CleanupSkeletons();
     Com_ResetParseSessions();
-    if (rendererExports.ResetImageAllocations != NULL)
-        rendererExports.ResetImageAllocations();
+    if (re.ResetImageAllocations != NULL)
+        re.ResetImageAllocations();
     FS_ResetFiles();
 
     if (errorCode == ERR_DROP)

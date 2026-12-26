@@ -76,25 +76,25 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
             ownerDrawFlags &= ~UI_SHOW_NOTFAVORITESERVERS;
         }
         if ((ownerDrawFlags & UI_SHOW_NEWHIGHSCORE) != 0) {
-            if (ui_displayContextStorage.newHighScoreTime <
-                ui_displayContextStorage.context.realTime) {
+            if (uiInfo.newHighScoreTime <
+                uiInfo.context.realTime) {
                 visible = qfalse;
-            } else if (ui_displayContextStorage.soundHighScore &&
+            } else if (uiInfo.soundHighScore &&
                        trap_Cvar_VariableValue("sv_killserver") == 0.0f) {
                 trap_MSS_PlayLocalSoundAlias(ui_newHighScoreSound);
-                ui_displayContextStorage.soundHighScore = qfalse;
+                uiInfo.soundHighScore = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_NEWHIGHSCORE;
         }
         if ((ownerDrawFlags & UI_SHOW_NEWBESTTIME) != 0) {
-            if (ui_displayContextStorage.newBestTime <
-                ui_displayContextStorage.context.realTime) {
+            if (uiInfo.newBestTime <
+                uiInfo.context.realTime) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_NEWBESTTIME;
         }
         if ((ownerDrawFlags & UI_SHOW_DEMOAVAILABLE) != 0) {
-            if (!ui_displayContextStorage.demoAvailable) {
+            if (!uiInfo.demoAvailable) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_DEMOAVAILABLE;

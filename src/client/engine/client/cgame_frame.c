@@ -1291,7 +1291,7 @@ void CL_DrawString(int32_t x, int32_t y, const char *text,
 int32_t CL_SaveCgameState(int32_t bufferSize, uint8_t *buffer)
 {
     const int32_t fogStateBytes =
-        rendererExports.SaveFogState(buffer, (uint32_t)bufferSize);
+        re.SaveFogState(buffer, (uint32_t)bufferSize);
     const int32_t cgameStateBytes = (int32_t)VM_Call(
         cgvm, CGVM_SAVE_STATE,
         (intptr_t)(buffer + fogStateBytes),
@@ -1307,7 +1307,7 @@ int32_t CL_SaveCgameState(int32_t bufferSize, uint8_t *buffer)
 int32_t CL_RestoreCgameState(int32_t bufferSize, uint8_t *buffer)
 {
     const int32_t fogStateBytes =
-        rendererExports.RestoreFogState(buffer, (uint32_t)bufferSize);
+        re.RestoreFogState(buffer, (uint32_t)bufferSize);
     const int32_t cgameStateBytes = (int32_t)VM_Call(
         cgvm, CGVM_RESTORE_STATE,
         (intptr_t)(buffer + fogStateBytes),

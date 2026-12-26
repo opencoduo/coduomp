@@ -19,7 +19,7 @@ extern cvar_t *showpackets;
 extern cvar_t *showdrop;
 extern cvar_t *net_profile;
 extern cvar_t *net_showprofile;
-extern cvar_t *net_qport;
+extern cvar_t *qport;
 extern cvar_t *net_lanauthorize;
 extern netProfileMode_t net_profileActiveMode;
 qboolean Sys_GetPacket(netadr_t *address, msg_t *message);

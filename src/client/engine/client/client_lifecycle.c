@@ -694,11 +694,11 @@ void CL_ResetPureClientAtServer(void)
  * StatMon clears occur only when a renderer shutdown callback is installed. */
 void CL_ShutdownRef(void)
 {
-    if (rendererExports.Shutdown == NULL)
+    if (re.Shutdown == NULL)
         return;
 
-    rendererExports.Shutdown(qtrue);
-    memset(&rendererExports, 0, sizeof(rendererExports));
+    re.Shutdown(qtrue);
+    memset(&re, 0, sizeof(re));
     StatMon_Reset();
 }
 
@@ -846,7 +846,7 @@ void CL_InitRef(void)
     if (exports == NULL)
         Com_Error(0, "EXE_ERR_COULDNT_INIT_REFRESH");
 
-    memcpy(&rendererExports, exports, sizeof(rendererExports));
+    memcpy(&re, exports, sizeof(re));
     (void)Cvar_Set2("cl_paused", "0", qtrue);
 }
 
@@ -910,14 +910,14 @@ void CL_DrawLogo(void)
     const float bottomHeight =
         (float)((WIDE_FLOAT)height - (WIDE_FLOAT)splitY);
 
-    rendererExports.SetColor(color);
-    rendererExports.StretchPic(
+    re.SetColor(color);
+    re.StretchPic(
         0.0f, 0.0f, width, splitY,
         0.0f, 0.0f, 1.0f, 1.0f, cls.logoShaderTop);
-    rendererExports.StretchPic(
+    re.StretchPic(
         0.0f, splitY, width, bottomHeight,
         0.0f, 0.0f, 1.0f, 1.0f, cls.logoShaderBottom);
-    rendererExports.SetColor(NULL);
+    re.SetColor(NULL);
 
     if (elapsed > cls.logoTotalDuration)
         cls.state = CA_DISCONNECTED;
@@ -986,9 +986,9 @@ void CL_PlayLogo_f(void)
         cls.logoFadeInDuration + fullDuration +
         cls.logoFadeOutDuration;
 
-    cls.logoShaderTop = rendererExports.RegisterShaderNoMip(
+    cls.logoShaderTop = re.RegisterShaderNoMip(
         va("%s1", imageName), CL_LOGO_SHADER_LOAD_MODE);
-    cls.logoShaderBottom = rendererExports.RegisterShaderNoMip(
+    cls.logoShaderBottom = re.RegisterShaderNoMip(
         va("%s2", imageName), CL_LOGO_SHADER_LOAD_MODE);
     cls.logoStartTime = cls.realtime + CL_LOGO_START_DELAY_MSEC;
 }
@@ -1399,8 +1399,8 @@ void CL_ShutdownAll(void)
 {
     CL_ShutdownCGame();
     CL_ShutdownUI();
-    if (rendererExports.Shutdown != NULL)
-        rendererExports.Shutdown(qfalse);
+    if (re.Shutdown != NULL)
+        re.Shutdown(qfalse);
 
     cls.uiStarted = qfalse;
     cls.rendererStarted = qfalse;

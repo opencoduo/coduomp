@@ -64,14 +64,14 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
         }
         if (ui_cachedServerInfoColumn != column ||
             ui_cachedServerInfoTime >
-                (int32_t)((uint32_t)ui_displayContextStorage.context.realTime +
+                (int32_t)((uint32_t)uiInfo.context.realTime +
                           (uint32_t)UI_SERVER_INFO_REFRESH_WINDOW)) {
             trap_LAN_GetServerInfo(
                 (int32_t)ui_netSource, ui_displayServers[index],
                 ui_cachedServerInfo, UI_SERVER_INFO_SIZE);
             ui_cachedServerInfoColumn = column;
             ui_cachedServerInfoTime =
-                ui_displayContextStorage.context.realTime;
+                uiInfo.context.realTime;
         }
 
         ping = coduo_crt_atoi(

@@ -7,9 +7,9 @@
 /* Original command-completion scratch state at CoDUOMP.exe 0x008ce4d8,
  * 0x008ce0c8, and 0x008ce0d8. CompleteCommand selects the prefix and clears
  * the count before enumerating command and cvar names through FindMatches. */
-const char *completionString;
-int32_t completionMatchCount;
-char completionShortestMatch[CON_COMPLETION_MATCH_SIZE];
+static const char *completionString;
+static int32_t matchCount;
+static char shortestMatch[CON_COMPLETION_MATCH_SIZE];
 
 /* Source: CoDUOMP.exe 0x0040de90..0x0040e057.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040de90_0040e058.mcode.
@@ -87,21 +87,21 @@ void CompleteCommand(void)
     if (*completionString == '/' || *completionString == '\\')
         ++completionString;
 
-    completionMatchCount = 0;
-    completionShortestMatch[0] = '\0';
+    matchCount = 0;
+    shortestMatch[0] = '\0';
     if (*completionString == '\0')
         return;
 
     Cmd_CommandCompletion(FindMatches);
     Cvar_CommandCompletion(FindMatches);
-    if (completionMatchCount == 0)
+    if (matchCount == 0)
         return;
 
     const console_input_field_t originalField = g_consoleField;
     Com_sprintf(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
-                "\\%s", completionShortestMatch);
+                "\\%s", shortestMatch);
 
-    if (completionMatchCount == 1) {
+    if (matchCount == 1) {
         if (Cmd_Argc() == 1) {
             Q_strcat(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE, " ");
         } else {
@@ -131,23 +131,23 @@ void FindMatches(const char *candidate)
     if (Q_stricmpn(completionString, candidate, prefixLength) != 0)
         return;
 
-    ++completionMatchCount;
-    if (completionMatchCount == 1) {
-        strncpy(completionShortestMatch, candidate,
+    ++matchCount;
+    if (matchCount == 1) {
+        strncpy(shortestMatch, candidate,
                 CON_COMPLETION_MATCH_SIZE - 1);
-        completionShortestMatch[CON_COMPLETION_MATCH_SIZE - 1] = '\0';
+        shortestMatch[CON_COMPLETION_MATCH_SIZE - 1] = '\0';
         return;
     }
 
     int32_t commonLength = 0;
     while (candidate[commonLength] != '\0' &&
            coduo_crt_tolower(
-               (int32_t)(signed char)completionShortestMatch[commonLength]) ==
+               (int32_t)(signed char)shortestMatch[commonLength]) ==
                coduo_crt_tolower(
                    (int32_t)(signed char)candidate[commonLength])) {
         ++commonLength;
     }
-    completionShortestMatch[commonLength] = '\0';
+    shortestMatch[commonLength] = '\0';
 }
 
 /* Source: CoDUOMP.exe 0x0040ddf0..0x0040de25.
@@ -157,9 +157,9 @@ void FindMatches(const char *candidate)
 void PrintMatches(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(completionShortestMatch);
+        (int32_t)strlen(shortestMatch);
 
-    if (Q_stricmpn(completionShortestMatch, candidate, prefixLength) == 0)
+    if (Q_stricmpn(shortestMatch, candidate, prefixLength) == 0)
         Com_Printf("    %s\n", candidate);
 }
 
@@ -170,9 +170,9 @@ void PrintMatches(const char *candidate)
 void PrintCvarMatches(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(completionShortestMatch);
+        (int32_t)strlen(shortestMatch);
 
-    if (Q_stricmpn(completionShortestMatch, candidate, prefixLength) == 0) {
+    if (Q_stricmpn(shortestMatch, candidate, prefixLength) == 0) {
         cvar_t *cvar = Cvar_FindVar(candidate);
         Com_Printf("    ^7%s = ^5%s^0\n", candidate,
                    cvar != NULL ? cvar->string : "");

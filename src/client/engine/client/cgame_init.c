@@ -91,10 +91,10 @@ void CL_InitRenderer(void)
         CL_CONSOLE_HORIZONTAL_MARGIN = 32
     };
 
-    rendererExports.BeginRegistration(&cls.rendererConfig);
-    cls.whiteShader = rendererExports.RegisterShader(
+    re.BeginRegistration(&cls.rendererConfig);
+    cls.whiteShader = re.RegisterShader(
         "white", CL_RENDERER_SHADER_LOAD_MODE);
-    cls.consoleShader = rendererExports.RegisterShader(
+    cls.consoleShader = re.RegisterShader(
         "console", CL_RENDERER_SHADER_LOAD_MODE);
 
     con_fieldWidthPixels =
@@ -325,7 +325,7 @@ void CL_InitCGame(void)
     Com_Printf("CL_InitCGame: %5.2f seconds\n",
                (double)elapsedMilliseconds * 0.001);
 
-    rendererExports.EndRegistration();
+    re.EndRegistration();
     if (Sys_LowPhysicalMemory() == qfalse) {
         Com_TouchMemory();
     }

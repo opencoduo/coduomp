@@ -33,8 +33,8 @@ enum {
 /* The shared patch-builder translation unit owns these collision-work values;
  * winding operations expose them because the original builders and winding
  * code use the same counters and temporary distance slots. */
-extern int32_t cm_windingActiveCount;
-extern int32_t cm_windingPeakActiveCount;
+extern int32_t c_active_windings;
+extern int32_t c_peak_windings;
 extern float cm_windingSplitDist;
 extern float cm_windingChopDist;
 

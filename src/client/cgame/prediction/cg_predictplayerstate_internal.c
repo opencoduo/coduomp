@@ -131,7 +131,7 @@ void CG_PredictPlayerState_Internal(void)
                       "33");
     }
 
-    cg_pmove.pmove_msec_min = pmove_fixed_vmCvar.integer;
+    cg_pmove.pmove_msec_min = pmove_fixed.integer;
     cg_pmove.pmove_msec_max = pmove_msec.integer;
 
     /* 0x30035821: the saved collision-entity slot ([ESP+0x34]) is zeroed ONCE at

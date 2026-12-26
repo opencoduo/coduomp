@@ -596,14 +596,14 @@ fx_effect_slot_t *FX_GetValidEffect(void)
     }
 
     if (com_statmon->integer != 0) {
-        statmonEntries[FX_STATMON_MAX_EFFECTS_ENTRY].expireTime =
+        stats[FX_STATMON_MAX_EFFECTS_ENTRY].expireTime =
             static_cast<int32_t>(
                 Sys_Milliseconds() +
                 static_cast<uint32_t>(FX_STATMON_WARNING_DURATION_MSEC));
 
-        if (statmonEntries[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle == 0 &&
+        if (stats[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle == 0 &&
             cls.rendererStarted != qfalse) {
-            statmonEntries[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle =
+            stats[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle =
                 RE_RegisterShaderNoMip(
                 fxMaxEffectsWarningShaderName,
                 FX_STATMON_SHADER_LOAD_MODE);

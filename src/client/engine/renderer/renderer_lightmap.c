@@ -17,7 +17,7 @@ enum {
 /* RE_LoadWorldMap owns the loaded BSP byte stream and the one world object
  * beginning at original 0x0388bee0. The name and disk-shader objects formerly
  * declared here as separate globals are fields at +0x00 and +0x84/+0x88. */
-uint8_t *rendererWorldFileBase;
+uint8_t *fileBase;
 world_t s_worldData;
 
 /* Source: CoDUOMP.exe 0x0050b270..0x0050b2c7, recovered from an executable
@@ -58,7 +58,7 @@ int32_t R_BuildLightmapMergability(
 {
     const dsurface_t *diskSurfaces =
         (const dsurface_t *)(
-            rendererWorldFileBase + surfaceLump->fileofs);
+            fileBase + surfaceLump->fileofs);
     const uint32_t lumpLength = (uint32_t)surfaceLump->filelen;
 
     if (lumpLength % sizeof(*diskSurfaces) != 0) {
@@ -249,7 +249,7 @@ void R_LoadLightmaps(
     renderer_lightmap_placement_t placements[R_MAX_LIGHTMAPS])
 {
     const uint8_t *lightmapPixels =
-        rendererWorldFileBase + lightmapLump->fileofs;
+        fileBase + lightmapLump->fileofs;
     int32_t lightmapDataLength = lightmapLump->filelen;
 
     R_SyncRenderThread();

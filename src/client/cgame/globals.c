@@ -4858,7 +4858,7 @@ vmCvar_t cg_letterbox_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x304570a0 (.data); cg_cvarTable[7] "cg_stereoSeparation.value". */
 vmCvar_t cg_stereoSeparation;
 /* Source: uo_cgame_mp_x86.dll 0x3044fde0 (.data); cg_cvarTable[8] "cg_shadows". */
-vmCvar_t cg_shadows_vmCvar;
+vmCvar_t cg_shadows;
 /* Source: uo_cgame_mp_x86.dll 0x304520c0 (.data); cg_cvarTable[9] "cg_draw2D". */
 vmCvar_t cg_draw2D;
 /* Source: uo_cgame_mp_x86.dll 0x30450a40 (.data); cg_cvarTable[10] "cg_drawStatus". */
@@ -4989,8 +4989,8 @@ vmCvar_t cg_chatHeight_vmCvar;
 vmCvar_t cg_predictItems;
 /* Source: uo_cgame_mp_x86.dll 0x30440460 (.data); cg_cvarTable[87] "cg_stats". */
 vmCvar_t cg_stats;
-/* Source: uo_cgame_mp_x86.dll 0x3052e6e0 (.data); cg_cvarTable[89] "pmove_fixed_vmCvar.integer". */
-vmCvar_t pmove_fixed_vmCvar;
+/* Source: uo_cgame_mp_x86.dll 0x3052e6e0 (.data); cg_cvarTable[89] "pmove_fixed.integer". */
+vmCvar_t pmove_fixed;
 /* Source: uo_cgame_mp_x86.dll 0x3044f960 (.data); cg_cvarTable[93] "cl_stanceTemp". */
 vmCvar_t cl_stanceTemp_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30421c00 (.data); cg_cvarTable[94] "cg_noTaunt". */

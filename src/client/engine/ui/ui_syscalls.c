@@ -136,29 +136,29 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
     case UI_FS_DELETE:
         return FS_Delete(UI_STRING(1));
     case UI_R_REGISTER_MODEL:
-        return rendererExports.RegisterModel(UI_STRING(1), UI_INT(2));
+        return re.RegisterModel(UI_STRING(1), UI_INT(2));
     case UI_R_REGISTER_SHADER_NO_MIP:
         /* The original command-25 jump-table target at 0x0041b8eb calls
          * renderer export slot 5 (0x049580b4), RegisterShaderNoMip. */
-        return rendererExports.RegisterShaderNoMip(UI_STRING(1), UI_INT(2));
+        return re.RegisterShaderNoMip(UI_STRING(1), UI_INT(2));
     case UI_R_CLEAR_SCENE:
-        rendererExports.ClearScene();
+        re.ClearScene();
         return 0;
     case UI_R_ADD_REF_ENTITY:
-        rendererExports.AddRefEntityToScene(
+        re.AddRefEntityToScene(
             UI_CONST_PTR(refEntity_t, 1), NULL);
         return 0;
     case UI_R_ADD_POLY_TO_SCENE:
-        rendererExports.AddPolyToScene(
+        re.AddPolyToScene(
             UI_INT(1), UI_INT(2), UI_CONST_PTR(polyVert_t, 3));
         return 0;
     case UI_R_ADD_POLYS_TO_SCENE:
-        rendererExports.AddPolysToScene(
+        re.AddPolysToScene(
             UI_INT(1), UI_INT(2), UI_CONST_PTR(polyVert_t, 3),
             UI_INT(4));
         return 0;
     case UI_R_ADD_LIGHT_TO_SCENE:
-        rendererExports.AddLightToScene(
+        re.AddLightToScene(
             UI_CONST_PTR(float, 1),
             CL_UISyscallFloatArgument(UI_ARG(2)),
             CL_UISyscallFloatArgument(UI_ARG(3)),
@@ -166,7 +166,7 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
             CL_UISyscallFloatArgument(UI_ARG(5)));
         return 0;
     case UI_R_ADD_CORONA_TO_SCENE:
-        rendererExports.AddCoronaToScene(
+        re.AddCoronaToScene(
             UI_CONST_PTR(float, 1),
             CL_UISyscallFloatArgument(UI_ARG(2)),
             CL_UISyscallFloatArgument(UI_ARG(3)),
@@ -175,13 +175,13 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
             qtrue);
         return 0;
     case UI_R_RENDER_SCENE:
-        rendererExports.RenderScene(UI_CONST_PTR(refdef_t, 1));
+        re.RenderScene(UI_CONST_PTR(refdef_t, 1));
         return 0;
     case UI_R_SET_COLOR:
-        rendererExports.SetColor(UI_CONST_PTR(float, 1));
+        re.SetColor(UI_CONST_PTR(float, 1));
         return 0;
     case UI_R_DRAW_STRETCH_PIC:
-        rendererExports.StretchPic(
+        re.StretchPic(
             CL_UISyscallFloatArgument(UI_ARG(1)),
             CL_UISyscallFloatArgument(UI_ARG(2)),
             CL_UISyscallFloatArgument(UI_ARG(3)),
@@ -192,7 +192,7 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
             CL_UISyscallFloatArgument(UI_ARG(8)), UI_INT(9));
         return 0;
     case UI_R_MODEL_BOUNDS:
-        rendererExports.ModelBounds(
+        re.ModelBounds(
             UI_INT(1), UI_PTR(float, 2), UI_PTR(float, 3));
         return 0;
     case UI_UPDATE_SCREEN:
@@ -277,20 +277,20 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
         CLUI_SetCDKey(UI_STRING(1), UI_STRING(2));
         return 0;
     case UI_R_REGISTER_FONT:
-        rendererExports.RegisterFont(
+        re.RegisterFont(
             UI_STRING(1), UI_INT(2), UI_PTR(fontInfo_t, 3),
             UI_INT(4));
         return 0;
     case UI_R_TEXT_WIDTH:
-        return rendererExports.TextWidth(
+        return re.TextWidth(
             UI_STRING(1), UI_INT(2),
             CL_UISyscallFloatArgument(UI_ARG(3)),
             UI_TEXT_FIXED_ADVANCE, UI_INT(4));
     case UI_R_TEXT_HEIGHT:
-        return rendererExports.TextHeight(
+        return re.TextHeight(
             UI_INT(1), CL_UISyscallFloatArgument(UI_ARG(2)));
     case UI_R_TEXT_PAINT:
-        rendererExports.TextPaint(
+        re.TextPaint(
             CL_UISyscallFloatArgument(UI_ARG(1)),
             CL_UISyscallFloatArgument(UI_ARG(2)), UI_INT(3),
             CL_UISyscallFloatArgument(UI_ARG(4)),
@@ -299,7 +299,7 @@ intptr_t CL_UISystemCalls(intptr_t *arguments)
             UI_INT(9));
         return 0;
     case UI_R_TEXT_PAINT_WITH_CURSOR:
-        rendererExports.TextPaintWithCursor(
+        re.TextPaintWithCursor(
             CL_UISyscallFloatArgument(UI_ARG(1)),
             CL_UISyscallFloatArgument(UI_ARG(2)), UI_INT(3),
             CL_UISyscallFloatArgument(UI_ARG(4)),

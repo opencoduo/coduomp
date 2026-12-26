@@ -6,7 +6,7 @@
     { &cg_viewsize, "cg_viewsize", "100", 0x1 }, /* 5: object 0x3052eec0 */
     { &cg_letterbox_vmCvar, "cg_letterbox", "0", 0x100 }, /* 6: object 0x304567a0 */
     { &cg_stereoSeparation, "cg_stereoSeparation", "0.4", 0x1 }, /* 7: object 0x304570a0 */
-    { &cg_shadows_vmCvar, "cg_shadows", "0", 0x201 }, /* 8: object 0x3044fde0 */
+    { &cg_shadows, "cg_shadows", "0", 0x201 }, /* 8: object 0x3044fde0 */
     { &cg_draw2D, "cg_draw2D", "1", 0x200 }, /* 9: object 0x304520c0 */
     { &cg_drawStatus, "cg_drawStatus", "1", 0x1 }, /* 10: object 0x30450a40 */
     { &cg_drawFPS, "cg_drawFPS", "0", 0x1 }, /* 11: object 0x3044f180 */
@@ -87,7 +87,7 @@
     { &cg_drawTeamOverlay, "cg_drawTeamOverlay", "2", 0x1 }, /* 86: object 0x304218a0 */
     { &cg_stats, "cg_stats", "0", 0x0 }, /* 87: object 0x30440460 */
     { &cg_timescale, "timescale", "1", 0x200 }, /* 88: object 0x30450140 */
-    { &pmove_fixed_vmCvar, "pmove_fixed", "0", 0x0 }, /* 89: object 0x3052e6e0 */
+    { &pmove_fixed, "pmove_fixed", "0", 0x0 }, /* 89: object 0x3052e6e0 */
     { &pmove_msec, "pmove_msec", "8", 0x0 }, /* 90: object 0x304504a0 */
     { &cg_hudFiles, "cg_hudFiles", "ui_mp/hud.txt", 0x0 }, /* 91: object 0x30455c60 */
     { &cl_stance_vmCvar, "cl_stance", "0", 0x100 }, /* 92: object 0x30413100 */

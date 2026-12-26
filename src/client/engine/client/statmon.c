@@ -10,7 +10,7 @@ enum {
     STATMON_SHADER_LOAD_MODE = 1
 };
 
-statmon_entry_t statmonEntries[STATMON_ENTRY_CAPACITY]; /* 0x009cd328 */
+statmon_entry_t stats[STATMON_ENTRY_CAPACITY]; /* 0x009cd328 */
 int32_t statmonEntryCount;                              /* 0x009cd528 */
 
 /* Source: CoDUOMP.exe 0x00457300..0x0045739f.
@@ -29,7 +29,7 @@ void StatMon_Warning(int32_t entryIndex, int32_t durationMsec,
                   entryIndex);
     }
 
-    statmon_entry_t *const entry = &statmonEntries[entryIndex];
+    statmon_entry_t *const entry = &stats[entryIndex];
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     entry->expireTime = (int32_t)(
         Sys_Milliseconds() + (uint32_t)durationMsec);
@@ -47,7 +47,7 @@ void StatMon_Warning(int32_t entryIndex, int32_t durationMsec,
  * symbol StatMon_GetStatsArray. */
 void StatMon_GetStatsArray(statmon_entry_t **entries, int32_t *entryCount)
 {
-    *entries = statmonEntries;
+    *entries = stats;
     *entryCount = statmonEntryCount;
 }
 
@@ -56,6 +56,6 @@ void StatMon_GetStatsArray(statmon_entry_t **entries, int32_t *entryCount)
  * StatMon_Reset. */
 void StatMon_Reset(void)
 {
-    memset(statmonEntries, 0, sizeof(statmonEntries));
+    memset(stats, 0, sizeof(stats));
     statmonEntryCount = 0;
 }

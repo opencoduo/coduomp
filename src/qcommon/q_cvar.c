@@ -34,14 +34,14 @@ enum {
         CVAR_CHEAT | CVAR_SCRIPT_SETCVAR
 };
 
-static cvar_t *cvarHashTable[CVAR_HASH_BUCKET_COUNT];
+static cvar_t *hashTable[CVAR_HASH_BUCKET_COUNT];
 static cvar_t cvar_indexes[CVAR_MAX_COUNT]; /* original 0x009827a0 */
 static char cvarInfoString[CVAR_INFO_STRING_SIZE]; /* original 0x00998ba0 */
 static char cvarBigInfoString[CVAR_BIG_INFO_STRING_SIZE]; /* 0x00998fa0 */
 static int32_t cvar_numIndexes;           /* original 0x04927ea0 */
 static cvar_t *cvarExportCursor;           /* original 0x0389fd48 */
 cvar_t *sv_console_lockout;                 /* CoDUOMP.exe 0x00982794 */
-cvar_t *sv_cheats;                          /* CoDUOMP.exe 0x00982798 */
+cvar_t *cvar_cheats;                          /* CoDUOMP.exe 0x00982798 */
 cvar_t *cvar_vars;
 uint32_t cvar_modifiedFlags;
 
@@ -54,7 +54,7 @@ uint32_t cvar_modifiedFlags;
  */
 void Cvar_Init(void)
 {
-    sv_cheats = Cvar_Get("sv_cheats", "0", CVAR_ROM | CVAR_SYSTEMINFO);
+    cvar_cheats = Cvar_Get("sv_cheats", "0", CVAR_ROM | CVAR_SYSTEMINFO);
     sv_console_lockout = Cvar_Get(
         "sv_console_lockout", "0", CVAR_ROM | CVAR_SYSTEMINFO);
     Cvar_AddCommands();
@@ -140,7 +140,7 @@ cvar_t *Cvar_FindVar(const char *name)
 {
     const uint32_t hash = generateHashValue(name);
 
-    for (cvar_t *cvar = cvarHashTable[hash];
+    for (cvar_t *cvar = hashTable[hash];
          cvar != NULL;
          cvar = cvar->hashNext) {
         if (Q_stricmp(name, cvar->name) == 0)
@@ -197,7 +197,7 @@ cvar_t *Cvar_Get(const char *name, const char *defaultValue,
         }
 
         if ((cvar->flags & CVAR_CHEAT) != 0 &&
-            sv_cheats != NULL && sv_cheats->integer == 0) {
+            cvar_cheats != NULL && cvar_cheats->integer == 0) {
             (void)Cvar_Set2(name, defaultValue, qtrue);
         }
         return cvar;
@@ -227,8 +227,8 @@ cvar_t *Cvar_Get(const char *name, const char *defaultValue,
 
     cvar->flags = flags;
     const uint32_t hash = generateHashValue(name);
-    cvar->hashNext = cvarHashTable[hash];
-    cvarHashTable[hash] = cvar;
+    cvar->hashNext = hashTable[hash];
+    hashTable[hash] = cvar;
     return cvar;
 }
 
@@ -280,7 +280,7 @@ cvar_t *Cvar_Set2(const char *name, const char *value, qboolean force)
             return cvar;
         }
         if ((cvar->flags & CVAR_CHEAT) != 0 &&
-            sv_cheats->integer == 0) {
+            cvar_cheats->integer == 0) {
             Com_Printf("%s is cheat protected.\n", name);
             return cvar;
         }
@@ -1071,7 +1071,7 @@ void Cvar_Restart_f(void)
 
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             const uint32_t hash = generateHashValue(cvar->name);
-            cvar_t **hashLink = &cvarHashTable[hash];
+            cvar_t **hashLink = &hashTable[hash];
             while (*hashLink != NULL && *hashLink != cvar)
                 hashLink = &(*hashLink)->hashNext;
             if (*hashLink == cvar)
@@ -1119,7 +1119,7 @@ void Cvar_AddCommands(void)
 void Cvar_Shutdown(void)
 {
     for (int32_t bucket = 0; bucket < CVAR_HASH_BUCKET_COUNT; ++bucket) {
-        for (cvar_t *cvar = cvarHashTable[bucket];
+        for (cvar_t *cvar = hashTable[bucket];
              cvar != NULL;
              cvar = cvar->hashNext) {
             if (cvar->latchedString != NULL) {
@@ -1137,12 +1137,12 @@ void Cvar_Shutdown(void)
             Z_FreeInternal(cvar->name);
             cvar->name = NULL;
         }
-        cvarHashTable[bucket] = NULL;
+        hashTable[bucket] = NULL;
     }
 
     cvar_numIndexes = 0;
     cvar_vars = NULL;
     sv_console_lockout = NULL;
-    sv_cheats = NULL;
+    cvar_cheats = NULL;
     cvar_modifiedFlags = 0;
 }

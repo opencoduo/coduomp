@@ -11,7 +11,7 @@
 cvar_t *net_lanauthorize;
 cvar_t *showdrop;
 cvar_t *net_showprofile;
-cvar_t *net_qport;
+cvar_t *qport;
 netProfileMode_t net_profileActiveMode;
 
 /* Source: CoDUOMP.exe 0x0044d450..0x0044d46f.

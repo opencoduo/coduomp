@@ -118,7 +118,7 @@ cvar_t *net_lanauthorize;
 loopback_t loopbacks[NET_LOOPBACK_QUEUE_COUNT];
 cvar_t *net_profile;
 netProfileMode_t net_profileActiveMode;
-cvar_t *net_qport;
+cvar_t *qport;
 cvar_t *net_showprofile;
 int32_t script_activeAnimTreeHandle;
 int32_t script_animCheckEnabled;

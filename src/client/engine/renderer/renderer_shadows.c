@@ -35,7 +35,7 @@ _Static_assert(sizeof(renderer_shadow_edge_t) == 0x08,
  * 0x038137d8. Only the first half of the tessellation vertices may be used by
  * a shadow volume because its extruded copy occupies the second half. */
 static qboolean
-    rendererShadowTriangleFacing[R_MAX_SHADOW_TRIANGLES]; /* 0x027937d8 */
+    facing[R_MAX_SHADOW_TRIANGLES]; /* 0x027937d8 */
 static renderer_shadow_edge_t
     rendererShadowEdges[R_MAX_TESS_VERTICES]
                        [R_MAX_SHADOW_EDGES_PER_VERTEX]; /* 0x028137d8 */
@@ -264,7 +264,7 @@ void RB_ShadowTessEnd(void)
         vec3_t firstToThird;
         vec3_t normal;
         float facingDot;
-        qboolean facing;
+        qboolean triangleFacing;
 
         firstToSecond[0] = second[0] - first[0];
         firstToSecond[1] = second[1] - first[1];
@@ -286,15 +286,15 @@ void RB_ShadowTessEnd(void)
         facingDot = (WIDE_FLOAT)normal[2] * lightDirection[2] +
                     (WIDE_FLOAT)normal[1] * lightDirection[1] +
                     (WIDE_FLOAT)normal[0] * lightDirection[0];
-        facing = facingDot > 0.0f ? qtrue : qfalse;
-        rendererShadowTriangleFacing[triangleIndex] = facing;
+        triangleFacing = facingDot > 0.0f ? qtrue : qfalse;
+        facing[triangleIndex] = triangleFacing;
 
         R_AddEdgeDef(firstIndex, secondIndex,
-                     rendererShadowTriangleFacing[triangleIndex]);
+                     facing[triangleIndex]);
         R_AddEdgeDef(secondIndex, thirdIndex,
-                     rendererShadowTriangleFacing[triangleIndex]);
+                     facing[triangleIndex]);
         R_AddEdgeDef(thirdIndex, firstIndex,
-                     rendererShadowTriangleFacing[triangleIndex]);
+                     facing[triangleIndex]);
     }
 
     GL_Bind(tr.whiteImage);

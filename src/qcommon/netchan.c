@@ -52,12 +52,12 @@ const char *const net_profileSocketNames[NET_PROFILE_SOCKET_NAME_COUNT] = {
  * same dword directly.  Neither compiler realization changes the packet.
  */
 
-void Netchan_Init(int32_t qport)
+void Netchan_Init(int32_t port)
 {
     showpackets = Cvar_Get("showpackets", "0", CVAR_TEMP);
     showdrop = Cvar_Get("showdrop", "0", CVAR_TEMP);
-    net_qport = Cvar_Get(
-        "net_qport", va("%i", (int32_t)((uint32_t)qport & UINT16_MAX)),
+    qport = Cvar_Get(
+        "net_qport", va("%i", (int32_t)((uint32_t)port & UINT16_MAX)),
         CVAR_INIT);
     net_profile = Cvar_Get("net_profile", "0", CVAR_TEMP);
     net_showprofile = Cvar_Get("net_showprofile", "0", CVAR_TEMP);
@@ -89,7 +89,7 @@ void Netchan_TransmitNextFragment(netchan_t *channel)
         &message,
         (int32_t)((uint32_t)channel->outgoingSequence | UINT32_C(0x80000000)));
     if (channel->sock == NS_CLIENT) {
-        MSG_WriteShort(&message, net_qport->integer);
+        MSG_WriteShort(&message, qport->integer);
     }
 
     fragmentLength = NETCHAN_FRAGMENT_SIZE;
@@ -152,7 +152,7 @@ void Netchan_Transmit(netchan_t *channel, int32_t length,
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     ++channel->outgoingSequence;
     if (channel->sock == NS_CLIENT) {
-        MSG_WriteShort(&message, net_qport->integer);
+        MSG_WriteShort(&message, qport->integer);
     }
     MSG_WriteData(&message, data, length);
 

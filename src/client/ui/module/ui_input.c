@@ -13,22 +13,22 @@ enum {
 // Same-module PPC symbol/call graph: _UI_MouseEvent.
 void UI_MouseEvent(int32_t deltaX, int32_t deltaY)
 {
-    ui_displayContextStorage.context.cursorx += deltaX;
-    if (ui_displayContextStorage.context.cursorx < 0) {
-        ui_displayContextStorage.context.cursorx = 0;
-    } else if (ui_displayContextStorage.context.cursorx > UI_VIRTUAL_WIDTH) {
-        ui_displayContextStorage.context.cursorx = UI_VIRTUAL_WIDTH;
+    uiInfo.context.cursorx += deltaX;
+    if (uiInfo.context.cursorx < 0) {
+        uiInfo.context.cursorx = 0;
+    } else if (uiInfo.context.cursorx > UI_VIRTUAL_WIDTH) {
+        uiInfo.context.cursorx = UI_VIRTUAL_WIDTH;
     }
 
-    ui_displayContextStorage.context.cursory += deltaY;
-    if (ui_displayContextStorage.context.cursory < 0) {
-        ui_displayContextStorage.context.cursory = 0;
-    } else if (ui_displayContextStorage.context.cursory > UI_VIRTUAL_HEIGHT) {
-        ui_displayContextStorage.context.cursory = UI_VIRTUAL_HEIGHT;
+    uiInfo.context.cursory += deltaY;
+    if (uiInfo.context.cursory < 0) {
+        uiInfo.context.cursory = 0;
+    } else if (uiInfo.context.cursory > UI_VIRTUAL_HEIGHT) {
+        uiInfo.context.cursory = UI_VIRTUAL_HEIGHT;
     }
 
     if (Menu_Count() > 0) {
-        Display_MouseMove(NULL, ui_displayContextStorage.context.cursorx,
-                          ui_displayContextStorage.context.cursory);
+        Display_MouseMove(NULL, uiInfo.context.cursorx,
+                          uiInfo.context.cursory);
     }
 }

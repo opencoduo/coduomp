@@ -28,7 +28,7 @@ enum {
 
 /* Original temporary base-name storage at 0x008ce960. It is only used while
  * CL_Record_f chooses and opens a demo, then copied into clc.demoName. */
-static char cl_demoBaseName[CL_DEMO_BASE_NAME_CAPACITY];
+static char demoName[CL_DEMO_BASE_NAME_CAPACITY];
 
 /* Source: CoDUOMP.exe 0x00419a60..0x00419b5e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00419a60_00419b5f.mcode.
@@ -62,7 +62,7 @@ void SCR_DrawDemoRecording(void)
     }
 
     CL_LookupColor('7', color);
-    rendererExports.TextPaint(
+    re.TextPaint(
         5.0f, 479.0f, SCR_DEMO_FONT, textScale, color, text,
         8.0f, 0, SCR_DEMO_TEXT_STYLE);
 }
@@ -152,16 +152,16 @@ void CL_Record_f(void)
     }
 
     if (Cmd_Argc() == 2) {
-        Q_strncpyz(cl_demoBaseName, Cmd_Argv(1),
-                   sizeof(cl_demoBaseName));
+        Q_strncpyz(demoName, Cmd_Argv(1),
+                   sizeof(demoName));
         Com_sprintf(path, sizeof(path), "demos/%s.dm_%d",
-                    cl_demoBaseName, CL_DEMO_PROTOCOL_VERSION);
+                    demoName, CL_DEMO_PROTOCOL_VERSION);
     } else {
         int32_t number = 0;
         do {
-            CL_DemoFilename(number, cl_demoBaseName);
+            CL_DemoFilename(number, demoName);
             Com_sprintf(path, sizeof(path), "demos/%s.dm_%d",
-                        cl_demoBaseName, CL_DEMO_PROTOCOL_VERSION);
+                        demoName, CL_DEMO_PROTOCOL_VERSION);
             if (FS_FileExists(path) == qfalse)
                 break;
             ++number;
@@ -176,7 +176,7 @@ void CL_Record_f(void)
     }
 
     clc.demoRecording = qtrue;
-    Q_strncpyz(clc.demoName, cl_demoBaseName, sizeof(clc.demoName));
+    Q_strncpyz(clc.demoName, demoName, sizeof(clc.demoName));
     clc.demoWaiting = qtrue;
 
     MSG_Init(&message, messageData, sizeof(messageData));

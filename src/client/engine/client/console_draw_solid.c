@@ -39,7 +39,7 @@ void Con_DrawInput(void)
     const int32_t y =
         con.visiblePixelHeight - CON_INPUT_BOTTOM_OFFSET;
 
-    rendererExports.SetColor(con_miniconColor);
+    re.SetColor(con_miniconColor);
     SCR_DrawSmallChar((int32_t)con.xAdjust, y, ']');
     Field_Draw(&g_consoleField,
                (int32_t)con.xAdjust + CON_SMALL_CHAR_WIDTH, y);
@@ -95,7 +95,7 @@ void Con_DrawSolidConsole(float fraction)
 
     if (con.displayLine != con.currentLine) {
         CL_LookupColor('7', color);
-        rendererExports.SetColor(color);
+        re.SetColor(color);
         for (int32_t column = 0; column < con.lineWidth;
              column += CON_BACKSCROLL_INDICATOR_STEP) {
             SCR_DrawSmallChar(
@@ -130,7 +130,7 @@ void Con_DrawSolidConsole(float fraction)
         const int32_t textRow = displayLine % con.totalLines;
         const uint16_t *text =
             &con.text[textRow * con.lineWidth];
-        rendererExports.TextConsolePaint(
+        re.TextConsolePaint(
             (float)(int32_t)con.xAdjust * inverseXScale,
             (float)(y + CON_SMALL_CHAR_HEIGHT) * inverseYScale,
             CON_TEXT_FONT, inverseYScale * CONSOLE_TEXT_SCALE,
@@ -140,5 +140,5 @@ void Con_DrawSolidConsole(float fraction)
 
     Con_DrawInput();
 
-    rendererExports.SetColor(NULL);
+    re.SetColor(NULL);
 }

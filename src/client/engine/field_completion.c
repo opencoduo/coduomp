@@ -24,9 +24,9 @@ int32_t cmd_argc;                                  /* original 0x009677c0 */
  * implementation in client/command_completion.c. Its callbacks communicate
  * through this private state in the original executable. */
 static console_input_field_t *completionField; /* original 0x00969218 */
-static const char *fieldCompletionString;           /* original 0x00981e84 */
-static int32_t fieldCompletionMatchCount;           /* original 0x0098022c */
-static char fieldCompletionShortestMatch[
+static const char *completionString;           /* original 0x00981e84 */
+static int32_t matchCount;           /* original 0x0098022c */
+static char shortestMatch[
     FIELD_COMPLETION_MATCH_CAPACITY];               /* original 0x00980278 */
 
 /* Source: CoDUOMP.exe 0x0043ca50..0x0043ca6a.
@@ -50,18 +50,18 @@ void Field_Clear(console_input_field_t *field)
 static void Field_FindMatches(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(fieldCompletionString);
+        (int32_t)strlen(completionString);
 
-    if (Q_stricmpn(fieldCompletionString, candidate,
+    if (Q_stricmpn(completionString, candidate,
                    prefixLength) != 0) {
         return;
     }
 
-    ++fieldCompletionMatchCount;
-    if (fieldCompletionMatchCount == 1) {
-        strncpy(fieldCompletionShortestMatch, candidate,
+    ++matchCount;
+    if (matchCount == 1) {
+        strncpy(shortestMatch, candidate,
                 FIELD_COMPLETION_MATCH_CAPACITY - 1);
-        fieldCompletionShortestMatch[
+        shortestMatch[
             FIELD_COMPLETION_MATCH_CAPACITY - 1] = '\0';
         return;
     }
@@ -72,10 +72,10 @@ static void Field_FindMatches(const char *candidate)
          candidate[index] != '\0'; ++index) {
         if (coduo_crt_tolower(
                 (int32_t)(int8_t)
-                    fieldCompletionShortestMatch[index]) !=
+                    shortestMatch[index]) !=
             coduo_crt_tolower(
                 (int32_t)(int8_t)candidate[index])) {
-            fieldCompletionShortestMatch[index] = '\0';
+            shortestMatch[index] = '\0';
         }
     }
 }
@@ -86,9 +86,9 @@ static void Field_FindMatches(const char *candidate)
 static void Field_PrintMatches(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(fieldCompletionShortestMatch);
+        (int32_t)strlen(shortestMatch);
 
-    if (Q_stricmpn(fieldCompletionShortestMatch, candidate,
+    if (Q_stricmpn(shortestMatch, candidate,
                    prefixLength) == 0) {
         Com_Printf("    %s\n", candidate);
     }
@@ -148,35 +148,35 @@ void Field_CompleteCommand(console_input_field_t *field)
 {
     completionField = field;
     Cmd_TokenizeString(field->buffer);
-    fieldCompletionString = Cmd_Argv(0);
+    completionString = Cmd_Argv(0);
 
-    if (*fieldCompletionString == '\\' ||
-        *fieldCompletionString == '/') {
-        ++fieldCompletionString;
+    if (*completionString == '\\' ||
+        *completionString == '/') {
+        ++completionString;
     }
 
-    fieldCompletionMatchCount = 0;
-    fieldCompletionShortestMatch[0] = '\0';
-    if (*fieldCompletionString == '\0') {
+    matchCount = 0;
+    shortestMatch[0] = '\0';
+    if (*completionString == '\0') {
         return;
     }
 
     Cmd_CommandCompletion(Field_FindMatches);
     Cvar_CommandCompletion(Field_FindMatches);
-    if (fieldCompletionMatchCount == 0) {
+    if (matchCount == 0) {
         return;
     }
 
     const console_input_field_t originalField = *field;
     Com_sprintf(field->buffer, CON_INPUT_BUFFER_SIZE,
-                "\\%s", fieldCompletionShortestMatch);
+                "\\%s", shortestMatch);
 
-    if (fieldCompletionMatchCount == 1) {
+    if (matchCount == 1) {
         if (Cmd_Argc() == 1) {
             Q_strcat(field->buffer, CON_INPUT_BUFFER_SIZE, " ");
         } else {
             Field_ConcatRemaining(originalField.buffer,
-                                  fieldCompletionString);
+                                  completionString);
         }
         field->cursor = (int32_t)strlen(field->buffer);
         return;
@@ -184,7 +184,7 @@ void Field_CompleteCommand(console_input_field_t *field)
 
     field->cursor = (int32_t)strlen(field->buffer);
     Field_ConcatRemaining(originalField.buffer,
-                          fieldCompletionString);
+                          completionString);
     Com_Printf("]%s\n", field->buffer);
     Cmd_CommandCompletion(Field_PrintMatches);
     Cvar_CommandCompletion(Field_PrintMatches);

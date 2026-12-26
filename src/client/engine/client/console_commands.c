@@ -14,16 +14,16 @@ console_input_field_t g_consoleField;
 /* Original Win32 command-history fields occupy 0x04e1a840..0x04e1cbbf. */
 console_input_field_t historyEditLines[CON_HISTORY_FIELD_COUNT];
 /* Original Win32 history-selection counters at 0x04e199a8 and 0x04e199b0.
- * con_historyLine is the currently displayed entry; nextHistoryLine is
+ * historyLine is the currently displayed entry; nextHistoryLine is
  * the insertion sequence number for the next submitted console command. */
-int32_t con_historyLine;
+int32_t historyLine;
 int32_t nextHistoryLine;
 int32_t con_fieldWidthPixels = 620;
 float con_fieldCharWidth = 8.0f;
 float con_fieldCharHeight = 16.0f;
 
 /* key_overstrikeMode selects insert versus overwrite. Modifier state lives
- * in the owning keyStates[] table. */
+ * in the owning keys[] table. */
 qboolean key_overstrikeMode;
 
 /* Registered by Con_Init as con_restricted; original pointer 0x04e1cc04. */
@@ -157,7 +157,7 @@ void Con_ToggleConsole_f(void)
     }
 
     if (con_restricted->integer != 0 &&
-        keyStates[K_SHIFT].down == qfalse &&
+        keys[K_SHIFT].down == qfalse &&
         (cls.keyCatchers & KEYCATCH_CONSOLE) == 0) {
         return;
     }
@@ -299,7 +299,7 @@ void Con_Dump_f(void)
 void Console_Key(int32_t key)
 {
 
-    if (key == 'l' && keyStates[K_CTRL].down != qfalse) {
+    if (key == 'l' && keys[K_CTRL].down != qfalse) {
         Cbuf_AddText("clear\n");
         return;
     }
@@ -334,7 +334,7 @@ void Console_Key(int32_t key)
         historyEditLines[
             nextHistoryLine % CON_HISTORY_FIELD_COUNT] = g_consoleField;
         ++nextHistoryLine;
-        con_historyLine = nextHistoryLine;
+        historyLine = nextHistoryLine;
 
         memset(g_consoleField.buffer, 0, sizeof(g_consoleField.buffer));
         g_consoleField.cursor = 0;
@@ -355,31 +355,31 @@ void Console_Key(int32_t key)
         return;
     }
 
-    if ((key == K_MWHEELUP && keyStates[K_SHIFT].down != qfalse) ||
+    if ((key == K_MWHEELUP && keys[K_SHIFT].down != qfalse) ||
         key == K_UPARROW || key == K_KP_UPARROW ||
         (coduo_crt_tolower(key) == 'p' &&
-         keyStates[K_CTRL].down != qfalse)) {
-        if (nextHistoryLine - con_historyLine <
+         keys[K_CTRL].down != qfalse)) {
+        if (nextHistoryLine - historyLine <
                 CON_HISTORY_FIELD_COUNT &&
-            con_historyLine > 0) {
-            --con_historyLine;
+            historyLine > 0) {
+            --historyLine;
         }
         g_consoleField =
-            historyEditLines[con_historyLine % CON_HISTORY_FIELD_COUNT];
+            historyEditLines[historyLine % CON_HISTORY_FIELD_COUNT];
         Field_AdjustScroll(&g_consoleField);
         return;
     }
 
-    if ((key == K_MWHEELDOWN && keyStates[K_SHIFT].down != qfalse) ||
+    if ((key == K_MWHEELDOWN && keys[K_SHIFT].down != qfalse) ||
         key == K_DOWNARROW || key == K_KP_DOWNARROW ||
         (coduo_crt_tolower(key) == 'n' &&
-         keyStates[K_CTRL].down != qfalse)) {
-        if (con_historyLine == nextHistoryLine)
+         keys[K_CTRL].down != qfalse)) {
+        if (historyLine == nextHistoryLine)
             return;
 
-        ++con_historyLine;
+        ++historyLine;
         g_consoleField =
-            historyEditLines[con_historyLine % CON_HISTORY_FIELD_COUNT];
+            historyEditLines[historyLine % CON_HISTORY_FIELD_COUNT];
         Field_AdjustScroll(&g_consoleField);
         return;
     }
@@ -394,7 +394,7 @@ void Console_Key(int32_t key)
     }
     if (key == K_MWHEELUP) {
         for (int32_t page = 0;
-             page < (keyStates[K_CTRL].down != qfalse
+             page < (keys[K_CTRL].down != qfalse
                          ? CON_WHEEL_SCROLL_PAGES
                          : 1);
              ++page) {
@@ -404,7 +404,7 @@ void Console_Key(int32_t key)
     }
     if (key == K_MWHEELDOWN) {
         for (int32_t page = 0;
-             page < (keyStates[K_CTRL].down != qfalse
+             page < (keys[K_CTRL].down != qfalse
                          ? CON_WHEEL_SCROLL_PAGES
                          : 1);
              ++page) {
@@ -412,11 +412,11 @@ void Console_Key(int32_t key)
         }
         return;
     }
-    if (key == K_HOME && keyStates[K_CTRL].down != qfalse) {
+    if (key == K_HOME && keys[K_CTRL].down != qfalse) {
         Con_Top();
         return;
     }
-    if (key == K_END && keyStates[K_CTRL].down != qfalse) {
+    if (key == K_END && keys[K_CTRL].down != qfalse) {
         Con_Bottom();
         return;
     }

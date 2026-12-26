@@ -324,7 +324,7 @@ _Static_assert(offsetof(uiDisplayContextStorage_t, soundHighScore) == 0x1e3f4,
                "original UI high-score sound flag offset is 123892 bytes");
 #endif
 
-extern uiDisplayContextStorage_t ui_displayContextStorage;
+extern uiDisplayContextStorage_t uiInfo;
 extern int32_t ui_frameSampleCount;
 extern int32_t ui_frameSamples[4];
 

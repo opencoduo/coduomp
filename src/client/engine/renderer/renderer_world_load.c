@@ -27,7 +27,7 @@ enum {
     R_ENTITY_VALUE_CHARS = 2048
 };
 
-/* NOT_FROM_ORIGINAL_SOURCE: extent of the BSP backing rendererWorldFileBase
+/* NOT_FROM_ORIGINAL_SOURCE: extent of the BSP backing fileBase
  * during the synchronous world load, for bounded partial light records. */
 static int32_t coduomp_rendererWorldFileLength;
 
@@ -44,7 +44,7 @@ static qboolean coduomp_renderer_span_is_valid(int32_t first, int32_t count, int
  * loaded; the shared load validator has already bounded every lump range. */
 static int32_t coduomp_renderer_world_lump_count(bspLumpIndex_t lumpIndex, size_t recordSize)
 {
-    const dheader_t *const header = (const dheader_t *)rendererWorldFileBase;
+    const dheader_t *const header = (const dheader_t *)fileBase;
     return (int32_t)((uint32_t)header->lumps[lumpIndex].filelen / recordSize);
 }
 
@@ -72,8 +72,8 @@ static qboolean coduomp_renderer_validate_triangle_soup_records(
         return qfalse;
     }
 
-    const dsurface_t *const surfaces = (const dsurface_t *)(rendererWorldFileBase + surfaceLump->fileofs);
-    const uint16_t *const indices = (const uint16_t *)(rendererWorldFileBase + indexLump->fileofs);
+    const dsurface_t *const surfaces = (const dsurface_t *)(fileBase + surfaceLump->fileofs);
+    const uint16_t *const indices = (const uint16_t *)(fileBase + indexLump->fileofs);
     const uint32_t surfaceCount = (uint32_t)surfaceLump->filelen / sizeof(dsurface_t);
     const uint32_t vertexCount = (uint32_t)vertexLump->filelen / sizeof(drawVert_t);
     const uint32_t indexCount = (uint32_t)indexLump->filelen / sizeof(uint16_t);
@@ -350,7 +350,7 @@ void R_LoadSurfaces(
 {
     const dsurface_t *diskSurfaces =
         (const dsurface_t *)(
-            rendererWorldFileBase + surfaceLump->fileofs);
+            fileBase + surfaceLump->fileofs);
     if (((uint32_t)surfaceLump->filelen %
          sizeof(*diskSurfaces)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
@@ -359,14 +359,14 @@ void R_LoadSurfaces(
 
     const drawVert_t *vertices =
         (const drawVert_t *)(
-            rendererWorldFileBase + vertexLump->fileofs);
+            fileBase + vertexLump->fileofs);
     if (((uint32_t)vertexLump->filelen % sizeof(*vertices)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
     }
 
     const uint16_t *indices = (const uint16_t *)(
-        rendererWorldFileBase + indexLump->fileofs);
+        fileBase + indexLump->fileofs);
     if (((uint32_t)indexLump->filelen % sizeof(*indices)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
@@ -494,7 +494,7 @@ void R_LoadSubmodels(const lump_t *submodelLump)
 {
     const dmodel_t *diskSubmodels =
         (const dmodel_t *)(
-            rendererWorldFileBase + submodelLump->fileofs);
+            fileBase + submodelLump->fileofs);
     if (((uint32_t)submodelLump->filelen %
          sizeof(*diskSubmodels)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
@@ -580,10 +580,10 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
 {
     const dnode_t *diskNodes =
         (const dnode_t *)(
-            rendererWorldFileBase + nodeLump->fileofs);
+            fileBase + nodeLump->fileofs);
     const dleaf_t *diskLeafs =
         (const dleaf_t *)(
-            rendererWorldFileBase + leafLump->fileofs);
+            fileBase + leafLump->fileofs);
     if (((uint32_t)nodeLump->filelen % sizeof(*diskNodes)) != 0 ||
         ((uint32_t)leafLump->filelen % sizeof(*diskLeafs)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
@@ -703,7 +703,7 @@ void R_LoadShaders(const lump_t *shaderLump)
 {
     const dshader_t *diskShaders =
         (const dshader_t *)(
-            rendererWorldFileBase + shaderLump->fileofs);
+            fileBase + shaderLump->fileofs);
     if (((uint32_t)shaderLump->filelen %
          sizeof(*diskShaders)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
@@ -735,7 +735,7 @@ void R_LoadLights(const lump_t *lightLump)
     const double radiansToDegrees = 57.29577791868205; /* 180 / pi */
     const renderer_disk_light_t *diskLights =
         (const renderer_disk_light_t *)(
-            rendererWorldFileBase + lightLump->fileofs);
+            fileBase + lightLump->fileofs);
     /* NOT_FROM_ORIGINAL_SOURCE: the load validator bounds the starting offset
      * and declared count; individual records may end beyond the loaded bytes. */
     const size_t availableLightBytes = lightLump->filelen != 0
@@ -949,7 +949,7 @@ static void coduomp_renderer_validate_leaf_light_indexes(void)
 void R_LoadLightIndexes(const lump_t *lightIndexLump)
 {
     const int16_t *diskLightIndexes = (const int16_t *)(
-        rendererWorldFileBase + lightIndexLump->fileofs);
+        fileBase + lightIndexLump->fileofs);
     if (((uint32_t)lightIndexLump->filelen %
          sizeof(*diskLightIndexes)) != 0) {
         ri.Error(ERR_DROP,
@@ -977,7 +977,7 @@ void R_LoadLightVisCache(const lump_t *lightVisLump)
 {
     const renderer_light_vis_disk_entry_t *diskCache =
         (const renderer_light_vis_disk_entry_t *)(
-            rendererWorldFileBase + lightVisLump->fileofs);
+            fileBase + lightVisLump->fileofs);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (lightVisLump->filelen > 0 &&
@@ -1164,7 +1164,7 @@ void R_LoadEntities(const lump_t *entityLump)
     const float legacyAmbientScale =
         0.01568627543747425f; /* 4 / 255 */
     const char *diskEntityString = (const char *)(
-        rendererWorldFileBase + entityLump->fileofs);
+        fileBase + entityLump->fileofs);
 
     s_worldData.entityString =
         ri.Hunk_Alloc((size_t)entityLump->filelen + 1u);
@@ -1416,7 +1416,7 @@ void R_LoadAABBTrees(const lump_t *aabbTreeLump)
 {
     const renderer_disk_aabb_tree_t *diskTrees =
         (const renderer_disk_aabb_tree_t *)(
-            rendererWorldFileBase + aabbTreeLump->fileofs);
+            fileBase + aabbTreeLump->fileofs);
     if (((uint32_t)aabbTreeLump->filelen % sizeof(*diskTrees)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
@@ -1465,7 +1465,7 @@ void R_LoadCells(const lump_t *cellLump)
 {
     const renderer_disk_cell_t *diskCells =
         (const renderer_disk_cell_t *)(
-            rendererWorldFileBase + cellLump->fileofs);
+            fileBase + cellLump->fileofs);
     if (((uint32_t)cellLump->filelen % sizeof(*diskCells)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
@@ -1516,7 +1516,7 @@ void R_LoadCells(const lump_t *cellLump)
 void R_LoadPortalVerts(const lump_t *portalVertexLump)
 {
     const vec3_t *diskVertices =
-        (const vec3_t *)(rendererWorldFileBase +
+        (const vec3_t *)(fileBase +
                          portalVertexLump->fileofs);
     if (((uint32_t)portalVertexLump->filelen %
          sizeof(*diskVertices)) != 0) {
@@ -1549,7 +1549,7 @@ void R_LoadPortals(const lump_t *portalLump)
 {
     const renderer_disk_portal_t *diskPortals =
         (const renderer_disk_portal_t *)(
-            rendererWorldFileBase + portalLump->fileofs);
+            fileBase + portalLump->fileofs);
     if (((uint32_t)portalLump->filelen % sizeof(*diskPortals)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
@@ -1623,7 +1623,7 @@ void R_LoadCullGroups(const lump_t *cullGroupLump)
 {
     const renderer_disk_cull_group_t *diskGroups =
         (const renderer_disk_cull_group_t *)(
-            rendererWorldFileBase + cullGroupLump->fileofs);
+            fileBase + cullGroupLump->fileofs);
     if (((uint32_t)cullGroupLump->filelen % sizeof(*diskGroups)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
@@ -1666,7 +1666,7 @@ void R_LoadCullGroups(const lump_t *cullGroupLump)
 void R_LoadCullGroupIndexes(const lump_t *indexLump)
 {
     const int32_t *diskIndexes =
-        (const int32_t *)(rendererWorldFileBase + indexLump->fileofs);
+        (const int32_t *)(fileBase + indexLump->fileofs);
     if (((uint32_t)indexLump->filelen % sizeof(*diskIndexes)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
@@ -1703,13 +1703,13 @@ void R_LoadOccluders(const lump_t *occluderLump,
 {
     const renderer_disk_occluder_t *diskOccluders =
         (const renderer_disk_occluder_t *)(
-            rendererWorldFileBase + occluderLump->fileofs);
+            fileBase + occluderLump->fileofs);
     const int32_t *diskPlaneIndexes =
-        (const int32_t *)(rendererWorldFileBase +
+        (const int32_t *)(fileBase +
                           planeIndexLump->fileofs);
     const renderer_disk_occluder_edge_t *diskEdges =
         (const renderer_disk_occluder_edge_t *)(
-            rendererWorldFileBase + edgeLump->fileofs);
+            fileBase + edgeLump->fileofs);
 
     if (((uint32_t)occluderLump->filelen %
          sizeof(*diskOccluders)) != 0) {
@@ -1835,7 +1835,7 @@ void R_LoadOccluders(const lump_t *occluderLump,
 void R_LoadOccluderIndexes(const lump_t *indexLump)
 {
     const int16_t *diskIndexes =
-        (const int16_t *)(rendererWorldFileBase + indexLump->fileofs);
+        (const int16_t *)(fileBase + indexLump->fileofs);
     if (((uint32_t)indexLump->filelen % sizeof(*diskIndexes)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
                  s_worldData.name);
@@ -1930,7 +1930,7 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     }
 
     const dheader_t *header = (const dheader_t *)fileBuffer;
-    rendererWorldFileBase = (uint8_t *)fileBuffer;
+    fileBase = (uint8_t *)fileBuffer;
     coduomp_rendererWorldFileLength = fileLength;
 
     /* All maintained targets are little-endian. The original Windows

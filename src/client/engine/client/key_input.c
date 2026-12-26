@@ -20,7 +20,7 @@ typedef struct key_name_s {
 } key_name_t;
 
 /* Original 0x04e19b00..0x04e1a6ff. Native bindings widen with the host. */
-key_state_t keyStates[MAX_KEYS];
+key_state_t keys[MAX_KEYS];
 static int32_t anykeydown; /* original 0x04e19adc */
 static char keyNameBuffer[5]; /* original 0x008ce0cc */
 cvar_t *cl_nodelta;           /* original 0x0495818c */
@@ -928,7 +928,7 @@ qboolean Key_IsDown(int32_t key)
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if ((uint32_t)key >= (uint32_t)MAX_KEYS)
         return qfalse;
-    return keyStates[key].down;
+    return keys[key].down;
 }
 
 /* Source: CoDUOMP.exe 0x0040e840..0x0040e845.
@@ -976,7 +976,7 @@ void Key_GetBindingBuf(int32_t key, char *buffer, int32_t bufferSize)
         return;
     }
 
-    const char *binding = (uint32_t)key < (uint32_t)MAX_KEYS ? keyStates[key].binding : "";
+    const char *binding = (uint32_t)key < (uint32_t)MAX_KEYS ? keys[key].binding : "";
 
     if (binding == NULL) {
         buffer[0] = '\0';
@@ -1022,9 +1022,9 @@ void Key_SetBinding(int32_t key, const char *binding)
     }
 
 
-    if (keyStates[key].binding != NULL)
-        free(keyStates[key].binding);
-    keyStates[key].binding = CopyStringInternal(binding);
+    if (keys[key].binding != NULL)
+        free(keys[key].binding);
+    keys[key].binding = CopyStringInternal(binding);
     cvar_modifiedFlags |= CVAR_ARCHIVE;
 }
 
@@ -1054,7 +1054,7 @@ void Key_Unbind_f(void)
 void Key_Unbindall_f(void)
 {
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        if (keyStates[key].binding != NULL)
+        if (keys[key].binding != NULL)
             Key_SetBinding(key, "");
     }
 }
@@ -1082,7 +1082,7 @@ void Key_Bind_f(void)
         return;
     }
     if (argumentCount == 2) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL)
             Com_Printf("\"%s\" = \"%s\"\n", keyName, binding);
         else
@@ -1100,7 +1100,7 @@ void Key_Bind_f(void)
 void Key_Bindlist_f(void)
 {
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL && binding[0] != '\0') {
             Com_Printf("%s \"%s\"\n",
                        Key_KeynumToString(key, qfalse), binding);
@@ -1128,7 +1128,7 @@ const char *Key_GetBinding(int32_t key)
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if ((uint32_t)key >= (uint32_t)MAX_KEYS)
         return "";
-    return keyStates[key].binding;
+    return keys[key].binding;
 }
 
 /* Source: CoDUOMP.exe 0x0040eac0..0x0040eac5, recovered from an exporter
@@ -1149,8 +1149,8 @@ int32_t Key_GetKey(const char *binding)
         return -1;
 
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        if (keyStates[key].binding != NULL &&
-            Q_stricmpn(keyStates[key].binding, binding,
+        if (keys[key].binding != NULL &&
+            Q_stricmpn(keys[key].binding, binding,
                        KEY_BINDING_COMPARE_LIMIT) == 0) {
             return key;
         }
@@ -1193,7 +1193,7 @@ void CL_ClearKeys(void)
  * that is what the original executable dispatches. */
 void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
 {
-    key_state_t *const state = &keyStates[key];
+    key_state_t *const state = &keys[key];
     const qboolean coduompSpecialConsoleKey =
         key == '`' || key == '~';
     state->down = down;
@@ -1325,7 +1325,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
     }
 
     if (down == qfalse) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL && binding[0] == '+') {
             char command[KEY_EVENT_COMMAND_SIZE];
             Com_sprintf(command, sizeof(command), "-%s %i %i\n",
@@ -1367,7 +1367,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
 
     if ((cls.keyCatchers & KEYCATCH_UI) != 0 &&
         bypassUi == qfalse) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL &&
             Q_stricmp(binding, "help") == 0 &&
             VM_Call(uivm, UIVM_GET_ACTIVE_MENU,
@@ -1405,7 +1405,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         return;
     }
 
-    const char *const binding = keyStates[key].binding;
+    const char *const binding = keys[key].binding;
     if (binding == NULL) {
         if (key >= K_MOUSE1) {
             Com_Printf("%s is unbound, use controls menu to set.\n",
@@ -1435,7 +1435,7 @@ void Key_WriteBindings(int32_t fileHandle)
     FS_Printf(fileHandle, "unbindall\n");
 
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL && binding[0] != '\0') {
             FS_Printf(fileHandle, "bind %s \"%s\"\n",
                       Key_KeynumToString(key, qfalse), binding);
@@ -1483,10 +1483,10 @@ void Key_ClearStates(void)
 {
     anykeydown = 0;
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        if (keyStates[key].down != qfalse)
+        if (keys[key].down != qfalse)
             CL_KeyEvent(key, qfalse, 0);
-        keyStates[key].down = qfalse;
-        keyStates[key].repeatCount = 0;
+        keys[key].down = qfalse;
+        keys[key].repeatCount = 0;
     }
 }
 
@@ -1624,7 +1624,7 @@ void CL_ShutdownInput(void)
 void Key_Shutdown(void)
 {
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        free(keyStates[key].binding);
-        keyStates[key].binding = NULL;
+        free(keys[key].binding);
+        keys[key].binding = NULL;
     }
 }

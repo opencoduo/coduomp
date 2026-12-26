@@ -51,13 +51,13 @@ static const double CM_PATCH_PLANE_NORMAL_EPSILON = 0.0001;
 static const double CM_PATCH_PLANE_DISTANCE_EPSILON = 0.02;
 static const double CM_PATCH_POINT_PLANE_EPSILON = 0.1;
 
-/* Windows original storage: 0x008d09b0, preceded by cm_patchPlaneCount at
+/* Windows original storage: 0x008d09b0, preceded by numPlanes at
  * 0x008d09ac.  Both original builders populate one private 4096-plane work
  * bank per binary; the complete shared subsystem therefore owns that bank. */
-patchPlane_t cm_patchPlanes[CM_PATCH_PLANE_LIMIT];
-int32_t cm_patchPlaneCount;
-int32_t cm_windingActiveCount; /* original 0x0494ddac */
-int32_t cm_windingPeakActiveCount; /* original 0x0494ddb0 */
+patchPlane_t planes[CM_PATCH_PLANE_LIMIT];
+int32_t numPlanes;
+int32_t c_active_windings; /* original 0x0494ddac */
+int32_t c_peak_windings; /* original 0x0494ddb0 */
 float cm_windingSplitDist; /* original 0x008e49b0 */
 float cm_windingChopDist; /* original 0x008e49b4 */
 
@@ -67,10 +67,10 @@ float cm_windingChopDist; /* original 0x008e49b4 */
 static void CM_LoadPatchFacetPlane(int32_t planeIndex, qboolean inward,
                                    vec4_t plane)
 {
-    plane[0] = cm_patchPlanes[planeIndex].normal[0];
-    plane[1] = cm_patchPlanes[planeIndex].normal[1];
-    plane[2] = cm_patchPlanes[planeIndex].normal[2];
-    plane[3] = cm_patchPlanes[planeIndex].dist;
+    plane[0] = planes[planeIndex].normal[0];
+    plane[1] = planes[planeIndex].normal[1];
+    plane[2] = planes[planeIndex].normal[2];
+    plane[3] = planes[planeIndex].dist;
 
     if (inward == qfalse) {
         plane[0] = -plane[0];
@@ -160,10 +160,10 @@ int32_t CM_FindPlane2(
     const vec4_t plane, qboolean *flipped)
 {
     for (int32_t planeIndex = 0;
-         planeIndex < cm_patchPlaneCount;
+         planeIndex < numPlanes;
          ++planeIndex) {
         const patchPlane_t *const stored =
-            &cm_patchPlanes[planeIndex];
+            &planes[planeIndex];
         const vec4_t storedPlane = {
             stored->normal[0],
             stored->normal[1],
@@ -177,16 +177,16 @@ int32_t CM_FindPlane2(
         }
     }
 
-    if (cm_patchPlaneCount ==
+    if (numPlanes ==
         CM_PATCH_PLANE_LIMIT) {
         Com_Error(ERR_DROP,
                   "\x15" "MAX_PATCH_PLANES");
     }
 
     const int32_t planeIndex =
-        cm_patchPlaneCount;
+        numPlanes;
     patchPlane_t *const stored =
-        &cm_patchPlanes[planeIndex];
+        &planes[planeIndex];
     stored->normal[0] = plane[0];
     stored->normal[1] = plane[1];
     stored->normal[2] = plane[2];
@@ -201,7 +201,7 @@ int32_t CM_FindPlane2(
     }
 
     *flipped = qfalse;
-    cm_patchPlaneCount++;
+    numPlanes++;
     return planeIndex;
 }
 
@@ -339,10 +339,10 @@ int32_t CM_FindPlane(
         point0, point1, point2
     };
     for (int32_t planeIndex = 0;
-         planeIndex < cm_patchPlaneCount;
+         planeIndex < numPlanes;
         ++planeIndex) {
         const patchPlane_t *const stored =
-            &cm_patchPlanes[planeIndex];
+            &planes[planeIndex];
         const WIDE_FLOAT facing =
             ((WIDE_FLOAT)plane[1] *
                  (WIDE_FLOAT)stored->normal[1] +
@@ -382,16 +382,16 @@ int32_t CM_FindPlane(
             return planeIndex;
     }
 
-    if (cm_patchPlaneCount ==
+    if (numPlanes ==
         CM_PATCH_PLANE_LIMIT) {
         Com_Error(ERR_DROP,
                   "\x15" "MAX_PATCH_PLANES");
     }
 
     const int32_t planeIndex =
-        cm_patchPlaneCount;
+        numPlanes;
     patchPlane_t *const stored =
-        &cm_patchPlanes[planeIndex];
+        &planes[planeIndex];
     stored->normal[0] = plane[0];
     stored->normal[1] = plane[1];
     stored->normal[2] = plane[2];
@@ -405,7 +405,7 @@ int32_t CM_FindPlane(
                 (uint32_t)(1U << axis);
     }
 
-    cm_patchPlaneCount++;
+    numPlanes++;
     return planeIndex;
 }
 
@@ -419,7 +419,7 @@ int32_t CM_PointOnPlaneSide(const vec3_t point, int32_t planeIndex)
         return CM_WINDING_SIDE_ON;
 
     const patchPlane_t *const plane =
-        &cm_patchPlanes[planeIndex];
+        &planes[planeIndex];
     const WIDE_FLOAT distance =
         ((WIDE_FLOAT)point[2] *
              (WIDE_FLOAT)plane->normal[2] +
@@ -528,7 +528,7 @@ int32_t CM_EdgePlaneNum(
          ++axis) {
         offsetPoint[axis] = (float)(
             (WIDE_FLOAT)
-                    cm_patchPlanes[adjacentPlane]
+                    planes[adjacentPlane]
                         .normal[axis] *
                 4.0L +
             (WIDE_FLOAT)point0[axis]);
@@ -952,7 +952,7 @@ void CM_PatchCollideFromGrid(const cGrid_t *grid,
     facets = localFacets;
     int32_t numFacets = 0;
 
-    cm_patchPlaneCount = 0;
+    numPlanes = 0;
 
     for (int32_t x = 0; x < grid->width - 1; ++x) {
         for (int32_t y = 0; y < grid->height - 1; ++y) {
@@ -1142,7 +1142,7 @@ void CM_PatchCollideFromGrid(const cGrid_t *grid,
         }
     }
 
-    patchCollide->numPlanes = cm_patchPlaneCount;
+    patchCollide->numPlanes = numPlanes;
     patchCollide->numFacets = numFacets;
     patchCollide->facets =
         Hunk_AllocAlignInternal(
@@ -1153,12 +1153,12 @@ void CM_PatchCollideFromGrid(const cGrid_t *grid,
         (size_t)numFacets * sizeof(patchCollide->facets[0]));
     patchCollide->planes =
         Hunk_AllocAlignInternal(
-        (size_t)cm_patchPlaneCount *
+        (size_t)numPlanes *
             sizeof(patchCollide->planes[0]),
         CM_PATCH_HUNK_ALIGNMENT);
     Com_Memcpy(
-        patchCollide->planes, cm_patchPlanes,
-        (size_t)cm_patchPlaneCount *
+        patchCollide->planes, planes,
+        (size_t)numPlanes *
             sizeof(patchCollide->planes[0]));
 }
 

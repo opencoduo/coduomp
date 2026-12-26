@@ -95,7 +95,7 @@ char *ui_arenaInfos[UI_MAX_ARENA_INFOS];
 // Source: uo_ui_mp_x86.dll 0x40055fd0.
 int32_t ui_arenaInfoCount;
 // Source: uo_ui_mp_x86.dll 0x401fd3a0..0x4021b797.
-uiDisplayContextStorage_t ui_displayContextStorage;
+uiDisplayContextStorage_t uiInfo;
 // Source: uo_ui_mp_x86.dll 0x401c46c4; UI_Init installs 0x401fd3a0.
 displayContextDef_t *DC;
 // Source: uo_ui_mp_x86.dll 0x4005fbf8.

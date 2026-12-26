@@ -49,7 +49,7 @@ UI_ZERO_LOAD_OBJECT(com_tokenStart);
 UI_ZERO_LOAD_OBJECT(lastListBoxClickTime);
 UI_ZERO_LOAD_OBJECT(ui_arenaInfos);
 UI_ZERO_LOAD_OBJECT(ui_arenaInfoCount);
-UI_ZERO_LOAD_OBJECT(ui_displayContextStorage);
+UI_ZERO_LOAD_OBJECT(uiInfo);
 UI_ZERO_LOAD_OBJECT(DC);
 UI_ZERO_LOAD_OBJECT(ui_frameSampleCount);
 UI_ZERO_LOAD_OBJECT(ui_frameSamples);

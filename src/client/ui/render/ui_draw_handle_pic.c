@@ -28,9 +28,9 @@ void UI_DrawHandlePic(float x, float y, float width, float height,
         t1 = 1.0f;
     }
 
-    trap_R_DrawStretchPic(x * ui_displayContextStorage.context.xscale,
-                          y * ui_displayContextStorage.context.yscale,
-                          width * ui_displayContextStorage.context.xscale,
-                          height * ui_displayContextStorage.context.yscale,
+    trap_R_DrawStretchPic(x * uiInfo.context.xscale,
+                          y * uiInfo.context.yscale,
+                          width * uiInfo.context.xscale,
+                          height * uiInfo.context.yscale,
                           s0, t0, s1, t1, shader);
 }

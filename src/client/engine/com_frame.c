@@ -24,7 +24,7 @@ enum {
  * Windows executable; addresses are retained only as binary evidence. */
 static int32_t comPreviousEventTime;        /* original 0x00980230 */
 static int32_t comPreviousStatmonFrameTime; /* original 0x00981e80 */
-static int32_t comFrameNumber;              /* original 0x049290a0 */
+static int32_t com_frameNumber;              /* original 0x049290a0 */
 
 /* Source: CoDUOMP.exe 0x0043c580..0x0043c9e5.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0043c580_0043c9e6.mcode.
@@ -166,7 +166,7 @@ void Com_Frame(void)
         Com_Printf(
             "frame:%i all:%3i sv:%3i ev:%3i cl:%3i "
             "gm:%3i rf:%3i bk:%3i\n",
-            comFrameNumber,
+            com_frameNumber,
             frameEndTime - serverStartTime,
             postServerTime - time_game - serverStartTime,
             clientStartTime - postServerTime -
@@ -178,5 +178,5 @@ void Com_Frame(void)
             time_backend);
     }
 
-    ++comFrameNumber;
+    ++com_frameNumber;
 }

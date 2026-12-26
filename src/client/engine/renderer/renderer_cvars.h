@@ -13,7 +13,7 @@
 
 /* Renderer-owned cvar pointers populated by R_Register. Names follow the
  * original registration strings except where the source role is clearer than
- * the console spelling (r_cheats aliases the engine's "sv_cheats" cvar, and
+ * the console spelling (r_cheats aliases the engine's "cvar_cheats" cvar, and
  * the polygon-offset pointers register "r_offsetfactor"/"r_offsetunits"). */
 extern cvar_t *r_cheats;
 extern cvar_t *r_maxActiveTextures;

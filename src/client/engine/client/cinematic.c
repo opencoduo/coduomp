@@ -25,7 +25,7 @@ static int16_t rllSquareTable[256];
  * the codebook decoder and the two pixel packers consume them. */
 static int32_t ROQ_UG_tab[256]; /* 0x00842cf8 */
 static int32_t ROQ_VG_tab[256]; /* 0x008430f8 */
-static int32_t roqVrTable[256]; /* 0x008cd1f8 */
+static int32_t ROQ_VR_tab[256]; /* 0x008cd1f8 */
 static int32_t ROQ_YY_tab[256]; /* 0x008cd5f8 */
 static int32_t ROQ_UB_tab[256]; /* 0x008cd9f8 */
 
@@ -398,13 +398,13 @@ void CIN_DrawCinematic(int32_t handle)
         const float barHeight = (float)(
             (WIDE_FLOAT)cls.rendererConfig.vidHeight *
             (WIDE_FLOAT)CIN_LETTERBOX_HEIGHT_FRACTION);
-        rendererExports.SetColor(colorBlack);
-        rendererExports.StretchPic(
+        re.SetColor(colorBlack);
+        re.StretchPic(
             0.0f, 0.0f, width, barHeight,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
         /* The lower bar origin subtracts on the x87 stack and is stored
          * once (0x00408947..0x00408956). */
-        rendererExports.StretchPic(
+        re.StretchPic(
             0.0f,
             (float)((WIDE_FLOAT)(float)cls.rendererConfig.vidHeight -
                     barHeight - 1.0f),
@@ -494,13 +494,13 @@ void CIN_DrawCinematic(int32_t handle)
             }
         }
 
-        rendererExports.StretchRaw(
+        re.StretchRaw(
             (int32_t)x, (int32_t)y, (int32_t)width, (int32_t)height,
             ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
             (const uint8_t *)scaledFrame, handle, qtrue);
         Hunk_FreeTempMemory(scaledFrame);
     } else {
-        rendererExports.StretchRaw(
+        re.StretchRaw(
             (int32_t)x, (int32_t)y, (int32_t)width, (int32_t)height,
             cinematic->displayWidth, cinematic->displayHeight,
             cinematic->decodedFrame, handle, cinematic->dirty);
@@ -569,7 +569,7 @@ void CIN_UploadCinematic(int32_t handle)
         }
     }
 
-    rendererExports.UploadCinematic(
+    re.UploadCinematic(
         ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
         ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
         cinematic->decodedFrame, handle, cinematic->dirty);
@@ -870,7 +870,7 @@ void ROQ_GenYUVTables(void)
          * _ftol truncation (0x004064a0..0x004064f8). */
         ROQ_UB_tab[component] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * ubCoefficient + 32.0f);
-        roqVrTable[component] = coduo_fp_to_i32_extended(
+        ROQ_VR_tab[component] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * vrCoefficient + 32.0f);
         ROQ_UG_tab[component] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * ugCoefficient);
@@ -886,7 +886,7 @@ void ROQ_GenYUVTables(void)
  * its PowerPC entry registers. Returns a packed RGB565 pixel. */
 uint16_t yuv_to_rgb(int32_t y, int32_t u, int32_t v)
 {
-    int32_t red = (ROQ_YY_tab[y] + roqVrTable[v]) >> 9;
+    int32_t red = (ROQ_YY_tab[y] + ROQ_VR_tab[v]) >> 9;
     int32_t green =
         (ROQ_YY_tab[y] + ROQ_UG_tab[u] + ROQ_VG_tab[v]) >> 8;
     int32_t blue = (ROQ_YY_tab[y] + ROQ_UB_tab[u]) >> 9;
@@ -913,7 +913,7 @@ uint16_t yuv_to_rgb(int32_t y, int32_t u, int32_t v)
  * 0xffBBGGRR word yields RGBA byte order in little-endian destination memory. */
 uint32_t yuv_to_rgba32(int32_t y, int32_t u, int32_t v)
 {
-    int32_t red = (ROQ_YY_tab[y] + roqVrTable[v]) >> 6;
+    int32_t red = (ROQ_YY_tab[y] + ROQ_VR_tab[v]) >> 6;
     int32_t green =
         (ROQ_YY_tab[y] + ROQ_UG_tab[u] + ROQ_VG_tab[v]) >> 6;
     int32_t blue = (ROQ_YY_tab[y] + ROQ_UB_tab[u]) >> 6;

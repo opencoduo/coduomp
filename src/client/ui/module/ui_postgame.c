@@ -13,7 +13,7 @@ void UI_ShowPostGame(qboolean newHighScore)
 {
     trap_Cvar_Set("cg_thirdPerson", "0");
     trap_Cvar_Set("sv_killserver", "1");
-    ui_displayContextStorage.soundHighScore = newHighScore;
+    uiInfo.soundHighScore = newHighScore;
     if (menuCount > 0) {
         ui_activeMenu = UI_POSTGAME_ACTIVE_MENU;
     }

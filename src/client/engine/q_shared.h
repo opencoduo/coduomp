@@ -148,7 +148,7 @@ extern cvar_t *cl_languagesavailable;           /* original 0x04dc8830 */
 extern cvar_t *cl_languagewarnings;             /* original 0x04e1999c */
 extern cvar_t *cl_languagewarningsaserrors;     /* original 0x04958068 */
 extern qboolean rendererMultibyteTextEnabled;   /* original 0x009d5fac */
-extern statmon_entry_t statmonEntries[STATMON_ENTRY_CAPACITY];
+extern statmon_entry_t stats[STATMON_ENTRY_CAPACITY];
 extern int32_t statmonEntryCount;
 /* Engine command-token globals are also read directly by the Windows VBO
  * refresh command at 0x004c39e0. Cmd_Argv's bounds behavior is inlined there

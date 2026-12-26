@@ -69,7 +69,7 @@ static qboolean scr_initialized; /* original 0x04957f3c */
  * graph renderer itself only reads the value lane. */
 static scr_debug_graph_sample_t
     scr_debugGraphSamples[SCR_DEBUG_GRAPH_SAMPLE_COUNT];
-static uint32_t scr_debugGraphCursor;
+static uint32_t current;
 /* Source: CoDUOMP.exe 0x005c49a0..0x005c49b8. The pointer order is consumed
  * with public cubemap face values 1..6.
  * PE_RELOCATION_VALUES_VERIFIED: verify_relocated_initializers.py follows all
@@ -92,8 +92,8 @@ void SCR_DebugGraph(float value, int32_t color)
 {
     scr_debug_graph_sample_t *const sample =
         &scr_debugGraphSamples[
-            scr_debugGraphCursor & SCR_DEBUG_GRAPH_SAMPLE_MASK];
-    ++scr_debugGraphCursor;
+            current & SCR_DEBUG_GRAPH_SAMPLE_MASK];
+    ++current;
     sample->value = value;
     sample->color = color;
 }
@@ -114,16 +114,16 @@ void SCR_DrawDebugGraph(void)
         return;
 
     CL_LookupColor('0', color);
-    rendererExports.SetColor(color);
-    rendererExports.StretchPic(
+    re.SetColor(color);
+    re.StretchPic(
         0.0f, (float)(screenHeight - graphHeight),
         (float)width, (float)graphHeight,
         0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
-    rendererExports.SetColor(NULL);
+    re.SetColor(NULL);
 
     for (int32_t x = 0; x < width; ++x) {
         const uint32_t sampleIndex =
-            (scr_debugGraphCursor - (uint32_t)x - 1u) &
+            (current - (uint32_t)x - 1u) &
             SCR_DEBUG_GRAPH_SAMPLE_MASK;
         /* The scaled sample stays on the x87 stack through the wrap and the
          * bar-height truncation (0x00419c2b..0x00419c7d). */
@@ -143,7 +143,7 @@ void SCR_DrawDebugGraph(void)
         const int32_t barHeight =
             coduo_fp_to_i32_extended(value) % graphHeight;
         /* Newest sample on the right: column x draws at width - 1 - x. */
-        rendererExports.StretchPic(
+        re.StretchPic(
             (float)(width - 1 - x), (float)(screenHeight - barHeight),
             1.0f, (float)barHeight,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
@@ -157,7 +157,7 @@ void SCR_DrawDebugGraph(void)
  * SCR_DrawScreenField. */
 void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 {
-    rendererExports.BeginFrame(stereoFrame);
+    re.BeginFrame(stereoFrame);
 
     /* Outside an active game, a drawable wider than 4:3 is first filled
      * with black. */
@@ -166,13 +166,13 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
             cls.rendererConfig.vidHeight * 640) {
         vec4_t black;
         CL_LookupColor('0', black);
-        rendererExports.SetColor(black);
-        rendererExports.StretchPic(
+        re.SetColor(black);
+        re.StretchPic(
             0.0f, 0.0f,
             (float)cls.rendererConfig.vidWidth,
             (float)cls.rendererConfig.vidHeight,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
-        rendererExports.SetColor(NULL);
+        re.SetColor(NULL);
     }
 
     if (uivm == NULL) {
@@ -314,10 +314,10 @@ void SCR_UpdateScreen(void)
     }
 
     if (com_speeds->integer != 0) {
-        rendererExports.EndFrame(
+        re.EndFrame(
             &time_frontend, &time_backend);
     } else {
-        rendererExports.EndFrame(NULL, NULL);
+        re.EndFrame(NULL, NULL);
     }
 
 
@@ -430,7 +430,7 @@ void CL_CubemapShot_f(void)
              faceIndex <= CUBEMAP_FACE_BACK; ++faceIndex) {
             const cubemap_face_t face =
                 (cubemap_face_t)faceIndex;
-            rendererExports.CubemapWaterShot(
+            re.CubemapWaterShot(
                 va("env/%s%s.tga", baseFilename,
                    cl_cubemapFaceSuffixes[
                        faceIndex - CUBEMAP_FACE_UP]),
@@ -469,14 +469,14 @@ void CL_CubemapShot_f(void)
         const cubemap_face_t face =
             (cubemap_face_t)faceIndex;
 
-        rendererExports.BeginFrame(STEREO_CENTER);
+        re.BeginFrame(STEREO_CENTER);
         (void)VM_Call(
             cgvm, CGVM_DRAW_ACTIVE_FRAME,
             cl.serverTime, STEREO_CENTER, clc.demoPlayback,
             face, faceSize, qtrue,
             0, 0, 0, 0, 0, 0);
-        rendererExports.EndFrame(NULL, NULL);
-        rendererExports.CubemapShot(
+        re.EndFrame(NULL, NULL);
+        re.CubemapShot(
             va("env/%s%s.tga", baseFilename,
                cl_cubemapFaceSuffixes[
                    faceIndex - CUBEMAP_FACE_UP]),
@@ -553,11 +553,11 @@ void SCR_FillRect(float x, float y, float width, float height,
     const WIDE_FLOAT yScale =
         (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
 
-    rendererExports.SetColor(color);
-    rendererExports.StretchPic(
+    re.SetColor(color);
+    re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
-    rendererExports.SetColor(NULL);
+    re.SetColor(NULL);
 }
 
 /* Source: CoDUOMP.exe 0x00419810..0x00419866.
@@ -573,7 +573,7 @@ void SCR_DrawPic(float x, float y, float width, float height,
     const WIDE_FLOAT yScale =
         (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
 
-    rendererExports.StretchPic(
+    re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 1.0f, 1.0f, shaderHandle);
 }
@@ -593,9 +593,9 @@ void SCR_DrawNamedPic(float x, float y, float width, float height,
     const WIDE_FLOAT yScale =
         (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
     const int32_t shaderHandle =
-        rendererExports.RegisterShader(name, shaderUsage);
+        re.RegisterShader(name, shaderUsage);
 
-    rendererExports.StretchPic(
+    re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 1.0f, 1.0f, shaderHandle);
 }
@@ -614,7 +614,7 @@ void SCR_DrawSmallChar(int32_t x, int32_t y, int32_t character)
     const WIDE_FLOAT inverseYScale =
         (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
-    rendererExports.TextPaint(
+    re.TextPaint(
         (float)x * inverseXScale,
         (float)(y + SCR_SMALL_TEXT_BASELINE_OFFSET) * inverseYScale,
         SCR_SMALL_TEXT_FONT, inverseYScale * SCR_SMALL_TEXT_SCALE,
@@ -637,7 +637,7 @@ void SCR_DrawSmallStringExt(int32_t x, int32_t y, const char *text,
     const WIDE_FLOAT inverseYScale =
         (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
-    rendererExports.TextPaint(
+    re.TextPaint(
         (float)x * inverseXScale,
         (float)(y + SCR_SMALL_TEXT_BASELINE_OFFSET) * inverseYScale,
         SCR_SMALL_TEXT_FONT, inverseYScale * SCR_SMALL_TEXT_SCALE,
@@ -660,7 +660,7 @@ void SCR_DrawConsoleString(int32_t x, int32_t y,
     const WIDE_FLOAT inverseYScale =
         (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
-    rendererExports.TextConsolePaint(
+    re.TextConsolePaint(
         (float)x * inverseXScale,
         (float)(y + SCR_SMALL_TEXT_BASELINE_OFFSET) * inverseYScale,
         SCR_SMALL_TEXT_FONT, inverseYScale * SCR_SMALL_TEXT_SCALE,

@@ -1920,12 +1920,12 @@ extern int32_t rendererCurrentFogIndex;
 extern qboolean rendererSkyboxPortalActive;
 extern shaderCommands_t tess;
 extern renderer_surface_fn_t rb_surfaceTable[];
-extern shader_t rendererParsedShader;
+extern shader_t shader;
 /* Original shader-parser requirement bank at 0x03880468..0x03880476. */
 extern uint8_t
     rendererShaderRequirements[SHADER_REQUIREMENT_COUNT];
 extern shaderStage_t
-    rendererParsedShaderStages[R_MAX_SHADER_STAGES];
+    stages[R_MAX_SHADER_STAGES];
 extern glyphInfo_t rendererAsianGlyph;
 extern renderer_sun_state_t rendererSunState;
 extern renderer_vertex_program_t
@@ -1938,7 +1938,7 @@ extern image_t *imageHashTable[4096];
 /* Original loader state at 0x0388bed8 and 0x0388bee0. The first points at a
  * serialized BSP byte stream, where lump byte offsets are the correct
  * representation rather than typed object indexing. */
-extern uint8_t *rendererWorldFileBase;
+extern uint8_t *fileBase;
 extern world_t s_worldData;
 extern uint32_t rendererTextureMinFilter;
 extern uint32_t rendererTextureMagFilter;
