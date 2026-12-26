@@ -624,6 +624,7 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
  * helper parses/registers the initial config-string asset/client ranges; its exact
  * original spelling remains unproven until 0x30038830 is reconstructed. */
 void CG_RegisterSounds(void);
+void CG_LoadVoiceChats(void);
 enum { CG_MAX_VOICE_CHATS = 64, CG_VOICE_CHAT_TEXT = 64 };
 typedef enum cgVoiceChatGender_e {
     CG_VOICE_GENDER_MALE = 0,

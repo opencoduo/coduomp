@@ -14,20 +14,9 @@
 
 void CG_RegisterSounds(void)
 {
-    int32_t memoryBefore;
-    int32_t memoryAfter;
-
-    memoryBefore = coduo_int32_from_bits(
-        (uint32_t)trap_MemoryRemaining());
-    CG_ParseVoiceChats("mp/axis_chat.voice", &cg_voiceChatTables[0],
-                       CG_MAX_VOICE_CHATS);
-    CG_ParseVoiceChats("mp/allies_chat.voice", &cg_voiceChatTables[1],
-                       CG_MAX_VOICE_CHATS);
-    memoryAfter = coduo_int32_from_bits(
-        (uint32_t)trap_MemoryRemaining());
-    CG_Printf("voice chat memory size = %d\n",
-                     coduo_int32_from_bits((uint32_t)memoryBefore -
-                                      (uint32_t)memoryAfter));
+    /* Quake 3: CG_LoadVoiceChats (cg_servercmds), inlined; its literals
+     * stay in that unit's retail .rdata run (0x3007a1fc..). */
+    CG_LoadVoiceChats();
 
     cgs.media.soundMpAnnounceGTwoMinutes = trap_Com_SoundAliasString("mp_announce_g_twominutes");
     cgs.media.soundMpAnnounceATwoMinutes = trap_Com_SoundAliasString("mp_announce_a_twominutes");
