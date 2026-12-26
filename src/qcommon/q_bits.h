@@ -10,7 +10,7 @@ extern "C" {
 int32_t Com_BitCheck(const uint32_t *bits, int32_t bit);
 void Com_BitSet(uint32_t *bits, int32_t bit);
 void Com_BitClear(uint32_t *bits, int32_t bit);
-int32_t FloatAsInt(float value);
+int32_t FloatAsInt(float f);
 
 #ifdef __cplusplus
 }

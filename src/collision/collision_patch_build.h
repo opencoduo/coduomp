@@ -41,7 +41,7 @@ qboolean CM_ValidateFacet(const facet_t *facet);
 void CM_TransposeGrid(cGrid_t *grid);
 void CM_SetGridWrapWidth(cGrid_t *grid);
 void CM_SubdivideGridColumns(cGrid_t *grid, int32_t maxError);
-qboolean CM_ComparePoints(const vec3_t left, const vec3_t right);
+qboolean CM_ComparePoints(const vec3_t a, const vec3_t b);
 void CM_RemoveDegenerateColumns(cGrid_t *grid);
 void CM_AddFacetBevels(facet_t *facet);
 void CM_PatchCollideFromGrid(const cGrid_t *grid,

@@ -18,7 +18,7 @@ WIDE_FLOAT CM_DistanceSquared(const vec3_t start, const vec3_t end);
 WIDE_FLOAT CM_FastSqrt(float value);
 void CreateRotationMatrix(const vec3_t angles, axis_t matrix);
 void RotatePoint(vec3_t point, const axis_t matrix);
-void TransposeMatrix(const axis_t input, axis_t output);
+void TransposeMatrix(const axis_t matrix, axis_t transpose);
 
 #ifdef __cplusplus
 }

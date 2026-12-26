@@ -81,7 +81,7 @@ int32_t BG_IsPlayerWeaponInSlot(const playerState_t *ps, int32_t weapon,
 qboolean BG_IsPlayerWeaponAnAlt(int32_t weapon, int32_t altWeapon);
 qboolean BG_GivePlayerWeapon(playerState_t *ps, int32_t weapon);
 int32_t BG_TakePlayerWeapon(playerState_t *ps, int32_t weapon);
-qboolean BG_CanItemBeGrabbed(const entityState_t *item,
+qboolean BG_CanItemBeGrabbed(const entityState_t *itemState,
                              const playerState_t *ps, int32_t traceMode);
 gitem_t *BG_FindItemForWeapon(int32_t weapon);
 gitem_t *BG_FindItem(const char *pickupName);

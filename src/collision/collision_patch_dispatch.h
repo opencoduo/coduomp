@@ -10,8 +10,8 @@ extern "C" {
 #endif
 
 void CM_TraceThroughPatch(
-    traceWork_t *traceWork,
-    const collisionTerrainPatch_t *terrainPatch);
+    traceWork_t *tw,
+    const collisionTerrainPatch_t *patch);
 qboolean CM_SightTraceThroughPatch(
     const traceWork_t *traceWork,
     const collisionTerrainPatch_t *terrainPatch);

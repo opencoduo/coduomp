@@ -756,7 +756,7 @@ void CG_RegisterItemVisuals(int itemNum);
  * i.e. one 32-bit weapon-index argument, caller-cleaned; the return is unused here.
  * It in turn calls back into CG_RegisterItemVisuals for the weapon's own item.
  * Superseded by its own .mcode reconstruction. */
-void CG_RegisterWeapon(int weapon);
+void CG_RegisterWeapon(int weaponIndex);
 
 /*
  * CG_ChangeViewmodelDobj (0x30044890) — RECONSTRUCTED
@@ -986,7 +986,7 @@ void UnresolvedFunction_3003f320(int32_t arg);
 int32_t trap_MSS_PlaySoundAlias(snd_alias_t *alias, int32_t entityNum,
                                 const void *soundPosition,
                                 int32_t timeShift);
-int32_t PASSFLOAT(float value);
+int32_t PASSFLOAT(float x);
 void trap_Print(const char *message);
 void trap_Error(const char *message);
 int32_t trap_Milliseconds(void);
@@ -1319,14 +1319,14 @@ qboolean CG_DrawShellShockSavedScreenBlend(shellshock_t *overlay, int32_t startT
 
 /*
  * CG_DrawBigString — draw `string` at screen position (x, y) using the big
- * (16px) glyph font at the given `scale`, in white. Callee at 0x3001cf10: sets
+ * (16px) glyph font at the given `alpha`, in white. Callee at 0x3001cf10: sets
  * up a glyph-draw loop that issues cgame trap 0x36 (draw-stretch-pic) per
  * character with a 16x16 cell and a {1,1,1} white color vector. Signature is
  * (float x, float y, const char *string, float scale) per the caller's argument
  * order. Provisional caller-observed decl; superseded when 0x3001cf10 is
  * reconstructed.
  */
-void CG_DrawBigString(float x, float y, const char *string, float scale);
+void CG_DrawBigString(float x, float y, const char *string, float alpha);
 
 /*
  * CG_DrawSmallString — draw `string` at screen position (x, y) using the small
@@ -2016,10 +2016,10 @@ typedef struct cgVoiceChatMessage_s {
  * variant), voiceOnly (stored to cgVoiceChatMsg_t->voiceOnly), clientNum (the speaker,
  * range-clamped and used to index the anim-state table), color (printed as the char
  * after '^' via the format's second %c; RTCW CG_VoiceChatLocal lineage), and
- * voiceChatString (the sound-alias token, picked + copied into msg.token).
+ * cmd (the sound-alias token, picked + copied into msg.token).
  * The .mcode size-match name "PlayerCmd_ClonePlayer" is REJECTED. */
 void CG_VoiceChatLocal(cgVoiceChatMessage_t *msg, int32_t mode, int32_t voiceOnly,
-                  int32_t clientNum, int32_t color, const char *voiceChatString);
+                  int32_t clientNum, int32_t color, const char *cmd);
 
 /*
  * CG_VoiceChat (0x3003a410) — client handler for a server-sent voice-chat
@@ -2298,7 +2298,7 @@ void CG_DrawCenterString(void);
  * (register argument) and is returned in EAX. Classic idTech q_shared helper.
  * Source: uo_cgame_mp_x86.dll 0x3004e6e0.
  */
-char *Q_strlwr(char *s);
+char *Q_strlwr(char *string);
 
 /*
  * CG_CheckForCursorHints (0x3001a5b0) — the "begin/seed" half of the animated
@@ -2313,32 +2313,32 @@ void CG_CheckForCursorHints(void);
 /*
  * CG_DrawAreaSystemChat / CG_DrawAreaChat (0x30031940 / 0x30031a00) —
  * byte-for-byte twin emitters of cgame trap 54. Each reads word0 and the float
- * sum f_c+f_4 from `obj`, then issues cgame_syscall(CG_R_TEXT_PAINT, word0,
- * <sumBits>, arg2, arg0, arg1, stringBuffer, 0, 0, 0). The differing string
+ * sum f_c+f_4 from `rect`, then issues cgame_syscall(CG_R_TEXT_PAINT, word0,
+ * <sumBits>, color, font, scale, stringBuffer, 0, 0, 0). The differing string
  * buffers correspond to retail UO owner-draw ids CG_AREA_SYSTEMCHAT and
  * CG_AREA_CHAT. The matching same-module macOS symbols establish the function
  * names. The .mcode size-matched guesses are rejected.
  */
-void CG_DrawAreaSystemChat(rectDef_t *obj, intptr_t arg0, intptr_t arg1, intptr_t arg2);
-void CG_DrawAreaChat(rectDef_t *obj, intptr_t arg0, intptr_t arg1, intptr_t arg2);
+void CG_DrawAreaSystemChat(rectDef_t *rect, intptr_t font, intptr_t scale, intptr_t color);
+void CG_DrawAreaChat(rectDef_t *rect, intptr_t font, intptr_t scale, intptr_t color);
 /* CG_DrawAreaTeamChat (0x300319a0) — third family member, selected by
  * CG_AREA_TEAMCHAT; same shape, its own buffer. */
-void CG_DrawAreaTeamChat(rectDef_t *obj, intptr_t arg0, intptr_t arg1, intptr_t arg2);
+void CG_DrawAreaTeamChat(rectDef_t *rect, intptr_t font, intptr_t scale, intptr_t color);
 /*
  * CG_DrawKiller (0x30031a90) — trap-52-gated member of the trap-54 emitter
  * family. Draws the scoreboard "fragged by" obituary line, horizontally centered on
  * the string's measured pixel width. Early-outs unless cg.killerName[0] is set,
  * formats va("Fragged by %s", cg.killerName), measures the text width via
- * cgame_syscall(CG_R_TEXT_WIDTH, str, regWord, arg0, 0), and emits the family's fixed
+ * cgame_syscall(CG_R_TEXT_WIDTH, str, font, scale, 0), and emits the family's fixed
  * 10-slot draw: cgame_syscall(CG_R_TEXT_PAINT, <centerX-width/2 bits>, <(f_c+f_4) bits>,
- * regWord, arg0, arg1, str, 0, 0, arg2) where centerX = obj->x + obj->w*0.5f.
+ * font, scale, color, str, 0, 0, textStyle) where centerX = rect->x + rect->w*0.5f.
  * The object arrives in ESI and one extra forwarded word in EBX (see the .c for the
  * exact register ABI); three cdecl stack words follow. The .mcode size-matched
  * "BG_GetAnimScriptEvent" guess is REJECTED (no anim-script lookup; it is a centered
  * 2D text draw). Exact source name unresolved; named by proven role.
  */
-void CG_DrawKiller(rectDef_t *obj, intptr_t regWord,
-                         intptr_t arg0, intptr_t arg1, intptr_t arg2);
+void CG_DrawKiller(rectDef_t *rect, intptr_t font,
+                         intptr_t scale, intptr_t color, intptr_t textStyle);
 /*
  * CG_DrawPlayerBarHealthTitle (0x3002fca0) — fourth family member. Reads bits(obj->x) and
  * bits(obj->y) (both raw dwords, not floats here), runs CG_SafeTranslateString_Internal("cgame",
@@ -2354,8 +2354,8 @@ void CG_DrawPlayerBarHealthTitle(rectDef_t *obj,
 /*
  * CG_Draw1stPlace (0x30031b60) — fifth family member, structurally the
  * twin of CG_DrawPlayerBarHealthTitle: object in ESI, four cdecl stack words follow,
- * bits(obj->x) and bits(obj->y) read as raw dwords, and the emitted 10-slot vector is
- * cgame_syscall(CG_R_TEXT_PAINT, word0, word4, arg0, arg1, arg2, <string>, 0, 0, arg3).
+ * bits(rect->x) and bits(rect->y) read as raw dwords, and the emitted 10-slot vector is
+ * cgame_syscall(CG_R_TEXT_PAINT, word0, word4, font, scale, color, <string>, 0, 0, textStyle).
  * The difference is the string slot: this member formats a parsed integer config
  * value with va("%2i", value) unless that value is still the -9999 "unset" sentinel,
  * in which case it skips the format call entirely (see the .c for the exact
@@ -2363,9 +2363,9 @@ void CG_DrawPlayerBarHealthTitle(rectDef_t *obj,
  * quaternion math, no floating point at all). Object arrives in ESI; four cdecl
  * stack words follow.
  */
-void CG_Draw1stPlace(rectDef_t *obj,
-                     intptr_t arg0, intptr_t arg1, intptr_t arg2,
-                     intptr_t arg3);
+void CG_Draw1stPlace(rectDef_t *rect,
+                     intptr_t font, intptr_t scale, intptr_t color,
+                     intptr_t textStyle);
 /*
  * CG_DrawSelectedPlayerHealth (0x30030f10) — iterator-driven CG_R_TEXT_PAINT HUD emit family
  * member that draws ONE per-client HUD element into a rect. It advances/clamps the
@@ -2442,30 +2442,30 @@ int CG_DrawField(int width, int x, int y, int value,
 enum { CG_SCORE_VALUE_UNSET = -9999 };
 /*
  * CG_Draw2ndPlace (0x30031bd0) — fifth family member, same 10-slot CG_R_TEXT_PAINT
- * shape as CG_DrawPlayerBarHealthTitle: reads bits(obj->x) and bits(obj->y) (both raw dwords),
+ * shape as CG_DrawPlayerBarHealthTitle: reads bits(rect->x) and bits(rect->y) (both raw dwords),
  * forwards three caller words, a string buffer, two zero words, then a fourth caller
  * word in the final slot. It differs by (a) gating on the system-info HUD stat
  * cgs.scores2: when that stat equals its -9999 sentinel the whole emit is
  * skipped and the function returns; and (b) deriving the string argument from
  * va("%2i", cgs.scores2) rather than a translated/static buffer. Emits
- * cgame_syscall(CG_R_TEXT_PAINT, word0, word4, arg0, arg1, arg2, va("%2i", stat), 0, 0, arg3).
+ * cgame_syscall(CG_R_TEXT_PAINT, word0, word4, font, scale, color, va("%2i", stat), 0, 0, textStyle).
  * The .mcode size-matched "PitchToQuaternion" guess is REJECTED (no quaternion math,
  * no x87 here; it is a trap-54 emitter).
  */
-void CG_Draw2ndPlace(rectDef_t *obj,
-                     intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3);
+void CG_Draw2ndPlace(rectDef_t *rect,
+                     intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle);
 /*
  * CG_DrawPlayerLocation (0x30031280) — local-player member of the CG_R_TEXT_PAINT emitter
  * family. It fetches the local player's per-client anim/player state
  * (bgs.clientinfo[cg.snap->ps.psClientNum]); if that state is valid (infoValid
  * != 0) it looks up the current location string via CG_GetTranslatedLocationString and
- * emits cgame_syscall(CG_R_TEXT_PAINT, bits(obj->x), <bits of obj->h + obj->y>, arg0,
- * arg1, arg2, hintString, 0, 0, arg3). The object arrives in ESI; four cdecl stack
+ * emits cgame_syscall(CG_R_TEXT_PAINT, bits(rect->x), <bits of rect->h + rect->y>, font,
+ * scale, color, hintString, 0, 0, textStyle). The object arrives in ESI; four cdecl stack
  * words follow. The .mcode size-matched "PM_WaterEvents" guess is rejected (this
  * makes a single trap-54 call and no pmove/water bookkeeping).
  */
-void CG_DrawPlayerLocation(rectDef_t *obj,
-                           intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3);
+void CG_DrawPlayerLocation(rectDef_t *rect,
+                           intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle);
 /*
  * CG_DrawTeamColor (0x300316b0) — local-player member of the same HUD emit
  * family as CG_DrawPlayerLocation. It fetches the local player's per-client anim/player
@@ -2485,34 +2485,34 @@ void CG_DrawTeamColor(rectDef_t *rect, const vec4_t color);
  * HUD emit family. Advances/clamps the shared HUD emit cursor (cg_currentSelectedPlayer.integer) to
  * [0, cg_hudEmitCount), maps it through cg_hudEmitClientTable[] to a per-client
  * bgs.clientinfo[] index, early-outs if that state's infoValid == 0, then
- * emits cgame_syscall(CG_R_TEXT_PAINT, bits(obj->x), <bits of obj->h + obj->y>, arg0, arg1, arg2,
- * state->name, 0, 0, arg3). Object arrives in ECX; four cdecl stack words follow.
+ * emits cgame_syscall(CG_R_TEXT_PAINT, bits(rect->x), <bits of rect->h + rect->y>, font, scale, color,
+ * state->name, 0, 0, textStyle). Object arrives in ECX; four cdecl stack words follow.
  * Differs from the config-string sibling 0x300311f0 in that the "string" slot is a
  * pointer into the iterated player's state (+0xc) rather than a config string. The .mcode
  * size-matched "trap_XAnimSetCompleteGoalWeightKnobAll" guess is REJECTED (single
  * trap-54 call, no XAnim work). Retail UO and the macOS owner-draw jump table
  * establish the exact name.
  */
-void CG_DrawSelectedPlayerName(rectDef_t *obj,
-                               intptr_t arg0, intptr_t arg1,
-                               intptr_t arg2, intptr_t arg3);
+void CG_DrawSelectedPlayerName(rectDef_t *rect,
+                               intptr_t font, intptr_t scale,
+                               intptr_t color, intptr_t textStyle);
 /*
  * CG_DrawSelectedPlayerLocation (0x300311f0) — exact sibling of CG_DrawSelectedPlayerName
  * (0x30031020): shares the HUD emit cursor/table preamble
  * (state = &bgs.clientinfo[cg_hudEmitClientTable[clamp(cg_currentSelectedPlayer.integer)]], early-out
  * when state->infoValid == 0), but DIVERGES in the emitted vector — it forwards
- * bits(obj->x) and resolves the string slot through
+ * bits(rect->x) and resolves the string slot through
  * CG_GetTranslatedLocationString(state->location) instead of pushing state->name.
  * Its body from the float load onward is byte-identical to CG_DrawPlayerLocation
- * (0x30031280). Emits cgame_syscall(CG_R_TEXT_PAINT, bits(obj->x), <bits of obj->h + obj->y>,
- * arg0, arg1, arg2, hintString, 0, 0, arg3). Object arrives in ESI; four cdecl stack words
+ * (0x30031280). Emits cgame_syscall(CG_R_TEXT_PAINT, bits(rect->x), <bits of rect->h + rect->y>,
+ * font, scale, color, hintString, 0, 0, textStyle). Object arrives in ESI; four cdecl stack words
  * follow. The .mcode size-matched "G_EntLinkToWithOffset" guess is REJECTED (single trap-54
  * call, no entity linking). Retail UO and the macOS owner-draw jump table
  * establish the exact name.
  */
-void CG_DrawSelectedPlayerLocation(rectDef_t *obj,
-                                   intptr_t arg0, intptr_t arg1,
-                                   intptr_t arg2, intptr_t arg3);
+void CG_DrawSelectedPlayerLocation(rectDef_t *rect,
+                                   intptr_t font, intptr_t scale,
+                                   intptr_t color, intptr_t textStyle);
 /*
  * CG_DrawRedScore (0x30031510) / CG_DrawBlueScore (0x300315e0) — the two score
  * display members of the CG_R_TEXT_PAINT emitter family. Retail UO assigns their
@@ -2520,9 +2520,9 @@ void CG_DrawSelectedPlayerLocation(rectDef_t *obj,
  * macOS symbols establish the function names. Each formats one parallel score
  * integer into a 16-byte buffer (Com_sprintf "%i", or "-" when the value holds the
  * -9999 CG_SCORE_VALUE_UNSET sentinel), measures/keys it with
- * cgame_syscall(CG_R_TEXT_WIDTH, buf, arg0, arg1, 0), then emits
- * cgame_syscall(CG_R_TEXT_PAINT, bits((obj->w+obj->x)-(float)trap52), bits(obj->h+obj->y),
- * arg0, arg1, arg2, buf, 0, 0, arg3). The object arrives in EBX (register); four cdecl
+ * cgame_syscall(CG_R_TEXT_WIDTH, buf, font, scale, 0), then emits
+ * cgame_syscall(CG_R_TEXT_PAINT, bits((rect->w+rect->x)-(float)trap52), bits(rect->h+rect->y),
+ * font, scale, color, buf, 0, 0, textStyle). The object arrives in EBX (register); four cdecl
  * stack words follow. The two are structural twins differing only in the score slot
  * they read — CG_DrawRedScore reads cgs.scores1 and CG_DrawBlueScore reads
  * cgs.scores2 (and the blue-score variant additionally carries an MSVC /GS
@@ -2530,10 +2530,10 @@ void CG_DrawSelectedPlayerLocation(rectDef_t *obj,
  * Script_Orbit) are REJECTED — neither parses menus nor does camera math; both are trap-54
  * score emitters.
  */
-void CG_DrawRedScore(rectDef_t *obj,
-                     intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3);
-void CG_DrawBlueScore(rectDef_t *obj,
-                      intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3);
+void CG_DrawRedScore(rectDef_t *rect,
+                     intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle);
+void CG_DrawBlueScore(rectDef_t *rect,
+                      intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle);
 /*
  * CG_DrawGameType (0x30031c50) — member of the CG_R_TEXT_PAINT emitter family that
  * forwards the parsed serverinfo gametype string. Reads bits(obj->x) (raw dword) and the
@@ -2550,8 +2550,8 @@ void CG_DrawBlueScore(rectDef_t *obj,
  * adjacent fixed-string accessor at 0x30031c40 as CG_GameTypeString.
  */
 const char *CG_GameTypeString(void);
-void CG_DrawGameType(rectDef_t *obj,
-                     intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3);
+void CG_DrawGameType(rectDef_t *rect,
+                     intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle);
 /*
  * CG_ConfigStringHint (0x300310b0) — PROVISIONAL caller-observed decl (caller-observed
  * ABI only; superseded by this callee's own .mcode reconstruction). A config-string
@@ -3229,8 +3229,8 @@ void CG_HorizontalPercentBar(float x, float y, float width, float height, float 
  * each spanning the full scaled width and `size` tall, via two hudSoftLine
  * trap_R_DrawStretchPic calls; the same 5-float/void/cdecl ABI is proven there.
  */
-void CG_DrawTopBottom(float x, float y, float width, float height, float size);
-void CG_DrawSides(float x, float y, float width, float height, float size);
+void CG_DrawTopBottom(float x, float y, float w, float h, float size);
+void CG_DrawSides(float x, float y, float w, float h, float size);
 
 /*
  * CG_DrawRect (0x3001ca20) — draw the outline of the virtual-640x480 rectangle
@@ -4223,12 +4223,12 @@ char *SkipWhitespace(char *data, qboolean *hasNewLines);
  * role name (the assetGlobalDef branch); superseded by its own .mcode
  * reconstruction. Name corroborated by the same-module PPC symbol bank.
  */
-qboolean CG_Asset_Parse(int32_t sourceHandle, int32_t loadMode);
+qboolean CG_Asset_Parse(int32_t handle, int32_t loadMode);
 
 /*
  * CG_ParseMenu (0x3002d110) — reconstructed; see
  * src/client/cgame/ui/cg_parsemenu.c. Opens the menu source file named
- * by `filename` through trap_PC_LoadSource (CG_PC_LOAD_SOURCE), falling back to
+ * by `menuFile` through trap_PC_LoadSource (CG_PC_LOAD_SOURCE), falling back to
  * "ui_mp/testhud.menu" (0x30077c8c) when the primary open returns a null handle,
  * then reads tokens with trap_PC_ReadToken and dispatches the top-level keywords
  * "assetGlobalDef" (0x30077c7c) -> Menus_ParseAsset and "menudef" (0x30077c74) ->
@@ -4240,7 +4240,7 @@ qboolean CG_Asset_Parse(int32_t sourceHandle, int32_t loadMode);
  * void. Name from the same-module PPC bank (cgame_mp.dll) and this behavior. The
  * .mcode's size-matched "CG_HudElemShaderHeight" guess is rejected.
  */
-void CG_ParseMenu(int32_t loadMode, const char *filename);
+void CG_ParseMenu(int32_t loadMode, const char *menuFile);
 
 /*
  * CG_Load_Menu (0x3002d200) — reconstructed; see
@@ -4256,7 +4256,7 @@ void CG_ParseMenu(int32_t loadMode, const char *filename);
  * The incoming EAX register argument is the scalar asset load mode forwarded
  * unchanged to CG_ParseMenu; the sole caller supplies the value 5.
  */
-qboolean CG_Load_Menu(int32_t loadMode, char **parse);
+qboolean CG_Load_Menu(int32_t loadMode, char **p);
 
 /*
  * CG_LoadMenus (0x3002d2d0) — reconstructed; see
@@ -4913,7 +4913,7 @@ void CG_UpdatePlayerDObj(centity_t *cent);
  * by CG_TransitionPlayerState from playerState_t damageYaw/damagePitch/damageCount.
  * Same-module PPC symbol CG_DamageFeedback. See functions/FUN_30034ac0_30034d32.c.
  */
-void CG_DamageFeedback(int32_t yaw, int32_t pitch, int32_t damage);
+void CG_DamageFeedback(int32_t yawByte, int32_t pitchByte, int32_t damage);
 
 /*
  * CG_TransitionPlayerState (0x30034fe0) -- per-frame reconciliation of the new
@@ -5215,8 +5215,8 @@ void CG_OwnerDraw(float x, float y, float w, float h,
                   int32_t textStyle);
 float CG_GetValue(int32_t ownerDraw, int32_t colorRangeType);
 void CG_Fade_f(void);
-void CG_DrawPlayerAmmoValue(int32_t viewMode, const rectDef_t *rect,
-                            int32_t font, int32_t scaleBits,
+void CG_DrawPlayerAmmoValue(int32_t vehicle, const rectDef_t *rect,
+                            int32_t font, int32_t scale,
                             const vec4_t color, int32_t textStyle);
 void CG_DrawPlayerAmmoBackdrop(int32_t wantVehicleView, const rectDef_t *rect,
                                const float *color, qhandle_t hShader);
@@ -5336,11 +5336,11 @@ void CG_DObjSetLocalTagInternal(void *self, int rotTransIndex,
 /*
  * VectorNormalize (0x30049700) — shared Quake3/CoD 3D in-place vector normalize
  * (the 3D sibling of VectorNormalize2D). Computes
- * length = sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]); if length != 0, scales
- * v[0], v[1] and v[2] by (1.0f / length) in place; returns the original 3D
+ * length = sqrt(vector[0]*vector[0] + vector[1]*vector[1] + vector[2]*vector[2]); if length != 0, scales
+ * vector[0], vector[1] and vector[2] by (1.0f / length) in place; returns the original 3D
  * length in either case (the length is left in ST0 on both return paths).
  * Proven from the recovered server signature (game_functions.h:
- * float VectorNormalize(float *v)) and the machine code (v[0]/v[1]/v[2] read
+ * float VectorNormalize(float *vector)) and the machine code (vector[0]/vector[1]/vector[2] read
  * and written through ESI). The .mcode's size-matched "HudElem_GetMethod" guess
  * is rejected (matched only by byte size 0x7a == 0x7a, which the naming rules
  * forbid; HudElem_GetMethod is a method-string lookup with a different shape).
@@ -5348,7 +5348,7 @@ void CG_DObjSetLocalTagInternal(void *self, int rotTransIndex,
  * Register-argument ABI: v arrives in ESI (caller-set), no stack args, `RET`
  * with no immediate; modeled here as a single pointer parameter.
  */
-float VectorNormalize(vec3_t v);
+float VectorNormalize(vec3_t vector);
 
 /*
  * PlaneFromPoints (0x3004c690) — id-Tech/CoD common_math helper and the true
@@ -5372,8 +5372,8 @@ float VectorNormalize(vec3_t v);
  * detail. Signature matches server_name_bank.txt (common_math.c:
  * int PlaneFromPoints(float *plane, const float *a, const float *b, const float *c)).
  */
-int32_t PlaneFromPoints(vec4_t plane, const vec3_t a, const vec3_t b,
-                        const vec3_t c);
+int32_t PlaneFromPoints(vec4_t plane, const vec3_t point0, const vec3_t point1,
+                        const vec3_t point2);
 
 /*
  * Reconstructed pmove/BG step callees invoked by PmoveSingle (0x3000e050) and other
@@ -5403,11 +5403,11 @@ void ConstrainVectorTowardForward(const vec3_t forwardDir,
  * VectorNormalize2 (0x30049920) — shared Quake3/CoD 3D vector normalize that
  * writes into a SEPARATE output vector (the src->dst sibling of VectorNormalize,
  * which normalizes in place). Computes
- * length = sqrt(in[0]*in[0] + in[1]*in[1] + in[2]*in[2]); if length != 0.0f,
- * writes out[i] = (1.0f / length) * in[i]; otherwise zeroes out[0..2].
+ * length = sqrt(input[0]*input[0] + input[1]*input[1] + input[2]*input[2]); if length != 0.0f,
+ * writes output[i] = (1.0f / length) * input[i]; otherwise zeroes output[0..2].
  * Proven from the recovered server signature (game_functions.h:
  * float VectorNormalize2(const float *in, float *out)) and the machine code:
- * `in` is read through EDI (in[0]/in[1]/in[2]), `out` written through ESI, the
+ * `input` is read through EDI (input[0]/input[1]/input[2]), `output` written through ESI, the
  * length compare is against the shared .rdata 0.0f (0x3007bcec) via the same
  * FLD/FLD/FLD ST1/FUCOMPP/FNSTSW/TEST AH,0x44/JNP idiom, and the reciprocal is
  * 1.0f (0x3007bce0) FDIV'd by length then multiplied per component (not a
@@ -5418,21 +5418,21 @@ void ConstrainVectorTowardForward(const vec3_t forwardDir,
  * a float return value, matching the server's float return; the zero path loads
  * no float, so the returned length is only meaningful when length != 0.
  *
- * Register-argument ABI: `out` arrives in ESI and `in` in EDI (caller-set), no
+ * Register-argument ABI: `output` arrives in ESI and `input` in EDI (caller-set), no
  * stack args, `RET` with no immediate; modeled here as two pointer parameters.
  */
-float VectorNormalize2(const vec3_t in, vec3_t out);
+float VectorNormalize2(const vec3_t input, vec3_t output);
 
 /*
  * VectorNormalizeFast (0x30049890) — shared Quake3/CoD 3D in-place vector
  * normalize using the fast inverse-square-root (no sqrt call). Computes
- * ilength = Q_rsqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]) via the classic bit-hack
+ * ilength = Q_rsqrt(vector[0]*vector[0] + vector[1]*vector[1] + vector[2]*vector[2]) via the classic bit-hack
  * magic constant 0x5f3759df plus one Newton-Raphson iteration
- * (y = y * (1.5f - 0.5f*sumsq*y*y)), then scales v[0], v[1], v[2] by that
+ * (y = y * (1.5f - 0.5f*sumsq*y*y)), then scales vector[0], vector[1], vector[2] by that
  * inverse length in place. Returns void (no length is produced). Proven from the
  * recovered server signature (common_math.c: void VectorNormalizeFast(float *v))
  * and the machine code (the 0x5f3759df magic, the 0.5f rdata const at 0x3007bce8,
- * the 1.5f rdata const at 0x3007be70, FSUBR for 1.5 - t, and v[0]/v[1]/v[2]
+ * the 1.5f rdata const at 0x3007be70, FSUBR for 1.5 - t, and vector[0]/vector[1]/vector[2]
  * read+written through EAX). The .mcode's size-matched
  * "script_method_scriptbuiltin_settoparc" guess is rejected (matched only by byte
  * size 0x85 == 0x85, which the naming rules forbid; this is a pure float math
@@ -5442,7 +5442,7 @@ float VectorNormalize2(const vec3_t in, vec3_t out);
  * no immediate; modeled here as a single pointer parameter. No calling-convention
  * attribute is added because the syntax-only build does not require one.
  */
-void VectorNormalizeFast(vec3_t v);
+void VectorNormalizeFast(vec3_t vector);
 
 /*
  * sqrt helper (0x3006bee0) — statically-linked MSVC CRT square-root wrapper.
@@ -5594,8 +5594,8 @@ void CG_DrawScoreboard_GetTeamColor(team_t team, vec3_t colorOut);
  * proven by the scoreboard call graph and corroborated by the same-module PPC
  * bank. Reconstructed in FUN_30037420_300377fd.c.
  */
-float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *entry,
-                         float boardWidth, int alternateShade, int *counter);
+float CG_DrawClientScore(const vec_t *color, float y, const cgScore_t *score,
+                         float boardWidth, int alternateShade, int *lineCount);
 
 /*
  * CG_DrawTeamOfClientScore (0x30037810) — draws every collected scoreboard
@@ -5803,7 +5803,7 @@ const char *CG_HudElemTimerString(const struct hudElem_s *elem);
 const char *CG_HudElemTenthsTimerString(const struct hudElem_s *elem);
 
 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-void ProjectPointOnPlane(vec3_t dst, const vec3_t point, const vec3_t normal);
+void ProjectPointOnPlane(vec3_t output, const vec3_t point, const vec3_t normal);
 
 /*
  * ADJUDICATED (was cg_adsAnimState_t): there is NO separate aim-down-sight
@@ -5906,7 +5906,7 @@ _Static_assert(offsetof(cgLerpAngleBlock_t, viewRoll) == 0x10,
  * resolves CG_CalcEntityLerpPositions as the canonical symbol. This supersedes
  * the earlier duplicate name "CG_UpdateEntityDObjRenderState".
  */
-void CG_CalcEntityLerpPositions(centity_t *entity);
+void CG_CalcEntityLerpPositions(centity_t *cent);
 
 /*
  * CG_InterpolateEntityPosition (0x30021bb0) — RECONSTRUCTED. The sibling
@@ -5922,7 +5922,7 @@ void CG_CalcEntityLerpPositions(centity_t *entity);
  * [0]/[2]. ABI proven: ESI = centity (register arg), no stack args, plain RET.
  * The Mac body has the identical BG_EvaluateTrajectory/LerpAngle callset.
  * Source: uo_cgame_mp_x86.dll 0x30021bb0..0x30021d2a. */
-void CG_InterpolateEntityPosition(centity_t *entity /* ESI */);
+void CG_InterpolateEntityPosition(centity_t *cent /* ESI */);
 
 /*
  * CG_DrawTankPositionStatus (0x30031f70) — the mask-gated rotated-tag member
@@ -6967,8 +6967,8 @@ int32_t CG_PointContents(const vec3_t point, int32_t passEntityNum,
  * Name confirmed by the same-module Mac symbol bank. */
 void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins,
                           const vec3_t maxs, const vec3_t end,
-                          int32_t excludeId, int32_t flagsMask,
-                          int32_t useVariant, trace_t *out);
+                          int32_t skipNumber, int32_t mask,
+                          int32_t capsule, trace_t *tr);
 
 /*
  * CG_Trace (0x30035310) — thin cgame wrapper that runs a trace/
@@ -7391,20 +7391,20 @@ void CG_DrawSingleHudElem(struct hudElem_s *elem);
 
 
 /*
- * PerpendicularVector (0x3004a3d0) - id-Tech common_math helper: write into `dst`
- * a unit vector perpendicular to `src`. It picks the minor axis of `src` (smallest
+ * PerpendicularVector (0x3004a3d0) - id-Tech common_math helper: write into `output`
+ * a unit vector perpendicular to `source`. It picks the minor axis of `source` (smallest
  * absolute component), builds the corresponding cardinal unit vector, projects it
- * onto the plane perpendicular to `src` via ProjectPointOnPlane, then normalizes
+ * onto the plane perpendicular to `source` via ProjectPointOnPlane, then normalizes
  * the result. Caller-observed register ABI (proven from RotateAroundDirection's
  * call site and the callee body; superseded by its own .mcode reconstruction):
- * `src` in EDI, `dst` in EDX; plain `RET`, no stack args. Expressed here with the
+ * `source` in EDI, `output` in EDX; plain `RET`, no stack args. Expressed here with the
  * recovered server signature (game_functions.h:
  * void PerpendicularVector(float *dst, const float *src)). The .mcode's
  * size-matched "script_func_getbrushmodelcenter" guess is REJECTED (matched only
  * by byte size 0x9a==0x9a, which the naming rules forbid); this body is pure vector
  * math with no script/entity access.
  */
-void PerpendicularVector(vec3_t dst, const vec3_t src);
+void PerpendicularVector(vec3_t output, const vec3_t source);
 void MakeNormalVectors(const vec3_t forward, vec3_t right, vec3_t up);
 
 /*
@@ -7475,7 +7475,7 @@ markPoly_t *CG_AllocMark(void);
  * temporary poly this frame or store it as a persistent mark. Behavior proven from
  * the i386 machine code:
  *   1. Gate on cg_marks_vmCvar.integer (return if 0) and cg.suppressMarksGate
- *      (return if nonzero). Clamp a negative `markLifeTime` to 20000 ms.
+ *      (return if nonzero). Clamp a negative `duration` to 20000 ms.
  *   2. Normalize `dir`, build a perpendicular axis via PerpendicularVector and
  *      RotatePointAroundVector(perp, dir, axis, orientation), and form a 4-corner
  *      quad of side 2*radius centered on `origin` in that basis.
@@ -7485,7 +7485,7 @@ markPoly_t *CG_AllocMark(void);
  *   5. For each fragment (numPoints clamped to 10): set every vert's color; then
  *      if `temporary`, trap_R_AddPolyToScene (CG_R_ADDPOLYTOSCENE) immediately;
  *      else CG_AllocMark and fill the node (markTime=cg.time, markShader, alphaFade,
- *      colors, numVerts, verts[], duration=markLifeTime) for CG_AddMarks to draw.
+ *      colors, numVerts, verts[], duration=duration) for CG_AddMarks to draw.
  * Register ABI: `dir` arrives in ECX; all other parameters are cdecl stack args
  * (the caller unwinds; the huge frame is chkstk-probed). The .mcode size-guess
  * "VEH_UnlinkPlayer" is REJECTED: the body is the cgame decal/mark projector, not
@@ -7495,7 +7495,7 @@ markPoly_t *CG_AllocMark(void);
 void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir,
                    float orientation, float red, float green, float blue,
                    float alpha, qboolean alphaFade, float radius,
-                   qboolean temporary, int32_t markLifeTime);
+                   qboolean temporary, int32_t duration);
 
 /*
  * rand (0x3005b879) - the statically-linked MSVC CRT pseudo-random generator,

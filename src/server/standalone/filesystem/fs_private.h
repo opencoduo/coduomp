@@ -237,14 +237,14 @@ int32_t FS_FOpenFileWrite(const char *qpath);
 int32_t FS_FOpenTextFileWrite(const char *qpath);
 int32_t FS_FOpenFileAppend(const char *qpath);
 qboolean FS_PakIsPure(const pack_t *pack);
-int32_t FS_Read(void *buffer, int32_t length, int32_t handle);
+int32_t FS_Read(void *buffer, int32_t len, int32_t f);
 qboolean FS_SV_FileExists(const char *path);
 int32_t FS_SV_FOpenFileWrite(const char *path);
 int32_t FS_SV_FOpenFileRead(const char *path,
                                            int32_t *handle);
 void FS_SV_Rename(const char *from, const char *to);
-int32_t FS_Read2(void *buffer, int32_t length, int32_t handle);
-int32_t FS_PathCmp(const char *leftPath, const char *rightPath);
+int32_t FS_Read2(void *buffer, int32_t byteCount, int32_t handle);
+int32_t FS_PathCmp(const char *left, const char *right);
 void FS_SortFileList(char **list, int count);
 int32_t paksort(const void *leftEntry, const void *rightEntry);
 void FS_AddPakFilesForGameDirectory(const char *base, const char *game);
@@ -266,7 +266,7 @@ void Com_DPrintf(const char *format, ...);
 void Com_Error(errorParm_t code, const char *format, ...);
 void Com_Printf(const char *format, ...);
 void *Hunk_AllocateTempMemoryInternal(size_t size);
-void Hunk_FreeTempMemory(void *ptr);
+void Hunk_FreeTempMemory(void *buf);
 cvar_t *Cvar_Get(const char *name, const char *value,
                               uint32_t flags);
 void Cvar_Set(const char *name, const char *value);

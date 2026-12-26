@@ -21,7 +21,7 @@ extern "C" {
 void QGL_Shutdown(void);
 qboolean QGL_Init(const char *dllName);
 void QGL_EnableErrorChecking(qboolean enable);
-void QGL_EnableLogging(int32_t logLevel);
+void QGL_EnableLogging(int32_t enable);
 void QGL_EnableDrawProfiling(qboolean enable);
 
 const char *GL_BooleanToString(uint8_t value);

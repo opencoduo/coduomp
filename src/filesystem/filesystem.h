@@ -90,7 +90,7 @@ void coduomp_fs_root_rename(const char *root,
                             const char *destQPath);
 void coduomp_fs_root_remove(const char *root, const char *qpath);
 void FS_Rename(const char *sourceQPath, const char *destQPath);
-uint32_t FS_HashFileName(const char *name, int32_t hashSize);
+uint32_t FS_HashFileName(const char *fname, int32_t hashSize);
 qboolean FS_PakIsPure(const pack_t *pack);
 int32_t FS_FileIsInPAK(const char *path, int32_t *checksumOut);
 qboolean FS_serverPak(const char *pakName);
@@ -108,8 +108,8 @@ int32_t FS_HandleForFile(qboolean uniqueFile);
 void FS_ForceFlush(int32_t handle);
 void FS_Flush(int32_t handle);
 int32_t FS_FTell(int32_t handle);
-int32_t FS_filelength(int32_t handle);
-void FS_FCloseFile(int32_t handle);
+int32_t FS_filelength(int32_t f);
+void FS_FCloseFile(int32_t f);
 int32_t FS_FOpenFileWrite(const char *qpath);
 int32_t FS_FOpenTextFileWrite(const char *qpath);
 int32_t FS_FOpenFileAppend(const char *qpath);
@@ -121,16 +121,16 @@ int32_t coduomp_fs_root_fopen_file_write(const char *root,
 int32_t FS_FilenameCompare(const char *left, const char *right);
 qboolean FS_FileCompare(const char *leftPath, const char *rightPath);
 const char *FS_ShiftStr(const char *text, int32_t shift);
-const char *FS_ShiftedStrStr(const char *haystack,
-                             const char *encodedNeedle, int8_t shift);
+const char *FS_ShiftedStrStr(const char *string,
+                             const char *substring, int8_t shift);
 const char *FS_GetExtensionSubString(const char *path);
 qboolean FS_PureIgnoresExtension(const char *extension);
 char *FS_ShortOSFilePath(const char *qpath);
-int32_t FS_ReturnPath(const char *path, char *directory,
+int32_t FS_ReturnPath(const char *zname, char *zpath,
                       int32_t *depth);
 int32_t FS_AddFileToList(const char *text, char **list,
                          int32_t count);
-pack_t *FS_LoadZipFile(const char *zipFile,
+pack_t *FS_LoadZipFile(const char *zipfile,
                           const char *basename);
 char **FS_ListFilteredFiles(const char *path,
                             const char *extension,
@@ -142,8 +142,8 @@ void FS_FreeFileList(char **files);
 int32_t FS_GetFileList(const char *path, const char *extension,
                        char *listBuffer, int32_t bufferSize);
 int32_t FS_GetModList(char *listBuffer, int32_t bufferSize);
-char **Sys_ConcatenateFileLists(char **firstList, char **secondList,
-                                char **thirdList);
+char **Sys_ConcatenateFileLists(char **list0, char **list1,
+                                char **list2);
 int32_t FS_PathCmp(const char *left, const char *right);
 void FS_SortFileList(char **list, int32_t count);
 void FS_DisplayPath(qboolean localizedFilter);
@@ -194,10 +194,10 @@ void FS_AddCommands(void);
 void FS_RemoveCommands(void);
 qboolean FS_Delete(const char *qpath);
 qboolean FS_MakeReadOnly(const char *qpath, qboolean makeReadOnly);
-int32_t FS_Read(void *buffer, int32_t byteCount, int32_t handle);
+int32_t FS_Read(void *buffer, int32_t len, int32_t f);
 int32_t FS_Read2(void *buffer, int32_t byteCount, int32_t handle);
-int32_t FS_Write(const void *buffer, int32_t byteCount, int32_t handle);
-int32_t FS_Seek(int32_t handle, int32_t offset, int32_t origin);
+int32_t FS_Write(const void *buffer, int32_t len, int32_t h);
+int32_t FS_Seek(int32_t f, int32_t offset, int32_t origin);
 int32_t FS_ReadFile(const char *qpath, void **buffer);
 void Sys_BeginStreamedFile(int32_t handle, int32_t readAhead);
 void Sys_EndStreamedFile(int32_t handle);

@@ -125,7 +125,7 @@ UI_EXPORT intptr_t UI_ABI_CDECL vmMain(
     intptr_t arg5, intptr_t arg6, intptr_t arg7,
     intptr_t arg8, intptr_t arg9, intptr_t arg10,
     intptr_t arg11);
-int32_t PASSFLOAT(float value);
+int32_t PASSFLOAT(float x);
 void trap_Error(const char *message);
 void trap_Print(const char *message);
 const char *trap_GetLanguagename(int32_t languageIndex);

@@ -22,16 +22,16 @@ void Com_Printf(const char *format, ...);
 void Com_DPrintf(const char *format, ...);
 char *va(const char *format, ...);
 
-int32_t FS_ReadFile(const char *path, void **buffer);
+int32_t FS_ReadFile(const char *qpath, void **buffer);
 void FS_FreeFile(void *buffer);
 char **FS_ListFiles(const char *path, const char *extension,
                     int32_t *fileCount);
 void FS_FreeFileList(char **files);
-int32_t FS_Write(const void *buffer, int32_t byteCount,
-                 int32_t fileHandle);
-int32_t FS_FOpenFileRead(const char *path, int32_t *fileHandle,
+int32_t FS_Write(const void *buffer, int32_t len,
+                 int32_t h);
+int32_t FS_FOpenFileRead(const char *qpath, int32_t *handle,
                          qboolean uniqueFile);
-void FS_FCloseFile(int32_t fileHandle);
+void FS_FCloseFile(int32_t f);
 int32_t FS_FOpenFileWrite(const char *path);
 int32_t FS_FOpenTextFileWrite(const char *path);
 void FS_Rename(const char *sourcePath, const char *destinationPath);

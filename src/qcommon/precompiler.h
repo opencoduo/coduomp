@@ -31,12 +31,12 @@ qboolean PC_ReadSourceToken(source_t *source,
 qboolean PC_UnreadSourceToken(source_t *source,
                               const token_t *token);
 qboolean PC_ReadDefineParms(source_t *source, const define_t *define,
-                            token_t **actualParms,
-                            int32_t maxParms);
+                            token_t **parms,
+                            int32_t maxparms);
 qboolean PC_StringizeTokens(token_t *tokens,
                             token_t *token);
-qboolean PC_MergeTokens(token_t *token,
-                        const token_t *next);
+qboolean PC_MergeTokens(token_t *t1,
+                        const token_t *t2);
 void PC_PrintDefineHashTable(define_t **defineHash);
 uint32_t PC_NameHash(const char *name);
 void PC_AddDefineToHash(define_t *define, define_t **defineHash);
@@ -47,15 +47,15 @@ int32_t PC_FindDefineParm(const define_t *define, const char *name);
 void PC_FreeDefine(define_t *define);
 void PC_AddBuiltinDefines(source_t *source);
 qboolean PC_ExpandBuiltinDefine(source_t *source,
-                                const token_t *token,
+                                const token_t *deftoken,
                                 const define_t *define,
-                                token_t **firstToken,
-                                token_t **lastToken);
+                                token_t **firsttoken,
+                                token_t **lasttoken);
 qboolean PC_ExpandDefine(source_t *source,
-                         const token_t *token,
+                         const token_t *deftoken,
                          const define_t *define,
-                         token_t **firstToken,
-                         token_t **lastToken);
+                         token_t **firsttoken,
+                         token_t **lasttoken);
 qboolean PC_ExpandDefineIntoSource(source_t *source,
                                    const token_t *token,
                                    const define_t *define);
@@ -115,7 +115,7 @@ source_t *LoadSourceMemory(const char *buffer, size_t length,
 void FreeSource(source_t *source);
 int32_t PC_LoadSourceHandle(const char *filename);
 qboolean PC_FreeSourceHandle(int32_t handle);
-qboolean PC_ReadTokenHandle(int32_t handle, pc_token_t *token);
+qboolean PC_ReadTokenHandle(int32_t handle, pc_token_t *pc_token);
 qboolean PC_SourceFileAndLine(int32_t handle, char *filename,
                               int32_t *line);
 void PC_SetBaseFolder(const char *path);
@@ -134,7 +134,7 @@ qboolean PS_ReadString(script_t *script, token_t *token,
                        int32_t quote);
 qboolean PS_ReadName(script_t *script, token_t *token);
 void NumberValue(const char *string, int32_t subtype,
-                 int32_t *intValue, double *floatValue);
+                 int32_t *intvalue, double *floatvalue);
 qboolean PS_ReadNumber(script_t *script, token_t *token);
 qboolean PS_ReadLiteral(script_t *script, token_t *token);
 qboolean PS_ReadPunctuation(script_t *script,
@@ -169,12 +169,12 @@ qboolean PS_FindStringInScript(script_t *script, const char *string);
 int32_t PC_OperatorPriority(int32_t operatorSubtype);
 qboolean PC_EvaluateTokens(source_t *source,
                            token_t *tokens,
-                           int32_t *intValue, double *floatValue,
-                           qboolean integerEval);
-qboolean PC_Evaluate(source_t *source, int32_t *intValue,
-                     double *floatValue, qboolean integerEval);
-qboolean PC_DollarEvaluate(source_t *source, int32_t *intValue,
-                           double *floatValue, qboolean integerEval);
+                           int32_t *intvalue, double *floatvalue,
+                           qboolean integer);
+qboolean PC_Evaluate(source_t *source, int32_t *intvalue,
+                     double *floatvalue, qboolean integer);
+qboolean PC_DollarEvaluate(source_t *source, int32_t *intvalue,
+                           double *floatvalue, qboolean integer);
 
 qboolean PS_ReadToken(script_t *script, token_t *token);
 void FreeScript(script_t *script);

@@ -159,7 +159,7 @@ uint32_t Sys_Milliseconds(void);
 qboolean Com_ConfigureFileChanged(void);
 void Com_SetRecommended(qboolean restartSound);
 char *Sys_DateTimeStamp(void);
-int32_t fastftol(float value);
+int32_t fastftol(float f);
 void Sys_SnapVector(vec3_t vector);
 qboolean Sys_DetectSSESupport(void);
 sysCpuClass_t Sys_DetectCpuClass(void);
@@ -227,15 +227,15 @@ void Sys_ListFilteredFiles(const char *directory, const char *subdirectory,
                            const char *filter, char **list,
                            int32_t *numFiles);
 char **Sys_ListFiles(const char *directory, const char *extension,
-                     const char *filter, int32_t *numFiles,
-                     qboolean wantDirectories);
-int32_t FS_ReadFile(const char *path, void **buffer);
+                     const char *filter, int32_t *numfiles,
+                     qboolean wantsubs);
+int32_t FS_ReadFile(const char *qpath, void **buffer);
 void FS_ResetFiles(void);
 int32_t FS_FOpenFileWrite(const char *path);
 qboolean FS_FileExists(const char *path);
 char **FS_ListFiles(const char *path, const char *extension,
                     int32_t *fileCount);
-int32_t FS_FOpenFileRead(const char *path, int32_t *handle,
+int32_t FS_FOpenFileRead(const char *qpath, int32_t *handle,
                          qboolean uniqueFile);
 int32_t FS_FOpenFileRead_Internal(const char *path, int32_t *handle,
                                   qboolean uniqueFile, qboolean quiet);
@@ -271,13 +271,13 @@ int32_t FS_FOpenFileByMode(const char *filename, int32_t *handle,
 int32_t FS_GetFileList(const char *path, const char *extension,
                        char *listBuffer, int32_t bufferSize);
 void Cvar_CommandCompletion(name_completion_callback_t callback);
-int32_t FS_Read(void *buffer, int32_t byteCount, int32_t handle);
-int32_t FS_Write(const void *buffer, int32_t byteCount, int32_t handle);
+int32_t FS_Read(void *buffer, int32_t len, int32_t f);
+int32_t FS_Write(const void *buffer, int32_t len, int32_t h);
 void FS_Rename(const char *from, const char *to);
-void FS_WriteFile(const char *filename, const void *buffer,
+void FS_WriteFile(const char *qpath, const void *buffer,
                   int32_t byteCount);
-void FS_FCloseFile(int32_t handle);
-int32_t FS_Seek(int32_t handle, int32_t offset, int32_t origin);
+void FS_FCloseFile(int32_t f);
+int32_t FS_Seek(int32_t f, int32_t offset, int32_t origin);
 int32_t FS_FTell(int32_t handle);
 void FS_Flush(int32_t handle);
 void FS_Printf(int32_t fileHandle, const char *format, ...);

@@ -33,7 +33,7 @@ extern const char *PMDebugPrefix;
 
 void Pmove(pmove_t *move);
 void PmoveSingle(pmove_t *move);
-void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *command,
+void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
                          pm_trace_fn_t traceFunc);
 /* Remaining pmove driver dependencies. Their complete bodies remain separately
  * owned until each whole subsystem is adjudicated and extracted. */
@@ -53,7 +53,7 @@ void PM_Friction(void);
 void PM_Jump(float jumpHeight);
 qboolean PM_CheckJump(void);
 int32_t PM_VerifyPronePosition(const vec3_t origin, const vec3_t velocity);
-qboolean PM_CorrectAllSolid(trace_t *trace);
+qboolean PM_CorrectAllSolid(trace_t *results);
 void PM_GroundTraceMissed(void);
 void PM_CrashLand(void);
 void PM_GroundTrace(void);

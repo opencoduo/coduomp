@@ -28,7 +28,7 @@ void *Hunk_AllocateTempMemoryInternal(size_t size);
 void *Hunk_ReallocateTempMemory(size_t size);
 void Hunk_ClearTempMemoryHigh(void);
 void Hunk_CommitTempMemory(void);
-void Hunk_FreeTempMemory(void *memory);
+void Hunk_FreeTempMemory(void *buf);
 void Hunk_ClearTempMemory(void);
 size_t Hunk_ConvertTempToPermLowInternal(void);
 void Hunk_SetLowUsedInternal(size_t lowUsed);

@@ -39,7 +39,7 @@ void Com_Error(errorParm_t code, const char *format, ...);
 void Com_DPrintf(const char *format, ...);
 void Com_Printf(const char *format, ...);
 void *Hunk_AllocateTempMemoryInternal(size_t size);
-void Hunk_FreeTempMemory(void *ptr);
+void Hunk_FreeTempMemory(void *buf);
 void FS_CheckFileSystemStarted(void);
 void Sys_BeginProfiling(void);
 void Sys_Mkdir(char *path);
@@ -287,8 +287,8 @@ static inline void filesystem_compat_shutdown_begin(void)
 }
 
 char **Sys_ListFiles(const char *directory, const char *extension,
-                     const char *filter, int32_t *numFiles,
-                     qboolean wantDirectories);
+                     const char *filter, int32_t *numfiles,
+                     qboolean wantsubs);
 void Sys_FreeFileList(char **list);
 
 #endif

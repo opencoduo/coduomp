@@ -114,11 +114,11 @@ extern void G_PlaySoundAlias(gentity_t *ent, uint8_t soundAlias);
 extern void G_KillBox(gentity_t *ent);
 extern qboolean G_CallSpawnEntity(gentity_t *ent);
 extern int G_RadiusDamage(const float *origin, gentity_t *inflictor,
-                          gentity_t *attacker, float damage, float radius,
-                          float innerRadius, gentity_t *ignore, int meansOfDeath);
+                          gentity_t *attacker, float maxDamage, float minDamage,
+                          float radius, gentity_t *ignore, int mod);
 extern void G_Damage(gentity_t *target, gentity_t *inflictor,
                      gentity_t *attacker, const float *dir, const float *point,
-                     int damage, int flags, int meansOfDeath, int hitLocation);
+                     int damage, int flags, int mod, int hitLocation);
 extern void G_DamageClient(gentity_t *target, gentity_t *inflictor,
                            gentity_t *attacker, const float *dir,
                            const float *point, int damage, int flags,
@@ -232,9 +232,9 @@ extern qboolean Bullet_Fire_Extended(gentity_t *hitEnt, gentity_t *attacker,
                                      weapon_muzzle_t *muzzlePoints,
                                      gentity_t *source);
 extern gentity_t *weapon_grenadelauncher_fire(gentity_t *ent, int weapon,
-                                               weapon_muzzle_t *muzzlePoints);
+                                               weapon_muzzle_t *muzzle);
 extern void Weapon_RocketLauncher_Fire(gentity_t *ent, float spread,
-                                       weapon_muzzle_t *muzzlePoints);
+                                       weapon_muzzle_t *muzzle);
 extern void Weapon_Artillery_Fire(gentity_t *ent, float spread,
                                   weapon_muzzle_t *muzzlePoints);
 extern void Weapon_ArtilleryStrike_Fire(gentity_t *ent, float spread,
@@ -253,7 +253,7 @@ extern void G_DebugCircleEx(const float *center, float radius, const float *norm
                             const float *color, int depthTest, int duration);
 
 /* Item functions */
-extern void Touch_Item(gentity_t *itemEnt, gentity_t *other, int traceMode);
+extern void Touch_Item(gentity_t *itemEnt, gentity_t *player, int traceMode);
 extern gentity_t *Drop_Item(gentity_t *ent, gitem_t *item, float angleOffset,
                             int stationary);
 extern void RegisterItem(int itemIndex, int updateConfigString);
@@ -280,7 +280,7 @@ extern void SpectatorThink(gentity_t *ent,
 extern void ClientSpawn(gentity_t *ent, const float *origin,
                         const float *angles);
 extern void player_die(gentity_t *self, gentity_t *inflictor,
-                       gentity_t *attacker, int damage, int meansOfDeath,
+                       gentity_t *attacker, int damage, int mod,
                        int weapon, const float *dir, int hitLocation);
 extern void LookAtKiller(gentity_t *self, gentity_t *inflictor,
                          gentity_t *attacker);
@@ -370,7 +370,7 @@ extern void game_compat_bg_set_anim_sound_callbacks(
 extern void ClientEndFrame(gentity_t *ent);
 extern void ClientUserinfoChanged(int clientNum);
 extern void SetClientOrigin(gentity_t *ent, const float *origin);
-extern void SetClientViewAngle(gentity_t *ent, const float *angles);
+extern void SetClientViewAngle(gentity_t *ent, const float *angle);
 
 /* HudElem */
 extern void HudElem_DestroyAll(void);

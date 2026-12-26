@@ -25,7 +25,7 @@ void Rand_Init(uint32_t seed);
 float flrand(float minimum, float maximum);
 int32_t irand(int32_t minimum, int32_t maximum);
 float Q_SwayRand(float sineRate, float cosineRate, float milliseconds);
-float Q_fabs(float value);
+float Q_fabs(float f);
 float GetLeanFraction(float fraction);
 float UnGetLeanFraction(float fraction);
 void AddLeanToPosition(vec3_t position, float yaw, float leanFraction,
@@ -143,7 +143,7 @@ void QuatMultiply(const vec4_t first, const vec4_t second, vec4_t product);
 void VectorInverse(vec3_t vector);
 void Vector4Scale(const vec4_t input, float scale, vec4_t output);
 void ClearBounds(vec3_t mins, vec3_t maxs);
-void AddPointToBounds(const vec3_t point, vec3_t mins, vec3_t maxs);
+void AddPointToBounds(const vec3_t v, vec3_t mins, vec3_t maxs);
 void ExpandBounds(const vec3_t addMins, const vec3_t addMaxs,
                   vec3_t mins, vec3_t maxs);
 void AxisClear(axis_t axis);

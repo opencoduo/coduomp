@@ -30,7 +30,7 @@ extern void ClientDisconnect(int clientNum);
 extern void ClientCommand(int clientNum);
 extern void ClientThink(int clientNum);
 extern qboolean GetFollowPlayerState(int clientNum, playerState_t *playerState);
-extern void G_RunFrame(int levelTime);
+extern void G_RunFrame(int levelTimeIn);
 extern void G_UpdateCvars(void);
 extern int ConsoleCommand(void);
 extern void G_DObjCalcPose(gentity_t *ent);
