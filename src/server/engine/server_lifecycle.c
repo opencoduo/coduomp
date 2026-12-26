@@ -73,8 +73,8 @@ void CL_Disconnect(qboolean showMainMenu);
  * Both targets register the same cvars in the same order, perform two final
  * snapshot passes, release the same server-owned resources, clear the complete
  * serverStatic_t, and disconnect the local client boundary.  Windows inlines
- * SV_MasterShutdown and the server-static clear.  Linux retains a call to the
- * empty SV_RemoveOperatorCommands; its absence here has no observable effect.
+ * SV_MasterShutdown, the server-static clear and the empty
+ * SV_RemoveOperatorCommands that Linux and Mac still call.
  */
 void SV_Init(void)
 {
@@ -168,6 +168,7 @@ void SV_Shutdown(const char *finalMessage)
         SV_FinalMessage(finalMessage);
     }
 
+    SV_RemoveOperatorCommands();
     SV_MasterShutdown();
     SV_ShutdownGameProgs();
     SV_ClearServer();
@@ -176,7 +177,7 @@ void SV_Shutdown(const char *finalMessage)
     }
     SV_FreeArchivedSnapshot();
     memset(&svs, 0, sizeof(svs));
-    (void)Cvar_Set2("sv_running", "0", qtrue);
+    Cvar_Set("sv_running", "0");
     Com_Printf("---------------------------\n");
     CL_Disconnect(qfalse);
 }
