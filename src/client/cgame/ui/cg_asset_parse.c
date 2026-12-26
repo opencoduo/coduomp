@@ -10,10 +10,6 @@
 
 #include "client/cgame/client_recovered.h"
 
-enum {
-    UI_STRING_COMPARE_LIMIT = 99999
-};
-
 qboolean CG_Asset_Parse(int32_t handle, int32_t loadMode)
 {
     pc_token_t token;

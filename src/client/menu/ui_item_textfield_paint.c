@@ -16,7 +16,6 @@ enum {
 /* Original instruction twins: uo_cgame_mp_x86.dll 0x30056120 and
  * uo_ui_mp_x86.dll 0x40017c80. */
 extern displayContextDef_t *DC;
-void Com_Printf(const char *format, ...);
 
 void Item_TextField_Paint(itemDef_t *item)
 {

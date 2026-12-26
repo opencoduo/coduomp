@@ -14,7 +14,6 @@ enum {
 /* Original instruction twins: uo_cgame_mp_x86.dll 0x30053ea0 and
  * uo_ui_mp_x86.dll 0x40015a00. */
 extern displayContextDef_t *DC;
-void Com_Printf(const char *format, ...);
 qboolean Item_TextField_HandleKey(itemDef_t *item, int32_t key)
 {
     char buff[MAX_STRING_CHARS];

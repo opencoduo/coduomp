@@ -40,11 +40,6 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-/* trap-arg 1.0f as its i386 bit pattern (the code writes 0x3f800000 to a stack slot
- * and pushes it; cgame_syscall takes int32 varargs, so the float is passed as bits,
- * matching the sibling BG_SetNewAnimation 0x30003a90 trap-144 call sites). */
-#define CG_TRAP_ARG_ONE_F ((int32_t)0x3F800000)   /* 1.0f */
-
 void CG_ResetPlayerEntity(entityState_t *renderEntity)
 {
     clientInfo_t *ci;

@@ -61,9 +61,6 @@
  * calling-convention details, recorded here and expressed as plain C per the contract.
  */
 
-/* Valid range of the bytedirs[] direction index (signed compare: 0 <= idx < 162). */
-enum { BYTEDIRS_INDEX_COUNT = NUMVERTEXNORMALS /* 162, 0xa2 */ };
-
 void CG_Portal(centity_t *cent /* ESI */)
 {
     refEntity_t ent;

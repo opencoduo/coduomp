@@ -28,9 +28,6 @@
 // machine code (MOV ECX,0x30072764 ; Q_stricmpn) uses it as a NUL-terminated "}".
 enum { OPEN_BRACE = '{' };
 
-// Universal Q_stricmp limit: Q_stricmpn(99999, ...) degenerates to a full compare.
-enum { STRICMP_NO_LIMIT = 99999 };
-
 // EAX at entry (modeled as `loadMode`) is moved to a preserved register (ESI) and
 // forwarded unchanged to CG_ParseMenu. The sole caller supplies the scalar menu
 // loadMode value 5, so this is an int32_t value rather than a host pointer.
