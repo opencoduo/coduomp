@@ -61,8 +61,7 @@ static int SortRanks(const void *lhs, const void *rhs)
     if (right->connectedState == CON_CONNECTING) {
         return -1;
     }
-    if (left->clientState.team == TEAM_SPECTATOR &&
-        right->clientState.team == TEAM_SPECTATOR) {
+    if (left->clientState.team == TEAM_SPECTATOR && right->clientState.team == TEAM_SPECTATOR) {
         if (leftClientNum < rightClientNum) {
             return -1;
         }
@@ -77,7 +76,7 @@ static int SortRanks(const void *lhs, const void *rhs)
     if (right->clientState.team == TEAM_SPECTATOR) {
         return -1;
     }
-    if (right->score < left->score) {
+    if (left->score > right->score) {
         return -1;
     }
     if (left->score < right->score) {
@@ -86,7 +85,7 @@ static int SortRanks(const void *lhs, const void *rhs)
     if (left->deaths < right->deaths) {
         return -1;
     }
-    if (right->deaths < left->deaths) {
+    if (left->deaths > right->deaths) {
         return 1;
     }
     return 0;
@@ -103,21 +102,18 @@ void CalculateRanks(void)
     lvl->numVotingClients = 0;
 
     for (clientNum = 0; clientNum < lvl->maxclients; clientNum++) {
-        gclient_t *client = &level.clients[clientNum];
-
-        if (client->connectedState != CON_DISCONNECTED) {
+        if (level.clients[clientNum].connectedState != CON_DISCONNECTED) {
             lvl->sortedClients[lvl->sortedClientCount] = clientNum;
             lvl->sortedClientCount++;
 
-            if (client->clientState.team != TEAM_SPECTATOR &&
-                client->connectedState == CON_CONNECTED) {
+            if (level.clients[clientNum].clientState.team != TEAM_SPECTATOR &&
+                level.clients[clientNum].connectedState == CON_CONNECTED) {
                 lvl->numVotingClients++;
             }
         }
     }
 
-    coduo_qsort(lvl->sortedClients, (size_t)lvl->sortedClientCount,
-                sizeof(lvl->sortedClients[0]), SortRanks);
+    coduo_qsort(lvl->sortedClients, (size_t)lvl->sortedClientCount, sizeof(lvl->sortedClients[0]), SortRanks);
     lvl->scoreboardDirty = 1;
 }
 
@@ -133,18 +129,14 @@ void ExitLevel(void)
     lvl->teamScoreAllies = 0;
 
     for (clientNum = 0; clientNum < g_maxclients.integer; clientNum++) {
-        gclient_t *client = &level.clients[clientNum];
-
-        if (client->connectedState == CON_CONNECTED) {
-            client->score = 0;
+        if (level.clients[clientNum].connectedState == CON_CONNECTED) {
+            level.clients[clientNum].score = 0;
         }
     }
 
     for (clientNum = 0; clientNum < g_maxclients.integer; clientNum++) {
-        gclient_t *client = &level.clients[clientNum];
-
-        if (client->connectedState == CON_CONNECTED) {
-            client->connectedState = CON_CONNECTING;
+        if (level.clients[clientNum].connectedState == CON_CONNECTED) {
+            level.clients[clientNum].connectedState = CON_CONNECTING;
         }
     }
 
@@ -175,24 +167,18 @@ void CheckVote(void)
     now = trap_Milliseconds();
     /* Stock 0x593d3..0x593e1 tests the sign of the wrapping dword
      * subtraction, rather than directly comparing the two signed times. */
-    if (coduo_int32_from_bits((uint32_t)now -
-                              (uint32_t)lvl->voteTime) < 0) {
-        passThreshold = lvl->numVotingClients / 2 + 1;
-        if (lvl->voteYes < passThreshold) {
-            if (lvl->voteNo <= lvl->numVotingClients - passThreshold) {
-                return;
-            }
-            trap_SendServerCommand(SERVER_COMMAND_ALL_CLIENTS, 0,
-                                   "e \"GAME_VOTEFAILED\"");
-        } else {
-            trap_SendServerCommand(SERVER_COMMAND_ALL_CLIENTS, 0,
-                                   "e \"GAME_VOTEPASSED\"");
-            lvl->voteExecuteTime = coduo_int32_from_bits(
-                (uint32_t)trap_Milliseconds() + UINT32_C(3000));
-        }
+    if (coduo_int32_from_bits((uint32_t)now - (uint32_t)lvl->voteTime) >= 0) {
+        trap_SendServerCommand(SERVER_COMMAND_ALL_CLIENTS, 0, "e \"GAME_VOTEFAILED\"");
     } else {
-        trap_SendServerCommand(SERVER_COMMAND_ALL_CLIENTS, 0,
-                               "e \"GAME_VOTEFAILED\"");
+        passThreshold = lvl->numVotingClients / 2 + 1;
+        if (lvl->voteYes >= passThreshold) {
+            trap_SendServerCommand(SERVER_COMMAND_ALL_CLIENTS, 0, "e \"GAME_VOTEPASSED\"");
+            lvl->voteExecuteTime = coduo_int32_from_bits((uint32_t)trap_Milliseconds() + UINT32_C(3000));
+        } else if (lvl->voteNo > lvl->numVotingClients - passThreshold) {
+            trap_SendServerCommand(SERVER_COMMAND_ALL_CLIENTS, 0, "e \"GAME_VOTEFAILED\"");
+        } else {
+            return;
+        }
     }
 
     lvl->voteTime = 0;
@@ -369,31 +355,23 @@ void G_XAnimUpdate(void)
 /* VERIFIED_DECOMPILER(0x59c21, 69c21_G_RunFrame.c, VERIFY-FRAME-RANK-UPDATE-2026-06-17): DATAFLOW_VERIFIED - timing update, notify-watch removal loop, script thread pump, animation/cvar refresh, entity frame dispatch, client end-frame, and final frame checks checked. */
 void G_RunFrame(int levelTimeIn)
 {
-    char notified[MAX_GENTITIES];
-    int hadMatch;
     int i;
     gentity_t *ent;
-    int oldTime;
-    uint8_t notifyPassMarker;
-    int watchCount;
-    level_trigger_notify_watch_entry_t *watch;
-    gentity_t *ent1;
     gentity_t *ent2;
+    int hadMatch;
+    uint8_t notifyPassMarker;
+    level_trigger_notify_watch_entry_t *watch;
     int entNum1;
-    level_locals_t *lvl = &level;
-    level_trigger_notify_watch_entry_t *notifyWatchBase = lvl->triggerNotifyWatch;
+    char notified[MAX_GENTITIES];
 
     /* ---- Timing ---- */
-    oldTime = lvl->time;
-    lvl->framenum = coduo_int32_from_bits(
-        (uint32_t)lvl->framenum + UINT32_C(1)); /* level.framenum++ */
-    lvl->previousTime = lvl->time;              /* level.previousTime = old time */
-    lvl->time = levelTimeIn;                    /* level.time = now */
-    bg.frameTime = coduo_int32_from_bits(
-        (uint32_t)levelTimeIn - (uint32_t)oldTime); /* frame delta (msec) */
-    bg.time = levelTimeIn;
-    bg.levelFrameTime = levelTimeIn;
-    lvl->frameTime = bg.frameTime;             /* level.frameTime */
+    level.framenum = coduo_int32_from_bits((uint32_t)level.framenum + UINT32_C(1)); /* level.framenum++ */
+    level.previousTime = level.time;            /* level.previousTime = old time */
+    level.time = levelTimeIn;                   /* level.time = now */
+    level.frameTime = coduo_int32_from_bits((uint32_t)level.time - (uint32_t)level.previousTime); /* level.frameTime: frame delta (msec) */
+    bg.time = level.time;
+    bg.levelFrameTime = level.time;
+    bg.frameTime = level.frameTime;
 
     G_UpdateCvars();
 
@@ -405,149 +383,131 @@ void G_RunFrame(int levelTimeIn)
     do {
         hadMatch = 0;
         notifyPassMarker++;
-        watchCount = lvl->notifyWatchCount;
-
-        for (i = 0; i < watchCount; i++) {
-            watch = &notifyWatchBase[i];
+        for (i = 0; i < level.notifyWatchCount; i++) {
+            watch = &level.triggerNotifyWatch[i];
             entNum1 = watch->entNum1;
-            ent1 = &g_entities[entNum1];
+            ent = &g_entities[entNum1];
 
-            if (ent1->validationToken == watch->token1) {
+            if (ent->validationToken == watch->token1) {
                 ent2 = &g_entities[watch->entNum2];
-                if (ent2->validationToken != watch->token2) {
-                    goto remove_entry;
-                }
-                /* Tokens still match — check if already notified this pass */
-                if ((uint8_t)notified[entNum1] != notifyPassMarker) {
+                if (ent2->validationToken == watch->token2) {
+                    /* Tokens still match — check if already notified this pass */
+                    if ((uint8_t)notified[entNum1] == notifyPassMarker) {
+                        hadMatch = 1;
+                        continue;
+                    }
                     notified[entNum1] = (char)notifyPassMarker;
                     Scr_AddEntity(ent2);
-                    Scr_Notify(ent1, scr_const_trigger, 1);
-                    goto remove_entry;
+                    Scr_Notify(ent, scr_const_trigger, 1);
                 }
-                hadMatch = 1;
-            } else {
-remove_entry:
-                /* Remove entry by swapping with last */
-                lvl->notifyWatchCount = lvl->notifyWatchCount - 1;
-                i = i - 1;
-                watchCount = lvl->notifyWatchCount;
-                *watch = notifyWatchBase[watchCount];
             }
+            /* Remove entry by swapping with last */
+            level.notifyWatchCount--;
+            i--;
+            *watch = level.triggerNotifyWatch[level.notifyWatchCount];
         }
 
         Scr_RunCurrentThreads();
+    } while (hadMatch);
 
-        if (hadMatch == 0) {
-            lvl->notifyWatchCount = 0;
+    level.notifyWatchCount = 0;
 
-            /* ---- Animation update ---- */
-            G_XAnimUpdate();
-            Scr_SetTime(lvl->time);
+    /* ---- Animation update ---- */
+    G_XAnimUpdate();
+    Scr_SetTime(level.time);
 
-            /* ---- Check bounds cvar changes ---- */
-            /* VERIFIED_DECOMPILER(0x59c21, 69c21_G_RunFrame.c, VERIFY-FRAME-RANK-UPDATE-2026-06-17): DATAFLOW_VERIFIED - cached bounds slots compare against cvar.value floats, not integer. */
-            if (lvl->cachedBoundsWidth != g_bounds_width.value ||
-                lvl->cachedBoundsHeightStanding != g_bounds_height_standing.value) {
-                lvl->cachedBoundsWidth = g_bounds_width.value;
-                lvl->cachedBoundsHeightStanding = g_bounds_height_standing.value;
-                G_SetPlayerSize();
+    /* ---- Check bounds cvar changes ---- */
+    /* VERIFIED_DECOMPILER(0x59c21, 69c21_G_RunFrame.c, VERIFY-FRAME-RANK-UPDATE-2026-06-17): DATAFLOW_VERIFIED - cached bounds slots compare against cvar.value floats, not integer. */
+    if (level.cachedBoundsWidth != g_bounds_width.value ||
+        level.cachedBoundsHeightStanding != g_bounds_height_standing.value) {
+        level.cachedBoundsWidth = g_bounds_width.value;
+        level.cachedBoundsHeightStanding = g_bounds_height_standing.value;
+        G_SetPlayerSize();
 
-                ent = (gentity_t *)g_entities;
-                for (i = 0; i < FRAME_MAX_CLIENTS; i++) {
-                    if (ent->linked != 0) {
-                        /* Copy new bounds to entity */
-                        ent->mins[0] = playerMins[0];
-                        ent->mins[1] = playerMins[1];
-                        ent->mins[2] = playerMins[2];
-                        ent->maxs[0] = playerMaxs[0];
-                        ent->maxs[1] = playerMaxs[1];
-                        ent->maxs[2] = playerMaxs[2];
+        ent = (gentity_t *)g_entities;
+        for (i = 0; i < FRAME_MAX_CLIENTS; i++, ent++) {
+            if (ent->linked != 0) {
+                /* Copy new bounds to entity */
+                ent->mins[0] = playerMins[0];
+                ent->mins[1] = playerMins[1];
+                ent->mins[2] = playerMins[2];
+                ent->maxs[0] = playerMaxs[0];
+                ent->maxs[1] = playerMaxs[1];
+                ent->maxs[2] = playerMaxs[2];
 
-                        /* Copy to client playerMins/playerMaxs/viewheights */
-                        gclient_t *cl = ent->client;
-                        cl->ps.playerMins[0] = ent->mins[0];
-                        cl->ps.playerMins[1] = ent->mins[1];
-                        cl->ps.playerMins[2] = ent->mins[2];
-                        cl->ps.playerMaxs[0] = ent->maxs[0];
-                        cl->ps.playerMaxs[1] = ent->maxs[1];
-                        cl->ps.playerMaxs[2] = ent->maxs[2];
-                        trap_LinkEntity(ent);
-                    }
-                    ent = &ent[1];
-                }
+                /* Copy to client playerMins/playerMaxs/viewheights */
+                ent->client->ps.playerMins[0] = ent->mins[0];
+                ent->client->ps.playerMins[1] = ent->mins[1];
+                ent->client->ps.playerMins[2] = ent->mins[2];
+                ent->client->ps.playerMaxs[0] = ent->maxs[0];
+                ent->client->ps.playerMaxs[1] = ent->maxs[1];
+                ent->client->ps.playerMaxs[2] = ent->maxs[2];
+                trap_LinkEntity(ent);
             }
-
-            /* ---- Check viewheight cvar changes ---- */
-            /* VERIFIED_DECOMPILER(0x59c21, 69c21_G_RunFrame.c, VERIFY-FRAME-RANK-UPDATE-2026-06-17): DATAFLOW_VERIFIED - cached viewheight slots compare against cvar.value floats and client slots receive cvar.integer. */
-            if (lvl->cachedViewheightStanding != bg_viewheight_standing.value ||
-                lvl->cachedViewheightCrouched != bg_viewheight_crouched.value ||
-                lvl->cachedViewheightProne != bg_viewheight_prone.value) {
-                lvl->cachedViewheightStanding = bg_viewheight_standing.value;
-                lvl->cachedViewheightCrouched = bg_viewheight_crouched.value;
-                lvl->cachedViewheightProne = bg_viewheight_prone.value;
-
-                ent = g_entities;
-                for (i = 0; i < FRAME_MAX_CLIENTS; i++) {
-                    if (ent->linked != 0) {
-                        gclient_t *cl = ent->client;
-                        cl->ps.proneViewHeight = bg_viewheight_prone.integer;
-                        cl->ps.crouchViewHeight = bg_viewheight_crouched.integer;
-                        cl->ps.standViewHeight = bg_viewheight_standing.integer;
-                    }
-                    ent = &ent[1];
-                }
-            }
-
-            /* ---- Entity think loop ---- */
-            ent = g_entities;
-            for (i = 0; i < lvl->num_entities; i++) {
-                if (ent->linked != 0) {
-                    if (ent->linkInfo != NULL) {
-                        G_RunFrameForEntity(ent->linkInfo->parent);
-                    }
-                    G_RunFrameForEntity(ent);
-                }
-                ent = &ent[1];
-            }
-
-            /* ---- Post-entity updates ---- */
-            G_UpdateObjectiveToClients();
-            G_UpdateHudElemsToClients();
-            G_VehicleClientThink();
-
-            /* ---- Client end-frame loop ---- */
-            ent = g_entities;
-            for (i = 0; i < lvl->maxclients; i++) {
-                if (ent->linked != 0) {
-                    ClientEndFrame(ent);
-                }
-                ent = &ent[1];
-            }
-
-            /* ---- End-of-frame checks ---- */
-            CheckTeamStatus();
-            CheckVote();
-            CheckMatchTimeout();
-            SendScoreboardMessageToAllIntermissionClients();
-
-            /* Debug entity listing */
-            if (g_listEntity.integer != 0) {
-                ent = g_entities;
-                for (i = 0; i < (int)MAX_GENTITIES; i++) {
-                    G_Printf("%4i: %s\n", i,
-                             SL_ConvertToString(ent->scriptClassname));
-                    ent = &ent[1];
-                }
-                trap_Cvar_Set("g_listEntity", zeroString);
-            }
-
-            /* Save registered items if dirty */
-            if (lvl->registeredItemsDirty != 0) {
-                SaveRegisteredItems();
-            }
-
-            DebugDumpAnims();
-            return;
         }
-    } while (1);
+    }
+
+    /* ---- Check viewheight cvar changes ---- */
+    /* VERIFIED_DECOMPILER(0x59c21, 69c21_G_RunFrame.c, VERIFY-FRAME-RANK-UPDATE-2026-06-17): DATAFLOW_VERIFIED - cached viewheight slots compare against cvar.value floats and client slots receive cvar.integer. */
+    if (level.cachedViewheightStanding != bg_viewheight_standing.value ||
+        level.cachedViewheightCrouched != bg_viewheight_crouched.value ||
+        level.cachedViewheightProne != bg_viewheight_prone.value) {
+        level.cachedViewheightStanding = bg_viewheight_standing.value;
+        level.cachedViewheightCrouched = bg_viewheight_crouched.value;
+        level.cachedViewheightProne = bg_viewheight_prone.value;
+
+        ent = g_entities;
+        for (i = 0; i < FRAME_MAX_CLIENTS; i++, ent++) {
+            if (ent->linked != 0) {
+                ent->client->ps.proneViewHeight = bg_viewheight_prone.integer;
+                ent->client->ps.crouchViewHeight = bg_viewheight_crouched.integer;
+                ent->client->ps.standViewHeight = bg_viewheight_standing.integer;
+            }
+        }
+    }
+
+    /* ---- Entity think loop ---- */
+    ent = g_entities;
+    for (i = 0; i < level.num_entities; i++, ent++) {
+        if (ent->linked != 0) {
+            if (ent->linkInfo != NULL) {
+                G_RunFrameForEntity(ent->linkInfo->parent);
+            }
+            G_RunFrameForEntity(ent);
+        }
+    }
+
+    /* ---- Post-entity updates ---- */
+    G_UpdateObjectiveToClients();
+    G_UpdateHudElemsToClients();
+    G_VehicleClientThink();
+
+    /* ---- Client end-frame loop ---- */
+    ent = g_entities;
+    for (i = 0; i < level.maxclients; i++, ent++) {
+        if (ent->linked != 0) {
+            ClientEndFrame(ent);
+        }
+    }
+
+    /* ---- End-of-frame checks ---- */
+    CheckTeamStatus();
+    CheckVote();
+    CheckMatchTimeout();
+    SendScoreboardMessageToAllIntermissionClients();
+
+    /* Debug entity listing */
+    if (g_listEntity.integer != 0) {
+        for (i = 0; i < (int)MAX_GENTITIES; i++) {
+            G_Printf("%4i: %s\n", i, SL_ConvertToString(g_entities[i].scriptClassname));
+        }
+        trap_Cvar_Set("g_listEntity", zeroString);
+    }
+
+    /* Save registered items if dirty */
+    if (level.registeredItemsDirty != 0) {
+        SaveRegisteredItems();
+    }
+
+    DebugDumpAnims();
 }

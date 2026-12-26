@@ -207,7 +207,9 @@ void Weapon_Melee(gentity_t *ent, const float *muzzlePoints)
 /* VERIFIED_DECOMPILER(0x7a745, 8a745_SnapVectorTowards.c, VERIFY-FIRE-WEAPON-HELPERS-2026-06-17): DATAFLOW_VERIFIED */
 void SnapVectorTowards(float *point, const float *towards)
 {
-    for (int axis = 0; axis < 3; axis++) {
+    int axis;
+
+    for (axis = 0; axis < 3; axis++) {
         if (towards[axis] <= point[axis]) {
             point[axis] = (float)coduomp_crt_floor((double)point[axis]);
         } else {
@@ -454,12 +456,12 @@ qboolean Bullet_Fire_Extended(gentity_t *hitEnt, gentity_t *attacker, float *sta
 /* ------------------------------------------------------------------ */
 
 /* VERIFIED_DECOMPILER(0x7b2c4, 8b2c4_weapon_grenadelauncher_fire.c, VERIFY-FIRE-WEAPON-REMAINING-2026-06-17): DATAFLOW_VERIFIED */
-gentity_t *weapon_grenadelauncher_fire(gentity_t *ent, int weapon,
-                                       weapon_muzzle_t *muzzle)
+gentity_t *weapon_grenadelauncher_fire(gentity_t *ent, int weapon, weapon_muzzle_t *muzzle)
 {
     const weaponInfo_t *weaponInfo = muzzle->weaponInfo;
     vec3_t dir;
     gentity_t *grenade;
+    WIDE_FLOAT verticalProduct;
 
     /* 0x7b2df-0x7b32b: Linux consumes integer speeds without a float integer-
      * conversion boundary and stores the Z product before the upward boost.
@@ -467,7 +469,7 @@ gentity_t *weapon_grenadelauncher_fire(gentity_t *ent, int weapon,
      * integer inputs on non-x87 platforms without software emulation. */
     dir[0] = (WIDE_FLOAT)muzzle->forward[0] * weaponInfo->missileSpeed;
     dir[1] = (WIDE_FLOAT)muzzle->forward[1] * weaponInfo->missileSpeed;
-    WIDE_FLOAT verticalProduct = (WIDE_FLOAT)muzzle->forward[2] * weaponInfo->missileSpeed;
+    verticalProduct = (WIDE_FLOAT)muzzle->forward[2] * weaponInfo->missileSpeed;
     dir[2] = verticalProduct + weaponInfo->missileVerticalSpeed;
 
     grenade = fire_grenade(ent, muzzle->origin, dir, weapon);
@@ -481,8 +483,7 @@ gentity_t *weapon_grenadelauncher_fire(gentity_t *ent, int weapon,
 /* ------------------------------------------------------------------ */
 
 /* VERIFIED_DECOMPILER(0x7b3da, 8b3da_Weapon_RocketLauncher_Fire.c, VERIFY-FIRE-WEAPON-REMAINING-2026-06-17): DATAFLOW_VERIFIED */
-void Weapon_RocketLauncher_Fire(gentity_t *ent, float spread,
-                                weapon_muzzle_t *muzzle)
+void Weapon_RocketLauncher_Fire(gentity_t *ent, float spread, weapon_muzzle_t *muzzle)
 {
     vec3_t dir;
     vec3_t start;
@@ -567,13 +568,19 @@ int LogAccuracyHit(gentity_t *target, gentity_t *attacker)
     if (target == attacker) {
         return qfalse;
     }
-    if (target->client == NULL || attacker->client == NULL) {
+    if (target->client == NULL) {
+        return qfalse;
+    }
+    if (attacker->client == NULL) {
         return qfalse;
     }
     if (target->client->ps.pmType >= PM_TYPE_DEAD) {
         return qfalse;
     }
-    return OnSameTeam(target, attacker) == 0;
+    if (OnSameTeam(target, attacker)) {
+        return qfalse;
+    }
+    return qtrue;
 }
 
 /* ------------------------------------------------------------------ */
@@ -591,32 +598,32 @@ void CalcMuzzlePoint(gentity_t *ent, float *muzzlePoint)
     muzzlePoint[1] = client->ps.psOrigin[1];
     muzzlePoint[2] = client->ps.psOrigin[2];
 
-    if ((client->ps.entityStateFlags & EF_IN_VEHICLE) == 0) {
-        muzzlePoint[2] += client->ps.viewHeightCurrent;
-    } else {
+    if ((client->ps.entityStateFlags & EF_IN_VEHICLE) != 0) {
         muzzlePoint[2] += 28.0f;
+    } else {
+        muzzlePoint[2] += client->ps.viewHeightCurrent;
     }
 
     if ((client->ps.entityStateFlags & EF_FORCED_STANCE_MASK) == 0) {
-        const weaponInfo_t *weaponInfo =
-            (const weaponInfo_t *)BG_GetInfoForWeapon(ent->s.weapon);
+        float verticalBob;
+        float minimumViewZ;
+        const weaponInfo_t *weaponInfo = BG_GetInfoForWeapon(ent->s.weapon);
         float bobCycle;
         float speed;
 
-        if (weaponInfo->weaponClass == WEAPCLASS_LMG &&
-            (client->ps.playerStateFlags & PMF_ADS) != 0) {
+        if (weaponInfo->weaponClass == WEAPCLASS_LMG && (client->ps.playerStateFlags & PMF_ADS) != 0) {
             vec3_t angles = { 0.0f, client->ps.proneDirection, 0.0f };
             vec3_t forward;
             vec3_t end;
             trace_t trace;
+            int i;
 
             AngleVectors(angles, forward, NULL, NULL);
             /* Keep the forward offset wide until each endpoint store. */
-            for (int i = 0; i < 3; i++) {
+            for (i = 0; i < 3; i++) {
                 end[i] = (float)((WIDE_FLOAT)forward[i] * MUZZLE_ADS_FORWARD_DISTANCE + muzzlePoint[i]);
             }
-            trap_Trace(&trace, muzzlePoint, traceMins, traceMaxs, end, ent->s.number,
-                       MASK_GRENADE_TRACE);
+            trap_Trace(&trace, muzzlePoint, traceMins, traceMaxs, end, ent->s.number, MASK_GRENADE_TRACE);
             /* A trace that exits solid still supplies a usable endpoint. */
             if (trace.allsolid == 0) {
                 game_compat_fire_weapon_vector_copy(trace.endpos, muzzlePoint);
@@ -635,13 +642,17 @@ void CalcMuzzlePoint(gentity_t *ent, float *muzzlePoint)
 
         /* Both original callers store the vertical bob as binary32 before
          * adding it to the muzzle height. */
-        float verticalBob = (float)BG_GetVerticalBobFactor(&client->ps, bobCycle, speed, bg_bobMax.value);
+        verticalBob = (float)BG_GetVerticalBobFactor(&client->ps, bobCycle, speed, bg_bobMax.value);
         muzzlePoint[2] += verticalBob;
         {
             vec3_t right;
             /* The inlined Windows path rounds both the scaled amplitude and
              * sine before multiplying them, unlike the out-of-line helper. */
             float stanceScale;
+            float amplitude;
+            float sine;
+            float bob;
+
             if (client->ps.viewHeightTarget == client->ps.proneViewHeight) {
                 stanceScale = bg_bobAmplitudeProne.value;
             } else if (client->ps.viewHeightTarget == client->ps.crouchViewHeight) {
@@ -649,12 +660,12 @@ void CalcMuzzlePoint(gentity_t *ent, float *muzzlePoint)
             } else {
                 stanceScale = bg_bobAmplitudeStanding.value;
             }
-            float amplitude = stanceScale * speed;
+            amplitude = stanceScale * speed;
             if (amplitude > bg_bobMax.value) {
                 amplitude = bg_bobMax.value;
             }
-            float sine = (float)coduomp_crt_sinl((WIDE_FLOAT)bobCycle);
-            float bob = sine * amplitude;
+            sine = (float)coduomp_crt_sinl((WIDE_FLOAT)bobCycle);
+            bob = sine * amplitude;
 
             AngleVectors(client->ps.viewAngles, NULL, right, NULL);
             muzzlePoint[0] = (float)((WIDE_FLOAT)right[0] * bob + muzzlePoint[0]);
@@ -667,7 +678,7 @@ void CalcMuzzlePoint(gentity_t *ent, float *muzzlePoint)
         /* Windows stores origin.z + 8 as binary32 before comparing it.
          * Linux keeps the sum wide through the comparison and only narrows
          * the replacement height. */
-        float minimumViewZ = client->ps.psOrigin[2] + MUZZLE_MIN_VIEW_HEIGHT;
+        minimumViewZ = client->ps.psOrigin[2] + MUZZLE_MIN_VIEW_HEIGHT;
         if (muzzlePoint[2] < minimumViewZ) {
             muzzlePoint[2] = minimumViewZ;
         }
@@ -720,28 +731,23 @@ void FireWeapon(gentity_t *ent)
     int weapon;
 
     /* Check if weapon can be fired. */
-    if (((ent->client->ps.entityStateFlags & EF_RESTRICTED_MASK) == 0) ||
-        (ent->activeState == 0) ||
-        (BG_AllowPlayerWeaponAtVehiclePos(ent->client->ps.vehicleType,
-                                          ent->client->ps.vehiclePosition) != 0)) {
+    if (((ent->client->ps.entityStateFlags & EF_RESTRICTED_MASK) == 0) || (ent->activeState == 0) ||
+        (BG_AllowPlayerWeaponAtVehiclePos(ent->client->ps.vehicleType, ent->client->ps.vehiclePosition) != 0)) {
 
         /* Get weapon info */
         weapon = ent->s.weapon;
-        const weaponInfo_t *wInfo = (const weaponInfo_t *)BG_GetInfoForWeapon(weapon);
+        muzzlePoints.weaponInfo = BG_GetInfoForWeapon(weapon);
 
         /* Calculate muzzle points */
-        muzzlePoints.weaponInfo = wInfo;
         CalcMuzzlePoints(ent, &muzzlePoints);
 
         /* Get the normalized spread accumulator for the shot calculation. */
         spreadFraction = ent->client->damageAlphaFraction;
 
         /* Calculate spread */
-        minSpread = BG_GetMinSpreadForWeapon(&ent->client->ps, ent->s.weapon,
-                                             level.time,
-                                             ent->client->ps.adsFraction == 1.0f);
+        minSpread = BG_GetMinSpreadForWeapon(&ent->client->ps, ent->s.weapon, level.time, ent->client->ps.adsFraction == 1.0f);
 
-        maxSpread = wInfo->maxSpread;
+        maxSpread = muzzlePoints.weaponInfo->maxSpread;
 
         /* Interpolate from the stance minimum using the spread accumulator.
          * Windows retains the minimum's live return through this expression;
@@ -749,22 +755,19 @@ void FireWeapon(gentity_t *ent)
         spread = (float)(((WIDE_FLOAT)maxSpread - minSpread) * spreadFraction + minSpread);
 
         /* Get weapon type */
-        weaponType = wInfo->weaponType;
+        weaponType = muzzlePoints.weaponInfo->weaponType;
 
         /* Dispatch to appropriate firing function */
         if (weaponType == WEAPTYPE_BULLET) {
-            Bullet_Fire(ent, spread, wInfo->flameDamage,
-                       &muzzlePoints, ent);
+            Bullet_Fire(ent, spread, muzzlePoints.weaponInfo->flameDamage, &muzzlePoints, ent);
         } else if (weaponType == WEAPTYPE_GRENADE) {
-            weapon_grenadelauncher_fire(ent, ent->s.weapon,
-                                        &muzzlePoints);
+            weapon_grenadelauncher_fire(ent, ent->s.weapon, &muzzlePoints);
         } else if (weaponType == WEAPTYPE_PROJECTILE) {
             Weapon_RocketLauncher_Fire(ent, spread, &muzzlePoints);
         } else if (weaponType == WEAPTYPE_SPOTTER) {
             Weapon_ArtilleryStrike_Fire(ent, spread, &muzzlePoints);
         } else if (weaponType != WEAPTYPE_GAS) {
-            G_Error("Unknown weapon type %i for %s\n", weaponType,
-                   wInfo->pickupName);
+            G_Error("Unknown weapon type %i for %s\n", weaponType, muzzlePoints.weaponInfo->pickupName);
         }
     }
 }

@@ -722,20 +722,14 @@ void G_AddPredictableEvent(gentity_t *ent, int event, int eventParm)
 /* VERIFIED_DECOMPILER(0x79fbf, 89fbf_G_AddEvent.c, VERIFY-GAMEHELPERS-EVENTS-2026-06-17): DATAFLOW_VERIFIED; entity/client event rings and event-time stores via game_compat_g_set_entity_event_times helper. */
 void G_AddEvent(gentity_t *ent, int event, int eventParm)
 {
-    int slot;
-
-    if (ent->client == NULL) {
-        slot = ent->s.eventCount & EVENT_RING_MASK;
-        ent->s.events[slot] = event;
-        ent->s.eventParms[slot] = eventParm;
-        ent->s.eventCount = coduo_int32_from_bits(
-            (uint32_t)ent->s.eventCount + UINT32_C(1));
+    if (ent->client != NULL) {
+        ent->client->ps.events[ent->client->ps.eventIndex & EVENT_RING_MASK] = event;
+        ent->client->ps.eventParms[ent->client->ps.eventIndex & EVENT_RING_MASK] = eventParm;
+        ent->client->ps.eventIndex = coduo_int32_from_bits((uint32_t)ent->client->ps.eventIndex + UINT32_C(1));
     } else {
-        slot = ent->client->ps.eventIndex & EVENT_RING_MASK;
-        ent->client->ps.events[slot] = event;
-        ent->client->ps.eventParms[slot] = eventParm;
-        ent->client->ps.eventIndex = coduo_int32_from_bits(
-            (uint32_t)ent->client->ps.eventIndex + UINT32_C(1));
+        ent->s.events[ent->s.eventCount & EVENT_RING_MASK] = event;
+        ent->s.eventParms[ent->s.eventCount & EVENT_RING_MASK] = eventParm;
+        ent->s.eventCount = coduo_int32_from_bits((uint32_t)ent->s.eventCount + UINT32_C(1));
     }
 
     game_compat_g_set_entity_event_times(ent);
