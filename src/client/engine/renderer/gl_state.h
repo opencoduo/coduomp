@@ -387,11 +387,168 @@ typedef struct model_s {
     int32_t numLods;                        /* original +0x5c; write-only */
 } model_t;
 
+enum {
+    R_DEBUG_STRING_TEXT_SIZE = 96,
+    R_DEBUG_POLYGON_VERTEX_CAPACITY = 4096,
+    R_DEBUG_POLYGON_CAPACITY = 512,
+    R_DEBUG_STRING_CAPACITY = 4096,
+    R_DEBUG_LINE_CAPACITY = 16384,
+    R_PLUME_CAPACITY = 4096,
+    RB_IMMEDIATE_VERTEX_CAPACITY = 8192,
+    RB_IMMEDIATE_VERTEX_COMPONENTS = 3
+};
+
+typedef struct renderer_debug_string_s {
+    vec3_t origin;                         /* original +0x00 */
+    vec4_t color;                          /* original +0x0c */
+    float scale;                           /* original +0x1c */
+    char text[R_DEBUG_STRING_TEXT_SIZE];   /* original +0x20 */
+} renderer_debug_string_t;
+
+typedef struct renderer_debug_polygon_s {
+    vec4_t color;                            /* original +0x00 */
+    int32_t firstVertex;                    /* original +0x10 */
+    int32_t vertexCount;                    /* original +0x14 */
+} renderer_debug_polygon_t;
+
+typedef struct renderer_debug_line_s {
+    vec3_t start;                            /* original +0x00 */
+    vec3_t end;                              /* original +0x0c */
+    vec4_t color;                            /* original +0x18 */
+    qboolean depthTest;                      /* original +0x28 */
+} renderer_debug_line_t;
+
+typedef struct renderer_plume_s {
+    vec3_t origin;                           /* original +0x00 */
+    vec4_t color;                            /* +0x0c: RGB input; live fade alpha */
+    int32_t labelValue;                      /* +0x1c: formatted decimal label */
+    int32_t startTime;                       /* original +0x20 */
+    int32_t duration;                        /* original +0x24 */
+} renderer_plume_t;
+
+typedef struct rb_immediate_vertex_s {
+    vec3_t xyz;                              /* original +0x00 */
+    vec2_t texCoord;                         /* original +0x0c */
+    uint8_t unused14[8];                     /* CoDUOMP +0x14..+0x1b: zeroed at
+                                              * allocation; no original writer,
+                                              * reader, or GL array accesses it. */
+    uint8_t color[4];                        /* original +0x1c */
+} rb_immediate_vertex_t;
+
+/* Original contiguous state at 0x04898b78..0x04898bf7. Pointer members are
+ * native-width source fields; only the recovered Windows i386 layout is
+ * required to retain these exact offsets. */
+typedef struct renderer_debug_state_s {
+    int32_t polygonVertexCapacity;           /* original +0x00 */
+    int32_t polygonVertexCount;              /* original +0x04 */
+    vec3_t *polygonVertices;                 /* original +0x08 */
+    int32_t polygonCapacity;                 /* original +0x0c */
+    int32_t polygonCount;                    /* original +0x10 */
+    renderer_debug_polygon_t *polygons;      /* original +0x14 */
+    int32_t stringCapacity;                  /* original +0x18 */
+    int32_t stringCount;                     /* original +0x1c */
+    renderer_debug_string_t *strings;        /* original +0x20 */
+    fontInfo_t *font;                          /* original +0x24 */
+    int32_t locatedStringCount;              /* original +0x28 */
+    const struct client_debug_string_s *locatedStrings; /* +0x2c */
+    int32_t lineCapacity;                    /* original +0x30 */
+    int32_t lineCount;                       /* original +0x34 */
+    renderer_debug_line_t *lines;            /* original +0x38 */
+    int32_t locatedLineCount;                /* original +0x3c */
+    const struct client_debug_line_s *locatedLines; /* original +0x40 */
+    int32_t plumeCount;                      /* original +0x44 */
+    int32_t plumeCapacity;                   /* original +0x48 */
+    renderer_plume_t *plumes;                /* original +0x4c */
+    qboolean immediateModeActive;            /* original +0x50 */
+    uint32_t immediatePrimitiveMode;         /* original +0x54 */
+    float immediateLineWidth;                /* original +0x58 */
+    vec2_t immediateTexCoord;                /* original +0x5c */
+    uint8_t immediateColor[4];               /* original +0x64 */
+    uint32_t unusedImmediateState[3];        /* original +0x68..+0x73; unused by CoDUOMP.exe */
+    int32_t immediateVertexCount;            /* original +0x74 */
+    int32_t immediateVertexCapacity;         /* original +0x78 */
+    rb_immediate_vertex_t *immediateVertices; /* original +0x7c */
+} renderer_debug_state_t;
+
+#if UINTPTR_MAX == UINT32_MAX
+_Static_assert(_Alignof(renderer_debug_string_t) == 4,
+               "i386 renderer debug-string alignment changed");
+_Static_assert(offsetof(renderer_debug_string_t, origin) == 0x00,
+               "i386 renderer debug-string origin moved");
+_Static_assert(offsetof(renderer_debug_string_t, color) == 0x0c,
+               "i386 renderer debug-string color moved");
+_Static_assert(offsetof(renderer_debug_string_t, scale) == 0x1c,
+               "i386 renderer debug-string scale moved");
+_Static_assert(offsetof(renderer_debug_string_t, text) == 0x20,
+               "i386 renderer debug-string text moved");
+_Static_assert(sizeof(renderer_debug_string_t) == 0x80,
+               "i386 renderer debug-string size changed");
+_Static_assert(_Alignof(renderer_debug_polygon_t) == 4,
+               "i386 renderer debug-polygon alignment changed");
+_Static_assert(offsetof(renderer_debug_polygon_t, color) == 0x00,
+               "i386 renderer debug-polygon color moved");
+_Static_assert(offsetof(renderer_debug_polygon_t, firstVertex) == 0x10,
+               "i386 renderer debug-polygon first vertex moved");
+_Static_assert(offsetof(renderer_debug_polygon_t, vertexCount) == 0x14,
+               "i386 renderer debug-polygon vertex count moved");
+_Static_assert(sizeof(renderer_debug_polygon_t) == 0x18,
+               "renderer debug-polygon record size changed");
+_Static_assert(_Alignof(renderer_debug_line_t) == 4,
+               "i386 renderer debug-line alignment changed");
+_Static_assert(offsetof(renderer_debug_line_t, start) == 0x00,
+               "i386 renderer debug-line start moved");
+_Static_assert(offsetof(renderer_debug_line_t, end) == 0x0c,
+               "i386 renderer debug-line end moved");
+_Static_assert(offsetof(renderer_debug_line_t, color) == 0x18,
+               "i386 renderer debug-line color moved");
+_Static_assert(offsetof(renderer_debug_line_t, depthTest) == 0x28,
+               "i386 renderer debug-line depth flag moved");
+_Static_assert(sizeof(renderer_debug_line_t) == 0x2c,
+               "renderer debug-line record size changed");
+_Static_assert(_Alignof(renderer_plume_t) == 4,
+               "i386 renderer plume alignment changed");
+_Static_assert(offsetof(renderer_plume_t, origin) == 0x00,
+               "i386 renderer plume origin moved");
+_Static_assert(offsetof(renderer_plume_t, color) == 0x0c,
+               "i386 renderer plume color moved");
+_Static_assert(offsetof(renderer_plume_t, labelValue) == 0x1c,
+               "i386 renderer plume label value moved");
+_Static_assert(offsetof(renderer_plume_t, startTime) == 0x20,
+               "i386 renderer plume start time moved");
+_Static_assert(offsetof(renderer_plume_t, duration) == 0x24,
+               "i386 renderer plume duration moved");
+_Static_assert(sizeof(renderer_plume_t) == 0x28,
+               "renderer plume record size changed");
+_Static_assert(offsetof(rb_immediate_vertex_t, xyz) == 0x00,
+               "renderer immediate vertex position moved");
+_Static_assert(offsetof(rb_immediate_vertex_t, texCoord) == 0x0c,
+               "renderer immediate vertex texture coordinate moved");
+_Static_assert(offsetof(rb_immediate_vertex_t, unused14) == 0x14,
+               "renderer immediate vertex unused region moved");
+_Static_assert(offsetof(rb_immediate_vertex_t, color) == 0x1c,
+               "renderer immediate vertex color moved");
+_Static_assert(sizeof(rb_immediate_vertex_t) == 32,
+               "renderer immediate vertex size changed");
+
+_Static_assert(offsetof(renderer_debug_state_t, polygonVertices) == 0x08,
+               "i386 renderer debug polygon-vertex pointer moved");
+_Static_assert(offsetof(renderer_debug_state_t, strings) == 0x20,
+               "i386 renderer debug-string pointer moved");
+_Static_assert(offsetof(renderer_debug_state_t, plumes) == 0x4c,
+               "i386 renderer plume pointer moved");
+_Static_assert(offsetof(renderer_debug_state_t, immediateModeActive) == 0x50,
+               "i386 renderer immediate state moved");
+_Static_assert(offsetof(renderer_debug_state_t, immediateVertices) == 0x7c,
+               "i386 renderer immediate-vertex pointer moved");
+_Static_assert(sizeof(renderer_debug_state_t) == 0x80,
+               "i386 renderer debug-state size changed");
+#endif
+
 /* CoD's continuation of Quake III trGlobals_t, beginning at original
  * 0x04885020. Windows R_Init
- * clears 0x13bd8 bytes from that address, but that span contains this 0x13b58-
- * byte object followed by the separate 0x80-byte rendererDebugState at
- * 0x04898b78. PowerPC UO R_Init proves the same combined clear. The registered,
+ * clears 0x13bd8 bytes from that address, which covers the 0x80-byte debug
+ * state at 0x04898b78 as the trailing member. PowerPC UO R_Init proves the
+ * same combined clear. The registered,
  * frame, view, and scene words at +0x00..+0x0c are directly addressed by
  * RE_Shutdown and R_RenderView. The early image/world/shader fields and the
  * proved renderer suffix are placed at their absolute Windows operands:
@@ -524,6 +681,7 @@ typedef struct trGlobals_s {
     qboolean vboInterleaved; /* original +0x13b4c */
     uint32_t vboUsage;       /* original +0x13b50 */
     renderer_stage_iterator_fn_t stageIteratorFunc; /* +0x13b54 */
+    renderer_debug_state_t debugState; /* original +0x13b58 (0x04898b78) */
 } trGlobals_t;
 
 typedef enum cullType_e {
@@ -1274,7 +1432,9 @@ _Static_assert(offsetof(trGlobals_t, stageIteratorFunc) == 0x13b54,
                "i386 stage-iterator callback moved");
 _Static_assert(_Alignof(trGlobals_t) == 0x04,
                "i386 renderer-global alignment changed");
-_Static_assert(sizeof(trGlobals_t) == 0x13b58,
+_Static_assert(offsetof(trGlobals_t, debugState) == 0x13b58,
+               "i386 renderer debug-state member moved");
+_Static_assert(sizeof(trGlobals_t) == 0x13bd8,
                "i386 renderer-global size changed");
 _Static_assert(_Alignof(glstate_t) == 0x04,
                "i386 GL-state alignment changed");

@@ -189,9 +189,8 @@ void R_Init(void)
     ri.Printf(R_PRINT_ALL, "----- R_Init -----\n");
 
     /* 0x004c4df1..0x004c4dfd clears the contiguous original range
-     * 0x04885020..0x04898bf7: tr followed by rendererDebugState. */
+     * 0x04885020..0x04898bf7: tr, including its trailing debug state. */
     memset(&tr, 0, sizeof(tr));
-    memset(&rendererDebugState, 0, sizeof(rendererDebugState));
     memset(&backEnd, 0, sizeof(backEnd));
     memset(&tess, 0, sizeof(tess));
 

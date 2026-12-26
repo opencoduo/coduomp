@@ -24,27 +24,27 @@
  * vertex store and the client-array state installed below. */
 void RB_BeginImmediateMode(void)
 {
-    if (rendererDebugState.immediateVertices == NULL) {
+    if (tr.debugState.immediateVertices == NULL) {
         const size_t allocationSize =
-            (size_t)rendererDebugState.immediateVertexCapacity *
-            sizeof(*rendererDebugState.immediateVertices);
+            (size_t)tr.debugState.immediateVertexCapacity *
+            sizeof(*tr.debugState.immediateVertices);
 
-        rendererDebugState.immediateVertices = malloc(allocationSize);
-        if (rendererDebugState.immediateVertices == NULL) {
+        tr.debugState.immediateVertices = malloc(allocationSize);
+        if (tr.debugState.immediateVertices == NULL) {
             Sys_OutOfMemory();
             return;
         }
-        memset(rendererDebugState.immediateVertices, 0, allocationSize);
+        memset(tr.debugState.immediateVertices, 0, allocationSize);
     }
 
-    rendererDebugState.immediateColor[0] = UINT8_MAX;
-    rendererDebugState.immediateColor[1] = UINT8_MAX;
-    rendererDebugState.immediateColor[2] = UINT8_MAX;
-    rendererDebugState.immediateColor[3] = UINT8_MAX;
-    rendererDebugState.immediatePrimitiveMode = 0;
-    rendererDebugState.immediateLineWidth = 0.0f;
-    rendererDebugState.immediateTexCoord[0] = 0.0f;
-    rendererDebugState.immediateTexCoord[1] = 0.0f;
+    tr.debugState.immediateColor[0] = UINT8_MAX;
+    tr.debugState.immediateColor[1] = UINT8_MAX;
+    tr.debugState.immediateColor[2] = UINT8_MAX;
+    tr.debugState.immediateColor[3] = UINT8_MAX;
+    tr.debugState.immediatePrimitiveMode = 0;
+    tr.debugState.immediateLineWidth = 0.0f;
+    tr.debugState.immediateTexCoord[0] = 0.0f;
+    tr.debugState.immediateTexCoord[1] = 0.0f;
 
     RB_SelectStorage(R_STATIC_VERTEX_MEMORY_HUNK);
     RB_EndMultitexture();
@@ -54,16 +54,16 @@ void RB_BeginImmediateMode(void)
     R_FogOff();
 
     qglTexCoordPointer(2, GL_FLOAT,
-                       (int32_t)sizeof(*rendererDebugState.immediateVertices),
-                       rendererDebugState.immediateVertices[0].texCoord);
+                       (int32_t)sizeof(*tr.debugState.immediateVertices),
+                       tr.debugState.immediateVertices[0].texCoord);
     qglColorPointer(4, GL_UNSIGNED_BYTE,
-                    (int32_t)sizeof(*rendererDebugState.immediateVertices),
-                    rendererDebugState.immediateVertices[0].color);
+                    (int32_t)sizeof(*tr.debugState.immediateVertices),
+                    tr.debugState.immediateVertices[0].color);
     qglNormal3f(0.0f, 0.0f, 1.0f);
     qglVertexPointer(RB_IMMEDIATE_VERTEX_COMPONENTS, GL_FLOAT,
-                     (int32_t)sizeof(*rendererDebugState.immediateVertices),
-                     rendererDebugState.immediateVertices[0].xyz);
-    rendererDebugState.immediateModeActive = qtrue;
+                     (int32_t)sizeof(*tr.debugState.immediateVertices),
+                     tr.debugState.immediateVertices[0].xyz);
+    tr.debugState.immediateModeActive = qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x004e7b00..0x004e7b23. This function was absent from
@@ -71,7 +71,7 @@ void RB_BeginImmediateMode(void)
  * exact same-module Mac symbol RB_EndImmediateMode. */
 void RB_EndImmediateMode(void)
 {
-    rendererDebugState.immediateModeActive = qfalse;
+    tr.debugState.immediateModeActive = qfalse;
     R_FogOn();
     qglVertexPointer(RB_IMMEDIATE_VERTEX_COMPONENTS, GL_FLOAT, 0, tess.xyz);
 }
@@ -80,17 +80,17 @@ void RB_EndImmediateMode(void)
  * gap; exact same-module Mac symbol RB_glBegin. */
 void RB_glBegin(uint32_t mode)
 {
-    rendererDebugState.immediatePrimitiveMode = mode;
+    tr.debugState.immediatePrimitiveMode = mode;
 }
 
 /* Source: CoDUOMP.exe 0x004e7b40..0x004e7b69. Recovered from the executable
  * gap; exact same-module Mac symbol RB_glEnd. */
 void RB_glEnd(void)
 {
-    qglDrawArrays(rendererDebugState.immediatePrimitiveMode, 0,
-                  rendererDebugState.immediateVertexCount);
-    rendererDebugState.immediateVertexCount = 0;
-    rendererDebugState.immediatePrimitiveMode = 0;
+    qglDrawArrays(tr.debugState.immediatePrimitiveMode, 0,
+                  tr.debugState.immediateVertexCount);
+    tr.debugState.immediateVertexCount = 0;
+    tr.debugState.immediatePrimitiveMode = 0;
 }
 
 /* Source: CoDUOMP.exe 0x004e7bd0..0x004e7c38.
@@ -100,20 +100,20 @@ void RB_glVertex3f(float x, float y, float z)
 {
     rb_immediate_vertex_t *vertex;
 
-    if (rendererDebugState.immediateVertexCount >=
-        rendererDebugState.immediateVertexCapacity)
+    if (tr.debugState.immediateVertexCount >=
+        tr.debugState.immediateVertexCapacity)
         return;
 
-    vertex = &rendererDebugState
-                  .immediateVertices[rendererDebugState.immediateVertexCount];
-    memcpy(vertex->color, rendererDebugState.immediateColor,
+    vertex = &tr.debugState
+                  .immediateVertices[tr.debugState.immediateVertexCount];
+    memcpy(vertex->color, tr.debugState.immediateColor,
            sizeof(vertex->color));
-    vertex->texCoord[0] = rendererDebugState.immediateTexCoord[0];
-    vertex->texCoord[1] = rendererDebugState.immediateTexCoord[1];
+    vertex->texCoord[0] = tr.debugState.immediateTexCoord[0];
+    vertex->texCoord[1] = tr.debugState.immediateTexCoord[1];
     vertex->xyz[0] = x;
     vertex->xyz[1] = y;
     vertex->xyz[2] = z;
-    ++rendererDebugState.immediateVertexCount;
+    ++tr.debugState.immediateVertexCount;
 }
 
 /* Source: CoDUOMP.exe 0x004e7c40..0x004e7c53. Recovered from the executable
@@ -149,26 +149,26 @@ void RB_glVertex2fv(const vec2_t vertex)
  * gap; exact same-module Mac symbol RB_glTexCoord2f. */
 void RB_glTexCoord2f(float s, float t)
 {
-    rendererDebugState.immediateTexCoord[0] = s;
-    rendererDebugState.immediateTexCoord[1] = t;
+    tr.debugState.immediateTexCoord[0] = s;
+    tr.debugState.immediateTexCoord[1] = t;
 }
 
 /* Source: CoDUOMP.exe 0x004e7c80..0x004e7c91. The Windows register-carried
  * body is the vector form of RB_glTexCoord2f. */
 void RB_glTexCoord2fv(const vec2_t texCoord)
 {
-    rendererDebugState.immediateTexCoord[0] = texCoord[0];
-    rendererDebugState.immediateTexCoord[1] = texCoord[1];
+    tr.debugState.immediateTexCoord[0] = texCoord[0];
+    tr.debugState.immediateTexCoord[1] = texCoord[1];
 }
 
 /* Source: CoDUOMP.exe 0x004e7ca0..0x004e7ce3. Recovered from the executable
  * gap; exact same-module Mac symbol RB_glColor3f. */
 void RB_glColor3f(float red, float green, float blue)
 {
-    rendererDebugState.immediateColor[0] = RB_COLOR_BYTE(red);
-    rendererDebugState.immediateColor[1] = RB_COLOR_BYTE(green);
-    rendererDebugState.immediateColor[2] = RB_COLOR_BYTE(blue);
-    rendererDebugState.immediateColor[3] = UINT8_MAX;
+    tr.debugState.immediateColor[0] = RB_COLOR_BYTE(red);
+    tr.debugState.immediateColor[1] = RB_COLOR_BYTE(green);
+    tr.debugState.immediateColor[2] = RB_COLOR_BYTE(blue);
+    tr.debugState.immediateColor[3] = UINT8_MAX;
 }
 
 /* Source: CoDUOMP.exe 0x004e7cf0..0x004e7d40.
@@ -176,10 +176,10 @@ void RB_glColor3f(float red, float green, float blue)
  * Name: exact same-module Mac symbol RB_glColor4f. */
 void RB_glColor4f(float red, float green, float blue, float alpha)
 {
-    rendererDebugState.immediateColor[0] = RB_COLOR_BYTE(red);
-    rendererDebugState.immediateColor[1] = RB_COLOR_BYTE(green);
-    rendererDebugState.immediateColor[2] = RB_COLOR_BYTE(blue);
-    rendererDebugState.immediateColor[3] = RB_COLOR_BYTE(alpha);
+    tr.debugState.immediateColor[0] = RB_COLOR_BYTE(red);
+    tr.debugState.immediateColor[1] = RB_COLOR_BYTE(green);
+    tr.debugState.immediateColor[2] = RB_COLOR_BYTE(blue);
+    tr.debugState.immediateColor[3] = RB_COLOR_BYTE(alpha);
 }
 
 /* Source: CoDUOMP.exe 0x004e7d50..0x004e7d8f. Recovered from the executable
@@ -200,10 +200,10 @@ void RB_glColor4fv(const vec4_t color)
  * gap; exact same-module Mac symbol RB_glLineWidth. */
 void RB_glLineWidth(float width)
 {
-    if (width == rendererDebugState.immediateLineWidth)
+    if (width == tr.debugState.immediateLineWidth)
         return;
 
-    rendererDebugState.immediateLineWidth = width;
+    tr.debugState.immediateLineWidth = width;
     qglLineWidth(width);
 }
 

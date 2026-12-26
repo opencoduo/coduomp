@@ -15,8 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-renderer_debug_state_t rendererDebugState;
-
 /* Shared id renderer color constants used by the debug and default-color
  * paths. Source data: the CoDUOMP.exe colour table, 0x0058fba8..0x0058fcb7. */
 const vec4_t colorRed = {1.0f, 0.0f, 0.0f, 1.0f};
@@ -57,18 +55,18 @@ _Static_assert(sizeof(client_debug_line_t) == sizeof(renderer_debug_line_t),
  * all fields below belong to one contiguous 128-byte state object. */
 void R_InitDebug(void)
 {
-    memset(&rendererDebugState, 0, sizeof(rendererDebugState));
-    rendererDebugState.polygonVertexCapacity =
+    memset(&tr.debugState, 0, sizeof(tr.debugState));
+    tr.debugState.polygonVertexCapacity =
         R_DEBUG_POLYGON_VERTEX_CAPACITY;
-    rendererDebugState.polygonCapacity = R_DEBUG_POLYGON_CAPACITY;
-    rendererDebugState.stringCapacity = R_DEBUG_STRING_CAPACITY;
-    rendererDebugState.lineCapacity = R_DEBUG_LINE_CAPACITY;
-    rendererDebugState.plumeCapacity = R_PLUME_CAPACITY;
-    rendererDebugState.immediateColor[0] = 1;
-    rendererDebugState.immediateColor[1] = 1;
-    rendererDebugState.immediateColor[2] = 1;
-    rendererDebugState.immediateColor[3] = 1;
-    rendererDebugState.immediateVertexCapacity =
+    tr.debugState.polygonCapacity = R_DEBUG_POLYGON_CAPACITY;
+    tr.debugState.stringCapacity = R_DEBUG_STRING_CAPACITY;
+    tr.debugState.lineCapacity = R_DEBUG_LINE_CAPACITY;
+    tr.debugState.plumeCapacity = R_PLUME_CAPACITY;
+    tr.debugState.immediateColor[0] = 1;
+    tr.debugState.immediateColor[1] = 1;
+    tr.debugState.immediateColor[2] = 1;
+    tr.debugState.immediateColor[3] = 1;
+    tr.debugState.immediateVertexCapacity =
         RB_IMMEDIATE_VERTEX_CAPACITY;
 }
 
@@ -79,33 +77,33 @@ void R_InitDebug(void)
  * corresponding pointers. */
 void R_ShutdownDebug(void)
 {
-    if (rendererDebugState.polygons != NULL) {
-        free(rendererDebugState.polygons);
-        rendererDebugState.polygons = NULL;
+    if (tr.debugState.polygons != NULL) {
+        free(tr.debugState.polygons);
+        tr.debugState.polygons = NULL;
     }
-    if (rendererDebugState.polygonVertices != NULL) {
-        free(rendererDebugState.polygonVertices);
-        rendererDebugState.polygonVertices = NULL;
+    if (tr.debugState.polygonVertices != NULL) {
+        free(tr.debugState.polygonVertices);
+        tr.debugState.polygonVertices = NULL;
     }
-    if (rendererDebugState.strings != NULL) {
-        free(rendererDebugState.strings);
-        rendererDebugState.strings = NULL;
+    if (tr.debugState.strings != NULL) {
+        free(tr.debugState.strings);
+        tr.debugState.strings = NULL;
     }
-    if (rendererDebugState.lines != NULL) {
-        free(rendererDebugState.lines);
-        rendererDebugState.lines = NULL;
+    if (tr.debugState.lines != NULL) {
+        free(tr.debugState.lines);
+        tr.debugState.lines = NULL;
     }
-    if (rendererDebugState.immediateVertices != NULL) {
-        free(rendererDebugState.immediateVertices);
-        rendererDebugState.immediateVertices = NULL;
+    if (tr.debugState.immediateVertices != NULL) {
+        free(tr.debugState.immediateVertices);
+        tr.debugState.immediateVertices = NULL;
     }
-    if (rendererDebugState.plumes != NULL) {
-        free(rendererDebugState.plumes);
-        rendererDebugState.plumes = NULL;
+    if (tr.debugState.plumes != NULL) {
+        free(tr.debugState.plumes);
+        tr.debugState.plumes = NULL;
     }
-    if (rendererDebugState.font != NULL) {
-        free(rendererDebugState.font);
-        rendererDebugState.font = NULL;
+    if (tr.debugState.font != NULL) {
+        free(tr.debugState.font);
+        tr.debugState.font = NULL;
     }
 }
 
@@ -116,8 +114,8 @@ void R_ShutdownDebug(void)
 void RE_LocateDebugStrings(const client_debug_string_t *strings,
                            int32_t stringCount)
 {
-    rendererDebugState.locatedStrings = strings;
-    rendererDebugState.locatedStringCount = stringCount;
+    tr.debugState.locatedStrings = strings;
+    tr.debugState.locatedStringCount = stringCount;
 }
 
 /* Source: CoDUOMP.exe 0x004e77d0..0x004e77e3. This renderer export was
@@ -127,8 +125,8 @@ void RE_LocateDebugStrings(const client_debug_string_t *strings,
 void RE_LocateDebugLines(const client_debug_line_t *lines,
                          int32_t lineCount)
 {
-    rendererDebugState.locatedLines = lines;
-    rendererDebugState.locatedLineCount = lineCount;
+    tr.debugState.locatedLines = lines;
+    tr.debugState.locatedLineCount = lineCount;
 }
 
 /* Source: CoDUOMP.exe 0x004e77f0..0x004e790d. This renderer export was
@@ -142,30 +140,30 @@ void RE_AddPlume(const vec3_t origin, int32_t labelValue,
 {
     renderer_plume_t *plume;
 
-    if (rendererDebugState.plumes == NULL) {
+    if (tr.debugState.plumes == NULL) {
         const uint32_t allocationSize =
-            (uint32_t)rendererDebugState.plumeCapacity *
-            (uint32_t)sizeof(*rendererDebugState.plumes);
+            (uint32_t)tr.debugState.plumeCapacity *
+            (uint32_t)sizeof(*tr.debugState.plumes);
 
-        rendererDebugState.plumes = malloc((size_t)allocationSize);
-        if (rendererDebugState.plumes == NULL) {
+        tr.debugState.plumes = malloc((size_t)allocationSize);
+        if (tr.debugState.plumes == NULL) {
             Sys_OutOfMemory();
             return;
         }
-        memset(rendererDebugState.plumes, 0, allocationSize);
-        rendererDebugState.plumeCount = 0;
+        memset(tr.debugState.plumes, 0, allocationSize);
+        tr.debugState.plumeCount = 0;
     }
 
-    if (rendererDebugState.plumeCount == rendererDebugState.plumeCapacity)
+    if (tr.debugState.plumeCount == tr.debugState.plumeCapacity)
         return;
 
-    plume = &rendererDebugState.plumes[rendererDebugState.plumeCount];
+    plume = &tr.debugState.plumes[tr.debugState.plumeCount];
     memcpy(plume->origin, origin, sizeof(plume->origin));
     memcpy(plume->color, color, sizeof(vec3_t));
     plume->labelValue = labelValue;
     plume->startTime = tr.refdef.time;
     plume->duration = duration;
-    ++rendererDebugState.plumeCount;
+    ++tr.debugState.plumeCount;
 }
 
 /* Source: CoDUOMP.exe 0x004e70e0..0x004e7211.
@@ -178,9 +176,9 @@ void RB_AddPlumeStrings(void)
 {
     int32_t plumeIndex = 0;
 
-    while (plumeIndex < rendererDebugState.plumeCount) {
+    while (plumeIndex < tr.debugState.plumeCount) {
         renderer_plume_t *plume =
-            &rendererDebugState.plumes[plumeIndex];
+            &tr.debugState.plumes[plumeIndex];
         const int32_t elapsed = (int32_t)(
             (uint32_t)tr.refdef.time -
             (uint32_t)plume->startTime);
@@ -190,8 +188,8 @@ void RB_AddPlumeStrings(void)
         vec3_t labelOrigin;
 
         if (elapsed < 0 || elapsed > plume->duration) {
-            --rendererDebugState.plumeCount;
-            *plume = rendererDebugState.plumes[rendererDebugState.plumeCount];
+            --tr.debugState.plumeCount;
+            *plume = tr.debugState.plumes[tr.debugState.plumeCount];
             continue;
         }
 
@@ -239,48 +237,48 @@ void R_AddDebugPolygon(const vec4_t color, int32_t pointCount,
 {
     renderer_debug_polygon_t *polygon;
     const int32_t requestedVertexCount = (int32_t)(
-        (uint32_t)rendererDebugState.polygonVertexCount +
+        (uint32_t)tr.debugState.polygonVertexCount +
         (uint32_t)pointCount);
     const int32_t requestedPolygonCount = (int32_t)(
-        (uint32_t)rendererDebugState.polygonCount + 1U);
+        (uint32_t)tr.debugState.polygonCount + 1U);
 
-    if (requestedVertexCount > rendererDebugState.polygonVertexCapacity)
+    if (requestedVertexCount > tr.debugState.polygonVertexCapacity)
         return;
-    if (requestedPolygonCount > rendererDebugState.polygonCapacity)
+    if (requestedPolygonCount > tr.debugState.polygonCapacity)
         return;
 
-    if (rendererDebugState.polygons == NULL ||
-        rendererDebugState.polygonVertices == NULL) {
+    if (tr.debugState.polygons == NULL ||
+        tr.debugState.polygonVertices == NULL) {
         const uint32_t polygonBytes =
-            (uint32_t)rendererDebugState.polygonCapacity *
-            (uint32_t)sizeof(*rendererDebugState.polygons);
+            (uint32_t)tr.debugState.polygonCapacity *
+            (uint32_t)sizeof(*tr.debugState.polygons);
         const uint32_t vertexBytes =
-            (uint32_t)rendererDebugState.polygonVertexCapacity *
-            (uint32_t)sizeof(*rendererDebugState.polygonVertices);
+            (uint32_t)tr.debugState.polygonVertexCapacity *
+            (uint32_t)sizeof(*tr.debugState.polygonVertices);
 
-        rendererDebugState.polygons = malloc((size_t)polygonBytes);
-        if (rendererDebugState.polygons == NULL)
+        tr.debugState.polygons = malloc((size_t)polygonBytes);
+        if (tr.debugState.polygons == NULL)
             Sys_OutOfMemory();
-        memset(rendererDebugState.polygons, 0, (size_t)polygonBytes);
+        memset(tr.debugState.polygons, 0, (size_t)polygonBytes);
 
-        rendererDebugState.polygonVertices = malloc((size_t)vertexBytes);
-        if (rendererDebugState.polygonVertices == NULL)
+        tr.debugState.polygonVertices = malloc((size_t)vertexBytes);
+        if (tr.debugState.polygonVertices == NULL)
             Sys_OutOfMemory();
-        memset(rendererDebugState.polygonVertices, 0, (size_t)vertexBytes);
+        memset(tr.debugState.polygonVertices, 0, (size_t)vertexBytes);
     }
 
-    polygon = &rendererDebugState.polygons[rendererDebugState.polygonCount];
-    polygon->firstVertex = rendererDebugState.polygonVertexCount;
+    polygon = &tr.debugState.polygons[tr.debugState.polygonCount];
+    polygon->firstVertex = tr.debugState.polygonVertexCount;
     polygon->vertexCount = pointCount;
     memcpy(polygon->color, color, sizeof(polygon->color));
-    rendererDebugState.polygonCount = requestedPolygonCount;
+    tr.debugState.polygonCount = requestedPolygonCount;
 
-    memcpy(&rendererDebugState
-                .polygonVertices[rendererDebugState.polygonVertexCount],
+    memcpy(&tr.debugState
+                .polygonVertices[tr.debugState.polygonVertexCount],
            points,
            (size_t)((uint32_t)pointCount *
                     (uint32_t)sizeof(*points)));
-    rendererDebugState.polygonVertexCount = requestedVertexCount;
+    tr.debugState.polygonVertexCount = requestedVertexCount;
 }
 
 /* Source: CoDUOMP.exe 0x004e73f0..0x004e7494.
@@ -291,26 +289,26 @@ void R_AddDebugLine(const vec3_t start, const vec3_t end,
 {
     renderer_debug_line_t *line;
 
-    if (rendererDebugState.lineCount + 1 > rendererDebugState.lineCapacity)
+    if (tr.debugState.lineCount + 1 > tr.debugState.lineCapacity)
         return;
 
-    if (rendererDebugState.lines == NULL) {
+    if (tr.debugState.lines == NULL) {
         const size_t allocationSize =
-            (size_t)rendererDebugState.lineCapacity *
-            sizeof(*rendererDebugState.lines);
+            (size_t)tr.debugState.lineCapacity *
+            sizeof(*tr.debugState.lines);
 
-        rendererDebugState.lines = malloc(allocationSize);
-        if (rendererDebugState.lines == NULL)
+        tr.debugState.lines = malloc(allocationSize);
+        if (tr.debugState.lines == NULL)
             Sys_OutOfMemory();
-        memset(rendererDebugState.lines, 0, allocationSize);
+        memset(tr.debugState.lines, 0, allocationSize);
     }
 
-    line = &rendererDebugState.lines[rendererDebugState.lineCount];
+    line = &tr.debugState.lines[tr.debugState.lineCount];
     memcpy(line->start, start, sizeof(line->start));
     memcpy(line->end, end, sizeof(line->end));
     memcpy(line->color, color, sizeof(line->color));
     line->depthTest = qfalse;
-    ++rendererDebugState.lineCount;
+    ++tr.debugState.lineCount;
 }
 
 /* Source: CoDUOMP.exe 0x004e74a0..0x004e751e.
@@ -361,14 +359,14 @@ void RB_DrawDebugPolys(void)
     };
     int32_t polygonIndex;
 
-    if (rendererDebugState.polygonCount == 0)
+    if (tr.debugState.polygonCount == 0)
         return;
 
     RB_SelectStorage(R_STATIC_VERTEX_MEMORY_HUNK);
     GL_Bind(tr.whiteImage);
     GL_ClientState(GLS_CLIENT_VERTEX_ARRAY);
     qglVertexPointer(3, GL_FLOAT, 0,
-                     rendererDebugState.polygonVertices);
+                     tr.debugState.polygonVertices);
 
     qglLoadMatrixf(tr.viewParms.world.modelMatrix);
     qglMatrixMode(GL_PROJECTION);
@@ -377,15 +375,15 @@ void RB_DrawDebugPolys(void)
 
     R_FogOff();
     if (qglLockArraysEXT != NULL) {
-        qglLockArraysEXT(0, rendererDebugState.polygonVertexCount);
+        qglLockArraysEXT(0, tr.debugState.polygonVertexCount);
     }
     GL_Cull(CT_TWO_SIDED);
 
     for (polygonIndex = 0;
-         polygonIndex < rendererDebugState.polygonCount;
+         polygonIndex < tr.debugState.polygonCount;
          ++polygonIndex) {
         const renderer_debug_polygon_t *polygon =
-            &rendererDebugState.polygons[polygonIndex];
+            &tr.debugState.polygons[polygonIndex];
 
         GL_State(R_DEBUG_POLYGON_FILL_STATE);
         qglColor4fv(polygon->color);
@@ -400,8 +398,8 @@ void RB_DrawDebugPolys(void)
         qglDepthRange(0.0, 1.0);
     }
 
-    rendererDebugState.polygonCount = 0;
-    rendererDebugState.polygonVertexCount = 0;
+    tr.debugState.polygonCount = 0;
+    tr.debugState.polygonVertexCount = 0;
     if (qglUnlockArraysEXT != NULL)
         qglUnlockArraysEXT();
     R_FogOn();
@@ -467,13 +465,13 @@ void RB_DrawDebugStrings(const renderer_debug_string_t *strings,
     if (stringCount == 0)
         return;
 
-    if (rendererDebugState.font == NULL) {
-        rendererDebugState.font = malloc(sizeof(*rendererDebugState.font));
-        if (rendererDebugState.font == NULL)
+    if (tr.debugState.font == NULL) {
+        tr.debugState.font = malloc(sizeof(*tr.debugState.font));
+        if (tr.debugState.font == NULL)
             Sys_OutOfMemory();
-        memset(rendererDebugState.font, 0, sizeof(*rendererDebugState.font));
+        memset(tr.debugState.font, 0, sizeof(*tr.debugState.font));
         RE_RegisterFont("fonts/normalFont", R_DEBUG_FONT_POINT_SIZE,
-                        rendererDebugState.font, R_DEBUG_FONT_LOAD_MODE);
+                        tr.debugState.font, R_DEBUG_FONT_LOAD_MODE);
     }
 
     qglLoadMatrixf(tr.viewParms.world.modelMatrix);
@@ -525,7 +523,7 @@ void RB_DrawDebugStrings(const renderer_debug_string_t *strings,
 
         while (*text != '\0') {
             glyphInfo_t *glyph =
-                &rendererDebugState.font->glyphs[*text];
+                &tr.debugState.font->glyphs[*text];
             vec3_t widthOffset;
             vec3_t heightOffset;
             vec3_t glyphOrigin;
@@ -600,18 +598,18 @@ void RB_DrawDebug(void)
 {
     RB_AddPlumeStrings();
     RB_DrawDebugPolys();
-    RB_DrawDebugLines(rendererDebugState.lines,
-                      rendererDebugState.lineCount);
+    RB_DrawDebugLines(tr.debugState.lines,
+                      tr.debugState.lineCount);
     RB_DrawDebugLines(
-        (const renderer_debug_line_t *)rendererDebugState.locatedLines,
-        rendererDebugState.locatedLineCount);
-    rendererDebugState.lineCount = 0;
-    RB_DrawDebugStrings(rendererDebugState.strings,
-                        rendererDebugState.stringCount);
+        (const renderer_debug_line_t *)tr.debugState.locatedLines,
+        tr.debugState.locatedLineCount);
+    tr.debugState.lineCount = 0;
+    RB_DrawDebugStrings(tr.debugState.strings,
+                        tr.debugState.stringCount);
     RB_DrawDebugStrings(
-        (const renderer_debug_string_t *)rendererDebugState.locatedStrings,
-        rendererDebugState.locatedStringCount);
-    rendererDebugState.stringCount = 0;
+        (const renderer_debug_string_t *)tr.debugState.locatedStrings,
+        tr.debugState.locatedStringCount);
+    tr.debugState.stringCount = 0;
 }
 
 /* Source: CoDUOMP.exe 0x004e7520..0x004e75cd.
@@ -625,28 +623,28 @@ void R_AddDebugString(const vec3_t origin, const vec4_t color,
 {
     renderer_debug_string_t *debugString;
 
-    if (rendererDebugState.stringCount + 1 >
-        rendererDebugState.stringCapacity)
+    if (tr.debugState.stringCount + 1 >
+        tr.debugState.stringCapacity)
         return;
 
-    if (rendererDebugState.strings == NULL) {
+    if (tr.debugState.strings == NULL) {
         const size_t allocationSize =
-            (size_t)rendererDebugState.stringCapacity *
-            sizeof(*rendererDebugState.strings);
+            (size_t)tr.debugState.stringCapacity *
+            sizeof(*tr.debugState.strings);
 
-        rendererDebugState.strings = malloc(allocationSize);
-        if (rendererDebugState.strings == NULL)
+        tr.debugState.strings = malloc(allocationSize);
+        if (tr.debugState.strings == NULL)
             Sys_OutOfMemory();
-        memset(rendererDebugState.strings, 0, allocationSize);
+        memset(tr.debugState.strings, 0, allocationSize);
     }
 
-    debugString = &rendererDebugState.strings[rendererDebugState.stringCount];
+    debugString = &tr.debugState.strings[tr.debugState.stringCount];
     memcpy(debugString->origin, origin, sizeof(debugString->origin));
     memcpy(debugString->color, color, sizeof(debugString->color));
     debugString->scale = scale;
     strncpy(debugString->text, text, sizeof(debugString->text) - 1U);
     debugString->text[sizeof(debugString->text) - 1U] = '\0';
-    ++rendererDebugState.stringCount;
+    ++tr.debugState.stringCount;
 }
 
 /* Source: CoDUOMP.exe 0x004e75d0..0x004e7666.
