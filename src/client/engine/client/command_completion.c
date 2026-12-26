@@ -17,23 +17,22 @@ static char shortestMatch[CON_COMPLETION_MATCH_SIZE];
  * expanded inline four times in the Windows body. */
 void keyConcatArgs(void)
 {
-    const int32_t argumentCount = Cmd_Argc();
+    int32_t i;
+    const char *arg;
 
-    for (int32_t argumentIndex = 1;
-         argumentIndex < argumentCount; ++argumentIndex) {
-        const char *argument = Cmd_Argv(argumentIndex);
-        const qboolean quoteArgument =
-            strchr(argument, ' ') != NULL ? qtrue : qfalse;
-
+    for (i = 1; i < Cmd_Argc(); i++) {
         Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer), " ");
-        if (quoteArgument != qfalse)
-            Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
-                     "\"");
-        Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
-                 argument);
-        if (quoteArgument != qfalse)
-            Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
-                     "\"");
+        arg = Cmd_Argv(i);
+        while (*arg) {
+            if (*arg == ' ') {
+                Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer), "\"");
+                break;
+            }
+            arg++;
+        }
+        Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer), Cmd_Argv(i));
+        if (*arg == ' ')
+            Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer), "\"");
     }
 }
 
@@ -49,8 +48,7 @@ void ConcatRemaining(const char *source, const char *separator)
         return;
     }
 
-    Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
-             remaining + strlen(separator));
+    Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer), remaining + strlen(separator));
 }
 
 /* Source: CoDUOMP.exe 0x0040e0b0..0x0040e355.
@@ -127,24 +125,20 @@ void CompleteCommand(void)
 void FindMatches(const char *candidate)
 {
     const int32_t prefixLength = (int32_t)strlen(completionString);
+    int32_t commonLength;
 
-    if (Q_stricmpn(completionString, candidate, prefixLength) != 0)
+    if (Q_stricmpn(candidate, completionString, prefixLength) != 0)
         return;
 
     ++matchCount;
     if (matchCount == 1) {
-        strncpy(shortestMatch, candidate,
-                CON_COMPLETION_MATCH_SIZE - 1);
+        strncpy(shortestMatch, candidate, CON_COMPLETION_MATCH_SIZE - 1);
         shortestMatch[CON_COMPLETION_MATCH_SIZE - 1] = '\0';
         return;
     }
 
-    int32_t commonLength = 0;
-    while (candidate[commonLength] != '\0' &&
-           coduo_crt_tolower(
-               (int32_t)(signed char)shortestMatch[commonLength]) ==
-               coduo_crt_tolower(
-                   (int32_t)(signed char)candidate[commonLength])) {
+    commonLength = 0;
+    while (candidate[commonLength] != '\0' && coduo_crt_tolower((int32_t)(signed char)shortestMatch[commonLength]) == coduo_crt_tolower((int32_t)(signed char)candidate[commonLength])) {
         ++commonLength;
     }
     shortestMatch[commonLength] = '\0';
@@ -156,10 +150,9 @@ void FindMatches(const char *candidate)
  * Name and signature: exact same-module Mac symbol PrintMatches. */
 void PrintMatches(const char *candidate)
 {
-    const int32_t prefixLength =
-        (int32_t)strlen(shortestMatch);
+    const int32_t prefixLength = (int32_t)strlen(shortestMatch);
 
-    if (Q_stricmpn(shortestMatch, candidate, prefixLength) == 0)
+    if (Q_stricmpn(candidate, shortestMatch, prefixLength) == 0)
         Com_Printf("    %s\n", candidate);
 }
 

@@ -56,6 +56,9 @@
 // stack buffer.
 void Com_DPrintf(const char *format, ...)
 {
+    char buffer[MAX_STRING_CHARS];
+    va_list args;
+
     // 0x3002b482..0x3002b489: developer gate. When the developer cvar's integer is
     // zero, Com_DPrintf produces no output at all (JZ jumps past the entire
     // format+print block straight to the /GS epilogue).
@@ -67,9 +70,6 @@ void Com_DPrintf(const char *format, ...)
     // va_start yields &format+1, i.e. the address of the first vararg slot
     // ([ESP+0x40c]), which the machine code passes straight to vsprintf as
     // the va_list argument.
-    char buffer[MAX_STRING_CHARS];
-    va_list args;
-
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     va_start(args, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed

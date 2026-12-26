@@ -66,9 +66,7 @@ void CG_TouchItem(centity_t *cent)
     // origin is inside this item's pickup box at cg.time. atTime = cg.time
     // arrives in EAX; the entity in ECX; the reference base (&cg.predictedPlayerState)
     // in ESI. Bail if the player is not touching the item.
-    if (!BG_PlayerTouchesItem(
-            cent, &cg.predictedPlayerState,
-            cg.time)) {
+    if (!BG_PlayerTouchesItem(cent, &cg.predictedPlayerState, cg.time)) {
         return;
     }
 
@@ -79,8 +77,7 @@ void CG_TouchItem(centity_t *cent)
 
     // 300356b2..300356c5: BG_CanItemBeGrabbed(item, ps, canTake=1); bail if the
     // player cannot currently hold this item.
-    if (!BG_CanItemBeGrabbed(&cent->currentState,
-                             &cg.predictedPlayerState, 1)) {
+    if (!BG_CanItemBeGrabbed(&cent->currentState, &cg.predictedPlayerState, 1)) {
         return;
     }
 
@@ -89,7 +86,6 @@ void CG_TouchItem(centity_t *cent)
 
     // 300356ce/300356d4/300356da: record the touch time and cache the item id.
     // EAX holds cent->currentState.itemIndex from here through the parm store below.
-    int32_t modelindex = cent->currentState.itemIndex;
     cent->miscTime = cg.time;
 
     // 300356e0..30035707: append the predictable pickup event to the player state
@@ -99,10 +95,5 @@ void CG_TouchItem(centity_t *cent)
     //   eventIndex++;
     // Note the machine code re-reads eventIndex for the parm store; the mask is
     // recomputed each time but the value is unchanged until the final INC.
-    cg.predictedPlayerState.events[cg.predictedPlayerState.eventIndex & (MAX_PS_EVENTS - 1)] =
-        EV_ITEM_PICKUP;
-    cg.predictedPlayerState.eventParms[cg.predictedPlayerState.eventIndex & (MAX_PS_EVENTS - 1)] =
-        (int32_t)(uint32_t)(uint8_t)modelindex;
-    cg.predictedPlayerState.eventIndex = coduo_int32_from_bits(
-        (uint32_t)cg.predictedPlayerState.eventIndex + 1u);
+    BG_AddPredictableEventToPlayerstate(EV_ITEM_PICKUP, cent->currentState.itemIndex, &cg.predictedPlayerState);
 }

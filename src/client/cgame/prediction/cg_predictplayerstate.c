@@ -63,49 +63,50 @@
 void CG_PredictPlayerState(void)
 {
     centity_t *cent;
-    float outFrac;      /* ESP+0x18 scratch handed to CG_GetWeapReticleZoom (ECX arg) */
+    float frac;         /* ESP+0x18 scratch handed to CG_GetWeapReticleZoom (ECX arg) */
     float magnitude;    /* flrand(adsViewErrorMin, adsViewErrorMax) */
-    float phase;        /* rand() * (1/32768) * 2*pi */
-    float sinPhase;
-    float cosPhase;
+    float angle;        /* rand() * (1/32768) * 2*pi */
+    float s;
+    float c;
+    int32_t randomPhase;
+    float nextErrorX;
+    float nextErrorY;
 
     /* CALL 0x30035800 — per-frame update pass, run for side effects; its EAX
      * return is discarded (immediately overwritten by the index load below). */
     CG_PredictPlayerState_Internal();
 
     /* cent = &cg_entities[index]  (IMUL index,0x288 ; ADD base ; 0x30036079..0x30036090) */
-    cent = cgame_compat_unchecked_cgentity(
-        cg.predictedPlayerState.psClientNum);
+    cent = cgame_compat_unchecked_cgentity(cg.predictedPlayerState.psClientNum);
 
     /* Copy the requested view origin into the slot's lerpOrigin vec3.
      * Store order in the machine code: +0x208 = x (0x304831d8), +0x210 = z
-     * (0x304831e0), +0x20c = y (0x304831dc). */
+     * (0x304831e0), +0x20c = y (0x304831dc). The three copies are independent,
+     * so the source writes them in x, y, z order. */
     cent->lerpOrigin[0] = cg.predictedPlayerState.psOrigin[0];
-    cent->lerpOrigin[2] = cg.predictedPlayerState.psOrigin[2];
     cent->lerpOrigin[1] = cg.predictedPlayerState.psOrigin[1];
+    cent->lerpOrigin[2] = cg.predictedPlayerState.psOrigin[2];
 
     /* Evaluate the slot's angle trajectory at cg.time into lerpAngles.
      * Register ABI: result=&lerpAngles (ECX), tr=&cent->currentState.apos (EBX),
      * atTime=cg.time (EAX). */
-    BG_EvaluateTrajectory(&cent->currentState.apos,
-                          cg.time, cent->lerpAngles);
+    BG_EvaluateTrajectory(&cent->currentState.apos, cg.time, cent->lerpAngles);
 
     /* Only continue for the active local player's first-person view. */
-    if ((cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) == 0) {
+    if (!(cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER)) {
         cg.adsViewErrorLatched = 0;   /* 0x300361b8: re-arm the one-shot step */
         return;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     if (cg.currentWeaponInfo == NULL) {
-        Com_Printf(
-            "WARNING: CG_PredictPlayerState: no registered current weapon\n");
+        Com_Printf("WARNING: CG_PredictPlayerState: no registered current weapon\n");
         cg.adsViewErrorLatched = 0;
         return;
     }
 
     /* ...and only while the ADS scope overlay is active this frame. */
-    if (!CG_GetWeapReticleZoom(&outFrac)) {
+    if (!CG_GetWeapReticleZoom(&frac)) {
         cg.adsViewErrorLatched = 0;
         return;
     }
@@ -117,36 +118,28 @@ void CG_PredictPlayerState(void)
     if (cg.currentWeaponInfo->adsViewErrorMax == 0.0f) {
         return;
     }
-    if (cg.adsViewErrorLatched != 0) {
+    if (cg.adsViewErrorLatched) {
         return;
     }
     cg.adsViewErrorLatched = 1;
 
     /* Random aim-error magnitude in [adsViewErrorMin, adsViewErrorMax].
      * Pushed as (adsViewErrorMax, adsViewErrorMin) -> flrand(min, max). */
-    magnitude = flrand(cg.currentWeaponInfo->adsViewErrorMin,
-                       cg.currentWeaponInfo->adsViewErrorMax);
+    magnitude = flrand(cg.currentWeaponInfo->adsViewErrorMin, cg.currentWeaponInfo->adsViewErrorMax);
 
     /* Random phase over one full circle: rand() (0..32767) scaled by 1/32768,
      * then by 2*pi. (FMUL [0x3007bec0] = 0x38000000 = 3.0517578e-05f (1/32768);
      * FMUL [0x3007be44] = 0x40c90fdb = 6.2831855f.) */
-    int32_t randomPhase = coduo_crt_rand();
-    phase = (float)(
-        (WIDE_FLOAT)randomPhase *
-        (WIDE_FLOAT)3.0517578e-05f *
-        (WIDE_FLOAT)6.2831855f);
+    randomPhase = coduo_crt_rand();
+    angle = (float)((WIDE_FLOAT)randomPhase * (WIDE_FLOAT)3.0517578e-05f * (WIDE_FLOAT)6.2831855f);
 
-    /* FSINCOS: st(0)=cos(phase), st(1)=sin(phase). */
-    coduo_x87_sincosf(phase, &sinPhase, &cosPhase);
+    /* FSINCOS: st(0)=cos(angle), st(1)=sin(angle). */
+    coduo_x87_sincosf(angle, &s, &c);
 
     /* Advance the x/y accumulators, wrapping each back into [0,360) with AngleMod.
      * x uses sin, y uses cos (proven by the FSTP store order after FSINCOS). */
-    float nextErrorX = (float)(
-        (WIDE_FLOAT)sinPhase * (WIDE_FLOAT)magnitude +
-        (WIDE_FLOAT)cg.adsViewErrorAngles[0]);
+    nextErrorX = (float)((WIDE_FLOAT)s * (WIDE_FLOAT)magnitude + (WIDE_FLOAT)cg.adsViewErrorAngles[0]);
     cg.adsViewErrorAngles[0] = AngleNormalize360(nextErrorX);
-    float nextErrorY = (float)(
-        (WIDE_FLOAT)cosPhase * (WIDE_FLOAT)magnitude +
-        (WIDE_FLOAT)cg.adsViewErrorAngles[1]);
+    nextErrorY = (float)((WIDE_FLOAT)c * (WIDE_FLOAT)magnitude + (WIDE_FLOAT)cg.adsViewErrorAngles[1]);
     cg.adsViewErrorAngles[1] = AngleNormalize360(nextErrorY);
 }

@@ -19,56 +19,73 @@ enum cgOwnerDrawValueId {
 
 float CG_GetValue(int32_t ownerDraw, int32_t colorRangeType)
 {
-    int32_t clientNum = cg.snap->ps.psClientNum;
+    centity_t *cent;
+    clientInfo_t *ci;
+    playerState_t *ps;
+    int32_t clientNum;
+    int32_t selectedClient;
+    int32_t ammoIndex;
+    int32_t clipIndex;
+
+    clientNum = cg.snap->ps.psClientNum;
+    ps = &cg.snap->ps;
 
     switch (ownerDraw) {
-    case CG_ODV_LOCAL_HUD_VALUE: {
-        /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_OwnerDrawValue: invalid client number %i",
-                      clientNum);
-            return 0.0f;
+    case CG_ODV_ITERATED_HUD_VALUE:
+        if (cg_currentSelectedPlayer.integer < 0 || cg_currentSelectedPlayer.integer >= cg_hudEmitCount) {
+            cg_currentSelectedPlayer.integer = 0;
         }
-        clientInfo_t *state = &bgs.clientinfo[clientNum];
-        return state->infoValid != 0 ? (float)state->health : 0.0f;
-    }
+        selectedClient = cgame_compat_read_target_i32_index(cg_hudEmitClientTable, cg_currentSelectedPlayer.integer);
+        ci = cgame_compat_unchecked_clientinfo(&bgs.clientinfo[0], selectedClient);
+        /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+        if (ci->infoValid) {
+            return (float)ci->health;
+        }
+        break;
 
     case CG_ODV_AMMO:
-    case CG_ODV_CLIP: {
-        int32_t weapon = cg_entities[clientNum].currentState.weapon;
-        if (weapon == 0) {
-            break;
+        cent = &cg_entities[clientNum];
+        if (cent->currentState.weapon) {
+            ammoIndex = bg_weaponInfos[cent->currentState.weapon]->ammoIndex;
+            if (colorRangeType == COLOR_RANGE_RELATIVE) {
+                return (float)((WIDE_FLOAT)ps->ammo[ammoIndex] / (WIDE_FLOAT)bg_ammoTypeMax[ammoIndex]);
+            }
+            return (float)ps->ammo[ammoIndex];
         }
-        weaponInfo_t *wi = bg_weaponInfos[weapon];
-        if (ownerDraw == CG_ODV_AMMO) {
-            int32_t index = wi->ammoIndex;
-            int32_t value = cg.snap->ps.ammo[index];
-            return colorRangeType == COLOR_RANGE_RELATIVE
-                ? (float)((WIDE_FLOAT)value /
-                          (WIDE_FLOAT)bg_ammoTypeMax[index])
-                : (float)value;
-        } else {
-            int32_t index = wi->clipIndex;
-            int32_t value = cg.snap->ps.clips[index];
-            return colorRangeType == COLOR_RANGE_RELATIVE
-                ? (float)((WIDE_FLOAT)value /
-                          (WIDE_FLOAT)bg_ammoClipSizes[index])
-                : (float)value;
-        }
-    }
+        break;
 
-    case CG_PLAYER_SCORE: {
+    case CG_ODV_CLIP:
+        cent = &cg_entities[clientNum];
+        if (cent->currentState.weapon) {
+            clipIndex = bg_weaponInfos[cent->currentState.weapon]->clipIndex;
+            if (colorRangeType == COLOR_RANGE_RELATIVE) {
+                return (float)((WIDE_FLOAT)ps->clips[clipIndex] / (WIDE_FLOAT)bg_ammoClipSizes[clipIndex]);
+            }
+            return (float)ps->clips[clipIndex];
+        }
+        break;
+
+    case CG_PLAYER_SCORE:
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_OwnerDrawValue: invalid client number %i",
-                      clientNum);
+            Com_Error(ERR_DROP, "\x15" "CG_OwnerDrawValue: invalid client number %i", clientNum);
             return 0.0f;
         }
-        clientInfo_t *state = &bgs.clientinfo[clientNum];
-        return state->infoValid != 0 ? (float)state->score : 0.0f;
-    }
+        if (bgs.clientinfo[clientNum].infoValid) {
+            return (float)bgs.clientinfo[clientNum].score;
+        }
+        return 0.0f;
+
+    case CG_ODV_LOCAL_HUD_VALUE:
+        /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
+        if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
+            Com_Error(ERR_DROP, "\x15" "CG_OwnerDrawValue: invalid client number %i", clientNum);
+            return 0.0f;
+        }
+        if (!bgs.clientinfo[clientNum].infoValid) {
+            return 0.0f;
+        }
+        return (float)bgs.clientinfo[clientNum].health;
 
     case CG_ODV_HUD_STAT_DC:
         return (float)cgs.scores1;
@@ -76,19 +93,7 @@ float CG_GetValue(int32_t ownerDraw, int32_t colorRangeType)
     case CG_ODV_HUD_STAT_E0:
         return (float)cgs.scores2;
 
-    case CG_ODV_ITERATED_HUD_VALUE:
-        if (cg_currentSelectedPlayer.integer < 0 || cg_currentSelectedPlayer.integer >= cg_hudEmitCount) {
-            cg_currentSelectedPlayer.integer = 0;
-        }
-        int32_t selectedClient = cgame_compat_read_target_i32_index(
-            cg_hudEmitClientTable,
-            cg_currentSelectedPlayer.integer);
-        clientInfo_t *state = cgame_compat_unchecked_clientinfo(
-            &bgs.clientinfo[0], selectedClient);
-        /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (state->infoValid != 0) {
-            return (float)state->health;
-        }
+    default:
         break;
     }
 

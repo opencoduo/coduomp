@@ -37,8 +37,7 @@ enum { CROSSHAIR_TIMEOUT = 1000 };
 int32_t CG_CrosshairPlayer(void)
 {
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    int32_t expiry = coduo_int32_from_bits(
-        (uint32_t)cg.crosshairClientTime + (uint32_t)CROSSHAIR_TIMEOUT);
+    int32_t expiry = coduo_int32_from_bits((uint32_t)cg.crosshairClientTime + (uint32_t)CROSSHAIR_TIMEOUT);
 
     if (cg.time > expiry) {
         return -1;

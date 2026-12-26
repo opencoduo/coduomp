@@ -44,27 +44,32 @@
  * with the source address noted, per the constant-form rules.
  */
 
-void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin,
-                          int32_t weaponInfoIndex, int32_t weaponIndex)
+void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin, int32_t weaponInfoIndex, int32_t weaponIndex)
 {
+    const weaponInfo_t *weapon;
+    float tracerWidth;   /* [ESP+0xc] : mode-selected tracer poly width  */
+    float tracerLength;  /* ST0/[ESP+0x10] : mode-selected tracer length */
+    vec3_t dir;   /* [ESP+0x14..0x1c] : unit direction from muzzle toward impact */
+    float dist;
+    int32_t r;
+    WIDE_FLOAT tailScalarWide;
+    float tailScalar;
+    WIDE_FLOAT headScalar;
+    vec3_t tail;   /* [ESP+0x2c..0x34] : passed to the builder in EDI */
+    vec3_t head;   /* [ESP+0x20..0x28] : passed to the builder as a pushed pointer */
+
     /* 30048a06..30048a44: select the tracer width/length pair by the weapon's
      * ammo type. bg_weaponInfos[weaponInfoIndex] (0x30134cd8[EDX*4]); if non-null and
      * its ammoType (+0x90) is LMG(3)/HMG(4)/UMG(5), use the "mode A"
      * width/length, otherwise the "mode B" defaults. */
-    float tracerWidth;   /* [ESP+0xc] : mode-selected tracer poly width  */
-    float tracerLength;  /* ST0/[ESP+0x10] : mode-selected tracer length */
-    {
-        const weaponInfo_t *weapon = bg_weaponInfos[weaponInfoIndex];
-        if (weapon != 0 &&
-            (weapon->ammoType == WEAPON_AMMO_TYPE_LMG ||
-             weapon->ammoType == WEAPON_AMMO_TYPE_HMG ||
-             weapon->ammoType == WEAPON_AMMO_TYPE_UMG)) {
-            tracerWidth  = cg_tracerwidthLmg.value;   /* 0x304407c8 */
-            tracerLength = cg_tracerLengthLMG.value;  /* 0x304506e8 */
-        } else {
-            tracerWidth  = cg_tracerWidth.value;   /* 0x3048c268 */
-            tracerLength = cg_tracerLength.value;  /* 0x30530668 */
-        }
+    weapon = bg_weaponInfos[weaponInfoIndex];
+    if (weapon && (weapon->ammoType == WEAPON_AMMO_TYPE_LMG || weapon->ammoType == WEAPON_AMMO_TYPE_HMG ||
+                   weapon->ammoType == WEAPON_AMMO_TYPE_UMG)) {
+        tracerWidth  = cg_tracerwidthLmg.value;   /* 0x304407c8 */
+        tracerLength = cg_tracerLengthLMG.value;  /* 0x304506e8 */
+    } else {
+        tracerWidth  = cg_tracerWidth.value;   /* 0x3048c268 */
+        tracerLength = cg_tracerLength.value;  /* 0x30530668 */
     }
 
     /* 30048a48..30048a6c: bail unless BOTH the mode-selected length and width are at
@@ -81,17 +86,16 @@ void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin,
     /* 30048a72..30048a93: dir = endOrigin - startOrigin, then VectorNormalize(dir) which
      * normalizes dir in place and returns the pre-normalization length (the shot span
      * distance) in ST0. ECX=endOrigin, EDI=startOrigin. */
-    vec3_t dir;   /* [ESP+0x14..0x1c] : unit direction from muzzle toward impact */
     dir[0] = endOrigin[0] - startOrigin[0];
     dir[1] = endOrigin[1] - startOrigin[1];
     dir[2] = endOrigin[2] - startOrigin[2];
-    float dist = VectorNormalize(dir);   /* 0x30049700; also stored to [ESP+0x8] */
+    dist = VectorNormalize(dir);   /* 0x30049700; also stored to [ESP+0x8] */
 
     /* 30048a9d..30048ab0: near-shot cull. If the shot span is short (< 100.0) AND the
      * caller's weaponIndex stack arg is zero, draw nothing.
      * FCOMP dist,[100.0 @0x300715ec]; TEST AH,0x5; JP -> proceed when dist >= 100.0;
      * otherwise fall through to the weaponIndex test; JZ -> return when it is 0. */
-    if (dist < 100.0f && weaponIndex == 0) {   /* 0x300715ec */
+    if (dist < 100.0f && !weaponIndex) {   /* 0x300715ec */
         return;
     }
 
@@ -99,14 +103,11 @@ void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin,
      * rand() (0x3005b879, returns 0..0x7fff) is normalized by
      * (1/32768 @0x3007bec0); dist biased by (60.0 @0x3007bff0); base (50.0 @0x300715c8).
      * This is the animated tracer's tail offset along the ray, jittered per frame. */
-    int32_t r = coduo_crt_rand();   /* 0x3005b879 */
+    r = coduo_crt_rand();   /* 0x3005b879 */
     /* r enters via a bare FILD fed straight into FMUL 3.05e-5f (0x30048abf FILD;
      * 0x30048ac3 FMUL) with no FSTP DWORD between, so drop the (float) cast (Class 4). */
-    WIDE_FLOAT tailScalarWide =
-        50.0L +
-        ((WIDE_FLOAT)r * (WIDE_FLOAT)3.0517578e-05f) *
-        ((WIDE_FLOAT)dist - 60.0L);
-    float tailScalar = (float)tailScalarWide; /* 0x30048adb FST, value remains live */
+    tailScalarWide = 50.0L + ((WIDE_FLOAT)r * (WIDE_FLOAT)3.0517578e-05f) * ((WIDE_FLOAT)dist - 60.0L);
+    tailScalar = (float)tailScalarWide; /* 0x30048adb FST, value remains live */
     /*                  0x300715c8          0x3007bec0            0x3007bff0 */
 
     /* 30048adf..30048af2: headScalar = min(tailScalar + tracerLength, dist) — the head
@@ -114,8 +115,7 @@ void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin,
      * so the tracer never overshoots the end point.
      * FADD length; FCOM dist; TEST AH,0x41; JNZ keeps (tail+length) when it is <= dist,
      * else replaces it with dist. */
-    WIDE_FLOAT headScalar =
-        tailScalarWide + (WIDE_FLOAT)tracerLength;
+    headScalar = tailScalarWide + (WIDE_FLOAT)tracerLength;
     if (headScalar > (WIDE_FLOAT)dist) {
         headScalar = (WIDE_FLOAT)dist;
     }
@@ -124,20 +124,12 @@ void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin,
      * startOrigin (EDI), stepping by dir. tail = startOrigin + tailScalar*dir,
      * head = startOrigin + headScalar*dir. Each component is computed and FSTP'd into
      * its stack slot. */
-    vec3_t tail;   /* [ESP+0x2c..0x34] : passed to the builder in EDI */
-    vec3_t head;   /* [ESP+0x20..0x28] : passed to the builder as a pushed pointer */
-    tail[0] = (float)((WIDE_FLOAT)tailScalar * (WIDE_FLOAT)dir[0] +
-                      (WIDE_FLOAT)startOrigin[0]);
-    tail[1] = (float)((WIDE_FLOAT)tailScalar * (WIDE_FLOAT)dir[1] +
-                      (WIDE_FLOAT)startOrigin[1]);
-    tail[2] = (float)((WIDE_FLOAT)tailScalar * (WIDE_FLOAT)dir[2] +
-                      (WIDE_FLOAT)startOrigin[2]);
-    head[0] = (float)((WIDE_FLOAT)dir[0] * headScalar +
-                      (WIDE_FLOAT)startOrigin[0]);
-    head[1] = (float)((WIDE_FLOAT)dir[1] * headScalar +
-                      (WIDE_FLOAT)startOrigin[1]);
-    head[2] = (float)((WIDE_FLOAT)dir[2] * headScalar +
-                      (WIDE_FLOAT)startOrigin[2]);
+    tail[0] = (float)((WIDE_FLOAT)tailScalar * (WIDE_FLOAT)dir[0] + (WIDE_FLOAT)startOrigin[0]);
+    tail[1] = (float)((WIDE_FLOAT)tailScalar * (WIDE_FLOAT)dir[1] + (WIDE_FLOAT)startOrigin[1]);
+    tail[2] = (float)((WIDE_FLOAT)tailScalar * (WIDE_FLOAT)dir[2] + (WIDE_FLOAT)startOrigin[2]);
+    head[0] = (float)((WIDE_FLOAT)dir[0] * headScalar + (WIDE_FLOAT)startOrigin[0]);
+    head[1] = (float)((WIDE_FLOAT)dir[1] * headScalar + (WIDE_FLOAT)startOrigin[1]);
+    head[2] = (float)((WIDE_FLOAT)dir[2] * headScalar + (WIDE_FLOAT)startOrigin[2]);
 
     /* 30048b00..30048b57: CG_DrawTracer(tail, head, tracerWidth).
      * PUSH tracerWidth (as its int slot); PUSH &head; EDI=&tail; CALL 0x30048460;

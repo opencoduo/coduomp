@@ -40,27 +40,31 @@ void Field_Draw(console_input_field_t *field, int32_t x, int32_t y)
 {
     char visibleText[MAX_STRING_CHARS];
     const vec4_t color = {1.0f, 1.0f, 1.0f, 1.0f};
-    const int32_t copyExtent =
-        CON_INPUT_BUFFER_SIZE - field->scroll;
-    float drawX = (float)x;
-    float drawY = (float)y + field->charHeight;
-    float scale = field->charHeight * fieldFontScale;
-    float fixedAdvance = field->charWidth;
+    int32_t copyExtent;
+    int32_t cursorPosition;
+    float drawX;
+    float drawY;
+    float scale;
+    float fixedAdvance;
     int32_t fontHandle;
     int32_t textStyle;
     uint8_t cursorCharacter;
 
-    strncpy(visibleText, &field->buffer[field->scroll],
-            (size_t)(uint32_t)(copyExtent - 1));
+    copyExtent = CON_INPUT_BUFFER_SIZE - field->scroll;
+    strncpy(visibleText, &field->buffer[field->scroll], (size_t)(uint32_t)(copyExtent - 1));
     visibleText[copyExtent - 1] = '\0';
 
-    if (field->fixedSize != qfalse) {
+    drawX = (float)x;
+    fixedAdvance = field->charWidth;
+    cursorPosition = field->cursor - field->scroll;
+    drawY = (float)y + field->charHeight;
+    scale = field->charHeight * fieldFontScale;
+
+    if (field->fixedSize) {
         /* Both virtual-screen scales stay on the x87 stack; only the scaled
          * draw values are stored (0x0040d769..0x0040d7b0). */
-        const WIDE_FLOAT horizontalScale =
-            (WIDE_FLOAT)fieldVirtualWidth / cls.rendererConfig.vidWidth;
-        const WIDE_FLOAT verticalScale =
-            (WIDE_FLOAT)fieldVirtualHeight / cls.rendererConfig.vidHeight;
+        const WIDE_FLOAT horizontalScale = (WIDE_FLOAT)fieldVirtualWidth / cls.rendererConfig.vidWidth;
+        const WIDE_FLOAT verticalScale = (WIDE_FLOAT)fieldVirtualHeight / cls.rendererConfig.vidHeight;
 
         drawX *= horizontalScale;
         drawY *= verticalScale;
@@ -68,23 +72,17 @@ void Field_Draw(console_input_field_t *field, int32_t x, int32_t y)
         fixedAdvance *= horizontalScale;
         fontHandle = FIELD_FIXED_FONT_HANDLE;
         textStyle = FIELD_FIXED_TEXT_STYLE;
-        cursorCharacter = key_overstrikeMode != qfalse
-            ? FIELD_FIXED_OVERSTRIKE_CURSOR
-            : FIELD_FIXED_INSERT_CURSOR;
+        cursorCharacter = key_overstrikeMode ? FIELD_FIXED_OVERSTRIKE_CURSOR : FIELD_FIXED_INSERT_CURSOR;
     } else {
         fontHandle = 0;
         textStyle = FIELD_VARIABLE_TEXT_STYLE;
-        cursorCharacter =
-            key_overstrikeMode != qfalse ? (uint8_t)'_' : (uint8_t)'|';
+        cursorCharacter = key_overstrikeMode ? (uint8_t)'_' : (uint8_t)'|';
     }
 
     if (field->widthInChars == 0)
         field->widthInChars = FIELD_DEFAULT_VISIBLE_CHARS;
 
-    re.TextPaintWithCursor(
-        drawX, drawY, fontHandle, scale, color, visibleText,
-        field->cursor - field->scroll, cursorCharacter, fixedAdvance,
-        field->widthInChars, textStyle);
+    re.TextPaintWithCursor(drawX, drawY, fontHandle, scale, color, visibleText, cursorPosition, cursorCharacter, fixedAdvance, field->widthInChars, textStyle);
 }
 
 /* Source: CoDUOMP.exe 0x0040da40..0x0040da8f.
@@ -95,11 +93,13 @@ void Field_Draw(console_input_field_t *field, int32_t x, int32_t y)
 void Field_Paste(console_input_field_t *field)
 {
     char *clipboard = Sys_GetClipboardData();
+    int32_t length;
+    int32_t index;
     if (clipboard == NULL)
         return;
 
-    const int32_t length = (int32_t)strlen(clipboard);
-    for (int32_t index = 0; index < length; ++index) {
+    length = (int32_t)strlen(clipboard);
+    for (index = 0; index < length; ++index) {
         Field_CharEvent(field, (signed char)clipboard[index]);
     }
     free(clipboard);
@@ -112,26 +112,21 @@ void Field_KeyDownEvent(console_input_field_t *field, int32_t key)
 {
     const int32_t length = (int32_t)strlen(field->buffer);
 
-    if ((key == K_INS || key == K_KP_INS) &&
-        keys[K_SHIFT].down != qfalse) {
+    if ((key == K_INS || key == K_KP_INS) && keys[K_SHIFT].down) {
         Field_Paste(field);
     } else if (key == K_DEL) {
         if (field->cursor < length) {
-            memmove(&field->buffer[field->cursor],
-                    &field->buffer[field->cursor + 1],
-                    (size_t)(length - field->cursor));
+            memmove(&field->buffer[field->cursor], &field->buffer[field->cursor + 1], (size_t)(length - field->cursor));
         }
     } else if (key == K_RIGHTARROW) {
         if (field->cursor < length)
             ++field->cursor;
 
-        if (keys[K_CTRL].down != qfalse) {
-            while (field->cursor < length && coduo_crt_isalnum(
-                       (int32_t)(signed char)field->buffer[field->cursor])) {
+        if (keys[K_CTRL].down) {
+            while (field->cursor < length && coduo_crt_isalnum((int32_t)(signed char)field->buffer[field->cursor])) {
                 ++field->cursor;
             }
-            while (field->cursor < length && !coduo_crt_isalnum(
-                       (int32_t)(signed char)field->buffer[field->cursor])) {
+            while (field->cursor < length && !coduo_crt_isalnum((int32_t)(signed char)field->buffer[field->cursor])) {
                 ++field->cursor;
             }
         }
@@ -139,28 +134,23 @@ void Field_KeyDownEvent(console_input_field_t *field, int32_t key)
         if (field->cursor > 0)
             --field->cursor;
 
-        if (keys[K_CTRL].down != qfalse) {
-            while (field->cursor > 0 && coduo_crt_isalnum(
-                       (int32_t)(signed char)field->buffer[field->cursor - 1])) {
+        if (keys[K_CTRL].down) {
+            while (field->cursor > 0 && coduo_crt_isalnum((int32_t)(signed char)field->buffer[field->cursor - 1])) {
                 --field->cursor;
             }
         }
 
         if (field->cursor < field->scroll)
             field->scroll = field->cursor;
-    } else if (key == K_HOME ||
-               (coduo_crt_tolower(key) == 'a' &&
-                keys[K_CTRL].down != qfalse)) {
+    } else if (key == K_HOME || (coduo_crt_tolower(key) == 'a' && keys[K_CTRL].down)) {
         field->cursor = 0;
-    } else if (key == K_END ||
-               (coduo_crt_tolower(key) == 'e' &&
-                keys[K_CTRL].down != qfalse)) {
+    } else if (key == K_END || (coduo_crt_tolower(key) == 'e' && keys[K_CTRL].down)) {
         field->cursor = length;
     } else if (key == K_INS) {
-        key_overstrikeMode = key_overstrikeMode == qfalse ? qtrue : qfalse;
+        key_overstrikeMode = !key_overstrikeMode ? qtrue : qfalse;
     }
 
-    if (uivm != NULL)
+    if (uivm)
         Field_AdjustScroll(field);
 }
 
@@ -263,9 +253,7 @@ void Field_CharEvent(console_input_field_t *field, int32_t character)
 
     if (character == FIELD_CHAR_BACKSPACE) {
         if (field->cursor > 0) {
-            memmove(&field->buffer[field->cursor - 1],
-                    &field->buffer[field->cursor],
-                    (size_t)(length - field->cursor + 1));
+            memmove(&field->buffer[field->cursor - 1], &field->buffer[field->cursor], (size_t)(length - field->cursor + 1));
             --field->cursor;
         }
         Field_AdjustScroll(field);
@@ -287,22 +275,20 @@ void Field_CharEvent(console_input_field_t *field, int32_t character)
     if (character < ' ')
         return;
 
-    if (key_overstrikeMode != qfalse) {
+    if (key_overstrikeMode) {
         if (field->cursor == CON_INPUT_BUFFER_SIZE - 1)
             return;
         field->buffer[field->cursor] = (char)character;
+        field->cursor++;
     } else {
         if (length == CON_INPUT_BUFFER_SIZE - 1)
             return;
-        memmove(&field->buffer[field->cursor + 1],
-                &field->buffer[field->cursor],
-                (size_t)(length - field->cursor + 1));
+        memmove(&field->buffer[field->cursor + 1], &field->buffer[field->cursor], (size_t)(length - field->cursor + 1));
         field->buffer[field->cursor] = (char)character;
+        field->cursor++;
     }
 
-    ++field->cursor;
-    ++length;
-    if (field->cursor == length)
+    if (field->cursor == length + 1)
         field->buffer[field->cursor] = '\0';
     Field_AdjustScroll(field);
 }

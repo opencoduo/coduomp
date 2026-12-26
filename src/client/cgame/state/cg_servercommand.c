@@ -28,16 +28,15 @@ void CG_ServerCommand(void)
     char name[150];
     const char *text;
     int32_t value;
+    int32_t i;
 
     /* 0x3003ac9d..0x3003acb8: command byte and the default-reporting path use
      * the shared argv scratch at 0x300da488, not a stack-local buffer. */
-    trap_Argv(0, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-
     /* 0x3003acb8..0x3003acd2: MOVSX of command[0]; CMP 0x76/JA sends every byte
      * above 'v' (and, sign-extended, >= 0x80) to the unknown-command default;
      * the index byte table at 0x3003b3f0 maps byte 0x00 to the silent shared
      * epilogue (0x3003b367) and every other unlisted byte to the default. */
-    switch ((unsigned char)g_textScratchBuffer[0]) {
+    switch ((unsigned char)CG_Argv(0)[0]) {
     case '\0':  /* 0x3003b367: silent return, no unknown-command print */
         return;
     case 'a':   /* 0x3003acd9 */
@@ -61,13 +60,13 @@ void CG_ServerCommand(void)
         CG_BoldGameMessage(CG_TranslateMessage(CG_Argv(1), "bold game message"));
         return;
     case 'h':   /* 0x3003adc1 */
-        if (cg_teamChatsOnly.integer) return;
+        if (cg_teamChatsOnly.integer) {
+            return;
+        }
         /* 0x3003ade0: the raw localize syscall — NOT CG_TranslateMessage
          * (0x3002d850): chat lines get no "[{command}]" binding-marker
          * replacement. */
-        text = (const char *)(intptr_t)cgame_syscall(
-            CG_SE_LOCALIZE_MESSAGE, (intptr_t)CG_Argv(1),
-            (intptr_t)"chat message");
+        text = (const char *)(intptr_t)cgame_syscall(CG_SE_LOCALIZE_MESSAGE, (intptr_t)CG_Argv(1), (intptr_t)"chat message");
         CG_PlayClientSoundAliasByName(cgs.media.talkSound);
         /* 0x3003adfa..0x3003ae11: strncpy(name, text, 0x95); name[0x95] = 0. */
         Q_strncpyz(name, text, (int32_t)sizeof(name));
@@ -77,9 +76,7 @@ void CG_ServerCommand(void)
         return;
     case 'i':   /* 0x3003ae4a */
         /* 0x3003ae5c: raw localize syscall, as in the 'h' leg. */
-        text = (const char *)(intptr_t)cgame_syscall(
-            CG_SE_LOCALIZE_MESSAGE, (intptr_t)CG_Argv(1),
-            (intptr_t)"team chat message");
+        text = (const char *)(intptr_t)cgame_syscall(CG_SE_LOCALIZE_MESSAGE, (intptr_t)CG_Argv(1), (intptr_t)"team chat message");
         CG_PlayClientSoundAliasByName(cgs.media.talkSound);
         /* 0x3003ae76..0x3003ae8d: strncpy(name, text, 0x95); name[0x95] = 0. */
         Q_strncpyz(name, text, (int32_t)sizeof(name));
@@ -87,17 +84,20 @@ void CG_ServerCommand(void)
         CG_AddToTeamChat(name);
         CG_Printf("%s\n", name);
         return;
-    case 'j': CG_VoiceChat(0); return;   /* 0x3003aec6 */
-    case 'k': CG_VoiceChat(1); return;   /* 0x3003aee5 */
-    case 'l': CG_VoiceChat(2); return;   /* 0x3003af04 */
+    case 'j':   /* 0x3003aec6 */
+        CG_VoiceChat(0);
+        return;
+    case 'k':   /* 0x3003aee5 */
+        CG_VoiceChat(1);
+        return;
+    case 'l':   /* 0x3003af04 */
+        CG_VoiceChat(2);
+        return;
     case 'm':   /* 0x3003af23 */
         value = coduo_crt_atoi(CG_Argv(1));
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         if (value < -CG_COMPLAINT_STATUS_COUNT || value >= MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_ServerCommand: invalid complaint client "
-                      "number %i",
-                      value);
+            Com_Error(ERR_DROP, "\x15" "CG_ServerCommand: invalid complaint client number %i", value);
             return;
         }
 
@@ -108,12 +108,12 @@ void CG_ServerCommand(void)
             cgs.complaintEndTime = coduo_wrap_add_i32(cg.time, 10000);
         }
         return;
-    case 'n': CG_MapRestart(qtrue); return;   /* 0x3003af79 */
-    case 'o': {  /* 0x3003af98 */
-        snd_alias_t *alias = trap_Com_PickSoundAlias(CG_Argv(1), vec3_origin);
-        trap_MSS_PlayMusicAlias(alias);
+    case 'n':   /* 0x3003af79 */
+        CG_MapRestart(qtrue);
         return;
-    }
+    case 'o':   /* 0x3003af98 */
+        trap_MSS_PlayMusicAlias(trap_Com_PickSoundAlias(CG_Argv(1), vec3_origin));
+        return;
     case 'p':   /* 0x3003afda */
         trap_MSS_StopMusic(coduo_crt_atoi(CG_Argv(1)));
         return;
@@ -121,16 +121,27 @@ void CG_ServerCommand(void)
         value = coduo_crt_atoi(CG_Argv(2));
         trap_MSS_FadeAllSounds((float)coduo_compat_atof(CG_Argv(1)), value);
         return;
-    case 'r': CG_ReverbCmd(); return;         /* 0x3003b058 */
-    case 's': CG_LocalSound(); return;        /* 0x3003b072 */
-    case 't': CG_OpenScriptMenu(); return;    /* 0x3003b0a6 */
-    case 'u': CG_CloseScriptMenu(); return;   /* 0x3003b0c0 */
+    case 'r':   /* 0x3003b058 */
+        CG_ReverbCmd();
+        return;
+    case 's':   /* 0x3003b072 */
+        CG_LocalSound();
+        return;
+    case 'S':   /* 0x3003b08c */
+        CG_LocalAnnouncerSound();
+        return;
+    case 't':   /* 0x3003b0a6 */
+        CG_OpenScriptMenu();
+        return;
+    case 'u':   /* 0x3003b0c0 */
+        CG_CloseScriptMenu();
+        return;
     case 'v':   /* 0x3003b0da */
         /* 0x3003b0e4..0x3003b104: strncpy(name, argv1, 0x95); name[0x95] = 0. */
         Q_strncpyz(name, CG_Argv(1), (int32_t)sizeof(name));
         /* NOT_FROM_ORIGINAL_SOURCE: a server may not set the cvars whose
          * values the client runs as console commands. */
-        if (cgame_compat_server_cvar_is_command_text(name) != qfalse) {
+        if (cgame_compat_server_cvar_is_command_text(name)) {
             CG_Printf("Server attempted to set %s; ignored\n", name);
             return;
         }
@@ -142,47 +153,47 @@ void CG_ServerCommand(void)
         }
         trap_Cvar_Set(name, CG_Argv(2));
         return;
-    case 'B': CG_MapRestart(qfalse); return;  /* 0x3003b12c */
+    case 'B':   /* 0x3003b12c */
+        CG_MapRestart(qfalse);
+        return;
     case 'C':   /* 0x3003b14b */
         trap_Cvar_VariableStringBuffer("cg_autodemo", name, 2);
-        if (coduo_crt_atoi(name) != 1) return;
+        if (coduo_crt_atoi(name) != 1) {
+            return;
+        }
         trap_Cvar_VariableStringBuffer("name", name, 32);
         CG_RemoveNonAlphaNumChars(name);
-        text = trap_DateTimeStamp();
         /* 0x3003b195..0x3003b1a8: the name pointer pushed for the (no-argument)
          * trap_DateTimeStamp stays on the stack as va's THIRD argument:
          * va("record %s-%s", stamp, name). */
-        trap_ExecuteString(va("record %s-%s", text, name));
+        trap_ExecuteString(va("record %s-%s", trap_DateTimeStamp(), name));
         return;
     case 'D':   /* 0x3003b1cf */
         trap_Cvar_VariableStringBuffer("cg_autodemo", name, 2);
-        if (coduo_crt_atoi(name) == 1)
+        if (coduo_crt_atoi(name) == 1) {
             trap_ExecuteString("stoprecord");
+        }
         return;
     case 'E':   /* 0x3003b221 */
         trap_Cvar_VariableStringBuffer("cg_autoscreenshot", name, 2);
-        if (coduo_crt_atoi(name) != 1) return;
+        if (coduo_crt_atoi(name) != 1) {
+            return;
+        }
         trap_Cvar_VariableStringBuffer("name", name, 32);
         CG_RemoveNonAlphaNumChars(name);
-        text = trap_DateTimeStamp();
         /* 0x3003b26b..0x3003b27e: same stamp-then-name order as the 'C' leg. */
-        trap_ExecuteString(va("screenshotJPEG %s-%s", text, name));
+        trap_ExecuteString(va("screenshotJPEG %s-%s", trap_DateTimeStamp(), name));
         return;
     case 'F':   /* 0x3003b2a5 */
         trap_FX_RewindTime(coduo_crt_atoi(CG_Argv(1)));
         return;
-    case 'S': CG_LocalAnnouncerSound(); return;      /* 0x3003b08c */
     default:    /* 0x3003b2dc */
-        trap_Argv(0, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-        CG_Printf("Unknown client game command: %s\n",
-                         g_textScratchBuffer);
+        CG_Printf("Unknown client game command: %s\n", CG_Argv(0));
         value = trap_Argc();
         if (value > 1) {
             CG_Printf("Arguments(%i):", value - 1);
-            for (int32_t i = 1; i < value; ++i) {
-                trap_Argv(i, g_textScratchBuffer,
-                          sizeof(g_textScratchBuffer));
-                CG_Printf(" %s", g_textScratchBuffer);
+            for (i = 1; i < value; i++) {
+                CG_Printf(" %s", CG_Argv(i));
             }
             CG_Printf("\n");
         }

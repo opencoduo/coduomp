@@ -23,59 +23,59 @@
 
 /* Local per-entity scratch used to build the two vec3 buffers the trace trap consumes
  * and to receive its 48-byte trace_t before it is folded into *out. */
-void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins,
-                          const vec3_t maxs, const vec3_t end,
-                          int32_t excludeId, int32_t flagsMask,
-                          int32_t useVariant, trace_t *out)
+void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int32_t skipNumber, int32_t mask, int32_t capsule, trace_t *tr)
 {
     int32_t i;
+    int32_t x;
+    int32_t zd;
+    int32_t zu;
+    int32_t contents;
+    int32_t cmodel;                     /* EDI: handle returned by the setup trap */
+    vec3_t angles;                      /* [entry-0x60]: transformed-model angles */
+    vec3_t origin;                      /* [entry-0x54]: transformed-model origin */
+    vec3_t bmaxs;
+    vec3_t bmins;
+    trace_t trace;
+    centity_t *cent;
 
     /* XOR EBX,EBX / MOV [loopIndex],EBX then the JLE guard: if the entity count is
      * <= 0 the whole body is skipped (signed compare against cg_numSolidEntities). */
     for (i = 0; i < cg_numSolidEntities; i++) {
-        centity_t *cent = cg_solidEntities[i];
+        cent = cg_solidEntities[i];
 
         /* Skip the vehicle temporarily removed from predicted-player collision
          * (+0x238 != 0) and the explicitly excluded entity (entityNum at +0x00 ==
          * arg5). Both jump to the loop tail. */
-        if (cent->predictionCollisionActive != 0)
+        if (cent->predictionCollisionActive) {
             continue;
-        if (cent->currentState.number == excludeId)
+        }
+        if (cent->currentState.number == skipNumber) {
             continue;
-
-        int32_t emitHandle;             /* EDI: handle returned by the setup trap */
-        vec3_t  angles;                 /* [entry-0x60]: transformed-model angles */
-        vec3_t  origin;                 /* [entry-0x54]: transformed-model origin */
+        }
 
         if (cent->currentState.solid == SOLID_BMODEL) {
             /* Inline-brush path: resolve the entity's inline collision model and
              * evaluate its angle (+0x30 apos) and origin (+0x0c pos) trajectories
              * directly into the two transformed-trace buffers. */
-            emitHandle = (int32_t)trap_CM_InlineModel(cent->currentState.itemIndex);
+            cmodel = trap_CM_InlineModel(cent->currentState.itemIndex);
 
             /* BG_EvaluateTrajectory uses the client register ABI (result in ECX,
              * trajectory in EBX, atTime in EAX); modeled here as a normal call.
-             * The apos trajectory is evaluated into emitBuf0, the pos trajectory
+             * The apos trajectory is evaluated into angles, the pos trajectory
              * into origin, both at cg.physicsTime. */
-            BG_EvaluateTrajectory(&cent->currentState.apos,
-                                  cg.physicsTime, angles);
-            BG_EvaluateTrajectory(&cent->currentState.pos,
-                                  cg.physicsTime, origin);
+            BG_EvaluateTrajectory(&cent->currentState.apos, cg.physicsTime, angles);
+            BG_EvaluateTrajectory(&cent->currentState.pos, cg.physicsTime, origin);
         } else {
             /* Decode the packed entityState.solid bounds. */
-            uint32_t encodedSolid = cent->currentState.solid;
 
             /* Three dimensions extracted from packed solid, each converted
              * to float via FILD (matching the exact MOVZX/DEC/SHR/SUB extractions):
              *   c0 = (rgba      ) & 0xff                    (FILD [+0x14])
              *   c1 = ((rgba >> 8) & 0xff) - 1               (MOVZX AH; DEC; FILD [+0x18])
              *   c2 = ((rgba >>16) & 0xff) - 0x20            (SHR 16; MOVZX AL; SUB 0x20; FILD [+0x10]) */
-            int32_t c0 = (int32_t)(encodedSolid & 0xffu);
-            int32_t c1 = (int32_t)((encodedSolid >> 8) & 0xffu) - 1;
-            int32_t c2 = (int32_t)((encodedSolid >> 16) & 0xffu) - 0x20;
-            float   fc0 = (float)c0;
-            float   fc1 = (float)c1;
-            float   fc2 = (float)c2;
+            x = cent->currentState.solid & 255;
+            zd = ((cent->currentState.solid >> 8) & 255) - 1;
+            zu = ((cent->currentState.solid >> 16) & 255) - 32;
 
             /* Two adjacent vec3 buffers built by the x87 sequence at 0x30035172..
              * 0x300351b1 (traced FST/FSTP by ST-stack order and store offset):
@@ -85,33 +85,36 @@ void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins,
              *   FILD c1; FCHS; FSTP [+0x48]=-fc1
              *   FILD c2;       FSTP [+0x3c]=+fc2
              * By ascending stack address the two buffers passed to the setup trap are
-             *   maxs (at [+0x34..+0x3c] words) = { +fc0, +fc0, +fc2 }
-             *   mins (at [+0x40..+0x48] words) = { -fc0, -fc0, -fc1 } */
-            vec3_t maxs;
-            vec3_t mins;
-            maxs[0] = fc0;     /* [+0x34] */
-            maxs[1] = fc0;     /* [+0x38] */
-            maxs[2] = fc2;     /* [+0x3c] */
-            mins[0] = -fc0;    /* [+0x40] */
-            mins[1] = -fc0;    /* [+0x44] */
-            mins[2] = -fc1;    /* [+0x48] */
+             *   bmaxs (at [+0x34..+0x3c] words) = { +fc0, +fc0, +fc2 }
+             *   bmins (at [+0x40..+0x48] words) = { -fc0, -fc0, -fc1 } */
+            bmins[0] = bmins[1] = -(float)x;    /* [+0x40], [+0x44] */
+            bmaxs[0] = bmaxs[1] = (float)x;     /* [+0x34], [+0x38] */
+            bmins[2] = -(float)zd;              /* [+0x48] */
+            bmaxs[2] = (float)zu;               /* [+0x3c] */
 
             /* Content flag pushed as the trap's third argument: CONTENTS_BODY
              * (0x2000000) for ET_PLAYER, otherwise 1 (0x300351b8 DEC EAX sets ZF
              * on eType==1; JNZ keeps the preloaded 1, the eType==1 fall-through
              * loads 0x2000000). Also AND-tested against the flags mask; a zero
              * result skips the whole entry. */
-            int32_t contentFlag = (cent->currentState.eType == ET_PLAYER)
-                                      ? (int32_t)CONTENTS_BODY
-                                      : (int32_t)CONTENTS_SOLID;
-            if ((flagsMask & contentFlag) == 0)
+            switch (cent->currentState.eType) {
+            case ET_PLAYER:
+                contents = CONTENTS_BODY;
+                break;
+            default:
+                contents = CONTENTS_SOLID;
+                break;
+            }
+            if (!(mask & contents)) {
                 continue;
+            }
 
             /* eFlags bit 0x10 selects a temporary capsule rather than a box. */
-            if (cent->currentState.eFlags & EF_CAPSULE)
-                emitHandle = (int32_t)trap_CM_TempCapsuleModel(mins, maxs, contentFlag);
-            else
-                emitHandle = (int32_t)trap_CM_TempBoxModel(mins, maxs, contentFlag);
+            if (cent->currentState.eFlags & EF_CAPSULE) {
+                cmodel = (int32_t)trap_CM_TempCapsuleModel(bmins, bmaxs, contents);
+            } else {
+                cmodel = (int32_t)trap_CM_TempBoxModel(bmins, bmaxs, contents);
+            }
 
             /* Encoded box/capsule solids have no rotation; their transformed-trace
              * origin is the centity's interpolated origin at +0x208. */
@@ -130,35 +133,35 @@ void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins,
          * shape (proven byte-for-byte from the two mirror push sequences): the
          * forwarded caller args, collision-model handle, contents mask, origin, and
          * angles. */
-        trace_t local;
-        if (useVariant != 0) {
-            trap_CM_TransformedCapsuleTrace(&local, start, end, mins, maxs, emitHandle, flagsMask, origin, angles);
+        if (capsule) {
+            trap_CM_TransformedCapsuleTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles);
         } else {
-            trap_CM_TransformedBoxTrace(&local, start, end, mins, maxs, emitHandle, flagsMask, origin, angles);
+            trap_CM_TransformedBoxTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles);
         }
 
-        /* Fold the local result into the caller's running-best buffer *out.
-         * Replace *out with the local result when the local trace registered a hit
-         * (+0x2e byte != 0) OR when its fraction < out->fraction (the exact
+        /* Fold the local result into the caller's running-best buffer *tr.
+         * Replace *tr with the local result when the local trace registered a hit
+         * (+0x2e byte != 0) OR when its fraction < tr->fraction (the exact
          * FCOMP/FNSTSW/TEST AH,0x5/JNP condition: after masking C0|C2, only the
          * ST0 < mem case leaves the single C0 bit set = parity-odd, so JNP takes
-         * the copy path exactly for local.fraction < out->fraction; greater,
+         * the copy path exactly for trace.fraction < tr->fraction; greater,
          * equal, and unordered all fall through — the classic Q3
          * "trace.fraction < tr->fraction" nearest-hit fold). Otherwise, if the
-         * local +0x2f byte is set, mark out+0x2f instead. */
-        if (local.allsolid != 0 || local.fraction < out->fraction) {
+         * local +0x2f byte is set, mark tr+0x2f instead. */
+        if (trace.allsolid || trace.fraction < tr->fraction) {
             /* Stamp the local result's entityNum (+0x28) with the entity number's low
              * word (MOV CX,[ESI]) then copy all 48 bytes (REP MOVSD, 12 dwords)
-             * into *out. */
-            local.entityNum = (uint16_t)cent->currentState.number;
-            *out = local;
-        } else if (local.startsolid != 0) {
-            out->startsolid = 1;
+             * into *tr. */
+            trace.entityNum = (uint16_t)cent->currentState.number;
+            *tr = trace;
+        } else if (trace.startsolid) {
+            tr->startsolid = 1;
         }
 
-        /* After the fold, if out is now all-solid (out+0x2e != 0) the walk stops
+        /* After the fold, if tr is now all-solid (tr+0x2e != 0) the walk stops
          * early (the machine POPs and returns from inside the loop). */
-        if (out->allsolid != 0)
-            break;
+        if (tr->allsolid) {
+            return;
+        }
     }
 }

@@ -7,22 +7,21 @@
 
 void CG_TargetCommand_f(void) /* 0x30017210 */
 {
-    int32_t target = cg.crosshairClientNum;
-    int32_t expiry =
-        coduo_int32_from_bits((uint32_t)cg.crosshairClientTime + 1000u);
-    if (cg.time > expiry) target = -1;
-    else if (target == 0) return;
+    int32_t targetNum;
+    char test[4];
 
-    char orderText[4];
-    trap_Argv(1, orderText, sizeof(orderText));
-    cgame_syscall(CG_SEND_CONSOLE_COMMAND,
-        (intptr_t)va("gc %i %i", target, coduo_crt_atoi(orderText)));
+    targetNum = CG_CrosshairPlayer();
+    if (!targetNum) {
+        return;
+    }
+
+    trap_Argv(1, test, sizeof(test));
+    trap_SendConsoleCommand(va("gc %i %i", targetNum, coduo_crt_atoi(test)));
 }
 
 void CG_ScoresDown_f(void) /* 0x30017330 */
 {
-    int32_t refreshDeadline = coduo_int32_from_bits(
-        (uint32_t)cg.scoresRequestTime + 2000u);
+    int32_t refreshDeadline = coduo_int32_from_bits((uint32_t)cg.scoresRequestTime + 2000u);
     if (refreshDeadline < cg.time) {
         cg.scoresRequestTime = cg.time;
         trap_SendClientCommand("score");
@@ -59,14 +58,17 @@ void CG_ShellShock_Save_f(void) /* 0x300175f0 */
 
 void CG_TellTarget_f(void) /* 0x30017660 */
 {
-    int32_t currentTime = cg.time;
-    int32_t expiry = coduo_int32_from_bits(
-        (uint32_t)cg.crosshairClientTime + 1000u);
-    if (currentTime > expiry || cg.crosshairClientNum == -1) return;
-    char args[128];
+    int32_t clientNum;
     char command[128];
-    trap_Args(args, sizeof(args));
-    Com_sprintf(command, sizeof(command), "tell %i \"\x15%s\"", cg.crosshairClientNum, args);
+    char message[128];
+
+    clientNum = CG_CrosshairPlayer();
+    if (clientNum == -1) {
+        return;
+    }
+
+    trap_Args(message, sizeof(message));
+    Com_sprintf(command, sizeof(command), "tell %i \"\x15%s\"", clientNum, message);
     trap_SendClientCommand(command);
 }
 

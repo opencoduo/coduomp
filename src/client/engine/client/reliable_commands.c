@@ -65,14 +65,13 @@ void CL_MakeMonkeyDoLaundry(void)
  * the original once-per-256-frames gate. */
 void CL_ChangeReliableCommand(void)
 {
-    if (sys_checkCrashOrRerun == qfalse ||
-        ((uint32_t)cls.frameCount &
-         (uint32_t)CL_MONKEY_FRAME_MASK) != 0u) {
+    double randomFraction;
+
+    if (!sys_checkCrashOrRerun || ((uint32_t)cls.frameCount & (uint32_t)CL_MONKEY_FRAME_MASK) != 0u) {
         return;
     }
 
-    const double randomFraction =
-        (double)((float)coduo_crt_rand() * CL_CRT_RANDOM_UNIT);
+    randomFraction = (double)((float)coduo_crt_rand() * CL_CRT_RANDOM_UNIT);
     if (randomFraction < CL_MONKEY_PROBABILITY)
         CL_MakeMonkeyDoLaundry();
 }

@@ -44,6 +44,5 @@ void CG_Viewpos_f(void)
     const int32_t y = coduo_fp_to_i32_extended(cg.refdef.vieworg[1]);
     const int32_t x = coduo_fp_to_i32_extended(cg.refdef.vieworg[0]);
 
-    CG_Printf("(%i %i %i) : %i\n",
-                     x, y, z, spin);
+    CG_Printf("(%i %i %i) : %i\n", x, y, z, spin);
 }

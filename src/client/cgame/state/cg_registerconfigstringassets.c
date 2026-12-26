@@ -216,16 +216,13 @@ cgame_compat_register_assets_loading_pump(void)
 
 void CG_SetConfigValues(void)
 {
-    int32_t index;
+    int32_t i;
 
     /* Seed the three signed HUD-stat integers from config strings 5, 6, 14 (inlined
      * config-string lookups + Q_atoi). (0x30038836..0x30038888.) */
-    cgs.scores1  = coduo_crt_atoi(
-        &cgs.gameState.stringData[cgs.gameState.stringOffsets[CS_TEAM_SCORE_AXIS]]);
-    cgs.scores2  = coduo_crt_atoi(
-        &cgs.gameState.stringData[cgs.gameState.stringOffsets[CS_TEAM_SCORE_ALLIES]]);
-    cgs.levelStartTime = coduo_crt_atoi(
-        &cgs.gameState.stringData[cgs.gameState.stringOffsets[CS_HUD_STAT_14]]);
+    cgs.scores1 = coduo_crt_atoi(CG_ConfigString(CS_TEAM_SCORE_AXIS));
+    cgs.scores2 = coduo_crt_atoi(CG_ConfigString(CS_TEAM_SCORE_ALLIES));
+    cgs.levelStartTime = coduo_crt_atoi(CG_ConfigString(CS_HUD_STAT_14));
 
     /* Parse the map's fog config string. (0x3003888d CALL CG_ParseFog.) */
     CG_ParseFog();
@@ -233,35 +230,29 @@ void CG_SetConfigValues(void)
     /* Register the script-menu files. (0x30038892..0x300388e8, EDI 0x535..0x555.)
      * Each nonempty name is loaded via trap(CG_R_REGISTERMENU); a zero (failed)
      * return reports "Could not load script menu file '%s'\n". */
-    for (index = CS_SCRIPTMENUS;
-         index < CS_SCRIPTMENUS + CS_SCRIPTMENUS_COUNT; index++) {
-        const char *name = cgame_compat_config_string_inline(index);
-        if (name[0] != '\0' &&
-            trap_UI_LoadMenu(name) == 0) {
-            CG_Error("Could not load script menu file '%s'\n", name);
-        }
+    for (i = CS_SCRIPTMENUS; i < CS_SCRIPTMENUS + CS_SCRIPTMENUS_COUNT; i++) {
+        CG_PrecacheScriptMenu(i);
     }
 
     /* HUD 2D shaders [22, 38): pump the loading screen, then register each config
      * string (including empty ones) as a 2D shader. (0x300388ea..0x30038b4a.) */
-    for (index = CS_STATUS_ICONS; index < CS_HEAD_ICONS; index++) {
-        const char *name = cgame_compat_config_string_inline(index);
+    for (i = CS_STATUS_ICONS; i < CS_HEAD_ICONS; i++) {
+        const char *name = cgame_compat_config_string_inline(i);
         cgame_compat_register_assets_loading_pump();
         (void)cgame_syscall(CG_R_REGISTERSHADER, (intptr_t)name, R_IMAGE_TRACK_HUD);
     }
 
     /* HUD materials [38, 53): register each via trap_R_RegisterShader (no pump).
      * (0x30038b50..0x30038b8b.) */
-    for (index = CS_HEAD_ICONS; index < CS_LOCATIONS; index++) {
-        (void)trap_R_RegisterShader(cgame_compat_config_string_inline(index),
-                                  R_IMAGE_TRACK_HUD);
+    for (i = CS_HEAD_ICONS; i < CS_LOCATIONS; i++) {
+        (void)trap_R_RegisterShader(cgame_compat_config_string_inline(i), R_IMAGE_TRACK_HUD);
     }
 
     /* Server 2D shaders [1654, 1909): skip empty entries; for each nonempty name
      * pump the loading screen, then register it as a 2D shader.
      * (0x30038b8d..0x30038e4c.) */
-    for (index = CS_SHADERS + 1; index < CS_TIMEOUT_TIME; index++) {
-        const char *name = cgame_compat_config_string_inline(index);
+    for (i = CS_SHADERS + 1; i < CS_SHADERS + CS_SHADERS_COUNT; i++) {
+        const char *name = cgame_compat_config_string_inline(i);
         if (name[0] == '\0') {                          /* 0x30038bb9 CMP byte,0; JZ 0x30038e45 */
             continue;
         }

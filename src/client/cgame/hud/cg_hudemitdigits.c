@@ -99,26 +99,24 @@ void CG_DrawPlayerHealth(qhandle_t hIcon /*ECX*/,
                       const rectDef_t *rect /*stack arg0, ESI*/,
                       float charScale /*stack arg1*/)
 {
-    /* --- Pick the integer to display (0x30031310..0x30031351). --- */
     int32_t value;
     int32_t clientNum = cg.snap->ps.psClientNum;
-    if (clientNum == cg.clientNum) {
-        /* Element bound to the local player: use the live snapshot value. */
-        value = cg.snap->ps.stats[STAT_HEALTH];
-    } else {
+
+    /* --- Pick the integer to display (0x30031310..0x30031351). --- */
+    if (clientNum != cg.clientNum) {
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_HudEmitDigits: invalid client number %i",
-                      clientNum);
+            Com_Error(ERR_DROP, "\x15" "CG_HudEmitDigits: invalid client number %i", clientNum);
             return;
         }
-        clientInfo_t *state = &bgs.clientinfo[clientNum];
-        if (state->infoValid == 0) {
+        if (!bgs.clientinfo[clientNum].infoValid) {
             /* No valid cached per-client state -> draw nothing. */
             return;
         }
-        value = state->health;
+        value = bgs.clientinfo[clientNum].health;
+    } else {
+        /* Element bound to the local player: use the live snapshot value. */
+        value = cg.snap->ps.stats[STAT_HEALTH];
     }
 
     /* value < 0 -> 0 (JGE skips the XOR; a negative field draws as 0 before clamp). */
@@ -126,12 +124,12 @@ void CG_DrawPlayerHealth(qhandle_t hIcon /*ECX*/,
         value = 0;
     }
 
-    if (hIcon != 0) {
+    if (hIcon) {
         /* --- ICON mode (0x30031355): color-modulate, stretch the icon shader over
          * the whole rect, then reset the draw color. --- */
         trap_R_SetColor(color);
         CG_DrawPic(rect->x, rect->y, rect->w, rect->h, hIcon);
-        trap_R_SetColor((const float *)0);
+        trap_R_SetColor(NULL);
         return;
     }
 
@@ -149,8 +147,7 @@ void CG_DrawPlayerHealth(qhandle_t hIcon /*ECX*/,
      * 0x3006be3c is MSVC _ftol2 -- it FISTPs round-to-nearest then applies a sign-aware
      * +-1 residue correction, i.e. it TRUNCATES toward zero (C (int) cast semantics), NOT
      * round-to-nearest; coduo_fp_to_i32_extended models that truncation. */
-    int32_t charAdvance = coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)charScale * (WIDE_FLOAT)CG_HUD_DIGIT_ADVANCE_SCALE);
+    int32_t charAdvance = coduo_fp_to_i32_extended((WIDE_FLOAT)charScale * (WIDE_FLOAT)CG_HUD_DIGIT_ADVANCE_SCALE);
     int32_t drawY = coduo_fp_to_i32_extended((WIDE_FLOAT)rect->y);
     int32_t cursorX = coduo_fp_to_i32_extended((WIDE_FLOAT)rect->x);
 
@@ -197,9 +194,7 @@ void CG_DrawPlayerHealth(qhandle_t hIcon /*ECX*/,
 
         /* Glyph cell height in whole pixels: trunc(charScale*32) via _ftol2
          * (0x30031440..0x3003146a; coduo_fp_to_i32_extended truncates toward zero). */
-        int32_t charHeight = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)charScale *
-            (WIDE_FLOAT)CG_HUD_DIGIT_HEIGHT_SCALE);
+        int32_t charHeight = coduo_fp_to_i32_extended((WIDE_FLOAT)charScale * (WIDE_FLOAT)CG_HUD_DIGIT_HEIGHT_SCALE);
 
         /* Convert the integer virtual-screen rect into real device pixels; the texture
          * spans the whole glyph (s1=0, t1=0, s2=1, t2=1). Each integer coordinate enters
@@ -207,25 +202,18 @@ void CG_DrawPlayerHealth(qhandle_t hIcon /*ECX*/,
          * axis screen scale (0x3003148b/a5/b9/cc) -- no FSTP DWORD rounds the int first,
          * so no (float) casts (they would round under -std=c11); the sole rounding per
          * coordinate is the FSTP DWORD to its arg slot (0x30031496/ac/bf/d2). */
-        float px = (float)((WIDE_FLOAT)cursorX *
-                           (WIDE_FLOAT)cgs.screenXScale);
-        float py = (float)((WIDE_FLOAT)drawY *
-                           (WIDE_FLOAT)cgs.screenYScale);
-        float pw = (float)((WIDE_FLOAT)charAdvance *
-                           (WIDE_FLOAT)cgs.screenXScale);
-        float ph = (float)((WIDE_FLOAT)charHeight *
-                           (WIDE_FLOAT)cgs.screenYScale);
+        float px = (float)((WIDE_FLOAT)cursorX * (WIDE_FLOAT)cgs.screenXScale);
+        float py = (float)((WIDE_FLOAT)drawY * (WIDE_FLOAT)cgs.screenYScale);
+        float pw = (float)((WIDE_FLOAT)charAdvance * (WIDE_FLOAT)cgs.screenXScale);
+        float ph = (float)((WIDE_FLOAT)charHeight * (WIDE_FLOAT)cgs.screenYScale);
 
-        trap_R_DrawStretchPic(CG_FloatBits(px), CG_FloatBits(py),
-                              CG_FloatBits(pw), CG_FloatBits(ph),
-                              CG_FloatBits(0.0f), CG_FloatBits(0.0f),
-                              CG_FloatBits(1.0f), CG_FloatBits(1.0f),
+        trap_R_DrawStretchPic(CG_FloatBits(px), CG_FloatBits(py), CG_FloatBits(pw), CG_FloatBits(ph), CG_FloatBits(0.0f),
+                              CG_FloatBits(0.0f), CG_FloatBits(1.0f), CG_FloatBits(1.0f),
                               cgs.media.numberShaders[glyphIndex]);
 
         /* Advance the cursor and step to the next character (0x300314e3..0x300314f7);
          * the loop stops on NUL or when the three-glyph budget is exhausted. */
-        cursorX = coduo_int32_from_bits(
-            (uint32_t)cursorX + (uint32_t)charAdvance);
+        cursorX = coduo_int32_from_bits((uint32_t)cursorX + (uint32_t)charAdvance);
         char next = cp[1];
         ++cp;
         --glyphs;

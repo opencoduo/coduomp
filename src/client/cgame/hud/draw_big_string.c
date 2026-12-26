@@ -33,16 +33,16 @@
  * Behaviour, proven instruction-by-instruction from the .mcode:
  *   - yPos    = arg1 + 16.0f - 2.0f  (FLD [esp+1c]; FADD [16.0]; FSUB [2.0])
  *               i.e. arg1 + 14.0f, forwarded as a raw float dword (FSTP + PUSH).
- *   - color   = a local vec4 initialized to {1.0f, 1.0f, 1.0f, scale}, passed by
+ *   - color   = a local vec4 initialized to {1.0f, 1.0f, 1.0f, alpha}, passed by
  *               address (LEA [esp+0x14]; PUSH). The three 1.0f words are written
  *               after the LEA (MOV [esp+2c/30/34],0x3f800000); the immediately
  *               following dword was filled from arg3 at 0x3001cf3c, so the
- *               renderer-visible alpha component is the caller's scale.
+ *               renderer-visible alpha component is the caller's alpha.
  *   - scale   = 0.33333f (0x3eaaaaab), stored to a stack local and PUSHed by
  *               value (adjacent to the color local but a separate argument).
  *   - trap    = cgame_syscall(54, arg0, yPosBits, 4, scaleBits, color,
  *                             arg2, 16.0fBits, 0, 3)
- *   - scale ([esp+0x24]) is read into EAX and stored immediately after the three
+ *   - alpha ([esp+0x24]) is read into EAX and stored immediately after the three
  *     white color components. RE_Text_PaintWithCursor reads that fourth float as
  *     alpha, so it is behaviorally live even though it is not a separate trap
  *     argument.
@@ -61,9 +61,9 @@ enum { CG_TRAP54_Y_ADD = 16, CG_TRAP54_Y_SUB = 2 };
 #define CG_TRAP54_SCALE (1.0f / 3.0f) /* 0x3eaaaaab, one-third scale   */
 #define CG_TRAP54_SIZE  16.0f      /* 0x41800000, forwarded as a dword */
 
-void CG_DrawBigString(float x, float y, const char *string, float scale)
+void CG_DrawBigString(float x, float y, const char *string, float alpha)
 {
-    int32_t scaleBits = CG_FloatBits(scale);              /* 0x3001cf13 */
+    int32_t alphaBits = CG_FloatBits(alpha);              /* 0x3001cf13 */
     WIDE_FLOAT yCarrier = (WIDE_FLOAT)y;                /* 0x3001cf17 */
     int32_t xBits = CG_FloatBits(x);                       /* 0x3001cf21 */
     vec4_t color;
@@ -72,22 +72,14 @@ void CG_DrawBigString(float x, float y, const char *string, float scale)
     yCarrier += (WIDE_FLOAT)(float)CG_TRAP54_Y_ADD;
     yCarrier -= (WIDE_FLOAT)(float)CG_TRAP54_Y_SUB;
 
-    /* The incoming scale is copied into color[3] before the y FSTP; the three
+    /* The incoming alpha is copied into color[3] before the y FSTP; the three
      * white words are written last, after the outgoing syscall slots exist. */
-    memcpy(&color[3], &scaleBits, sizeof(color[3]));
+    memcpy(&color[3], &alphaBits, sizeof(color[3]));
     yPos = (float)yCarrier;
     color[0] = 1.0f;
     color[1] = 1.0f;
     color[2] = 1.0f;
 
-    cgame_syscall(CG_R_TEXT_PAINT,
-                  xBits,
-                  CG_FloatBits(yPos),
-                  CG_TRAP54_STYLE,
-                  CG_FloatBits(CG_TRAP54_SCALE),
-                  (intptr_t)color,
-                  (intptr_t)string,
-                  CG_FloatBits(CG_TRAP54_SIZE),
-                  0,
-                  CG_TRAP54_MODE);
+    cgame_syscall(CG_R_TEXT_PAINT, xBits, CG_FloatBits(yPos), CG_TRAP54_STYLE, CG_FloatBits(CG_TRAP54_SCALE), (intptr_t)color,
+                  (intptr_t)string, CG_FloatBits(CG_TRAP54_SIZE), 0, CG_TRAP54_MODE);
 }

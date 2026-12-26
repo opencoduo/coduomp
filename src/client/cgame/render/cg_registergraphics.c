@@ -89,8 +89,7 @@ void CG_RegisterGraphics(void)
      * The names come from the initialized global pointer table cg_numberShaderNames[i]
      * (read as [ESI + 0x30085d70]); each is registered into cgs.media.numberShaders[i]. */
     for (i = 0; i < NUM_HUD_NUMBER_SHADERS; i++) {
-        cgs.media.numberShaders[i] =
-            trap_R_RegisterShader(cg_numberShaderNames[i], R_IMAGE_TRACK_HUD);
+        cgs.media.numberShaders[i] = trap_R_RegisterShader(cg_numberShaderNames[i], R_IMAGE_TRACK_HUD);
     }
 
     /*
@@ -112,29 +111,29 @@ void CG_RegisterGraphics(void)
      * correct. The bindings below follow the machine code; the shifted label COMMENTS in
      * globals.h should be reconciled by the coordinator (not renamed here to bound blast radius).
      */
-    cgs.media.netShader          = trap_R_RegisterShader("gfx/2d/net.tga", R_IMAGE_TRACK_HUD);   /* 0x3044b6e8 */
-    cgs.media.lagometerShader                = trap_R_RegisterShader("lagometer", R_IMAGE_TRACK_HUD);
-    cgs.media.connectionShader               = trap_R_RegisterShader("headiconDisconnected", R_IMAGE_TRACK_HUD);   /* 0x3044b6d4 */
-    cgs.media.youInKillCamIcon               = trap_R_RegisterShader("headiconYouInKillCam", R_IMAGE_TRACK_HUD);   /* 0x3044b6d8 */
+    cgs.media.netShader = trap_R_RegisterShader("gfx/2d/net.tga", R_IMAGE_TRACK_HUD);   /* 0x3044b6e8 */
+    cgs.media.lagometerShader = trap_R_RegisterShader("lagometer", R_IMAGE_TRACK_HUD);
+    cgs.media.connectionShader = trap_R_RegisterShader("headiconDisconnected", R_IMAGE_TRACK_HUD);   /* 0x3044b6d4 */
+    cgs.media.youInKillCamIcon = trap_R_RegisterShader("headiconYouInKillCam", R_IMAGE_TRACK_HUD);   /* 0x3044b6d8 */
 
     /* 0x3002bb3b-0x3002bbc2: twelve consecutive registrations whose handles are
      * deliberately DISCARDED (no MOV between the CALLs) — precache side effect
      * only; the kill-feed / binocular / artillery icons resolve by name later. */
-    (void)trap_R_RegisterShader("killIconMelee", R_IMAGE_TRACK_HUD);            /* 0x30077544 */
-    (void)trap_R_RegisterShader("killIconSuicide", R_IMAGE_TRACK_HUD);          /* 0x300774ec */
-    (void)trap_R_RegisterShader("killIconFalling", R_IMAGE_TRACK_HUD);          /* 0x300774dc */
-    (void)trap_R_RegisterShader("killIconCrush", R_IMAGE_TRACK_HUD);            /* 0x300774cc */
-    (void)trap_R_RegisterShader("killIconCrushTank", R_IMAGE_TRACK_HUD);        /* 0x300774b8 */
-    (void)trap_R_RegisterShader("killIconCrushJeep", R_IMAGE_TRACK_HUD);        /* 0x300774a4 */
-    (void)trap_R_RegisterShader("killIconDrown", R_IMAGE_TRACK_HUD);            /* 0x30077494 */
-    (void)trap_R_RegisterShader("killIconSlime", R_IMAGE_TRACK_HUD);            /* 0x300782f8 */
-    (void)trap_R_RegisterShader("killIconDied", R_IMAGE_TRACK_HUD);             /* 0x30077554 */
-    (void)trap_R_RegisterShader("killIconHeadShot", R_IMAGE_TRACK_HUD);         /* 0x300774fc */
-    (void)trap_R_RegisterShader("gfx/icons/hud@bino_owned", R_IMAGE_TRACK_HUD); /* 0x30077528 */
-    (void)trap_R_RegisterShader("gfx/icons/hud@artillery", R_IMAGE_TRACK_HUD);  /* 0x30077510 */
+    trap_R_RegisterShader("killIconMelee", R_IMAGE_TRACK_HUD);            /* 0x30077544 */
+    trap_R_RegisterShader("killIconSuicide", R_IMAGE_TRACK_HUD);          /* 0x300774ec */
+    trap_R_RegisterShader("killIconFalling", R_IMAGE_TRACK_HUD);          /* 0x300774dc */
+    trap_R_RegisterShader("killIconCrush", R_IMAGE_TRACK_HUD);            /* 0x300774cc */
+    trap_R_RegisterShader("killIconCrushTank", R_IMAGE_TRACK_HUD);        /* 0x300774b8 */
+    trap_R_RegisterShader("killIconCrushJeep", R_IMAGE_TRACK_HUD);        /* 0x300774a4 */
+    trap_R_RegisterShader("killIconDrown", R_IMAGE_TRACK_HUD);            /* 0x30077494 */
+    trap_R_RegisterShader("killIconSlime", R_IMAGE_TRACK_HUD);            /* 0x300782f8 */
+    trap_R_RegisterShader("killIconDied", R_IMAGE_TRACK_HUD);             /* 0x30077554 */
+    trap_R_RegisterShader("killIconHeadShot", R_IMAGE_TRACK_HUD);         /* 0x300774fc */
+    trap_R_RegisterShader("gfx/icons/hud@bino_owned", R_IMAGE_TRACK_HUD); /* 0x30077528 */
+    trap_R_RegisterShader("gfx/icons/hud@artillery", R_IMAGE_TRACK_HUD);  /* 0x30077510 */
 
-    cgs.media.tracerShader             = trap_R_RegisterShader("gfx/misc/tracer", R_IMAGE_TRACK_EFFECT);     /* 0x3044b6e4, lm 4 */
-    cgs.media.selectShader             = trap_R_RegisterShader("gfx/2d/select", R_IMAGE_TRACK_HUD);          /* 0x3044b6dc */
+    cgs.media.tracerShader = trap_R_RegisterShader("gfx/misc/tracer", R_IMAGE_TRACK_EFFECT);     /* 0x3044b6e4, lm 4 */
+    cgs.media.selectShader = trap_R_RegisterShader("gfx/2d/select", R_IMAGE_TRACK_HUD);          /* 0x3044b6dc */
     cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE] = trap_R_RegisterShader("hintActivate", R_IMAGE_TRACK_HUD);
     cgs.media.usableHintShaders[CURSOR_HINT_NOACTIVATE] = trap_R_RegisterShader("hintNoActivate", R_IMAGE_TRACK_HUD);
     cgs.media.usableHintShaders[CURSOR_HINT_DOOR] = trap_R_RegisterShader("hintDoor", R_IMAGE_TRACK_HUD);
@@ -143,24 +142,21 @@ void CG_RegisterGraphics(void)
     cgs.media.usableHintShaders[CURSOR_HINT_LMG] = trap_R_RegisterShader("hintLMGMount", R_IMAGE_TRACK_HUD);
     cgs.media.usableHintShaders[CURSOR_HINT_HEALTH] = trap_R_RegisterShader("hintHealth", R_IMAGE_TRACK_HUD);
     cgs.media.usableHintShaders[CURSOR_HINT_LADDER] = trap_R_RegisterShader("hintLadder", R_IMAGE_TRACK_HUD);
-    cgs.media.weaponHudIcons[0]               = trap_R_RegisterShader("hintFriendly", R_IMAGE_TRACK_HUD);           /* 0x3044b720 */
+    cgs.media.weaponHudIcons[0] = trap_R_RegisterShader("hintFriendly", R_IMAGE_TRACK_HUD);           /* 0x3044b720 */
 
-    cgs.media.stanceHudShaders[0]             = trap_R_RegisterShader("hudStanceStand", R_IMAGE_TRACK_HUD);         /* 0x3044bb24 */
-    cgs.media.stanceHudShaders[1]             = trap_R_RegisterShader("hudStanceCrouch", R_IMAGE_TRACK_HUD);        /* 0x3044bb28 */
-    cgs.media.stanceHudShaders[2]             = trap_R_RegisterShader("hudStanceProne", R_IMAGE_TRACK_HUD);         /* 0x3044bb2c */
-    cgs.media.stanceHudShaders[3]             = trap_R_RegisterShader("hudStanceSprint", R_IMAGE_TRACK_HUD);        /* 0x3044bb30 */
-    cgs.media.stanceHudShaders[4]             = trap_R_RegisterShader("hudStanceFlash", R_IMAGE_TRACK_HUD);         /* 0x3044bb34 */
-    cgs.media.stanceHudShaders[5]             = trap_R_RegisterShader("hudFatigueStand", R_IMAGE_TRACK_HUD);        /* 0x3044bb38 */
-    cgs.media.stanceHudShaders[6]             = trap_R_RegisterShader("hudFatigueCrouch", R_IMAGE_TRACK_HUD);       /* 0x3044bb3c */
-    cgs.media.stanceHudShaders[7]             = trap_R_RegisterShader("hudFatigueProne", R_IMAGE_TRACK_HUD);        /* 0x3044bb40 */
-    cgs.media.stanceHudShaders[8]             = trap_R_RegisterShader("hudFatigueSprint", R_IMAGE_TRACK_HUD);       /* 0x3044bb44 */
-
-    cgs.media.hudObjectiveReserved            = 0;   /* MOV [0x3044bb48],0 — reserved slot zeroed */
-
-    cgs.media.objectiveShaders[0]             = trap_R_RegisterShader("hudObjective", R_IMAGE_TRACK_HUD);           /* 0x3044bb4c */
-    cgs.media.objectiveShaders[1]             = trap_R_RegisterShader("hudObjectiveUp", R_IMAGE_TRACK_HUD);         /* 0x3044bb50 */
-    cgs.media.objectiveShaders[2]             = trap_R_RegisterShader("hudObjectiveDown", R_IMAGE_TRACK_HUD);       /* 0x3044bb54 */
-
+    cgs.media.stanceHudShaders[0] = trap_R_RegisterShader("hudStanceStand", R_IMAGE_TRACK_HUD);         /* 0x3044bb24 */
+    cgs.media.stanceHudShaders[1] = trap_R_RegisterShader("hudStanceCrouch", R_IMAGE_TRACK_HUD);        /* 0x3044bb28 */
+    cgs.media.stanceHudShaders[2] = trap_R_RegisterShader("hudStanceProne", R_IMAGE_TRACK_HUD);         /* 0x3044bb2c */
+    cgs.media.stanceHudShaders[3] = trap_R_RegisterShader("hudStanceSprint", R_IMAGE_TRACK_HUD);        /* 0x3044bb30 */
+    cgs.media.stanceHudShaders[4] = trap_R_RegisterShader("hudStanceFlash", R_IMAGE_TRACK_HUD);         /* 0x3044bb34 */
+    cgs.media.stanceHudShaders[5] = trap_R_RegisterShader("hudFatigueStand", R_IMAGE_TRACK_HUD);        /* 0x3044bb38 */
+    cgs.media.stanceHudShaders[6] = trap_R_RegisterShader("hudFatigueCrouch", R_IMAGE_TRACK_HUD);       /* 0x3044bb3c */
+    cgs.media.stanceHudShaders[7] = trap_R_RegisterShader("hudFatigueProne", R_IMAGE_TRACK_HUD);        /* 0x3044bb40 */
+    cgs.media.stanceHudShaders[8] = trap_R_RegisterShader("hudFatigueSprint", R_IMAGE_TRACK_HUD);       /* 0x3044bb44 */
+    cgs.media.hudObjectiveReserved = 0;   /* MOV [0x3044bb48],0 — reserved slot zeroed */
+    cgs.media.objectiveShaders[0] = trap_R_RegisterShader("hudObjective", R_IMAGE_TRACK_HUD);           /* 0x3044bb4c */
+    cgs.media.objectiveShaders[1] = trap_R_RegisterShader("hudObjectiveUp", R_IMAGE_TRACK_HUD);         /* 0x3044bb50 */
+    cgs.media.objectiveShaders[2] = trap_R_RegisterShader("hudObjectiveDown", R_IMAGE_TRACK_HUD);       /* 0x3044bb54 */
     /* The compass and hit-direction materials occupy the next media slots. */
     cgs.media.compassFriendlyShaders[0] = trap_R_RegisterShader("gfx/hud/hud@objective_friendly.tga", R_IMAGE_TRACK_HUD);
     cgs.media.compassFriendlyShaders[1] = trap_R_RegisterShader("gfx/hud/hud@objective_friendly_chat.tga", R_IMAGE_TRACK_HUD);
@@ -172,39 +168,29 @@ void CG_RegisterGraphics(void)
     /* Three UI checkbox shaders via a DIRECT trap_R_RegisterShader(name, 5) — not the
      * load-screen-pumping wrapper. Each is preceded by an inlined load-screen update (the
      * levelshot draw + CG_HUNK_USED/Q_atoi("com_expectedhunkusage") progress-bar work lives
-     * inside it). trap id 0x59 pushed with (5, name) at 0x3002bff6/0x3002c22c/0x3002c460. */
-    CG_DrawInformation(qfalse); /* inlined load-screen updater (0x3002a530) */
-    cgs.media.checkboxClear = coduo_int32_from_bits(
-        (uint32_t)cgame_syscall(CG_R_REGISTERSHADER,
-                                (intptr_t)"ui/assets/checkbox_clear",
-                                R_IMAGE_TRACK_HUD));
-    CG_DrawInformation(qfalse); /* inlined load-screen updater (0x3002a530) */
-    cgs.media.checkboxChecked = coduo_int32_from_bits(
-        (uint32_t)cgame_syscall(CG_R_REGISTERSHADER,
-                                (intptr_t)"ui/assets/checkbox_checked",
-                                R_IMAGE_TRACK_HUD));
-    CG_DrawInformation(qfalse); /* inlined load-screen updater (0x3002a530) */
-    cgs.media.checkboxFail = coduo_int32_from_bits(
-        (uint32_t)cgame_syscall(CG_R_REGISTERSHADER,
-                                (intptr_t)"ui/assets/checkbox_fail",
-                                R_IMAGE_TRACK_HUD));
+     * inside it). trap id 0x59 pushed with (5, name) at 0x3002bff6/0x3002c22c/0x3002c460.
+     * trap_R_RegisterShaderNoMip runs the inlined load-screen updater (0x3002a530) and
+     * then issues that trap. */
+    cgs.media.checkboxClear = trap_R_RegisterShaderNoMip("ui/assets/checkbox_clear", R_IMAGE_TRACK_HUD);
+    cgs.media.checkboxChecked = trap_R_RegisterShaderNoMip("ui/assets/checkbox_checked", R_IMAGE_TRACK_HUD);
+    cgs.media.checkboxFail = trap_R_RegisterShaderNoMip("ui/assets/checkbox_fail", R_IMAGE_TRACK_HUD);
 
     /* Remaining 2D media handles. */
-    cgs.media.backTileShader   = trap_R_RegisterShader("gfx/2d/backtile", R_IMAGE_TRACK_HUD);      /* 0x3044b6f0 */
-    cgs.media.hudNoWeaponIcon  = trap_R_RegisterShader("hudNoWeaponIcon", R_IMAGE_TRACK_HUD);      /* 0x3044b6f4 */
-    cgs.media.flareShader      = trap_R_RegisterShader("flareShader", R_IMAGE_TRACK_EFFECT);       /* 0x3044bba0, lm 4 */
-    cgs.media.hudColorBar      = trap_R_RegisterShader("hudColorBar", R_IMAGE_TRACK_HUD);          /* 0x3044b6c0 */
-    cgs.media.hudAlliedIcon    = trap_R_RegisterShader("hudAlliedIcon", R_IMAGE_TRACK_HUD);        /* 0x3044b6bc */
-    cgs.media.hudAxisIcon      = trap_R_RegisterShader("hudAxisIcon", R_IMAGE_TRACK_HUD);          /* 0x3044b6b8 */
+    cgs.media.backTileShader = trap_R_RegisterShader("gfx/2d/backtile", R_IMAGE_TRACK_HUD);      /* 0x3044b6f0 */
+    cgs.media.hudNoWeaponIcon = trap_R_RegisterShader("hudNoWeaponIcon", R_IMAGE_TRACK_HUD);      /* 0x3044b6f4 */
+    cgs.media.flareShader = trap_R_RegisterShader("flareShader", R_IMAGE_TRACK_EFFECT);       /* 0x3044bba0, lm 4 */
+    cgs.media.hudColorBar = trap_R_RegisterShader("hudColorBar", R_IMAGE_TRACK_HUD);          /* 0x3044b6c0 */
+    cgs.media.hudAlliedIcon = trap_R_RegisterShader("hudAlliedIcon", R_IMAGE_TRACK_HUD);        /* 0x3044b6bc */
+    cgs.media.hudAxisIcon = trap_R_RegisterShader("hudAxisIcon", R_IMAGE_TRACK_HUD);          /* 0x3044b6b8 */
     cgs.media.headiconAxisFlag = trap_R_RegisterShader("gfx/hud/headicon@axis_flag", R_IMAGE_TRACK_HUD);     /* 0x3044bbac */
     cgs.media.headiconAlliesFlag = trap_R_RegisterShader("gfx/hud/headicon@allies_flag", R_IMAGE_TRACK_HUD); /* 0x3044bba8 */
 
     /* " - models" phase banner (built inline, printed with LOADING... prefix). */
     CG_LoadingString(" - models");
 
-    cgs.media.voiceChatIcon    = (uint32_t)trap_R_RegisterShader("headiconVoiceChat", R_IMAGE_TRACK_UI);  /* 0x3044b6cc, lm 2 */
-    cgs.media.balloonShader  = trap_R_RegisterShader("headiconTalkBalloon", R_IMAGE_TRACK_UI);          /* 0x3044b6d0, lm 2 */
-    cgs.media.railCoreShader    = trap_R_RegisterShader("railCore", 1);   /* 0x3044b6c8, lm 1 (EBP=1 at the call site) */
+    cgs.media.voiceChatIcon = (uint32_t)trap_R_RegisterShader("headiconVoiceChat", R_IMAGE_TRACK_UI);  /* 0x3044b6cc, lm 2 */
+    cgs.media.balloonShader = trap_R_RegisterShader("headiconTalkBalloon", R_IMAGE_TRACK_UI);          /* 0x3044b6d0, lm 2 */
+    cgs.media.railCoreShader = trap_R_RegisterShader("railCore", R_IMAGE_TRACK_DEBUG);   /* 0x3044b6c8, lm 1 (EBP=1 at the call site) */
 
     /* Second cgame media batch (black/white and friends). */
     CG_RegisterScoreboardGraphics();
@@ -226,7 +212,7 @@ void CG_RegisterGraphics(void)
      * at 0x3002c5fd puts that handle into 0x3044bba4 — the slot's mechanical
      * label "markShadowFadeShader" predates this proof; it actually holds the
      * wake material handle. */
-    cgs.media.shadowMarkShader     = trap_R_RegisterShader("markShadow", R_IMAGE_TRACK_EFFECT);   /* 0x3044bb9c, lm 4 */
+    cgs.media.shadowMarkShader = trap_R_RegisterShader("markShadow", R_IMAGE_TRACK_EFFECT);   /* 0x3044bb9c, lm 4 */
     cgs.media.wakeMarkShader = trap_R_RegisterShader("wake", R_IMAGE_TRACK_EFFECT);         /* 0x3044bba4, lm 4 */
 
     /* " - inline models" phase banner. */
@@ -234,35 +220,28 @@ void CG_RegisterGraphics(void)
 
     /* Inline "*N" brush models: for each of trap_CM_NumInlineModels() models present,
      * register "*i" and store its midpoint. */
-    cgs.numInlineModels = coduo_int32_from_bits(
-        (uint32_t)trap_CM_NumInlineModels());
-    if (cgs.numInlineModels > 1) {
-        for (i = 1; i < cgs.numInlineModels; i++) {
-            char name[10];
-            vec3_t mins, maxs; /* trap out-params: 0x3002c673 LEA [ESP+0x54] (arg2, mins),
-                                * 0x3002c66e LEA [ESP+0x40] (arg3, maxs) */
-            int32_t model;
-            int axis;
+    cgs.numInlineModels = coduo_int32_from_bits((uint32_t)trap_CM_NumInlineModels());
+    for (i = 1; i < cgs.numInlineModels; i++) {
+        char name[10];
+        vec3_t mins, maxs; /* trap out-params: 0x3002c673 LEA [ESP+0x54] (arg2, mins),
+                            * 0x3002c66e LEA [ESP+0x40] (arg3, maxs) */
+        int32_t j;
 
-            Com_sprintf(name, sizeof(name), "*%i", i);          /* "*1", "*2", ... */
-            model = trap_R_RegisterModel(name, 7);
-            /* 0x3002c67b: MOV [EBP*4+0x30448de8],EAX executes BEFORE the trap
-             * CALL at 0x3002c682 — the stored handle is trap_R_RegisterModel's
-             * return; the trap's own return value is discarded. */
-            cgs.inlineDrawModel[i] = model;
-            /* trap CG_R_MODEL_BOUNDS (0x4d): fills the two bounds vec3s read by
-             * the midpoint loop below (args model, &mins, &maxs). */
-            (void)cgame_syscall(CG_R_MODEL_BOUNDS, model,
-                                (intptr_t)mins, (intptr_t)maxs);
-            /* Per axis the x87 computes: FLD maxs; FSUB mins; FMUL 0.5(double
-             * @0x3007bd28); FADD mins; FSTP(float) — i.e. (maxs - mins) * 0.5
-             * + mins = the box midpoint, with the multiply/add carried in
-             * extended precision and rounded to float on store. Preserved as a
-             * double-precision expression cast to float. */
-            for (axis = 0; axis < 3; axis++) {
-                cgs.inlineModelMidpoints[i][axis] =
-                    (float)(((double)maxs[axis] - mins[axis]) * 0.5 + mins[axis]);
-            }
+        Com_sprintf(name, sizeof(name), "*%i", i);          /* "*1", "*2", ... */
+        /* 0x3002c67b: MOV [EBP*4+0x30448de8],EAX executes BEFORE the trap
+         * CALL at 0x3002c682 — the stored handle is trap_R_RegisterModel's
+         * return; the trap's own return value is discarded. */
+        cgs.inlineDrawModel[i] = trap_R_RegisterModel(name, R_IMAGE_TRACK_MODEL);
+        /* trap CG_R_MODEL_BOUNDS (0x4d): fills the two bounds vec3s read by
+         * the midpoint loop below (args model, &mins, &maxs). */
+        trap_R_ModelBounds(cgs.inlineDrawModel[i], mins, maxs);
+        /* Per axis the x87 computes: FLD maxs; FSUB mins; FMUL 0.5(double
+         * @0x3007bd28); FADD mins; FSTP(float) — i.e. (maxs - mins) * 0.5
+         * + mins = the box midpoint, with the multiply/add carried in
+         * extended precision and rounded to float on store. Preserved as a
+         * double-precision expression cast to float. */
+        for (j = 0; j < 3; j++) {
+            cgs.inlineModelMidpoints[i][j] = (float)(((double)maxs[j] - mins[j]) * 0.5 + mins[j]);
         }
     }
 
@@ -272,9 +251,11 @@ void CG_RegisterGraphics(void)
      * the fixed CS_* base keeps the index in range, so the error path never fires here). A
      * nonempty string is registered; the parallel handle table stores the result. */
     CG_LoadingString(" - server models");
-    for (i = 0; i < NUM_GAME_MODELS; i++) {
-        const char *cs = CG_ConfigString(CS_MODELS + i + 1);
-        if (cs[0] == '\0') {
+    for (i = 1; i <= NUM_GAME_MODELS; i++) {
+        const char *modelName;
+
+        modelName = CG_ConfigString(CS_MODELS + i);
+        if (!modelName[0]) {
             /* 0x3002c72f JZ 0x3002c750: the first EMPTY config string
              * terminates the whole loop (classic "if (!cs[0]) break;"),
              * jumping to the effects-loop setup. */
@@ -282,34 +263,38 @@ void CG_RegisterGraphics(void)
         }
         /* EDI begins at 0x304480e8 = &cgs.gameModels[1], while ESI begins at
          * CS_MODELS + 1 (0x196); element 0 is the empty-model sentinel. */
-        cgs.gameModels[i + 1] = trap_R_RegisterModel(cs, 7);
+        cgs.gameModels[i] = trap_R_RegisterModel(modelName, R_IMAGE_TRACK_MODEL);
     }
 
     /* Precache the CS_EFFECTS config strings into cgs.effectDefs[1..79]; effect id 0 is unused
      * (the loop base pointer is &cgs.effectDefs[1] at 0x304484e8). */
     for (i = 1; i <= NUM_EFFECTS; i++) {
-        const char *cs = CG_ConfigString(CS_EFFECTS + i);
-        if (cs[0] == '\0') {
+        const char *effectName;
+
+        effectName = CG_ConfigString(CS_EFFECTS + i);
+        if (!effectName[0]) {
             /* 0x3002c788 JZ 0x3002c7aa: empty string terminates the loop,
              * jumping to the shellshock-loop setup. */
             break;
         }
-        cgs.effectDefs[i] = (uint32_t)trap_FX_RegisterEffect(cs);
+        cgs.effectDefs[i] = (uint32_t)trap_FX_RegisterEffect(effectName);
     }
 
     /* Precache the CS_SHELLSHOCKS config strings into cgs.shellshocks[0..14 + 1]. */
-    for (i = 0; i < NUM_SHELLSHOCKS; i++) {
-        const char *cs = CG_ConfigString(CS_SHELLSHOCKS + i + 1);
-        if (cs[0] == '\0') {
+    for (i = 1; i <= NUM_SHELLSHOCKS; i++) {
+        const char *shockName;
+
+        shockName = CG_ConfigString(CS_SHELLSHOCKS + i);
+        if (!shockName[0]) {
             /* 0x3002c7e5 JZ 0x3002c817: empty string terminates the loop,
              * jumping to the code after it (CG_RegisterImpactEffects). */
             break;
         }
-        if (CG_LoadShellShockCvars(cs) == 0) {
+        if (!CG_LoadShellShockCvars(shockName)) {
             /* 0x3002c7f8: CG_Error(fmt, cs) directly (fmt + one arg), NOT via va. */
-            CG_Error("couldn't register shell shock '%s' -- see console\n", cs);
+            CG_Error("couldn't register shell shock '%s' -- see console\n", shockName);
         }
-        CG_SetShellShockParmsFromCvars(&cgs.shellshocks[i + 1]);
+        CG_SetShellShockParmsFromCvars(&cgs.shellshocks[i]);
     }
 
     /*
@@ -326,31 +311,20 @@ void CG_RegisterGraphics(void)
      * string twice, so both stores are preserved deliberately — not a reconstruction error.
      */
     CG_RegisterImpactEffects();
+
     cgs.media.fleshImpactEffect = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/impacts/flesh_hit_noblood.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_SAND] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_sand.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_GRASS] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_grass.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_DIRT] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_dirt.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_ROCK] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_rock.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_SNOW] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_snow.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_SNOW_ALT] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_snow.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_SAND] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_sand.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_GRASS] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_grass.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_DIRT] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_dirt.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_ROCK] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_rock.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_SNOW] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_snow.efx"));
-    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_SNOW_ALT] =
-        coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_snow.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_SAND] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_sand.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_GRASS] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_grass.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_DIRT] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_dirt.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_ROCK] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_rock.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_SNOW] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_snow.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_TANK_SNOW_ALT] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_tanktread_snow.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_SAND] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_sand.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_GRASS] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_grass.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_DIRT] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_dirt.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_ROCK] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_rock.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_SNOW] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_snow.efx"));
+    cgs.media.vehicleTreadEffects[VEH_TREAD_EFFECT_JEEP_SNOW_ALT] = coduo_int32_from_bits((uint32_t)trap_FX_RegisterEffect("fx/map_mp/mp_jeepwheel_snow.efx"));
 
     /* " - game media done" phase banner (final CG_LoadingString + trap_UpdateScreen). */
     CG_LoadingString(" - game media done");

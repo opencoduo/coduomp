@@ -124,11 +124,16 @@ qboolean CG_DrawFollow(void)
     /* 0x3001bee3 snapshots cg.snap before writing the color, then uses that
      * exact pointer for both the flag and followed-client-number reads. */
     snapshot_t *snap = cg.snap;
-    vec4_t color = {1.0f, 1.0f, 1.0f, 1.0f};
+    vec4_t color;
     const char *name;
     const char *text;
     int32_t width;
     float x;
+
+    color[0] = 1.0f;
+    color[1] = 1.0f;
+    color[2] = 1.0f;
+    color[3] = 1.0f;
 
     /* Only draw the banner while following another client in first person. */
     if (!(snap->ps.playerStateFlags & PSF_FOLLOWING)) {
@@ -140,10 +145,7 @@ qboolean CG_DrawFollow(void)
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         const int32_t clientNum = snap->ps.psClientNum;
         if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_DrawFollowingMessage: "
-                      "invalid client number %i",
-                      clientNum);
+            Com_Error(ERR_DROP, "\x15" "CG_DrawFollowingMessage: " "invalid client number %i", clientNum);
             return qfalse;
         }
         clientInfo_t *elem = &bgs.clientinfo[clientNum];
@@ -151,34 +153,22 @@ qboolean CG_DrawFollow(void)
     }
 
     /* Localize "following <name>" through the config-string localize service. */
-    text = (const char *)(intptr_t)cgame_syscall(CG_SE_LOCALIZE_MESSAGE,
-                                                 (intptr_t)va(CG_FOLLOW_FORMAT, name),
+    text = (const char *)(intptr_t)cgame_syscall(CG_SE_LOCALIZE_MESSAGE, (intptr_t)va(CG_FOLLOW_FORMAT, name),
                                                  (intptr_t)CG_FOLLOW_KEY);
 
     /* Measure the localized banner at the draw scale (trap 52). */
-    width = coduo_int32_from_bits((uint32_t)cgame_syscall(
-        CG_R_TEXT_WIDTH, (intptr_t)text, CG_FOLLOW_STYLE,
-        CG_FloatBits(CG_FOLLOW_SCALE), 0));
+    width = coduo_int32_from_bits((uint32_t)cgame_syscall(CG_R_TEXT_WIDTH, (intptr_t)text, CG_FOLLOW_STYLE,
+                                                          CG_FloatBits(CG_FOLLOW_SCALE), 0));
 
     /* Center horizontally: SUB wraps in a dword before FILD, then the x87 value
      * is multiplied by the binary32 0.5 constant and stored as binary32. */
     {
-        int32_t centeredWidth = coduo_int32_from_bits(
-            (uint32_t)CG_FOLLOW_SCREEN_WIDTH - (uint32_t)width);
-        x = (float)((WIDE_FLOAT)centeredWidth *
-                    (WIDE_FLOAT)CG_FOLLOW_HALF);
+        int32_t centeredWidth = coduo_int32_from_bits((uint32_t)CG_FOLLOW_SCREEN_WIDTH - (uint32_t)width);
+        x = (float)((WIDE_FLOAT)centeredWidth * (WIDE_FLOAT)CG_FOLLOW_HALF);
     }
 
-    cgame_syscall(CG_R_TEXT_PAINT,
-                  CG_FloatBits(x),
-                  CG_FloatBits(CG_FOLLOW_Y),
-                  CG_FOLLOW_STYLE,
-                  CG_FloatBits(CG_FOLLOW_SCALE),
-                  (intptr_t)color,
-                  (intptr_t)text,
-                  0,
-                  0,
-                  CG_FOLLOW_MODE);
+    cgame_syscall(CG_R_TEXT_PAINT, CG_FloatBits(x), CG_FloatBits(CG_FOLLOW_Y), CG_FOLLOW_STYLE,
+                  CG_FloatBits(CG_FOLLOW_SCALE), (intptr_t)color, (intptr_t)text, 0, 0, CG_FOLLOW_MODE);
 
     return qtrue;
 }

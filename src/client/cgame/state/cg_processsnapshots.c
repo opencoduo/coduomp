@@ -46,6 +46,7 @@
 
 void CG_ProcessSnapshots(void)
 {
+    snapshot_t *snap;
     int32_t n;
 
     /* 3003d2d0..3003d2e6: cgame_syscall(CG_GET_CURRENT_SNAPSHOT_NUMBER, &n,
@@ -71,46 +72,29 @@ void CG_ProcessSnapshots(void)
 
     /* 3003d30f..3003d322: if we have no current snapshot yet, run the initial-install
      * loop; otherwise jump straight to the transition loop below. */
-    if (cg.snap == NULL) {
-        /* 3003d328..3003d3a9: keep reading snapshots until one installs as cg.snap. */
-        do {
-            snapshot_t *snap = CG_ReadNextSnapshot();  /* 3003d328 */
-            if (snap == NULL) {
-                /* 3003d331: no snapshot available at all — done for this frame. */
-                return;
-            }
+    /* 3003d328..3003d3a9: keep reading snapshots until one installs as cg.snap. */
+    /* 3003d3a2..3003d3a9: retry until a snapshot actually became cg.snap. */
+    while (!cg.snap) {
+        snap = CG_ReadNextSnapshot();  /* 3003d328 */
+        if (!snap) {
+            /* 3003d331: no snapshot available at all — done for this frame. */
+            return;
+        }
 
-            /* 3003d337: an inactive snapshot cannot become the initial cg.snap;
-             * fall through to the "still no cg.snap?" retest and loop again. */
-            if ((snap->snapFlags & SNAPFLAG_NOT_ACTIVE) == 0) {
-                /* 3003d33c: install this snapshot as the current one. */
-                cg.snap = snap;
-
-                /* 3003d342..3003d34f: seed the client time bases from its serverTime. */
-                cg.time = snap->serverTime;
-                cg_effectTime = snap->serverTime;
-                cg.oldTime = snap->serverTime;
-
-                /* 3003d354..3003d370: clear cg_entities[i]+0x1e8. */
-                for (int32_t i = 0; i < MAX_GENTITIES; i++) {
-                    cg_entities[i].currentValid = 0;
-                }
-
-                /* 3003d372..3003d38c: restore full master sound volume
-                 * immediately. The float is materialized on the stack and pushed
-                 * as its raw bit pattern, matching the i386 code exactly. */
-                cgame_syscall(CG_MSS_FADE_ALL_SOUNDS,
-                              CG_FloatBits(1.0f), 0);
-
-                /* 3003d38f..3003d39d: finish the transition for this first snapshot. */
-                CG_Respawn();
-                CG_SetNextSnap(snap);
-                CG_TransitionSnapshot();
-            }
-
-            /* 3003d3a2..3003d3a9: retry until a snapshot actually became cg.snap. */
-        } while (cg.snap == NULL);
-
+        /* 3003d337: an inactive snapshot cannot become the initial cg.snap;
+         * fall through to the "still no cg.snap?" retest and loop again. */
+        if (!(snap->snapFlags & SNAPFLAG_NOT_ACTIVE)) {
+            /* 3003d33c: install this snapshot as the current one. */
+            /* 3003d342..3003d34f: seed the client time bases from its serverTime. */
+            /* 3003d354..3003d370: clear cg_entities[i]+0x1e8. */
+            /* 3003d372..3003d38c: restore full master sound volume
+             * immediately. The float is materialized on the stack and pushed
+             * as its raw bit pattern, matching the i386 code exactly. */
+            CG_SetInitialSnapshot(snap);
+            /* 3003d38f..3003d39d: finish the transition for this first snapshot. */
+            CG_SetNextSnap(snap);
+            CG_TransitionSnapshot();
+        }
     }
 
     /* 3003d322 jumps here when cg.snap was already installed, and the initial-
@@ -121,20 +105,20 @@ void CG_ProcessSnapshots(void)
 
     /* 3003d3c0..3003d443: transition loop. Step cg.snap/cg.nextSnap forward until
      * cg.time falls inside the current snapshot pair's time window. */
-    for (;;) {
+    do {
         /* 3003d3c0..3003d3cb: if next != current we already have a pending next
          * snapshot; skip straight to the window check. */
         if (cg.nextSnap == cg.snap) {
             /* 3003d3cd: pull a fresh next snapshot. */
-            snapshot_t *snap = CG_ReadNextSnapshot();
-            if (snap == NULL) {
+            snap = CG_ReadNextSnapshot();
+            if (!snap) {
                 /* 3003d3d6 -> 3003d448: no newer snapshot; finalize with a clamp. */
                 break;
             }
 
             /* 3003d3dd..3003d3e4: a toggle of SNAPFLAG_SERVERCOUNT between the current
              * snapshot and the new one marks a server restart. */
-            if (((snap->snapFlags ^ cg.snap->snapFlags) & SNAPFLAG_SERVERCOUNT) != 0) {
+            if ((snap->snapFlags ^ cg.snap->snapFlags) & SNAPFLAG_SERVERCOUNT) {
                 /* 3003d3e6..3003d3fb: full reset — reinstall from scratch and restart
                  * the loop. CG_SetInitialSnapshot receives `snap` in EAX. */
                 CG_SetInitialSnapshot(snap);
@@ -144,8 +128,7 @@ void CG_ProcessSnapshots(void)
             }
 
             /* 3003d3fd..3003d40f: same server session — guard against backwards time. */
-            if (coduo_int32_from_bits((uint32_t)snap->serverTime -
-                                 (uint32_t)cg.snap->serverTime) < 0) {
+            if (coduo_int32_from_bits((uint32_t)snap->serverTime - (uint32_t)cg.snap->serverTime) < 0) {
                 CG_Error("CG_ProcessSnapshots: Server time went backwards");
             }
 
@@ -155,29 +138,28 @@ void CG_ProcessSnapshots(void)
 
         /* 3003d41b..3003d43c: exit the loop once cg.time sits within the window,
          * i.e. cg.time >= cg.snap.serverTime AND cg.time < cg.nextSnap.serverTime.
-         * The i386 forms both as signed subtractions and tests the sign bit (JS). */
-        if (coduo_wrap_sub_i32(cg.time, cg.snap->serverTime) >= 0) {
-            if (coduo_wrap_sub_i32(cg.time, cg.nextSnap->serverTime) < 0) {
-                /* 3003d43c: cg.time is before the next snapshot — window found. */
-                break;
-            }
+         * The i386 forms both as signed subtractions and tests the sign bit (JS).
+         * 3003d43c: cg.time is before the next snapshot — window found. */
+        if (coduo_wrap_sub_i32(cg.time, cg.snap->serverTime) >= 0 && coduo_wrap_sub_i32(cg.time, cg.nextSnap->serverTime) < 0) {
+            break;
         }
 
         /* 3003d43e..3003d443: cg.time is at/after cg.nextSnap.serverTime (or before
          * cg.snap.serverTime); reset entities and step to the next pair. */
         CG_TransitionSnapshot();
-    }
+    } while (1);
 
     /* 3003d448..3003d466: final clamp. If cg.time is still behind cg.snap.serverTime,
      * snap cg.time (and cg_effectTime) forward to it so nothing runs before the
      * installed snapshot's time. Reached both from the break above (with EAX = cg.time)
      * and from the CG_ReadNextSnapshot==NULL exit (which loads cg.time at 0x3003d448). */
     {
-        int32_t snapServerTime = cg.snap->serverTime;
+        int32_t serverTime = cg.snap->serverTime;
+
         /* 3003d456..3003d458: JNS -> skip when cg.time >= cg.snap.serverTime. */
-        if (coduo_wrap_sub_i32(cg.time, snapServerTime) < 0) {
-            cg.time = snapServerTime;
-            cg_effectTime = snapServerTime;
+        if (coduo_wrap_sub_i32(cg.time, serverTime) < 0) {
+            cg.time = serverTime;
+            cg_effectTime = serverTime;
         }
     }
     /* 3003d466..3003d46a: POP ESI; ADD ESP,8; RET. */

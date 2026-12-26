@@ -6,19 +6,12 @@
 
 void CG_LoadVoiceChats(void)
 {
-    int32_t memoryBefore = coduo_int32_from_bits(
-        (uint32_t)trap_MemoryRemaining());
+    int32_t memoryBefore = coduo_int32_from_bits((uint32_t)trap_MemoryRemaining());
+    int32_t memoryAfter;
 
-    CG_ParseVoiceChats("mp/axis_chat.voice",
-                       &cg_voiceChatTables[0],
-                       CG_MAX_VOICE_CHATS);
-    CG_ParseVoiceChats("mp/allies_chat.voice",
-                       &cg_voiceChatTables[1],
-                       CG_MAX_VOICE_CHATS);
+    CG_ParseVoiceChats("mp/axis_chat.voice", &cg_voiceChatTables[0], CG_MAX_VOICE_CHATS);
+    CG_ParseVoiceChats("mp/allies_chat.voice", &cg_voiceChatTables[1], CG_MAX_VOICE_CHATS);
 
-    int32_t memoryAfter = coduo_int32_from_bits(
-        (uint32_t)trap_MemoryRemaining());
-    CG_Printf("voice chat memory size = %d\n",
-                     coduo_int32_from_bits((uint32_t)memoryBefore -
-                                      (uint32_t)memoryAfter));
+    memoryAfter = coduo_int32_from_bits((uint32_t)trap_MemoryRemaining());
+    CG_Printf("voice chat memory size = %d\n", coduo_int32_from_bits((uint32_t)memoryBefore - (uint32_t)memoryAfter));
 }

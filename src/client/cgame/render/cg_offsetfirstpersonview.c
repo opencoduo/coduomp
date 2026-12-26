@@ -34,8 +34,11 @@ static const vec3_t cg_firstPersonTraceMaxs = {  8.0f,  8.0f,  8.0f };
 
 void CG_OffsetFirstPersonView(void)
 {
-    bg_view_angle_state_t state;
+    float *origin;
+    float *angles;
     vec3_t offset = { 0.0f, 0.0f, 0.0f };
+    float delta;
+    float f;
 
     /* 0x3003fb60..0x3003fb74: the incoming snapshot's embedded pmType is the
      * early gate. The branch happens after the register saves in machine code,
@@ -44,38 +47,41 @@ void CG_OffsetFirstPersonView(void)
         return;
     }
 
+    origin = cg.refdef.vieworg;
+    angles = cg.refdefViewAngles;
+
     /* 0x3003fb7a..0x3003fbe4: the damage-kick time values are expressed relative
      * to the player-state tail time base. The first delta is zero when there has
      * not yet been a directional damage event. */
-    state.ps = &cg.predictedPlayerState;
-    state.viewKickStartTime =
-        (cg.damageDirLatestServerTime != 0)
-            ? (int32_t)((uint32_t)cg.damageDirLatestServerTime -
-                        (uint32_t)cg.predictedPlayerState.deltaTime)
-            : 0;
-    state.time =
-        coduo_wrap_sub_i32(cg.time, cg.predictedPlayerState.deltaTime);
-    state.viewKickPitch = cg.v_dmg_pitch;
-    state.viewKickRoll = cg.v_dmg_roll;
-    state.speed = cg.xyspeed;
+    {
+        bg_view_angle_state_t state;
 
-    BG_CalculateViewAngles(&state, offset);
-
-    cg.refdefViewAngles[0] += offset[0];
-    cg.refdefViewAngles[1] += offset[1];
-    cg.refdefViewAngles[2] += offset[2];
+        state.ps = &cg.predictedPlayerState;
+        if (cg.damageDirLatestServerTime) {
+            state.viewKickStartTime = (int32_t)((uint32_t)cg.damageDirLatestServerTime - (uint32_t)cg.predictedPlayerState.deltaTime);
+        } else {
+            state.viewKickStartTime = 0;
+        }
+        state.time = coduo_wrap_sub_i32(cg.time, cg.predictedPlayerState.deltaTime);
+        state.viewKickPitch = cg.v_dmg_pitch;
+        state.viewKickRoll = cg.v_dmg_roll;
+        state.speed = cg.xyspeed;
+        BG_CalculateViewAngles(&state, offset);
+    }
+    angles[0] += offset[0];
+    angles[1] += offset[1];
+    angles[2] += offset[2];
 
     /* 0x3003fbf3..0x3003fc44: the in-vehicle bit substitutes a fixed 28-unit
      * view height. Any vehicle-bob flag then suppresses the remaining ordinary
      * first-person effects. */
-    if ((cg.predictedPlayerState.entityStateFlags & EF_IN_VEHICLE) != 0) {
-        cg.refdef.vieworg[2] += 28.0f;
+    if (cg.predictedPlayerState.entityStateFlags & EF_IN_VEHICLE) {
+        origin[2] += 28.0f;
     } else {
-        cg.refdef.vieworg[2] += cg.predictedPlayerState.viewHeightCurrent;
+        origin[2] += cg.predictedPlayerState.viewHeightCurrent;
     }
 
-    if ((cg.predictedPlayerState.entityStateFlags &
-         EF_RESTRICTED_MASK) != 0) {
+    if (cg.predictedPlayerState.entityStateFlags & EF_RESTRICTED_MASK) {
         return;
     }
 
@@ -83,62 +89,37 @@ void CG_OffsetFirstPersonView(void)
      * 19 units forward at full ADS and trace an 8-unit box from the eye to it.
      * The wrapper's +0x2e result byte gates whether its returned end position is
      * accepted. */
-    if (bg_weaponInfos[cg.snap->ps.currentWeapon]->weaponClass ==
-            WEAPCLASS_LMG &&
-        cg.predictedPlayerState.adsFraction != 0.0f) {
-        vec3_t angles = {
-            0.0f,
-            cg.predictedPlayerState.proneDirection,
-            0.0f
-        };
+    if (bg_weaponInfos[cg.snap->ps.currentWeapon]->weaponClass == WEAPCLASS_LMG && cg.predictedPlayerState.adsFraction != 0.0f) {
+        vec3_t proneAngles;
         vec3_t forward;
-        vec3_t traceEnd;
+        vec3_t end;
         trace_t trace;
         float distance;
 
-        AngleVectors(angles, forward, NULL, NULL);
+        proneAngles[0] = 0.0f;
+        proneAngles[1] = cg.predictedPlayerState.proneDirection;
+        proneAngles[2] = 0.0f;
+        AngleVectors(proneAngles, forward, NULL, NULL);
         distance = cg.predictedPlayerState.adsFraction * 19.0f;
         /* 0x3003fcc9..0x3003fcfb keeps each multiply/add wide until the
          * endpoint component's binary32 store. */
-        traceEnd[0] = (float)((WIDE_FLOAT)cg.refdef.vieworg[0] + (WIDE_FLOAT)distance * forward[0]);
-        traceEnd[1] = (float)((WIDE_FLOAT)cg.refdef.vieworg[1] + (WIDE_FLOAT)distance * forward[1]);
-        traceEnd[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)distance * forward[2]);
-
-        CG_Trace(
-            CG_FIRST_PERSON_TRACE_HANDLE,
-            traceEnd,
-            cg_firstPersonTraceMaxs,
-            &trace,
-            cg.refdef.vieworg,
-            cg_firstPersonTraceMins,
-            cg.snap->ps.psClientNum);
-
-        if (trace.allsolid == 0) {
-            memcpy(cg.refdef.vieworg, trace.endpos, sizeof(cg.refdef.vieworg));
+        end[0] = (float)((WIDE_FLOAT)origin[0] + (WIDE_FLOAT)distance * forward[0]);
+        end[1] = (float)((WIDE_FLOAT)origin[1] + (WIDE_FLOAT)distance * forward[1]);
+        end[2] = (float)((WIDE_FLOAT)origin[2] + (WIDE_FLOAT)distance * forward[2]);
+        CG_Trace(CG_FIRST_PERSON_TRACE_HANDLE, end, cg_firstPersonTraceMaxs, &trace, origin, cg_firstPersonTraceMins, cg.snap->ps.psClientNum);
+        if (!trace.allsolid) {
+            memcpy(origin, trace.endpos, sizeof(cg.refdef.vieworg));
         }
     }
 
     /* 0x3003fd4a..0x3003fec8: add vertical bob directly, then aim the horizontal
      * bob along the exact Euler-derived direction emitted by the three FSINCOS
      * pairs. */
-    /* 0x3003fd69: the raw ST0 return is rounded to a float slot BEFORE the
-     * vieworg[2] add (FSTP [ESP+0x18]; FADD; FSTP). */
-    float verticalBob =
-        (float)BG_GetVerticalBobFactor(&cg.predictedPlayerState,
-                                       cg.bobCyclePhase,
-                                       cg.xyspeed,
-                                       cg_bobMax_vmCvar.value);
-    cg.refdef.vieworg[2] += verticalBob;
-
     {
-        float horizontalBob =
-            BG_GetHorizontalBobFactor(&cg.predictedPlayerState,
-                                      cg.bobCyclePhase,
-                                      cg.xyspeed,
-                                      cg_bobMax_vmCvar.value);
-        float yaw = cg.refdefViewAngles[1] * CG_DEG2RAD;
-        float pitch = cg.refdefViewAngles[0] * CG_DEG2RAD;
-        float roll = cg.refdefViewAngles[2] * CG_DEG2RAD;
+        float bob;
+        float yaw;
+        float pitch;
+        float roll;
         float sinYaw;
         float cosYaw;
         float sinPitch;
@@ -146,7 +127,16 @@ void CG_OffsetFirstPersonView(void)
         float sinRoll;
         float cosRoll;
         float sinRollSinPitch;
-        vec3_t bobDirection;
+        vec3_t right;
+
+        /* 0x3003fd69: the raw ST0 return is rounded to a float slot BEFORE the
+         * vieworg[2] add (FSTP [ESP+0x18]; FADD; FSTP). */
+        delta = (float)BG_GetVerticalBobFactor(&cg.predictedPlayerState, cg.bobCyclePhase, cg.xyspeed, cg_bobMax_vmCvar.value);
+        origin[2] += delta;
+        bob = BG_GetHorizontalBobFactor(&cg.predictedPlayerState, cg.bobCyclePhase, cg.xyspeed, cg_bobMax_vmCvar.value);
+        yaw = angles[1] * CG_DEG2RAD;
+        pitch = angles[0] * CG_DEG2RAD;
+        roll = angles[2] * CG_DEG2RAD;
 
         coduo_x87_sincosf(yaw, &sinYaw, &cosYaw);
         coduo_x87_sincosf(pitch, &sinPitch, &cosPitch);
@@ -155,14 +145,14 @@ void CG_OffsetFirstPersonView(void)
 
         /* 0x3003fe4e..0x3003fe7c stores the two differences only after
          * both products; sinRollSinPitch was already rounded above. */
-        bobDirection[0] = (float)((WIDE_FLOAT)cosRoll * sinYaw - (WIDE_FLOAT)sinRollSinPitch * cosYaw);
-        bobDirection[1] = (float)(-(WIDE_FLOAT)cosRoll * cosYaw - (WIDE_FLOAT)sinRollSinPitch * sinYaw);
-        bobDirection[2] = -sinRoll * cosPitch;
+        right[0] = (float)((WIDE_FLOAT)cosRoll * sinYaw - (WIDE_FLOAT)sinRollSinPitch * cosYaw);
+        right[1] = (float)(-(WIDE_FLOAT)cosRoll * cosYaw - (WIDE_FLOAT)sinRollSinPitch * sinYaw);
+        right[2] = -sinRoll * cosPitch;
 
         /* 0x3003fe92..0x3003fec8 rounds after each complete origin update. */
-        cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)cg.refdef.vieworg[0] + (WIDE_FLOAT)horizontalBob * bobDirection[0]);
-        cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)cg.refdef.vieworg[1] + (WIDE_FLOAT)horizontalBob * bobDirection[1]);
-        cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)horizontalBob * bobDirection[2]);
+        origin[0] = (float)((WIDE_FLOAT)origin[0] + (WIDE_FLOAT)bob * right[0]);
+        origin[1] = (float)((WIDE_FLOAT)origin[1] + (WIDE_FLOAT)bob * right[1]);
+        origin[2] = (float)((WIDE_FLOAT)origin[2] + (WIDE_FLOAT)bob * right[2]);
     }
 
     /* 0x3003fe37..0x3003ff53: the local impact kick rises for 150 ms and falls
@@ -171,34 +161,28 @@ void CG_OffsetFirstPersonView(void)
      * elapsed value. */
     {
         int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.landTime);
-        float elapsedFloat = (float)elapsed;
-        float phase;
 
-        if (elapsedFloat < 0.0f) {
+        delta = (float)elapsed;
+        if (delta < 0.0f) {
             cg.landTime = coduo_wrap_sub_i32(cg.time, CG_IMPACT_KICK_TOTAL_MS);
         }
-
-        if (elapsedFloat < (float)CG_IMPACT_KICK_RISE_MS) {
-            phase = elapsedFloat / (float)CG_IMPACT_KICK_RISE_MS;
-            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)cg.landChange * phase);
-        } else if (elapsedFloat < (float)CG_IMPACT_KICK_TOTAL_MS) {
-            /* 0x3003ff25/0x3003ff2b: (elapsedFloat - 150.0f) is rounded to a float
+        if (delta < (float)CG_IMPACT_KICK_RISE_MS) {
+            f = delta / (float)CG_IMPACT_KICK_RISE_MS;
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)cg.landChange * f);
+        } else if (delta < (float)CG_IMPACT_KICK_TOTAL_MS) {
+            /* 0x3003ff25/0x3003ff2b: (delta - 150.0f) is rounded to a float
              * slot and reloaded at 0x3003ff2f before the divide (Class 1). */
-            float fallElapsed = elapsedFloat - (float)CG_IMPACT_KICK_RISE_MS;
+            delta = delta - (float)CG_IMPACT_KICK_RISE_MS;
             /* 0x3003ff2f..0x3003ff53 retains divide/subtract precision until
-             * the phase store, then multiply/add precision until the Z store. */
-            phase = (float)(1.0L - (WIDE_FLOAT)fallElapsed / CG_IMPACT_KICK_FALL_MS);
-            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)cg.landChange * phase);
+             * the f store, then multiply/add precision until the Z store. */
+            f = (float)(1.0L - (WIDE_FLOAT)delta / CG_IMPACT_KICK_FALL_MS);
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] + (WIDE_FLOAT)cg.landChange * f);
         }
     }
 
     CG_StepOffset();
 
-    AddLeanToPosition(cg.refdef.vieworg,
-                          cg.refdefViewAngles[1],
-                          cg.predictedPlayerState.leanFraction,
-                          16.0f,
-                          20.0f);
+    AddLeanToPosition(origin, angles[1], cg.predictedPlayerState.leanFraction, 16.0f, 20.0f);
 
     /* 0x3003ff7f..0x3003ffad: never allow the final eye Z below origin.z+8. */
     {

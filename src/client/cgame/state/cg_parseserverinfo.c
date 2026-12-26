@@ -40,17 +40,15 @@
 
 void CG_ParseServerinfo(void)
 {
+    const char *info;
+
     /* 0x30038382/0x30038389: config string 0 = serverinfo. */
-    const char *info =
-        &cgs.gameState.stringData[cgs.gameState.stringOffsets[CS_SERVERINFO]];
+    info = CG_ConfigString(CS_SERVERINFO);
 
     /* 0x30038394..0x300383ab */
-    Q_strncpyz(cgs.hostname, Info_ValueForKey(info, sv_hostnameInfoKey),
-               sizeof(cgs.hostname));
-
+    Q_strncpyz(cgs.hostname, Info_ValueForKey(info, sv_hostnameInfoKey), sizeof(cgs.hostname));
     /* 0x300383ae..0x300383c4 */
-    Q_strncpyz(cgs.gametype, Info_ValueForKey(info, g_gametypeInfoKey),
-               sizeof(cgs.gametype));
+    Q_strncpyz(cgs.gametype, Info_ValueForKey(info, g_gametypeInfoKey), sizeof(cgs.gametype));
 
     /* 0x300383c7..0x300383e1: only force the cvar on first parse. */
     if (cgs.localServer == 0) {
@@ -61,6 +59,5 @@ void CG_ParseServerinfo(void)
     cgs.maxclients = coduo_crt_atoi(Info_ValueForKey(info, sv_maxClientsInfoKey));
 
     /* 0x300383f6..0x3003841c */
-    Com_sprintf(cgs.mapname, sizeof(cgs.mapname), mpMapBspPathFormat,
-               Info_ValueForKey(info, mapNameInfoKey));
+    Com_sprintf(cgs.mapname, sizeof(cgs.mapname), mpMapBspPathFormat, Info_ValueForKey(info, mapNameInfoKey));
 }
