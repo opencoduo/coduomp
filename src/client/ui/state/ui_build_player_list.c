@@ -27,6 +27,11 @@ void UI_BuildPlayerList(void)
                          sizeof(serverInfo));
     maxClients =
         coduo_crt_atoi(Info_ValueForKey(serverInfo, "sv_maxclients"));
+    /* NOT_FROM_ORIGINAL_SOURCE: snapshot client numbers stay below MAX_CLIENTS,
+     * so no later number can have a name; stop there for any server count. */
+    if (maxClients > MAX_CLIENTS) {
+        maxClients = MAX_CLIENTS;
+    }
     ui_playerCount = 0;
 
     for (clientNum = 0; clientNum < maxClients; ++clientNum) {
