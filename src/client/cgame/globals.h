@@ -1891,6 +1891,8 @@ extern int32_t bg_numWeapons;
  * allocated via engine syscall 0xcb in FUN_30010df0. Each element is a
  * weaponInfo_t* whose pickupName field is at +0x4 (see BG_GetWeaponIndexForName). */
 extern weaponInfo_t **bg_weaponInfos;
+/* NOT_FROM_ORIGINAL_SOURCE: true when weapon names a loaded bg_weaponInfos entry (0 is the empty weapon). */
+qboolean cgame_compat_weapon_is_registered(int32_t weapon);
 /*
  * cgWeaponInfo_t — the cgame-side per-weapon registration/visual record and its
  * array cg_weaponInfos (0x30413580). Distinct from the bg_weaponInfos pointer

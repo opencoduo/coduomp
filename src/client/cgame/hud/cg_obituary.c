@@ -83,7 +83,8 @@ void CG_Obituary(centity_t *self)
     case CG_OBIT_MOD_BINOCULARS:  killIcon = "gfx/icons/hud@bino_owned"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
     default: break;
         }
-    } else {
+    } else if (cgame_compat_weapon_is_registered((int32_t)meansOfDeath) != qfalse) {
+        /* NOT_FROM_ORIGINAL_SOURCE: an unloaded weapon index keeps the default icon. */
         weaponInfo_t *weapon = bg_weaponInfos[meansOfDeath];
         if (weapon->killIcon[0] != '\0') {
             killIcon = weapon->killIcon;

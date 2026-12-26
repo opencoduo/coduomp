@@ -34,6 +34,15 @@ enum { CG_SNAPSHOT_RANGE_WARN = 1000 };
 /* The cgame trap dispatcher (VM syscall pointer at 0x30085e9c) is declared in
  * globals.h. */
 
+/* NOT_FROM_ORIGINAL_SOURCE: the weapon table holds MAX_WEAPONS pointers and only
+ * the first bg_numWeapons + 1 are loaded; snapshot and event values are wider. */
+qboolean cgame_compat_weapon_is_registered(int32_t weapon)
+{
+    if ((uint32_t)weapon >= (uint32_t)MAX_WEAPONS || weapon > bg_numWeapons)
+        return qfalse;
+    return weapon == 0 || bg_weaponInfos[weapon] != NULL;
+}
+
 snapshot_t *CG_ReadNextSnapshot(void)
 {
     /* 0x3003d220 / 0x3003d225: snapshot the two counters into locals. */
@@ -87,15 +96,19 @@ snapshot_t *CG_ReadNextSnapshot(void)
             /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
             {
                 const int32_t currentWeapon = dest->ps.currentWeapon;
-                if ((uint32_t)currentWeapon >= (uint32_t)MAX_WEAPONS ||
-                    currentWeapon > bg_numWeapons ||
-                    (currentWeapon != 0 &&
-                     bg_weaponInfos[currentWeapon] == NULL)) {
+                if (cgame_compat_weapon_is_registered(currentWeapon) == qfalse) {
                     Com_Error(
                         ERR_DROP,
                         "\x15" "CG_ReadNextSnapshot: "
                         "invalid player weapon %i",
                         currentWeapon);
+                    return NULL;
+                }
+            }
+            /* NOT_FROM_ORIGINAL_SOURCE: inventory slots index the weapon table. */
+            for (int32_t slot = 0; slot < WEAPSLOT_COUNT; ++slot) {
+                if (cgame_compat_weapon_is_registered(dest->ps.weaponSlots[slot]) == qfalse) {
+                    Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid player weapon slot %i", dest->ps.weaponSlots[slot]);
                     return NULL;
                 }
             }
@@ -129,13 +142,12 @@ snapshot_t *CG_ReadNextSnapshot(void)
                     return NULL;
                 }
 
-                /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                if (entity->eType == ET_PLAYER ||
-                    entity->eType == ET_PLAYER_CORPSE) {
+                /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants.
+                 * Every entity type's weapon field holds a weapon index (players, turrets,
+                 * missiles, temporary event entities), and turret and view-lock paths read it. */
+                {
                     const int32_t weapon = entity->weapon;
-                    if ((uint32_t)weapon >= (uint32_t)MAX_WEAPONS ||
-                        weapon > bg_numWeapons ||
-                        (weapon != 0 && bg_weaponInfos[weapon] == NULL)) {
+                    if (cgame_compat_weapon_is_registered(weapon) == qfalse) {
                         Com_Error(ERR_DROP,
                                   "\x15" "CG_ReadNextSnapshot: invalid entity weapon %i",
                                   weapon);
