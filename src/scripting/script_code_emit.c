@@ -201,9 +201,8 @@ void EmitFloat(float value)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00479de0_00479e0a.mcode. */
 void EmitString(uint16_t value)
 {
-    char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitPos = (uint8_t *)out;
-    memcpy(out, &value, sizeof(value));
+    script_codeEmitPos = TempMalloc(sizeof(value));
+    memcpy(script_codeEmitPos, &value, sizeof(value));
 }
 
 /* Source: CoDUOMP.exe 0x00479e10..0x00479e38.

@@ -108,6 +108,10 @@ qboolean Sys_IsLANAddress(netadr_t address);
 
 void SV_DropClient(client_t *client, const char *dropReason)
 {
+    char name[SERVER_DROP_NAME_BUFFER_SIZE];
+    int32_t i;
+    challenge_t *challenge;
+
     if (client->state == CS_ZOMBIE) {
         return;
     }
@@ -119,19 +123,14 @@ void SV_DropClient(client_t *client, const char *dropReason)
 
     client->deferredDropReason = NULL;
 
-    char name[SERVER_DROP_NAME_BUFFER_SIZE];
     strcpy(name, client->name);
     SV_FreeClient(client);
     Com_DPrintf("Going to CS_ZOMBIE for %s\n", name);
     client->state = CS_ZOMBIE;
 
     if (client->gentity == NULL) {
-        for (int32_t challengeNum = 0;
-             challengeNum < MAX_CHALLENGES;
-             ++challengeNum) {
-            challenge_t *const challenge = &svs.challenges[challengeNum];
-            if (NET_CompareAdr(client->netchan.remoteAddress,
-                               challenge->address) != qfalse) {
+        for (i = 0, challenge = svs.challenges; i < MAX_CHALLENGES; i++, challenge++) {
+            if (NET_CompareAdr(client->netchan.remoteAddress, challenge->address)) {
                 challenge->connected = qfalse;
                 break;
             }
@@ -140,13 +139,12 @@ void SV_DropClient(client_t *client, const char *dropReason)
 
     server_compat_emit_drop_messages(client, name, dropReason);
 
-    int32_t connectedClientNum;
-    for (connectedClientNum = 0;
-         connectedClientNum < sv_maxclients->integer &&
-             svs.clients[connectedClientNum].state < CS_CONNECTED;
-         ++connectedClientNum) {
+    for (i = 0; i < sv_maxclients->integer; i++) {
+        if (svs.clients[i].state >= CS_CONNECTED) {
+            break;
+        }
     }
-    if (connectedClientNum == sv_maxclients->integer) {
+    if (i == sv_maxclients->integer) {
         SV_Heartbeat_f();
     }
 }
@@ -163,116 +161,105 @@ void SV_Disconnect_f(client_t *client)
 
 void SV_VerifyPaks_f(client_t *client)
 {
-    int32_t expectedChecksumA = 0;
-    int32_t expectedChecksumB = 0;
-    int32_t clientChecksums[SERVER_MAX_PURE_CHECKSUMS];
-    int32_t loadedChecksums[SERVER_MAX_PURE_CHECKSUMS];
-    qboolean valid =
-        FS_FileIsInPAK(FS_ShiftStr("wqaeicogaoraz:80fnn", -2),
-                       &expectedChecksumA) == SERVER_FS_PAK_FOUND;
+    int32_t nChkSum1, nChkSum2, nClientPaks, nServerPaks, i, j, nCurArg;
+    int32_t nClientChkSum[SERVER_MAX_PURE_CHECKSUMS];
+    int32_t nServerChkSum[SERVER_MAX_PURE_CHECKSUMS];
+    const char *pPaks, *pArg;
+    qboolean bGood;
 
-    if (valid != qfalse) {
-        valid = FS_FileIsInPAK(FS_ShiftStr("ztdzndrud}=;3iqq", -5),
-                               &expectedChecksumB) == SERVER_FS_PAK_FOUND;
-    }
+    nChkSum1 = nChkSum2 = 0;
+    bGood = FS_FileIsInPAK(FS_ShiftStr("wqaeicogaoraz:80fnn", -2), &nChkSum1) == SERVER_FS_PAK_FOUND;
+    if (bGood)
+        bGood = FS_FileIsInPAK(FS_ShiftStr("ztdzndrud}=;3iqq", -5), &nChkSum2) == SERVER_FS_PAK_FOUND;
 
-    int32_t argumentCount = Cmd_Argc();
-    if (valid != qfalse) {
-        if (argumentCount < 6) {
-            valid = qfalse;
-        } else {
-            int32_t argumentIndex = 1;
-            const char *argument = Cmd_Argv(argumentIndex++);
-            if (argument == NULL || argument[0] == '@' ||
-                coduo_compat_atoi(argument) != expectedChecksumA) {
-                valid = qfalse;
-            }
+    nClientPaks = Cmd_Argc();
 
-            if (valid != qfalse) {
-                argument = Cmd_Argv(argumentIndex++);
-                if (argument == NULL || argument[0] == '@' ||
-                    coduo_compat_atoi(argument) != expectedChecksumB) {
-                    valid = qfalse;
+    nCurArg = 1;
+
+    while (bGood) {
+        if (nClientPaks < 6) {
+            bGood = qfalse;
+            break;
+        }
+        pArg = Cmd_Argv(nCurArg++);
+        if (!pArg || *pArg == '@' || coduo_compat_atoi(pArg) != nChkSum1) {
+            bGood = qfalse;
+            break;
+        }
+        pArg = Cmd_Argv(nCurArg++);
+        if (!pArg || *pArg == '@' || coduo_compat_atoi(pArg) != nChkSum2) {
+            bGood = qfalse;
+            break;
+        }
+        pArg = Cmd_Argv(nCurArg++);
+        if (*pArg != '@') {
+            bGood = qfalse;
+            break;
+        }
+        for (i = 0; nCurArg < nClientPaks; i++) {
+            nClientChkSum[i] = coduo_compat_atoi(Cmd_Argv(nCurArg++));
+        }
+
+        nClientPaks = i - 1;
+
+        for (i = 0; i < nClientPaks; i++) {
+            for (j = 0; j < nClientPaks; j++) {
+                if (i == j)
+                    continue;
+                if (nClientChkSum[i] == nClientChkSum[j]) {
+                    bGood = qfalse;
+                    break;
                 }
             }
+            if (!bGood)
+                break;
+        }
+        if (!bGood)
+            break;
 
-            if (valid != qfalse) {
-                argument = Cmd_Argv(argumentIndex++);
-                if (argument[0] != '@') {
-                    valid = qfalse;
+        pPaks = FS_LoadedPakPureChecksums();
+        Cmd_TokenizeString(pPaks);
+        nServerPaks = Cmd_Argc();
+        if (nServerPaks > SERVER_MAX_PURE_CHECKSUMS)
+            nServerPaks = SERVER_MAX_PURE_CHECKSUMS;
+
+        for (i = 0; i < nServerPaks; i++) {
+            nServerChkSum[i] = coduo_compat_atoi(Cmd_Argv(i));
+        }
+
+        for (i = 0; i < nClientPaks; i++) {
+            for (j = 0; j < nServerPaks; j++) {
+                if (nClientChkSum[i] == nServerChkSum[j]) {
+                    break;
                 }
             }
-
-            int32_t clientChecksumCount = 0;
-            while (valid != qfalse && argumentIndex < argumentCount) {
-                clientChecksums[clientChecksumCount++] =
-                    coduo_compat_atoi(Cmd_Argv(argumentIndex++));
-            }
-
-            const int32_t checksumCount = clientChecksumCount - 1;
-            for (int32_t checksumIndex = 0;
-                 valid != qfalse && checksumIndex < checksumCount;
-                 ++checksumIndex) {
-                for (int32_t comparisonIndex = 0;
-                     comparisonIndex < checksumCount;
-                     ++comparisonIndex) {
-                    if (checksumIndex != comparisonIndex &&
-                        clientChecksums[checksumIndex] ==
-                            clientChecksums[comparisonIndex]) {
-                        valid = qfalse;
-                        break;
-                    }
-                }
-            }
-
-            if (valid != qfalse) {
-                Cmd_TokenizeString(FS_LoadedPakPureChecksums());
-                int32_t loadedChecksumCount = Cmd_Argc();
-                if (loadedChecksumCount > SERVER_MAX_PURE_CHECKSUMS) {
-                    loadedChecksumCount = SERVER_MAX_PURE_CHECKSUMS;
-                }
-
-                for (int32_t checksumIndex = 0;
-                     checksumIndex < loadedChecksumCount;
-                     ++checksumIndex) {
-                    loadedChecksums[checksumIndex] =
-                        coduo_compat_atoi(Cmd_Argv(checksumIndex));
-                }
-
-                for (int32_t checksumIndex = 0;
-                     valid != qfalse && checksumIndex < checksumCount;
-                     ++checksumIndex) {
-                    int32_t loadedIndex;
-                    for (loadedIndex = 0;
-                         loadedIndex < loadedChecksumCount &&
-                             clientChecksums[checksumIndex] !=
-                                 loadedChecksums[loadedIndex];
-                         ++loadedIndex) {
-                    }
-                    if (loadedIndex >= loadedChecksumCount) {
-                        valid = qfalse;
-                    }
-                }
-            }
-
-            if (valid != qfalse) {
-                int32_t checksum = sv.gamestateChecksumFeed;
-                for (int32_t checksumIndex = 0;
-                     checksumIndex < checksumCount;
-                     ++checksumIndex) {
-                    checksum ^= clientChecksums[checksumIndex];
-                }
-                if ((checksum ^ checksumCount) !=
-                    clientChecksums[checksumCount]) {
-                    valid = qfalse;
-                }
+            if (j >= nServerPaks) {
+                bGood = qfalse;
+                break;
             }
         }
+        if (!bGood) {
+            break;
+        }
+
+        nChkSum1 = sv.gamestateChecksumFeed;
+        for (i = 0; i < nClientPaks; i++) {
+            nChkSum1 ^= nClientChkSum[i];
+        }
+        nChkSum1 ^= nClientPaks;
+        if (nChkSum1 != nClientChkSum[nClientPaks]) {
+            bGood = qfalse;
+            break;
+        }
+
+        break;
     }
 
-    client->pureAuthState = valid != qfalse
-                                ? SERVER_CLIENT_PURE_STATE_VALID
-                                : SERVER_CLIENT_PURE_STATE_INVALID;
+    if (bGood) {
+        client->pureAuthState = SERVER_CLIENT_PURE_STATE_VALID;
+    } else {
+        client->pureAuthState = SERVER_CLIENT_PURE_STATE_INVALID;
+    }
 }
 
 void SV_ResetPureClient_f(client_t *client)
@@ -282,65 +269,69 @@ void SV_ResetPureClient_f(client_t *client)
 
 void SV_UserinfoChanged(client_t *client)
 {
-    const char *value = Info_ValueForKey(client->userinfo, "name");
-    Q_strncpyz(client->name, value, sizeof(client->name));
+    const char *value;
+    int32_t i;
+
+    Q_strncpyz(client->name, Info_ValueForKey(client->userinfo, "name"), sizeof(client->name));
 
     /* coduo_lnxded 0x0808d306 calls the full Sys_IsLANAddress body at
      * 0x080ca1bc. The former NET_IsLocalAddress spelling was a transcription
      * error, not a Linux behavior difference. */
-    if (Sys_IsLANAddress(client->netchan.remoteAddress) != qfalse &&
-        dedicated->integer != SERVER_DEDICATED_SERVER) {
+    if (Sys_IsLANAddress(client->netchan.remoteAddress) && dedicated->integer != SERVER_DEDICATED_SERVER) {
         client->rate = SERVER_RATE_LOCAL;
     } else {
         value = Info_ValueForKey(client->userinfo, "rate");
-        if (value[0] == '\0') {
-            client->rate = SERVER_RATE_DEFAULT;
-        } else {
-            client->rate = coduo_compat_atoi(value);
+        if (strlen(value)) {
+            i = coduo_compat_atoi(value);
+            client->rate = i;
             if (client->rate < SERVER_RATE_MINIMUM) {
                 client->rate = SERVER_RATE_MINIMUM;
             } else if (client->rate > SERVER_RATE_MAXIMUM) {
                 client->rate = SERVER_RATE_MAXIMUM;
             }
+        } else {
+            client->rate = SERVER_RATE_DEFAULT;
         }
     }
 
     value = Info_ValueForKey(client->userinfo, "handicap");
-    if (value[0] != '\0') {
-        const int32_t handicap = coduo_compat_atoi(value);
-        if (handicap < SERVER_HANDICAP_MINIMUM ||
-            handicap > SERVER_HANDICAP_MAXIMUM ||
-            strlen(value) > SERVER_HANDICAP_TEXT_MAX_LENGTH) {
+    if (strlen(value)) {
+        i = coduo_compat_atoi(value);
+        if (i < SERVER_HANDICAP_MINIMUM || i > SERVER_HANDICAP_MAXIMUM || strlen(value) > SERVER_HANDICAP_TEXT_MAX_LENGTH) {
             Info_SetValueForKey(client->userinfo, "handicap", "100");
         }
     }
 
     value = Info_ValueForKey(client->userinfo, "snaps");
-    if (value[0] == '\0') {
-        client->snapshotMsec = SERVER_SNAPSHOT_MSEC_DEFAULT;
-    } else {
-        int32_t snaps = coduo_compat_atoi(value);
-        if (snaps < SERVER_SNAPS_MINIMUM) {
-            snaps = SERVER_SNAPS_MINIMUM;
-        } else if (snaps > SERVER_SNAPS_MAXIMUM) {
-            snaps = SERVER_SNAPS_MAXIMUM;
+    if (strlen(value)) {
+        i = coduo_compat_atoi(value);
+        if (i < SERVER_SNAPS_MINIMUM) {
+            i = SERVER_SNAPS_MINIMUM;
+        } else if (i > SERVER_SNAPS_MAXIMUM) {
+            i = SERVER_SNAPS_MAXIMUM;
         }
-        client->snapshotMsec = SERVER_MSEC_PER_SECOND / snaps;
+        client->snapshotMsec = SERVER_MSEC_PER_SECOND / i;
+    } else {
+        client->snapshotMsec = SERVER_SNAPSHOT_MSEC_DEFAULT;
     }
 
-    client->download.redirectAllowedByClient = qfalse;
     value = Info_ValueForKey(client->userinfo, "cl_wwwDownload");
-    if (value[0] != '\0' && coduo_compat_atoi(value) != 0) {
-        client->download.redirectAllowedByClient = qtrue;
+    client->download.redirectAllowedByClient = qfalse;
+    if (strlen(value)) {
+        i = coduo_compat_atoi(value);
+        if (i)
+            client->download.redirectAllowedByClient = qtrue;
     }
 }
 
 void SV_UpdateUserinfo_f(client_t *client)
 {
+    int32_t clientNum;
+
     Q_strncpyz(client->userinfo, Cmd_Argv(1), sizeof(client->userinfo));
     SV_UserinfoChanged(client);
 
-    const int32_t clientNum = (int32_t)(client - svs.clients);
+    clientNum = (int32_t)(client - svs.clients);
     (void)VM_Call(sv_gameVM, GAME_CLIENT_USERINFO_CHANGED, clientNum);
 }
 
@@ -367,75 +358,70 @@ _Static_assert(sizeof(ucmds) == 0x58,
                "original client-command handler table extent");
 #endif
 
-void SV_ExecuteClientCommand(client_t *client, const char *text,
-                             qboolean clientOK)
+void SV_ExecuteClientCommand(client_t *client, const char *text, qboolean clientOK)
 {
+    const sv_client_command_handler_t *handler;
+    int32_t clientNum;
+
     XAnimSetUser(XANIM_USER_SERVER);
     Cmd_TokenizeString(text);
 
-    const sv_client_command_handler_t *handler = ucmds;
-    while (handler->commandName != NULL) {
-        if (strcmp(Cmd_Argv(0), handler->commandName) == 0) {
+    handler = ucmds;
+    while (handler->commandName) {
+        if (!strcmp(Cmd_Argv(0), handler->commandName)) {
             handler->handler(client);
             break;
         }
         ++handler;
     }
 
-    if (clientOK != qfalse && handler->commandName == NULL &&
-        sv.state == SS_GAME) {
-        const int32_t clientNum = (int32_t)(client - svs.clients);
+    if (clientOK && !handler->commandName && sv.state == SS_GAME) {
+        clientNum = (int32_t)(client - svs.clients);
         (void)VM_Call(sv_gameVM, GAME_CLIENT_COMMAND, clientNum);
     }
 }
 
 qboolean SV_ClientCommand(client_t *client, msg_t *message)
 {
-    const int32_t sequence = MSG_ReadLong(message);
-    const char *const command = MSG_ReadString(message);
+    int32_t sequence;
+    const char *command;
+    qboolean clientOK = qtrue;
+    qboolean floodProtect = qtrue;
 
-    if (sequence <= client->lastClientCommand) {
+    sequence = MSG_ReadLong(message);
+    command = MSG_ReadString(message);
+
+    if (client->lastClientCommand >= sequence) {
         return qtrue;
     }
 
-    if (sv_showCommands->integer != 0) {
+    if (sv_showCommands->integer) {
         Com_Printf("clientCommand: %i : %s\n", sequence, command);
     }
 
     if (sequence > client->lastClientCommand + 1) {
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        Com_Printf("Client %s lost %i clientCommands\n", client->name,
-                   sequence - client->lastClientCommand + 1);
+        Com_Printf("Client %s lost %i clientCommands\n", client->name, sequence - client->lastClientCommand + 1);
         SV_DropClient(client, "EXE_LOSTRELIABLECOMMANDS");
         return qfalse;
     }
 
-    qboolean floodProtect = qtrue;
-    if (Q_strncmp("team ", command, 5) == 0 ||
-        Q_strncmp("score ", command, 6) == 0 ||
-        Q_strncmp("mr ", command, 3) == 0) {
+    if (!Q_strncmp("team ", command, 5) || !Q_strncmp("score ", command, 6) || !Q_strncmp("mr ", command, 3)) {
         floodProtect = qfalse;
     }
 
-    qboolean clientOK = qtrue;
-    if (com_cl_running->integer == 0 && client->state > CS_PRIMED &&
-        sv_floodProtect->integer != 0 &&
-        svs.realTime < client->nextReliableTime &&
-        floodProtect != qfalse) {
+    if (!com_cl_running->integer && client->state >= CS_ACTIVE && sv_floodProtect->integer && svs.realTime < client->nextReliableTime && floodProtect) {
         clientOK = qfalse;
-        Com_DPrintf("client text ignored for %s: %s\n",
-                    client->name, Cmd_Argv(0));
+        Com_DPrintf("client text ignored for %s: %s\n", client->name, Cmd_Argv(0));
     }
 
-    if (floodProtect != qfalse) {
-        client->nextReliableTime =
-            svs.realTime + SERVER_CLIENT_COMMAND_FLOOD_DELAY_MSEC;
+    if (floodProtect) {
+        client->nextReliableTime = svs.realTime + SERVER_CLIENT_COMMAND_FLOOD_DELAY_MSEC;
     }
 
     SV_ExecuteClientCommand(client, command, clientOK);
     client->lastClientCommand = sequence;
-    Com_sprintf(client->lastClientCommandString,
-                sizeof(client->lastClientCommandString), "%s", command);
+    Com_sprintf(client->lastClientCommandString, sizeof(client->lastClientCommandString), "%s", command);
     return qtrue;
 }
 
@@ -454,17 +440,24 @@ void SV_UserMove(client_t *client, msg_t *message, qboolean delta)
 {
     usercmd_t nullCommand;
     usercmd_t commands[MAX_PACKET_USERCMDS];
+    int32_t commandCount;
+    uint32_t key;
+    int32_t clientNum;
+    playerState_t *gameClient;
+    const usercmd_t *from;
+    int32_t index;
 
-    client->deltaMessage = delta != qfalse
-        ? client->messageAcknowledge
-        : SERVER_DELTA_MESSAGE_NONE;
+    if (delta) {
+        client->deltaMessage = client->messageAcknowledge;
+    } else {
+        client->deltaMessage = SERVER_DELTA_MESSAGE_NONE;
+    }
 
-    if (client->reliableSequence - client->reliableAcknowledge >=
-        MAX_RELIABLE_COMMANDS) {
+    if (client->reliableSequence - client->reliableAcknowledge >= MAX_RELIABLE_COMMANDS) {
         return;
     }
 
-    const int32_t commandCount = MSG_ReadByte(message);
+    commandCount = MSG_ReadByte(message);
     if (commandCount < 1) {
         Com_Printf("cmdCount < 1\n");
         return;
@@ -474,23 +467,17 @@ void SV_UserMove(client_t *client, msg_t *message, qboolean delta)
         return;
     }
 
-    uint32_t key = (uint32_t)client->messageAcknowledge ^
-                   (uint32_t)sv.gamestateChecksumFeed;
-    key ^= Com_HashKey(
-        client->reliableCommands[
-            client->reliableAcknowledge &
-            (MAX_RELIABLE_COMMANDS - 1)].commandText,
-        SERVER_RELIABLE_COMMAND_HASH_LENGTH);
+    key = (uint32_t)client->messageAcknowledge ^ (uint32_t)sv.gamestateChecksumFeed;
+    key ^= Com_HashKey(client->reliableCommands[client->reliableAcknowledge & (MAX_RELIABLE_COMMANDS - 1)].commandText, SERVER_RELIABLE_COMMAND_HASH_LENGTH);
 
-    const int32_t clientNum = (int32_t)(client - svs.clients);
-    playerState_t *const gameClient = SV_GameClientNum(clientNum);
+    clientNum = (int32_t)(client - svs.clients);
+    gameClient = SV_GameClientNum(clientNum);
     MSG_SetDefaultUserCmd(gameClient, &nullCommand);
 
-    const usercmd_t *from = &nullCommand;
-    for (int32_t index = 0; index < commandCount; ++index) {
+    from = &nullCommand;
+    for (index = 0; index < commandCount; index++) {
         MSG_ReadDeltaUsercmdKey(message, key, from, &commands[index]);
-        if (VM_Call(sv_gameVM, GAME_IS_VALID_WEAPON,
-                    commands[index].weapon) == 0) {
+        if (!VM_Call(sv_gameVM, GAME_IS_VALID_WEAPON, commands[index].weapon)) {
             commands[index].weapon = (uint8_t)gameClient->currentWeapon;
         }
         from = &commands[index];
@@ -503,18 +490,14 @@ void SV_UserMove(client_t *client, msg_t *message, qboolean delta)
         return;
     }
 
-    client->snapshotFrames[
-        client->messageAcknowledge &
-        (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)].messageAcknowledgedTime =
-            svs.realTime;
+    client->snapshotFrames[client->messageAcknowledge & (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)].messageAcknowledgedTime = svs.realTime;
 
     if (client->state == CS_PRIMED) {
         XAnimSetUser(XANIM_USER_SERVER);
         SV_ClientEnterWorld(client, commands);
     }
 
-    if (sv_pure->integer != 0 &&
-        client->pureAuthState == SERVER_CLIENT_PURE_STATE_PENDING) {
+    if (sv_pure->integer && client->pureAuthState == SERVER_CLIENT_PURE_STATE_PENDING) {
         SV_DropClient(client, "EXE_CANNOTVALIDATEPURECLIENT");
         return;
     }
@@ -524,13 +507,12 @@ void SV_UserMove(client_t *client, msg_t *message, qboolean delta)
         return;
     }
 
-    const int32_t newestCommandTime =
-        commands[commandCount - 1].commandTime;
-    for (int32_t index = 0; index < commandCount; ++index) {
-        if (commands[index].commandTime <= newestCommandTime &&
-            commands[index].commandTime > client->lastUsercmd.commandTime) {
-            SV_ClientThink(client, &commands[index]);
-        }
+    for (index = 0; index < commandCount; index++) {
+        if (commands[index].commandTime > commands[commandCount - 1].commandTime)
+            continue;
+        if (commands[index].commandTime <= client->lastUsercmd.commandTime)
+            continue;
+        SV_ClientThink(client, &commands[index]);
     }
 }
 
@@ -538,11 +520,11 @@ void SV_ExecuteClientMessage(client_t *client, msg_t *message)
 {
     uint8_t decodedData[MAX_MSGLEN];
     msg_t decoded;
+    int32_t decodedSize;
+    serverClientMessageCommand_t command;
+
     MSG_Init(&decoded, decodedData, sizeof(decodedData));
-    const int32_t decodedSize = MSG_ReadBitsCompress(
-        message->data + message->readcount, decodedData,
-        message->cursize - message->readcount,
-        (int32_t)sizeof(decodedData));
+    decodedSize = MSG_ReadBitsCompress(message->data + message->readcount, decodedData, message->cursize - message->readcount, (int32_t)sizeof(decodedData));
     /* NOT_FROM_ORIGINAL_SOURCE: a failed transform may leave partial output;
      * do not publish or parse it as client commands. */
     if (decodedSize == HUFFMAN_TRANSFORM_ERROR) {
@@ -550,41 +532,34 @@ void SV_ExecuteClientMessage(client_t *client, msg_t *message)
     }
     decoded.cursize = decodedSize;
 
-    if (client->serverId != sv_serverId &&
-        client->download.fileName[0] == '\0') {
-        if (((uint32_t)client->serverId ^ (uint32_t)sv_serverId) &
-            SERVER_ID_HIGH_MASK) {
-            if (client->messageAcknowledge <= client->gamestateMessageNum) {
-                return;
+    if (client->serverId != sv_serverId && !client->download.fileName[0]) {
+        if ((client->serverId & SERVER_ID_HIGH_MASK) == (sv_serverId & SERVER_ID_HIGH_MASK)) {
+            if (client->state == CS_PRIMED) {
+                XAnimSetUser(XANIM_USER_SERVER);
+                SV_ClientEnterWorld(client, &client->lastUsercmd);
             }
-
-            Com_DPrintf("%s : dropped gamestate, resending\n", client->name);
-            SV_SendClientGameState(client);
-            server_compat_authorize_resent_gamestate(client);
             return;
         }
 
-        if (client->state == CS_PRIMED) {
-            XAnimSetUser(XANIM_USER_SERVER);
-            SV_ClientEnterWorld(client, &client->lastUsercmd);
+        if (client->messageAcknowledge > client->gamestateMessageNum) {
+            Com_DPrintf("%s : dropped gamestate, resending\n", client->name);
+            SV_SendClientGameState(client);
+            server_compat_authorize_resent_gamestate(client);
         }
         return;
     }
 
-    serverClientMessageCommand_t command =
-        (serverClientMessageCommand_t)MSG_ReadBits(
-            &decoded, SERVER_CLC_COMMAND_BITS);
-    while (command != SERVER_CLC_EOF &&
-           command == SERVER_CLC_CLIENT_COMMAND) {
-        if (SV_ClientCommand(client, &decoded) == qfalse) {
+    do {
+        command = (serverClientMessageCommand_t)MSG_ReadBits(&decoded, SERVER_CLC_COMMAND_BITS);
+        if (command == SERVER_CLC_EOF)
+            break;
+        if (command != SERVER_CLC_CLIENT_COMMAND)
+            break;
+        if (!SV_ClientCommand(client, &decoded))
             return;
-        }
-        if (client->state == CS_ZOMBIE) {
+        if (client->state == CS_ZOMBIE)
             return;
-        }
-        command = (serverClientMessageCommand_t)MSG_ReadBits(
-            &decoded, SERVER_CLC_COMMAND_BITS);
-    }
+    } while (1);
 
     /* NOT_FROM_ORIGINAL_SOURCE: a command selector is valid only when its
      * complete bit field remained inside the decoded message. */
@@ -593,8 +568,7 @@ void SV_ExecuteClientMessage(client_t *client, msg_t *message)
         return;
     }
 
-    if (sv_pure->integer != 0 &&
-        client->pureAuthState == SERVER_CLIENT_PURE_STATE_INVALID) {
+    if (sv_pure->integer && client->pureAuthState == SERVER_CLIENT_PURE_STATE_INVALID) {
         client->nextSnapshotTime = SERVER_NEXT_SNAPSHOT_IMMEDIATE;
         client->state = CS_ACTIVE;
         SV_SendClientSnapshot(client);
@@ -607,8 +581,7 @@ void SV_ExecuteClientMessage(client_t *client, msg_t *message)
         SV_UserMove(client, &decoded, qfalse);
     } else if (command != SERVER_CLC_EOF) {
         const int32_t clientNum = (int32_t)(client - svs.clients);
-        Com_Printf("WARNING: bad command byte %i for client %i\n",
-                   command, clientNum);
+        Com_Printf("WARNING: bad command byte %i for client %i\n", command, clientNum);
     }
 }
 

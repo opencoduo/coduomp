@@ -141,33 +141,34 @@ vm_t *VM_Restart(vm_t *vm)
 
 vm_t *VM_Create(const char *moduleName, vmSystemCall_t systemCall)
 {
-    if (moduleName == NULL || moduleName[0] == '\0' || systemCall == NULL) {
+    vm_t *vm;
+    int32_t i;
+
+    if (!moduleName || !moduleName[0] || !systemCall) {
         vm_compat_bad_create_parameters();
         return NULL;
     }
 
     vm_compat_before_create();
 
-    for (int32_t slot = 0; slot < VM_COUNT; ++slot) {
-        if (vmTable[slot].name[0] != '\0' &&
-            Q_stricmpn(vmTable[slot].name, moduleName,
-                       VM_NAME_COMPARE_LIMIT) == 0) {
-            return &vmTable[slot];
+    for (i = 0; i < VM_COUNT; i++) {
+        if (vmTable[i].name[0] && !Q_stricmpn(vmTable[i].name, moduleName, VM_NAME_COMPARE_LIMIT)) {
+            vm = &vmTable[i];
+            return vm;
         }
     }
 
-    vm_t *vm = NULL;
-    for (int32_t slot = 0; slot < VM_COUNT; ++slot) {
-        if (vmTable[slot].name[0] == '\0') {
-            vm = &vmTable[slot];
+    for (i = 0; i < VM_COUNT; i++) {
+        if (!vmTable[i].name[0]) {
             break;
         }
     }
-    if (vm == NULL) {
+    if (i == VM_COUNT) {
         vm_compat_no_free_slot();
         return NULL;
     }
 
+    vm = &vmTable[i];
     Q_strncpyz(vm->name, moduleName, (int32_t)sizeof(vm->name));
     vm->systemCall = systemCall;
     vm->libraryHandle = vm_compat_load_library(
@@ -179,11 +180,11 @@ vm_t *VM_Create(const char *moduleName, vmSystemCall_t systemCall)
         coduo_vm_dll_syscall_vector
 #endif
     );
-    if (vm->libraryHandle == NULL) {
-        vm_compat_load_failure();
-        return NULL;
+    if (vm->libraryHandle) {
+        return vm;
     }
-    return vm;
+    vm_compat_load_failure();
+    return NULL;
 }
 
 void *VM_Find(char *nameAndPathOut)
@@ -207,10 +208,13 @@ void VM_Free(vm_t *vm)
 
 void VM_Clear(void)
 {
-    for (int32_t slot = 0; slot < VM_COUNT; ++slot) {
-        if (vmTable[slot].libraryHandle != NULL)
-            vm_compat_clear_library(vmTable[slot].libraryHandle);
-        memset(&vmTable[slot], 0, sizeof(vmTable[slot]));
+    int32_t i;
+
+    for (i = 0; i < VM_COUNT; i++) {
+        if (vmTable[i].libraryHandle) {
+            vm_compat_clear_library(vmTable[i].libraryHandle);
+        }
+        memset(&vmTable[i], 0, sizeof(vmTable[i]));
     }
     currentVM = NULL;
 }

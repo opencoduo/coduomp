@@ -175,9 +175,7 @@ uint16_t SafeReadString(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486380_004863a3.mcode. */
 void WriteFloat(float value)
 {
-    uint8_t *out = TempMalloc(sizeof(value));
-
-    memcpy(out, &value, sizeof(value));
+    memcpy(TempMalloc(sizeof(value)), &value, sizeof(value));
 }
 
 /* Source: CoDUOMP.exe 0x004863b0..0x004863bf. */
