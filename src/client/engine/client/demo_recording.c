@@ -44,27 +44,21 @@ void SCR_DrawDemoRecording(void)
     };
     static const float textScale =
         0.3333333432674408f; /* 0x3eaaaaab, semantically 1/3 */
-    char text[SCR_DEMO_TEXT_CAPACITY];
+    char string[SCR_DEMO_TEXT_CAPACITY];
     vec4_t color;
+    int32_t pos;
 
-    if (clc.demoRecording == qfalse)
+    if (!clc.demoRecording)
         return;
 
-    const int32_t kilobytes =
-        FS_FTell(clc.demoFile) / SCR_DEMO_BYTES_PER_KILOBYTE;
-    if (Cvar_FindVar("cg_showdemoname")->integer == 1) {
-        (void)coduo_crt_snprintf(
-            text, sizeof(text), "RECORDING %s: %ik", clc.demoName,
-            kilobytes);
-    } else {
-        (void)coduo_crt_snprintf(
-            text, sizeof(text), "RECORDING: %ik", kilobytes);
-    }
+    pos = FS_FTell(clc.demoFile);
+    if (Cvar_FindVar("cg_showdemoname")->integer == 1)
+        (void)coduo_crt_snprintf(string, sizeof(string), "RECORDING %s: %ik", clc.demoName, pos / SCR_DEMO_BYTES_PER_KILOBYTE);
+    else
+        (void)coduo_crt_snprintf(string, sizeof(string), "RECORDING: %ik", pos / SCR_DEMO_BYTES_PER_KILOBYTE);
 
     CL_LookupColor('7', color);
-    re.TextPaint(
-        5.0f, 479.0f, SCR_DEMO_FONT, textScale, color, text,
-        8.0f, 0, SCR_DEMO_TEXT_STYLE);
+    re.TextPaint(5.0f, 479.0f, SCR_DEMO_FONT, textScale, color, string, 8.0f, 0, SCR_DEMO_TEXT_STYLE);
 }
 
 /* Source: CoDUOMP.exe 0x0040fa10..0x0040fa61.
@@ -74,12 +68,14 @@ void SCR_DrawDemoRecording(void)
  * EDI; the direct caller at 0x00413382 proves both source arguments. */
 void CL_WriteDemoMessage(const msg_t *message, int32_t headerBytes)
 {
-    const int32_t sequence = clc.serverMessageSequence;
-    const int32_t payloadSize = message->cursize - headerBytes;
+    int32_t len;
 
-    (void)FS_Write(&sequence, sizeof(sequence), clc.demoFile);
-    (void)FS_Write(&payloadSize, sizeof(payloadSize), clc.demoFile);
-    (void)FS_Write(message->data + headerBytes, payloadSize, clc.demoFile);
+    len = clc.serverMessageSequence;
+    (void)FS_Write(&len, sizeof(len), clc.demoFile);
+
+    len = message->cursize - headerBytes;
+    (void)FS_Write(&len, sizeof(len), clc.demoFile);
+    (void)FS_Write(message->data + headerBytes, len, clc.demoFile);
 }
 
 /* Source: CoDUOMP.exe 0x0040fa70..0x0040fae4.
@@ -87,12 +83,14 @@ void CL_WriteDemoMessage(const msg_t *message, int32_t headerBytes)
  * Name and signature: exact same-module Mac symbol CL_StopRecord_f. */
 void CL_StopRecord_f(void)
 {
+    int32_t endMarker;
+
     if (clc.demoRecording == qfalse) {
         Com_Printf("Not recording a demo.\n");
         return;
     }
 
-    const int32_t endMarker = CL_DEMO_STREAM_END;
+    endMarker = CL_DEMO_STREAM_END;
     (void)FS_Write(&endMarker, sizeof(endMarker), clc.demoFile);
     (void)FS_Write(&endMarker, sizeof(endMarker), clc.demoFile);
     FS_FCloseFile(clc.demoFile);
@@ -108,21 +106,25 @@ void CL_StopRecord_f(void)
  * Windows whole-program optimizer passes number in ECX and fileName in EAX. */
 void CL_DemoFilename(int32_t number, char *fileName)
 {
+    int32_t thousands;
+    int32_t hundreds;
+    int32_t tens;
+    int32_t ones;
+
     if (number < 0 || number > CL_DEMO_MAX_AUTONAME_NUMBER) {
         /* The out-of-range name keeps the retail ".tga" suffix. */
         Com_sprintf(fileName, CL_DEMO_FILENAME_CAPACITY, "demo9999.tga");
         return;
     }
 
-    const int32_t thousands = number / CL_DEMO_THOUSANDS_DIVISOR;
+    thousands = number / CL_DEMO_THOUSANDS_DIVISOR;
     number -= thousands * CL_DEMO_THOUSANDS_DIVISOR;
-    const int32_t hundreds = number / CL_DEMO_HUNDREDS_DIVISOR;
+    hundreds = number / CL_DEMO_HUNDREDS_DIVISOR;
     number -= hundreds * CL_DEMO_HUNDREDS_DIVISOR;
-    const int32_t tens = number / CL_DEMO_NUMBER_BASE;
-    const int32_t ones = number - tens * CL_DEMO_NUMBER_BASE;
+    tens = number / CL_DEMO_NUMBER_BASE;
+    ones = number - tens * CL_DEMO_NUMBER_BASE;
 
-    Com_sprintf(fileName, CL_DEMO_FILENAME_CAPACITY, "demo%i%i%i%i",
-                thousands, hundreds, tens, ones);
+    Com_sprintf(fileName, CL_DEMO_FILENAME_CAPACITY, "demo%i%i%i%i", thousands, hundreds, tens, ones);
 }
 
 /* Source: CoDUOMP.exe 0x0040fb80..0x0040ffa6.
@@ -137,6 +139,9 @@ void CL_Record_f(void)
     uint8_t compressedData[CL_DEMO_MESSAGE_CAPACITY];
     entityState_t nullEntity;
     msg_t message;
+    int32_t index;
+    int32_t compressedSize;
+    int32_t len;
 
     if (Cmd_Argc() > 2) {
         Com_Printf("record <demoname>\n");
@@ -152,20 +157,17 @@ void CL_Record_f(void)
     }
 
     if (Cmd_Argc() == 2) {
-        Q_strncpyz(demoName, Cmd_Argv(1),
-                   sizeof(demoName));
-        Com_sprintf(path, sizeof(path), "demos/%s.dm_%d",
-                    demoName, CL_DEMO_PROTOCOL_VERSION);
+        Q_strncpyz(demoName, Cmd_Argv(1), sizeof(demoName));
+        Com_sprintf(path, sizeof(path), "demos/%s.dm_%d", demoName, CL_DEMO_PROTOCOL_VERSION);
     } else {
-        int32_t number = 0;
-        do {
+        int32_t number;
+
+        for (number = 0; number <= CL_DEMO_MAX_AUTONAME_NUMBER; number++) {
             CL_DemoFilename(number, demoName);
-            Com_sprintf(path, sizeof(path), "demos/%s.dm_%d",
-                        demoName, CL_DEMO_PROTOCOL_VERSION);
+            Com_sprintf(path, sizeof(path), "demos/%s.dm_%d", demoName, CL_DEMO_PROTOCOL_VERSION);
             if (FS_FileExists(path) == qfalse)
                 break;
-            ++number;
-        } while (number <= CL_DEMO_MAX_AUTONAME_NUMBER);
+        }
     }
 
     Com_Printf("recording to %s.\n", path);
@@ -184,18 +186,20 @@ void CL_Record_f(void)
     MSG_WriteByte(&message, CL_DEMO_SVC_GAMESTATE);
     MSG_WriteLong(&message, clc.serverCommandSequence);
 
-    for (int32_t index = 0; index < MAX_CONFIGSTRINGS; ++index) {
-        const int32_t offset = cl.gameState.stringOffsets[index];
-        if (offset == 0)
+    for (index = 0; index < MAX_CONFIGSTRINGS; ++index) {
+        const char *configString;
+
+        if (cl.gameState.stringOffsets[index] == 0)
             continue;
 
+        configString = cl.gameState.stringData + cl.gameState.stringOffsets[index];
         MSG_WriteByte(&message, CL_DEMO_SVC_CONFIGSTRING);
         MSG_WriteShort(&message, index);
-        MSG_WriteBigString(&message, &cl.gameState.stringData[offset]);
+        MSG_WriteBigString(&message, configString);
     }
 
     memset(&nullEntity, 0, sizeof(nullEntity));
-    for (int32_t index = 0; index < MAX_GENTITIES; ++index) {
+    for (index = 0; index < MAX_GENTITIES; ++index) {
         const entityState_t *const baseline = &cl.entityBaselines[index];
         if (baseline->number == 0)
             continue;
@@ -210,17 +214,13 @@ void CL_Record_f(void)
     MSG_WriteByte(&message, CL_DEMO_SVC_EOF);
 
 
-    memcpy(compressedData, messageData, sizeof(int32_t));
-    const int32_t compressedSize =
-        MSG_WriteBitsCompress(
-            messageData + sizeof(int32_t),
-            compressedData + sizeof(int32_t),
-            message.cursize - (int32_t)sizeof(int32_t)) +
-        (int32_t)sizeof(int32_t);
+    memcpy(compressedData, message.data, sizeof(int32_t));
+    compressedSize = MSG_WriteBitsCompress(message.data + sizeof(int32_t), compressedData + sizeof(int32_t), message.cursize - (int32_t)sizeof(int32_t)) + (int32_t)sizeof(int32_t);
 
-    const int32_t sequence = clc.serverMessageSequence;
-    (void)FS_Write(&sequence, sizeof(sequence), clc.demoFile);
-    (void)FS_Write(&compressedSize, sizeof(compressedSize), clc.demoFile);
+    len = clc.serverMessageSequence;
+    (void)FS_Write(&len, sizeof(len), clc.demoFile);
+    len = compressedSize;
+    (void)FS_Write(&len, sizeof(len), clc.demoFile);
     (void)FS_Write(compressedData, compressedSize, clc.demoFile);
 }
 
@@ -231,9 +231,10 @@ void CL_Record_f(void)
  * (0x408f400000000000) and 0.001 (0x3f50624dd2f1a9fc). */
 void CL_DemoCompleted(void)
 {
-    if (cl_timedemo != NULL && cl_timedemo->integer != 0) {
-        const int32_t elapsedMilliseconds =
-            (int32_t)(Sys_Milliseconds() - clc.timeDemoStartTime);
+    if (cl_timedemo && cl_timedemo->integer) {
+        int32_t elapsedMilliseconds;
+
+        elapsedMilliseconds = (int32_t)(Sys_Milliseconds() - clc.timeDemoStartTime);
         if (elapsedMilliseconds > 0) {
             const double seconds = (double)elapsedMilliseconds * 0.001;
             const double framesPerSecond =
@@ -382,15 +383,13 @@ void CL_StartDemoLoop(void)
 void CL_NextDemo(void)
 {
     char command[CL_DEMO_COMMAND_CAPACITY];
-    const cvar_t *const nextDemo = Cvar_FindVar("nextdemo");
 
-    Q_strncpyz(command, nextDemo != NULL ? nextDemo->string : "",
-               sizeof(command));
+    Q_strncpyz(command, Cvar_VariableString("nextdemo"), sizeof(command));
     Com_DPrintf("CL_NextDemo: %s\n", command);
     if (command[0] == '\0')
         return;
 
-    Cvar_Set2("nextdemo", "", qtrue);
+    Cvar_Set("nextdemo", "");
     Cbuf_AddText(command);
     Cbuf_AddText("\n");
     Cbuf_Execute();
