@@ -6,22 +6,19 @@
 // Exact same-module PPC symbol: UI_SelectedMap.
 const char *UI_SelectedMap(int32_t index, int32_t *actual)
 {
-    int32_t mapCount;
-    int32_t mapIndex;
-    int32_t activeIndex = 0;
+    int32_t i, c;
 
+    c = 0;
     *actual = 0;
-    mapCount = ui_mapCount;
-    for (mapIndex = 0; mapIndex < mapCount; ++mapIndex) {
-        if (!ui_maps[mapIndex].active) {
-            continue;
+    for (i = 0; i < ui_mapCount; i++) {
+        if (ui_maps[i].active) {
+            if (c == index) {
+                *actual = i;
+                return ui_maps[i].displayName;
+            } else {
+                c++;
+            }
         }
-        if (activeIndex == index) {
-            *actual = mapIndex;
-            return ui_maps[mapIndex].displayName;
-        }
-        ++activeIndex;
     }
-
     return "";
 }

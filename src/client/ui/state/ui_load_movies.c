@@ -13,28 +13,26 @@ enum {
 void UI_LoadMovies(void)
 {
     enum { UI_MOVIE_SUFFIX_COMPARE_LIMIT = 99999 };
-    char list[UI_MOVIE_LIST_BUFFER_SIZE];
-    char *filename = list;
-    int32_t movieIndex;
+    char movielist[UI_MOVIE_LIST_BUFFER_SIZE];
+    char *moviename;
+    int32_t i;
+    size_t len;
 
-    ui_movieCount = trap_FS_GetFileList("video", "roq", list, sizeof(list));
-    if (ui_movieCount > UI_MAX_MOVIES) {
-        ui_movieCount = UI_MAX_MOVIES;
-    }
-
-    for (movieIndex = 0; movieIndex < ui_movieCount; ++movieIndex) {
-        size_t length = strlen(filename);
-        char *suffix = NULL;
-
-        /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (length >= UI_MOVIE_EXTENSION_LENGTH) {
-            suffix = filename + length - UI_MOVIE_EXTENSION_LENGTH;
+    ui_movieCount = trap_FS_GetFileList("video", "roq", movielist, sizeof(movielist));
+    if (ui_movieCount) {
+        if (ui_movieCount > UI_MAX_MOVIES) {
+            ui_movieCount = UI_MAX_MOVIES;
         }
-        if (suffix != NULL && Q_stricmpn(".roq", suffix, UI_MOVIE_SUFFIX_COMPARE_LIMIT) == 0) {
-            *suffix = '\0';
+        moviename = movielist;
+        for (i = 0; i < ui_movieCount; i++) {
+            len = strlen(moviename);
+            /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+            if (len >= UI_MOVIE_EXTENSION_LENGTH && !Q_stricmpn(".roq", moviename + len - UI_MOVIE_EXTENSION_LENGTH, UI_MOVIE_SUFFIX_COMPARE_LIMIT)) {
+                moviename[len - UI_MOVIE_EXTENSION_LENGTH] = '\0';
+            }
+            Q_strupr(moviename);
+            ui_movieNames[i] = String_Alloc(moviename);
+            moviename += len + 1;
         }
-        Q_strupr(filename);
-        ui_movieNames[movieIndex] = String_Alloc(filename);
-        filename += length + 1;
     }
 }

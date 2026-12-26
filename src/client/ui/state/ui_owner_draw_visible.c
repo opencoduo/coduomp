@@ -28,38 +28,34 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
     ownerDrawFlags &= UI_SHOW_HANDLED_FLAGS;
     while (ownerDrawFlags != 0) {
         if ((ownerDrawFlags & UI_SHOW_FFA) != 0) {
-            if (Q_stricmpn("dm", UI_Cvar_VariableString("g_gametype"),
-                           UI_GAMETYPE_COMPARE_LIMIT) != 0) {
+            if (Q_stricmpn("dm", UI_Cvar_VariableString("g_gametype"), UI_GAMETYPE_COMPARE_LIMIT) != 0) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_FFA;
         }
         if ((ownerDrawFlags & UI_SHOW_NOTFFA) != 0) {
-            if (Q_stricmpn("dm", UI_Cvar_VariableString("g_gametype"),
-                           UI_GAMETYPE_COMPARE_LIMIT) == 0) {
+            if (Q_stricmpn("dm", UI_Cvar_VariableString("g_gametype"), UI_GAMETYPE_COMPARE_LIMIT) == 0) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_NOTFFA;
         }
         if ((ownerDrawFlags & UI_SHOW_LEADER) != 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_teamLeader == 0 ||
-                (ui_selectedPlayer.integer >= 0 &&
-                 ui_selectedPlayer.integer < ui_teamPlayerCount &&
-                 ui_playerNumbers[ui_selectedPlayer.integer] ==
-                     ui_myClientNum)) {
+            if (!ui_teamLeader) {
+                visible = qfalse;
+            } else if (ui_selectedPlayer.integer >= 0 && ui_selectedPlayer.integer < ui_teamPlayerCount &&
+                       ui_playerNumbers[ui_selectedPlayer.integer] == ui_myClientNum) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_LEADER;
         }
         if ((ownerDrawFlags & UI_SHOW_NOTLEADER) != 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_teamLeader != 0 &&
-                (ui_selectedPlayer.integer < 0 ||
-                 ui_selectedPlayer.integer >= ui_teamPlayerCount ||
-                 ui_playerNumbers[ui_selectedPlayer.integer] !=
-                     ui_myClientNum)) {
-                visible = qfalse;
+            if (ui_teamLeader) {
+                if (!(ui_selectedPlayer.integer >= 0 && ui_selectedPlayer.integer < ui_teamPlayerCount &&
+                      ui_playerNumbers[ui_selectedPlayer.integer] == ui_myClientNum)) {
+                    visible = qfalse;
+                }
             }
             ownerDrawFlags &= ~UI_SHOW_NOTLEADER;
         }
@@ -76,19 +72,18 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
             ownerDrawFlags &= ~UI_SHOW_NOTFAVORITESERVERS;
         }
         if ((ownerDrawFlags & UI_SHOW_NEWHIGHSCORE) != 0) {
-            if (uiInfo.newHighScoreTime <
-                uiInfo.context.realTime) {
+            if (uiInfo.newHighScoreTime < uiInfo.context.realTime) {
                 visible = qfalse;
-            } else if (uiInfo.soundHighScore &&
-                       trap_Cvar_VariableValue("sv_killserver") == 0.0f) {
-                trap_MSS_PlayLocalSoundAlias(ui_newHighScoreSound);
-                uiInfo.soundHighScore = qfalse;
+            } else if (uiInfo.soundHighScore) {
+                if (trap_Cvar_VariableValue("sv_killserver") == 0.0f) {
+                    trap_MSS_PlayLocalSoundAlias(ui_newHighScoreSound);
+                    uiInfo.soundHighScore = qfalse;
+                }
             }
             ownerDrawFlags &= ~UI_SHOW_NEWHIGHSCORE;
         }
         if ((ownerDrawFlags & UI_SHOW_NEWBESTTIME) != 0) {
-            if (uiInfo.newBestTime <
-                uiInfo.context.realTime) {
+            if (uiInfo.newBestTime < uiInfo.context.realTime) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_NEWBESTTIME;
@@ -98,6 +93,8 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_DEMOAVAILABLE;
+        } else {
+            ownerDrawFlags = 0;
         }
     }
 

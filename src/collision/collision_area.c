@@ -26,6 +26,8 @@ void Com_Error(errorParm_t code, const char *format, ...);
 void CM_FloodArea_r(int32_t areaNum, int32_t floodNum)
 {
     collisionArea_t *const area = &cm_areas[areaNum];
+    int32_t *portals;
+    int32_t otherArea;
 
     if (area->floodValid == cm_floodValid) {
         if (area->floodNum == floodNum) {
@@ -37,8 +39,8 @@ void CM_FloodArea_r(int32_t areaNum, int32_t floodNum)
     area->floodNum = floodNum;
     area->floodValid = cm_floodValid;
 
-    int32_t *const portals = &cm_areaPortals[areaNum * cm_numAreas];
-    for (int32_t otherArea = 0; otherArea < cm_numAreas; ++otherArea) {
+    portals = &cm_areaPortals[areaNum * cm_numAreas];
+    for (otherArea = 0; otherArea < cm_numAreas; ++otherArea) {
         if (portals[otherArea] > 0) {
             CM_FloodArea_r(otherArea, floodNum);
         }

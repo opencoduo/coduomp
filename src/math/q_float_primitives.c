@@ -13,14 +13,14 @@
  * 0x30008230, and uo_ui_mp_x86.dll 0x400060d0.  Clearing the binary32 sign bit
  * preserves every other bit, including a NaN payload.
  */
-float Q_fabs(float value)
+float Q_fabs(float f)
 {
     uint32_t bits;
 
-    memcpy(&bits, &value, sizeof(bits));
+    memcpy(&bits, &f, sizeof(bits));
     bits &= UINT32_C(0x7fffffff);
-    memcpy(&value, &bits, sizeof(value));
-    return value;
+    memcpy(&f, &bits, sizeof(f));
+    return f;
 }
 
 /*

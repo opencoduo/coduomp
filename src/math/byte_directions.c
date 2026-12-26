@@ -204,14 +204,17 @@ vec3_t bytedirs[NUMVERTEXNORMALS] = {
  */
 uint8_t DirToByte(const vec3_t direction)
 {
-    float bestDot = 0.0f;
-    uint8_t bestIndex = 0;
+    float bestDot;
+    uint8_t bestIndex;
+    uint8_t index;
 
     if (direction == NULL) {
         return 0;
     }
 
-    for (uint8_t index = 0; index < NUMVERTEXNORMALS; ++index) {
+    bestDot = 0.0f;
+    bestIndex = 0;
+    for (index = 0; index < NUMVERTEXNORMALS; ++index) {
         float dot;
 
 #if   (defined(__i386__) || defined(__x86_64__)) &&      (defined(__GNUC__) || defined(__clang__))

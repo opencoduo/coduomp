@@ -15,31 +15,31 @@ enum {
 void UI_LoadMods(void)
 {
     char basegame[UI_BASEGAME_BUFFER_SIZE];
-    char list[UI_MOD_LIST_BUFFER_SIZE];
-    char *cursor = list;
-    int32_t fileCount;
-    int32_t fileIndex;
+    char dirlist[UI_MOD_LIST_BUFFER_SIZE];
+    char *dirptr;
+    char *descptr;
+    int32_t numdirs;
+    int32_t i;
+    size_t dirlen;
 
     /* strncpy(dst, src, 0x3f) + dst[0x3f] = 0: 63 characters survive. */
-    Q_strncpyz(basegame, UI_Cvar_VariableString("fs_basegame"),
-               UI_BASEGAME_COPY_SIZE + 1);
+    Q_strncpyz(basegame, UI_Cvar_VariableString("fs_basegame"), UI_BASEGAME_COPY_SIZE + 1);
     ui_modCount = 0;
-    fileCount = trap_FS_GetFileList("$modlist", "", list, sizeof(list));
-
-    for (fileIndex = 0;
-         fileIndex < fileCount && ui_modCount < UI_MAX_MODS;
-         ++fileIndex) {
-        char *directory = cursor;
-        char *description = directory + strlen(directory) + 1;
-
+    numdirs = trap_FS_GetFileList("$modlist", "", dirlist, sizeof(dirlist));
+    dirptr = dirlist;
+    for (i = 0; i < numdirs; i++) {
+        dirlen = strlen(dirptr) + 1;
+        descptr = dirptr + dirlen;
         /* 0x4000b7bb and 0x4000b7cd: case-insensitive module CRT _stricmp
          * (0x4002ab15) against "main" (0x40033e4c) and fs_basegame. */
-        if (coduo_crt_stricmp(directory, "main") != 0 &&
-            coduo_crt_stricmp(directory, basegame) != 0) {
-            ui_mods[ui_modCount].directory = String_Alloc(directory);
-            ui_mods[ui_modCount].description = String_Alloc(description);
-            ++ui_modCount;
+        if (coduo_crt_stricmp(dirptr, "main") && coduo_crt_stricmp(dirptr, basegame)) {
+            ui_mods[ui_modCount].directory = String_Alloc(dirptr);
+            ui_mods[ui_modCount].description = String_Alloc(descptr);
+            ui_modCount++;
         }
-        cursor = description + strlen(description) + 1;
+        dirptr += dirlen + strlen(descptr) + 1;
+        if (ui_modCount >= UI_MAX_MODS) {
+            break;
+        }
     }
 }

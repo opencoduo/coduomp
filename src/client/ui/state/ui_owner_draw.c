@@ -39,11 +39,26 @@ void UI_OwnerDraw(float x, float y, float width, float height,
     case UI_OWNERDRAW_HANDICAP:
         UI_DrawHandicap(&rect, font, textScale, color, textStyle);
         break;
+    case UI_OWNERDRAW_PREVIEW_CINEMATIC:
+        UI_DrawPreviewCinematic(&rect);
+        break;
     case UI_OWNERDRAW_GAMETYPE:
         UI_DrawGameType(&rect, font, textScale, color, textStyle);
         break;
+    case UI_OWNERDRAW_NETGAMETYPE:
+        UI_DrawNetGameType(&rect, font, textScale, color, textStyle);
+        break;
+    case UI_OWNERDRAW_JOINGAMETYPE:
+        UI_DrawJoinGameType(&rect, font, textScale, color, textStyle);
+        break;
     case UI_OWNERDRAW_MAP_PREVIEW_NET_ALIAS:
         UI_DrawMapPreview(&rect, qtrue);
+        break;
+    case UI_OWNERDRAW_MAP_PREVIEW:
+        UI_ValidateMapPreviewSelection(&rect, qfalse);
+        break;
+    case UI_OWNERDRAW_NET_MAP_PREVIEW_ALIAS:
+        UI_ValidateMapPreviewSelection(&rect, qtrue);
         break;
     case UI_OWNERDRAW_NETSOURCE:
         UI_DrawNetSource(&rect, font, textScale, color, textStyle);
@@ -51,38 +66,23 @@ void UI_OwnerDraw(float x, float y, float width, float height,
     case UI_OWNERDRAW_NET_MAP_PREVIEW:
         UI_DrawNetMapPreview(&rect);
         break;
-    case UI_OWNERDRAW_SERVERFILTER:
-        UI_DrawNetFilter(&rect, font, textScale, color, textStyle);
-        break;
-    case UI_OWNERDRAW_MAP_PREVIEW:
-        UI_ValidateMapPreviewSelection(&rect, qfalse);
-        break;
-    case UI_OWNERDRAW_NETGAMETYPE:
-        UI_DrawNetGameType(&rect, font, textScale, color, textStyle);
-        break;
     case UI_OWNERDRAW_NET_MAP_CINEMATIC:
         UI_DrawNetMapCinematic(&rect);
         break;
+    case UI_OWNERDRAW_SERVERFILTER:
+        UI_DrawNetFilter(&rect, font, textScale, color, textStyle);
+        break;
     case UI_OWNERDRAW_REFRESH_DATE:
         UI_DrawServerRefreshDate(&rect, font, textScale, color, textStyle);
+        break;
+    case UI_OWNERDRAW_REFRESH_TOTALS:
+        UI_DrawServerRefreshTotals(&rect, font, textScale, color, textStyle);
         break;
     case UI_OWNERDRAW_GLINFO:
         UI_DrawGLInfo(&rect, font, textScale, color, textStyle);
         break;
     case UI_OWNERDRAW_KEY_STATUS:
         UI_DrawKeyBindStatus(&rect, font, textScale, color, textStyle);
-        break;
-    case UI_OWNERDRAW_REFRESH_TOTALS:
-        UI_DrawServerRefreshTotals(&rect, font, textScale, color, textStyle);
-        break;
-    case UI_OWNERDRAW_JOINGAMETYPE:
-        UI_DrawJoinGameType(&rect, font, textScale, color, textStyle);
-        break;
-    case UI_OWNERDRAW_PREVIEW_CINEMATIC:
-        UI_DrawPreviewCinematic(&rect);
-        break;
-    case UI_OWNERDRAW_NET_MAP_PREVIEW_ALIAS:
-        UI_ValidateMapPreviewSelection(&rect, qtrue);
         break;
     default:
         break;

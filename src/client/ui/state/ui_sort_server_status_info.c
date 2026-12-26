@@ -72,51 +72,42 @@ static const char *UI_StatusFriendlyFireName(int32_t value)
 // Source: uo_ui_mp_x86.dll 0x4000ded0..0x4000e041
 // Evidence: cgame_mp/mcode/uo_ui_mp_x86/FUN_4000ded0_4000e041.mcode
 // Exact same-module PPC symbol: UI_SortServerStatusInfo.
-void UI_SortServerStatusInfo(uiServerStatusInfo_t *statusInfo)
+void UI_SortServerStatusInfo(uiServerStatusInfo_t *info)
 {
     enum { UI_STATUS_KEY_COMPARE_LIMIT = 99999 };
-    int32_t outputIndex = 0;
-    size_t fieldIndex;
+    size_t i;
+    int32_t j, index;
+    const char *tmp1, *tmp2;
 
-    for (fieldIndex = 0;
-         fieldIndex < sizeof(ui_statusFields) / sizeof(ui_statusFields[0]);
-         ++fieldIndex) {
-        const uiStatusField_t *field = &ui_statusFields[fieldIndex];
-        int32_t lineIndex;
-
-        for (lineIndex = 0; lineIndex < statusInfo->numLines; ++lineIndex) {
-            uiServerStatusLine_t *line = &statusInfo->lines[lineIndex];
-            uiServerStatusLine_t *output = &statusInfo->lines[outputIndex];
-            const char *saved;
-
-            if (line->column[1] == NULL || line->column[1][0] != '\0' ||
-                line->column[0] == NULL ||
-                Q_stricmpn(field->key, line->column[0],
-                           UI_STATUS_KEY_COMPARE_LIMIT) != 0) {
+    index = 0;
+    for (i = 0; i < sizeof(ui_statusFields) / sizeof(ui_statusFields[0]); i++) {
+        for (j = 0; j < info->numLines; j++) {
+            if (!info->lines[j].column[1] || info->lines[j].column[1][0]) {
                 continue;
             }
+            if (info->lines[j].column[0] && !Q_stricmpn(ui_statusFields[i].key, info->lines[j].column[0], UI_STATUS_KEY_COMPARE_LIMIT)) {
+                tmp1 = info->lines[index].column[0];
+                tmp2 = info->lines[index].column[3];
+                info->lines[index].column[0] = info->lines[j].column[0];
+                info->lines[index].column[3] = info->lines[j].column[3];
+                info->lines[j].column[0] = tmp1;
+                info->lines[j].column[3] = tmp2;
 
-            saved = output->column[0];
-            output->column[0] = line->column[0];
-            line->column[0] = saved;
-            saved = output->column[3];
-            output->column[3] = line->column[3];
-            line->column[3] = saved;
-
-            if (field->label[0] != '\0') {
-                output->column[0] = field->label;
+                if (ui_statusFields[i].label[0]) {
+                    info->lines[index].column[0] = ui_statusFields[i].label;
+                }
+                if (ui_statusFields[i].valueType == UI_STATUS_VALUE_BOOLEAN) {
+                    if (coduo_crt_atoi(info->lines[index].column[3])) {
+                        info->lines[index].column[3] = "@EXE_YES";
+                    } else {
+                        info->lines[index].column[3] = "@EXE_NO";
+                    }
+                }
+                if (ui_statusFields[i].valueType == UI_STATUS_VALUE_FRIENDLY_FIRE) {
+                    info->lines[index].column[3] = UI_StatusFriendlyFireName(coduo_crt_atoi(info->lines[index].column[3]));
+                }
+                index++;
             }
-            if (field->valueType == UI_STATUS_VALUE_BOOLEAN) {
-                output->column[3] =
-                    coduo_crt_atoi(output->column[3]) != 0
-                                        ? "@EXE_YES"
-                                        : "@EXE_NO";
-            } else if (field->valueType == UI_STATUS_VALUE_FRIENDLY_FIRE) {
-                output->column[3] =
-                    UI_StatusFriendlyFireName(
-                        coduo_crt_atoi(output->column[3]));
-            }
-            ++outputIndex;
         }
     }
 }

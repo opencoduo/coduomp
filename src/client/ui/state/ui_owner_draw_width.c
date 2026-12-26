@@ -36,13 +36,8 @@ int32_t UI_OwnerDrawWidth(int32_t ownerDraw, int32_t font, float scale)
     case UI_OWNERDRAW_HANDICAP: {
         /* The DLL calls Com_Clamp (0x40006100) here, not the byte-identical
          * UI_ClampCvar (0x40007820): CALL 0x40006100 at 0x4000a1d8. */
-        float handicap = Com_Clamp(
-            (float)UI_HANDICAP_MINIMUM, (float)UI_HANDICAP_MAXIMUM,
-            trap_Cvar_VariableValue("handicap"));
-        text = ui_handicapLabels[
-            UI_HANDICAP_LABEL_LAST_INDEX -
-            coduo_fp_to_i32_extended((WIDE_FLOAT)handicap) /
-                UI_HANDICAP_STEP];
+        float handicap = Com_Clamp((float)UI_HANDICAP_MINIMUM, (float)UI_HANDICAP_MAXIMUM, trap_Cvar_VariableValue("handicap"));
+        text = ui_handicapLabels[UI_HANDICAP_LABEL_LAST_INDEX - coduo_fp_to_i32_extended((WIDE_FLOAT)handicap) / UI_HANDICAP_STEP];
         break;
     }
     case UI_OWNERDRAW_GAMETYPE:
@@ -55,42 +50,35 @@ int32_t UI_OwnerDrawWidth(int32_t ownerDraw, int32_t font, float scale)
         break;
     case UI_OWNERDRAW_NETSOURCE:
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (ui_netSource < LAN_SERVER_SOURCE_LOCAL ||
-            ui_netSource >= LAN_SERVER_SOURCE_COUNT) {
+        if (ui_netSource < LAN_SERVER_SOURCE_LOCAL || ui_netSource >= LAN_SERVER_SOURCE_COUNT) {
             ui_netSource = LAN_SERVER_SOURCE_LOCAL;
         }
-        text = trap_SE_LocalizeMessage(
-            va("EXE_NETSOURCE\x14%s", ui_netSourceWidthLabels[ui_netSource]),
-            "net source");
+        text = trap_SE_LocalizeMessage(va("EXE_NETSOURCE\x14%s", ui_netSourceWidthLabels[ui_netSource]), "net source");
         break;
     case UI_OWNERDRAW_SERVERFILTER:
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (ui_serverFilterType < 0 ||
-            ui_serverFilterType >= UI_SERVER_FILTER_COUNT) {
+        if (ui_serverFilterType < 0 || ui_serverFilterType >= UI_SERVER_FILTER_COUNT) {
             ui_serverFilterType = 0;
         }
-        text = trap_SE_LocalizeMessage(
-            va("EXE_SERVERFILTER\x14%s",
-               ui_serverFilters[ui_serverFilterType].label),
-            "server filter");
-        break;
-    case UI_OWNERDRAW_REFRESH_DATE:
-        text = UI_Cvar_VariableString(
-            va("ui_lastServerRefresh_%i", ui_netSource));
+        text = trap_SE_LocalizeMessage(va("EXE_SERVERFILTER\x14%s", ui_serverFilters[ui_serverFilterType].label), "server filter");
         break;
     case UI_OWNERDRAW_KEY_STATUS:
-        text = UI_SafeTranslateString(g_waitingForKey
-                                      ? "EXE_KEYWAIT" : "EXE_KEYCHANGE");
+        if (g_waitingForKey) {
+            text = UI_SafeTranslateString("EXE_KEYWAIT");
+        } else {
+            text = UI_SafeTranslateString("EXE_KEYCHANGE");
+        }
+        break;
+    case UI_OWNERDRAW_REFRESH_DATE:
+        text = UI_Cvar_VariableString(va("ui_lastServerRefresh_%i", ui_netSource));
         break;
     case UI_OWNERDRAW_REFRESH_TOTALS: {
-        int32_t servers = coduo_crt_atoi(UI_Cvar_VariableString(
-            va("ui_lastServerRefreshServers_%i", ui_netSource)));
-        int32_t players = coduo_crt_atoi(UI_Cvar_VariableString(
-            va("ui_lastServerRefreshPlayers_%i", ui_netSource)));
+        int32_t servers = coduo_crt_atoi(UI_Cvar_VariableString(va("ui_lastServerRefreshServers_%i", ui_netSource)));
+        int32_t players = coduo_crt_atoi(UI_Cvar_VariableString(va("ui_lastServerRefreshPlayers_%i", ui_netSource)));
         const char *const format = UI_SafeTranslateString("GMI_EXE_REFRESHTOTALS");
         /* NOT_FROM_ORIGINAL_SOURCE: accept only the two-integer conversion
          * contract supplied by this call site, as UI_DrawServerRefreshTotals does. */
-        if (client_compat_validate_format_signature(format, "ii") == qfalse) {
+        if (!client_compat_validate_format_signature(format, "ii")) {
             text = format;
         } else {
             Com_sprintf(ui_ownerDrawWidthBuffer, sizeof(ui_ownerDrawWidthBuffer), format, players, servers);
@@ -102,6 +90,8 @@ int32_t UI_OwnerDrawWidth(int32_t ownerDraw, int32_t font, float scale)
         break;
     }
 
-    if (text == NULL) return 0;
-    return trap_R_Text_Width(text, font, scale, UI_OWNERDRAW_TEXT_LIMIT);
+    if (text) {
+        return trap_R_Text_Width(text, font, scale, UI_OWNERDRAW_TEXT_LIMIT);
+    }
+    return 0;
 }
