@@ -10,47 +10,35 @@
 
 extern displayContextDef_t *DC;
 
-void Com_Printf(const char *format, ...);
-
-void Menu_SetFeederSelection(menuDef_t *menu, const char *menuName,
-                             int32_t feeder, int32_t index)
+void Menu_SetFeederSelection(menuDef_t *menu, const char *name, int32_t feeder, int32_t index)
 {
     if (menu == NULL) {
-        menu = menuName == NULL ? Menu_GetFocused() : Menus_FindByName(menuName);
-        if (menu == NULL) {
-            return;
+        if (name == NULL) {
+            menu = Menu_GetFocused();
+        } else {
+            menu = Menus_FindByName(name);
         }
     }
 
-    float feederID = (float)feeder;
-    for (int32_t i = 0; i < menu->itemCount; ++i) {
-        itemDef_t *item = menu->items[i];
-        if (item->special != feederID) {
-            continue;
-        }
+    if (menu) {
+        int32_t i;
+        float feederID = (float)feeder;
 
-        if (index == 0) {
-            if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-                Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-                continue;
+        for (i = 0; i < menu->itemCount; i++) {
+            if (menu->items[i]->special == feederID) {
+                if (index == 0) {
+                    listBoxDef_t *listPtr = Item_GetListBoxDef(menu->items[i]);
+                    if (!listPtr) {
+                        continue;
+                    }
+                    listPtr->cursorPos = 0;
+                    listPtr->startPos = 0;
+                }
+                /* 0x30058931 reloads menu->items[i] before storing the item cursor,
+                 * after the optional listbox-state checks above. */
+                menu->items[i]->cursorPos = index;
+                DC->feederSelection(menu->items[i]->special, menu->items[i]->cursorPos);
             }
-            listBoxDef_t *list = (listBoxDef_t *)item->typeData;
-            if (list == NULL) {
-                continue;
-            }
-            list->cursorPos = 0;
-            list->startPos = 0;
-        }
-
-        /* 0x30058931 reloads menu->items[i] before storing the item cursor,
-         * after the optional listbox-state checks above. */
-        item = menu->items[i];
-        item->cursorPos = index;
-        {
-            int32_t cursorPos = item->cursorPos;
-            float special = item->special;
-            displayContextDef_t *display = DC;
-            display->feederSelection(special, cursorPos);
         }
     }
 }

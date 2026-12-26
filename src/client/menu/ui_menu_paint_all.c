@@ -146,37 +146,26 @@ static qboolean client_ui_compat_menu_is_on_open_stack(const menuDef_t *menu)
 
 void Menu_PaintAll(void)
 {
-    int32_t i;
+    int32_t i, start;
 
     /* Per-frame capture callback (0x3005adc0): run the armed auto-repeat handler
      * (e.g. a held scroll arrow) with its opaque data. */
-    if (captureFunc != 0) {
+    if (captureFunc) {
         captureFunc(captureData);
     }
 
     /* Pass 1 (0x3005adeb..0x3005af2a): paint every registered menu that is
      * visible and not on the open stack. menuCount is a signed dword; JLE at the
      * top skips the whole loop when it is <= 0. */
-    i = 0;
-    if (menuCount > 0) {
-        do {
-            menuDef_t *menu = &Menus[i];
+    /* 0x3005af13..0x3005af2a reloads menuCount before the dword INC. */
+    for (i = 0; i < menuCount; i = coduo_int32_from_bits((uint32_t)i + 1u)) {
+        menuDef_t *menu = &Menus[i];
 
-            /* Skip menus already on the open-menu stack: those are painted in
-             * pass 2 (avoids double-painting). */
-            if (!client_ui_compat_menu_is_on_open_stack(menu) &&
-                menu != 0 &&
-                (menu->window.flags & (int32_t)WINDOW_VISIBLE) != 0) {
-                client_ui_compat_paint_menu(menu, qtrue);
-            }
-
-            /* 0x3005af13..0x3005af2a reloads menuCount before the dword INC. */
-            int32_t currentCount = menuCount;
-            i = coduo_int32_from_bits((uint32_t)i + 1u);
-            if (i >= currentCount) {
-                break;
-            }
-        } while (qtrue);
+        /* Skip menus already on the open-menu stack: those are painted in
+         * pass 2 (avoids double-painting). */
+        if (!client_ui_compat_menu_is_on_open_stack(menu) && menu && (menu->window.flags & (int32_t)WINDOW_VISIBLE)) {
+            client_ui_compat_paint_menu(menu, qtrue);
+        }
     }
 
     /* Pass 2 (0x3005af30..0x3005b07c): paint every menu on the open-menu stack.
@@ -186,62 +175,49 @@ void Menu_PaintAll(void)
      * loop at that index and runs upward to openMenuCount. This reproduces the
      * "start below the topmost fullscreen menu" behavior. */
     {
-        int32_t count = openMenuCount;
-        int32_t start = 0;
+        uint32_t indexBits;
 
         /* Find the highest-index stack entry whose fullScreen field is set; the
          * paint loop begins there (0x3005af36..0x3005af56). */
-        uint32_t indexBits = (uint32_t)count - 1u;
-        while (coduo_int32_from_bits(indexBits) >= 0) {
-            menuDef_t *menu = menuStack[indexBits];
-            if (menu->fullScreen != 0) {
+        start = 0;
+        for (indexBits = (uint32_t)openMenuCount - 1u; coduo_int32_from_bits(indexBits) >= 0; indexBits -= 1u) {
+            if (menuStack[indexBits]->fullScreen) {
                 start = coduo_int32_from_bits(indexBits);
                 break;
             }
-            indexBits -= 1u;
         }
 
         /* Paint from `start` upward (0x3005af58..0x3005b07c). The loop's
          * terminal compare reloads openMenuCount after every paint body, so
          * callbacks may grow or shrink the remaining traversal. */
-        i = start;
-        if (i < count) {
-            do {
-                menuDef_t *menu = menuStack[i];
+        /* 0x3005b074 reloads the global before the dword INC EBX. */
+        for (i = start; i < openMenuCount; i = coduo_int32_from_bits((uint32_t)i + 1u)) {
+            menuDef_t *menu = menuStack[i];
 
-                /* Gate: entry non-NULL and WINDOW_VISIBLE set. */
-                if (menu != 0 &&
-                    (menu->window.flags & (int32_t)WINDOW_VISIBLE) != 0) {
-                    client_ui_compat_paint_menu(menu, qfalse);
-                }
-
-                /* 0x3005b074 reloads the global before the dword INC EBX. */
-                int32_t currentCount = openMenuCount;
-                i = coduo_int32_from_bits((uint32_t)i + 1u);
-                if (i >= currentCount) {
-                    break;
-                }
-            } while (qtrue);
+            /* Gate: entry non-NULL and WINDOW_VISIBLE set. */
+            if (menu && (menu->window.flags & (int32_t)WINDOW_VISIBLE)) {
+                client_ui_compat_paint_menu(menu, qfalse);
+            }
         }
     }
 
     /* Debug FPS readout (0x3005b082..0x3005b0eb): when debugMode is set, draw the
      * current FPS in white at screen (5, 25). The float DC->fps is promoted to
      * double for va()'s "%f", then DC->drawText renders the formatted string. */
-    if (debugMode != 0) {
+    if (debugMode) {
         displayContextDef_t *display = DC;
         float fps = display->fps;
-        vec4_t textColor;
+        vec4_t v;
         const char *text;
 
-        textColor[0] = 1.0f;
-        textColor[1] = 1.0f;
-        textColor[2] = 1.0f;
-        textColor[3] = 1.0f;
+        v[0] = 1.0f;
+        v[1] = 1.0f;
+        v[2] = 1.0f;
+        v[3] = 1.0f;
 
         /* 0x3005b0e9: nine __cdecl args pushed (the three trailing style/limit/font
          * slots are all 0 here — pushed at 0x3005b096..0x3005b09a). */
         text = va("fps: %f", (double)fps);
-        display->drawText(5.0f, 25.0f, 0, 0.5f, textColor, text, 0, 0, 0);
+        display->drawText(5.0f, 25.0f, 0, 0.5f, v, text, 0, 0, 0);
     }
 }

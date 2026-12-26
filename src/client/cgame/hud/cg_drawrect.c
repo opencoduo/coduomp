@@ -24,22 +24,22 @@
 //
 // Machine-code proof (all args ESP-relative on entry; no frame pointer). Let E be
 // the entry ESP, so [E+4]=x, [E+8]=y, [E+0xC]=width, [E+0x10]=height, [E+0x14]=size,
-// [E+0x18]=color. SUB ESP,0x10 reserves the local float[4] `dc` (at [E-0x10..E-4]):
+// [E+0x18]=color. SUB ESP,0x10 reserves the local float[4] `hudAlphaColor` (at [E-0x10..E-4]):
 //   MOV EAX,[E+0x18]                        ; color pointer (6th arg)
 //   FLD  [0x304583c8]                       ; cg_hudAlpha_vmCvar.value
 //   MOV EDX,[EAX+0x4]                        ; color[1] (g)
 //   FMUL [EAX+0xc]                           ; cg_hudAlpha_vmCvar.value * color[3] (alpha)
 //   MOV ECX,[EAX]                            ; color[0] (r)
 //   PUSH EBX/EBP                             ; callee-saved
-//   FSTP [ESP+0x14] (= [E-4])                ; dc[3] = fadeAlphaScale*alpha
+//   FSTP [ESP+0x14] (= [E-4])                ; hudAlphaColor[3] = fadeAlphaScale*alpha
 //   PUSH ESI
-//   MOV [ESP+0x10] (= [E-0xc]),EDX           ; dc[1] = color[1]
+//   MOV [ESP+0x10] (= [E-0xc]),EDX           ; hudAlphaColor[1] = color[1]
 //   PUSH EDI
-//   LEA EDX,[ESP+0x10] (= [E-0x10])          ; EDX = &dc
-//   MOV [ESP+0x10] (= [E-0x10]),ECX          ; dc[0] = color[0]
+//   LEA EDX,[ESP+0x10] (= [E-0x10])          ; EDX = &hudAlphaColor
+//   MOV [ESP+0x10] (= [E-0x10]),ECX          ; hudAlphaColor[0] = color[0]
 //   MOV ECX,[EAX+0x8]                         ; color[2] (b)
-//   PUSH EDX / PUSH 0x48 / CALL [cgame_syscall]  ; trap_R_SetColor(dc)   (0x48=72)
-//   MOV [ESP+0x20] (= [E-0x8]),ECX           ; dc[2] = color[2]  (stored before the call reads dc)
+//   PUSH EDX / PUSH 0x48 / CALL [cgame_syscall]  ; trap_R_SetColor(hudAlphaColor)   (0x48=72)
+//   MOV [ESP+0x20] (= [E-0x8]),ECX           ; hudAlphaColor[2] = color[2]  (stored before the call reads hudAlphaColor)
 //   MOV ESI,[E+0x14]=size ; EDI=[E+0x10]=height ; EBX=[E+0xc]=width ; EBP=[E+8]=y ; EAX=[E+4]=x
 //   PUSH ESI/EDI/EBX/EBP/EAX / CALL 0x3001c980   ; CG_DrawTopBottom(x,y,width,height,size)
 //   MOV ECX,[E+4]=x  (EAX was clobbered by the call; x reloaded)
@@ -47,14 +47,13 @@
 //   PUSH 0 / PUSH 0x48 / CALL [cgame_syscall]    ; trap_R_SetColor(NULL)
 //   ADD ESP,0x38 ; POP EDI/ESI/EBP/EBX ; ADD ESP,0x10 ; RET   ; caller-cleaned (cdecl)
 //
-// dc[2] is written after the trap_R_SetColor(dc) PUSHes but before CALL executes
+// hudAlphaColor[2] is written after the trap_R_SetColor(hudAlphaColor) PUSHes but before CALL executes
 // (0x3001ca4f MOV precedes 0x3001ca53 CALL), so all four components are valid when
 // the trap reads them. Only the alpha component is scaled; r,g,b pass through raw.
 
-void CG_DrawRect(float x, float y, float width, float height, float size,
-                 const float *color)
+void CG_DrawRect(float x, float y, float width, float height, float size, const float *color)
 {
-    vec4_t dc;
+    vec4_t hudAlphaColor;
     WIDE_FLOAT hudAlpha = (WIDE_FLOAT)cg_hudAlpha_vmCvar.value;
     uint32_t greenBits;
     uint32_t redBits;
@@ -67,27 +66,19 @@ void CG_DrawRect(float x, float y, float width, float height, float size,
     memcpy(&greenBits, &color[1], sizeof(greenBits));
     alpha = (float)(hudAlpha * (WIDE_FLOAT)color[3]);
     memcpy(&redBits, &color[0], sizeof(redBits));
-    dc[3] = alpha;
-    memcpy(&dc[1], &greenBits, sizeof(dc[1]));
-    memcpy(&dc[0], &redBits, sizeof(dc[0]));
+    hudAlphaColor[3] = alpha;
+    memcpy(&hudAlphaColor[1], &greenBits, sizeof(hudAlphaColor[1]));
+    memcpy(&hudAlphaColor[0], &redBits, sizeof(hudAlphaColor[0]));
     memcpy(&blueBits, &color[2], sizeof(blueBits));
-    memcpy(&dc[2], &blueBits, sizeof(dc[2]));
+    memcpy(&hudAlphaColor[2], &blueBits, sizeof(hudAlphaColor[2]));
 
-    cgame_syscall(CG_R_SETCOLOR, (intptr_t)dc);
+    trap_R_SetColor(hudAlphaColor);
 
     /* The first call snapshots size, height, width, y, x in that order. Those
      * four non-x values remain live across the call; only x is reloaded for the
      * sibling call. */
-    {
-        float sizeArg = size;
-        float heightArg = height;
-        float widthArg = width;
-        float yArg = y;
-        float xArg = x;
-        CG_DrawTopBottom(xArg, yArg, widthArg, heightArg, sizeArg);
-        xArg = x;
-        CG_DrawSides(xArg, yArg, widthArg, heightArg, sizeArg);
-    }
+    CG_DrawTopBottom(x, y, width, height, size);
+    CG_DrawSides(x, y, width, height, size);
 
-    cgame_syscall(CG_R_SETCOLOR, 0);
+    trap_R_SetColor(NULL);
 }

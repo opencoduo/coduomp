@@ -10,17 +10,19 @@ qboolean UI_NetFilter_HandleKey(int32_t flags, float *special, int32_t key)
     (void)flags;
     (void)special;
 
-    if (key != K_MOUSE1 && key != K_MOUSE2 &&
-        key != K_ENTER && key != K_KP_ENTER) {
-        return qfalse;
+    if (key == K_MOUSE1 || key == K_MOUSE2 || key == K_ENTER || key == K_KP_ENTER) {
+        if (key == K_MOUSE2) {
+            ui_serverFilterType--;
+        } else {
+            ui_serverFilterType++;
+        }
+        if (ui_serverFilterType >= UI_SERVER_FILTER_COUNT) {
+            ui_serverFilterType = 0;
+        } else if (ui_serverFilterType < 0) {
+            ui_serverFilterType = UI_SERVER_FILTER_COUNT - 1;
+        }
+        UI_BuildServerDisplayList(UI_SERVER_REBUILD_FORCE);
+        return qtrue;
     }
-
-    ui_serverFilterType += key == K_MOUSE2 ? -1 : 1;
-    if (ui_serverFilterType < 0 ||
-        ui_serverFilterType >= UI_SERVER_FILTER_COUNT) {
-        ui_serverFilterType = 0;
-    }
-
-    UI_BuildServerDisplayList(UI_SERVER_REBUILD_FORCE);
-    return qtrue;
+    return qfalse;
 }

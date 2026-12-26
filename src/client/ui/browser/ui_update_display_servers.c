@@ -13,13 +13,13 @@ void UI_UpdateDisplayServers(void)
 {
     int32_t serverCount = trap_LAN_GetServerCount(ui_netSource);
 
-    if (serverCount == ui_serverCount) {
+    if (serverCount == uiInfo.serverStatus.serverCount) {
         return;
     }
 
-    ui_serverCount = serverCount;
-    if (ui_displayServerCount != 0) {
-        ui_currentServer = UI_NO_CURRENT_SERVER;
+    uiInfo.serverStatus.serverCount = serverCount;
+    if (uiInfo.serverStatus.numDisplayServers != 0) {
+        uiInfo.serverStatus.currentServer = UI_NO_CURRENT_SERVER;
         UI_BuildServerDisplayList(UI_SERVER_REBUILD_COUNT_CHANGED);
     }
 }

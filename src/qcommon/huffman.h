@@ -136,8 +136,8 @@ extern huffman_t msgHuff;
 extern int32_t msg_hData[HUFFMAN_SYMBOL_COUNT];
 extern qboolean msgInit;
 
-void Huff_Init(huffman_t *huffman);
-void Huff_addRef(huff_t *state, uint8_t symbol);
+void Huff_Init(huffman_t *huff);
+void Huff_addRef(huff_t *huff, uint8_t ch);
 void Huff_putBit(int32_t bit, uint8_t *output, int32_t *offset);
 int32_t Huff_getBit(const uint8_t *input, int32_t *offset);
 int32_t Huff_Receive(node_t *node, int32_t *symbol,
@@ -149,11 +149,11 @@ void Huff_offsetTransmit(huff_t *state, int32_t symbol,
                          uint8_t *output, int32_t *offset);
 void Huff_transmit(huff_t *state, int32_t symbol, uint8_t *output);
 
-void Huff_Compress(msg_t *message, int32_t offset);
+void Huff_Compress(msg_t *mbuf, int32_t offset);
 
 /* NOT_FROM_ORIGINAL_SOURCE: qfalse reports that decoding could not remain
  * inside the declared input extent; no result is published. */
-qboolean Huff_Decompress(msg_t *message, int32_t offset);
+qboolean Huff_Decompress(msg_t *mbuf, int32_t offset);
 
 void MSG_initHuffman(void);
 

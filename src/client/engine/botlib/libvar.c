@@ -19,28 +19,27 @@ static libvar_t *libvarList;
  * flow even when that byte is not a digit. */
 float LibVarStringValue(const char *string)
 {
-    int32_t decimalDivisor = 0;
+    int32_t dotfound = 0;
     /* CoDUOMP.exe 0x004421d5..0x0044223e keeps the accumulator in x87 st(0)
      * for the whole scan; only the caller stores the result to float
      * (0x00442472). */
     WIDE_FLOAT value = 0.0L;
 
-    while (*string != '\0') {
-        const int32_t character = (int8_t)*string;
-        if (character < '0' || character > '9') {
-            if (decimalDivisor != 0 || character != '.')
+    while (*string) {
+        if ((int8_t)*string < '0' || (int8_t)*string > '9') {
+            if (dotfound || (int8_t)*string != '.') {
                 return 0.0f;
-            decimalDivisor = LIBVAR_DECIMAL_RADIX;
-            /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            ++string;
+            } else {
+                dotfound = LIBVAR_DECIMAL_RADIX;
+                /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
+                ++string;
+            }
         }
-
-        const int32_t digit = (int8_t)*string - '0';
-        if (decimalDivisor != 0) {
-            value += (WIDE_FLOAT)digit / (WIDE_FLOAT)decimalDivisor;
-            decimalDivisor *= LIBVAR_DECIMAL_RADIX;
+        if (dotfound) {
+            value += (WIDE_FLOAT)((int8_t)*string - '0') / (WIDE_FLOAT)dotfound;
+            dotfound *= LIBVAR_DECIMAL_RADIX;
         } else {
-            value = value * (WIDE_FLOAT)LIBVAR_DECIMAL_RADIX + (WIDE_FLOAT)digit;
+            value = value * (WIDE_FLOAT)LIBVAR_DECIMAL_RADIX + (WIDE_FLOAT)((int8_t)*string - '0');
         }
         ++string;
     }
@@ -54,13 +53,14 @@ float LibVarStringValue(const char *string)
  * Role name: private LibVar record allocator. */
 static libvar_t *LibVarAlloc(const char *name)
 {
-    libvar_t *variable = GetClearedMemory(
-        sizeof(*variable) + strlen(name) + 1);
-    variable->name = (char *)(variable + 1);
-    strcpy(variable->name, name);
-    variable->next = libvarList;
-    libvarList = variable;
-    return variable;
+    libvar_t *v;
+
+    v = GetClearedMemory(sizeof(libvar_t) + strlen(name) + 1);
+    v->name = (char *)v + sizeof(libvar_t);
+    strcpy(v->name, name);
+    v->next = libvarList;
+    libvarList = v;
+    return v;
 }
 
 /* Source: CoDUOMP.exe 0x004422d0..0x00442303.
@@ -94,10 +94,10 @@ void LibVarDeAllocAll(void)
  * Role name and comparison semantics: botlib LibVarGet. */
 libvar_t *LibVarGet(const char *name)
 {
-    for (libvar_t *variable = libvarList; variable != NULL;
-         variable = variable->next) {
-        if (variable->name != NULL && name != NULL &&
-            Q_stricmp(name, variable->name) == 0)
+    libvar_t *variable;
+
+    for (variable = libvarList; variable != NULL; variable = variable->next) {
+        if (variable->name != NULL && name != NULL && !Q_stricmp(name, variable->name))
             return variable;
     }
     return NULL;

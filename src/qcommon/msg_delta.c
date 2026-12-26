@@ -827,91 +827,62 @@ void MSG_VertMoveTo(uint32_t packedMove, int8_t *upMove)
  * Name and signature: exact same-module Mac symbol MSG_WriteDeltaUsercmdKey.
  * The two control bits select unchanged, the compact pitch/yaw/horizontal
  * form, or the complete command form. */
-void MSG_WriteDeltaUsercmdKey(msg_t *message, uint32_t key,
-                              const usercmd_t *from,
-                              const usercmd_t *to)
+void MSG_WriteDeltaUsercmdKey(msg_t *msg, uint32_t key, const usercmd_t *from, const usercmd_t *to)
 {
-    const uint32_t oldHorizontalMove =
-        MSG_HorMoveFrom(from->forwardmove, from->rightmove);
-    const uint32_t newHorizontalMove =
-        MSG_HorMoveFrom(to->forwardmove, to->rightmove);
-    const uint32_t oldVerticalMove =
-        MSG_VertMoveFrom(from->upmove);
-    const uint32_t newVerticalMove =
-        MSG_VertMoveFrom(to->upmove);
+    uint32_t delta;
+    uint32_t toHorMove;
+    uint32_t fromHorMove;
+    uint32_t toVertMove;
+    uint32_t fromVertMove;
 
-    const uint32_t commandTimeDelta =
-        (uint32_t)to->commandTime - (uint32_t)from->commandTime;
-    if (commandTimeDelta < MSG_USERCMD_TIME_DELTA_LIMIT) {
-        MSG_WriteBit1(message);
-        MSG_WriteByte(message, (int32_t)commandTimeDelta);
+    delta = (uint32_t)to->commandTime - (uint32_t)from->commandTime;
+    if (delta < MSG_USERCMD_TIME_DELTA_LIMIT) {
+        MSG_WriteBit1(msg);
+        MSG_WriteByte(msg, (int32_t)delta);
     } else {
-        MSG_WriteBit0(message);
-        MSG_WriteLong(message, to->commandTime);
+        MSG_WriteBit0(msg);
+        MSG_WriteLong(msg, to->commandTime);
     }
 
-    const qboolean commonFieldsUnchanged =
-        (from->buttons >> MSG_USERCMD_CONTROL_BITS) ==
-            (to->buttons >> MSG_USERCMD_CONTROL_BITS) &&
-        from->wbuttons == to->wbuttons &&
-        from->weapon == to->weapon &&
-        from->angles[2] == to->angles[2] &&
-        oldVerticalMove == newVerticalMove;
-    if (commonFieldsUnchanged) {
-        const qboolean allFieldsUnchanged =
-            from->angles[0] == to->angles[0] &&
-            from->angles[1] == to->angles[1] &&
-            (from->buttons & MSG_USERCMD_FIRE_BUTTON) ==
-                (to->buttons & MSG_USERCMD_FIRE_BUTTON) &&
-            oldHorizontalMove == newHorizontalMove;
-        if (allFieldsUnchanged) {
-            MSG_WriteKey(message, key, qfalse, MSG_USERCMD_CONTROL_BITS);
+    toHorMove = MSG_HorMoveFrom(to->forwardmove, to->rightmove);
+    fromHorMove = MSG_HorMoveFrom(from->forwardmove, from->rightmove);
+    toVertMove = MSG_VertMoveFrom(to->upmove);
+    fromVertMove = MSG_VertMoveFrom(from->upmove);
+
+    if ((from->buttons >> MSG_USERCMD_CONTROL_BITS) == (to->buttons >> MSG_USERCMD_CONTROL_BITS) &&
+        from->wbuttons == to->wbuttons && from->weapon == to->weapon && from->angles[2] == to->angles[2] &&
+        fromVertMove == toVertMove) {
+        if (from->angles[0] == to->angles[0] && from->angles[1] == to->angles[1] &&
+            (from->buttons & MSG_USERCMD_FIRE_BUTTON) == (to->buttons & MSG_USERCMD_FIRE_BUTTON) &&
+            fromHorMove == toHorMove) {
+            MSG_WriteKey(msg, key, qfalse, MSG_USERCMD_CONTROL_BITS);
             return;
         }
 
-        MSG_WriteKey(message, key, qtrue, MSG_USERCMD_CONTROL_BITS);
-        MSG_WriteKey(message, key, qfalse, MSG_USERCMD_CONTROL_BITS);
+        MSG_WriteKey(msg, key, qtrue, MSG_USERCMD_CONTROL_BITS);
+        MSG_WriteKey(msg, key, qfalse, MSG_USERCMD_CONTROL_BITS);
         key ^= (uint32_t)to->commandTime;
-        MSG_WriteKey(message, key,
-                     to->buttons & MSG_USERCMD_FIRE_BUTTON,
-                     MSG_USERCMD_CONTROL_BITS);
-        MSG_WriteDeltaKeyShort(message, key, (int16_t)from->angles[0],
-                               (uint32_t)to->angles[0]);
-        MSG_WriteDeltaKeyShort(message, key, (int16_t)from->angles[1],
-                               (uint32_t)to->angles[1]);
-        MSG_WriteDeltaKey(message, key, (int32_t)oldHorizontalMove,
-                          (int32_t)newHorizontalMove,
-                          MSG_USERCMD_HORIZONTAL_MOVE_BITS);
+        MSG_WriteKey(msg, key, to->buttons & MSG_USERCMD_FIRE_BUTTON, MSG_USERCMD_CONTROL_BITS);
+        MSG_WriteDeltaKeyShort(msg, key, (int16_t)from->angles[0], (uint32_t)to->angles[0]);
+        MSG_WriteDeltaKeyShort(msg, key, (int16_t)from->angles[1], (uint32_t)to->angles[1]);
+        MSG_WriteDeltaKey(msg, key, (int32_t)fromHorMove, (int32_t)toHorMove, MSG_USERCMD_HORIZONTAL_MOVE_BITS);
         return;
     }
 
-    MSG_WriteKey(message, key, qtrue, MSG_USERCMD_CONTROL_BITS);
-    MSG_WriteKey(message, key, qtrue, MSG_USERCMD_CONTROL_BITS);
-    MSG_WriteKey(message, key,
-                 to->buttons & MSG_USERCMD_FIRE_BUTTON,
-                 MSG_USERCMD_CONTROL_BITS);
-    MSG_WriteDeltaKeyShort(message, key, (int16_t)from->angles[0],
-                           (uint32_t)to->angles[0]);
-    MSG_WriteDeltaKeyShort(message, key, (int16_t)from->angles[1],
-                           (uint32_t)to->angles[1]);
-    MSG_WriteDeltaKey(message, key, (int32_t)oldHorizontalMove,
-                      (int32_t)newHorizontalMove,
-                      MSG_USERCMD_HORIZONTAL_MOVE_BITS);
+    MSG_WriteKey(msg, key, qtrue, MSG_USERCMD_CONTROL_BITS);
+    MSG_WriteKey(msg, key, qtrue, MSG_USERCMD_CONTROL_BITS);
+    MSG_WriteKey(msg, key, to->buttons & MSG_USERCMD_FIRE_BUTTON, MSG_USERCMD_CONTROL_BITS);
+    MSG_WriteDeltaKeyShort(msg, key, (int16_t)from->angles[0], (uint32_t)to->angles[0]);
+    MSG_WriteDeltaKeyShort(msg, key, (int16_t)from->angles[1], (uint32_t)to->angles[1]);
+    MSG_WriteDeltaKey(msg, key, (int32_t)fromHorMove, (int32_t)toHorMove, MSG_USERCMD_HORIZONTAL_MOVE_BITS);
 
     key ^= (uint32_t)to->commandTime;
-    MSG_WriteDeltaKeyShort(message, key, (int16_t)from->angles[2],
-                           (uint32_t)to->angles[2]);
-    MSG_WriteDeltaKey(message, key,
-                      from->buttons >> MSG_USERCMD_CONTROL_BITS,
-                      to->buttons >> MSG_USERCMD_CONTROL_BITS,
+    MSG_WriteDeltaKeyShort(msg, key, (int16_t)from->angles[2], (uint32_t)to->angles[2]);
+    MSG_WriteDeltaKey(msg, key, from->buttons >> MSG_USERCMD_CONTROL_BITS, to->buttons >> MSG_USERCMD_CONTROL_BITS,
                       MSG_USERCMD_BUTTON_HIGH_BITS);
-    MSG_WriteDeltaKeyByte(message, key, (int8_t)from->wbuttons,
-                          to->wbuttons);
-    MSG_WriteDeltaKey(message, key, (int32_t)oldVerticalMove,
-                      (int32_t)newVerticalMove,
-                      MSG_USERCMD_VERTICAL_MOVE_BITS);
-    MSG_WriteDeltaKey(message, key, from->weapon,
-                      to->weapon, MSG_USERCMD_WEAPON_BITS);
+    MSG_WriteDeltaKeyByte(msg, key, (int8_t)from->wbuttons, to->wbuttons);
+    MSG_WriteDeltaKey(msg, key, (int32_t)fromVertMove, (int32_t)toVertMove, MSG_USERCMD_VERTICAL_MOVE_BITS);
+    MSG_WriteDeltaKey(msg, key, from->weapon, to->weapon, MSG_USERCMD_WEAPON_BITS);
 }
 
 /* Source: CoDUOMP.exe 0x0044a770..0x0044aa55.
@@ -919,17 +890,14 @@ void MSG_WriteDeltaUsercmdKey(msg_t *message, uint32_t key,
  * Name and signature: exact same-module Mac symbol MSG_ReadDeltaUsercmdKey.
  * The destination begins as an exact copy of the base command, after which
  * only fields selected by the keyed control bits are replaced. */
-void MSG_ReadDeltaUsercmdKey(msg_t *message, uint32_t key,
-                             const usercmd_t *from, usercmd_t *to)
+void MSG_ReadDeltaUsercmdKey(msg_t *message, uint32_t key, const usercmd_t *from, usercmd_t *to)
 {
     memcpy(to, from, sizeof(*to));
 
-    if (MSG_ReadBit(message) == 0)
-        to->commandTime = MSG_ReadLong(message);
+    if (MSG_ReadBit(message))
+        to->commandTime = (int32_t)((uint32_t)from->commandTime + (uint32_t)MSG_ReadByte(message));
     else
-        to->commandTime = (int32_t)(
-            (uint32_t)from->commandTime +
-            (uint32_t)MSG_ReadByte(message));
+        to->commandTime = MSG_ReadLong(message);
 
     if (MSG_ReadKey(message, key, MSG_USERCMD_CONTROL_BITS) == qfalse)
         return;
@@ -937,53 +905,32 @@ void MSG_ReadDeltaUsercmdKey(msg_t *message, uint32_t key,
     to->buttons &= (uint8_t)~MSG_USERCMD_FIRE_BUTTON;
     if (MSG_ReadKey(message, key, MSG_USERCMD_CONTROL_BITS) == qfalse) {
         key ^= (uint32_t)to->commandTime;
-        to->buttons |= (uint8_t)MSG_ReadKey(
-            message, key, MSG_USERCMD_CONTROL_BITS);
-        to->angles[0] = MSG_ReadDeltaKeyShort(
-            message, (uint16_t)key, from->angles[0]) & UINT16_MAX;
-        to->angles[1] = MSG_ReadDeltaKeyShort(
-            message, (uint16_t)key, from->angles[1]) & UINT16_MAX;
-        MSG_HorMoveTo(
-            (uint32_t)MSG_ReadDeltaKey(
-                message, key, (int32_t)MSG_HorMoveFrom(
-                    from->forwardmove, from->rightmove),
-                MSG_USERCMD_HORIZONTAL_MOVE_BITS),
-            &to->forwardmove, &to->rightmove);
+        to->buttons |= (uint8_t)MSG_ReadKey(message, key, MSG_USERCMD_CONTROL_BITS);
+        to->angles[0] = MSG_ReadDeltaKeyShort(message, (uint16_t)key, from->angles[0]) & UINT16_MAX;
+        to->angles[1] = MSG_ReadDeltaKeyShort(message, (uint16_t)key, from->angles[1]) & UINT16_MAX;
+        MSG_HorMoveTo((uint32_t)MSG_ReadDeltaKey(message, key, (int32_t)MSG_HorMoveFrom(from->forwardmove, from->rightmove),
+                                                 MSG_USERCMD_HORIZONTAL_MOVE_BITS),
+                      &to->forwardmove, &to->rightmove);
         return;
     }
 
-    to->buttons |= (uint8_t)MSG_ReadKey(
-        message, key, MSG_USERCMD_CONTROL_BITS);
-    to->angles[0] = MSG_ReadDeltaKeyShort(
-        message, (uint16_t)key, from->angles[0]) & UINT16_MAX;
-    to->angles[1] = MSG_ReadDeltaKeyShort(
-        message, (uint16_t)key, from->angles[1]) & UINT16_MAX;
-    MSG_HorMoveTo(
-        (uint32_t)MSG_ReadDeltaKey(
-            message, key, (int32_t)MSG_HorMoveFrom(
-                from->forwardmove, from->rightmove),
-            MSG_USERCMD_HORIZONTAL_MOVE_BITS),
-        &to->forwardmove, &to->rightmove);
+    to->buttons |= (uint8_t)MSG_ReadKey(message, key, MSG_USERCMD_CONTROL_BITS);
+    to->angles[0] = MSG_ReadDeltaKeyShort(message, (uint16_t)key, from->angles[0]) & UINT16_MAX;
+    to->angles[1] = MSG_ReadDeltaKeyShort(message, (uint16_t)key, from->angles[1]) & UINT16_MAX;
+    MSG_HorMoveTo((uint32_t)MSG_ReadDeltaKey(message, key, (int32_t)MSG_HorMoveFrom(from->forwardmove, from->rightmove),
+                                             MSG_USERCMD_HORIZONTAL_MOVE_BITS),
+                  &to->forwardmove, &to->rightmove);
 
     key ^= (uint32_t)to->commandTime;
-    to->angles[2] = MSG_ReadDeltaKeyShort(
-        message, (uint16_t)key, from->angles[2]) & UINT16_MAX;
-    to->buttons = (uint8_t)(
-        (MSG_ReadDeltaKey(
-             message, key,
-             from->buttons >> MSG_USERCMD_CONTROL_BITS,
-             MSG_USERCMD_BUTTON_HIGH_BITS) << MSG_USERCMD_CONTROL_BITS) |
-        (to->buttons & MSG_USERCMD_FIRE_BUTTON));
-    to->wbuttons = (uint8_t)MSG_ReadDeltaKeyByte(
-        message, (uint8_t)key, from->wbuttons);
-    MSG_VertMoveTo(
-        (uint32_t)MSG_ReadDeltaKey(
-            message, key,
-            (int32_t)MSG_VertMoveFrom(from->upmove),
-            MSG_USERCMD_VERTICAL_MOVE_BITS),
-        &to->upmove);
-    to->weapon = (uint8_t)MSG_ReadDeltaKey(
-        message, key, from->weapon, MSG_USERCMD_WEAPON_BITS);
+    to->angles[2] = MSG_ReadDeltaKeyShort(message, (uint16_t)key, from->angles[2]) & UINT16_MAX;
+    to->buttons &= MSG_USERCMD_FIRE_BUTTON;
+    to->buttons |= (uint8_t)(MSG_ReadDeltaKey(message, key, from->buttons >> MSG_USERCMD_CONTROL_BITS,
+                                              MSG_USERCMD_BUTTON_HIGH_BITS) << MSG_USERCMD_CONTROL_BITS);
+    to->wbuttons = (uint8_t)MSG_ReadDeltaKeyByte(message, (uint8_t)key, from->wbuttons);
+    MSG_VertMoveTo((uint32_t)MSG_ReadDeltaKey(message, key, (int32_t)MSG_VertMoveFrom(from->upmove),
+                                              MSG_USERCMD_VERTICAL_MOVE_BITS),
+                   &to->upmove);
+    to->weapon = (uint8_t)MSG_ReadDeltaKey(message, key, from->weapon, MSG_USERCMD_WEAPON_BITS);
 }
 
 /* Source: CoDUOMP.exe 0x0044aa60..0x0044abe7.
@@ -1207,18 +1154,20 @@ void MSG_WriteDeltaEntity_ChangedCallback(msg_t *message,
 /* Source: CoDUOMP.exe 0x0044af50..0x0044afb8.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0044af50_0044afb9.mcode.
  * Name and signature: exact same-module Mac symbol MSG_WriteDeltaEntity. */
-void MSG_WriteDeltaEntity(msg_t *message, const entityState_t *from,
-                          const entityState_t *to, qboolean force)
+void MSG_WriteDeltaEntity(msg_t *message, const entityState_t *from, const entityState_t *to, qboolean force)
 {
-    const netField_t *fields = msg_defaultEntityNetFields;
-
-    if (to != NULL && to->eType == ET_VEHICLE)
-        fields = msg_vehicleEntityNetFields;
-
-    MSG_WriteDeltaStruct(message, from, to, force,
-                         MSG_ENTITY_NETFIELD_COUNT,
-                         MSG_ENTITY_NUMBER_BITS, fields,
-                         MSG_WriteDeltaEntity_ChangedCallback, qfalse);
+    if (to) {
+        if (to->eType != ET_VEHICLE) {
+            MSG_WriteDeltaStruct(message, from, to, force, MSG_ENTITY_NETFIELD_COUNT, MSG_ENTITY_NUMBER_BITS,
+                                 msg_defaultEntityNetFields, MSG_WriteDeltaEntity_ChangedCallback, qfalse);
+        } else {
+            MSG_WriteDeltaStruct(message, from, to, force, MSG_ENTITY_NETFIELD_COUNT, MSG_ENTITY_NUMBER_BITS,
+                                 msg_vehicleEntityNetFields, MSG_WriteDeltaEntity_ChangedCallback, qfalse);
+        }
+    } else {
+        MSG_WriteDeltaStruct(message, from, to, force, MSG_ENTITY_NETFIELD_COUNT, MSG_ENTITY_NUMBER_BITS,
+                             msg_defaultEntityNetFields, MSG_WriteDeltaEntity_ChangedCallback, qfalse);
+    }
 }
 
 /* Source: CoDUOMP.exe 0x0044afc0..0x0044afdb.
@@ -1420,15 +1369,12 @@ qboolean MSG_ReadDeltaStruct(msg_t *message, const void *from, void *to,
 /* Source: CoDUOMP.exe 0x0044b420..0x0044b493.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0044b420_0044b494.mcode.
  * Name and signature: exact same-module Mac symbol MSG_ReadDeltaEntity. */
-qboolean MSG_ReadDeltaEntity(msg_t *message, const entityState_t *from,
-                             entityState_t *to, int32_t number)
+qboolean MSG_ReadDeltaEntity(msg_t *message, const entityState_t *from, entityState_t *to, int32_t number)
 {
-    const netField_t *fields = MSG_ReadBit(message) != 0
-        ? msg_vehicleEntityNetFields
-        : msg_defaultEntityNetFields;
-
-    return MSG_ReadDeltaStruct(message, from, to, number,
-                               MSG_ENTITY_NETFIELD_COUNT, fields);
+    if (MSG_ReadBit(message)) {
+        return MSG_ReadDeltaStruct(message, from, to, number, MSG_ENTITY_NETFIELD_COUNT, msg_vehicleEntityNetFields);
+    }
+    return MSG_ReadDeltaStruct(message, from, to, number, MSG_ENTITY_NETFIELD_COUNT, msg_defaultEntityNetFields);
 }
 
 /* Source: CoDUOMP.exe 0x0044b4a0..0x0044b4b8.
@@ -1692,280 +1638,222 @@ static void coduomp_msg_read_delta_playerstate_field(
 /* Source: CoDUOMP.exe 0x0044b7b0..0x0044c5b1.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0044b7b0_0044c5b2.mcode.
  * Name and signature: exact same-module Mac symbol MSG_WriteDeltaPlayerstate. */
-void MSG_WriteDeltaPlayerstate(msg_t *message, const playerState_t *from,
-                               const playerState_t *to)
+void MSG_WriteDeltaPlayerstate(msg_t *message, const playerState_t *from, const playerState_t *to)
 {
-    playerState_t nullState;
+    int32_t i;
+    int32_t j;
+    int32_t lc;
+    playerState_t dummy;
+    uint32_t statsbits;
+    uint32_t ammobits[MSG_PLAYERSTATE_AMMO_GROUP_COUNT];
+    uint32_t clipbits;
+    int32_t numFields;
+    const netField_t *field;
+    int32_t oldValue;
+    int32_t newValue;
 
     if (from == NULL) {
-        memset(&nullState, 0, sizeof(nullState));
-        from = &nullState;
+        from = &dummy;
+        memset(&dummy, 0, sizeof(dummy));
     }
 
-    int32_t lastChanged = 0;
-    for (int32_t fieldIndex = 0;
-         fieldIndex < MSG_PLAYERSTATE_NETFIELD_COUNT; ++fieldIndex) {
-        int32_t oldValue;
-        int32_t newValue;
-
-        memcpy(&oldValue, (const uint8_t *)from +
-                   msg_playerStateNetFields[fieldIndex].offset,
-               sizeof(oldValue));
-        memcpy(&newValue, (const uint8_t *)to +
-                   msg_playerStateNetFields[fieldIndex].offset,
-               sizeof(newValue));
+    numFields = MSG_PLAYERSTATE_NETFIELD_COUNT;
+    lc = 0;
+    for (i = 0, field = msg_playerStateNetFields; i < numFields; i++, field++) {
+        memcpy(&oldValue, (const uint8_t *)from + field->offset, sizeof(oldValue));
+        memcpy(&newValue, (const uint8_t *)to + field->offset, sizeof(newValue));
         if (oldValue != newValue)
-            lastChanged = fieldIndex + 1;
+            lc = i + 1;
     }
-    MSG_WriteByte(message, lastChanged);
-    for (int32_t fieldIndex = 0; fieldIndex < lastChanged; ++fieldIndex) {
-        coduomp_msg_write_delta_playerstate_field(
-            message, from, to, &msg_playerStateNetFields[fieldIndex]);
+    MSG_WriteByte(message, lc);
+
+    for (i = 0, field = msg_playerStateNetFields; i < lc; i++, field++) {
+        coduomp_msg_write_delta_playerstate_field(message, from, to, field);
     }
 
-    uint32_t statBits = 0;
-    for (int32_t statIndex = 0; statIndex < PLAYERSTATE_STAT_COUNT;
-         ++statIndex) {
-        if (from->stats[statIndex] != to->stats[statIndex])
-            statBits |= 1u << statIndex;
+    statsbits = 0;
+    for (i = 0; i < PLAYERSTATE_STAT_COUNT; i++) {
+        if (to->stats[i] != from->stats[i])
+            statsbits |= 1u << i;
     }
-    if (statBits == 0) {
-        MSG_WriteBit0(message);
-    } else {
+    if (statsbits) {
         MSG_WriteBit1(message);
-        MSG_WriteBits(message, (int32_t)statBits, MSG_PLAYERSTATE_STAT_BITS);
-        for (int32_t statIndex = 0; statIndex < PLAYERSTATE_STAT_COUNT;
-             ++statIndex) {
-            if ((statBits & (1u << statIndex)) == 0)
+        MSG_WriteBits(message, (int32_t)statsbits, MSG_PLAYERSTATE_STAT_BITS);
+        for (i = 0; i < PLAYERSTATE_STAT_COUNT; i++) {
+            if (!(statsbits & (1u << i)))
                 continue;
-            if (statIndex == MSG_PLAYERSTATE_STAT_COMPACT_INDEX) {
-                MSG_WriteBits(message, to->stats[statIndex],
-                              MSG_PLAYERSTATE_STAT_COMPACT_BITS);
-            } else if (statIndex == MSG_PLAYERSTATE_STAT_BYTE_INDEX) {
-                MSG_WriteByte(message, to->stats[statIndex]);
-            } else {
-                MSG_WriteShort(message, to->stats[statIndex]);
-            }
+            if (i == MSG_PLAYERSTATE_STAT_COMPACT_INDEX)
+                MSG_WriteBits(message, to->stats[i], MSG_PLAYERSTATE_STAT_COMPACT_BITS);
+            else if (i == MSG_PLAYERSTATE_STAT_BYTE_INDEX)
+                MSG_WriteByte(message, to->stats[i]);
+            else
+                MSG_WriteShort(message, to->stats[i]);
         }
+    } else {
+        MSG_WriteBit0(message);
     }
 
-    uint32_t ammoBits[MSG_PLAYERSTATE_AMMO_GROUP_COUNT] = {0};
-    for (int32_t group = 0; group < MSG_PLAYERSTATE_AMMO_GROUP_COUNT;
-         ++group) {
-        for (int32_t item = 0; item < MSG_PLAYERSTATE_AMMO_GROUP_SIZE;
-             ++item) {
-            const int32_t index =
-                group * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + item;
-            if (from->ammo[index] != to->ammo[index])
-                ammoBits[group] |= 1u << item;
+    for (j = 0; j < MSG_PLAYERSTATE_AMMO_GROUP_COUNT; j++) {
+        ammobits[j] = 0;
+        for (i = 0; i < MSG_PLAYERSTATE_AMMO_GROUP_SIZE; i++) {
+            if (to->ammo[j * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + i] != from->ammo[j * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + i])
+                ammobits[j] |= 1u << i;
         }
     }
-    if ((ammoBits[0] | ammoBits[1] | ammoBits[2] | ammoBits[3]) == 0) {
-        MSG_WriteBit0(message);
-    } else {
+    if (ammobits[0] || ammobits[1] || ammobits[2] || ammobits[3]) {
         MSG_WriteBit1(message);
-        for (int32_t group = 0; group < MSG_PLAYERSTATE_AMMO_GROUP_COUNT;
-             ++group) {
-            if (ammoBits[group] == 0) {
-                MSG_WriteBit0(message);
-                continue;
-            }
-            MSG_WriteBit1(message);
-            MSG_WriteShort(message, (int32_t)ammoBits[group]);
-            for (int32_t item = 0; item < MSG_PLAYERSTATE_AMMO_GROUP_SIZE;
-                 ++item) {
-                if ((ammoBits[group] & (1u << item)) != 0) {
-                    const int32_t index =
-                        group * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + item;
-                    MSG_WriteShort(message, to->ammo[index]);
+        for (j = 0; j < MSG_PLAYERSTATE_AMMO_GROUP_COUNT; j++) {
+            if (ammobits[j]) {
+                MSG_WriteBit1(message);
+                MSG_WriteShort(message, (int32_t)ammobits[j]);
+                for (i = 0; i < MSG_PLAYERSTATE_AMMO_GROUP_SIZE; i++) {
+                    if (ammobits[j] & (1u << i))
+                        MSG_WriteShort(message, to->ammo[j * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + i]);
                 }
+            } else {
+                MSG_WriteBit0(message);
             }
         }
+    } else {
+        MSG_WriteBit0(message);
     }
 
-    for (int32_t group = 0; group < MSG_PLAYERSTATE_AMMO_GROUP_COUNT;
-         ++group) {
-        uint32_t clipBits = 0;
-        for (int32_t item = 0; item < MSG_PLAYERSTATE_AMMO_GROUP_SIZE;
-             ++item) {
-            const int32_t index =
-                group * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + item;
-            if (from->clips[index] != to->clips[index])
-                clipBits |= 1u << item;
+    for (j = 0; j < MSG_PLAYERSTATE_AMMO_GROUP_COUNT; j++) {
+        clipbits = 0;
+        for (i = 0; i < MSG_PLAYERSTATE_AMMO_GROUP_SIZE; i++) {
+            if (to->clips[j * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + i] != from->clips[j * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + i])
+                clipbits |= 1u << i;
         }
-        if (clipBits == 0) {
+        if (clipbits) {
+            MSG_WriteBit1(message);
+            MSG_WriteShort(message, (int32_t)clipbits);
+            for (i = 0; i < MSG_PLAYERSTATE_AMMO_GROUP_SIZE; i++) {
+                if (clipbits & (1u << i))
+                    MSG_WriteShort(message, to->clips[j * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + i]);
+            }
+        } else {
             MSG_WriteBit0(message);
-            continue;
-        }
-        MSG_WriteBit1(message);
-        MSG_WriteShort(message, (int32_t)clipBits);
-        for (int32_t item = 0; item < MSG_PLAYERSTATE_AMMO_GROUP_SIZE;
-             ++item) {
-            if ((clipBits & (1u << item)) != 0) {
-                const int32_t index =
-                    group * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + item;
-                MSG_WriteShort(message, to->clips[index]);
-            }
         }
     }
 
-    if (memcmp(from->objectives, to->objectives,
-               sizeof(to->objectives)) == 0) {
+    if (!memcmp(from->objectives, to->objectives, sizeof(from->objectives))) {
         MSG_WriteBit0(message);
     } else {
         MSG_WriteBit1(message);
-        for (int32_t objectiveIndex = 0;
-             objectiveIndex < PLAYERSTATE_OBJECTIVE_COUNT;
-             ++objectiveIndex) {
-            MSG_WriteBits(message, to->objectives[objectiveIndex].state,
-                          MSG_OBJECTIVE_STATE_BITS);
-            MSG_WriteDeltaFields(
-                message, &from->objectives[objectiveIndex],
-                &to->objectives[objectiveIndex], qfalse,
-                MSG_OBJECTIVE_NETFIELD_COUNT, msg_objectiveNetFields);
+        for (i = 0; i < PLAYERSTATE_OBJECTIVE_COUNT; i++) {
+            MSG_WriteBits(message, to->objectives[i].state, MSG_OBJECTIVE_STATE_BITS);
+            MSG_WriteDeltaFields(message, &from->objectives[i], &to->objectives[i], qfalse, MSG_OBJECTIVE_NETFIELD_COUNT,
+                                 msg_objectiveNetFields);
         }
     }
 
-    if (memcmp(from->hudCurrent, to->hudCurrent,
-               sizeof(to->hudCurrent) + sizeof(to->hudArchival)) == 0) {
+    if (!memcmp(from->hudCurrent, to->hudCurrent, sizeof(from->hudCurrent) + sizeof(from->hudArchival))) {
         MSG_WriteBit0(message);
     } else {
         MSG_WriteBit1(message);
-        MSG_WriteDeltaHudElems(message, from->hudArchival, to->hudArchival,
-                               PLAYERSTATE_HUD_ELEM_COUNT);
-        MSG_WriteDeltaHudElems(message, from->hudCurrent, to->hudCurrent,
-                               PLAYERSTATE_HUD_ELEM_COUNT);
+        MSG_WriteDeltaHudElems(message, from->hudArchival, to->hudArchival, PLAYERSTATE_HUD_ELEM_COUNT);
+        MSG_WriteDeltaHudElems(message, from->hudCurrent, to->hudCurrent, PLAYERSTATE_HUD_ELEM_COUNT);
     }
 }
 
 /* Source: CoDUOMP.exe 0x0044c5c0..0x0044cf71.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0044c5c0_0044cf72.mcode.
  * Name and signature: exact same-module Mac symbol MSG_ReadDeltaPlayerstate. */
-void MSG_ReadDeltaPlayerstate(msg_t *message, const playerState_t *from,
-                              playerState_t *to)
+void MSG_ReadDeltaPlayerstate(msg_t *message, const playerState_t *from, playerState_t *to)
 {
-    playerState_t nullState;
+    int32_t i;
+    int32_t j;
+    qboolean print;
+    int32_t lc;
+    uint32_t bits;
+    const netField_t *field;
+    playerState_t dummy;
 
     if (from == NULL) {
-        memset(&nullState, 0, sizeof(nullState));
-        from = &nullState;
+        from = &dummy;
+        memset(&dummy, 0, sizeof(dummy));
     }
     memcpy(to, from, sizeof(*to));
 
-    qboolean print = qfalse;
     if (cl_shownet != NULL &&
-        (cl_shownet->integer >= MSG_SHOWNET_DELTA_STRUCT ||
-         cl_shownet->integer == MSG_SHOWNET_PLAYERSTATE)) {
+        (cl_shownet->integer >= MSG_SHOWNET_DELTA_STRUCT || cl_shownet->integer == MSG_SHOWNET_PLAYERSTATE)) {
         print = qtrue;
         Com_Printf("%3i: playerstate ", message->readcount);
+    } else {
+        print = qfalse;
     }
 
-    const int32_t lastChanged = MSG_ReadByte(message);
+    lc = MSG_ReadByte(message);
     /* NOT_FROM_ORIGINAL_SOURCE: the decoded field count must be representable
      * by the player-state descriptor table before traversal begins. */
-    if (lastChanged < 0 ||
-        lastChanged > MSG_PLAYERSTATE_NETFIELD_COUNT) {
-        Com_Error(
-            ERR_DROP,
-            "\x15" "MSG_ReadDeltaPlayerstate: invalid field count %i",
-            lastChanged);
+    if (lc < 0 || lc > MSG_PLAYERSTATE_NETFIELD_COUNT) {
+        Com_Error(ERR_DROP, "\x15" "MSG_ReadDeltaPlayerstate: invalid field count %i", lc);
         return;
     }
-    for (int32_t fieldIndex = 0; fieldIndex < lastChanged; ++fieldIndex) {
-        coduomp_msg_read_delta_playerstate_field(
-            message, from, to, &msg_playerStateNetFields[fieldIndex], print);
+
+    for (i = 0, field = msg_playerStateNetFields; i < lc; i++, field++) {
+        coduomp_msg_read_delta_playerstate_field(message, from, to, field, print);
     }
 
-    if (MSG_ReadBit(message) != 0) {
-        const uint32_t statBits =
-            (uint32_t)MSG_ReadBits(message, MSG_PLAYERSTATE_STAT_BITS);
-        if (cl_shownet != NULL &&
-            cl_shownet->integer == MSG_SHOWNET_VERBOSE) {
+    if (MSG_ReadBit(message)) {
+        if (cl_shownet != NULL && cl_shownet->integer == MSG_SHOWNET_VERBOSE)
             Com_Printf("%s ", "PS_STATS");
-        }
-        for (int32_t statIndex = 0; statIndex < PLAYERSTATE_STAT_COUNT;
-             ++statIndex) {
-            if ((statBits & (1u << statIndex)) == 0)
+        bits = (uint32_t)MSG_ReadBits(message, MSG_PLAYERSTATE_STAT_BITS);
+        for (i = 0; i < PLAYERSTATE_STAT_COUNT; i++) {
+            if (!(bits & (1u << i)))
                 continue;
-            if (statIndex == MSG_PLAYERSTATE_STAT_COMPACT_INDEX) {
-                to->stats[statIndex] = MSG_ReadBits(
-                    message, MSG_PLAYERSTATE_STAT_COMPACT_BITS);
-            } else if (statIndex == MSG_PLAYERSTATE_STAT_BYTE_INDEX) {
-                to->stats[statIndex] = MSG_ReadByte(message);
-            } else {
-                to->stats[statIndex] = MSG_ReadShort(message);
-            }
+            if (i == MSG_PLAYERSTATE_STAT_COMPACT_INDEX)
+                to->stats[i] = MSG_ReadBits(message, MSG_PLAYERSTATE_STAT_COMPACT_BITS);
+            else if (i == MSG_PLAYERSTATE_STAT_BYTE_INDEX)
+                to->stats[i] = MSG_ReadByte(message);
+            else
+                to->stats[i] = MSG_ReadShort(message);
         }
     }
 
-    if (MSG_ReadBit(message) != 0) {
-        for (int32_t group = 0; group < MSG_PLAYERSTATE_AMMO_GROUP_COUNT;
-             ++group) {
-            if (MSG_ReadBit(message) == 0)
-                continue;
-            if (cl_shownet != NULL &&
-                cl_shownet->integer == MSG_SHOWNET_VERBOSE) {
-                Com_Printf("%s ", "PS_AMMO");
-            }
-            const uint32_t ammoBits = (uint32_t)MSG_ReadShort(message);
-            for (int32_t item = 0; item < MSG_PLAYERSTATE_AMMO_GROUP_SIZE;
-                 ++item) {
-                if ((ammoBits & (1u << item)) != 0) {
-                    const int32_t index =
-                        group * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + item;
-                    to->ammo[index] = MSG_ReadShort(message);
+    if (MSG_ReadBit(message)) {
+        for (i = 0; i < MSG_PLAYERSTATE_AMMO_GROUP_COUNT; i++) {
+            if (MSG_ReadBit(message)) {
+                if (cl_shownet != NULL && cl_shownet->integer == MSG_SHOWNET_VERBOSE)
+                    Com_Printf("%s ", "PS_AMMO");
+                bits = (uint32_t)MSG_ReadShort(message);
+                for (j = 0; j < MSG_PLAYERSTATE_AMMO_GROUP_SIZE; j++) {
+                    if (bits & (1u << j))
+                        to->ammo[i * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + j] = MSG_ReadShort(message);
                 }
             }
         }
     }
 
-    for (int32_t group = 0; group < MSG_PLAYERSTATE_AMMO_GROUP_COUNT;
-         ++group) {
-        if (MSG_ReadBit(message) == 0)
-            continue;
-        if (cl_shownet != NULL &&
-            cl_shownet->integer == MSG_SHOWNET_VERBOSE) {
-            Com_Printf("%s ", "PS_AMMOCLIP");
-        }
-        const uint32_t clipBits = (uint32_t)MSG_ReadShort(message);
-        for (int32_t item = 0; item < MSG_PLAYERSTATE_AMMO_GROUP_SIZE;
-             ++item) {
-            if ((clipBits & (1u << item)) != 0) {
-                const int32_t index =
-                    group * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + item;
-                to->clips[index] = MSG_ReadShort(message);
+    for (i = 0; i < MSG_PLAYERSTATE_AMMO_GROUP_COUNT; i++) {
+        if (MSG_ReadBit(message)) {
+            if (cl_shownet != NULL && cl_shownet->integer == MSG_SHOWNET_VERBOSE)
+                Com_Printf("%s ", "PS_AMMOCLIP");
+            bits = (uint32_t)MSG_ReadShort(message);
+            for (j = 0; j < MSG_PLAYERSTATE_AMMO_GROUP_SIZE; j++) {
+                if (bits & (1u << j))
+                    to->clips[i * MSG_PLAYERSTATE_AMMO_GROUP_SIZE + j] = MSG_ReadShort(message);
             }
         }
     }
 
-    if (MSG_ReadBit(message) != 0) {
-        for (int32_t objectiveIndex = 0;
-             objectiveIndex < PLAYERSTATE_OBJECTIVE_COUNT;
-             ++objectiveIndex) {
-            to->objectives[objectiveIndex].state =
-                (objectiveState_t)MSG_ReadBits(message,
-                                               MSG_OBJECTIVE_STATE_BITS);
-            MSG_ReadDeltaFields(
-                message, &from->objectives[objectiveIndex],
-                &to->objectives[objectiveIndex],
-                MSG_OBJECTIVE_NETFIELD_COUNT, msg_objectiveNetFields);
+    if (MSG_ReadBit(message)) {
+        for (i = 0; i < PLAYERSTATE_OBJECTIVE_COUNT; i++) {
+            to->objectives[i].state = (objectiveState_t)MSG_ReadBits(message, MSG_OBJECTIVE_STATE_BITS);
+            MSG_ReadDeltaFields(message, &from->objectives[i], &to->objectives[i], MSG_OBJECTIVE_NETFIELD_COUNT,
+                                msg_objectiveNetFields);
         }
     }
 
-    if (MSG_ReadBit(message) != 0) {
-        MSG_ReadDeltaHudElems(message, from->hudArchival, to->hudArchival,
-                              PLAYERSTATE_HUD_ELEM_COUNT);
-        MSG_ReadDeltaHudElems(message, from->hudCurrent, to->hudCurrent,
-                              PLAYERSTATE_HUD_ELEM_COUNT);
+    if (MSG_ReadBit(message)) {
+        MSG_ReadDeltaHudElems(message, from->hudArchival, to->hudArchival, PLAYERSTATE_HUD_ELEM_COUNT);
+        MSG_ReadDeltaHudElems(message, from->hudCurrent, to->hudCurrent, PLAYERSTATE_HUD_ELEM_COUNT);
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: after consuming the complete delta, require
      * the view-lock identifier to belong to the coordinated entity domain. */
     if ((uint32_t)to->viewLockedEntityNum >= (uint32_t)MAX_GENTITIES) {
-        Com_Error(
-            ERR_DROP,
-            "\x15" "MSG_ReadDeltaPlayerstate: invalid view-lock entity %i",
-            to->viewLockedEntityNum);
+        Com_Error(ERR_DROP, "\x15" "MSG_ReadDeltaPlayerstate: invalid view-lock entity %i", to->viewLockedEntityNum);
         return;
     }
 
@@ -1973,22 +1861,16 @@ void MSG_ReadDeltaPlayerstate(msg_t *message, const playerState_t *from,
      * every raw weapon-slot byte to belong to the registered weapon domain. */
     for (int32_t slot = 0; slot < WEAPSLOT_COUNT; ++slot) {
         if (to->weaponSlots[slot] < 0) {
-            Com_Error(
-                ERR_DROP,
-                "\x15" "MSG_ReadDeltaPlayerstate: invalid weapon %i in slot %i",
-                (int32_t)to->weaponSlots[slot], slot);
+            Com_Error(ERR_DROP, "\x15" "MSG_ReadDeltaPlayerstate: invalid weapon %i in slot %i",
+                      (int32_t)to->weaponSlots[slot], slot);
             return;
         }
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: after consuming the complete delta, require
      * the vehicle position to belong to the supported seat/tag domain. */
-    if (to->vehiclePosition < 0 ||
-        to->vehiclePosition >= MSG_PLAYERSTATE_VEHICLE_POSITION_COUNT) {
-        Com_Error(
-            ERR_DROP,
-            "\x15" "MSG_ReadDeltaPlayerstate: invalid vehicle position %i",
-            to->vehiclePosition);
+    if (to->vehiclePosition < 0 || to->vehiclePosition >= MSG_PLAYERSTATE_VEHICLE_POSITION_COUNT) {
+        Com_Error(ERR_DROP, "\x15" "MSG_ReadDeltaPlayerstate: invalid vehicle position %i", to->vehiclePosition);
         return;
     }
 }

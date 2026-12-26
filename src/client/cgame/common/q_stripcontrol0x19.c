@@ -56,21 +56,16 @@
 
 void CG_RemoveChatEscapeChar(char *str)
 {
+    int i;
     int dst = 0;                 /* ECX: next write slot in str */
-
-    if (str[0] == '\0') {
-        str[0] = '\0';           /* empty: terminator write with dst == 0 */
-        return;
-    }
 
     /* EDX read cursor over the same buffer; loop peeks str[i+1] to decide when
      * to stop, matching the machine's `MOV AL,[EDX+1]; INC EDX; TEST; JNZ`. */
-    for (int i = 0; str[i] != '\0'; i++) {
-        if (str[i] != Q_STRIP_CONTROL_CHAR) {
-            str[dst] = str[i];   /* keep the byte; compact toward the front */
-            dst++;
-        }
+    for (i = 0; str[i]; i++) {
+        if (str[i] != Q_STRIP_CONTROL_CHAR)
+            str[dst++] = str[i];   /* keep the byte; compact toward the front */
     }
 
+    /* empty: terminator write with dst == 0 */
     str[dst] = '\0';
 }

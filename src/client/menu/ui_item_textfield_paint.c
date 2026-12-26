@@ -16,111 +16,55 @@ enum {
 /* Original instruction twins: uo_cgame_mp_x86.dll 0x30056120 and
  * uo_ui_mp_x86.dll 0x40017c80. */
 extern displayContextDef_t *DC;
-void Com_Printf(const char *format, ...);
 
 void Item_TextField_Paint(itemDef_t *item)
 {
-    editFieldDef_t *editField;
-    char buffer[MAX_STRING_CHARS];
-    vec4_t color;
-    displayContextDef_t *display;
-    uint32_t focusBits;
+    char buff[MAX_STRING_CHARS];
+    vec4_t newColor, lowLight;
+    int32_t offset;
+    int32_t pulseStep;
+    float fraction;
+    float valueX;
     menuDef_t *parent;
-    int32_t labelGap;
+    editFieldDef_t *editPtr = Item_GetEditFieldDef(item);
 
-    switch (item->typeValidated) {
-    case ITEM_TYPE_TEXT:
-    case ITEM_TYPE_EDITFIELD:
-    case ITEM_TYPE_NUMERICFIELD:
-    case ITEM_TYPE_SLIDER:
-    case ITEM_TYPE_YESNO:
-    case ITEM_TYPE_BIND:
-    case ITEM_TYPE_UPREDITFIELD:
-        break;
-    default:
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_EDITFIELD, "
-                   "ITEM_TYPE_NUMERICFIELD, ITEM_TYPE_UPREDITFIELD, "
-                   "ITEM_TYPE_YESNO, ITEM_TYPE_BIND, ITEM_TYPE_SLIDER, or "
-                   "ITEM_TYPE_TEXT\n");
+    if (!editPtr) {
         return;
     }
 
-    editField = (editFieldDef_t *)item->typeData;
-    if (editField == NULL) return;
-
     Item_Text_Paint(item);
-    buffer[0] = '\0';
-    {
-        const char *cvar = item->cvar;
 
-        if (cvar != NULL) {
-            display = DC;
-            display->getCVarString(cvar, buffer, MAX_STRING_CHARS);
-        }
+    buff[0] = '\0';
+
+    if (item->cvar) {
+        DC->getCVarString(item->cvar, buff, sizeof(buff));
     }
 
-    focusBits = (uint32_t)item->window.flags & WINDOW_HASFOCUS;
     parent = item->parent;
-    if (focusBits != 0u) {
-        vec4_t dimmed;
-        float fraction;
-        int32_t component;
-        int32_t pulseStep;
 
-        for (component = 0; component < 4; ++component) {
-            dimmed[component] = parent->focusColor[component] * 0.8f;
-        }
-        display = DC;
-        pulseStep = display->realTime / UI_TEXTFIELD_PULSE_PERIOD;
-        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0f) *
-                           0.5f);
-        LerpColor(color, parent->focusColor, dimmed, fraction);
+    if (item->window.flags & WINDOW_HASFOCUS) {
+        lowLight[0] = parent->focusColor[0] * 0.8f;
+        lowLight[1] = parent->focusColor[1] * 0.8f;
+        lowLight[2] = parent->focusColor[2] * 0.8f;
+        lowLight[3] = parent->focusColor[3] * 0.8f;
+        pulseStep = DC->realTime / UI_TEXTFIELD_PULSE_PERIOD;
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0f) * 0.5f);
+        LerpColor(newColor, parent->focusColor, lowLight, fraction);
     } else {
-        color[0] = item->window.foreColor[0];
-        color[1] = item->window.foreColor[1];
-        color[2] = item->window.foreColor[2];
-        color[3] = item->window.foreColor[3];
+        newColor[0] = item->window.foreColor[0];
+        newColor[1] = item->window.foreColor[1];
+        newColor[2] = item->window.foreColor[2];
+        newColor[3] = item->window.foreColor[3];
     }
 
-    if (item->text != NULL && item->text[0] != '\0') {
-        labelGap = UI_TEXTFIELD_VALUE_GAP;
+    offset = (item->text && *item->text) ? UI_TEXTFIELD_VALUE_GAP : 0;
+    if (item->window.flags & WINDOW_HASFOCUS && g_editingField) {
+        int8_t cursor = DC->getOverstrikeMode() ? UI_TEXTFIELD_OVERSTRIKE_CURSOR : UI_TEXTFIELD_INSERT_CURSOR;
+
+        valueX = (float)((WIDE_FLOAT)item->textRect.w + (WIDE_FLOAT)item->textRect.x + (WIDE_FLOAT)offset);
+        DC->drawTextWithCursor(valueX, item->textRect.y, item->font, item->textscale, newColor, buff + editPtr->paintOffset, coduo_int32_from_bits((uint32_t)item->cursorPos - (uint32_t)editPtr->paintOffset), cursor, editPtr->maxPaintChars, item->textStyle);
     } else {
-        labelGap = 0;
-    }
-
-    if (focusBits != 0u && g_editingField) {
-        int8_t cursorCharacter;
-        float valueX;
-        int32_t paintOffset;
-        int32_t cursorColumn;
-
-        display = DC;
-        cursorCharacter = display->getOverstrikeMode()
-            ? UI_TEXTFIELD_OVERSTRIKE_CURSOR
-            : UI_TEXTFIELD_INSERT_CURSOR;
-        valueX = (float)((WIDE_FLOAT)item->textRect.w +
-                         (WIDE_FLOAT)item->textRect.x +
-                         (WIDE_FLOAT)labelGap);
-        paintOffset = editField->paintOffset;
-        cursorColumn = coduo_int32_from_bits((uint32_t)item->cursorPos -
-                                        (uint32_t)paintOffset);
-
-        display = DC;
-        display->drawTextWithCursor(
-            valueX, item->textRect.y, item->font, item->textscale,
-            color, buffer + paintOffset,
-            cursorColumn, cursorCharacter,
-            editField->maxPaintChars, item->textStyle);
-    } else {
-        float valueX = (float)((WIDE_FLOAT)item->textRect.w +
-                               (WIDE_FLOAT)item->textRect.x +
-                               (WIDE_FLOAT)labelGap);
-        int32_t paintOffset = editField->paintOffset;
-
-        display = DC;
-        display->drawText(
-            valueX, item->textRect.y, item->font, item->textscale,
-            color, buffer + paintOffset,
-            0, editField->maxPaintChars, item->textStyle);
+        valueX = (float)((WIDE_FLOAT)item->textRect.w + (WIDE_FLOAT)item->textRect.x + (WIDE_FLOAT)offset);
+        DC->drawText(valueX, item->textRect.y, item->font, item->textscale, newColor, buff + editPtr->paintOffset, 0, editPtr->maxPaintChars, item->textStyle);
     }
 }

@@ -73,29 +73,18 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "rect->h +0x0c");
  */
 void CG_DrawTeamColor(rectDef_t *rect, const vec4_t color)
 {
+    int32_t clientNum = cg.snap->ps.psClientNum;
+
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    const int32_t clientNum = cg.snap->ps.psClientNum;
     if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-        Com_Error(ERR_DROP,
-                  "\x15" "CG_EmitLocalTeamBackground: "
-                  "invalid client number %i",
-                  clientNum);
+        Com_Error(ERR_DROP, "\x15" "CG_EmitLocalTeamBackground: " "invalid client number %i", clientNum);
         return;
     }
-    const clientInfo_t *ps = &bgs.clientinfo[clientNum];
 
     /* No valid local player state yet -> draw nothing. */
-    if (ps->infoValid == 0)
-        return;
-
-    /* Preserve 0x300316cb..0x300316e4 load order before the call: alpha,
-     * team, then h/w/y/x from the rect. */
-    const float alpha = color[3];
-    const int32_t team = ps->team;
-    const float h = rect->h;
-    const float w = rect->w;
-    const float y = rect->y;
-    const float x = rect->x;
-
-    CG_DrawTeamBackground(team, x, y, w, h, alpha);
+    if (bgs.clientinfo[clientNum].infoValid) {
+        /* 0x300316cb..0x300316e4 loads alpha, team, then h/w/y/x from the rect
+         * before the call. */
+        CG_DrawTeamBackground(bgs.clientinfo[clientNum].team, rect->x, rect->y, rect->w, rect->h, color[3]);
+    }
 }

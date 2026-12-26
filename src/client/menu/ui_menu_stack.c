@@ -35,9 +35,7 @@ extern displayContextDef_t *DC;
 
 void Menu_RunCloseScript(menuDef_t *menu)
 {
-    if (menu != NULL &&
-        (menu->window.flags & WINDOW_VISIBLE) != 0 &&
-        menu->onClose != NULL) {
+    if (menu && menu->window.flags & WINDOW_VISIBLE && menu->onClose) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         itemDef_t item = {0};
 
@@ -106,9 +104,7 @@ void Menus_Close(menuDef_t *menu)
 
     /* Menus_Close contains the same close-script source operation as
      * Menu_RunCloseScript, inlined in both authoritative PE32 bodies. */
-    if (menu != NULL &&
-        (menu->window.flags & WINDOW_VISIBLE) != 0 &&
-        menu->onClose != NULL) {
+    if (menu && menu->window.flags & WINDOW_VISIBLE && menu->onClose) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         itemDef_t item = {0};
 
@@ -166,40 +162,33 @@ void Menus_CloseAll(void)
 
 void Window_CloseCinematic(windowDef_t *window)
 {
-    if (window->style == WINDOW_STYLE_CINEMATIC &&
-        window->cinematic >= 0) {
-        int32_t cinematic = window->cinematic;
-        displayContextDef_t *display = DC;
-
-        display->stopCinematic(cinematic);
+    if (window->style == WINDOW_STYLE_CINEMATIC && window->cinematic >= 0) {
+        DC->stopCinematic(window->cinematic);
         window->cinematic = -1;
     }
 }
 
 void Menu_CloseCinematics(menuDef_t *menu)
 {
-    uint32_t indexBits = 0u;
+    if (menu) {
+        uint32_t indexBits;
 
-    if (menu == NULL) {
-        return;
-    }
+        /* Window_CloseCinematic is inlined at both of these source sites by both
+         * authoritative Windows modules. */
+        Window_CloseCinematic(&menu->window);
+        for (indexBits = 0u; coduo_int32_from_bits(indexBits) < menu->itemCount; indexBits += 1u) {
+            itemDef_t *item = menu->items[indexBits];
 
-    /* Window_CloseCinematic is inlined at both of these source sites by both
-     * authoritative Windows modules. */
-    Window_CloseCinematic(&menu->window);
-    while (coduo_int32_from_bits(indexBits) < menu->itemCount) {
-        itemDef_t *item = menu->items[indexBits];
+            Window_CloseCinematic(&item->window);
+            /* Both originals re-read the item-table slot after the stop callback,
+             * so callback-visible mutation of menu->items remains observable. */
+            item = menu->items[indexBits];
+            if (item->type == ITEM_TYPE_OWNERDRAW) {
+                uint32_t ownerDrawBits = 0u - (uint32_t)item->window.ownerDraw;
 
-        Window_CloseCinematic(&item->window);
-        /* Both originals re-read the item-table slot after the stop callback,
-         * so callback-visible mutation of menu->items remains observable. */
-        item = menu->items[indexBits];
-        if (item->type == ITEM_TYPE_OWNERDRAW) {
-            uint32_t ownerDrawBits = 0u - (uint32_t)item->window.ownerDraw;
-
-            DC->stopCinematic(coduo_int32_from_bits(ownerDrawBits));
+                DC->stopCinematic(coduo_int32_from_bits(ownerDrawBits));
+            }
         }
-        indexBits += 1u;
     }
 }
 

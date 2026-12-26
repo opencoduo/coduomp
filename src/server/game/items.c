@@ -406,21 +406,22 @@ void DroppedItemClearOwner(gentity_t *ent)
 void RespawnItem(gentity_t *ent)
 {
     if ((uint16_t)ent->teamName != 0) {
-        int teamCount = 0;
+        int teamCount;
         int selected;
+        gentity_t *candidate;
 
         if (ent->teamMaster == 0) {
             G_Error("RespawnItem: bad teammaster");
         }
 
         ent = ent->teamMaster;
-        for (gentity_t *candidate = ent; candidate != 0;
-             candidate = candidate->teamChain) {
+        teamCount = 0;
+        for (candidate = ent; candidate != 0; candidate = candidate->teamChain) {
             teamCount++;
         }
 
         selected = coduo_server_randrange(0, teamCount);
-        for (int index = 0; index < selected; index++) {
+        for (; selected > 0; selected--) {
             ent = ent->teamChain;
         }
     }
@@ -459,13 +460,17 @@ void ClearRegisteredItems(void)
 void SaveRegisteredItems(void)
 {
     char config[276];
-    int out = 0;
-    int bits = 0;
-    int bit = 0;
+    int out;
+    int bits;
+    int bit;
+    int itemIndex;
 
     level.registeredItemsDirty = 0;
+    out = 0;
+    bits = 0;
+    bit = 0;
 
-    for (int itemIndex = 0; itemIndex < bg_numItems; itemIndex++) {
+    for (itemIndex = 0; itemIndex < bg_numItems; itemIndex++) {
         if (itemRegistered[itemIndex] != 0) {
             bits += 1 << bit;
         }
@@ -505,8 +510,7 @@ void RegisterItem(int itemIndex, int updateConfigString)
             name = "<<unknown>>";
         }
 
-        Scr_Error(va("game tried to register the item '%s' after initialization finished\n",
-                     name));
+        Scr_Error(va("game tried to register the item '%s' after initialization finished\n", name));
     }
 
     itemRegistered[itemIndex] = 1;
@@ -515,9 +519,10 @@ void RegisterItem(int itemIndex, int updateConfigString)
         int weapon = itemIndex;
 
         do {
-            const weaponInfo_t *weaponInfo = BG_GetInfoForWeapon(weapon);
+            const weaponInfo_t *weaponInfo;
 
             itemRegistered[weapon] = 1;
+            weaponInfo = BG_GetInfoForWeapon(weapon);
             G_ModelIndex(weaponInfo->worldModel);
             G_ModelIndex(weaponInfo->viewModel);
             G_ModelIndex(weaponInfo->pickupModel);
@@ -534,9 +539,8 @@ void RegisterItem(int itemIndex, int updateConfigString)
         if (worldModel != 0) {
             G_ModelIndex(worldModel);
         }
-        const char *iconModel = game_compat_item_def_for_index(itemIndex)->iconModel;
-        if (iconModel != 0) {
-            G_ModelIndex(iconModel);
+        if (game_compat_item_def_for_index(itemIndex)->iconModel != 0) {
+            G_ModelIndex(game_compat_item_def_for_index(itemIndex)->iconModel);
         }
     }
 
@@ -554,44 +558,39 @@ qboolean IsItemRegistered(int itemIndex)
 /* VERIFIED_DECOMPILER(0x559d2, 659d2_FinishSpawningItem.c, VERIFY-P1-ITEMS-2026-06-17): DATAFLOW_VERIFIED - item type lookup, floor trace, startsolid retry/free path, ground entity, origin/angle placement, weapon roll adjust, and link side effect checked against current decompiler output. */
 void FinishSpawningItem(gentity_t *ent)
 {
-    if ((ent->spawnflags &
-         ITEM_SPAWNFLAG_NO_DROP_TO_FLOOR) == 0) {
-        trace_t trace;
-        vec3_t end;
-        vec3_t traceMins = {-1.0f, -1.0f, 0.0f};
-        vec3_t traceMaxs = {1.0f, 1.0f, 2.0f};
+    trace_t trace;
+    vec3_t mins = {-1.0f, -1.0f, 0.0f};
+    vec3_t maxs = {1.0f, 1.0f, 2.0f};
+    vec3_t dest;
 
+    if (ent->spawnflags & ITEM_SPAWNFLAG_NO_DROP_TO_FLOOR) {
+        G_SetOrigin(ent, ent->currentOrigin);
+    } else {
         /* Linux RVA 0x55a14 and Windows RVA 0x29d82 select temporary
          * trace bounds through itemInfo; the entity's bounds stay intact. */
         if (ent->itemInfo->type == IT_WEAPON) {
-            traceMins[2] = -1.0f;
-            traceMaxs[2] = 1.0f;
+            mins[2] = -1.0f;
+            maxs[2] = 1.0f;
         }
         ent->svFlags |= SVF_CAPSULE;
         ent->s.eFlags |= EF_CAPSULE;
 
-        end[0] = ent->currentOrigin[0];
-        end[1] = ent->currentOrigin[1];
-        end[2] = ent->currentOrigin[2] - ITEM_DROP_TRACE_DISTANCE;
+        dest[0] = ent->currentOrigin[0];
+        dest[1] = ent->currentOrigin[1];
+        dest[2] = ent->currentOrigin[2] - ITEM_DROP_TRACE_DISTANCE;
 
-        trap_TraceCapsule(&trace, ent->currentOrigin,
-                          traceMins,
-                          traceMaxs,
-                          end, ent->s.number, ITEM_TRACE_CONTENTS);
+        trap_TraceCapsule(&trace, ent->currentOrigin, mins, maxs, dest, ent->s.number, ITEM_TRACE_CONTENTS);
 
         if (trace.startsolid != 0) {
-            vec3_t retryStart;
+            vec3_t start;
 
-            retryStart[0] = ent->currentOrigin[0];
-            retryStart[1] = ent->currentOrigin[1];
-            retryStart[2] = ent->currentOrigin[2] - ITEM_STARTSOLID_RETRY_Z;
-            end[0] = ent->currentOrigin[0];
-            end[1] = ent->currentOrigin[1];
-            end[2] = ent->currentOrigin[2] - ITEM_DROP_TRACE_DISTANCE;
-            trap_TraceCapsule(&trace, retryStart,
-                              traceMins,
-                              traceMaxs,
-                              end, ent->s.number, ITEM_TRACE_CONTENTS);
+            start[0] = ent->currentOrigin[0];
+            start[1] = ent->currentOrigin[1];
+            start[2] = ent->currentOrigin[2] - ITEM_STARTSOLID_RETRY_Z;
+            dest[0] = ent->currentOrigin[0];
+            dest[1] = ent->currentOrigin[1];
+            dest[2] = ent->currentOrigin[2] - ITEM_DROP_TRACE_DISTANCE;
+            trap_TraceCapsule(&trace, start, mins, maxs, dest, ent->s.number, ITEM_TRACE_CONTENTS);
         }
 
         if (trace.startsolid != 0) {
@@ -623,16 +622,13 @@ void FinishSpawningItem(gentity_t *ent)
 
             G_SetAngle(ent, angles);
         }
-    } else {
-        G_SetOrigin(ent, ent->currentOrigin);
     }
 
     trap_LinkEntity(ent);
 }
 
 /* VERIFIED_DECOMPILER(0x54f28, 64f28_LaunchItem.c, VERIFY-P1-ITEMS-2026-06-17): DATAFLOW_VERIFIED - registration, free dropped slot, entity fields, model/dobj setup, gravity trajectory, owner clear think, flags, link, and return checked against current decompiler output. */
-gentity_t *LaunchItem(gitem_t *item, const float *origin, const float *velocity,
-                      int ownerNum)
+gentity_t *LaunchItem(gitem_t *item, const float *origin, const float *velocity, int ownerNum)
 {
     int itemIndex = game_compat_item_index_from_def(item);
     itemType_t itemType = game_compat_item_def_for_index(itemIndex)->type;
@@ -653,8 +649,7 @@ gentity_t *LaunchItem(gitem_t *item, const float *origin, const float *velocity,
     dropped->svFlags |= SVF_CAPSULE;
     dropped->s.eFlags |= EF_CAPSULE;
     dropped->scriptContents = ITEM_SPAWN_PACKED_STATE;
-    dropped->clipmask =
-        DROPPED_ITEM_CLIPMASK;
+    dropped->clipmask = DROPPED_ITEM_CLIPMASK;
     dropped->s.clientNum = ownerNum;
 
     G_SetModel(dropped, game_compat_item_def_for_index(itemIndex)->worldModel);
@@ -662,8 +657,7 @@ gentity_t *LaunchItem(gitem_t *item, const float *origin, const float *velocity,
     dropped->touch = Touch_Item_Auto;
     G_SetOrigin(dropped, origin);
 
-    dropped->s.pos.trType =
-        TR_GRAVITY;
+    dropped->s.pos.trType = TR_GRAVITY;
     dropped->s.pos.trTime = level.time;
     dropped->s.pos.trDelta[0] = velocity[0];
     dropped->s.pos.trDelta[1] = velocity[1];
@@ -677,8 +671,7 @@ gentity_t *LaunchItem(gitem_t *item, const float *origin, const float *velocity,
 }
 
 /* VERIFIED_DECOMPILER(0x5518c, 6518c_Drop_Item.c, VERIFY-P1-ITEMS-2026-06-17): DATAFLOW_VERIFIED - throw angle, stationary/nonstationary velocity, randomized upward velocity, origin midpoint, and LaunchItem arguments checked against current decompiler output. */
-gentity_t *Drop_Item(gentity_t *ent, gitem_t *item, float angleOffset,
-                     int stationary)
+gentity_t *Drop_Item(gentity_t *ent, gitem_t *item, float angleOffset, int stationary)
 {
     vec3_t angles;
     vec3_t velocity;
@@ -688,7 +681,9 @@ gentity_t *Drop_Item(gentity_t *ent, gitem_t *item, float angleOffset,
     angles[1] = ent->currentAngles[1] + angleOffset;
     angles[2] = 0.0f;
 
-    if (stationary == 0) {
+    if (stationary) {
+        velocity[0] = velocity[1] = velocity[2] = 0.0f;
+    } else {
         AngleVectors(angles, velocity, 0, 0);
         velocity[0] *= DROPPED_ITEM_THROW_SPEED;
         velocity[1] *= DROPPED_ITEM_THROW_SPEED;
@@ -696,10 +691,6 @@ gentity_t *Drop_Item(gentity_t *ent, gitem_t *item, float angleOffset,
         /* Retain the random product and both additions until the float store.
          * Windows adds velocity before THROW_UP; Linux adds it afterward. */
         velocity[2] = ((WIDE_FLOAT)coduo_server_rand_signed_unit() * DROPPED_ITEM_THROW_UP_RANDOM + velocity[2]) + DROPPED_ITEM_THROW_UP;
-    } else {
-        velocity[0] = 0.0f;
-        velocity[1] = 0.0f;
-        velocity[2] = 0.0f;
     }
 
     origin[0] = ent->currentOrigin[0];
@@ -974,60 +965,54 @@ void Fill_Clip(gclient_t *client, int weapon)
 /* VERIFIED_DECOMPILER(0x53495, 63495_Add_Ammo.c, VERIFY-P1-ITEMS2-2026-06-17): DATAFLOW_VERIFIED - ammo addition, clip-only branch, fill-clip call, max clamps, pickup limit overflow handling, weapon removal, and return delta checked against current decompiler output. */
 int Add_Ammo(gentity_t *ent, int weapon, int amount, qboolean fillClip)
 {
-    gclient_t *client = ent->client;
     int ammoIndex = BG_AmmoForWeapon(weapon);
     int clipIndex = BG_ClipForWeapon(weapon);
-    int oldAmmo = client->ps.ammo[ammoIndex];
-    int oldClip = client->ps.clips[clipIndex];
     qboolean clipOnly;
+    int oldAmmo = ent->client->ps.ammo[ammoIndex];
+    int oldClip = ent->client->ps.clips[clipIndex];
 
-    client->ps.ammo[ammoIndex] += amount;
+    ent->client->ps.ammo[ammoIndex] += amount;
     clipOnly = BG_WeaponIsClipOnly(weapon) != 0;
-
     if (clipOnly) {
-        BG_GivePlayerWeapon(&client->ps, weapon);
+        BG_GivePlayerWeapon(&ent->client->ps, weapon);
     }
 
     if (fillClip || clipOnly) {
-        Fill_Clip(client, weapon);
+        Fill_Clip(ent->client, weapon);
     }
 
     if (clipOnly) {
-        client->ps.ammo[ammoIndex] = 0;
+        ent->client->ps.ammo[ammoIndex] = 0;
     } else {
-        int maxAmmo = BG_GetAmmoTypeMax(ammoIndex);
-
-        if (maxAmmo < client->ps.ammo[ammoIndex]) {
-            client->ps.ammo[ammoIndex] = BG_GetAmmoTypeMax(ammoIndex);
+        if (ent->client->ps.ammo[ammoIndex] > BG_GetAmmoTypeMax(ammoIndex)) {
+            ent->client->ps.ammo[ammoIndex] = BG_GetAmmoTypeMax(ammoIndex);
         }
     }
 
-    if (BG_GetAmmoClipSize(clipIndex) < client->ps.clips[clipIndex]) {
-        client->ps.clips[clipIndex] = BG_GetAmmoClipSize(clipIndex);
+    if (ent->client->ps.clips[clipIndex] > BG_GetAmmoClipSize(clipIndex)) {
+        ent->client->ps.clips[clipIndex] = BG_GetAmmoClipSize(clipIndex);
     }
 
-    if (((const weaponInfo_t *)BG_GetInfoForWeapon(weapon))->sharedAmmoCapIndex >= 0) {
-        int overflow = BG_GetMaxPickupableAmmo(&client->ps, weapon);
-
-        if (overflow < 0) {
-            if (!clipOnly) {
-                client->ps.ammo[ammoIndex] += overflow;
-                if (client->ps.ammo[ammoIndex] < 0) {
-                    client->ps.ammo[ammoIndex] = 0;
+    if (BG_GetInfoForWeapon(weapon)->sharedAmmoCapIndex >= 0) {
+        amount = BG_GetMaxPickupableAmmo(&ent->client->ps, weapon);
+        if (amount < 0) {
+            if (clipOnly) {
+                ent->client->ps.clips[clipIndex] += amount;
+                if (ent->client->ps.clips[clipIndex] <= 0) {
+                    ent->client->ps.clips[clipIndex] = 0;
+                    BG_TakePlayerWeapon(&ent->client->ps, weapon);
+                    return 0;
                 }
             } else {
-                client->ps.clips[clipIndex] += overflow;
-                if (client->ps.clips[clipIndex] < 1) {
-                    client->ps.clips[clipIndex] = 0;
-                    BG_TakePlayerWeapon(&client->ps, weapon);
-                    return 0;
+                ent->client->ps.ammo[ammoIndex] += amount;
+                if (ent->client->ps.ammo[ammoIndex] < 0) {
+                    ent->client->ps.ammo[ammoIndex] = 0;
                 }
             }
         }
     }
 
-    return (client->ps.ammo[ammoIndex] - oldAmmo) +
-           (client->ps.clips[clipIndex] - oldClip);
+    return (ent->client->ps.ammo[ammoIndex] - oldAmmo) + (ent->client->ps.clips[clipIndex] - oldClip);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: local helper factored from Pickup_Weapon generated body. */
@@ -1230,87 +1215,76 @@ static int game_compat_pickup_weapon_grant_new_weapon(gentity_t *itemEnt, gentit
 }
 
 /* VERIFIED_DECOMPILER(0x538e7, 638e7_FUN_000638e7.c, VERIFY-P1-ITEMS2-2026-06-17): DATAFLOW_VERIFIED - weapon grant/drop helpers, ammo/clip transfer, server messages, script notify arguments, pool handling, and respawn return checked against current decompiler output. */
-int Pickup_Weapon(gentity_t *itemEnt, gentity_t *player, int *event,
-                  int traceMode)
+int Pickup_Weapon(gentity_t *itemEnt, gentity_t *player, int *event, int traceMode)
 {
-    int weapon = ((const gitem_t *)itemEnt->itemInfo)->weapon;
+    int alreadyOwned;
+    gentity_t *dropped = NULL;
+    int weapon = itemEnt->itemInfo->weapon;
     const weaponInfo_t *weaponInfo = BG_GetInfoForWeapon(weapon);
-    int reserveCount = game_compat_pickup_weapon_reserve_count(itemEnt, weapon);
-    int clipCount = game_compat_pickup_weapon_clip_count(itemEnt, weapon, &reserveCount);
-    int alreadyOwned = Com_BitCheck(player->client->ps.weaponBits, weapon);
-    gentity_t *dropped = 0;
+    int reserveCount, clipCount;
 
-    if (alreadyOwned == 0) {
-        if (game_compat_pickup_weapon_grant_new_weapon(itemEnt, player, weapon, weaponInfo,
-                                       traceMode, &dropped) == 0) {
+    reserveCount = game_compat_pickup_weapon_reserve_count(itemEnt, weapon);
+    clipCount = game_compat_pickup_weapon_clip_count(itemEnt, weapon, &reserveCount);
+
+    alreadyOwned = Com_BitCheck(player->client->ps.weaponBits, weapon);
+    if (!alreadyOwned) {
+        if (!game_compat_pickup_weapon_grant_new_weapon(itemEnt, player, weapon, weaponInfo, traceMode, &dropped)) {
             return 0;
         }
     }
 
-    if (alreadyOwned == 0) {
-        if (clipCount >= 0) {
-            int clipIndex = BG_ClipForWeapon(weapon);
-            int clipSize = BG_GetAmmoClipSize(clipIndex);
-
-            if (clipSize < clipCount) {
-                reserveCount += clipCount - clipSize;
-                clipCount = clipSize;
-            }
-
-            player->client->ps.clips[clipIndex] = clipCount;
-        }
-
-        Add_Ammo(player, weapon, reserveCount, clipCount == -1);
-    } else {
+    if (alreadyOwned) {
         int added;
 
         *event = PICKUP_EVENT_EXISTING_WEAPON_AMMO;
         reserveCount += clipCount;
-        added = Add_Ammo(player, weapon, reserveCount, 0);
-
-        if (added != 0) {
-            if (BG_WeaponIsClipOnly(weapon) == 0) {
+        added = Add_Ammo(player, weapon, reserveCount, qfalse);
+        if (added) {
+            if (BG_WeaponIsClipOnly(weapon)) {
                 trap_SendServerCommand((uint32_t)(int)(player - g_entities), 0,
-                                       va("f \"GAME_PICKUP_AMMO\x14%s\"",
-                                          weaponInfo->displayName));
+                                       va("f \"GAME_PICKUP_CLIPONLY_AMMO\x14%s\"", weaponInfo->displayName));
             } else {
                 trap_SendServerCommand((uint32_t)(int)(player - g_entities), 0,
-                                       va("f \"GAME_PICKUP_CLIPONLY_AMMO\x14%s\"",
-                                          weaponInfo->displayName));
+                                       va("f \"GAME_PICKUP_AMMO\x14%s\"", weaponInfo->displayName));
             }
         }
-
         if (added != reserveCount) {
             itemEnt->itemCount -= added;
-            if (itemEnt->itemCount < 1) {
+            if (itemEnt->itemCount <= 0) {
                 itemEnt->droppedClipCount += itemEnt->itemCount;
                 itemEnt->itemCount = -1;
-                if (itemEnt->droppedClipCount < 1) {
+                if (itemEnt->droppedClipCount <= 0) {
                     itemEnt->droppedClipCount = -1;
                 }
             }
-
-            if ((itemEnt->itemCount > 0 ||
-                 itemEnt->droppedClipCount > 0) &&
-                g_weaponAmmoPools.integer != 0) {
+            if ((itemEnt->itemCount > 0 || itemEnt->droppedClipCount > 0) && g_weaponAmmoPools.integer) {
                 return 0;
             }
         }
+    } else {
+        if (clipCount >= 0) {
+            int clipIndex = BG_ClipForWeapon(weapon);
+            int clipSize = BG_GetAmmoClipSize(clipIndex);
+
+            if (clipCount > clipSize) {
+                reserveCount += clipCount - clipSize;
+                clipCount = clipSize;
+            }
+            player->client->ps.clips[clipIndex] = clipCount;
+        }
+        Add_Ammo(player, weapon, reserveCount, clipCount == -1);
     }
 
-    if (dropped == 0) {
-        Scr_AddUndefined();
-    } else {
+    if (dropped) {
         Scr_AddEntity(dropped);
+    } else {
+        Scr_AddUndefined();
     }
     Scr_AddEntity(player);
     Scr_Notify(itemEnt, scr_const_trigger, 2);
-
-    if ((itemEnt->spawnflags &
-         ITEM_SPAWNFLAG_WEAPON_RESPAWN) == 0) {
+    if (!(itemEnt->spawnflags & ITEM_SPAWNFLAG_WEAPON_RESPAWN)) {
         return -1;
     }
-
     return g_weaponRespawn.integer;
 }
 
@@ -1321,11 +1295,15 @@ void G_BounceItem(gentity_t *ent, trace_t *trace)
      * consumes the low dword of a qword conversion. Linux retains the integer
      * load through multiplication and truncates directly to a dword. */
     WIDE_FLOAT elapsed = level.time - level.previousTime;
-    elapsed = coduo_round_f32(elapsed);
-    int bounceTime = coduo_fp_to_i32_extended(elapsed * trace->fraction) + level.previousTime;
+    int bounceTime;
     vec3_t velocity;
     volatile float dot;
+    WIDE_FLOAT reflectionScale;
     float *delta = ent->s.pos.trDelta;
+    const int second = 2, last = 1;
+
+    elapsed = coduo_round_f32(elapsed);
+    bounceTime = coduo_fp_to_i32_extended(elapsed * trace->fraction) + level.previousTime;
 
     BG_EvaluateTrajectoryDelta(&ent->s.pos, bounceTime, velocity);
 
@@ -1333,12 +1311,11 @@ void G_BounceItem(gentity_t *ent, trace_t *trace)
      * Linux X/Y/Z. Windows also rounds the reflection scale to float; Linux
      * keeps that multiplication live through the reflected component. Each
      * component rounds before its separate bounce-factor multiplication. */
-    const int second = 2, last = 1;
     dot = ((WIDE_FLOAT)velocity[0] * trace->normal[0] + (WIDE_FLOAT)velocity[second] * trace->normal[second])
           + (WIDE_FLOAT)velocity[last] * trace->normal[last];
     /* The -2 scale is exact within float range for the already-float dot.
      * Preserve its float store as well, including overflow, before reflection. */
-    WIDE_FLOAT reflectionScale = coduo_round_f32((WIDE_FLOAT)dot * ITEM_BOUNCE_REFLECTION_SCALE);
+    reflectionScale = coduo_round_f32((WIDE_FLOAT)dot * ITEM_BOUNCE_REFLECTION_SCALE);
     delta[0] = (WIDE_FLOAT)reflectionScale * trace->normal[0] + velocity[0];
     delta[1] = (WIDE_FLOAT)reflectionScale * trace->normal[1] + velocity[1];
     delta[2] = (WIDE_FLOAT)reflectionScale * trace->normal[2] + velocity[2];
@@ -1356,34 +1333,17 @@ void G_BounceItem(gentity_t *ent, trace_t *trace)
         end[1] = ent->currentOrigin[1];
         end[2] = ent->currentOrigin[2] - ITEM_BOUNCE_RETRACE_Z;
 
-        if ((ent->s.eFlags & EF_CAPSULE) == 0) {
-            trap_Trace(trace, ent->currentOrigin,
-                       ent->mins,
-                       ent->maxs,
-                       end, ent->s.number, ITEM_TRACE_CONTENTS);
+        if (ent->s.eFlags & EF_CAPSULE) {
+            trap_TraceCapsule(trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ITEM_TRACE_CONTENTS);
         } else {
-            trap_TraceCapsule(trace, ent->currentOrigin,
-                              ent->mins,
-                              ent->maxs,
-                              end, ent->s.number, ITEM_TRACE_CONTENTS);
+            trap_Trace(trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ITEM_TRACE_CONTENTS);
         }
     }
 
     /* Original i386 0x56676..0x56689 loads normal.z, loads 0.0f, then FXCH
      * makes FUCOMPP compare normal.z against zero; JA therefore requires an
      * ordered normal.z > 0.0f.  The second JA requires 40.0f > delta.z. */
-    if (!(trace->normal[2] > 0.0f && delta[2] < ITEM_BOUNCE_STOP_Z)) {
-        ent->currentOrigin[0] += trace->normal[0];
-        ent->currentOrigin[1] += trace->normal[1];
-        ent->currentOrigin[2] += trace->normal[2];
-        ent->s.pos.trBase[0] =
-            ent->currentOrigin[0];
-        ent->s.pos.trBase[1] =
-            ent->currentOrigin[1];
-        ent->s.pos.trBase[2] =
-            ent->currentOrigin[2];
-        ent->s.pos.trTime = level.time;
-    } else {
+    if (trace->normal[2] > 0.0f && delta[2] < ITEM_BOUNCE_STOP_Z) {
         axis_t axis;
         vec3_t angles;
         int itemIndex = ent->s.itemIndex;
@@ -1406,49 +1366,43 @@ void G_BounceItem(gentity_t *ent, trace_t *trace)
 
         G_SetAngle(ent, angles);
         trap_LinkEntity(ent);
+        return;
     }
+
+    ent->currentOrigin[0] += trace->normal[0];
+    ent->currentOrigin[1] += trace->normal[1];
+    ent->currentOrigin[2] += trace->normal[2];
+    ent->s.pos.trBase[0] = ent->currentOrigin[0];
+    ent->s.pos.trBase[1] = ent->currentOrigin[1];
+    ent->s.pos.trBase[2] = ent->currentOrigin[2];
+    ent->s.pos.trTime = level.time;
 }
 
 /* VERIFIED_DECOMPILER(0x56876, 66876_G_RunItem.c, VERIFY-P1-ITEMS2-2026-06-17): DATAFLOW_VERIFIED - original gravity/runthink/trace/link/bounce/free state changes checked against current decompiler output. */
 void G_RunItem(gentity_t *ent)
 {
-    if (ent->s.groundEntityNum == ENTITYNUM_NONE &&
-        ent->s.pos.trType !=
-            TR_GRAVITY) {
-        ent->s.pos.trType =
-            TR_GRAVITY;
+    if (ent->s.groundEntityNum == ENTITYNUM_NONE && ent->s.pos.trType != TR_GRAVITY) {
+        ent->s.pos.trType = TR_GRAVITY;
         ent->s.pos.trTime = level.time;
     }
 
-    if (ent->s.pos.trType ==
-            TR_STATIONARY ||
-        ent->s.pos.trType ==
-            TR_LINKED) {
+    if (ent->s.pos.trType == TR_STATIONARY || ent->s.pos.trType == TR_LINKED) {
         G_RunThink(ent);
     } else {
         trace_t trace;
         vec3_t nextOrigin;
-        int clipmask = ent->clipmask;
+        int clipmask;
 
         BG_EvaluateTrajectory(&ent->s.pos, level.time, nextOrigin);
+        clipmask = ent->clipmask;
         if (clipmask == 0) {
             clipmask = ITEM_DEFAULT_CLIPMASK;
         }
 
-        if ((ent->s.eFlags & EF_CAPSULE) == 0) {
-            trap_Trace(&trace, ent->currentOrigin,
-                       ent->mins,
-                       ent->maxs,
-                       nextOrigin,
-                       ent->passEntityNum,
-                       clipmask);
+        if (ent->s.eFlags & EF_CAPSULE) {
+            trap_TraceCapsule(&trace, ent->currentOrigin, ent->mins, ent->maxs, nextOrigin, ent->passEntityNum, clipmask);
         } else {
-            trap_TraceCapsule(&trace, ent->currentOrigin,
-                              ent->mins,
-                              ent->maxs,
-                              nextOrigin,
-                              ent->passEntityNum,
-                              clipmask);
+            trap_Trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, nextOrigin, ent->passEntityNum, clipmask);
         }
 
         ent->currentOrigin[0] = trace.endpos[0];
@@ -1463,14 +1417,12 @@ void G_RunItem(gentity_t *ent)
         G_RunThink(ent);
 
         if (ent->linked != 0 && trace.fraction != 1.0f) {
-            int contents = trap_PointContents(ent->currentOrigin,
-                                              PASS_ENTITY_NONE,
-                                              ITEM_POINT_CONTENTS_MASK);
+            int contents = trap_PointContents(ent->currentOrigin, PASS_ENTITY_NONE, ITEM_POINT_CONTENTS_MASK);
 
-            if (contents == 0) {
-                G_BounceItem(ent, &trace);
-            } else {
+            if (contents != 0) {
                 G_FreeEntity(ent);
+            } else {
+                G_BounceItem(ent, &trace);
             }
         }
     }
@@ -1491,8 +1443,7 @@ void G_SpawnItem(gentity_t *ent, gitem_t *item)
     G_SetModel(ent, game_compat_item_def_for_index(itemIndex)->worldModel);
 
     if (G_SpawnString("noise", 0, &noiseAlias) != 0) {
-        ent->itemSoundAlias =
-            G_SoundAliasIndex(noiseAlias);
+        ent->itemSoundAlias = G_SoundAliasIndex(noiseAlias);
     }
 
     ent->bounceFactor = 0;
@@ -1510,9 +1461,12 @@ void G_SpawnItem(gentity_t *ent, gitem_t *item)
     ent->use = Use_Item;
     ent->flags |= FL_SUPPORTS_LINKTO;
 
-    if (level.spawningMapEntities == 0) {
-        if ((ent->spawnflags &
-             ITEM_SPAWNFLAG_NO_DROP_TO_FLOOR) == 0) {
+    if (level.spawningMapEntities) {
+        G_SetAngle(ent, ent->currentAngles);
+        ent->nextthink = level.time + ITEM_DELAYED_SPAWN_MS;
+        ent->think = FinishSpawningItem;
+    } else {
+        if ((ent->spawnflags & ITEM_SPAWNFLAG_NO_DROP_TO_FLOOR) == 0) {
             ent->s.groundEntityNum = ENTITYNUM_NONE;
             if (itemType == IT_WEAPON) {
                 ent->currentAngles[2] += ITEM_WEAPON_ANGLE_ADJUST;
@@ -1522,38 +1476,28 @@ void G_SpawnItem(gentity_t *ent, gitem_t *item)
         G_SetAngle(ent, ent->currentAngles);
         G_SetOrigin(ent, ent->currentOrigin);
         trap_LinkEntity(ent);
-    } else {
-        G_SetAngle(ent, ent->currentAngles);
-        ent->nextthink = level.time + ITEM_DELAYED_SPAWN_MS;
-        ent->think = FinishSpawningItem;
     }
 }
 
 /* VERIFIED_DECOMPILER(0x53772, 63772_FUN_00063772.c, VERIFY-P1-ITEMS2-2026-06-17): DATAFLOW_VERIFIED - default count, Add_Ammo call, clip-only message branch, remaining pool update, and respawn return checked against current decompiler output. */
 int Pickup_Ammo(gentity_t *itemEnt, gentity_t *player)
 {
-    const gitem_t *itemInfo = itemEnt->itemInfo;
-    int weapon = itemInfo->weapon;
     int count = itemEnt->itemCount;
-    int added;
 
     if (count == 0) {
-        count = itemInfo->quantity;
+        count = itemEnt->itemInfo->quantity;
     }
 
-    added = Add_Ammo(player, weapon, count, 0);
-    if (added == 0) {
+    if (Add_Ammo(player, itemEnt->itemInfo->weapon, count, qfalse) == 0) {
         return 0;
     }
 
-    if (BG_WeaponIsClipOnly(weapon) != 0) {
+    if (BG_WeaponIsClipOnly(itemEnt->itemInfo->weapon) != 0) {
         trap_SendServerCommand((uint32_t)(int)(player - g_entities), 0,
-                               va("f \"GAME_PICKUP_CLIPONLY_AMMO\x14%s\"",
-                                  ((const weaponInfo_t *)BG_GetInfoForWeapon(weapon))->displayName));
+                               va("f \"GAME_PICKUP_CLIPONLY_AMMO\x14%s\"", BG_GetInfoForWeapon(itemEnt->itemInfo->weapon)->displayName));
     } else {
         trap_SendServerCommand((uint32_t)(int)(player - g_entities), 0,
-                               va("f \"GAME_PICKUP_AMMO\x14%s\"",
-                                  ((const weaponInfo_t *)BG_GetInfoForWeapon(weapon))->displayName));
+                               va("f \"GAME_PICKUP_AMMO\x14%s\"", BG_GetInfoForWeapon(itemEnt->itemInfo->weapon)->displayName));
     }
 
     Scr_AddEntity(player);
@@ -1564,21 +1508,20 @@ int Pickup_Ammo(gentity_t *itemEnt, gentity_t *player)
 /* VERIFIED_DECOMPILER(0x54361, 64361_Pickup_Health.c, VERIFY-WAVE3-ITEM-TOUCH-VISIBILITY-2026-06-17): DATAFLOW_VERIFIED - amount selection, overheal limit, percent rounding repair, health mirrors, pickup message, script notify, and no-respawn return checked against current decompiler output. */
 int Pickup_Health(gentity_t *itemEnt, gentity_t *player)
 {
-    const gitem_t *itemInfo = itemEnt->itemInfo;
-    int itemQuantity = itemInfo->quantity;
-    int maxHealth = player->client->ps.stats[STAT_MAX_HEALTH];
-    int healthLimit = maxHealth;
-    int amount;
+    int healthLimit;
+    int amount = 0;
     int oldHealth;
+    int maxHealth = player->client->ps.stats[STAT_MAX_HEALTH];
 
-    if (itemQuantity == PICKUP_HEALTH_SMALL ||
-        itemQuantity == PICKUP_HEALTH_LARGE) {
+    if (itemEnt->itemInfo->quantity == PICKUP_HEALTH_SMALL || itemEnt->itemInfo->quantity == PICKUP_HEALTH_LARGE) {
         healthLimit = maxHealth * 2;
+    } else {
+        healthLimit = maxHealth;
     }
 
     amount = itemEnt->itemCount;
     if (amount == 0) {
-        amount = itemQuantity;
+        amount = itemEnt->itemInfo->quantity;
     }
 
     oldHealth = player->health;
@@ -1586,13 +1529,13 @@ int Pickup_Health(gentity_t *itemEnt, gentity_t *player)
      * consumes the low dword of a qword result; Linux converts to a dword. */
     player->health += coduo_fp_to_i32_extended((WIDE_FLOAT)amount * (WIDE_FLOAT)maxHealth * 0.01f);
 
-    if (healthLimit < player->health) {
+    if (player->health > healthLimit) {
         player->health = healthLimit;
     } else {
         /* Multiply by 100 in integer arithmetic before the live division;
          * preserve the same Windows conversion as the health gain. */
         int currentPercent = coduo_fp_to_i32_extended((WIDE_FLOAT)(player->health * 100) / (WIDE_FLOAT)maxHealth);
-        int oldPercent = coduo_fp_to_i32_extended((WIDE_FLOAT)(oldHealth * 100) / (WIDE_FLOAT)maxHealth);
+        int oldPercent;
 
         if (currentPercent < 1) {
             currentPercent = 1;
@@ -1600,6 +1543,7 @@ int Pickup_Health(gentity_t *itemEnt, gentity_t *player)
             currentPercent = 100;
         }
 
+        oldPercent = coduo_fp_to_i32_extended((WIDE_FLOAT)(oldHealth * 100) / (WIDE_FLOAT)maxHealth);
         if (oldPercent < 1) {
             oldPercent = 1;
         }
@@ -1615,8 +1559,7 @@ int Pickup_Health(gentity_t *itemEnt, gentity_t *player)
     }
 
     player->client->ps.stats[STAT_HEALTH] = player->health;
-    trap_SendServerCommand((uint32_t)(int)(player - g_entities), 0,
-                           va("f \"GAME_PICKUP_HEALTH\x15%i\"", amount));
+    trap_SendServerCommand((uint32_t)(int)(player - g_entities), 0, va("f \"GAME_PICKUP_HEALTH\x15%i\"", amount));
     Scr_AddEntity(player);
     Scr_Notify(itemEnt, scr_const_trigger, 1);
     return PICKUP_HEALTH_NO_RESPAWN;
@@ -1769,16 +1712,16 @@ void Touch_Item(gentity_t *itemEnt, gentity_t *player, int traceMode)
 
     *game_compat_item_auto_touch_flag(itemEnt) = 0;
 
-    if (player->client == 0 || player->health <= 0) {
+    if (player->client == 0) {
+        return;
+    }
+    if (player->health < 1) {
         return;
     }
 
-    if (BG_CanItemBeGrabbed(&itemEnt->s, &player->client->ps,
-                            traceMode) == 0 &&
-        traceMode != ITEM_TOUCH_AUTOGRAB) {
-        if (traceMode == ITEM_TOUCH_MANUAL &&
-            itemEnt->s.clientNum != player->s.number &&
-            ((const gitem_t *)itemEnt->itemInfo)->type == IT_WEAPON) {
+    if (BG_CanItemBeGrabbed(&itemEnt->s, &player->client->ps, traceMode) == 0 && traceMode != ITEM_TOUCH_AUTOGRAB) {
+        if (traceMode == ITEM_TOUCH_MANUAL && itemEnt->s.clientNum != player->s.number &&
+            itemEnt->itemInfo->type == IT_WEAPON) {
             game_compat_touch_item_send_cant_grab_weapon_message(itemEnt, player);
         }
         return;
@@ -1793,16 +1736,13 @@ void Touch_Item(gentity_t *itemEnt, gentity_t *player, int traceMode)
 
     if (itemEnt->itemSoundAlias != 0) {
         event = EV_ITEM_PICKUP_QUIET;
-        G_PlaySoundAlias(player,
-                         itemEnt->itemSoundAlias);
+        G_PlaySoundAlias(player, itemEnt->itemSoundAlias);
     }
 
-    if (player->client->predictItems == 0) {
-        G_AddEvent(player, event,
-                   itemEnt->s.itemIndex);
+    if (player->client->predictItems) {
+        G_AddPredictableEvent(player, event, itemEnt->s.itemIndex);
     } else {
-        G_AddPredictableEvent(player, event,
-                              itemEnt->s.itemIndex);
+        G_AddEvent(player, event, itemEnt->s.itemIndex);
     }
 
     game_compat_touch_item_schedule_respawn(itemEnt, respawnSeconds);

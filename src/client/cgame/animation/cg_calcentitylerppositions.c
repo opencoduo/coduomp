@@ -67,95 +67,85 @@
 /* cg_entities[] — the DLL's centity array (stride 0x288 == sizeof centity_t),
  * base cg_entities. */
 
-void CG_CalcEntityLerpPositions(centity_t *entity)
+void CG_CalcEntityLerpPositions(centity_t *cent)
 {
-    /* Same physical centity, currentState/trajectory view. */
-    centity_t *state = (centity_t *)entity;
+    /* cent is used directly for its currentState/trajectory view of the same
+     * physical centity. */
+    centity_t *other;
+    clientInfo_t *ci = NULL;
 
-    /* 0x30021d35: ET_SOUND_BLEND proxy — copy a referenced entity's angle block. */
-    if (state->currentState.eType == ET_SOUND_BLEND) {
-        int32_t proxyNum = state->currentState.vehicleEntityNum;                 /* +0x74 */
-        if (proxyNum != ENTITYNUM_NONE) {                           /* 0x3ff */
-            /* 0x30021d45: cg_entities[proxyNum] (stride 0x288). */
-            centity_t *proxy = cg_entities + proxyNum;
-            /* 0x30021d50..0x30021d92: six raw dword copies of lerpOrigin and
-             * lerpAngles. The two vec3s are contiguous in centity_t. */
-            memcpy(entity->lerpOrigin, proxy->lerpOrigin,
-                   sizeof(entity->lerpOrigin) + sizeof(entity->lerpAngles));
-            return;
-        }
-        /* proxyNum == 0x3ff falls through to the derive path (0x30021d43 JZ). */
+    /* 0x30021d35: ET_SOUND_BLEND proxy — copy a referenced entity's angle block.
+     * vehicleEntityNum is +0x74; ENTITYNUM_NONE is 0x3ff. */
+    if (cent->currentState.eType == ET_SOUND_BLEND && cent->currentState.vehicleEntityNum != ENTITYNUM_NONE) {
+        /* 0x30021d45: cg_entities[vehicleEntityNum] (stride 0x288). */
+        other = &cg_entities[cent->currentState.vehicleEntityNum];
+        /* 0x30021d50..0x30021d92: six raw dword copies of lerpOrigin and
+         * lerpAngles. The two vec3s are contiguous in centity_t. */
+        memcpy(cent->lerpOrigin, other->lerpOrigin, sizeof(cent->lerpOrigin) + sizeof(cent->lerpAngles));
+        return;
+    }
+    /* vehicleEntityNum == 0x3ff falls through to the derive path (0x30021d43 JZ). */
+
+    /* 0x30021d9a: on the position trajectory type (+0xc), some entities use a separate
+     * smoothing routine (0x30021bb0) instead of the direct trajectory evaluation.
+     * 0x30021db2: ESI = entity; 0x30021db4 tail-call the sibling. */
+    if (cent->currentState.pos.trType == TR_INTERPOLATE) {
+        CG_InterpolateEntityPosition(cent);
+        return;
     }
 
-    /* 0x30021d9a: on the position trajectory type, some entities use a separate
-     * smoothing routine (0x30021bb0) instead of the direct trajectory evaluation. */
-    trType_t posTrType = state->currentState.pos.trType;                         /* +0xc */
-    if (posTrType == TR_INTERPOLATE ||
-        (posTrType == TR_LINEAR_STOP && state->currentState.number < 0x40)) {    /* number < MAX_CLIENTS */
-        /* 0x30021db2: ESI = entity; 0x30021db4 tail-call the sibling. */
-        CG_InterpolateEntityPosition(entity);
+    if (cent->currentState.pos.trType == TR_LINEAR_STOP && cent->currentState.number < MAX_CLIENTS) {
+        CG_InterpolateEntityPosition(cent);
         return;
     }
 
     /* 0x30021dbd..0x30021de0: evaluate the pos/apos trajectories at cg.time.
      * BG_EvaluateTrajectory register ABI: EAX=atTime(cg.time), ECX=out, EBX=tr. */
-    BG_EvaluateTrajectory(&state->currentState.pos,
-                          cg.time, entity->lerpOrigin);
-    BG_EvaluateTrajectory(&state->currentState.apos,
-                          cg.time, entity->lerpAngles);
+    BG_EvaluateTrajectory(&cent->currentState.pos, cg.time, cent->lerpOrigin);
+    BG_EvaluateTrajectory(&cent->currentState.apos, cg.time, cent->lerpAngles);
 
     /* 0x30021de5: select the per-entity 0x4d0-stride state record whose shared
      * angle block (+0x3e0) receives the derived view angles. */
-    cgLerpAngleBlock_t *block = NULL;
-    if (state->currentState.eType == ET_PLAYER) {
+    if (cent->currentState.eType == ET_PLAYER) {
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        const int32_t clientNum = state->currentState.clientNum;
+        const int32_t clientNum = cent->currentState.clientNum;
         if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_CalcEntityLerpPositions: "
-                      "invalid client number %i",
-                      clientNum);
+            Com_Error(ERR_DROP, "\x15" "CG_CalcEntityLerpPositions: " "invalid client number %i", clientNum);
             return;
         }
-        clientInfo_t *clientInfo = &bgs.clientinfo[clientNum];
-        block = (cgLerpAngleBlock_t *)(void *)&clientInfo->leanAmount;
-    } else if (state->currentState.eType == ET_PLAYER_CORPSE) {
+        ci = &bgs.clientinfo[clientNum];
+    } else if (cent->currentState.eType == ET_PLAYER_CORPSE) {
         /* 0x30021e07: cgs.corpseInfo[number - 0x40] (stride 0x4d0). */
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        uint32_t corpseIndex =
-            (uint32_t)state->currentState.number -
-            (uint32_t)PLAYER_CLONE_ENTITYNUM_BASE;
+        uint32_t corpseIndex = (uint32_t)cent->currentState.number - (uint32_t)PLAYER_CLONE_ENTITYNUM_BASE;
         if (corpseIndex >= (uint32_t)PLAYER_CLONE_COUNT) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_CalcEntityLerpPositions: "
-                      "invalid player clone entity %i",
-                      state->currentState.number);
+            Com_Error(ERR_DROP, "\x15" "CG_CalcEntityLerpPositions: " "invalid player clone entity %i", cent->currentState.number);
             return;
         }
-        block = (cgLerpAngleBlock_t *)(void *)
-            &cgs.corpseInfo[corpseIndex].leanAmount;
+        ci = &cgs.corpseInfo[corpseIndex];
     }
 
-    if (block != NULL) {
+    if (ci) {
+        float leanFraction;
+
         /* 0x30021e18..0x30021e4f: publish the interpolated view angles into the
          * shared block, then zero lerpAngles[0] and [2] on the centity. */
-        memcpy(&block->leanAmount, &state->currentState.leanValue, sizeof(block->leanAmount));
-        memcpy(&block->viewPitch, entity->lerpAngles, sizeof(entity->lerpAngles));
+        memcpy(&ci->leanAmount, &cent->currentState.leanValue, sizeof(ci->leanAmount));
+        memcpy(&ci->viewPitch, &cent->lerpAngles[0], sizeof(ci->viewPitch));
+        memcpy(&ci->viewYaw, &cent->lerpAngles[1], sizeof(ci->viewYaw));
+        memcpy(&ci->viewRoll, &cent->lerpAngles[2], sizeof(ci->viewRoll));
         /* 0x30021e41 loads leanf before the zero stores and publishes it after. */
-        float leanFraction;
-        memcpy(&leanFraction, &state->currentState.leanf, sizeof(leanFraction));
+        memcpy(&leanFraction, &cent->currentState.leanf, sizeof(leanFraction));
         /* 0x30021e47 / 0x30021e4d: zero lerpAngles[2] then [0] (not [1]). */
-        entity->lerpAngles[2] = 0.0f;
-        entity->lerpAngles[0] = 0.0f;
-        memcpy(&block->leanFraction, &leanFraction, sizeof(block->leanFraction));
+        cent->lerpAngles[2] = 0.0f;
+        cent->lerpAngles[0] = 0.0f;
+        memcpy(&ci->leanFraction, &leanFraction, sizeof(ci->leanFraction));
     }
 
     /* 0x30021e55: the singleton cg.predictedPlayerEntity skips the mover-lag pass. */
-    if (entity != &cg.predictedPlayerEntity) {
+    if (cent != &cg.predictedPlayerEntity) {
         /* 0x30021e5d..0x30021e73: mover-lag-correct lerpOrigin in place.
          * fromTime = cg.snap->serverTime, toTime = cg.time, angleDelta = NULL. */
-        CG_AdjustPositionForMover(entity->lerpOrigin, state->currentState.groundEntityNum,
-                                  cg.snap->serverTime, cg.time,
-                                  entity->lerpOrigin, NULL);
+        CG_AdjustPositionForMover(cent->lerpOrigin, cent->currentState.groundEntityNum, cg.snap->serverTime, cg.time, cent->lerpOrigin, NULL);
     }
 }

@@ -50,6 +50,11 @@
 
 void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
 {
+    float accelSpeedBase;
+    WIDE_FLOAT accelspeed;
+    playerState_t *psY;
+    playerState_t *psZ;
+
     pmove_t *move = pm; /* ESI is loaded once and retained. */
     playerState_t *ps = move->ps;
 
@@ -58,10 +63,8 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
      * dot in st0 and consumes it with FSUBR (0x300085ef) without storing it, so
      * it is carried long double (a `float currentspeed` would round where the DLL
      * does not). */
-    WIDE_FLOAT currentspeed =
-        (WIDE_FLOAT)ps->velocity[2] * (WIDE_FLOAT)wishdir[2] +
-        (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)wishdir[1] +
-        (WIDE_FLOAT)wishdir[0] * (WIDE_FLOAT)ps->velocity[0];
+    WIDE_FLOAT currentspeed = (WIDE_FLOAT)ps->velocity[2] * (WIDE_FLOAT)wishdir[2] + (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)wishdir[1]
+        + (WIDE_FLOAT)wishdir[0] * (WIDE_FLOAT)ps->velocity[0];
 
     /* 0x300085ef FSUBR [ESP+0xc]: addspeed = wishspeed - currentspeed, left in
      * st0. 0x300085f3 FST float ptr [ESP+4] stores a ROUNDED copy (kept, reloaded
@@ -77,14 +80,12 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
      * wishspeed when wishspeed >= 100.0f, else the 100.0f constant). accelspeed is
      * kept in st0 across the clamps and the friction divide (0x3000862f FCOM /
      * 0x30008649 FDIV+FMULP -- no store), so it is long double. */
-    float accelSpeedBase = wishspeed;
+    accelSpeedBase = wishspeed;
     /* The x87 JP path also keeps an unordered (NaN) wishspeed. Express the
      * opposite, ordered-less-than case so NaN is not replaced by 100. */
     if (wishspeed < 100.0f)
         accelSpeedBase = 100.0f;
-    WIDE_FLOAT accelspeed =
-        (WIDE_FLOAT)accelSpeedBase * (WIDE_FLOAT)pml.frametime *
-        (WIDE_FLOAT)accel;
+    accelspeed = (WIDE_FLOAT)accelSpeedBase * (WIDE_FLOAT)pml.frametime * (WIDE_FLOAT)accel;
 
     if (accelspeed > addspeed)
         accelspeed = addspeed;
@@ -92,8 +93,7 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
     /* On the ground, divide the acceleration by the player's friction. Airborne
      * (groundEntityNum == ENTITYNUM_NONE) skips this. */
     if (ps->groundEntityNum != ENTITYNUM_NONE) {
-        accelspeed = accelspeed *
-            (1.0L / (WIDE_FLOAT)ps->friction);
+        accelspeed = accelspeed * (1.0L / (WIDE_FLOAT)ps->friction);
     }
     /* 0x30008657 performs this second clamp on both the grounded and airborne
      * paths; only the friction divide itself is conditional. */
@@ -101,8 +101,8 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
         accelspeed = addspeed;
 
     ps->velocity[0] += accelspeed * wishdir[0];
-    playerState_t *psY = move->ps; /* 0x30008672 reloads [ESI] */
+    psY = move->ps; /* 0x30008672 reloads [ESI] */
     psY->velocity[1] += accelspeed * wishdir[1];
-    playerState_t *psZ = move->ps; /* 0x3000867f reloads [ESI] */
+    psZ = move->ps; /* 0x3000867f reloads [ESI] */
     psZ->velocity[2] += accelspeed * wishdir[2];
 }

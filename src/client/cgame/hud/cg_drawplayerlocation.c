@@ -30,16 +30,16 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
  * built from the register-passed object and four caller stack words.
  *
  * Behavior (all offsets proven against the .mcode):
- *   ps = &bgs.clientinfo[cg.snap->ps.psClientNum]   // stride 0x4d0, base 0x305e1f34
- *   if (ps->infoValid == 0) return;          // no valid local state -> emit nothing
- *   name = CG_GetTranslatedLocationString(ps->location); // callee 0x300310b0
+ *   ci = &bgs.clientinfo[cg.snap->ps.psClientNum]   // stride 0x4d0, base 0x305e1f34
+ *   if (ci->infoValid == 0) return;          // no valid local state -> emit nothing
+ *   name = CG_GetTranslatedLocationString(ci->location); // callee 0x300310b0
  *   cgame_syscall(CG_R_TEXT_PAINT,
- *                 bits(obj->x),                       // [ESI+0x00] raw dword
- *                 <bits of (obj->h + obj->y)>,  // FLD [ESI+0xc]; FADD [ESI+4] (float)
- *                 arg0, arg1, arg2,                 // three caller stack words, in order
+ *                 bits(rect->x),                       // [ESI+0x00] raw dword
+ *                 <bits of (rect->h + rect->y)>,  // FLD [ESI+0xc]; FADD [ESI+4] (float)
+ *                 font, scale, color,                 // three caller stack words, in order
  *                 name,                             // config-string pointer
  *                 0, 0,
- *                 arg3);                            // fourth caller stack word in the tail slot
+ *                 textStyle);                            // fourth caller stack word in the tail slot
  *
  * Register-argument ABI (non-default, proven from the sole caller at 0x30032335):
  * the object pointer arrives in ESI (the caller sets it with `LEA ESI,[ESP+0x1c]`
@@ -47,7 +47,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
  * `ADD ESP,0x10`). The function ends in a plain RET; the `ADD ESP,0x28` before it
  * only unwinds the 10 dwords pushed for the syscall, and the entry `SUB ESP,0x10`
  * plus its matching `ADD ESP,0x10` are this frame's scratch space. ESI is modelled
- * here as the leading pointer parameter `obj`.
+ * here as the leading pointer parameter `rect`.
  *
  * Name adjudication: the .mcode header's size-matched "PM_WaterEvents" guess is
  * REJECTED — PM_WaterEvents does pmove water-level event bookkeeping and issues no
@@ -64,16 +64,16 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
  *   30031285 MOV  EAX,[EAX+0xe0]         EAX = cg.snap->ps.psClientNum
  *   3003128b IMUL EAX,EAX,0x4d0          EAX = clientNum * sizeof(playerState_t)
  *   30031291 ADD  EAX,0x305e1f34         EAX = &bgs.clientinfo[clientNum]
- *   30031296 MOV  ECX,[EAX]              ECX = ps->infoValid
+ *   30031296 MOV  ECX,[EAX]              ECX = ci->infoValid
  *   30031298 SUB  ESP,0x10               (frame scratch)
  *   3003129b TEST ECX,ECX / 3003129d JZ 0x300312f8   if (infoValid == 0) -> return
- *   3003129f MOV  EAX,[EAX+0x38]         EAX = ps->location
+ *   3003129f MOV  EAX,[EAX+0x38]         EAX = ci->location
  *   300312a2 CALL 0x300310b0             EAX = translated location text
- *   300312a7 FLD  [ESI+0xc]              st0 = obj->h                        (float)
- *   300312ae FADD [ESI+0x4]             st0 = obj->h + obj->y             (float add)
- *   300312b1 MOV  EDX,[ESI]              EDX = bits(obj->x)                      (raw dword)
+ *   300312a7 FLD  [ESI+0xc]              st0 = rect->h                        (float)
+ *   300312ae FADD [ESI+0x4]             st0 = rect->h + rect->y             (float add)
+ *   300312b1 MOV  EDX,[ESI]              EDX = bits(rect->x)                      (raw dword)
  *   300312bb FSTP [scratch]             store the float sum
- *   ...  the compiler shuffles A0..A3, bits(obj->x), the sum bits, and the config-string
+ *   ...  the compiler shuffles A0..A3, bits(rect->x), the sum bits, and the config-string
  *        pointer through scratch slots and pushes them in reverse call order ...
  *   300312ed PUSH 0x36                   command id 54 (CG_R_TEXT_PAINT)
  *   300312ef CALL *0x30085e9c            cgame_syscall(54, ...)
@@ -84,38 +84,31 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
  * it is produced by a single x87 FADD (float precision throughout), so it is
  * reconstructed as `float` and passed as raw bits.
  */
-void CG_DrawPlayerLocation(rectDef_t *obj, intptr_t arg0, intptr_t arg1,
-                           intptr_t arg2, intptr_t arg3)
+void CG_DrawPlayerLocation(rectDef_t *rect, intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle)
 {
+    clientInfo_t *ci;
+    int32_t clientNum;
+    const char *p;
+    float sum;
+    int32_t sumBits;
+
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    const int32_t clientNum = cg.snap->ps.psClientNum;
+    clientNum = cg.snap->ps.psClientNum;
     if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-        Com_Error(ERR_DROP,
-                  "\x15" "CG_DrawPlayerLocation: invalid client number %i",
-                  clientNum);
+        Com_Error(ERR_DROP, "\x15" "CG_DrawPlayerLocation: invalid client number %i", clientNum);
         return;
     }
-    clientInfo_t *ps = &bgs.clientinfo[clientNum];
+    ci = &bgs.clientinfo[clientNum];
 
     /* No valid local player state yet -> emit nothing. */
-    if (ps->infoValid == 0)
-        return;
+    if (ci->infoValid) {
+        p = CG_GetTranslatedLocationString(ci->location);
 
-    const char *hint = CG_GetTranslatedLocationString(ps->location);
+        sum = rect->h + rect->y;
+        /* the sum is forwarded through a plain 32-bit syscall slot as its bit pattern */
+        memcpy(&sumBits, &sum, sizeof(sumBits));
 
-    float sum = obj->h + obj->y;
-    int32_t sumBits;
-    /* the sum is forwarded through a plain 32-bit syscall slot as its bit pattern */
-    memcpy(&sumBits, &sum, sizeof(sumBits));
-
-    cgame_syscall(CG_R_TEXT_PAINT,
-                  CG_FloatBits(obj->x),
-                  sumBits,
-                  arg0,
-                  arg1,
-                  arg2,
-                  (intptr_t)hint,
-                  0,
-                  0,
-                  arg3);
+        cgame_syscall(CG_R_TEXT_PAINT, CG_FloatBits(rect->x), sumBits, font, scale, color, (intptr_t)p, 0, 0,
+                      textStyle);
+    }
 }

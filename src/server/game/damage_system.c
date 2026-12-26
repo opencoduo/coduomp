@@ -123,7 +123,11 @@ void G_Damage(gentity_t *target, gentity_t *inflictor, gentity_t *attacker,
     if (target->s.eType == ET_SCRIPTMOVER) {
         Scr_AddEntity(inflictor);
         Scr_AddString(modNames[mod]);
-        Scr_AddVector(point != NULL ? point : target->currentOrigin);
+        if (point != NULL) {
+            Scr_AddVector(point);
+        } else {
+            Scr_AddVector(target->currentOrigin);
+        }
         Scr_AddVector(normalizedDir);
         Scr_AddEntity(attacker);
         Scr_AddInt(damage);
@@ -157,14 +161,18 @@ void G_Damage(gentity_t *target, gentity_t *inflictor, gentity_t *attacker,
     /* Send script damage notify with 6 parameters */
     Scr_AddEntity(inflictor);
     Scr_AddString(modNames[mod]);
-    Scr_AddVector(point != NULL ? point : target->currentOrigin);
+    if (point != NULL) {
+        Scr_AddVector(point);
+    } else {
+        Scr_AddVector(target->currentOrigin);
+    }
     Scr_AddVector(normalizedDir);
     Scr_AddEntity(attacker);
     Scr_AddInt(damage);
     Scr_Notify(target, scr_const_damage, 6);
 
     /* Check for death */
-    if (target->health < 1) {
+    if (target->health <= 0) {
         /* Clamp health to minimum -999 */
         if (target->health < -999) {
             target->health = -999;
@@ -179,21 +187,12 @@ void G_Damage(gentity_t *target, gentity_t *inflictor, gentity_t *attacker,
 
         /* Call death callback if present */
         if (target->die != NULL) {
-            target->die(target, inflictor, attacker, damage, mod,
-                       inflictor->s.weapon, normalizedDir, hitLocation);
+            target->die(target, inflictor, attacker, damage, mod, inflictor->s.weapon, normalizedDir, hitLocation);
         }
     } else {
         /* Call pain callback if present and health still positive */
         if (target->pain != NULL) {
-            if (dir == NULL) {
-                /* Clear damage direction fields */
-                target->damageDir[0] = 0.0f;
-                target->damageDir[1] = 0.0f;
-                target->damageDir[2] = 0.0f;
-                target->damagePoint[0] = 0.0f;
-                target->damagePoint[1] = 0.0f;
-                target->damagePoint[2] = 0.0f;
-            } else {
+            if (dir != NULL) {
                 /* Store damage direction and point */
                 target->damageDir[0] = normalizedDir[0];
                 target->damageDir[1] = normalizedDir[1];
@@ -201,6 +200,10 @@ void G_Damage(gentity_t *target, gentity_t *inflictor, gentity_t *attacker,
                 target->damagePoint[0] = point[0];
                 target->damagePoint[1] = point[1];
                 target->damagePoint[2] = point[2];
+            } else {
+                /* Clear damage direction fields */
+                target->damageDir[0] = target->damageDir[1] = target->damageDir[2] = 0.0f;
+                target->damagePoint[0] = target->damagePoint[1] = target->damagePoint[2] = 0.0f;
             }
             target->pain(target, attacker, damage, point, mod, normalizedDir, hitLocation);
         }
@@ -238,7 +241,8 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
     float distance;
     float damage;
     vec3_t dir;
-    int hitAny;
+    int hitAny = 0;
+    WIDE_FLOAT expandRadius;
 
     /* Validate parameters */
     if (attacker == NULL) {
@@ -252,22 +256,19 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
 
     /* Calculate bounding box (expanded by sqrt(2) for diagonal coverage). */
     /* Windows retains the expansion through all six coordinate stores. */
-    WIDE_FLOAT expandRadius = (WIDE_FLOAT)radius * RADIUS_DAMAGE_BOUNDS_EXPANSION;
-    mins[0] = origin[0] - expandRadius;
-    mins[1] = origin[1] - expandRadius;
-    mins[2] = origin[2] - expandRadius;
-    maxs[0] = origin[0] + expandRadius;
-    maxs[1] = origin[1] + expandRadius;
-    maxs[2] = origin[2] + expandRadius;
+    expandRadius = (WIDE_FLOAT)radius * RADIUS_DAMAGE_BOUNDS_EXPANSION;
+    for (i = 0; i < 3; i++) {
+        mins[i] = origin[i] - expandRadius;
+        maxs[i] = origin[i] + expandRadius;
+    }
 
     /* Find all entities in bounding box */
-    numEntities = trap_EntitiesInBox(mins, maxs, entityList, 1024,
-                                     MASK_ALL);
-
-    hitAny = 0;
+    numEntities = trap_EntitiesInBox(mins, maxs, entityList, 1024, MASK_ALL);
 
     /* Process each entity */
     for (i = 0; i < numEntities; i++) {
+        WIDE_FLOAT damageScale;
+
         ent = &g_entities[entityList[i]];
 
         /* Skip ignored entity */
@@ -284,17 +285,7 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
             delta[0] = ent->currentOrigin[0] - origin[0];
             delta[1] = ent->currentOrigin[1] - origin[1];
             delta[2] = ent->currentOrigin[2] - origin[2];
-        } else if (ent->vehicle == NULL) {
-            for (int axis = 0; axis < 3; axis++) {
-                if (origin[axis] < ent->absMin[axis]) {
-                    delta[axis] = ent->absMin[axis] - origin[axis];
-                } else if (ent->absMax[axis] < origin[axis]) {
-                    delta[axis] = origin[axis] - ent->absMax[axis];
-                } else {
-                    delta[axis] = 0.0f;
-                }
-            }
-        } else {
+        } else if (ent->vehicle != NULL) {
             for (int axis = 0; axis < 3; axis++) {
                 /* 0x50b8d/0x50bcc/0x50c20/0x50c64: stock never rounds the
                  * absMin-mins*0.75 bound to float -- it compares the 80-bit
@@ -311,6 +302,16 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
                     } else {
                         delta[axis] = 0.0f;
                     }
+                }
+            }
+        } else {
+            for (int axis = 0; axis < 3; axis++) {
+                if (origin[axis] < ent->absMin[axis]) {
+                    delta[axis] = ent->absMin[axis] - origin[axis];
+                } else if (origin[axis] > ent->absMax[axis]) {
+                    delta[axis] = origin[axis] - ent->absMax[axis];
+                } else {
+                    delta[axis] = 0.0f;
                 }
             }
         }
@@ -339,7 +340,7 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
                           ((WIDE_FLOAT)maxDamage - (WIDE_FLOAT)minDamage)));
 
         /* Check line of sight */
-        WIDE_FLOAT damageScale = CanDamage(ent, origin);
+        damageScale = CanDamage(ent, origin);
         if (damageScale > 0.0f) {
             if (LogAccuracyHit(ent, attacker)) {
                 hitAny = 1;
@@ -352,9 +353,7 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
             WIDE_FLOAT raisedZ = (WIDE_FLOAT)ent->currentOrigin[2] - origin[2];
             dir[2] = raisedZ + RADIUS_DAMAGE_VERTICAL_OFFSET;
             /* Direct line of sight - apply full damage */
-            G_Damage(ent, inflictor, attacker, dir, origin,
-                    coduo_fp_to_i32_extended((WIDE_FLOAT)damage * (WIDE_FLOAT)damageScale),
-                    DAMAGE_RADIUS, mod, 0);
+            G_Damage(ent, inflictor, attacker, dir, origin, coduo_fp_to_i32_extended((WIDE_FLOAT)damage * (WIDE_FLOAT)damageScale), DAMAGE_RADIUS, mod, 0);
         } else {
             /* No direct line of sight - check for partial damage through geometry */
             /* Trace to entity midpoint */
@@ -373,8 +372,7 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
             midpoint[0] *= 0.5;
             midpoint[1] *= 0.5;
             midpoint[2] *= 0.5;
-            trap_Trace(&trace, origin, vec3_origin, vec3_origin, midpoint,
-                       ENTITYNUM_NONE, RADIUS_DAMAGE_PARTIAL_TRACE_MASK);
+            trap_Trace(&trace, origin, vec3_origin, vec3_origin, midpoint, ENTITYNUM_NONE, RADIUS_DAMAGE_PARTIAL_TRACE_MASK);
 
             if (trace.fraction < 1.0f) {
                 midpointDir[0] = midpoint[0] - origin[0];
@@ -407,9 +405,7 @@ int G_RadiusDamage(const float *origin, gentity_t *inflictor, gentity_t *attacke
                     /* Preserve the same platform-specific Z rounding as above. */
                     WIDE_FLOAT raisedZ = (WIDE_FLOAT)ent->currentOrigin[2] - origin[2];
                     dir[2] = raisedZ + RADIUS_DAMAGE_VERTICAL_OFFSET;
-                    G_Damage(ent, inflictor, attacker, dir, origin,
-                            coduo_fp_to_i32_extended((WIDE_FLOAT)damage * (WIDE_FLOAT)RADIUS_DAMAGE_PARTIAL_DAMAGE_SCALE),
-                            DAMAGE_RADIUS, mod, 0);
+                    G_Damage(ent, inflictor, attacker, dir, origin, coduo_fp_to_i32_extended((WIDE_FLOAT)damage * (WIDE_FLOAT)RADIUS_DAMAGE_PARTIAL_DAMAGE_SCALE), DAMAGE_RADIUS, mod, 0);
                 }
             }
         }
@@ -521,8 +517,75 @@ WIDE_FLOAT CanDamage(gentity_t *target, const float *origin)
     vec3_t center;
     float tracePoints[5][3];
     int hitCount;
+    vec3_t viewOrigin;
+    vec3_t toOrigin;
+    vec3_t side;
+    float halfHeight;
 
-    if (target->client == NULL) {
+    if (target->client != NULL) {
+        viewOrigin[0] = target->currentOrigin[0];
+        viewOrigin[1] = target->currentOrigin[1];
+        viewOrigin[2] = target->currentOrigin[2] + target->client->ps.viewHeightCurrent;
+        G_AddLean(target, viewOrigin);
+
+        halfHeight = (float)(((WIDE_FLOAT)viewOrigin[2] - (WIDE_FLOAT)target->currentOrigin[2]) * 0.5f);
+
+        toOrigin[0] = origin[0] - target->currentOrigin[0];
+        toOrigin[1] = origin[1] - target->currentOrigin[1];
+        toOrigin[2] = 0.0f;
+        VectorNormalize(toOrigin);
+
+        side[0] = -toOrigin[1];
+        side[1] = toOrigin[0];
+        side[2] = toOrigin[2];
+
+        /* 0x50523..0x50580: stock rounds each viewOrigin+currentOrigin sum to
+         * float, then scales by 0.5f in a second rounding -- keep both. */
+        center[0] = viewOrigin[0] + target->currentOrigin[0];
+        center[1] = viewOrigin[1] + target->currentOrigin[1];
+        center[2] = viewOrigin[2] + target->currentOrigin[2];
+        center[0] *= 0.5f;
+        center[1] *= 0.5f;
+        center[2] *= 0.5f;
+
+        tracePoints[0][0] = center[0];
+        tracePoints[0][1] = center[1];
+        tracePoints[0][2] = center[2];
+        /* 0x505b6/0x505f5/0x5065e/0x506c7: stock stores each z point as
+         * center+side*radius (one float rounding), then adds/subtracts
+         * halfHeight in a second rounding (VectorMA then z adjust). */
+        for (int j = 0; j < 3; j++) {
+            float plus = (float)((WIDE_FLOAT)center[j] + (WIDE_FLOAT)side[j] * DAMAGE_VISIBILITY_SAMPLE_RADIUS);
+            float minus = (float)((WIDE_FLOAT)center[j] - (WIDE_FLOAT)side[j] * DAMAGE_VISIBILITY_SAMPLE_RADIUS);
+            tracePoints[1][j] = plus;
+            tracePoints[2][j] = plus;
+            tracePoints[3][j] = minus;
+            tracePoints[4][j] = minus;
+        }
+        tracePoints[1][2] += halfHeight;
+        tracePoints[2][2] -= halfHeight;
+        tracePoints[3][2] += halfHeight;
+        tracePoints[4][2] -= halfHeight;
+
+        hitCount = 0;
+        for (int index = 0; index < 5; index++) {
+            if (game_compat_can_damage_trace_point(target, tracePoints[index], origin)) {
+                hitCount++;
+            }
+        }
+
+        if (hitCount == 0) {
+            return 0.0f;
+        }
+        if (hitCount > 3) {
+            return 1.0f;
+        }
+
+        /* Windows carries the live quotient into radius-damage scaling;
+         * Linux stores the quotient as binary32 before returning. */
+        WIDE_FLOAT fraction = (WIDE_FLOAT)hitCount / 3.0f;
+        return fraction;
+    } else {
         /* 0x507b9..0x50819: stock rounds each absMin+absMax sum to float,
          * then scales by 0.5f in a second rounding (VectorAdd/VectorScale
          * two-step) -- keep the intermediate float rounding. */
@@ -574,73 +637,4 @@ WIDE_FLOAT CanDamage(gentity_t *target, const float *origin)
 
         return 0.0f;
     }
-
-    vec3_t viewOrigin;
-    vec3_t toOrigin;
-    vec3_t side;
-    float halfHeight;
-
-    viewOrigin[0] = target->currentOrigin[0];
-    viewOrigin[1] = target->currentOrigin[1];
-    viewOrigin[2] = target->currentOrigin[2] + target->client->ps.viewHeightCurrent;
-    G_AddLean(target, viewOrigin);
-
-    halfHeight = (float)(((WIDE_FLOAT)viewOrigin[2] - (WIDE_FLOAT)target->currentOrigin[2]) * 0.5f);
-
-    toOrigin[0] = origin[0] - target->currentOrigin[0];
-    toOrigin[1] = origin[1] - target->currentOrigin[1];
-    toOrigin[2] = 0.0f;
-    VectorNormalize(toOrigin);
-
-    side[0] = -toOrigin[1];
-    side[1] = toOrigin[0];
-    side[2] = toOrigin[2];
-
-    /* 0x50523..0x50580: stock rounds each viewOrigin+currentOrigin sum to
-     * float, then scales by 0.5f in a second rounding -- keep both. */
-    center[0] = viewOrigin[0] + target->currentOrigin[0];
-    center[1] = viewOrigin[1] + target->currentOrigin[1];
-    center[2] = viewOrigin[2] + target->currentOrigin[2];
-    center[0] *= 0.5f;
-    center[1] *= 0.5f;
-    center[2] *= 0.5f;
-
-    tracePoints[0][0] = center[0];
-    tracePoints[0][1] = center[1];
-    tracePoints[0][2] = center[2];
-    /* 0x505b6/0x505f5/0x5065e/0x506c7: stock stores each z point as
-     * center+side*radius (one float rounding), then adds/subtracts
-     * halfHeight in a second rounding (VectorMA then z adjust). */
-    for (int j = 0; j < 3; j++) {
-        float plus = (float)((WIDE_FLOAT)center[j] + (WIDE_FLOAT)side[j] * DAMAGE_VISIBILITY_SAMPLE_RADIUS);
-        float minus = (float)((WIDE_FLOAT)center[j] - (WIDE_FLOAT)side[j] * DAMAGE_VISIBILITY_SAMPLE_RADIUS);
-        tracePoints[1][j] = plus;
-        tracePoints[2][j] = plus;
-        tracePoints[3][j] = minus;
-        tracePoints[4][j] = minus;
-    }
-    tracePoints[1][2] += halfHeight;
-    tracePoints[2][2] -= halfHeight;
-    tracePoints[3][2] += halfHeight;
-    tracePoints[4][2] -= halfHeight;
-
-    hitCount = 0;
-    for (int index = 0; index < 5; index++) {
-        if (game_compat_can_damage_trace_point(target, tracePoints[index], origin)) {
-            hitCount++;
-        }
-    }
-
-    if (hitCount == 0) {
-        return 0.0f;
-    }
-
-    if (hitCount < 4) {
-        /* Windows carries the live quotient into radius-damage scaling;
-         * Linux stores the quotient as binary32 before returning. */
-        WIDE_FLOAT fraction = (WIDE_FLOAT)hitCount / 3.0f;
-        return fraction;
-    }
-
-    return 1.0f;
 }

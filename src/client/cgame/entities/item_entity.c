@@ -76,91 +76,84 @@ enum {
 
 void CG_Item(centity_t *cent /* EBX */)
 {
-    itemInfo_t  *itemInfo;
+    refEntity_t ent;
+    entityState_t *es;
     gitem_t *item;
-    refEntity_t  re;
+    itemInfo_t *itemInfo;
     struct DObj_s *dobj;
+
+    es = &cent->currentState;
 
     /* 0x3001e698: out-of-range item index is a client render diagnostic; execution
      * then continues into the eFlags check (CG_Error does not return here in
      * source terms but the instruction stream falls through). */
-    if (cent->currentState.itemIndex >= CG_ITEM_INDEX_LIMIT)
-        CG_Error("Bad item index %i on entity", cent->currentState.itemIndex);
+    if (es->itemIndex >= CG_ITEM_INDEX_LIMIT)
+        CG_Error("Bad item index %i on entity", es->itemIndex);
 
     /* 0x3001e6b5: MOV AL,[EBX+8]; TEST AL,AL; JS -> eFlags bit 7 = EF_NODRAW. */
-    if (cent->currentState.eFlags & EF_NODRAW)
+    if (es->eFlags & EF_NODRAW)
         return;
 
     /* 0x3001e6c0..0x3001e6e9: address both per-item tables by the item index.
      * cg_items (0x304531a0, itemInfo_t, stride 0x24): ESI = &cg_items[idx].
      * bg_itemlist (0x300827a0, gitem_t, stride 0x30): ECX = &bg_itemlist[idx]. */
-    itemInfo = &cg_items[cent->currentState.itemIndex];
-    item     = &bg_itemlist[cent->currentState.itemIndex];
+    item = &bg_itemlist[es->itemIndex];
+    itemInfo = &cg_items[es->itemIndex];
 
     /* 0x3001e6cc/0x3001e6e3: TEST EAX,EAX on cg_items[idx][+0x00] = itemInfo->registered.
      * If not registered yet, register the item's visuals and return this frame (no draw). */
-    if (itemInfo->registered == 0) {
-        CG_RegisterItemVisuals(cent->currentState.itemIndex);
+    if (!itemInfo->registered) {
+        CG_RegisterItemVisuals(es->itemIndex);
         return;
     }
 
     /* 0x3001e708/0x3001e70b: a registered item whose model handle (+0x04) is still 0
      * is a data error (the XModel failed to load); report it and continue. This is a
      * SECOND, distinct null-check on +0x04, not the +0x00 registered flag above. */
-    if (itemInfo->modelHandle == 0)
-        CG_Error("No XModel loaded for item index %i (%s)",
-                         cent->currentState.itemIndex, item->pickupName);
+    if (!itemInfo->modelHandle)
+        CG_Error("No XModel loaded for item index %i (%s)", es->itemIndex, item->pickupName);
 
     /* 0x3001e727: (re)bind the entity's DObj weapon anim tree. First stack arg is
      * cent->currentState.eType, second is itemInfo->modelHandle; entityNum is passed in ESI. */
-    CG_PreProcess_GetDObj(cent->currentState.number, cent->currentState.eType,
-                                 itemInfo->modelHandle);
+    CG_PreProcess_GetDObj(es->number, es->eType, itemInfo->modelHandle);
 
     /* 0x3001e736: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number). */
-    dobj = trap_GetDObj(cent->currentState.number);
+    dobj = trap_GetDObj(es->number);
     /* 0x3001e749: TEST ESI,ESI; JZ -> no DObj skeleton, nothing to draw. */
-    if (dobj == NULL)
+    if (!dobj)
         return;
 
-    /* 0x3001e751..0x3001e75c: REP STOSD zeroes 0x27 (39) dwords = 0x9c = sizeof(re). */
-    memset(&re, 0, sizeof(re));
+    /* 0x3001e751..0x3001e75c: REP STOSD zeroes 0x27 (39) dwords = 0x9c = sizeof(ent). */
+    memset(&ent, 0, sizeof(ent));
 
-    /* 0x3001e75e..0x3001e78c: axis = AnglesToAxisNegRight(re.axis,
+    /* 0x3001e75e..0x3001e78c: axis = AnglesToAxisNegRight(ent.axis,
      * cent->lerpAngles). The item->type == IT_WEAPON arm
-     * additionally writes the float scale slot at re+0x40 = 1.0f; the non-weapon arm
-     * leaves it zeroed. Both arms call the same axis builder (EAX = &re.axis,
+     * additionally writes the float scale slot at ent+0x40 = 1.0f; the non-weapon arm
+     * leaves it zeroed. Both arms call the same axis builder (EAX = &ent.axis,
      * EDX = &cent->lerpAngles). */
-    AnglesToAxisNegRight(re.axis, cent->lerpAngles);
     if (item->type == IT_WEAPON) {
-        /* 0x3001e77d: MOV dword [re+0x40],0x3f800000. The executable's
+        AnglesToAxisNegRight(ent.axis, cent->lerpAngles);
+        /* 0x3001e77d: MOV dword [ent+0x40],0x3f800000. The executable's
          * R_RotateForModelEntity reads this shared ABI slot with FLD, proving
          * that the 1.0f store is typed float rather than an integer flag. */
-        re.nonNormalizedAxes = 1.0f;
+        ent.nonNormalizedAxes = 1.0f;
+    } else {
+        AnglesToAxisNegRight(ent.axis, cent->lerpAngles);
     }
 
     /* 0x3001e78c..0x3001e7b9: three raw source dwords are loaded, then published
-     * X/X/Y/Z/Y/Z. Preserve that graph explicitly; it also avoids treating a
+     * X/X/Y/Z/Y/Z. Copy their bit patterns; this also avoids treating a
      * signaling-NaN payload as an arithmetic float operation on native hosts. */
-    uint32_t xBits;
-    uint32_t yBits;
-    uint32_t zBits;
-    memcpy(&xBits, &cent->lerpOrigin[0], sizeof(xBits));
-    memcpy(&yBits, &cent->lerpOrigin[1], sizeof(yBits));
-    memcpy(&zBits, &cent->lerpOrigin[2], sizeof(zBits));
-    memcpy(&re.origin[0], &xBits, sizeof(xBits));
-    memcpy(&re.oldorigin[0], &xBits, sizeof(xBits));
-    memcpy(&re.origin[1], &yBits, sizeof(yBits));
-    memcpy(&re.origin[2], &zBits, sizeof(zBits));
-    memcpy(&re.oldorigin[1], &yBits, sizeof(yBits));
-    memcpy(&re.oldorigin[2], &zBits, sizeof(zBits));
+    memcpy(ent.origin, cent->lerpOrigin, sizeof(ent.origin));
+    memcpy(ent.oldorigin, cent->lerpOrigin, sizeof(ent.oldorigin));
 
     /* 0x3001e7bd/0x3001e7c4/0x3001e7cb: DObj handle, owning centity, and reType. */
-    re.dobj = dobj;
-    re.owner      = cent;
-    re.reType     = RT_MODEL;
+    ent.dobj = dobj;
+    ent.owner = cent;
+    ent.reType = RT_MODEL;
 
-    /* 0x3001e7cf: trap_R_AddRefEntityToScene(&re). */
-    trap_R_AddRefEntityToScene(&re);
+    /* 0x3001e7cf: trap_R_AddRefEntityToScene(&ent). */
+    trap_R_AddRefEntityToScene(&ent);
 
     /* 0x3001e7d8..0x3001e7e9: /GS cookie verify + epilogue (omitted). */
 }

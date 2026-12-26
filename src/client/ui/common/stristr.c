@@ -6,30 +6,18 @@
 // Exact same-module PPC symbol: stristr.
 const char *stristr(const char *string, const char *substring)
 {
-    const char *candidate;
+    int32_t i;
 
-    if (*string == '\0') {
-        return NULL;
-    }
-    for (candidate = string; *candidate != '\0'; ++candidate) {
-        int32_t index;
-
-        for (index = 0;
-             substring[index] != '\0' && candidate[index] != '\0';
-             ++index) {
-            int32_t candidateCharacter =
-                (int32_t)(signed char)candidate[index];
-            int32_t substringCharacter =
-                (int32_t)(signed char)substring[index];
-
-            if (coduo_crt_toupper(candidateCharacter) !=
-                coduo_crt_toupper(substringCharacter)) {
+    while (*string) {
+        for (i = 0; substring[i] && string[i]; i++) {
+            if (coduo_crt_toupper((int32_t)(signed char)string[i]) != coduo_crt_toupper((int32_t)(signed char)substring[i])) {
                 break;
             }
         }
-        if (substring[index] == '\0') {
-            return candidate;
+        if (!substring[i]) {
+            return string;
         }
+        string++;
     }
     return NULL;
 }

@@ -17,8 +17,7 @@ int32_t FS_FOpenFileReadStream(const char *qpath, int32_t *handle,
  * 0x08062558..0x0806258a.  The Linux global previously reconstructed as
  * fs_loadStack is the same file-access latch used by Windows, not the whole-
  * file temporary-allocation stack. */
-int32_t FS_FOpenFileRead(const char *qpath, int32_t *handle,
-                         qboolean uniqueFile)
+int32_t FS_FOpenFileRead(const char *qpath, int32_t *handle, qboolean uniqueFile)
 {
     fs_fileAccess = qtrue;
     return FS_FOpenFileRead_Internal(qpath, handle, uniqueFile, qfalse);

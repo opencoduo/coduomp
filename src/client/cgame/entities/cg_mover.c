@@ -80,24 +80,28 @@
 void CG_Mover(centity_t *cent /* one 32-bit stack arg */)
 {
     refEntity_t ent;
-    vec3_t right; /* AngleVectors "right" scratch; only -right is kept in axis[1] */
+    entityState_t *s1;
     struct DObj_s *dobj;
+    vec3_t right; /* AngleVectors "right" scratch; only -right is kept in axis[1] */
+    uint32_t xBits;
+    uint32_t yBits;
+    uint32_t zBits;
+
+    s1 = &cent->currentState;
 
     /* MOV AL,[cent+8]; TEST AL,AL; JS -> skip everything (bare return). */
-    if ((uint8_t)cent->currentState.eFlags & EF_NODRAW)
+    if (s1->eFlags & EF_NODRAW)
         return;
 
     /* PUSH cent->number; PUSH 0xa5; CALL cgame_syscall; ADD ESP,8. */
-    dobj = trap_GetDObj(cent->currentState.number);
+    dobj = trap_GetDObj(s1->number);
 
     /* CMP [cent+0xa0],0xffffff; JZ skips this null-skeleton reject.
      * When != 0xffffff and the DObj handle came back 0, there is no model to
      * draw for this frame -> return. */
-    if (cent->currentState.solid != (int32_t)SOLID_BMODEL &&
-        dobj == NULL)
+    if (s1->solid != (int32_t)SOLID_BMODEL && !dobj)
         return;
 
-    uint32_t zBits;
     memcpy(&zBits, &cent->lerpOrigin[2], sizeof(zBits));
 
     /* XOR EAX,EAX; MOV ECX,0x27; LEA EDI,ent; REP STOSD -> zero the whole
@@ -107,8 +111,6 @@ void CG_Mover(centity_t *cent /* one 32-bit stack arg */)
 
     /* Z is captured before the clear; X/Y after it. The target publishes Z/Z,
      * then X/Y/X/Y before calling AngleVectors. */
-    uint32_t xBits;
-    uint32_t yBits;
     memcpy(&xBits, &cent->lerpOrigin[0], sizeof(xBits));
     memcpy(&yBits, &cent->lerpOrigin[1], sizeof(yBits));
     memcpy(&ent.origin[2], &zBits, sizeof(zBits));
@@ -128,20 +130,20 @@ void CG_Mover(centity_t *cent /* one 32-bit stack arg */)
     /* MOV [ent.renderfx],0x40 — unconditional, before the model-select branch. */
     ent.renderfx = RF_NOSHADOW;
 
-    if (cent->currentState.solid == (int32_t)SOLID_BMODEL) {
-        /* Static inline/brush model beam: reType 0, model from the inline-model
-         * handle table indexed by currentState.modelindex (cent+0x8c). */
-        ent.reType = 0;
-        /* The unsigned 9-bit wire field exactly spans this 512-entry table. */
-        ent.hModel = cgs.inlineDrawModel[cent->currentState.itemIndex];
-    } else {
+    /* Both arms end in the one PUSH &ent; PUSH 0x3d; CALL cgame_syscall; ADD ESP,8. */
+    if (s1->solid != (int32_t)SOLID_BMODEL) {
         /* Animated DObj model: reType RT_MODEL, remember the skeleton handle and
          * the owning centity for the engine. */
-        ent.reType     = RT_MODEL;
         ent.dobj = dobj;
-        ent.owner      = cent;
+        ent.owner = cent;
+        ent.reType = RT_MODEL;
+        trap_R_AddRefEntityToScene(&ent);
+    } else {
+        /* Static inline/brush model beam: reType 0, model from the inline-model
+         * handle table indexed by currentState.modelindex (cent+0x8c). */
+        /* The unsigned 9-bit wire field exactly spans this 512-entry table. */
+        ent.hModel = cgs.inlineDrawModel[s1->itemIndex];
+        ent.reType = RT_BRUSH_MODEL;
+        trap_R_AddRefEntityToScene(&ent);
     }
-
-    /* PUSH &ent; PUSH 0x3d; CALL cgame_syscall; ADD ESP,8. */
-    trap_R_AddRefEntityToScene(&ent);
 }

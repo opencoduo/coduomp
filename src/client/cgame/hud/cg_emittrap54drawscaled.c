@@ -79,29 +79,30 @@ enum {
 #define CG_DRAW54_SUM_SCALE   0.8f          /* 0x3007bdf0 (0x3f4ccccd)          */
 #define CG_DRAW54_HEIGHT_SCALE (1.0f/48.0f) /* 0x3007bf04 (0x3caaaaab)          */
 
-void CG_DrawStringExt(int modeFlag, int adjustFlag, const vec_t *color,
-                             float x, float y, void *handle,
-                             float width, float height, int32_t extra)
+void CG_DrawStringExt(int modeFlag, int adjustFlag, const vec_t *color, float x, float y, void *handle, float width,
+                      float height, int32_t extra)
 {
-    qboolean useRawCoordinates = adjustFlag != 0;
+    vec4_t whiteColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+    WIDE_FLOAT sum;
+    WIDE_FLOAT scale;
+    WIDE_FLOAT widthRaw;
+    int32_t xBits;
+    float widthOut;
+    int mode;
+    float scaleOut;
+    float sumOut;
+
     /* height*0.8f + y, then height/48.0f (arg2 / arg4 before any rescale). Both
      * chains stay on the x87 stack UNROUNDED (long double) until the outgoing
      * argument spills at 0x3001cec1..0x3001ced1. */
-    WIDE_FLOAT sum =
-        (WIDE_FLOAT)height * (WIDE_FLOAT)CG_DRAW54_SUM_SCALE;
+    sum = (WIDE_FLOAT)height * (WIDE_FLOAT)CG_DRAW54_SUM_SCALE;
 
-    /* 0x3001ce4f..0x3001ce6a: the first three local-white dwords are stored
-     * before y is added; the alpha dword follows that addition. */
-    vec4_t whiteColor;
-    whiteColor[0] = 1.0f;
-    whiteColor[1] = 1.0f;
-    whiteColor[2] = 1.0f;
+    /* 0x3001ce4f..0x3001ce6a: the machine code stores the first three
+     * local-white dwords before y is added; the alpha dword follows that
+     * addition. */
     sum += (WIDE_FLOAT)y;
-    whiteColor[3] = 1.0f;
 
-    WIDE_FLOAT scale =
-        (WIDE_FLOAT)height * (WIDE_FLOAT)CG_DRAW54_HEIGHT_SCALE;
-    WIDE_FLOAT widthRaw;
+    scale = (WIDE_FLOAT)height * (WIDE_FLOAT)CG_DRAW54_HEIGHT_SCALE;
 
     /* EDX == 0 -> CG_AdjustFrom640 rescale of x/width by screenXScale and of
      * y-sum/height-scale by screenYScale. The machine code computes 1.0f/scale
@@ -110,13 +111,11 @@ void CG_DrawStringExt(int modeFlag, int adjustFlag, const vec_t *color,
      * proven from the bytes: the y-sum multiplies the UNROUNDED reciprocal
      * (FMULP ST3, 0x3001cea4) while the height-scale multiplies the reciprocal
      * ROUNDED to float (FST 0x3001cea0 / FLD 0x3001ceaa / FMULP ST2). */
-    if (!useRawCoordinates) {
-        WIDE_FLOAT invX =
-            (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenXScale;
+    if (!adjustFlag) {
+        WIDE_FLOAT invX = (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenXScale;
         x = (float)((WIDE_FLOAT)x * invX);             /* FSTP 0x3001ce90 */
         {
-            WIDE_FLOAT invY =
-                (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenYScale;
+            WIDE_FLOAT invY = (WIDE_FLOAT)1.0f / (WIDE_FLOAT)cgs.screenYScale;
             float invYRounded = (float)invY;               /* FST 0x3001cea0  */
             sum   = sum * invY;                            /* 0x3001cea4      */
             widthRaw = (WIDE_FLOAT)width * invX;
@@ -126,24 +125,26 @@ void CG_DrawStringExt(int modeFlag, int adjustFlag, const vec_t *color,
         widthRaw = (WIDE_FLOAT)width;
     }
 
-    const vec_t *colorArg = color ? color : whiteColor;
-    int32_t xBits = CG_FloatBits(x);
-    float widthOut = (float)widthRaw;
+    if (!color) {
+        color = whiteColor;
+    }
+    xBits = CG_FloatBits(x);
+    widthOut = (float)widthRaw;
 
     /* NEG EAX; SBB EAX,EAX occurs between the width and scale spills; AND 3
      * follows the scale spill. */
-    int mode = (modeFlag != 0) ? CG_DRAW54_MODE_ON : CG_DRAW54_MODE_OFF;
-    float scaleOut = (float)scale;
+    mode = modeFlag ? CG_DRAW54_MODE_ON : CG_DRAW54_MODE_OFF;
+    scaleOut = (float)scale;
     mode &= 3;
-    float sumOut = (float)sum;
+    sumOut = (float)sum;
 
     cgame_syscall(CG_R_TEXT_PAINT,
                   xBits,                            /* arg1 */
                   CG_FloatBits(sumOut),             /* arg2 */
                   CG_DRAW54_STYLE,                  /* arg3 */
                   CG_FloatBits(scaleOut),           /* arg4 */
-                  (intptr_t)colorArg,      /* arg5 */
-                  (intptr_t)handle,        /* arg6 */
+                  (intptr_t)color,                  /* arg5 */
+                  (intptr_t)handle,                 /* arg6 */
                   CG_FloatBits(widthOut),           /* arg7 */
                   extra,                            /* arg8 */
                   mode);                            /* arg9 */

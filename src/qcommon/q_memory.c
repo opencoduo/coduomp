@@ -35,20 +35,20 @@ void _copyDWord(unsigned int *dest, const unsigned int constant, const unsigned 
     }
 }
 
-void Com_Memcpy(void *destination, const void *source, size_t count)
+void Com_Memcpy(void *dest, const void *src, size_t count)
 {
-    if (count == 0) {
+    if (!count) {
         return;
     }
-    (void)memcpy(destination, source, count);
+    (void)memcpy(dest, src, count);
 }
 
-void Com_Memset(void *destination, int32_t value, size_t count)
+void Com_Memset(void *dest, int32_t val, size_t count)
 {
-    if (count == 0) {
+    if (!count) {
         return;
     }
-    (void)memset(destination, value, count);
+    (void)memset(dest, val, count);
 }
 
 void Z_FreeInternal(void *memory)

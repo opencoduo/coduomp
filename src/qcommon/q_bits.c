@@ -62,10 +62,10 @@ void Com_BitClear(uint32_t *bits, int32_t bit)
  * The supporting Mac client exports the canonical FloatAsInt name. memcpy
  * expresses the identical bit transfer without strict-aliasing undefined
  * behavior. */
-int32_t FloatAsInt(float value)
+int32_t FloatAsInt(float f)
 {
-    int32_t bits;
+    int32_t temp;
 
-    memcpy(&bits, &value, sizeof(bits));
-    return bits;
+    memcpy(&temp, &f, sizeof(temp));
+    return temp;
 }

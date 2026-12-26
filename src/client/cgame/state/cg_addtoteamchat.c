@@ -46,60 +46,57 @@ enum {
 
 void CG_AddToTeamChat(const char *str)
 {
-    int chatHeight;
     int len;
     char *p;     /* current write cursor into a ring line (EDX) */
     char *ls;    /* last-space position in the line, for word wrap (EDI); 0 == none */
-    int lastColor;   /* [ESP+0x10]: most recent color char, initial '7' */
-    int firstColor;  /* [ESP+0x14]: first color char seen, latched once; init -1 */
+    int lastcolor;   /* [ESP+0x10]: most recent color char, initial '7' */
+    int firstcolor;  /* [ESP+0x14]: first color char seen, latched once; init -1 */
+    int chatHeight;
 
     /* esi = cg_chatHeight_vmCvar.integer, clamped to at most TEAMCHAT_HEIGHT. */
-    chatHeight = cg_chatHeight_vmCvar.integer;
-    if (chatHeight >= TEAMCHAT_HEIGHT) {
+    if (cg_chatHeight_vmCvar.integer < TEAMCHAT_HEIGHT) {
+        chatHeight = cg_chatHeight_vmCvar.integer;
+    } else {
         chatHeight = TEAMCHAT_HEIGHT;
-    } else if (chatHeight <= 0) {
-        /* CMP ESI,EDI(0) / JLE 0x300394e4 */
-        cgs.teamLastChatPos = 0;
-        cgs.teamChatPos = 0;
-        return;
     }
 
-    if (cg_chatTime_vmCvar.integer <= 0) {
-        /* JLE 0x300394e4 */
-        cgs.teamLastChatPos = 0;
-        cgs.teamChatPos = 0;
+    /* CMP ESI,EDI(0) / JLE 0x300394e4; cg_chatTime_vmCvar.integer: JLE 0x300394e4 */
+    if (chatHeight <= 0 || cg_chatTime_vmCvar.integer <= 0) {
+        cgs.teamChatPos = cgs.teamLastChatPos = 0;
         return;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (cgs.teamChatPos < 0 || cgs.teamLastChatPos < 0 ||
-        cgs.teamLastChatPos > cgs.teamChatPos) {
+    if (cgs.teamChatPos < 0 || cgs.teamLastChatPos < 0 || cgs.teamLastChatPos > cgs.teamChatPos) {
         cgs.teamChatPos = 0;
         cgs.teamLastChatPos = 0;
     }
 
     len = 0;                         /* EBP */
-    lastColor = '7';                 /* MOV dword [ESP+0x10],0x37 */
-    firstColor = -1;                 /* OR EBX,0xffffffff -> MOV [ESP+0x14],EBX */
-    ls = (char *)0;                  /* XOR EDI,EDI */
 
     p = cgs.teamChatMsgs[cgs.teamChatPos % chatHeight];
-    *p = '\0';                       /* MOV byte [EDX],0x0 */
+    *p = 0;                          /* MOV byte [EDX],0x0 */
 
+    lastcolor = '7';                 /* MOV dword [ESP+0x10],0x37 */
+    firstcolor = -1;                 /* OR EBX,0xffffffff -> MOV [ESP+0x14],EBX */
+
+    ls = NULL;                       /* XOR EDI,EDI */
     /* CMP byte [ECX],0x0 / JZ finalize: empty input still writes an empty line. */
-    while (*str != '\0') {
+    while (*str) {
         if (len > TEAMCHAT_WRAP_LEN) {
             /* Line is full: close the current line and start a continuation. */
-            if (ls != (char *)0) {
+            if (ls) {
                 /* Rewind src to just after the last space and back up the write
                  * cursor to that space (word wrap):
                  *   str += (ls - p) + 1;  p = ls;                                */
-                str = str + ((ls - p) + 1);
-                p = ls;
+                str -= (p - ls);
+                str++;
+                p -= (p - ls);
             }
-            *p = '\0';               /* terminate the closed line */
+            *p = 0;                  /* terminate the closed line */
 
             cgs.teamChatMsgTimes[cgs.teamChatPos % chatHeight] = cg.time;
+
             if (cgs.teamChatPos == INT32_MAX) {
                 int32_t retainedRows = cgs.teamChatPos - cgs.teamLastChatPos;
                 if (retainedRows < chatHeight) {
@@ -107,55 +104,46 @@ void CG_AddToTeamChat(const char *str)
                 } else {
                     retainedRows = chatHeight;
                 }
-                cgs.teamChatPos = chatHeight + (int32_t)(((uint32_t)INT32_MAX + 1u) %
-                                                     (uint32_t)chatHeight);
+                cgs.teamChatPos = chatHeight + (int32_t)(((uint32_t)INT32_MAX + 1u) % (uint32_t)chatHeight);
                 cgs.teamLastChatPos = cgs.teamChatPos - retainedRows;
             } else {
                 cgs.teamChatPos++;
             }
-
             /* Open the next ring line and re-emit the active color so it carries
-             * across the wrap: "^<firstColor>^<lastColor>". firstColor is BL of
+             * across the wrap: "^<firstcolor>^<lastcolor>". firstcolor is BL of
              * the latched value (0xff-low when no color was seen yet). */
             p = cgs.teamChatMsgs[cgs.teamChatPos % chatHeight];
+            *p = 0;
             *p++ = Q_COLOR_ESCAPE;
-            *p++ = (char)firstColor;
+            *p++ = (char)firstcolor;
             *p++ = Q_COLOR_ESCAPE;
-            *p++ = (char)lastColor;
-
+            *p++ = (char)lastcolor;
             len = 0;
-            ls = (char *)0;
+            ls = NULL;
         }
 
-        if (str != (char *)0 && str[0] == Q_COLOR_ESCAPE &&
-            str[1] != '\0' && str[1] != Q_COLOR_ESCAPE &&
-            (unsigned char)str[1] >= '0' && (unsigned char)str[1] <= '9') {
+        if (str && *str == Q_COLOR_ESCAPE && str[1] && str[1] != Q_COLOR_ESCAPE && str[1] >= '0' && str[1] <= '9') {
             /* Color code "^d": copy both bytes through, tracking the color char. */
-            char c;
             *p++ = Q_COLOR_ESCAPE;   /* MOV byte [EDX],0x5e ; INC EDX */
-            c = str[1];              /* re-read str[1] (MOV AL,[ECX+1]); INC ECX */
-            str++;
-            lastColor = (int)(signed char)c;  /* MOVSX EBX,AL ; MOV [ESP+0x10],EBX */
-            *p++ = c;                /* MOV byte [EDX],AL ; INC EDX */
-            str++;
-            if (firstColor < 0) {    /* TEST EBX,EBX / JGE skips the latch */
-                firstColor = lastColor;
+            str++;                   /* re-read str[1] (MOV AL,[ECX+1]); INC ECX */
+            lastcolor = (int)(signed char)*str;  /* MOVSX EBX,AL ; MOV [ESP+0x10],EBX */
+            *p++ = *str++;           /* MOV byte [EDX],AL ; INC EDX */
+            if (firstcolor < 0) {    /* TEST EBX,EBX / JGE skips the latch */
+                firstcolor = lastcolor;
             }
-        } else {
-            char c = *str;           /* MOV AL,[ECX] */
-            if (c == ' ') {          /* CMP AL,0x20 / JNZ */
-                ls = p;              /* MOV EDI,EDX: remember last space */
-            }
-            *p++ = c;                /* MOV byte [EDX],AL ; INC EDX */
-            str++;                   /* INC ECX */
-            len = coduo_int32_from_bits((uint32_t)len + 1u); /* INC EBP */
+            continue;
         }
+        if (*str == ' ') {           /* MOV AL,[ECX] ; CMP AL,0x20 / JNZ */
+            ls = p;                  /* MOV EDI,EDX: remember last space */
+        }
+        *p++ = *str++;               /* MOV byte [EDX],AL ; INC EDX ; INC ECX */
+        len = coduo_int32_from_bits((uint32_t)len + 1u); /* INC EBP */
     }
 
     /* Finalize the last line (0x300394a4). */
-    *p = '\0';
-    cgs.teamChatMsgTimes[cgs.teamChatPos % chatHeight] = cg.time;
+    *p = 0;
 
+    cgs.teamChatMsgTimes[cgs.teamChatPos % chatHeight] = cg.time;
     if (cgs.teamChatPos == INT32_MAX) {
         int32_t retainedRows = cgs.teamChatPos - cgs.teamLastChatPos;
         if (retainedRows < chatHeight) {
@@ -163,16 +151,14 @@ void CG_AddToTeamChat(const char *str)
         } else {
             retainedRows = chatHeight;
         }
-        cgs.teamChatPos = chatHeight + (int32_t)(((uint32_t)INT32_MAX + 1u) %
-                                             (uint32_t)chatHeight);
+        cgs.teamChatPos = chatHeight + (int32_t)(((uint32_t)INT32_MAX + 1u) % (uint32_t)chatHeight);
         cgs.teamLastChatPos = cgs.teamChatPos - retainedRows;
     } else {
         cgs.teamChatPos++;
     }
-    if (coduo_int32_from_bits((uint32_t)cgs.teamChatPos -
-                         (uint32_t)cgs.teamLastChatPos) > chatHeight) {
+
+    if (coduo_int32_from_bits((uint32_t)cgs.teamChatPos - (uint32_t)cgs.teamLastChatPos) > chatHeight) {
         /* CMP EDX,ESI / JLE skips; else cgs.teamLastChatPos = cgs.teamChatPos - chatHeight */
-        cgs.teamLastChatPos = coduo_int32_from_bits((uint32_t)cgs.teamChatPos -
-                                           (uint32_t)chatHeight);
+        cgs.teamLastChatPos = coduo_int32_from_bits((uint32_t)cgs.teamChatPos - (uint32_t)chatHeight);
     }
 }

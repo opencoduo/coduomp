@@ -5440,7 +5440,7 @@ void RB_AddQuadStampExtFade(const vec3_t origin, const vec3_t left,
                             float s1, float t1, float s2, float t2);
 void RB_AddQuadStamp(const vec3_t origin, const vec3_t left,
                      const vec3_t up, const uint8_t color[4]);
-void DrawTris(shaderCommands_t *tessellation);
+void DrawTris(shaderCommands_t *input);
 void DrawNormals(shaderCommands_t *tessellation);
 void DrawColoredNormals(shaderCommands_t *tessellation);
 void RB_EndSurface(void);

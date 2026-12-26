@@ -114,27 +114,21 @@ void Q_strncpyz(char *destination, const char *source, int32_t size)
         return;
     }
 
-    const uint32_t copyCount = (uint32_t)size - UINT32_C(1);
-    int32_t lastIndex;
-
-    memcpy(&lastIndex, &copyCount, sizeof(lastIndex));
-    strncpy(destination, source, (size_t)copyCount);
-    destination[lastIndex] = '\0';
+    strncpy(destination, source, (size_t)(size - 1));
+    destination[size - 1] = '\0';
 }
 
 int32_t Q_stricmpn(const char *left, const char *right, int32_t count)
 {
+    int32_t leftCharacter;
+    int32_t rightCharacter;
     uint32_t remaining = (uint32_t)count;
 
-    for (;;) {
-        int32_t leftCharacter;
-        int32_t rightCharacter;
-
+    do {
         /* NOT_FROM_ORIGINAL_SOURCE: stop before reading another byte pair once the comparison budget is exhausted. */
-        if (remaining == 0) {
+        if (remaining-- == 0) {
             return Q_STRING_COMPARE_EQUAL;
         }
-        remaining -= UINT32_C(1);
         leftCharacter = (int32_t)(signed char)*left++;
         rightCharacter = (int32_t)(signed char)*right++;
 
@@ -149,45 +143,34 @@ int32_t Q_stricmpn(const char *left, const char *right, int32_t count)
                 return leftCharacter < rightCharacter ? Q_STRING_COMPARE_LESS : Q_STRING_COMPARE_GREATER;
             }
         }
-
-        if (leftCharacter == '\0') {
-            return Q_STRING_COMPARE_EQUAL;
-        }
-    }
+    } while (leftCharacter != '\0');
+    return Q_STRING_COMPARE_EQUAL;
 }
 
 int32_t Q_strncmp(const char *left, const char *right, int32_t count)
 {
+    int32_t leftCharacter;
+    int32_t rightCharacter;
     uint32_t remaining = (uint32_t)count;
 
-    for (;;) {
-        int32_t leftCharacter;
-        int32_t rightCharacter;
-
+    do {
         /* NOT_FROM_ORIGINAL_SOURCE: stop before reading another byte pair once the comparison budget is exhausted. */
-        if (remaining == 0) {
+        if (remaining-- == 0) {
             return Q_STRING_COMPARE_EQUAL;
         }
-        remaining -= UINT32_C(1);
         leftCharacter = (int32_t)(signed char)*left++;
         rightCharacter = (int32_t)(signed char)*right++;
 
         if (leftCharacter != rightCharacter) {
             return leftCharacter < rightCharacter ? Q_STRING_COMPARE_LESS : Q_STRING_COMPARE_GREATER;
         }
-        if (leftCharacter == '\0') {
-            return Q_STRING_COMPARE_EQUAL;
-        }
-    }
+    } while (leftCharacter != '\0');
+    return Q_STRING_COMPARE_EQUAL;
 }
 
 int32_t Q_stricmp(const char *left, const char *right)
 {
-    if (left == NULL || right == NULL) {
-        return Q_STRING_COMPARE_NULL_INPUT;
-    }
-
-    return Q_stricmpn(left, right, Q_STRING_WHOLE_COMPARE_COUNT);
+    return left && right ? Q_stricmpn(left, right, Q_STRING_WHOLE_COMPARE_COUNT) : Q_STRING_COMPARE_NULL_INPUT;
 }
 
 char *Q_strlwr(char *string)
@@ -254,15 +237,14 @@ char *Q_CleanStr(char *string)
 {
     char *source = string;
     char *destination = string;
+    char character;
 
-    while (*source != '\0') {
-        if (source[0] == '^' && source[1] != '\0' && source[1] != '^' &&
-            source[1] >= '0' && source[1] <= '9') {
+    while ((character = *source) != '\0') {
+        if (source[0] == '^' && source[1] != '\0' && source[1] != '^' && source[1] >= '0' && source[1] <= '9') {
             ++source;
         } else {
-            const int32_t character = (int32_t)(signed char)*source;
             if (character >= ' ' && character <= '~') {
-                *destination++ = *source;
+                *destination++ = character;
             }
         }
         ++source;
@@ -289,17 +271,15 @@ uint8_t Q_CleanCharacter(uint8_t character)
 
 int32_t Q_strncasecmp(const char *left, const char *right, int32_t count)
 {
+    int32_t leftCharacter;
+    int32_t rightCharacter;
     uint32_t remaining = (uint32_t)count;
 
-    for (;;) {
-        int32_t leftCharacter;
-        int32_t rightCharacter;
-
+    do {
         /* NOT_FROM_ORIGINAL_SOURCE: stop before reading another byte pair once the comparison budget is exhausted. */
-        if (remaining == 0) {
+        if (remaining-- == 0) {
             return Q_STRING_COMPARE_EQUAL;
         }
-        remaining -= UINT32_C(1);
         leftCharacter = (int32_t)(signed char)*left++;
         rightCharacter = (int32_t)(signed char)*right++;
 
@@ -314,10 +294,8 @@ int32_t Q_strncasecmp(const char *left, const char *right, int32_t count)
                 return Q_STRING_COMPARE_MISMATCH;
             }
         }
-        if (leftCharacter == '\0') {
-            return Q_STRING_COMPARE_EQUAL;
-        }
-    }
+    } while (leftCharacter != '\0');
+    return Q_STRING_COMPARE_EQUAL;
 }
 
 int32_t Q_strcasecmp(const char *left, const char *right)

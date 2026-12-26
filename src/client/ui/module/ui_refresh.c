@@ -17,12 +17,12 @@ void _UI_Refresh(int32_t realtime)
 {
     int32_t sampleTotal;
 
-    uiInfo.context.frameTime =
-        realtime - uiInfo.context.realTime;
-    uiInfo.context.realTime = realtime;
+    uiInfo.uiDC.frameTime =
+        realtime - uiInfo.uiDC.realTime;
+    uiInfo.uiDC.realTime = realtime;
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     ui_frameSamples[(uint32_t)ui_frameSampleCount % UI_FPS_SAMPLE_COUNT] =
-        uiInfo.context.frameTime;
+        uiInfo.uiDC.frameTime;
     ui_frameSampleCount = coduo_int32_from_bits(
         (uint32_t)ui_frameSampleCount + 1u);
 
@@ -32,7 +32,7 @@ void _UI_Refresh(int32_t realtime)
         if (sampleTotal == 0) {
             sampleTotal = 1;
         }
-        uiInfo.context.fps =
+        uiInfo.uiDC.fps =
             (float)(UI_FPS_SAMPLE_MILLISECONDS / sampleTotal);
     }
 
@@ -54,11 +54,11 @@ void _UI_Refresh(int32_t realtime)
     UI_SetColor(NULL);
 
     if (Menu_Count() > 0) {
-        UI_DrawHandlePic((float)(uiInfo.context.cursorx -
+        UI_DrawHandlePic((float)(uiInfo.uiDC.cursorx -
                                  UI_CURSOR_HALF_SIZE),
-                         (float)(uiInfo.context.cursory -
+                         (float)(uiInfo.uiDC.cursory -
                                  UI_CURSOR_HALF_SIZE),
                          (float)UI_CURSOR_SIZE, (float)UI_CURSOR_SIZE,
-                         uiInfo.context.cursor);
+                         uiInfo.uiDC.cursor);
     }
 }

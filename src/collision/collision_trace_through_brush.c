@@ -16,275 +16,192 @@ extern dshader_t *cm_materials;
  * complete bodies preserve the original spill boundaries.
  */
 
-void CM_TraceThroughBrush(
-    traceWork_t *traceWork,
-    const collisionBrush_t *brush)
+void CM_TraceThroughBrush(traceWork_t *tw, const collisionBrush_t *brush)
 {
     const float enterEpsilon = 0.125f;
-    float enterFraction = 0.0f;
-    float leaveFraction =
-        traceWork->trace.fraction;
-    qboolean allSolid = qtrue;
-    const collisionBrushSide_t *hitSide = NULL;
+    int32_t i;
+    const cplane_t *plane;
+    WIDE_FLOAT dist;
+    float enterFrac;
+    float leaveFrac;
+    float d1;
+    WIDE_FLOAT d2;
+    float f;
+    WIDE_FLOAT leaveDelta;
+    qboolean allsolid;
+    float sign;
+    const collisionBrushSide_t *leadside;
+    const float *bounds;
+    qboolean maxsPass;
+    const collisionBrushSide_t *side;
+    int32_t sideCount;
+    WIDE_FLOAT t;
+    WIDE_FLOAT frac;
+    WIDE_FLOAT enterCandidate;
+    float workOffset;
+    const float *offset;
     cplane_t axialPlane = {0};
     collisionBrushSide_t axialSide = {
         &axialPlane, 0
     };
+    WIDE_FLOAT startp[3];
+    vec3_t endp;
 
-    for (int32_t boundsPass = 0;
-         boundsPass < 2;
-         ++boundsPass) {
-        const float sign =
-            boundsPass == 0 ? -1.0f : 1.0f;
-        const float *const brushBounds =
-            boundsPass == 0
-                ? brush->mins
-                : brush->maxs;
+    enterFrac = 0.0f;
+    leaveFrac = tw->trace.fraction;
+    allsolid = qtrue;
+    leadside = NULL;
+    sign = -1.0f;
+    bounds = brush->mins;
+    maxsPass = qfalse;
 
-        for (int32_t axis = 0; axis < 3; ++axis) {
-            const float workOffset =
-                traceWork->sphere.use != qfalse
-                    ? traceWork->sphereExtents[axis]
-                    : traceWork->maxs[axis];
+    for (;;) {
+        for (i = 0; i < 3; i++) {
+            workOffset = tw->sphere.use ? tw->sphereExtents[i] : tw->maxs[i];
             /* 0x426af0..0x426aff and 0x426e80..0x426e8c keep the bound
              * difference and signed product wide until this binary32 store. */
-            const float startDistance = (float)(
-                ((WIDE_FLOAT)traceWork->start[axis] -
-                 brushBounds[axis]) *
-                    sign -
-                workOffset);
-            const WIDE_FLOAT endDistanceRaw =
-                ((WIDE_FLOAT)traceWork->end[axis] -
-                 brushBounds[axis]) *
-                    sign -
-                workOffset;
+            d1 = (float)(((WIDE_FLOAT)tw->start[i] - bounds[i]) * sign - workOffset);
+            d2 = ((WIDE_FLOAT)tw->end[i] - bounds[i]) * sign - workOffset;
 
-            if (startDistance > 0.0f) {
-                const float fractionDelta = (float)(
-                    (WIDE_FLOAT)startDistance -
-                    endDistanceRaw);
+            if (d1 > 0.0f) {
+                f = (float)((WIDE_FLOAT)d1 - d2);
 
-                if (endDistanceRaw > 0.0L) {
-                    if (fractionDelta <= 0.0f ||
-                        endDistanceRaw >=
-                            (WIDE_FLOAT)enterEpsilon) {
+                if (d2 > 0.0L) {
+                    if (f <= 0.0f || d2 >= (WIDE_FLOAT)enterEpsilon) {
                         return;
                     }
-                    allSolid = qfalse;
+                    allsolid = qfalse;
                 }
 
-                const WIDE_FLOAT enterLimitRaw =
-                    (WIDE_FLOAT)startDistance -
-                    enterEpsilon;
-                if ((WIDE_FLOAT)enterFraction *
-                        fractionDelta <
-                    enterLimitRaw) {
+                frac = (WIDE_FLOAT)d1 - enterEpsilon;
+                if ((WIDE_FLOAT)enterFrac * f < frac) {
                     /* 0x00426b8d/0x00426de4 stores the quotient as the next
                      * enter fraction, but compares the retained x87 value. */
-                    const WIDE_FLOAT enterCandidate =
-                        enterLimitRaw /
-                        fractionDelta;
-                    enterFraction = (float)enterCandidate;
-                    if ((WIDE_FLOAT)leaveFraction <=
-                        enterCandidate) {
+                    enterCandidate = frac / f;
+                    enterFrac = (float)enterCandidate;
+                    if ((WIDE_FLOAT)leaveFrac <= enterCandidate) {
                         return;
                     }
-                } else if (hitSide != NULL) {
+                } else if (leadside) {
                     continue;
                 }
 
                 axialPlane.normal[0] = 0.0f;
                 axialPlane.normal[1] = 0.0f;
                 axialPlane.normal[2] = 0.0f;
-                axialPlane.normal[axis] = sign;
-                axialSide.materialIndex =
-                    brush->axialMaterialIndices[
-                        boundsPass * 3 + axis];
-                hitSide = &axialSide;
-            } else if (endDistanceRaw > 0.0L) {
-                const WIDE_FLOAT fractionDeltaRaw =
-                    (WIDE_FLOAT)startDistance -
-                    endDistanceRaw;
+                axialPlane.normal[i] = sign;
+                axialSide.materialIndex = brush->axialMaterialIndices[maxsPass * 3 + i];
+                leadside = &axialSide;
+            } else if (d2 > 0.0L) {
+                leaveDelta = (WIDE_FLOAT)d1 - d2;
 
-                allSolid = qfalse;
-                if ((WIDE_FLOAT)leaveFraction *
-                        fractionDeltaRaw <
-                    startDistance) {
-                    leaveFraction = (float)(
-                        (WIDE_FLOAT)startDistance /
-                        fractionDeltaRaw);
-                    if (leaveFraction <=
-                        enterFraction) {
+                allsolid = qfalse;
+                if ((WIDE_FLOAT)leaveFrac * leaveDelta < d1) {
+                    leaveFrac = (float)((WIDE_FLOAT)d1 / leaveDelta);
+                    if (leaveFrac <= enterFrac) {
                         return;
                     }
                 }
             }
         }
+
+        if (maxsPass) {
+            break;
+        }
+        sign = 1.0f;
+        bounds = brush->maxs;
+        maxsPass = qtrue;
     }
 
-    const collisionBrushSide_t *side =
-        brush->nonAxialSides;
-    for (int32_t sideCount = brush->nonAxialSideCount;
-         sideCount != 0;
-         --sideCount, ++side) {
-        const cplane_t *const plane = side->plane;
-        float startDistance;
-        WIDE_FLOAT endDistanceRaw;
+    sideCount = brush->nonAxialSideCount;
+    side = brush->nonAxialSides;
+    while (sideCount) {
+        plane = side->plane;
 
-        if (traceWork->sphere.use != qfalse) {
-            const WIDE_FLOAT planeDistanceRaw =
-                (WIDE_FLOAT)plane->dist +
-                traceWork->sphere.radius;
-            const WIDE_FLOAT sphereOffsetRaw =
-                ((WIDE_FLOAT)plane->normal[2] *
-                      traceWork->sphere.offset[2] +
-                  (WIDE_FLOAT)plane->normal[0] *
-                      traceWork->sphere.offset[0]) +
-                (WIDE_FLOAT)plane->normal[1] *
-                    traceWork->sphere.offset[1];
-            WIDE_FLOAT start[3];
-            vec3_t end;
+        if (tw->sphere.use) {
+            dist = (WIDE_FLOAT)plane->dist + tw->sphere.radius;
+            t = ((WIDE_FLOAT)plane->normal[2] * tw->sphere.offset[2] + (WIDE_FLOAT)plane->normal[0] * tw->sphere.offset[0])
+                + (WIDE_FLOAT)plane->normal[1] * tw->sphere.offset[1];
 
-            if (sphereOffsetRaw > 0.0L) {
-                for (int32_t axis = 0;
-                     axis < 3;
-                     ++axis) {
-                    start[axis] =
-                        (WIDE_FLOAT)traceWork->start[axis] -
-                        traceWork->sphere.offset[axis];
-                    end[axis] =
-                        traceWork->end[axis] -
-                        traceWork->sphere.offset[axis];
+            if (t > 0.0L) {
+                for (i = 0; i < 3; i++) {
+                    startp[i] = (WIDE_FLOAT)tw->start[i] - tw->sphere.offset[i];
+                    endp[i] = tw->end[i] - tw->sphere.offset[i];
                 }
             } else {
-                for (int32_t axis = 0;
-                     axis < 3;
-                     ++axis) {
-                    start[axis] =
-                        (WIDE_FLOAT)traceWork->start[axis] +
-                        traceWork->sphere.offset[axis];
-                    end[axis] =
-                        traceWork->end[axis] +
-                        traceWork->sphere.offset[axis];
+                for (i = 0; i < 3; i++) {
+                    startp[i] = (WIDE_FLOAT)tw->start[i] + tw->sphere.offset[i];
+                    endp[i] = tw->end[i] + tw->sphere.offset[i];
                 }
             }
 
-            startDistance = (float)(
-                (start[2] * plane->normal[2] +
-                 start[1] * plane->normal[1]) +
-                start[0] * plane->normal[0] -
-                planeDistanceRaw);
-            endDistanceRaw =
-                ((WIDE_FLOAT)end[2] *
-                     plane->normal[2] +
-                 (WIDE_FLOAT)end[1] *
-                     plane->normal[1]) +
-                (WIDE_FLOAT)end[0] *
-                    plane->normal[0] -
-                planeDistanceRaw;
+            d1 = (float)((startp[2] * plane->normal[2] + startp[1] * plane->normal[1]) + startp[0] * plane->normal[0] - dist);
+            d2 = ((WIDE_FLOAT)endp[2] * plane->normal[2] + (WIDE_FLOAT)endp[1] * plane->normal[1])
+                + (WIDE_FLOAT)endp[0] * plane->normal[0] - dist;
         } else {
-            const float *const offset =
-                traceWork->offsets[plane->signbits];
-            const WIDE_FLOAT planeDistanceRaw =
-                (WIDE_FLOAT)plane->dist -
-                (((WIDE_FLOAT)offset[2] *
-                      plane->normal[2] +
-                  (WIDE_FLOAT)offset[0] *
-                      plane->normal[0]) +
-                 (WIDE_FLOAT)offset[1] *
-                     plane->normal[1]);
-            startDistance = (float)(
-                ((WIDE_FLOAT)traceWork->start[1] *
-                     plane->normal[1] +
-                 (WIDE_FLOAT)traceWork->start[0] *
-                     plane->normal[0]) +
-                (WIDE_FLOAT)traceWork->start[2] *
-                    plane->normal[2] -
-                planeDistanceRaw);
-            endDistanceRaw =
-                ((WIDE_FLOAT)traceWork->end[1] *
-                     plane->normal[1] +
-                 (WIDE_FLOAT)traceWork->end[2] *
-                     plane->normal[2]) +
-                (WIDE_FLOAT)traceWork->end[0] *
-                    plane->normal[0] -
-                planeDistanceRaw;
+            offset = tw->offsets[plane->signbits];
+            dist = (WIDE_FLOAT)plane->dist
+                - (((WIDE_FLOAT)offset[2] * plane->normal[2] + (WIDE_FLOAT)offset[0] * plane->normal[0])
+                   + (WIDE_FLOAT)offset[1] * plane->normal[1]);
+            d1 = (float)(((WIDE_FLOAT)tw->start[1] * plane->normal[1] + (WIDE_FLOAT)tw->start[0] * plane->normal[0])
+                         + (WIDE_FLOAT)tw->start[2] * plane->normal[2] - dist);
+            d2 = ((WIDE_FLOAT)tw->end[1] * plane->normal[1] + (WIDE_FLOAT)tw->end[2] * plane->normal[2])
+                + (WIDE_FLOAT)tw->end[0] * plane->normal[0] - dist;
         }
 
-        if (startDistance > 0.0f) {
-            const float fractionDelta = (float)(
-                (WIDE_FLOAT)startDistance -
-                endDistanceRaw);
+        if (d1 > 0.0f) {
+            f = (float)((WIDE_FLOAT)d1 - d2);
 
-            if (endDistanceRaw > 0.0L) {
-                if (fractionDelta <= 0.0f ||
-                    endDistanceRaw >=
-                        (WIDE_FLOAT)enterEpsilon) {
+            if (d2 > 0.0L) {
+                if (f <= 0.0f || d2 >= (WIDE_FLOAT)enterEpsilon) {
                     return;
                 }
-                allSolid = qfalse;
+                allsolid = qfalse;
             }
 
-            const WIDE_FLOAT enterLimitRaw =
-                (WIDE_FLOAT)startDistance -
-                enterEpsilon;
-            if ((WIDE_FLOAT)enterFraction *
-                    fractionDelta <
-                enterLimitRaw) {
+            frac = (WIDE_FLOAT)d1 - enterEpsilon;
+            if ((WIDE_FLOAT)enterFrac * f < frac) {
                 /* 0x00426f17/0x004270e4 follows the same retained quotient
                  * rule for arbitrary brush sides. */
-                const WIDE_FLOAT enterCandidate =
-                    enterLimitRaw /
-                    fractionDelta;
-                enterFraction = (float)enterCandidate;
-                if ((WIDE_FLOAT)leaveFraction <=
-                    enterCandidate) {
+                enterCandidate = frac / f;
+                enterFrac = (float)enterCandidate;
+                if ((WIDE_FLOAT)leaveFrac <= enterCandidate) {
                     return;
                 }
-            } else if (hitSide != NULL) {
-                continue;
+                leadside = side;
+            } else if (!leadside) {
+                leadside = side;
             }
+        } else if (d2 > 0.0L) {
+            leaveDelta = (WIDE_FLOAT)d1 - d2;
 
-            hitSide = side;
-        } else if (endDistanceRaw > 0.0L) {
-            const WIDE_FLOAT fractionDeltaRaw =
-                (WIDE_FLOAT)startDistance -
-                endDistanceRaw;
-
-            allSolid = qfalse;
-            if ((WIDE_FLOAT)leaveFraction *
-                    fractionDeltaRaw <
-                startDistance) {
-                leaveFraction = (float)(
-                    (WIDE_FLOAT)startDistance /
-                    fractionDeltaRaw);
-                if (leaveFraction <=
-                    enterFraction) {
+            allsolid = qfalse;
+            if ((WIDE_FLOAT)leaveFrac * leaveDelta < d1) {
+                leaveFrac = (float)((WIDE_FLOAT)d1 / leaveDelta);
+                if (leaveFrac <= enterFrac) {
                     return;
                 }
             }
         }
+
+        sideCount--;
+        side++;
     }
 
-    traceWork->trace.contents = brush->contents;
-    if (hitSide == NULL) {
-        traceWork->trace.startsolid = qtrue;
-        if (allSolid != qfalse) {
-            traceWork->trace.allsolid = qtrue;
-            traceWork->trace.fraction = 0.0f;
+    tw->trace.contents = brush->contents;
+    if (!leadside) {
+        tw->trace.startsolid = qtrue;
+        if (allsolid) {
+            tw->trace.allsolid = qtrue;
+            tw->trace.fraction = 0.0f;
         }
         return;
     }
 
-    traceWork->trace.fraction = enterFraction;
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        traceWork->trace.normal[axis] =
-            hitSide->plane->normal[axis];
+    tw->trace.fraction = enterFrac;
+    for (i = 0; i < 3; i++) {
+        tw->trace.normal[i] = leadside->plane->normal[i];
     }
-    dshader_t *const material =
-        &cm_materials[hitSide->materialIndex];
-    traceWork->trace.surfaceFlags =
-        material->surfaceFlags;
-    traceWork->trace.material =
-        material->shader;
+    tw->trace.surfaceFlags = cm_materials[leadside->materialIndex].surfaceFlags;
+    tw->trace.material = cm_materials[leadside->materialIndex].shader;
 }

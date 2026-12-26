@@ -43,10 +43,15 @@ void R_ChopPolyBehindPlane(
     int32_t *outPointCount, renderer_mark_clip_vertex_t *outPoints,
     const vec3_t planeNormal, float planeDistance, float epsilon)
 {
-    float distances[R_MARK_CLIP_MAX_VERTICES];
+    float dists[R_MARK_CLIP_MAX_VERTICES];
     renderer_mark_plane_side_t sides[R_MARK_CLIP_MAX_VERTICES];
-    int32_t sideCounts[R_MARK_SIDE_COUNT] = {0, 0, 0};
-    int32_t pointIndex;
+    int32_t counts[R_MARK_SIDE_COUNT];
+    WIDE_FLOAT dot;
+    int32_t i;
+    const renderer_mark_clip_vertex_t *p1;
+    const renderer_mark_clip_vertex_t *p2;
+    renderer_mark_clip_vertex_t *clip;
+    WIDE_FLOAT d;
 
     if (inPointCount >= R_MARK_CLIP_MAX_VERTICES - 2) {
         *outPointCount = 0;
@@ -58,86 +63,70 @@ void R_ChopPolyBehindPlane(
         return;
     }
 
-    for (pointIndex = 0; pointIndex < inPointCount; ++pointIndex) {
-        const renderer_mark_clip_vertex_t *point = &inPoints[pointIndex];
-        const WIDE_FLOAT distanceRaw =
-            ((WIDE_FLOAT)point->xyz[2] * planeNormal[2] +
-             (WIDE_FLOAT)point->xyz[0] * planeNormal[0]) +
-            (WIDE_FLOAT)point->xyz[1] * planeNormal[1] -
-            (WIDE_FLOAT)planeDistance;
-        renderer_mark_plane_side_t side;
+    counts[R_MARK_SIDE_FRONT] = counts[R_MARK_SIDE_BACK] = counts[R_MARK_SIDE_ON] = 0;
 
-        distances[pointIndex] = (float)distanceRaw;
-        if (distanceRaw > (WIDE_FLOAT)epsilon)
-            side = R_MARK_SIDE_FRONT;
-        else if (distanceRaw < -(WIDE_FLOAT)epsilon)
-            side = R_MARK_SIDE_BACK;
+    for (i = 0; i < inPointCount; i++) {
+        dot = ((WIDE_FLOAT)inPoints[i].xyz[2] * planeNormal[2] + (WIDE_FLOAT)inPoints[i].xyz[0] * planeNormal[0]) +
+              (WIDE_FLOAT)inPoints[i].xyz[1] * planeNormal[1] - (WIDE_FLOAT)planeDistance;
+        dists[i] = (float)dot;
+        if (dot > (WIDE_FLOAT)epsilon)
+            sides[i] = R_MARK_SIDE_FRONT;
+        else if (dot < -(WIDE_FLOAT)epsilon)
+            sides[i] = R_MARK_SIDE_BACK;
         else
-            side = R_MARK_SIDE_ON;
-
-        sides[pointIndex] = side;
-        ++sideCounts[side];
+            sides[i] = R_MARK_SIDE_ON;
+        counts[sides[i]]++;
     }
+    sides[i] = sides[0];
+    dists[i] = dists[0];
 
-    sides[inPointCount] = sides[0];
-    distances[inPointCount] = distances[0];
     *outPointCount = 0;
 
-    if (sideCounts[R_MARK_SIDE_FRONT] == 0)
+    if (!counts[R_MARK_SIDE_FRONT])
         return;
-
-    if (sideCounts[R_MARK_SIDE_BACK] == 0) {
+    if (!counts[R_MARK_SIDE_BACK]) {
         *outPointCount = inPointCount;
-        memcpy(outPoints, inPoints,
-               (size_t)inPointCount * sizeof(*outPoints));
+        memcpy(outPoints, inPoints, (size_t)inPointCount * sizeof(*outPoints));
         return;
     }
 
-    for (pointIndex = 0; pointIndex < inPointCount; ++pointIndex) {
-        const renderer_mark_plane_side_t side = sides[pointIndex];
-        const renderer_mark_plane_side_t nextSide = sides[pointIndex + 1];
-        const renderer_mark_clip_vertex_t *point = &inPoints[pointIndex];
-        renderer_mark_clip_vertex_t *outPoint =
-            &outPoints[*outPointCount];
+    for (i = 0; i < inPointCount; i++) {
+        p1 = &inPoints[i];
+        clip = &outPoints[*outPointCount];
 
-        if (side == R_MARK_SIDE_ON) {
-            *outPoint = *point;
-            ++*outPointCount;
+        if (sides[i] == R_MARK_SIDE_ON) {
+            *clip = *p1;
+            (*outPointCount)++;
             continue;
         }
 
-        if (side == R_MARK_SIDE_FRONT) {
-            *outPoint = *point;
-            ++*outPointCount;
-            outPoint = &outPoints[*outPointCount];
+        if (sides[i] == R_MARK_SIDE_FRONT) {
+            *clip = *p1;
+            (*outPointCount)++;
+            clip = &outPoints[*outPointCount];
         }
 
-        if (nextSide != R_MARK_SIDE_ON && nextSide != side) {
-            const renderer_mark_clip_vertex_t *nextPoint =
-                &inPoints[(pointIndex + 1) % inPointCount];
-            /* Keep the distance difference and intersection fraction live
-             * through all five interpolations; only the output fields round
-             * to float. */
-            const WIDE_FLOAT denominator =
-                (WIDE_FLOAT)distances[pointIndex] - distances[pointIndex + 1];
-            const WIDE_FLOAT fraction = denominator == 0.0L
-                ? 0.0L
-                : (WIDE_FLOAT)distances[pointIndex] / denominator;
-            int32_t component;
+        if (sides[i + 1] == R_MARK_SIDE_ON || sides[i + 1] == sides[i])
+            continue;
 
-            for (component = 0; component < 3; ++component) {
-                outPoint->xyz[component] = (float)(
-                    ((WIDE_FLOAT)nextPoint->xyz[component] - point->xyz[component]) *
-                        fraction + point->xyz[component]);
-            }
-            for (component = 0; component < 2; ++component) {
-                outPoint->lightmapCoords[component] = (float)(
-                    ((WIDE_FLOAT)nextPoint->lightmapCoords[component] -
-                        point->lightmapCoords[component]) * fraction +
-                    point->lightmapCoords[component]);
-            }
-            ++*outPointCount;
-        }
+        p2 = &inPoints[(i + 1) % inPointCount];
+
+        /* Keep the distance difference and intersection fraction live
+         * through all five interpolations; only the output fields round
+         * to float. */
+        d = (WIDE_FLOAT)dists[i] - dists[i + 1];
+        if (d == 0.0L)
+            dot = 0.0L;
+        else
+            dot = (WIDE_FLOAT)dists[i] / d;
+
+        clip->xyz[0] = (float)(((WIDE_FLOAT)p2->xyz[0] - p1->xyz[0]) * dot + p1->xyz[0]);
+        clip->xyz[1] = (float)(((WIDE_FLOAT)p2->xyz[1] - p1->xyz[1]) * dot + p1->xyz[1]);
+        clip->xyz[2] = (float)(((WIDE_FLOAT)p2->xyz[2] - p1->xyz[2]) * dot + p1->xyz[2]);
+        clip->lightmapCoords[0] = (float)(((WIDE_FLOAT)p2->lightmapCoords[0] - p1->lightmapCoords[0]) * dot + p1->lightmapCoords[0]);
+        clip->lightmapCoords[1] = (float)(((WIDE_FLOAT)p2->lightmapCoords[1] - p1->lightmapCoords[1]) * dot + p1->lightmapCoords[1]);
+
+        (*outPointCount)++;
     }
 }
 

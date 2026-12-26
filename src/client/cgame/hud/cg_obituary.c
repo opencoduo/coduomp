@@ -46,126 +46,155 @@ static const float CG_OBITUARY_CENTERPRINT_CHAR_WIDTH = 9.6f;
 
 void CG_Obituary(centity_t *self)
 {
-    int32_t target = self->currentState.vehicleEntityNum;
-    int32_t attacker = self->currentState.compassBlipIndex;
-    uint32_t meansOfDeath = (uint32_t)self->currentState.eventParm;
-    const char *killIcon = "killIconDied";
-    float killIconScale = CG_OBITUARY_ICON_SCALE;
-    vec4_t targetColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+    int32_t target;
+    int32_t attacker;
+    uint32_t mod;
+    uint32_t deathType;
+    const char *killIcon;
+    float iconWidth;
     vec4_t attackerColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+    vec4_t targetColor = { 1.0f, 1.0f, 1.0f, 1.0f };
     vec4_t iconColor = { 1.0f, 1.0f, 1.0f, 1.0f };
     char targetName[CG_OBITUARY_COLORED_NAME_SIZE];
     char attackerName[CG_OBITUARY_COLORED_NAME_SIZE];
-    clientInfo_t *targetInfo;
-    clientInfo_t *attackerInfo = NULL;
-    team_t targetTeam;
+    clientInfo_t *ci;
+    clientInfo_t *ca;
+    const char *s;
 
-    if ((int8_t)meansOfDeath < 0) {
-        meansOfDeath &= ~((uint32_t)CG_OBITUARY_MOD_FLAG);
+    iconWidth = CG_OBITUARY_ICON_SCALE;
+    target = self->currentState.vehicleEntityNum;
+    attacker = self->currentState.compassBlipIndex;
+    mod = (uint32_t)self->currentState.eventParm;
 
-        /* 0x30022318 MOV EDX,EAX keys the MOD override table on the masked value here,
-         * in the negative/MOD branch ONLY. The weapon-index branch zeroes the key
-         * (0x30022347 XOR EDX,EDX), so LEA EAX,[EDX-7]=-7; CMP EAX,0x13; JA always hits
-         * the default -- a weapon index NEVER reaches a case. A prior pass placed this
-         * switch after the if/else keyed on meansOfDeath, so a positive weapon index
-         * equal to a MOD case value (e.g. 7) wrongly overrode the weapon's killIcon. */
-        switch (meansOfDeath) {
-    case CG_OBIT_MOD_MELEE:       killIcon = "killIconMelee"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_HEADSHOT:    killIcon = "killIconHeadShot"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_ARTILLERY:   killIcon = "gfx/icons/hud@artillery"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_DROWN:       killIcon = "killIconDrown"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_CRUSH:       killIcon = "killIconCrush"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_CRUSH_TANK:  killIcon = "killIconCrushTank"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_CRUSH_JEEP:  killIcon = "killIconCrushJeep"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_FALLING:     killIcon = "killIconFalling"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_SUICIDE:     killIcon = "killIconSuicide"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_DIED:        killIcon = "killIconDied"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    case CG_OBIT_MOD_BINOCULARS:  killIcon = "gfx/icons/hud@bino_owned"; killIconScale = CG_OBITUARY_ICON_SCALE; break;
-    default: break;
-        }
-    } else if (cgame_compat_weapon_is_registered((int32_t)meansOfDeath) != qfalse) {
+    if (mod & CG_OBITUARY_MOD_FLAG) {
+        deathType = mod & ~((uint32_t)CG_OBITUARY_MOD_FLAG);
+        killIcon = "killIconDied";
+    } else {
+        deathType = 0;
+        killIcon = "killIconDied";
         /* NOT_FROM_ORIGINAL_SOURCE: an unloaded weapon index keeps the default icon. */
-        weaponInfo_t *weapon = bg_weaponInfos[meansOfDeath];
-        if (weapon->killIcon[0] != '\0') {
-            killIcon = weapon->killIcon;
-            if (weapon->wideKillIcon != 0) {
-                killIconScale = CG_OBITUARY_WIDE_ICON_SCALE;
+        if (cgame_compat_weapon_is_registered((int32_t)mod)) {
+            weaponInfo_t *weap = bg_weaponInfos[mod];
+            if (weap->killIcon[0]) {
+                killIcon = weap->killIcon;
+                if (weap->wideKillIcon) {
+                    iconWidth = CG_OBITUARY_WIDE_ICON_SCALE;
+                }
             }
         }
+    }
+
+    /* 0x30022318 MOV EDX,EAX keys the MOD override table on the masked value,
+     * in the negative/MOD branch ONLY. The weapon-index branch zeroes the key
+     * (0x30022347 XOR EDX,EDX), so LEA EAX,[EDX-7]=-7; CMP EAX,0x13; JA always hits
+     * the default -- a weapon index NEVER reaches a case. A prior pass keyed this
+     * switch on the unmasked means of death, so a positive weapon index equal to a
+     * MOD case value (e.g. 7) wrongly overrode the weapon's killIcon. */
+    switch (deathType) {
+    case CG_OBIT_MOD_MELEE:
+        killIcon = "killIconMelee";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_BINOCULARS:
+        killIcon = "gfx/icons/hud@bino_owned";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_ARTILLERY:
+        killIcon = "gfx/icons/hud@artillery";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_HEADSHOT:
+        killIcon = "killIconHeadShot";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_SUICIDE:
+        killIcon = "killIconSuicide";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_FALLING:
+        killIcon = "killIconFalling";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_CRUSH:
+        killIcon = "killIconCrush";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_CRUSH_TANK:
+        killIcon = "killIconCrushTank";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_CRUSH_JEEP:
+        killIcon = "killIconCrushJeep";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_DROWN:
+        killIcon = "killIconDrown";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    case CG_OBIT_MOD_DIED:
+        killIcon = "killIconDied";
+        iconWidth = CG_OBITUARY_ICON_SCALE;
+        break;
+    default:
+        break;
     }
 
     if (target < 0 || target >= CG_OBITUARY_MAX_CLIENTS) {
         CG_Error("CG_Obituary: target out of range");
     }
-    uint32_t targetRowOffsetBits =
-        (uint32_t)target * (uint32_t)sizeof(bgs.clientinfo[0]);
-    intptr_t targetRowDisplacement =
-        (intptr_t)coduo_int32_from_bits(targetRowOffsetBits);
-    targetInfo = (clientInfo_t *)(
-        (uintptr_t)(void *)bgs.clientinfo +
-        (uintptr_t)targetRowDisplacement);
-    if (targetInfo->infoValid == 0) {
+    uint32_t targetRowOffsetBits = (uint32_t)target * (uint32_t)sizeof(bgs.clientinfo[0]);
+    intptr_t targetRowDisplacement = (intptr_t)coduo_int32_from_bits(targetRowOffsetBits);
+    ci = (clientInfo_t *)((uintptr_t)(void *)bgs.clientinfo + (uintptr_t)targetRowDisplacement);
+    if (!ci->infoValid) {
         return;
     }
 
-    Q_strncpyz(targetName, targetInfo->name,
-               CG_OBITUARY_NAME_SIZE);
+    Q_strncpyz(targetName, ci->name, CG_OBITUARY_NAME_SIZE);
     targetName[CG_OBITUARY_NAME_SIZE - 1] = '\0';
     strcat(targetName, "^7");
-    targetTeam = targetInfo->obituaryTeam;
-    CG_DrawScoreboard_GetTeamColor(targetTeam, targetColor);
+    CG_DrawScoreboard_GetTeamColor(ci->obituaryTeam, targetColor);
 
-    if (bgs.clientinfo[cg.clientNum].infoValid == 0) {
+    if (!bgs.clientinfo[cg.clientNum].infoValid) {
         return;
     }
 
     if (attacker >= 0 && attacker < CG_OBITUARY_MAX_CLIENTS) {
-        attackerInfo = &bgs.clientinfo[attacker];
-        if (attackerInfo->infoValid == 0) {
+        ca = &bgs.clientinfo[attacker];
+        if (!ca->infoValid) {
             return;
         }
-        Q_strncpyz(attackerName, attackerInfo->name,
-                   CG_OBITUARY_NAME_SIZE);
+        Q_strncpyz(attackerName, ca->name, CG_OBITUARY_NAME_SIZE);
         attackerName[CG_OBITUARY_NAME_SIZE - 1] = '\0';
         strcat(attackerName, "^7");
-        team_t attackerColorTeam = attackerInfo->obituaryTeam;
-        CG_DrawScoreboard_GetTeamColor(attackerColorTeam, attackerColor);
+        CG_DrawScoreboard_GetTeamColor(ca->obituaryTeam, attackerColor);
 
         if (target == cg.snap->ps.psClientNum) {
-            Q_strncpyz(cg.killerName, attackerName,
-                       CG_OBITUARY_NAME_SIZE);
+            Q_strncpyz(cg.killerName, attackerName, CG_OBITUARY_NAME_SIZE);
             cg.killerName[CG_OBITUARY_NAME_SIZE - 1] = '\0';
         }
     } else {
         attacker = CG_OBITUARY_WORLD_ATTACKER;
+        ca = NULL;
         attackerName[0] = '\0';
     }
 
     if (attacker == target) {
         attackerName[0] = '\0';
     } else if (attacker == cg.snap->ps.psClientNum &&
-               (cg.snap->ps.playerStateFlags &
-                CG_OBITUARY_CENTERPRINT_SUPPRESS_FLAG) == 0) {
-        const char *message;
+               !(cg.snap->ps.playerStateFlags & CG_OBITUARY_CENTERPRINT_SUPPRESS_FLAG)) {
         /* 0x30022567 reloads the attacker team after the name/color helpers,
          * then 0x3002256e compares the target row directly rather than retaining
          * either earlier color-selection load. */
-        team_t liveAttackerTeam = attackerInfo != NULL
-                                      ? attackerInfo->obituaryTeam
-                                      : TEAM_FREE;
-        if (liveAttackerTeam != TEAM_FREE &&
-            targetInfo->obituaryTeam == liveAttackerTeam) {
-            message = va("CGAME_YOUKILLED\x15^1%%s^7 %s\x14%s",
-                         targetName, "CGAME_TEAMMATE");
+        team_t liveAttackerTeam = ca != NULL ? ca->obituaryTeam : TEAM_FREE;
+        if (liveAttackerTeam != TEAM_FREE && ci->obituaryTeam == liveAttackerTeam) {
+            s = va("CGAME_YOUKILLED\x15^1%%s^7 %s\x14%s", targetName, "CGAME_TEAMMATE");
         } else {
-            message = va("CGAME_YOUKILLED\x15%s", targetName);
+            s = va("CGAME_YOUKILLED\x15%s", targetName);
         }
-        CG_PriorityCenterPrint(message,
-                               CG_OBITUARY_CENTERPRINT_Y,
-                               CG_OBITUARY_CENTERPRINT_CHAR_WIDTH,
+        CG_PriorityCenterPrint(s, CG_OBITUARY_CENTERPRINT_Y, CG_OBITUARY_CENTERPRINT_CHAR_WIDTH,
                                CG_OBITUARY_CENTERPRINT_PRIORITY);
     }
 
-    trap_DeathMessage(attackerName, attackerColor, targetName, targetColor, killIcon, killIconScale,
+    trap_DeathMessage(attackerName, attackerColor, targetName, targetColor, killIcon, iconWidth,
                       CG_OBITUARY_ICON_SCALE, iconColor);
 }

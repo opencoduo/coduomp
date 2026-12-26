@@ -73,38 +73,38 @@ _Static_assert(sizeof(entityState_t) == 0xf4,
  */
 void CG_BuildSolidList(void)
 {
-    snapshot_t *snap = cg.nextSnap;
-
-    /* The centity array begins at 0x3048c6e0. */
-    centity_t *entitySource =
-        cg_entities;
-
-    int32_t solidCount = 0;   /* EBP: cg_solidEntities[] fill index */
-    int32_t triggerCount = 0; /* EBX: cg_triggerEntities[] fill index */
+    int32_t i;
+    centity_t *cent;
+    snapshot_t *snap;
+    entityState_t *ent;
 
     /* Cleared up front (30035048/3003504e) so an early-out leaves empty lists. */
-    cg_numSolidEntities = solidCount;
-    cg_numTriggerEntities = triggerCount;
+    cg_numSolidEntities = 0;
+    cg_numTriggerEntities = 0;
+
+    snap = cg.nextSnap;
 
     /* Signed loop bound: JLE / JL against snap->numEntities. */
-    for (int32_t i = 0; i < snap->numEntities; i++) {
-        centity_t *cent = &entitySource[snap->entities[i].number];
-
-        uint32_t solid = cent->nextState.solid;
+    for (i = 0; i < snap->numEntities; i++) {
+        /* The centity array begins at 0x3048c6e0. */
+        cent = &cg_entities[snap->entities[i].number];
+        ent = &cent->currentState;
 
         /* Exclude inline models whose next state marks them non-solid. */
-        if (solid == SOLID_BMODEL &&
-            (cent->nextState.eFlags & EF_NONSOLID_BMODEL) != 0) {
+        if (cent->nextState.solid == SOLID_BMODEL && (cent->nextState.eFlags & EF_NONSOLID_BMODEL)) {
             continue;
         }
 
-        if (cent->currentState.eType == ET_ITEM) {
-            cg_triggerEntities[triggerCount++] = cent;
-        } else if (solid != 0) {
-            cg_solidEntities[solidCount++] = cent;
+        if (ent->eType == ET_ITEM) {
+            cg_triggerEntities[cg_numTriggerEntities] = cent;
+            cg_numTriggerEntities++;
+            continue;
+        }
+
+        if (cent->nextState.solid) {
+            cg_solidEntities[cg_numSolidEntities] = cent;
+            cg_numSolidEntities++;
+            continue;
         }
     }
-
-    cg_numSolidEntities = solidCount;
-    cg_numTriggerEntities = triggerCount;
 }

@@ -89,11 +89,12 @@ void YawToAxis(float yaw, axis_t axis)
  * stores using native arithmetic on every host.
  */
 
-void AngleVectors(const vec3_t angles, vec3_t forward, vec3_t right,
-                  vec3_t up)
+void AngleVectors(const vec3_t angles, vec3_t forward, vec3_t right, vec3_t up)
 {
     float sy;
     float cy;
+    float sr;
+    float cr;
     float sp;
     float cp;
     float angle;
@@ -111,29 +112,22 @@ void AngleVectors(const vec3_t angles, vec3_t forward, vec3_t right,
     }
 
     if (right != NULL || up != NULL) {
-        float sr;
-        float cr;
-
         angle = (float)((WIDE_FLOAT)angles[2] * 0.017453292f);
         coduo_x87_sincosf(angle, &sr, &cr);
 
         if (right != NULL) {
             const float srSp = (float)((WIDE_FLOAT)sr * sp);
 
-            right[0] = (float)((WIDE_FLOAT)cr * sy -
-                               (WIDE_FLOAT)srSp * cy);
-            right[1] = (float)((WIDE_FLOAT)cr * cy * -1.0f -
-                               (WIDE_FLOAT)srSp * sy);
+            right[0] = (float)((WIDE_FLOAT)cr * sy - (WIDE_FLOAT)srSp * cy);
+            right[1] = (float)((WIDE_FLOAT)cr * cy * -1.0f - (WIDE_FLOAT)srSp * sy);
             right[2] = (float)((WIDE_FLOAT)sr * cp * -1.0f);
         }
 
         if (up != NULL) {
             const float crSp = (float)((WIDE_FLOAT)cr * sp);
 
-            up[0] = (float)((WIDE_FLOAT)crSp * cy +
-                            (WIDE_FLOAT)sr * sy);
-            up[1] = (float)((WIDE_FLOAT)crSp * sy -
-                            (WIDE_FLOAT)sr * cy);
+            up[0] = (float)((WIDE_FLOAT)crSp * cy + (WIDE_FLOAT)sr * sy);
+            up[1] = (float)((WIDE_FLOAT)crSp * sy - (WIDE_FLOAT)sr * cy);
             up[2] = (float)((WIDE_FLOAT)cr * cp);
         }
     }

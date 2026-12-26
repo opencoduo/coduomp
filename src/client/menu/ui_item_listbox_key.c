@@ -30,299 +30,225 @@ enum {
 
 qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key, qboolean force)
 {
-    listBoxDef_t *listBox;
-    displayContextDef_t *context;
-    int32_t count;
-    int32_t maxScroll;
-    int32_t page;
-    int32_t selection;
-    int32_t hovered;
-    float feederId;
-
-    if (item->typeValidated == ITEM_TYPE_LISTBOX) {
-        listBox = (listBoxDef_t *)item->typeData;
-    } else {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-        listBox = NULL;
-    }
-
+    listBoxDef_t *listPtr = Item_GetListBoxDef(item);
     /* 0x300534b8..0x300534cb: the count callback precedes the NULL payload
      * check in the machine code, including on the type-error path. */
-    feederId = item->special;
-    context = DC;
-    count = context->feederCount(feederId);
-    if (listBox == NULL) {
+    int32_t count = DC->feederCount(item->special);
+    int32_t max, viewmax;
+    int32_t hovered;
+
+    if (!listPtr) {
         return qfalse;
     }
 
     /* When not forced, only the focused listbox under the cursor consumes the
      * action (0x300534dd..0x30053517). */
-    if (!force) {
-        int32_t cursorY;
-        int32_t cursorX;
+    if (force || (Rect_ContainsPoint(&item->window.rect, (float)DC->cursorx, (float)DC->cursory) &&
+                  (item->window.flags & WINDOW_HASFOCUS))) {
+        client_ui_compat_sync_server_list_selection(item);
+        max = Item_ListBox_MaxScroll(item);
 
-        context = DC;
-        cursorY = context->cursory;
-        cursorX = context->cursorx;
-        if (!Rect_ContainsPoint(&item->window.rect,
-                                (float)cursorX, (float)cursorY) ||
-            (item->window.flags & WINDOW_HASFOCUS) == 0) {
-            return qfalse;
+        /* 0x30053527..0x3005368e: direction keys are orientation-specific. */
+        if (item->window.flags & WINDOW_HORIZONTAL) {
+            viewmax = coduo_fp_to_i32_extended((WIDE_FLOAT)item->window.rect.w / listPtr->elementWidth);
+            if (key == K_LEFTARROW || key == K_KP_LEFTARROW) {
+                if (!listPtr->notselectable) {
+                    listPtr->cursorPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos - 1u);
+                    if (listPtr->cursorPos < 0) {
+                        listPtr->cursorPos = 0;
+                    }
+                    if (listPtr->cursorPos < listPtr->startPos) {
+                        listPtr->startPos = listPtr->cursorPos;
+                    }
+                    if (listPtr->cursorPos >= coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax)) {
+                        listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos - (uint32_t)viewmax + 1u);
+                    }
+                    item->cursorPos = listPtr->cursorPos;
+                    DC->feederSelection(item->special, item->cursorPos);
+                } else {
+                    listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos - 1u);
+                    if (listPtr->startPos < 0) {
+                        listPtr->startPos = 0;
+                    }
+                }
+                return qtrue;
+            }
+            if (key == K_RIGHTARROW || key == K_KP_RIGHTARROW) {
+                if (!listPtr->notselectable) {
+                    listPtr->cursorPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos + 1u);
+                    if (listPtr->cursorPos < listPtr->startPos) {
+                        listPtr->startPos = listPtr->cursorPos;
+                    }
+                    if (listPtr->cursorPos >= count) {
+                        listPtr->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
+                    }
+                    if (listPtr->cursorPos >= coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax)) {
+                        listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos - (uint32_t)viewmax + 1u);
+                    }
+                    item->cursorPos = listPtr->cursorPos;
+                    DC->feederSelection(item->special, item->cursorPos);
+                } else {
+                    listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos + 1u);
+                    if (listPtr->startPos >= count) {
+                        listPtr->startPos = coduo_int32_from_bits((uint32_t)count - 1u);
+                    }
+                }
+                return qtrue;
+            }
+        } else {
+            viewmax = coduo_fp_to_i32_extended((WIDE_FLOAT)item->window.rect.h / listPtr->elementHeight);
+            if (key == K_UPARROW || key == K_KP_UPARROW || key == K_MWHEELUP) {
+                if (!listPtr->notselectable) {
+                    item->cursorPos = coduo_int32_from_bits((uint32_t)item->cursorPos - 1u);
+                    if (item->cursorPos < 0) {
+                        item->cursorPos = 0;
+                    }
+                    if (item->cursorPos < listPtr->startPos) {
+                        listPtr->startPos = item->cursorPos;
+                    }
+                    if (item->cursorPos >= coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax)) {
+                        listPtr->startPos = coduo_int32_from_bits((uint32_t)item->cursorPos - (uint32_t)viewmax + 1u);
+                    }
+                    DC->feederSelection(item->special, item->cursorPos);
+                } else {
+                    listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos - 1u);
+                    if (listPtr->startPos < 0) {
+                        listPtr->startPos = 0;
+                    }
+                }
+                return qtrue;
+            }
+            if (key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_MWHEELDOWN) {
+                if (!listPtr->notselectable) {
+                    item->cursorPos = coduo_int32_from_bits((uint32_t)item->cursorPos + 1u);
+                    if (item->cursorPos < listPtr->startPos) {
+                        listPtr->startPos = item->cursorPos;
+                    }
+                    if (item->cursorPos >= count) {
+                        item->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
+                    }
+                    if (item->cursorPos >= coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax)) {
+                        listPtr->startPos = coduo_int32_from_bits((uint32_t)item->cursorPos - (uint32_t)viewmax + 1u);
+                    }
+                    DC->feederSelection(item->special, item->cursorPos);
+                } else {
+                    listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos + 1u);
+                    if (listPtr->startPos > max) {
+                        listPtr->startPos = max;
+                    }
+                }
+                return qtrue;
+            }
         }
-    }
-
-    client_ui_compat_sync_server_list_selection(item);
-    maxScroll = Item_ListBox_MaxScroll(item);
-    page = coduo_fp_to_i32_extended(
-        (item->window.flags & WINDOW_HORIZONTAL)
-            ? (WIDE_FLOAT)item->window.rect.w / listBox->elementWidth
-            : (WIDE_FLOAT)item->window.rect.h / listBox->elementHeight);
-
-    /* 0x30053527..0x3005368e: direction keys are orientation-specific. */
-    if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {
-        switch (key) {
-        case K_LEFTARROW:
-        case K_KP_LEFTARROW:
-            if (listBox->notselectable) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos - 1u);
-                if (listBox->startPos < 0) listBox->startPos = 0;
-                return qtrue;
+        if (key == K_MOUSE1 || key == K_MOUSE2) {
+            if (item->window.flags & WINDOW_LB_LEFTARROW) {
+                listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos - 1u);
+                if (listPtr->startPos < 0) {
+                    listPtr->startPos = 0;
+                }
+            } else if (item->window.flags & WINDOW_LB_RIGHTARROW) {
+                listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos + 1u);
+                if (listPtr->startPos > max) {
+                    listPtr->startPos = max;
+                }
+            } else if (item->window.flags & WINDOW_LB_PGUP) {
+                listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos - (uint32_t)viewmax);
+                if (listPtr->startPos < 0) {
+                    listPtr->startPos = 0;
+                }
+            } else if (item->window.flags & WINDOW_LB_PGDN) {
+                listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax);
+                if (listPtr->startPos > max) {
+                    listPtr->startPos = max;
+                }
+            } else if (item->window.flags & WINDOW_LB_THUMB) {
+            } else {
+                if (DC->realTime < lastListBoxClickTime && listPtr->doubleClick && item->cursorPos == listPtr->cursorPos) {
+                    Item_RunScript(item, listPtr->doubleClick);
+                }
+                lastListBoxClickTime = coduo_int32_from_bits((uint32_t)DC->realTime + LISTBOX_DOUBLE_CLICK_DELAY);
+                if (item->cursorPos != listPtr->cursorPos) {
+                    hovered = listPtr->cursorPos;
+                    if (hovered < DC->feederCount(item->special)) {
+                        item->cursorPos = hovered;
+                    }
+                    DC->feederSelection(item->special, item->cursorPos);
+                }
             }
-            listBox->cursorPos = coduo_int32_from_bits(
-                (uint32_t)listBox->cursorPos - 1u);
-            if (listBox->cursorPos < 0) listBox->cursorPos = 0;
-            if (listBox->cursorPos < listBox->startPos)
-                listBox->startPos = listBox->cursorPos;
-            if (listBox->cursorPos >= coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos + (uint32_t)page)) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
-            }
-            goto publish_list_cursor;
-
-        case K_RIGHTARROW:
-        case K_KP_RIGHTARROW:
-            if (listBox->notselectable) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos + 1u);
-                if (listBox->startPos >= count)
-                    listBox->startPos = coduo_int32_from_bits((uint32_t)count - 1u);
-                return qtrue;
-            }
-            listBox->cursorPos = coduo_int32_from_bits(
-                (uint32_t)listBox->cursorPos + 1u);
-            if (listBox->cursorPos < listBox->startPos)
-                listBox->startPos = listBox->cursorPos;
-            if (listBox->cursorPos >= count)
-                listBox->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
-            if (listBox->cursorPos >= coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos + (uint32_t)page)) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
-            }
-            goto publish_list_cursor;
-
-        default:
-            break;
+            return qtrue;
         }
-    } else {
-        switch (key) {
-        case K_UPARROW:
-        case K_KP_UPARROW:
-        case K_MWHEELUP:
-            if (listBox->notselectable) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos - 1u);
-                if (listBox->startPos < 0) listBox->startPos = 0;
-                return qtrue;
+        if (key == K_HOME || key == K_KP_HOME) {
+            if (!listPtr->notselectable) {
+                item->cursorPos = 0;
+                listPtr->cursorPos = 0;
+                listPtr->startPos = 0;
+                DC->feederSelection(item->special, item->cursorPos);
+            } else {
+                listPtr->startPos = 0;
             }
-            item->cursorPos = coduo_int32_from_bits((uint32_t)item->cursorPos - 1u);
-            if (item->cursorPos < 0) item->cursorPos = 0;
-            if (item->cursorPos < listBox->startPos)
-                listBox->startPos = item->cursorPos;
-            if (item->cursorPos >= coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos + (uint32_t)page)) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)item->cursorPos - (uint32_t)page + 1u);
-            }
-            goto publish_vertical;
-
-        case K_DOWNARROW:
-        case K_KP_DOWNARROW:
-        case K_MWHEELDOWN:
-            if (listBox->notselectable) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos + 1u);
-                if (listBox->startPos > maxScroll) listBox->startPos = maxScroll;
-                return qtrue;
-            }
-            item->cursorPos = coduo_int32_from_bits((uint32_t)item->cursorPos + 1u);
-            if (item->cursorPos < listBox->startPos)
-                listBox->startPos = item->cursorPos;
-            if (item->cursorPos >= count)
+            return qtrue;
+        }
+        if (key == K_END || key == K_KP_END) {
+            if (!listPtr->notselectable) {
                 item->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
-            if (item->cursorPos >= coduo_int32_from_bits(
-                    (uint32_t)listBox->startPos + (uint32_t)page)) {
-                listBox->startPos = coduo_int32_from_bits(
-                    (uint32_t)item->cursorPos - (uint32_t)page + 1u);
+                listPtr->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
+                if (item->cursorPos >= coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax)) {
+                    listPtr->startPos = coduo_int32_from_bits((uint32_t)item->cursorPos - (uint32_t)viewmax + 1u);
+                }
+                DC->feederSelection(item->special, item->cursorPos);
+            } else {
+                listPtr->startPos = max;
             }
-            goto publish_vertical;
-
-        default:
-            break;
+            return qtrue;
+        }
+        if (key == K_PGUP || key == K_KP_PGUP) {
+            if (!listPtr->notselectable) {
+                /* 0x3005377c..0x300537a7: paging moves the listbox cursor, then copies
+                 * it to item->cursorPos for the feeder selection. */
+                listPtr->cursorPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos - (uint32_t)viewmax);
+                if (listPtr->cursorPos < 0) {
+                    listPtr->cursorPos = 0;
+                }
+                if (listPtr->cursorPos < listPtr->startPos) {
+                    listPtr->startPos = listPtr->cursorPos;
+                }
+                if (listPtr->cursorPos >= coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax)) {
+                    listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos - (uint32_t)viewmax + 1u);
+                }
+                item->cursorPos = listPtr->cursorPos;
+                DC->feederSelection(item->special, item->cursorPos);
+            } else {
+                listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos - (uint32_t)viewmax);
+                if (listPtr->startPos < 0) {
+                    listPtr->startPos = 0;
+                }
+            }
+            return qtrue;
+        }
+        if (key == K_PGDN || key == K_KP_PGDN) {
+            if (!listPtr->notselectable) {
+                /* 0x30053716..0x3005374d: as for page up, the listbox cursor is the
+                 * paged operand and is copied to item->cursorPos afterwards. */
+                listPtr->cursorPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos + (uint32_t)viewmax);
+                if (listPtr->cursorPos < listPtr->startPos) {
+                    listPtr->startPos = listPtr->cursorPos;
+                }
+                if (listPtr->cursorPos >= count) {
+                    listPtr->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
+                }
+                if (listPtr->cursorPos >= coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax)) {
+                    listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->cursorPos - (uint32_t)viewmax + 1u);
+                }
+                item->cursorPos = listPtr->cursorPos;
+                DC->feederSelection(item->special, item->cursorPos);
+            } else {
+                listPtr->startPos = coduo_int32_from_bits((uint32_t)listPtr->startPos + (uint32_t)viewmax);
+                if (listPtr->startPos > max) {
+                    listPtr->startPos = max;
+                }
+            }
+            return qtrue;
         }
     }
-
-    switch (key) {
-
-    case K_MOUSE1:
-    case K_MOUSE2:
-        if (item->window.flags & WINDOW_LB_LEFTARROW) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->startPos - 1u);
-            if (listBox->startPos < 0) listBox->startPos = 0;
-            return qtrue;
-        }
-        if (item->window.flags & WINDOW_LB_RIGHTARROW) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->startPos + 1u);
-            if (listBox->startPos > maxScroll) listBox->startPos = maxScroll;
-            return qtrue;
-        }
-        if (item->window.flags & WINDOW_LB_PGUP) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->startPos - (uint32_t)page);
-            if (listBox->startPos < 0) listBox->startPos = 0;
-            return qtrue;
-        }
-        if (item->window.flags & WINDOW_LB_PGDN) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->startPos + (uint32_t)page);
-            if (listBox->startPos > maxScroll) listBox->startPos = maxScroll;
-            return qtrue;
-        }
-        if (item->window.flags & WINDOW_LB_THUMB) {
-            return qtrue;
-        }
-
-        context = DC;
-        if (context->realTime < lastListBoxClickTime) {
-            const char *doubleClick = listBox->doubleClick;
-
-            if (doubleClick != NULL && item->cursorPos == listBox->cursorPos) {
-                Item_RunScript(item, doubleClick);
-                context = DC;
-            }
-        }
-        lastListBoxClickTime = coduo_int32_from_bits(
-            (uint32_t)context->realTime + LISTBOX_DOUBLE_CLICK_DELAY);
-
-        if (item->cursorPos == listBox->cursorPos) {
-            return qtrue;
-        }
-        hovered = listBox->cursorPos;
-        feederId = item->special;
-        if (hovered < context->feederCount(feederId)) {
-            item->cursorPos = hovered;
-        }
-        selection = item->cursorPos;
-        feederId = item->special;
-        context = DC;
-        context->feederSelection(feederId, selection);
-        return qtrue;
-
-    case K_PGUP:
-    case K_KP_PGUP:
-        if (listBox->notselectable) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->startPos - (uint32_t)page);
-            if (listBox->startPos < 0) listBox->startPos = 0;
-            return qtrue;
-        }
-        /* 0x3005377c..0x300537a7: paging moves the listbox cursor, then copies
-         * it to item->cursorPos for the feeder selection. */
-        listBox->cursorPos = coduo_int32_from_bits(
-            (uint32_t)listBox->cursorPos - (uint32_t)page);
-        if (listBox->cursorPos < 0) listBox->cursorPos = 0;
-        if (listBox->cursorPos < listBox->startPos)
-            listBox->startPos = listBox->cursorPos;
-        if (listBox->cursorPos >= coduo_int32_from_bits(
-                (uint32_t)listBox->startPos + (uint32_t)page)) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
-        }
-        goto publish_list_cursor;
-
-    case K_PGDN:
-    case K_KP_PGDN:
-        if (listBox->notselectable) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->startPos + (uint32_t)page);
-            if (listBox->startPos > maxScroll) listBox->startPos = maxScroll;
-            return qtrue;
-        }
-        /* 0x30053716..0x3005374d: as for page up, the listbox cursor is the
-         * paged operand and is copied to item->cursorPos afterwards. */
-        listBox->cursorPos = coduo_int32_from_bits(
-            (uint32_t)listBox->cursorPos + (uint32_t)page);
-        if (listBox->cursorPos < listBox->startPos)
-            listBox->startPos = listBox->cursorPos;
-        if (listBox->cursorPos >= count)
-            listBox->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
-        if (listBox->cursorPos >= coduo_int32_from_bits(
-                (uint32_t)listBox->startPos + (uint32_t)page)) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)listBox->cursorPos - (uint32_t)page + 1u);
-        }
-        goto publish_list_cursor;
-
-    case K_HOME:
-    case K_KP_HOME:
-        if (listBox->notselectable) {
-            listBox->startPos = 0;
-            return qtrue;
-        }
-        context = DC;
-        item->cursorPos = 0;
-        listBox->startPos = 0;
-        listBox->cursorPos = 0;
-        selection = item->cursorPos;
-        feederId = item->special;
-        context->feederSelection(feederId, selection);
-        return qtrue;
-
-    case K_END:
-    case K_KP_END:
-        if (listBox->notselectable) {
-            listBox->startPos = maxScroll;
-            return qtrue;
-        }
-        item->cursorPos = coduo_int32_from_bits((uint32_t)count - 1u);
-        listBox->cursorPos = item->cursorPos;
-        if (item->cursorPos >= coduo_int32_from_bits(
-                (uint32_t)listBox->startPos + (uint32_t)page)) {
-            listBox->startPos = coduo_int32_from_bits(
-                (uint32_t)item->cursorPos - (uint32_t)page + 1u);
-        }
-        goto publish_vertical;
-
-    default:
-        return qfalse;
-    }
-
-publish_list_cursor:
-    feederId = item->special;
-    selection = listBox->cursorPos;
-    item->cursorPos = selection;
-    context = DC;
-    context->feederSelection(feederId, selection);
-    return qtrue;
-
-publish_vertical:
-    selection = item->cursorPos;
-    feederId = item->special;
-    context = DC;
-    context->feederSelection(feederId, selection);
-    return qtrue;
+    return qfalse;
 }

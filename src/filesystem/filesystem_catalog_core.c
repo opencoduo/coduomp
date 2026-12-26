@@ -58,47 +58,52 @@ qboolean FS_LanguageHasAssets(int32_t language)
 
 /* Source: CoDUOMP.exe 0x0042edf0..0x0042ee4a.
  * Name and signature: exact same-module Mac symbol FS_ReturnPath. */
-int32_t FS_ReturnPath(const char *path, char *directory, int32_t *depth)
+int32_t FS_ReturnPath(const char *zname, char *zpath, int32_t *depth)
 {
-    int32_t separatorCount = 0;
-    int32_t lastSeparator = 0;
-    int32_t length = 0;
+    int32_t len, at, newdep;
 
-    directory[0] = '\0';
-    while (path[length] != '\0') {
-        if (path[length] == '/' || path[length] == '\\') {
-            lastSeparator = length;
-            ++separatorCount;
+    newdep = 0;
+    zpath[0] = '\0';
+    len = 0;
+    at = 0;
+
+    while (zname[at] != '\0') {
+        if (zname[at] == '/' || zname[at] == '\\') {
+            len = at;
+            newdep++;
         }
-        ++length;
+        at++;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: require the complete normalized catalog path
      * and NUL to fit the caller's MAX_OSPATH destination before writing. */
-    if (length >= MAX_OSPATH) {
+    if (at >= MAX_OSPATH) {
         Com_Printf("FS_ReturnPath: path exceeds MAX_OSPATH\n");
         *depth = 0;
         return -1;
     }
 
-    memcpy(directory, path, (size_t)length + 1u);
-    directory[lastSeparator] = '\0';
+    memcpy(zpath, zname, (size_t)at + 1u);
+    zpath[len] = '\0';
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (lastSeparator + 1 == length)
-        --separatorCount;
-    *depth = separatorCount;
-    return lastSeparator;
+    if (len + 1 == at)
+        newdep--;
+    *depth = newdep;
+
+    return len;
 }
 
 /* Source: CoDUOMP.exe 0x0042ee50..0x0042eea6.
  * Name and signature: exact same-module Mac symbol FS_AddFileToList. */
 int32_t FS_AddFileToList(const char *text, char **list, int32_t count)
 {
+    int32_t index;
+
     if (count == FS_UNIQUE_STRING_LIST_LIMIT)
         return count;
 
-    for (int32_t index = 0; index < count; ++index) {
+    for (index = 0; index < count; ++index) {
         if (Q_stricmp(text, list[index]) == 0)
             return count;
     }

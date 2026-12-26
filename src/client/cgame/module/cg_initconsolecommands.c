@@ -44,13 +44,13 @@
 
 void CG_InitConsoleCommands(void)
 {
-    const consoleCommand_t *cmd;
+    int i;
 
     /* Phase 1 (0x30017920..0x30017946): register each table command name. The
      * NULL-name terminator ends the walk; the leading TEST short-circuits an empty
      * table. The "mr" table entry (NULL function) still has its name registered. */
-    for (cmd = cg_consoleCommands; cmd->name != NULL; cmd++) {
-        trap_AddCommand(cmd->name);
+    for (i = 0; cg_consoleCommands[i].name; i++) {
+        trap_AddCommand(cg_consoleCommands[i].name);
     }
 
     /* Phase 2 (0x30017947..0x30017a98): register the fixed server-forwarded

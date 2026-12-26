@@ -189,10 +189,10 @@ void G_InitGentity(gentity_t *ent);
 /* VERIFIED_DECOMPILER(0x7975b, 8975b_G_Spawn.c, VERIFY-P1-SPAWN-2026-06-17): DATAFLOW_VERIFIED - allocation path, free-list path, limit dump, trap_LocateGameData arguments, and G_InitGentity call checked against the current decompiler output. */
 gentity_t *G_Spawn(void)
 {
-    gentity_t *ent;
+    gentity_t *ent = level.freeListHead;
     
     /* Try to allocate from free list */
-    if (level.freeListHead == NULL) {
+    if (ent == NULL) {
         /* Free list is empty, extend entity array */
         if (level.num_entities == MAX_SPAWNED_ENTITIES) {
             /* Entity limit reached - dump all entities for debugging */
@@ -201,10 +201,10 @@ gentity_t *G_Spawn(void)
                 gentity_t *e = &g_entities[i];
                 const char *classname;
                 
-                if (e->scriptClassname == 0) {
-                    classname = "";
-                } else {
+                if (e->scriptClassname != 0) {
                     classname = SL_ConvertToString(e->scriptClassname);
+                } else {
+                    classname = "";
                 }
                 
                 G_Printf("%4i: '%s', origin: %f %f %f\n",
@@ -226,14 +226,11 @@ gentity_t *G_Spawn(void)
                             sizeof(level.clients[0]));
     } else {
         /* Take entity from free list */
-        ent = level.freeListHead;
-
-        if (ent->nextFree == NULL) {
+        /* Update free list head */
+        level.freeListHead = level.freeListHead->nextFree;
+        if (level.freeListHead == NULL) {
             level.freeListTail = NULL;
         }
-
-        /* Update free list head */
-        level.freeListHead = ent->nextFree;
 
         /* Clear nextFree pointer */
         ent->nextFree = NULL;
@@ -476,8 +473,7 @@ void SP_target_location(gentity_t *ent)
 {
     Scr_SetString(&ent->scriptClassname, scr_const_target_location);
     ent->think = target_location_linkup;
-    ent->nextthink = coduo_int32_from_bits(
-        (uint32_t)level.time + (uint32_t)TARGET_LOCATION_LINK_DELAY);
+    ent->nextthink = coduo_int32_from_bits((uint32_t)level.time + (uint32_t)TARGET_LOCATION_LINK_DELAY);
     G_SetOrigin(ent, ent->currentOrigin);
 }
 
@@ -2077,7 +2073,7 @@ void TeleportPlayer(gentity_t *ent, const float *origin, const float *angles)
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     uint32_t noLaunchFlags = TELEPORT_NO_LAUNCH_FLAGS;
-    if ((ent->client->ps.entityStateFlags | noLaunchFlags) == 0) {
+    if (!(ent->client->ps.entityStateFlags | noLaunchFlags)) {
         AngleVectors(angles, ent->client->ps.velocity, NULL, NULL);
         ent->client->ps.velocity[0] *= TELEPORT_LAUNCH_SPEED;
         ent->client->ps.velocity[1] *= TELEPORT_LAUNCH_SPEED;

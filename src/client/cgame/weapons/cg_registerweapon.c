@@ -24,28 +24,34 @@ void CG_RegisterWeapon(int weaponIndex)
     cgWeaponInfo_t *weaponInfo;
     const gitem_t *item;
     itemInfo_t *itemInfo;
-    XAnim *xanimDefinition = NULL;
-    XAnimTree *xanimTree = NULL;
+    XAnim *anims;
+    XAnimTree *tree;
+    /* The PE32 producer writes every consumed lane below but leaves each
+     * abiGap_00a word untouched; CoDUOMP.exe skips that word. */
+    DObjModel models[CG_WEAPON_DOBJ_MODEL_COUNT];
+    char handModelPath[MAX_QPATH];
+    char gunModelPath[MAX_QPATH];
+    int32_t i;
 
-    if (weaponIndex == 0) {
+    if (!weaponIndex) {
         return;
     }
 
     weapon = bg_weaponInfos[weaponIndex];
     weaponInfo = &cg_weapons[weaponIndex];
-    if (weaponInfo->registered != 0) {
+    if (weaponInfo->registered) {
         return;
     }
 
     memset(weaponInfo, 0, sizeof(*weaponInfo));
-    item = &bg_itemlist[weaponIndex];
+    weaponInfo->registered = qtrue;
+    weaponInfo->item = &bg_itemlist[weaponIndex];
+    item = weaponInfo->item;
     itemInfo = &cg_items[weaponIndex];
-    weaponInfo->registered = 1;
-    weaponInfo->item = item;
     CG_RegisterItemVisuals(weaponIndex);
     weaponInfo->lastRunAnim = -1;
 
-    if (weapon->gunModel[0] != '\0') {
+    if (weapon->gunModel[0]) {
         const char *animNames[WEAPON_XANIM_COUNT - 1] = {
             weapon->idleAnim, weapon->emptyIdleAnim, weapon->fireAnim,
             weapon->holdFireAnim, weapon->lastShotAnim, weapon->rechamberAnim,
@@ -56,41 +62,29 @@ void CG_RegisterWeapon(int weaponIndex)
             weapon->lmgDeployedAnim, weapon->lmgDeployAnim,
             weapon->lmgBreakdownAnim, weapon->adsUpAnim, weapon->adsDownAnim
         };
-        /* The PE32 producer writes every consumed lane below but leaves each
-         * abiGap_00a word untouched; CoDUOMP.exe skips that word. */
-        DObjModel models[CG_WEAPON_DOBJ_MODEL_COUNT];
-        char handModelPath[MAX_QPATH];
-        char gunModelPath[MAX_QPATH];
-        int32_t animIndex;
 
-        if (weapon->handModel == NULL || weapon->handModel[0] == '\0') {
-            Com_Error(
-                ERR_DROP,
-                cg_registerWeaponMissingHandError,
-                weapon->displayName);
+        if (!weapon->handModel || !weapon->handModel[0]) {
+            Com_Error(ERR_DROP, cg_registerWeaponMissingHandError, weapon->displayName);
         }
-        if (weapon->idleAnim == NULL || weapon->idleAnim[0] == '\0') {
-            Com_Error(
-                ERR_DROP,
-                cg_registerWeaponMissingIdleError,
-                weapon->displayName);
+        if (!weapon->idleAnim || !weapon->idleAnim[0]) {
+            Com_Error(ERR_DROP, cg_registerWeaponMissingIdleError, weapon->displayName);
         }
 
-        xanimDefinition = trap_XAnimCreateAnims("VIEWMODEL", WEAPON_XANIM_COUNT);
-        trap_XAnimBlend(xanimDefinition, 0, "root", 1, WEAPON_XANIM_COUNT - 1, 0);
+        anims = trap_XAnimCreateAnims("VIEWMODEL", WEAPON_XANIM_COUNT);
+        trap_XAnimBlend(anims, WEAPON_XANIM_ROOT, "root", 1, WEAPON_XANIM_COUNT - 1, 0);
 
-        for (animIndex = 1; animIndex < WEAPON_XANIM_COUNT; ++animIndex) {
-            const char *animName = animNames[animIndex - 1];
-            if (animName[0] == '\0') {
+        for (i = WEAPON_XANIM_IDLE; i < WEAPON_XANIM_COUNT; i++) {
+            const char *animName = animNames[i - 1];
+            if (!animName[0]) {
                 animName = weapon->idleAnim;
             }
             trap_XAnimPrecache(animName);
-            trap_XAnimCreate(xanimDefinition, animIndex, animName);
+            trap_XAnimCreate(anims, i, animName);
         }
 
-        xanimTree = trap_XAnimCreateTree(xanimDefinition);
-        for (animIndex = 0; animIndex < WEAPON_XANIM_COUNT; ++animIndex) {
-            weaponInfo->animRates[animIndex] = 1.0f;
+        tree = trap_XAnimCreateTree(anims);
+        for (i = 0; i < WEAPON_XANIM_COUNT; i++) {
+            weaponInfo->animRates[i] = 1.0f;
         }
 
         /* mcode (e.g. 0x30043832-0x30043843): the length is loaded via a bare
@@ -106,7 +100,7 @@ void CG_RegisterWeapon(int weaponIndex)
                 duration_ <= 0                                                       \
                     ? 0.0f                                                           \
                     : (WIDE_FLOAT)coduo_int32_from_bits((uint32_t)cgame_syscall(         \
-                          CG_XANIM_GET_LENGTH, xanimDefinition, (animNumber))) /      \
+                          CG_XANIM_GET_LENGTH, anims, (animNumber))) /                \
                           (WIDE_FLOAT)duration_;                                     \
         } while (0)
 
@@ -126,88 +120,63 @@ void CG_RegisterWeapon(int weaponIndex)
         SET_ANIM_RATE(WEAPON_XANIM_LMG_BREAKDOWN, weapon->adsOutTime);
 #undef SET_ANIM_RATE
 
-        cgame_syscall(CG_XANIM_CLEAR_TREE_GOAL_WEIGHTS, xanimTree, 0, 0);
-        cgame_syscall(CG_XANIM_SET_GOAL_WEIGHT, xanimTree, 0,
-                      CG_FloatBits(1.0f), CG_FloatBits(0.0f),
-                      CG_FloatBits(weaponInfo->animRates[0]), 1, 0);
+        cgame_syscall(CG_XANIM_CLEAR_TREE_GOAL_WEIGHTS, tree, 0, 0);
+        cgame_syscall(CG_XANIM_SET_GOAL_WEIGHT, tree, 0, CG_FloatBits(1.0f), CG_FloatBits(0.0f), CG_FloatBits(weaponInfo->animRates[0]), 1, 0);
 
-        if (weapon->adsUpAnim[0] != '\0' &&
-            trap_XAnimIsLooping(xanimDefinition, WEAPON_XANIM_ADS_UP) != 0) {
-            Com_Error(
-                ERR_DROP,
-                cg_registerWeaponLoopingAdsError,
-                weapon->adsUpAnim);
+        if (weapon->adsUpAnim[0] && trap_XAnimIsLooping(anims, WEAPON_XANIM_ADS_UP)) {
+            Com_Error(ERR_DROP, cg_registerWeaponLoopingAdsError, weapon->adsUpAnim);
         }
-        if (weapon->adsDownAnim[0] != '\0' &&
-            trap_XAnimIsLooping(xanimDefinition, WEAPON_XANIM_ADS_DOWN) != 0) {
-            Com_Error(
-                ERR_DROP,
-                cg_registerWeaponLoopingAdsError,
-                weapon->adsDownAnim);
+        if (weapon->adsDownAnim[0] && trap_XAnimIsLooping(anims, WEAPON_XANIM_ADS_DOWN)) {
+            Com_Error(ERR_DROP, cg_registerWeaponLoopingAdsError, weapon->adsDownAnim);
         }
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        if (strlen(weapon->handModel) >
-            sizeof(handModelPath) - sizeof("xmodel/") ||
-            strlen(weapon->gunModel) >
-            sizeof(gunModelPath) - sizeof("xmodel/")) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_RegisterWeapon: model path is too long");
+        if (strlen(weapon->handModel) > sizeof(handModelPath) - sizeof("xmodel/") || strlen(weapon->gunModel) > sizeof(gunModelPath) - sizeof("xmodel/")) {
+            Com_Error(ERR_DROP, "\x15" "CG_RegisterWeapon: model path is too long");
             return;
         }
-        Com_sprintf(handModelPath, sizeof(handModelPath), "xmodel/%s",
-                    weapon->handModel);
-        models[0].modelIndex = (int16_t)trap_R_RegisterModel(
-            handModelPath, CG_REGISTER_VIEW_MODEL_CATEGORY);
-        models[0].model = (XModel *)(intptr_t)cgame_syscall(
-            CG_DOBJ_WRAP_MODEL, models[0].modelIndex);
+        Com_sprintf(handModelPath, sizeof(handModelPath), "xmodel/%s", weapon->handModel);
+        models[0].modelIndex = (int16_t)trap_R_RegisterModel(handModelPath, CG_REGISTER_VIEW_MODEL_CATEGORY);
+        models[0].model = (XModel *)(intptr_t)cgame_syscall(CG_DOBJ_WRAP_MODEL, models[0].modelIndex);
         models[0].tagName = NULL;
         models[0].ignoreCollision = 0;
 
-        Com_sprintf(gunModelPath, sizeof(gunModelPath), "xmodel/%s",
-                    weapon->gunModel);
-        models[1].modelIndex = (int16_t)trap_R_RegisterModel(
-            gunModelPath, CG_REGISTER_VIEW_MODEL_CATEGORY);
-        models[1].model = (XModel *)(intptr_t)cgame_syscall(
-            CG_DOBJ_WRAP_MODEL, models[1].modelIndex);
+        Com_sprintf(gunModelPath, sizeof(gunModelPath), "xmodel/%s", weapon->gunModel);
+        models[1].modelIndex = (int16_t)trap_R_RegisterModel(gunModelPath, CG_REGISTER_VIEW_MODEL_CATEGORY);
+        models[1].model = (XModel *)(intptr_t)cgame_syscall(CG_DOBJ_WRAP_MODEL, models[1].modelIndex);
         models[1].tagName = "tag_weapon";
         models[1].ignoreCollision = 0;
 
-        trap_DObjCreate(models, CG_WEAPON_DOBJ_MODEL_COUNT, xanimTree,
-                              weaponIndex + CG_VIEW_WEAPON_DOBJ_HANDLE_BASE);
+        trap_DObjCreate(models, CG_WEAPON_DOBJ_MODEL_COUNT, tree, weaponIndex + CG_VIEW_WEAPON_DOBJ_HANDLE_BASE);
         weaponInfo->viewDObjSelf = trap_GetDObj(weaponIndex + CG_VIEW_WEAPON_DOBJ_HANDLE_BASE);
         /* 0x30043ba0..0x30043bb6: strncpy of 63 bytes (PUSH 0x3f) into the
          * 64-byte name buffer, then a NUL at name[63]. */
         Q_strncpyz(weaponInfo->name, weapon->handModel, sizeof(weaponInfo->name));
     }
 
-    if (weapon->worldModel[0] != '\0') {
-        weaponInfo->worldModelHandle = trap_R_RegisterModel(
-            weapon->worldModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
+    if (weapon->worldModel[0]) {
+        weaponInfo->worldModelHandle = trap_R_RegisterModel(weapon->worldModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
     }
-    if (weapon->worldModel[0] != '\0' && weaponInfo->worldModelHandle == 0) {
-        Com_Printf(cg_registerWeaponWorldModelWarning,
-                   weapon->worldModel);
+    if (weapon->worldModel[0] && !weaponInfo->worldModelHandle) {
+        Com_Printf(cg_registerWeaponWorldModelWarning, weapon->worldModel);
     }
 
-    weaponInfo->viewModelHandle =
-        weapon->viewModel[0] != '\0'
-            ? trap_R_RegisterModel(weapon->viewModel, CG_REGISTER_WEAPON_MODEL_CATEGORY)
-            : 0;
-    weaponInfo->pickupModelHandle =
-        weapon->pickupModel[0] != '\0'
-            ? trap_R_RegisterModel(weapon->pickupModel, CG_REGISTER_WEAPON_MODEL_CATEGORY)
-            : 0;
+    if (weapon->viewModel[0]) {
+        weaponInfo->viewModelHandle = trap_R_RegisterModel(weapon->viewModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
+    } else {
+        weaponInfo->viewModelHandle = 0;
+    }
+    if (weapon->pickupModel[0]) {
+        weaponInfo->pickupModelHandle = trap_R_RegisterModel(weapon->pickupModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
+    } else {
+        weaponInfo->pickupModelHandle = 0;
+    }
 
-    weaponInfo->itemHudIconShader =
-        trap_R_RegisterShader(item->hudIcon, CG_REGISTER_WEAPON_SHADER_SORT);
-    weaponInfo->itemSelectIconShader =
-        trap_R_RegisterShader(va("%s_select", item->hudIcon),
-                            CG_REGISTER_WEAPON_SHADER_SORT);
-    weaponInfo->itemAmmoIconShader =
-        trap_R_RegisterShader(item->ammoIcon, CG_REGISTER_WEAPON_SHADER_SORT);
+    weaponInfo->itemHudIconShader = trap_R_RegisterShader(item->hudIcon, CG_REGISTER_WEAPON_SHADER_SORT);
+    weaponInfo->itemSelectIconShader = trap_R_RegisterShader(va("%s_select", item->hudIcon), CG_REGISTER_WEAPON_SHADER_SORT);
+    weaponInfo->itemAmmoIconShader = trap_R_RegisterShader(item->ammoIcon, CG_REGISTER_WEAPON_SHADER_SORT);
 
-    if (weapon->reticleCenter[0] != '\0') {
+    if (weapon->reticleCenter[0]) {
         if (cg.snap == NULL && cg_updateScreenActive == 0) {
             char expectedUsageString[CG_LOADING_CVAR_BUFFER_SIZE];
             int32_t levelShot = 0;
@@ -287,7 +256,7 @@ void CG_RegisterWeapon(int weaponIndex)
             (intptr_t)weapon->reticleCenter,
             CG_REGISTER_WEAPON_SHADER_SORT);
     }
-    if (weapon->reticleSide[0] != '\0') {
+    if (weapon->reticleSide[0]) {
         if (cg.snap == NULL && cg_updateScreenActive == 0) {
             char expectedUsageString[CG_LOADING_CVAR_BUFFER_SIZE];
             int32_t levelShot = 0;
@@ -358,7 +327,7 @@ void CG_RegisterWeapon(int weaponIndex)
             (intptr_t)weapon->reticleSide,
             CG_REGISTER_WEAPON_SHADER_SORT);
     }
-    if (weapon->adsOverlayShader[0] != '\0') {
+    if (weapon->adsOverlayShader[0]) {
         if (cg.snap == NULL && cg_updateScreenActive == 0) {
             char expectedUsageString[CG_LOADING_CVAR_BUFFER_SIZE];
             int32_t levelShot = 0;
@@ -430,10 +399,10 @@ void CG_RegisterWeapon(int weaponIndex)
             CG_REGISTER_WEAPON_SHADER_SORT);
     }
 
-    if (weapon->viewFlashEffect[0] != '\0') {
+    if (weapon->viewFlashEffect[0]) {
         weaponInfo->viewFlashEffect = (uint32_t)trap_FX_RegisterEffect(weapon->viewFlashEffect);
     }
-    if (weapon->worldFlashEffect[0] != '\0') {
+    if (weapon->worldFlashEffect[0]) {
         weaponInfo->worldFlashEffect = (uint32_t)trap_FX_RegisterEffect(weapon->worldFlashEffect);
     }
 
@@ -448,12 +417,12 @@ void CG_RegisterWeapon(int weaponIndex)
     weaponInfo->reloadStartSound = trap_Com_SoundAliasString(weapon->reloadStartSound);
     weaponInfo->reloadEndSound = trap_Com_SoundAliasString(weapon->reloadEndSound);
     weaponInfo->raiseSound = trap_Com_SoundAliasString(weapon->raiseSound);
-    if (weaponInfo->raiseSound == 0) {
+    if (!weaponInfo->raiseSound) {
         weaponInfo->raiseSound = trap_Com_SoundAliasString("weap_raise");
     }
     weaponInfo->altSwitchSound = trap_Com_SoundAliasString(weapon->altSwitchSound);
     weaponInfo->putawaySound = trap_Com_SoundAliasString(weapon->putawaySound);
-    if (weaponInfo->putawaySound == 0) {
+    if (!weaponInfo->putawaySound) {
         weaponInfo->putawaySound = trap_Com_SoundAliasString("weap_putaway");
     }
     weaponInfo->noteTrackSoundA = trap_Com_SoundAliasString(weapon->noteTrackSoundA);
@@ -467,127 +436,90 @@ void CG_RegisterWeapon(int weaponIndex)
     weaponInfo->deploySound = trap_Com_SoundAliasString(weapon->deploySound);
     weaponInfo->breakdownSound = trap_Com_SoundAliasString(weapon->breakdownSound);
 
-    if (itemInfo->pickupSound == NULL) {
+    if (!itemInfo->pickupSound) {
         itemInfo->pickupSound = trap_Com_SoundAliasString("weap_pickup");
     }
     itemInfo->pickupSoundAlt = trap_Com_SoundAliasString(weapon->ammoPickupSound);
-    if (itemInfo->pickupSoundAlt == NULL) {
+    if (!itemInfo->pickupSoundAlt) {
         itemInfo->pickupSoundAlt = trap_Com_SoundAliasString("weap_ammo_pickup");
     }
-    if (weapon->shellEjectEffect[0] != '\0') {
+
+    if (weapon->shellEjectEffect[0]) {
         weaponInfo->shellEjectEffect = (uint32_t)trap_FX_RegisterEffect(weapon->shellEjectEffect);
     }
-    if (weapon->lastShotEjectEffect[0] != '\0') {
+    if (weapon->lastShotEjectEffect[0]) {
         weaponInfo->lastShotEjectEffect = (uint32_t)trap_FX_RegisterEffect(weapon->lastShotEjectEffect);
     } else {
         weaponInfo->lastShotEjectEffect = weaponInfo->shellEjectEffect;
     }
 
-    if (weapon->clipModel[0] != '\0') {
-        weaponInfo->clipModelHandle = trap_R_RegisterModel(
-            weapon->clipModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
-        if (weaponInfo->clipModelHandle == 0) {
-            CG_Error(
-                cg_registerWeaponInvalidProjectileModel,
-                weapon->pickupName, weapon->worldModel);
+    if (weapon->clipModel[0]) {
+        weaponInfo->clipModelHandle = trap_R_RegisterModel(weapon->clipModel, CG_REGISTER_WEAPON_MODEL_CATEGORY);
+        if (!weaponInfo->clipModelHandle) {
+            CG_Error(cg_registerWeaponInvalidProjectileModel, weapon->pickupName, weapon->worldModel);
         }
     }
-    if (weapon->projectileExplosionEffect[0] != '\0') {
+    if (weapon->projectileExplosionEffect[0]) {
         weaponInfo->projectileExplosionEffect = (uint32_t)trap_FX_RegisterEffect(weapon->projectileExplosionEffect);
     }
-    weaponInfo->projectileExplosionSound =
-        trap_Com_SoundAliasString(weapon->projectileExplosionSound);
-    if (weapon->projectileTrailEffect[0] != '\0') {
+    weaponInfo->projectileExplosionSound = trap_Com_SoundAliasString(weapon->projectileExplosionSound);
+    if (weapon->projectileTrailEffect[0]) {
         weaponInfo->projectileTrailEffect = (uint32_t)trap_FX_RegisterEffect(weapon->projectileTrailEffect);
     }
-    weaponInfo->projectileDLight =
-        (float)(WIDE_FLOAT)coduo_int32_from_bits((uint32_t)weapon->projectileDLight);
+    weaponInfo->projectileDLight = (float)(WIDE_FLOAT)coduo_int32_from_bits((uint32_t)weapon->projectileDLight);
 
-    if (weapon->hudIcon[0] != '\0') {
-        weaponInfo->hudIconShader = trap_R_RegisterShader(
-            weapon->hudIcon, CG_REGISTER_WEAPON_SHADER_SORT);
+    if (weapon->hudIcon[0]) {
+        weaponInfo->hudIconShader = trap_R_RegisterShader(weapon->hudIcon, CG_REGISTER_WEAPON_SHADER_SORT);
         cgs.media.weaponHudIcons[weaponIndex] = (qhandle_t)weaponInfo->hudIconShader;
     } else {
-        cgs.media.weaponHudIcons[weaponIndex] =
-            cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE];
+        cgs.media.weaponHudIcons[weaponIndex] = cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE];
     }
-    if (weapon->killIcon[0] != '\0') {
-        (void)trap_R_RegisterShader(weapon->killIcon,
-                                       CG_REGISTER_WEAPON_SHADER_SORT);
+    if (weapon->killIcon[0]) {
+        (void)trap_R_RegisterShader(weapon->killIcon, CG_REGISTER_WEAPON_SHADER_SORT);
     }
-    if (weapon->modeIcon[0] != '\0') {
-        weaponInfo->modeIconShader = trap_R_RegisterShader(
-            weapon->modeIcon, CG_REGISTER_WEAPON_SHADER_SORT);
+    if (weapon->modeIcon[0]) {
+        weaponInfo->modeIconShader = trap_R_RegisterShader(weapon->modeIcon, CG_REGISTER_WEAPON_SHADER_SORT);
     }
-    if (weapon->ammoIcon[0] != '\0') {
-        weaponInfo->ammoIconShader = trap_R_RegisterShader(
-            weapon->ammoIcon, CG_REGISTER_WEAPON_SHADER_SORT);
+    if (weapon->ammoIcon[0]) {
+        weaponInfo->ammoIconShader = trap_R_RegisterShader(weapon->ammoIcon, CG_REGISTER_WEAPON_SHADER_SORT);
         cgs.media.weaponAmmoIcons[weaponIndex] = (qhandle_t)weaponInfo->ammoIconShader;
     } else {
-        cgs.media.weaponAmmoIcons[weaponIndex] =
-            cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE];
+        cgs.media.weaponAmmoIcons[weaponIndex] = cgs.media.usableHintShaders[CURSOR_HINT_ACTIVATE];
     }
 
-    {
-        const char *reference = weapon->displayName;
-        const char *translated = (const char *)(intptr_t)cgame_syscall(
-            CG_SE_TRANSLATE_REFERENCE, (intptr_t)reference);
-
-        if (translated == NULL) {
-            if (cg_languagewarnings.integer != 0) {
-                if (cg_languagewarningsaserrors.integer != 0) {
-                    Com_Error(ERR_LOCALIZATION,
-                                       cg_registerWeaponErrorDisplayName,
-                                       weapon->pickupName, reference);
-                } else {
-                    Com_Printf(cg_registerWeaponWarnDisplayName,
-                               weapon->pickupName, reference);
-                }
+    weaponInfo->displayName = (const char *)(intptr_t)cgame_syscall(CG_SE_TRANSLATE_REFERENCE, (intptr_t)weapon->displayName);
+    if (!weaponInfo->displayName) {
+        if (cg_languagewarnings.integer) {
+            if (cg_languagewarningsaserrors.integer) {
+                Com_Error(ERR_LOCALIZATION, cg_registerWeaponErrorDisplayName, weapon->pickupName, weapon->displayName);
+            } else {
+                Com_Printf(cg_registerWeaponWarnDisplayName, weapon->pickupName, weapon->displayName);
             }
-            translated = reference;
         }
-        weaponInfo->displayName = translated;
+        weaponInfo->displayName = weapon->displayName;
     }
 
-    {
-        const char *reference = weapon->modeName;
-        const char *translated = (const char *)(intptr_t)cgame_syscall(
-            CG_SE_TRANSLATE_REFERENCE, (intptr_t)reference);
-
-        if (translated == NULL) {
-            if (cg_languagewarnings.integer != 0) {
-                if (cg_languagewarningsaserrors.integer != 0) {
-                    Com_Error(ERR_LOCALIZATION,
-                                       cg_registerWeaponErrorModeName,
-                                       weapon->pickupName, reference);
-                } else {
-                    Com_Printf(cg_registerWeaponWarnModeName,
-                               weapon->pickupName, reference);
-                }
+    weaponInfo->modeName = (const char *)(intptr_t)cgame_syscall(CG_SE_TRANSLATE_REFERENCE, (intptr_t)weapon->modeName);
+    if (!weaponInfo->modeName) {
+        if (cg_languagewarnings.integer) {
+            if (cg_languagewarningsaserrors.integer) {
+                Com_Error(ERR_LOCALIZATION, cg_registerWeaponErrorModeName, weapon->pickupName, weapon->modeName);
+            } else {
+                Com_Printf(cg_registerWeaponWarnModeName, weapon->pickupName, weapon->modeName);
             }
-            translated = reference;
         }
-        weaponInfo->modeName = translated;
+        weaponInfo->modeName = weapon->modeName;
     }
 
-    {
-        const char *reference = weapon->aiOverlayDescription;
-        const char *translated = (const char *)(intptr_t)cgame_syscall(
-            CG_SE_TRANSLATE_REFERENCE, (intptr_t)reference);
-
-        if (translated == NULL) {
-            if (cg_languagewarnings.integer != 0) {
-                if (cg_languagewarningsaserrors.integer != 0) {
-                    Com_Error(ERR_LOCALIZATION,
-                                       cg_registerWeaponErrorAiOverlay,
-                                       weapon->pickupName, reference);
-                } else {
-                    Com_Printf(cg_registerWeaponWarnAiOverlay,
-                               weapon->pickupName, reference);
-                }
+    weaponInfo->aiOverlayDescription = (const char *)(intptr_t)cgame_syscall(CG_SE_TRANSLATE_REFERENCE, (intptr_t)weapon->aiOverlayDescription);
+    if (!weaponInfo->aiOverlayDescription) {
+        if (cg_languagewarnings.integer) {
+            if (cg_languagewarningsaserrors.integer) {
+                Com_Error(ERR_LOCALIZATION, cg_registerWeaponErrorAiOverlay, weapon->pickupName, weapon->aiOverlayDescription);
+            } else {
+                Com_Printf(cg_registerWeaponWarnAiOverlay, weapon->pickupName, weapon->aiOverlayDescription);
             }
-            translated = reference;
         }
-        weaponInfo->aiOverlayDescription = translated;
+        weaponInfo->aiOverlayDescription = weapon->aiOverlayDescription;
     }
 }

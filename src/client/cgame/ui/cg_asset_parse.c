@@ -10,130 +10,172 @@
 
 #include "client/cgame/client_recovered.h"
 
-enum {
-    UI_STRING_COMPARE_LIMIT = 99999
-};
-
-#define ASSET_TOKEN_IS(text_) \
-    (Q_stricmpn((text_), token.string, UI_STRING_COMPARE_LIMIT) == 0)
-#define READ_ASSET_TOKEN() trap_PC_ReadToken(sourceHandle, &token)
-
-qboolean CG_Asset_Parse(int32_t sourceHandle, int32_t loadMode)
+qboolean CG_Asset_Parse(int32_t handle, int32_t loadMode)
 {
     pc_token_t token;
-    const char *name;
+    const char *tempStr;
     int pointSize;
 
-    if (!READ_ASSET_TOKEN() || !ASSET_TOKEN_IS("{")) {
+    if (!trap_PC_ReadToken(handle, &token)) {
+        return qfalse;
+    }
+    if (Q_stricmp(token.string, "{") != 0) {
         return qfalse;
     }
 
-    while (READ_ASSET_TOKEN()) {
-        if (ASSET_TOKEN_IS("}")) {
+    while (1) {
+        if (!trap_PC_ReadToken(handle, &token)) {
+            return qfalse;
+        }
+
+        if (Q_stricmp(token.string, "}") == 0) {
             return qtrue;
         }
 
-        if (ASSET_TOKEN_IS("font")) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+        if (Q_stricmp(token.string, "font") == 0) {
+            if (!PC_String_Parse(handle, &tempStr) || !PC_Int_Parse(handle, &pointSize)) {
                 return qfalse;
             }
-            cgDC.registerFont(name, pointSize, &cgDC.textFont, loadMode);
-        } else if (ASSET_TOKEN_IS("smallFont")) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            cgDC.registerFont(tempStr, pointSize, &cgDC.textFont, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "smallFont") == 0) {
+            if (!PC_String_Parse(handle, &tempStr) || !PC_Int_Parse(handle, &pointSize)) {
                 return qfalse;
             }
-            cgDC.registerFont(name, pointSize, &cgDC.smallFont, loadMode);
-        } else if (ASSET_TOKEN_IS("bigfont")) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            cgDC.registerFont(tempStr, pointSize, &cgDC.smallFont, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "bigfont") == 0) {
+            if (!PC_String_Parse(handle, &tempStr) || !PC_Int_Parse(handle, &pointSize)) {
                 return qfalse;
             }
-            cgDC.registerFont(name, pointSize, &cgDC.bigFont, loadMode);
-        } else if (ASSET_TOKEN_IS("extrabigfont")) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            cgDC.registerFont(tempStr, pointSize, &cgDC.bigFont, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "extrabigfont") == 0) {
+            if (!PC_String_Parse(handle, &tempStr) || !PC_Int_Parse(handle, &pointSize)) {
                 return qfalse;
             }
-            cgDC.registerFont(name, pointSize, &cgDC.extraBigFont, loadMode);
-        } else if (ASSET_TOKEN_IS("boldFont")) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            cgDC.registerFont(tempStr, pointSize, &cgDC.extraBigFont, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "boldFont") == 0) {
+            if (!PC_String_Parse(handle, &tempStr) || !PC_Int_Parse(handle, &pointSize)) {
                 return qfalse;
             }
-            cgDC.registerFont(name, pointSize, &cgDC.boldFont, loadMode);
-        } else if (ASSET_TOKEN_IS("consoleFont")) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            cgDC.registerFont(tempStr, pointSize, &cgDC.boldFont, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "consoleFont") == 0) {
+            if (!PC_String_Parse(handle, &tempStr) || !PC_Int_Parse(handle, &pointSize)) {
                 return qfalse;
             }
-            cgDC.registerFont(name, pointSize, &cgDC.consoleFont, loadMode);
-        } else if (ASSET_TOKEN_IS("gradientbar")) {
-            if (!PC_String_Parse(sourceHandle, &name)) {
+            cgDC.registerFont(tempStr, pointSize, &cgDC.consoleFont, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "gradientbar") == 0) {
+            if (!PC_String_Parse(handle, &tempStr)) {
                 return qfalse;
             }
-            cgDC.gradientBar = trap_R_RegisterShaderNoMip(name, loadMode);
-        } else if (ASSET_TOKEN_IS("menuEnterSound")) {
-            if (!PC_String_Parse(sourceHandle, &name)) {
+            cgDC.gradientBar = trap_R_RegisterShaderNoMip(tempStr, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "menuEnterSound") == 0) {
+            if (!PC_String_Parse(handle, &tempStr)) {
                 return qfalse;
             }
-            cgDC.menuEnterSound = trap_Com_SoundAliasString(name);
-        } else if (ASSET_TOKEN_IS("menuExitSound")) {
-            if (!PC_String_Parse(sourceHandle, &name)) {
+            cgDC.menuEnterSound = trap_Com_SoundAliasString(tempStr);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "menuExitSound") == 0) {
+            if (!PC_String_Parse(handle, &tempStr)) {
                 return qfalse;
             }
-            cgDC.menuExitSound = trap_Com_SoundAliasString(name);
-        } else if (ASSET_TOKEN_IS("itemFocusSound")) {
-            if (!PC_String_Parse(sourceHandle, &name)) {
+            cgDC.menuExitSound = trap_Com_SoundAliasString(tempStr);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "itemFocusSound") == 0) {
+            if (!PC_String_Parse(handle, &tempStr)) {
                 return qfalse;
             }
-            cgDC.itemFocusSound = trap_Com_SoundAliasString(name);
-        } else if (ASSET_TOKEN_IS("menuBuzzSound")) {
-            if (!PC_String_Parse(sourceHandle, &name)) {
+            cgDC.itemFocusSound = trap_Com_SoundAliasString(tempStr);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "menuBuzzSound") == 0) {
+            if (!PC_String_Parse(handle, &tempStr)) {
                 return qfalse;
             }
-            cgDC.menuBuzzSound = trap_Com_SoundAliasString(name);
-        } else if (ASSET_TOKEN_IS("cursor")) {
-            if (!PC_String_Parse(sourceHandle, &cgDC.cursorName)) {
+            cgDC.menuBuzzSound = trap_Com_SoundAliasString(tempStr);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "cursor") == 0) {
+            if (!PC_String_Parse(handle, &cgDC.cursorName)) {
                 return qfalse;
             }
-            cgDC.cursor =
-                trap_R_RegisterShaderNoMip(cgDC.cursorName, loadMode);
-        } else if (ASSET_TOKEN_IS("fadeClamp")) {
-            if (!PC_Float_Parse(sourceHandle, &cgDC.menuFadeClamp)) {
+            cgDC.cursor = trap_R_RegisterShaderNoMip(cgDC.cursorName, loadMode);
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "fadeClamp") == 0) {
+            if (!PC_Float_Parse(handle, &cgDC.menuFadeClamp)) {
                 return qfalse;
             }
-        } else if (ASSET_TOKEN_IS("fadeCycle")) {
-            if (!PC_Int_Parse(sourceHandle, &cgDC.menuFadeCycle)) {
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "fadeCycle") == 0) {
+            if (!PC_Int_Parse(handle, &cgDC.menuFadeCycle)) {
                 return qfalse;
             }
-        } else if (ASSET_TOKEN_IS("fadeAmount")) {
-            if (!PC_Float_Parse(sourceHandle, &cgDC.menuFadeAmountOut)) {
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "fadeAmount") == 0) {
+            if (!PC_Float_Parse(handle, &cgDC.menuFadeAmountOut)) {
                 return qfalse;
             }
-        } else if (ASSET_TOKEN_IS("fadeInAmount")) {
-            if (!PC_Float_Parse(sourceHandle, &cgDC.menuFadeAmountIn)) {
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "fadeInAmount") == 0) {
+            if (!PC_Float_Parse(handle, &cgDC.menuFadeAmountIn)) {
                 return qfalse;
             }
-        } else if (ASSET_TOKEN_IS("shadowX")) {
-            if (!PC_Float_Parse(sourceHandle, &cgDC.shadowX)) {
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "shadowX") == 0) {
+            if (!PC_Float_Parse(handle, &cgDC.shadowX)) {
                 return qfalse;
             }
-        } else if (ASSET_TOKEN_IS("shadowY")) {
-            if (!PC_Float_Parse(sourceHandle, &cgDC.shadowY)) {
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "shadowY") == 0) {
+            if (!PC_Float_Parse(handle, &cgDC.shadowY)) {
                 return qfalse;
             }
-        } else if (ASSET_TOKEN_IS("shadowColor")) {
-            if (!PC_Color_Parse(sourceHandle, cgDC.shadowColor)) {
+            continue;
+        }
+
+        if (Q_stricmp(token.string, "shadowColor") == 0) {
+            if (!PC_Color_Parse(handle, cgDC.shadowColor)) {
                 return qfalse;
             }
             cgDC.shadowFadeClamp = cgDC.shadowColor[3];
+            continue;
         }
     }
-
-    return qfalse;
 }
-
-#undef READ_ASSET_TOKEN
-#undef ASSET_TOKEN_IS

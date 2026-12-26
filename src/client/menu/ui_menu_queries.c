@@ -34,118 +34,96 @@ enum { MENU_NAME_COMPARE_LIMIT = 99999 };
  * 0x4003568c.
  */
 
-itemDef_t *Menu_FindItemByName(menuDef_t *menu, const char *name)
+itemDef_t *Menu_FindItemByName(menuDef_t *menu, const char *p)
 {
-    int32_t itemCount;
-    int32_t index;
+    int32_t i;
 
-    if (menu == NULL || name == NULL) {
+    if (menu == NULL || p == NULL) {
         return NULL;
     }
 
-    itemCount = menu->itemCount;
-    for (index = 0; index < itemCount; ++index) {
-        itemDef_t *item = menu->items[index];
-
-        if (item->window.name != NULL &&
-            Q_stricmpn(name, item->window.name,
-                       MENU_NAME_COMPARE_LIMIT) == 0) {
-            return menu->items[index];
+    for (i = 0; i < menu->itemCount; i++) {
+        if (menu->items[i]->window.name != NULL && Q_stricmpn(p, menu->items[i]->window.name, MENU_NAME_COMPARE_LIMIT) == 0) {
+            return menu->items[i];
         }
     }
+
     return NULL;
 }
 
 int32_t Menu_ItemsMatchingGroup(menuDef_t *menu, const char *name)
 {
-    const char *wildcard = strstr(name, "*");
-    int32_t wildcardOffset =
-        wildcard == NULL ? -1 : (int32_t)(wildcard - name);
-    int32_t itemCount = menu->itemCount;
-    int32_t index;
+    int32_t i;
     int32_t count = 0;
+    char *pdest;
+    int32_t wildcard = -1;
 
-    for (index = 0; index < itemCount; ++index) {
-        itemDef_t *item = menu->items[index];
-        qboolean matches;
+    pdest = strstr(name, "*");
+    if (pdest) {
+        wildcard = (int32_t)(pdest - name);
+    }
 
-        if (wildcardOffset >= 0) {
+    for (i = 0; i < menu->itemCount; i++) {
+        if (wildcard >= 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            matches =
-                (item->window.name != NULL &&
-                 Q_strncmp(item->window.name, name, wildcardOffset) == 0) ||
-                (item->window.group != NULL &&
-                 Q_strncmp(item->window.group, name, wildcardOffset) == 0);
+            if ((menu->items[i]->window.name != NULL && Q_strncmp(menu->items[i]->window.name, name, wildcard) == 0) ||
+                (menu->items[i]->window.group != NULL && Q_strncmp(menu->items[i]->window.group, name, wildcard) == 0)) {
+                count++;
+            }
         } else {
-            matches =
-                (item->window.name != NULL && name != NULL &&
-                 Q_stricmpn(item->window.name, name,
-                            MENU_NAME_COMPARE_LIMIT) == 0) ||
-                (item->window.group != NULL && name != NULL &&
-                 Q_stricmpn(item->window.group, name,
-                            MENU_NAME_COMPARE_LIMIT) == 0);
-        }
-        if (matches) {
-            ++count;
+            if ((menu->items[i]->window.name != NULL && name != NULL && Q_stricmpn(menu->items[i]->window.name, name, MENU_NAME_COMPARE_LIMIT) == 0) ||
+                (menu->items[i]->window.group != NULL && name != NULL && Q_stricmpn(menu->items[i]->window.group, name, MENU_NAME_COMPARE_LIMIT) == 0)) {
+                count++;
+            }
         }
     }
     return count;
 }
 
-itemDef_t *Menu_GetMatchingItemByNumber(menuDef_t *menu, const char *name,
-                                        int32_t requestedIndex)
+itemDef_t *Menu_GetMatchingItemByNumber(menuDef_t *menu, const char *name, int32_t index)
 {
-    const char *wildcard = strstr(name, "*");
-    int32_t wildcardOffset =
-        wildcard == NULL ? -1 : (int32_t)(wildcard - name);
-    int32_t itemCount = menu->itemCount;
-    int32_t index;
-    int32_t matchIndex = 0;
+    int32_t i;
+    int32_t count = 0;
+    char *pdest;
+    int32_t wildcard = -1;
 
-    for (index = 0; index < itemCount; ++index) {
-        itemDef_t *item = menu->items[index];
-        qboolean matches;
+    pdest = strstr(name, "*");
+    if (pdest) {
+        wildcard = (int32_t)(pdest - name);
+    }
 
-        if (wildcardOffset >= 0) {
+    for (i = 0; i < menu->itemCount; i++) {
+        if (wildcard >= 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            matches =
-                (item->window.name != NULL &&
-                 Q_strncmp(item->window.name, name, wildcardOffset) == 0) ||
-                (item->window.group != NULL &&
-                 Q_strncmp(item->window.group, name, wildcardOffset) == 0);
+            if ((menu->items[i]->window.name != NULL && Q_strncmp(menu->items[i]->window.name, name, wildcard) == 0) ||
+                (menu->items[i]->window.group != NULL && Q_strncmp(menu->items[i]->window.group, name, wildcard) == 0)) {
+                if (count == index) {
+                    return menu->items[i];
+                }
+                count++;
+            }
         } else {
-            matches =
-                (item->window.name != NULL && name != NULL &&
-                 Q_stricmpn(item->window.name, name,
-                            MENU_NAME_COMPARE_LIMIT) == 0) ||
-                (item->window.group != NULL && name != NULL &&
-                 Q_stricmpn(item->window.group, name,
-                            MENU_NAME_COMPARE_LIMIT) == 0);
+            if ((menu->items[i]->window.name != NULL && name != NULL && Q_stricmpn(menu->items[i]->window.name, name, MENU_NAME_COMPARE_LIMIT) == 0) ||
+                (menu->items[i]->window.group != NULL && name != NULL && Q_stricmpn(menu->items[i]->window.group, name, MENU_NAME_COMPARE_LIMIT) == 0)) {
+                if (count == index) {
+                    return menu->items[i];
+                }
+                count++;
+            }
         }
-        if (!matches) {
-            continue;
-        }
-        if (matchIndex == requestedIndex) {
-            return menu->items[index];
-        }
-        ++matchIndex;
     }
     return NULL;
 }
 
 itemDef_t *Menu_GetFocusedItem(menuDef_t *menu)
 {
-    int32_t itemCount;
-    int32_t index;
+    int32_t i;
 
-    if (menu == NULL) {
-        return NULL;
-    }
-
-    itemCount = menu->itemCount;
-    for (index = 0; index < itemCount; ++index) {
-        if ((menu->items[index]->window.flags & WINDOW_HASFOCUS) != 0) {
-            return menu->items[index];
+    if (menu) {
+        for (i = 0; i < menu->itemCount; i++) {
+            if (menu->items[i]->window.flags & WINDOW_HASFOCUS) {
+                return menu->items[i];
+            }
         }
     }
     return NULL;
@@ -166,13 +144,10 @@ qboolean Menus_MenuIsInStack(menuDef_t *menu)
 
 menuDef_t *Menus_FindByName(const char *name)
 {
-    const int32_t count = menuCount;
     int32_t index;
 
-    for (index = 0; index < count; ++index) {
-        if (Menus[index].window.name != NULL && name != NULL &&
-            Q_stricmpn(Menus[index].window.name, name,
-                       MENU_NAME_COMPARE_LIMIT) == 0) {
+    for (index = 0; index < menuCount; ++index) {
+        if (Menus[index].window.name != NULL && name != NULL && Q_stricmpn(Menus[index].window.name, name, MENU_NAME_COMPARE_LIMIT) == 0) {
             return &Menus[index];
         }
     }

@@ -54,212 +54,200 @@ enum { CG_LASER_MAX_LEN = 4000, CG_LASER_FADE_DIST = 700 };
 
 void CG_Missile(centity_t *cent /* EBX */)
 {
-    /* Exact SFxBoltInfo local at ESP+0x20, later passed to
-     * CG_PLAY_EFFECT_ON_TAG. */
-    sfx_bolt_info_t boltInfo;
+    entityState_t *s1;
+    cgWeaponInfo_t *weapon;
+    struct DObj_s *obj;
+    refEntity_t ent;
+    uint32_t xBits;
+    uint32_t yBits;
+    uint32_t zBits;
+    uint32_t flashRenderFx;
+
+    s1 = &cent->currentState;
 
     /* 0x3001edc3: MOV AL,[EBX+8]; TEST AL,AL; JS -> the low byte's sign bit is
      * EF_NODRAW (0x80). A drawn-suppressed entity skips straight to the epilogue. */
-    if (cent->currentState.eFlags & EF_NODRAW)
+    if (s1->eFlags & EF_NODRAW)
         return;
 
     /* 0x3001edd0: clamp the weapon index into the registered range. The compare is
      * signed (JLE), against bg_numWeapons (0x30134cd4); an out-of-range index is
      * reset to 0 (the default/none weapon). */
-    if (cent->currentState.weapon > bg_numWeapons)
-        cent->currentState.weapon = 0;
+    if (s1->weapon > bg_numWeapons)
+        s1->weapon = 0;
 
-    /* 0x3001ede8: wi = &cg_weapons[weaponIndex] (IMUL idx,0x1c4; ADD base). */
-    cgWeaponInfo_t *wi = &cg_weapons[cent->currentState.weapon];
+    /* 0x3001ede8: weapon = &cg_weapons[weaponIndex] (IMUL idx,0x1c4; ADD base). */
+    weapon = &cg_weapons[s1->weapon];
 
     /* 0x3001edfa: play the muzzle-flash local sound when this weapon defines one.
-     * ECX = &cent->lerpOrigin (channel object), EAX = wi->flashSound (soundName),
+     * ECX = &cent->lerpOrigin (channel object), EAX = weapon->flashSound (soundName),
      * one stack arg = cent->currentState.number. */
-    if (wi->projectileSound != 0) {
-        CG_PlaySoundAliasByName(cent->currentState.number, &cent->lerpOrigin,
-                                wi->projectileSound);
-    }
+    if (weapon->projectileSound)
+        CG_PlaySoundAliasByName(s1->number, &cent->lerpOrigin, weapon->projectileSound);
 
     /* 0x3001ee15: the view-facing beam is only emitted when this weapon carries a
      * first muzzle-effect resource; otherwise skip straight to the anim-tree /
      * refEntity phase at label_addModel (0x3001efa9). */
-    if (wi->projectileSoundBlend1 != 0) {
+    if (weapon->projectileSoundBlend1) {
+        snd_alias_t *alias0;
+        snd_alias_t *alias1;
+
         /* 0x3001ee29: register both muzzle-effect resources into engine handles via
          * CG_COM_PICK_SOUND_ALIAS (trap 0xc4: name, channelObj = &cent->lerpOrigin). */
-        snd_alias_t *alias0 = trap_Com_PickSoundAlias(
-            wi->projectileSoundBlend1, cent->lerpOrigin);
-        snd_alias_t *alias1 = trap_Com_PickSoundAlias(
-            wi->projectileSoundBlend2, cent->lerpOrigin);
+        alias0 = trap_Com_PickSoundAlias(weapon->projectileSoundBlend1, cent->lerpOrigin);
+        alias1 = trap_Com_PickSoundAlias(weapon->projectileSoundBlend2, cent->lerpOrigin);
 
         /* 0x3001ee55/0x3001ee61: both handles must be live to draw the beam. */
-        if (alias0 != NULL && alias1 != NULL) {
+        if (alias0 && alias1) {
+            vec3_t toCamera;
+            vec3_t dir;
+            float dist;
+            WIDE_FLOAT mag;
+            WIDE_FLOAT dot;
+            float alpha;
+
             /* 0x3001ee6f/0x3001ee74/0x3001ee77 snapshot the three raw laser
              * direction dwords before the to-camera vector is finished and before
              * VectorNormalize. */
-            vec3_t laserDir;
-            memcpy(&laserDir[0], &cent->currentState.laserDir[0], sizeof(laserDir[0]));
-            memcpy(&laserDir[1], &cent->currentState.laserDir[1], sizeof(laserDir[1]));
-            memcpy(&laserDir[2], &cent->currentState.laserDir[2], sizeof(laserDir[2]));
+            memcpy(&dir[0], &s1->laserDir[0], sizeof(dir[0]));
+            memcpy(&dir[1], &s1->laserDir[1], sizeof(dir[1]));
+            memcpy(&dir[2], &s1->laserDir[2], sizeof(dir[2]));
 
             /* 0x3001ee69: toCamera = cg.refdef.vieworg - cent->lerpOrigin (the muzzle
              * origin). Computed at single precision and normalized in place; its
              * pre-normalization length is the muzzle->camera distance. */
-            vec3_t toCamera;
-            toCamera[0] = (float)((WIDE_FLOAT)cg.refdef.vieworg[0] -
-                                  (WIDE_FLOAT)cent->lerpOrigin[0]);
-            toCamera[1] = (float)((WIDE_FLOAT)cg.refdef.vieworg[1] -
-                                  (WIDE_FLOAT)cent->lerpOrigin[1]);
-            toCamera[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] -
-                                  (WIDE_FLOAT)cent->lerpOrigin[2]);
-            float camDist = VectorNormalize(toCamera);
+            toCamera[0] = (float)((WIDE_FLOAT)cg.refdef.vieworg[0] - (WIDE_FLOAT)cent->lerpOrigin[0]);
+            toCamera[1] = (float)((WIDE_FLOAT)cg.refdef.vieworg[1] - (WIDE_FLOAT)cent->lerpOrigin[1]);
+            toCamera[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] - (WIDE_FLOAT)cent->lerpOrigin[2]);
+            dist = VectorNormalize(toCamera);
 
             /* 0x3001eeb7..0x3001eee0: clamp the laser direction's length to
-             * CG_LASER_MAX_LEN. mag = |laserDir| (single precision, FSQRT). The FCOMP
+             * CG_LASER_MAX_LEN. mag = |dir| (single precision, FSQRT). The FCOMP
              * vs 4000.0 sets ZF|CF for mag <= 4000; TEST AH,0x41 / JNZ then skips the
              * clamp in that case. */
-            /* mag = |laserDir|: the DLL runs the sum-of-squares straight into an
+            /* mag = |dir|: the DLL runs the sum-of-squares straight into an
              * inline FSQRT (0x3001eed3) and FCOMPs the UNROUNDED st0 against 4000.0f
              * (0x3001eed5) with no float store -- so mag stays long double and the
              * root is sqrtl (no result rounding). */
-            WIDE_FLOAT mag = sqrtl(
-                (WIDE_FLOAT)laserDir[2] * (WIDE_FLOAT)laserDir[2] +
-                (WIDE_FLOAT)laserDir[1] * (WIDE_FLOAT)laserDir[1] +
-                (WIDE_FLOAT)laserDir[0] * (WIDE_FLOAT)laserDir[0]);
+            mag = sqrtl((WIDE_FLOAT)dir[2] * (WIDE_FLOAT)dir[2] + (WIDE_FLOAT)dir[1] * (WIDE_FLOAT)dir[1] +
+                        (WIDE_FLOAT)dir[0] * (WIDE_FLOAT)dir[0]);
             if (mag > (float)CG_LASER_MAX_LEN) {
-                /* 0x3001eee2: normalize laserDir in place (discard its length via
+                /* 0x3001eee2: normalize dir in place (discard its length via
                  * FSTP ST0) then scale each component to length 4000. */
-                (void)VectorNormalize(laserDir);
-                laserDir[0] = (float)((WIDE_FLOAT)laserDir[0] *
-                                      (WIDE_FLOAT)(float)CG_LASER_MAX_LEN);
-                laserDir[1] = (float)((WIDE_FLOAT)laserDir[1] *
-                                      (WIDE_FLOAT)(float)CG_LASER_MAX_LEN);
-                laserDir[2] = (float)((WIDE_FLOAT)laserDir[2] *
-                                      (WIDE_FLOAT)(float)CG_LASER_MAX_LEN);
+                (void)VectorNormalize(dir);
+                dir[0] = (float)((WIDE_FLOAT)dir[0] * (WIDE_FLOAT)(float)CG_LASER_MAX_LEN);
+                dir[1] = (float)((WIDE_FLOAT)dir[1] * (WIDE_FLOAT)(float)CG_LASER_MAX_LEN);
+                dir[2] = (float)((WIDE_FLOAT)dir[2] * (WIDE_FLOAT)(float)CG_LASER_MAX_LEN);
             }
 
-            /* 0x3001ef17: facing = dot(laserDir, toCamera). The dot, both clamps,
-             * the conditional camDist*(1/700) scale and the alpha map all run in st0
+            /* 0x3001ef17: dot = dot(dir, toCamera). The dot, both clamps,
+             * the conditional dist*(1/700) scale and the alpha map all run in st0
              * with NO float store until the single FSTP of alpha at 0x3001ef98 -- so
-             * facing stays long double and the FCOM clamps (0x3001ef33/0x3001ef4a)
+             * dot stays long double and the FCOM clamps (0x3001ef33/0x3001ef4a)
              * compare the unrounded value. */
-            WIDE_FLOAT facing =
-                (WIDE_FLOAT)laserDir[2] * (WIDE_FLOAT)toCamera[2] +
-                (WIDE_FLOAT)laserDir[1] * (WIDE_FLOAT)toCamera[1] +
-                (WIDE_FLOAT)laserDir[0] * (WIDE_FLOAT)toCamera[0];
+            dot = (WIDE_FLOAT)dir[2] * (WIDE_FLOAT)toCamera[2] + (WIDE_FLOAT)dir[1] * (WIDE_FLOAT)toCamera[1] +
+                  (WIDE_FLOAT)dir[0] * (WIDE_FLOAT)toCamera[0];
 
-            /* 0x3001ef33..0x3001ef5f: clamp facing to [-4000, 4000].
-             * FCOM vs -4000.0 / JP-skip pattern: facing < -4000 -> -4000; then
-             * FCOM vs 4000.0: facing > 4000 -> 4000. */
-            if (facing < (float)-CG_LASER_MAX_LEN)
-                facing = (float)-CG_LASER_MAX_LEN;
-            else if (facing > (float)CG_LASER_MAX_LEN)
-                facing = (float)CG_LASER_MAX_LEN;
+            /* 0x3001ef33..0x3001ef5f: clamp dot to [-4000, 4000].
+             * FCOM vs -4000.0 / JP-skip pattern: dot < -4000 -> -4000; then
+             * FCOM vs 4000.0: dot > 4000 -> 4000. */
+            if (dot < (float)-CG_LASER_MAX_LEN)
+                dot = (float)-CG_LASER_MAX_LEN;
+            else if (dot > (float)CG_LASER_MAX_LEN)
+                dot = (float)CG_LASER_MAX_LEN;
 
             /* 0x3001ef5f: when the muzzle->camera distance is under CG_LASER_FADE_DIST,
-             * scale facing by camDist / 700 (facing * camDist * (1/700)). The FCOMP vs
-             * 700.0 / JP-skip leaves facing unscaled when camDist >= 700. */
-            if (camDist < (float)CG_LASER_FADE_DIST)
-                facing = facing * (WIDE_FLOAT)camDist *
-                         (WIDE_FLOAT)CG_LASER_INV_FADE_DIST;
+             * scale dot by dist / 700 (dot * dist * (1/700)). The FCOMP vs
+             * 700.0 / JP-skip leaves dot unscaled when dist >= 700. */
+            if (dist < (float)CG_LASER_FADE_DIST)
+                dot = dot * (WIDE_FLOAT)dist * (WIDE_FLOAT)CG_LASER_INV_FADE_DIST;
 
-            /* 0x3001ef7a: alpha = (facing/4000 + 1.0) * 0.5, mapping the clamped facing
+            /* 0x3001ef7a: alpha = (dot/4000 + 1.0) * 0.5, mapping the clamped dot
              * from [-4000,4000] into [0,1]. */
-            float alpha = (float)(
-                (facing * (WIDE_FLOAT)CG_LASER_INV_MAX_LEN +
-                 (WIDE_FLOAT)1.0f) * (WIDE_FLOAT)0.5f);
+            alpha = (float)((dot * (WIDE_FLOAT)CG_LASER_INV_MAX_LEN + (WIDE_FLOAT)1.0f) * (WIDE_FLOAT)0.5f);
 
             /* 0x3001ef80..0x3001efa6: play the two selected aliases at the
              * entity's weapon origin, with alpha as the blend and timeShift 0.
              * EDX=EDI supplies &cent->lerpOrigin and ECX=0 supplies timeShift. */
-            trap_MSS_PlayBlendedSoundAliases(alias0, alias1, alpha,
-                                              cent->currentState.number,
-                                              cent->lerpOrigin, 0);
+            trap_MSS_PlayBlendedSoundAliases(alias0, alias1, alpha, s1->number, cent->lerpOrigin, 0);
         }
     }
 
     /* label_addModel (0x3001efa9): (re)bind the entity's DObj weapon anim tree.
-     * ECX-slot arg = cent->currentState.eType, EAX-slot arg = wi->clipModelHandle; ESI carries
+     * ECX-slot arg = cent->currentState.eType, EAX-slot arg = weapon->clipModelHandle; ESI carries
      * cent->currentState.number (register). Caller-cleaned; the cleanup folds into the ADD
      * ESP,0x10 after the trap-0xa5 call below. */
-    CG_PreProcess_GetDObj(cent->currentState.number, cent->currentState.eType,
-                                 wi->clipModelHandle);
+    CG_PreProcess_GetDObj(s1->number, s1->eType, weapon->clipModelHandle);
 
     /* 0x3001efbb: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number).
      * A zero handle means no DObj skeleton — nothing to draw, jump to the epilogue. */
-    struct DObj_s *dobj = trap_GetDObj(cent->currentState.number);
-    if (dobj == NULL)
+    obj = trap_GetDObj(s1->number);
+    if (!obj)
         return;
 
     /* 0x3001efd6: emit the muzzle-flash dynamic light when its intensity is nonzero.
-     * FLD 0.0 / FLD wi->projectileDLight / FUCOMPP / TEST AH,0x44 / JNP is the
+     * FLD 0.0 / FLD weapon->projectileDLight / FUCOMPP / TEST AH,0x44 / JNP is the
      * "!= 0.0" test. */
-    if (wi->projectileDLight != 0.0f) {
-        trap_R_AddLightToScene(cent->lerpOrigin,
-                               wi->projectileDLight,
-                               wi->flashLightR,
-                               wi->flashLightG,
-                               wi->flashLightB);
-    }
+    if (weapon->projectileDLight != 0.0f)
+        trap_R_AddLightToScene(cent->lerpOrigin, weapon->projectileDLight, weapon->flashLightR, weapon->flashLightG,
+                               weapon->flashLightB);
 
     /* 0x3001f016..0x3001f0a1: build and submit one RT_MODEL render entity.
      * REP STOSD zero-fills 0x27 (39) dwords = 0x9c = sizeof(refEntity_t). */
-    refEntity_t re;
-    uint32_t yBits;
     memcpy(&yBits, &cent->lerpOrigin[1], sizeof(yBits));
-    memset(&re, 0, sizeof(re));
+    memset(&ent, 0, sizeof(ent));
 
     /* 0x3001f016 snapshots Y before the clear; X and Z are loaded after it. The
      * six destination writes are raw MOVs in X/X/Y/Z/Y/Z order. */
-    uint32_t xBits;
-    uint32_t zBits;
     memcpy(&xBits, &cent->lerpOrigin[0], sizeof(xBits));
     memcpy(&zBits, &cent->lerpOrigin[2], sizeof(zBits));
-    memcpy(&re.origin[0], &xBits, sizeof(xBits));
-    memcpy(&re.oldorigin[0], &xBits, sizeof(xBits));
-    uint32_t flashRenderFx = (uint32_t)wi->flashRenderFx;
-    memcpy(&re.origin[1], &yBits, sizeof(yBits));
-    memcpy(&re.origin[2], &zBits, sizeof(zBits));
-    memcpy(&re.oldorigin[1], &yBits, sizeof(yBits));
-    memcpy(&re.oldorigin[2], &zBits, sizeof(zBits));
+    memcpy(&ent.origin[0], &xBits, sizeof(xBits));
+    memcpy(&ent.oldorigin[0], &xBits, sizeof(xBits));
+    flashRenderFx = (uint32_t)weapon->flashRenderFx;
+    memcpy(&ent.origin[1], &yBits, sizeof(yBits));
+    memcpy(&ent.origin[2], &zBits, sizeof(zBits));
+    memcpy(&ent.oldorigin[1], &yBits, sizeof(yBits));
+    memcpy(&ent.oldorigin[2], &zBits, sizeof(zBits));
 
-    /* 0x3001f046/0x3001f068/0x3001f075: renderfx = wi->flashRenderFx | RF_NOSHADOW. */
-    re.renderfx = coduo_int32_from_bits(flashRenderFx | (uint32_t)RF_NOSHADOW);
+    /* 0x3001f046/0x3001f068/0x3001f075: renderfx = weapon->flashRenderFx | RF_NOSHADOW. */
+    ent.renderfx = coduo_int32_from_bits(flashRenderFx | (uint32_t)RF_NOSHADOW);
 
-    /* 0x3001f06b/0x3001f071/0x3001f079: axis = AnglesToAxisNegRight(re.axis,
-     * cent->lerpAngles). EAX = &re.axis, EDX = &cent->lerpAngles. */
-    AnglesToAxisNegRight(re.axis, cent->lerpAngles);
+    /* 0x3001f06b/0x3001f071/0x3001f079: axis = AnglesToAxisNegRight(ent.axis,
+     * cent->lerpAngles). EAX = &ent.axis, EDX = &cent->lerpAngles. */
+    AnglesToAxisNegRight(ent.axis, cent->lerpAngles);
 
     /* 0x3001f082/0x3001f091/0x3001f098: DObj handle, owning centity, reType. */
-    re.dobj = dobj;
-    re.owner = cent;
-    re.reType = RT_MODEL;
+    ent.dobj = obj;
+    ent.owner = cent;
+    ent.reType = RT_MODEL;
 
-    /* 0x3001f089/0x3001f09c: trap_R_AddRefEntityToScene(&re). */
-    trap_R_AddRefEntityToScene(&re);
+    /* 0x3001f089/0x3001f09c: trap_R_AddRefEntityToScene(&ent). */
+    trap_R_AddRefEntityToScene(&ent);
 
     /* 0x3001f0a2: play the one-shot tag effect only if this weapon defines one and it
      * has not yet fired for this entity. */
-    if (wi->projectileTrailEffect == 0)
-        return;
-    if (cent->laserEffectStarted != 0)
-        return;
+    if (weapon->projectileTrailEffect && !cent->laserEffectStarted) {
+        /* Exact SFxBoltInfo local at ESP+0x20, later passed to
+         * CG_PLAY_EFFECT_ON_TAG. */
+        sfx_bolt_info_t bolt;
 
-    /* 0x3001f0b9: tagResult = (int32_t)cgame_syscall(CG_RESOLVE_TAG, cent->currentState.number,
-     * "tag_origin"). A negative result (signed JL) means no such tag — skip the play
-     * but still latch the started flag. */
-    /* 0x3001f0b9/0x3001f0c6 stores the entity word into the same record before
-     * resolving its bone. The previous raw int[2] reconstruction omitted this
-     * machine-code store and left the engine-facing entityNum uninitialized. */
-    boltInfo.entityNum = cent->currentState.number;
-    boltInfo.boneIndex = trap_FX_GetBoneIndex(cent->currentState.number, cg_originTagName);
-    if (boltInfo.boneIndex >= 0) {
-        /* 0x3001f0db: cgame_syscall(CG_PLAY_EFFECT_ON_TAG,
-         * wi->projectileTrailEffect, &cent->lerpOrigin, 0, &boltInfo). */
-        trap_FX_PlayEntityEffectID((int32_t)wi->projectileTrailEffect, cent->lerpOrigin, 0, &boltInfo);
+        /* 0x3001f0b9: tagResult = (int32_t)cgame_syscall(CG_RESOLVE_TAG, cent->currentState.number,
+         * "tag_origin"). A negative result (signed JL) means no such tag — skip the play
+         * but still latch the started flag. */
+        /* 0x3001f0b9/0x3001f0c6 stores the entity word into the same record before
+         * resolving its bone. The previous raw int[2] reconstruction omitted this
+         * machine-code store and left the engine-facing entityNum uninitialized. */
+        bolt.entityNum = s1->number;
+        bolt.boneIndex = trap_FX_GetBoneIndex(s1->number, cg_originTagName);
+        if (bolt.boneIndex >= 0) {
+            /* 0x3001f0db: cgame_syscall(CG_PLAY_EFFECT_ON_TAG,
+             * weapon->projectileTrailEffect, &cent->lerpOrigin, 0, &bolt). */
+            trap_FX_PlayEntityEffectID((int32_t)weapon->projectileTrailEffect, cent->lerpOrigin, 0, &bolt);
+        }
+
+        /* 0x3001f0f8: latch so the tag effect plays exactly once (ESI = 1). */
+        cent->laserEffectStarted = 1;
     }
-
-    /* 0x3001f0f8: latch so the tag effect plays exactly once (ESI = 1). */
-    cent->laserEffectStarted = 1;
 
     /* 0x3001f0fe..0x3001f113: /GS cookie verify + epilogue (omitted). */
 }

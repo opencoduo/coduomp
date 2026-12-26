@@ -19,7 +19,6 @@
  */
 float AngleDelta(float first, float second)
 {
-    const float difference =
-        (float)((WIDE_FLOAT)first - (WIDE_FLOAT)second);
+    const float difference = (float)((WIDE_FLOAT)first - (WIDE_FLOAT)second);
     return AngleNormalize180(difference);
 }

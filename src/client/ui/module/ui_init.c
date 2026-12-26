@@ -26,7 +26,7 @@ void UI_Init(void)
     UI_RegisterCvars();
     UI_InitMemory();
     trap_Cvar_Set("ui_menuFiles", "ui_mp/menus.txt");
-    trap_GetGlconfig(&uiInfo.context.glConfig);
+    trap_GetGlconfig(&uiInfo.uiDC.glConfig);
 
     /* Machine code multiplies by the pre-rounded float reciprocals
      * 1/480 (0x40035a48) and 1/640 (0x40035a44), not a runtime divide;
@@ -35,92 +35,92 @@ void UI_Init(void)
      * reused for bias) with no intermediate float store, so there is
      * no (float) cast on them: an explicit cast would round the operand the
      * DLL keeps exact in 80-bit (Class 4). */
-    uiInfo.context.yscale =
-        uiInfo.context.glConfig.vidHeight * (1.0f / 480.0f);
-    uiInfo.context.xscale =
-        uiInfo.context.glConfig.vidWidth * (1.0f / 640.0f);
-    if (uiInfo.context.glConfig.vidWidth * 480 >
-        uiInfo.context.glConfig.vidHeight * 640) {
+    uiInfo.uiDC.yscale =
+        uiInfo.uiDC.glConfig.vidHeight * (1.0f / 480.0f);
+    uiInfo.uiDC.xscale =
+        uiInfo.uiDC.glConfig.vidWidth * (1.0f / 640.0f);
+    if (uiInfo.uiDC.glConfig.vidWidth * 480 >
+        uiInfo.uiDC.glConfig.vidHeight * 640) {
         /* 0x4000f97a..0x4000f98a: the aspect product and difference stay on
          * the x87 stack until the bias store. */
-        uiInfo.context.bias = (float)(
-            ((WIDE_FLOAT)uiInfo.context.glConfig.vidWidth -
-             (WIDE_FLOAT)uiInfo.context.glConfig.vidHeight *
+        uiInfo.uiDC.bias = (float)(
+            ((WIDE_FLOAT)uiInfo.uiDC.glConfig.vidWidth -
+             (WIDE_FLOAT)uiInfo.uiDC.glConfig.vidHeight *
                  (4.0f / 3.0f)) * 0.5f);
     } else {
-        uiInfo.context.bias = 0.0f;
+        uiInfo.uiDC.bias = 0.0f;
     }
 
-    uiInfo.context.registerShaderNoMip = trap_R_RegisterShaderNoMip;
-    uiInfo.context.setColor = UI_SetColor;
-    uiInfo.context.drawHandlePic = UI_DrawHandlePic;
-    uiInfo.context.drawStretchPic = trap_R_DrawStretchPic;
-    uiInfo.context.drawText = trap_R_Text_Paint;
-    uiInfo.context.textWidth = trap_R_Text_Width;
-    uiInfo.context.textHeight = trap_R_Text_Height;
-    uiInfo.context.translateString = trap_SE_TranslateReference;
-    uiInfo.context.getLocalizedString = UI_SafeTranslateString;
-    uiInfo.context.localizeWithBinding = trap_SE_LocalizeMessage;
-    uiInfo.context.setFont = Text_SetActiveFont;
-    uiInfo.context.registerModel = trap_R_RegisterModel;
-    uiInfo.context.modelBounds = trap_R_ModelBounds;
-    uiInfo.context.fillRect = UI_FillRect;
-    uiInfo.context.drawRect = UI_DrawRectWithSize;
-    uiInfo.context.drawSides = UI_DrawSidesWithSize;
-    uiInfo.context.drawTopBottom = UI_DrawTopBottomWithSize;
-    uiInfo.context.clearScene = trap_R_ClearScene;
-    uiInfo.context.addRefEntityToScene = trap_R_AddRefEntity;
-    uiInfo.context.renderScene = trap_R_RenderScene;
-    uiInfo.context.registerFont = trap_R_RegisterFont;
-    uiInfo.context.ownerDrawItem = UI_OwnerDraw;
-    uiInfo.context.ownerDrawValue = UI_GetValue;
-    uiInfo.context.ownerDrawVisible = UI_OwnerDrawVisible;
-    uiInfo.context.runScript = UI_RunMenuScript;
-    uiInfo.context.getTeamColor = UI_GetTeamColor;
-    uiInfo.context.getCVarString = trap_Cvar_VariableStringBuffer;
-    uiInfo.context.getCVarValue =
+    uiInfo.uiDC.registerShaderNoMip = trap_R_RegisterShaderNoMip;
+    uiInfo.uiDC.setColor = UI_SetColor;
+    uiInfo.uiDC.drawHandlePic = UI_DrawHandlePic;
+    uiInfo.uiDC.drawStretchPic = trap_R_DrawStretchPic;
+    uiInfo.uiDC.drawText = trap_R_Text_Paint;
+    uiInfo.uiDC.textWidth = trap_R_Text_Width;
+    uiInfo.uiDC.textHeight = trap_R_Text_Height;
+    uiInfo.uiDC.translateString = trap_SE_TranslateReference;
+    uiInfo.uiDC.getLocalizedString = UI_SafeTranslateString;
+    uiInfo.uiDC.localizeWithBinding = trap_SE_LocalizeMessage;
+    uiInfo.uiDC.setFont = Text_SetActiveFont;
+    uiInfo.uiDC.registerModel = trap_R_RegisterModel;
+    uiInfo.uiDC.modelBounds = trap_R_ModelBounds;
+    uiInfo.uiDC.fillRect = UI_FillRect;
+    uiInfo.uiDC.drawRect = UI_DrawRectWithSize;
+    uiInfo.uiDC.drawSides = UI_DrawSidesWithSize;
+    uiInfo.uiDC.drawTopBottom = UI_DrawTopBottomWithSize;
+    uiInfo.uiDC.clearScene = trap_R_ClearScene;
+    uiInfo.uiDC.addRefEntityToScene = trap_R_AddRefEntity;
+    uiInfo.uiDC.renderScene = trap_R_RenderScene;
+    uiInfo.uiDC.registerFont = trap_R_RegisterFont;
+    uiInfo.uiDC.ownerDrawItem = UI_OwnerDraw;
+    uiInfo.uiDC.ownerDrawValue = UI_GetValue;
+    uiInfo.uiDC.ownerDrawVisible = UI_OwnerDrawVisible;
+    uiInfo.uiDC.runScript = UI_RunMenuScript;
+    uiInfo.uiDC.getTeamColor = UI_GetTeamColor;
+    uiInfo.uiDC.getCVarString = trap_Cvar_VariableStringBuffer;
+    uiInfo.uiDC.getCVarValue =
         ui_compat_display_cvar_value;
-    uiInfo.context.setCVar = trap_Cvar_Set;
-    uiInfo.context.getConfigString = UI_ConfigString;
-    uiInfo.context.drawTextWithCursor =
+    uiInfo.uiDC.setCVar = trap_Cvar_Set;
+    uiInfo.uiDC.getConfigString = UI_ConfigString;
+    uiInfo.uiDC.drawTextWithCursor =
         trap_R_Text_PaintWithCursor;
-    uiInfo.context.setOverstrikeMode = trap_Key_SetOverstrikeMode;
-    uiInfo.context.getOverstrikeMode = trap_Key_GetOverstrikeMode;
-    uiInfo.context.startLocalSound = trap_MSS_PlayLocalSoundAlias;
-    uiInfo.context.ownerDrawHandleKey = UI_OwnerDrawHandleKey;
-    uiInfo.context.feederCount = UI_FeederCount;
-    uiInfo.context.feederItemText = UI_FeederItemText;
-    uiInfo.context.resolveTextToken = UI_FileText;
-    uiInfo.context.feederItemImage = UI_FeederItemImage;
-    uiInfo.context.feederSelection = UI_FeederSelection;
-    uiInfo.context.feederAddItem = UI_FeederAddItem;
-    uiInfo.context.getAutoUpdate = trap_GetAutoUpdate;
-    uiInfo.context.runningGame = trap_RunningGame;
-    uiInfo.context.setBinding = trap_Key_SetBinding;
-    uiInfo.context.getBindingBuf = trap_Key_GetBindingBuf;
-    uiInfo.context.keynumToStringBuf =
+    uiInfo.uiDC.setOverstrikeMode = trap_Key_SetOverstrikeMode;
+    uiInfo.uiDC.getOverstrikeMode = trap_Key_GetOverstrikeMode;
+    uiInfo.uiDC.startLocalSound = trap_MSS_PlayLocalSoundAlias;
+    uiInfo.uiDC.ownerDrawHandleKey = UI_OwnerDrawHandleKey;
+    uiInfo.uiDC.feederCount = UI_FeederCount;
+    uiInfo.uiDC.feederItemText = UI_FeederItemText;
+    uiInfo.uiDC.resolveTextToken = UI_FileText;
+    uiInfo.uiDC.feederItemImage = UI_FeederItemImage;
+    uiInfo.uiDC.feederSelection = UI_FeederSelection;
+    uiInfo.uiDC.feederAddItem = UI_FeederAddItem;
+    uiInfo.uiDC.getAutoUpdate = trap_GetAutoUpdate;
+    uiInfo.uiDC.runningGame = trap_RunningGame;
+    uiInfo.uiDC.setBinding = trap_Key_SetBinding;
+    uiInfo.uiDC.getBindingBuf = trap_Key_GetBindingBuf;
+    uiInfo.uiDC.keynumToStringBuf =
         trap_Key_KeynumToStringBuf;
-    uiInfo.context.executeText = ui_compat_execute_text_callback;
-    uiInfo.context.error = Com_Error;
-    uiInfo.context.print = Com_Printf;
-    uiInfo.context.pause = UI_Pause;
-    uiInfo.context.ownerDrawWidth = UI_OwnerDrawWidth;
-    uiInfo.context.registerAsset = trap_S_RegisterSound;
-    uiInfo.context.playCinematic = UI_PlayCinematic;
-    uiInfo.context.stopCinematic = UI_StopCinematic;
-    uiInfo.context.drawCinematic = UI_DrawCinematic;
-    uiInfo.context.runCinematicFrame = UI_RunCinematicFrame;
+    uiInfo.uiDC.executeText = ui_compat_execute_text_callback;
+    uiInfo.uiDC.error = Com_Error;
+    uiInfo.uiDC.print = Com_Printf;
+    uiInfo.uiDC.pause = UI_Pause;
+    uiInfo.uiDC.ownerDrawWidth = UI_OwnerDrawWidth;
+    uiInfo.uiDC.registerAsset = trap_S_RegisterSound;
+    uiInfo.uiDC.playCinematic = UI_PlayCinematic;
+    uiInfo.uiDC.stopCinematic = UI_StopCinematic;
+    uiInfo.uiDC.drawCinematic = UI_DrawCinematic;
+    uiInfo.uiDC.runCinematicFrame = UI_RunCinematicFrame;
 
-    Init_Display(&uiInfo.context);
+    Init_Display(&uiInfo.uiDC);
     String_Init();
-    uiInfo.context.whiteShader =
+    uiInfo.uiDC.whiteShader =
         trap_R_RegisterShaderNoMip("white", R_IMAGE_TRACK_UI);
     UI_AssetCache();
     (void)trap_Milliseconds();
 
-    ui_gameTypeListReservedMarker = 0;
-    ui_teamCount = 0;
-    ui_teamListReservedMarker = 0;
+    uiInfo.teamCount = 0;
+    uiInfo.characterCount = 0;
+    uiInfo.aliasCount = 0;
     UI_GetGameTypesList();
     UI_LoadArenas();
 
@@ -144,27 +144,27 @@ void UI_Init(void)
 
     /* 0x4000fc8a..0x4000fd14 emits six direct registrations and stores; the
      * retail image has no intervening name-pointer table or indexing loop. */
-    ui_serverHardwareShaders[0] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[0] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_unknown", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[1] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[1] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_linux_dedicated", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[2] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[2] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_win_dedicated", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[3] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[3] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_mac_dedicated", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[4] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[4] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_win_listen", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[5] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[5] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_mac_listen", R_IMAGE_TRACK_UI);
-    ui_punkbusterShader = trap_R_RegisterShaderNoMip(
+    uiInfo.punkbusterShader = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/punkbusterlogo", R_IMAGE_TRACK_UI);
     trap_LAN_LoadCachedServers();
 
-    if (ui_serverSortKey != LAN_SERVER_SORT_PING) {
-        ui_serverSortKey = LAN_SERVER_SORT_PING;
-        coduo_crt_qsort(ui_displayServers,
-                            (size_t)ui_displayServerCount,
-                            sizeof(ui_displayServers[0]),
+    if (uiInfo.serverStatus.sortKey != LAN_SERVER_SORT_PING) {
+        uiInfo.serverStatus.sortKey = LAN_SERVER_SORT_PING;
+        coduo_crt_qsort(uiInfo.serverStatus.displayServers,
+                            (size_t)uiInfo.serverStatus.numDisplayServers,
+                            sizeof(uiInfo.serverStatus.displayServers[0]),
                             UI_ServersQsortCompare);
     }
 
@@ -173,16 +173,16 @@ void UI_Init(void)
     trap_Cvar_Set(
         "ui_mousePitch",
         !(trap_Cvar_VariableValue("m_pitch") >= 0.0f) ? "1" : "0");
-    ui_serverMapCinematic = UI_NO_CINEMATIC;
-    ui_previewMovie = UI_NO_CINEMATIC;
+    uiInfo.serverStatus.currentServerCinematic = UI_NO_CINEMATIC;
+    uiInfo.previewMovie = UI_NO_CINEMATIC;
     trap_Cvar_Register(NULL, "debug_protocol", "",
                        0);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ui_netGameType < 0 || ui_netGameType >= ui_gameTypeCount) {
+    if (ui_netGameType < 0 || ui_netGameType >= uiInfo.numGameTypes) {
         ui_netGameType = 0;
         trap_Cvar_Set("ui_netGameType", "0");
     }
     trap_Cvar_Set("ui_netGameTypeName",
-                  ui_gameTypes[ui_netGameType].gameType);
+                  uiInfo.gameTypes[ui_netGameType].gameType);
     trap_Cvar_Register(NULL, "ui_multiplayer", "1", CVAR_ROM);
 }

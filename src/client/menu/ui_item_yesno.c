@@ -23,81 +23,54 @@ void Item_Text_Paint(itemDef_t *item);
  */
 qboolean Item_YesNo_HandleKey(itemDef_t *item, int32_t key)
 {
-    float cursorX;
-    float cursorY;
-    int32_t newValue;
-
     if (item == NULL) {
         return qfalse;
     }
 
-    cursorX = (float)DC->cursorx;
-    cursorY = (float)DC->cursory;
-    /* 0x30053a0b..0x30053a36: the far edges stay wide into FCOM. */
-    if (!(cursorX >= item->window.rect.x &&
-          (WIDE_FLOAT)cursorX <= (WIDE_FLOAT)item->window.rect.x + item->window.rect.w &&
-          cursorY >= item->window.rect.y &&
-          (WIDE_FLOAT)cursorY <= (WIDE_FLOAT)item->window.rect.y + item->window.rect.h) ||
-        (item->window.flags & WINDOW_HASFOCUS) == 0 ||
-        item->cvar == NULL) {
-        return qfalse;
+    /* 0x30053a0b..0x30053a36: the far edges stay wide into FCOM, as in
+     * Rect_ContainsPoint. */
+    if (Rect_ContainsPoint(&item->window.rect, (float)DC->cursorx, (float)DC->cursory) && item->window.flags & WINDOW_HASFOCUS && item->cvar) {
+        if (key == K_MOUSE1 || key == K_ENTER || key == K_MOUSE2 || key == K_MOUSE3) {
+            DC->setCVar(item->cvar, va("%i", !DC->getCVarValue(item->cvar)));
+            return qtrue;
+        }
     }
-    if (key != K_MOUSE1 && key != K_ENTER &&
-        key != K_MOUSE2 && key != K_MOUSE3) {
-        return qfalse;
-    }
-
-    newValue = DC->getCVarValue(item->cvar) == 0.0f;
-    DC->setCVar(item->cvar, va("%i", newValue));
-    return qtrue;
+    return qfalse;
 }
 
 void Item_YesNo_Paint(itemDef_t *item)
 {
-    vec4_t color;
-    const char *valueText;
-    float value = 0.0f;
+    vec4_t newColor, lowLight;
+    float value;
+    float fraction;
     float x;
-    const char *cvar = item->cvar;
+    int32_t pulseStep;
+    const char *text;
     menuDef_t *parent = item->parent;
-    displayContextDef_t *display;
 
-    if (cvar != NULL) {
-        display = DC;
-        value = display->getCVarValue(cvar);
-    }
-    display = DC;
+    value = (item->cvar) ? DC->getCVarValue(item->cvar) : 0;
 
-    if ((item->window.flags & WINDOW_HASFOCUS) != 0) {
-        vec4_t dimmed;
-        float fraction;
-        int32_t component;
-        int32_t pulseStep;
-
-        for (component = 0; component < 4; ++component) {
-            dimmed[component] = parent->focusColor[component] * 0.8f;
-        }
-        pulseStep = display->realTime / UI_YESNO_PULSE_PERIOD;
-        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0L) *
-                           0.5L);
-        LerpColor(color, parent->focusColor, dimmed, fraction);
+    if (item->window.flags & WINDOW_HASFOCUS) {
+        lowLight[0] = parent->focusColor[0] * 0.8f;
+        lowLight[1] = parent->focusColor[1] * 0.8f;
+        lowLight[2] = parent->focusColor[2] * 0.8f;
+        lowLight[3] = parent->focusColor[3] * 0.8f;
+        pulseStep = DC->realTime / UI_YESNO_PULSE_PERIOD;
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0L) * 0.5L);
+        LerpColor(newColor, parent->focusColor, lowLight, fraction);
     } else {
-        color[0] = item->window.foreColor[0];
-        color[1] = item->window.foreColor[1];
-        color[2] = item->window.foreColor[2];
-        color[3] = item->window.foreColor[3];
+        newColor[0] = item->window.foreColor[0];
+        newColor[1] = item->window.foreColor[1];
+        newColor[2] = item->window.foreColor[2];
+        newColor[3] = item->window.foreColor[3];
     }
 
-    valueText = display->getLocalizedString(
-        value == 0.0f ? "EXE_NO" : "EXE_YES");
-    if (item->text != NULL) {
+    text = (value != 0) ? DC->getLocalizedString("EXE_YES") : DC->getLocalizedString("EXE_NO");
+    if (item->text) {
         Item_Text_Paint(item);
-        x = (float)((WIDE_FLOAT)item->textRect.w +
-                    (WIDE_FLOAT)item->textRect.x + UI_YESNO_VALUE_GAP);
+        x = (float)((WIDE_FLOAT)item->textRect.w + (WIDE_FLOAT)item->textRect.x + UI_YESNO_VALUE_GAP);
+        DC->drawText(x, item->textRect.y, item->font, item->textscale, newColor, text, 0, 0, item->textStyle);
     } else {
-        x = item->textRect.x;
+        DC->drawText(item->textRect.x, item->textRect.y, item->font, item->textscale, newColor, text, 0, 0, item->textStyle);
     }
-    display = DC;
-    display->drawText(x, item->textRect.y, item->font, item->textscale,
-                      color, valueText, 0, 0, item->textStyle);
 }

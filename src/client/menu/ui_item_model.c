@@ -35,29 +35,16 @@ void Com_Printf(const char *format, ...);
  */
 void Item_Model_Paint(itemDef_t *item)
 {
-    modelDef_t *model;
+    float x, y, w, h;
     refdef_t refdef;
-    refEntity_t entity;
-    vec3_t minimums;
-    vec3_t maximums;
-    vec3_t modelOrigin;
+    refEntity_t ent;
+    vec3_t mins, maxs, origin;
     vec3_t angles = {0.0f, 0.0f, 0.0f};
     vec3_t right;
-    float viewportX;
-    float viewportY;
-    float viewportWidth;
-    float viewportHeight;
-    displayContextDef_t *display;
+    modelDef_t *modelPtr;
 
-    if (item->typeValidated != ITEM_TYPE_MODEL &&
-        item->typeValidated != ITEM_TYPE_MENUMODEL) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MODEL, "
-                   "or ITEM_TYPE_MENUMODEL\n");
-        return;
-    }
-
-    model = (modelDef_t *)item->typeData;
-    if (model == NULL || item->asset == 0) {
+    modelPtr = Item_GetModelDef(item);
+    if (modelPtr == NULL || !item->asset) {
         return;
     }
 
@@ -75,113 +62,89 @@ void Item_Model_Paint(itemDef_t *item)
         float baseWidth;
         float baseHeight;
 
-        display = DC;
         baseWidth = item->window.rect.w - 2.0f * UI_MODEL_VIEW_INSET;
         baseHeight = item->window.rect.h - 2.0f * UI_MODEL_VIEW_INSET;
-        viewportX = baseX * display->xscale;
-        viewportY = baseY * display->yscale;
-        viewportWidth = baseWidth * display->xscale;
-        viewportHeight = baseHeight * display->yscale;
+        x = baseX * DC->xscale;
+        y = baseY * DC->yscale;
+        w = baseWidth * DC->xscale;
+        h = baseHeight * DC->yscale;
     }
-    refdef.x = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportX);
-    refdef.y = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportY);
-    refdef.width = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportWidth);
-    refdef.height = coduo_fp_to_i32_extended((WIDE_FLOAT)viewportHeight);
-    refdef.fov_x = model->fovX != 0.0f ? model->fovX : viewportWidth;
-    refdef.fov_y = model->fovY != 0.0f ? model->fovY : viewportHeight;
+    refdef.x = coduo_fp_to_i32_extended((WIDE_FLOAT)x);
+    refdef.y = coduo_fp_to_i32_extended((WIDE_FLOAT)y);
+    refdef.width = coduo_fp_to_i32_extended((WIDE_FLOAT)w);
+    refdef.height = coduo_fp_to_i32_extended((WIDE_FLOAT)h);
+    refdef.fov_x = (modelPtr->fovX) ? modelPtr->fovX : w;
+    refdef.fov_y = (modelPtr->fovY) ? modelPtr->fovY : h;
 
-    display->modelBounds(item->asset, minimums, maximums);
-    modelOrigin[2] = -0.5f * (maximums[2] + minimums[2]);
-    modelOrigin[1] = 0.5f * (maximums[1] + minimums[1]);
+    DC->modelBounds(item->asset, mins, maxs);
+    origin[2] = -0.5f * (maxs[2] + mins[2]);
+    origin[1] = 0.5f * (maxs[1] + mins[1]);
     {
         /* The half-height product is stored as binary32 before the divide. */
-        float halfHeight = 0.5f * (maximums[2] - minimums[2]);
+        float len = 0.5f * (maxs[2] - mins[2]);
 
-        modelOrigin[0] = halfHeight / UI_MODEL_DEPTH_SCALE;
+        origin[0] = len / UI_MODEL_DEPTH_SCALE;
     }
 
-    display = DC;
-    display->clearScene();
-    display = DC;
-    refdef.time = display->realTime;
+    DC->clearScene();
+    refdef.time = DC->realTime;
 
-    if (model->rotationSpeed != 0 &&
-        display->realTime > item->window.nextTime) {
-        int32_t rotationTime = display->realTime;
-
-        item->window.nextTime = coduo_int32_from_bits(
-            (uint32_t)rotationTime + (uint32_t)model->rotationSpeed);
-        model->angle = coduo_int32_from_bits(
-            (uint32_t)model->angle + 1u) % UI_MODEL_ANGLE_COUNT;
+    memset(&ent, 0, sizeof(ent));
+    if (modelPtr->rotationSpeed) {
+        if (DC->realTime > item->window.nextTime) {
+            item->window.nextTime = coduo_int32_from_bits((uint32_t)DC->realTime + (uint32_t)modelPtr->rotationSpeed);
+            modelPtr->angle = coduo_int32_from_bits((uint32_t)modelPtr->angle + 1u) % UI_MODEL_ANGLE_COUNT;
+        }
     }
 
-    memset(&entity, 0, sizeof(entity));
-    angles[1] = (float)model->angle;
-    AngleVectors(angles, entity.axis[0], right, entity.axis[2]);
+    angles[1] = (float)modelPtr->angle;
+    AngleVectors(angles, ent.axis[0], right, ent.axis[2]);
     /* 0x300574d1..0x30057501: each left-axis lane is 0.0f - right (FLD 0.0f;
      * FSUB), so a +0.0 right lane yields +0.0 rather than -0.0. */
-    entity.axis[1][0] = 0.0f - right[0];
-    entity.axis[1][1] = 0.0f - right[1];
-    entity.axis[1][2] = 0.0f - right[2];
+    ent.axis[1][0] = 0.0f - right[0];
+    ent.axis[1][1] = 0.0f - right[1];
+    ent.axis[1][2] = 0.0f - right[2];
 
-    if (model->frameTime != 0) {
-        int32_t previousFrameTime = model->frameTime;
+    if (modelPtr->frameTime) {
         int32_t elapsed;
         float elapsedFloat;
         float fpsFloat;
 
-        display = DC;
-        elapsed = coduo_int32_from_bits(
-            (uint32_t)display->realTime - (uint32_t)previousFrameTime);
+        elapsed = coduo_int32_from_bits((uint32_t)DC->realTime - (uint32_t)modelPtr->frameTime);
         elapsedFloat = (float)elapsed;
-        fpsFloat = (float)model->fps;
-        model->backlerp = (float)(
-            ((WIDE_FLOAT)elapsedFloat /
-             UI_MODEL_MILLISECONDS_PER_SECOND) *
-                (WIDE_FLOAT)fpsFloat +
-            (WIDE_FLOAT)model->backlerp);
+        fpsFloat = (float)modelPtr->fps;
+        modelPtr->backlerp = (float)(((WIDE_FLOAT)elapsedFloat / UI_MODEL_MILLISECONDS_PER_SECOND) * (WIDE_FLOAT)fpsFloat +
+                                     (WIDE_FLOAT)modelPtr->backlerp);
     }
-    if (model->backlerp > 1.0f) {
-        int32_t elapsedFrames = coduo_x87_fistp_i32(
-            (WIDE_FLOAT)model->backlerp - UI_MODEL_FRAME_TRUNCATION_BIAS);
-        int32_t startFrame = model->startFrame;
-        int32_t numFrames = model->numFrames;
+    if (modelPtr->backlerp > 1.0f) {
+        int32_t backLerpWhole = coduo_x87_fistp_i32((WIDE_FLOAT)modelPtr->backlerp - UI_MODEL_FRAME_TRUNCATION_BIAS);
 
-        model->frame = coduo_int32_from_bits(
-            (uint32_t)model->frame + (uint32_t)elapsedFrames);
+        modelPtr->frame = coduo_int32_from_bits((uint32_t)modelPtr->frame + (uint32_t)backLerpWhole);
         /* NOT_FROM_ORIGINAL_SOURCE: the parser establishes a positive frame
          * span; retain the guard for runtime records while preserving the
          * original positive-span frame wrapping behavior. */
-        if (numFrames > 0 && coduo_int32_from_bits(
-                (uint32_t)model->frame - (uint32_t)startFrame) > numFrames) {
-            model->frame = coduo_int32_from_bits(
-                (uint32_t)(model->frame % numFrames) +
-                (uint32_t)startFrame);
+        if (modelPtr->numFrames > 0 &&
+            coduo_int32_from_bits((uint32_t)modelPtr->frame - (uint32_t)modelPtr->startFrame) > modelPtr->numFrames) {
+            modelPtr->frame = coduo_int32_from_bits((uint32_t)(modelPtr->frame % modelPtr->numFrames) + (uint32_t)modelPtr->startFrame);
         }
-        model->oldFrame = coduo_int32_from_bits(
-            (uint32_t)model->oldFrame + (uint32_t)elapsedFrames);
-        if (numFrames > 0 && coduo_int32_from_bits(
-                (uint32_t)model->oldFrame - (uint32_t)startFrame) >
-            numFrames) {
-            model->oldFrame = coduo_int32_from_bits(
-                (uint32_t)(model->oldFrame % numFrames) +
-                (uint32_t)startFrame);
+        modelPtr->oldFrame = coduo_int32_from_bits((uint32_t)modelPtr->oldFrame + (uint32_t)backLerpWhole);
+        if (modelPtr->numFrames > 0 &&
+            coduo_int32_from_bits((uint32_t)modelPtr->oldFrame - (uint32_t)modelPtr->startFrame) > modelPtr->numFrames) {
+            modelPtr->oldFrame =
+                coduo_int32_from_bits((uint32_t)(modelPtr->oldFrame % modelPtr->numFrames) + (uint32_t)modelPtr->startFrame);
         }
-        model->backlerp = (float)(
-            (WIDE_FLOAT)model->backlerp - (float)elapsedFrames);
+        modelPtr->backlerp = (float)((WIDE_FLOAT)modelPtr->backlerp - (float)backLerpWhole);
     }
 
-    display = DC;
-    model->frameTime = display->realTime;
+    modelPtr->frameTime = DC->realTime;
 
-    memcpy(entity.origin, modelOrigin, sizeof(modelOrigin));
-    memcpy(entity.lightingOrigin, modelOrigin, sizeof(modelOrigin));
-    memcpy(entity.oldorigin, modelOrigin, sizeof(modelOrigin));
-    entity.frame = model->frame;
-    entity.oldframe = model->oldFrame;
-    entity.backlerp = 1.0f - model->backlerp;
-    entity.renderfx = RF_LIGHTING_ORIGIN | RF_NOSHADOW;
-    display->addRefEntityToScene(&entity);
-    display = DC;
-    display->renderScene(&refdef);
+    ent.frame = modelPtr->frame;
+    ent.oldframe = modelPtr->oldFrame;
+    ent.backlerp = 1.0f - modelPtr->backlerp;
+    memcpy(ent.origin, origin, sizeof(origin));
+    memcpy(ent.lightingOrigin, origin, sizeof(origin));
+    ent.renderfx = RF_LIGHTING_ORIGIN | RF_NOSHADOW;
+    memcpy(ent.oldorigin, origin, sizeof(origin));
+    DC->addRefEntityToScene(&ent);
+    DC->renderScene(&refdef);
 }

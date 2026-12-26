@@ -43,9 +43,9 @@ int32_t FS_PathCmp(const char *left, const char *right)
         int32_t rightCharacter = (int8_t)*right++;
         int32_t leftCharacter = (int8_t)*left++;
 
-        if (rightCharacter >= 'a' && rightCharacter <= 'z')
+        if (Q_islower(rightCharacter))
             rightCharacter -= 'a' - 'A';
-        if (leftCharacter >= 'a' && leftCharacter <= 'z')
+        if (Q_islower(leftCharacter))
             leftCharacter -= 'a' - 'A';
         if (rightCharacter == '\\' || rightCharacter == ':')
             rightCharacter = '/';
@@ -67,20 +67,19 @@ int32_t FS_PathCmp(const char *left, const char *right)
  * to consume their opposite FS_PathCmp contracts differs. */
 void FS_SortFileList(char **list, int32_t count)
 {
-    char **const sortedList =
-        Z_MallocInternal(((size_t)count + 1u) * sizeof(*sortedList));
+    int32_t sortedCount;
+    int32_t inputIndex;
+    char **const sortedList = Z_MallocInternal(((size_t)count + 1u) * sizeof(*sortedList));
     sortedList[0] = NULL;
 
-    int32_t sortedCount = 0;
-    for (int32_t inputIndex = 0; inputIndex < count; ++inputIndex) {
+    sortedCount = 0;
+    for (inputIndex = 0; inputIndex < count; ++inputIndex) {
         int32_t insertIndex = 0;
-        while (insertIndex < sortedCount &&
-               FS_PathCmp(sortedList[insertIndex],
-                          list[inputIndex]) >= 0) {
+        int32_t shiftIndex;
+        while (insertIndex < sortedCount && FS_PathCmp(sortedList[insertIndex], list[inputIndex]) >= 0) {
             ++insertIndex;
         }
-        for (int32_t shiftIndex = sortedCount;
-             shiftIndex > insertIndex; --shiftIndex) {
+        for (shiftIndex = sortedCount; shiftIndex > insertIndex; --shiftIndex) {
             sortedList[shiftIndex] = sortedList[shiftIndex - 1];
         }
         sortedList[insertIndex] = list[inputIndex];
@@ -125,8 +124,8 @@ int32_t paksort(const void *leftEntry, const void *rightEntry)
     char *const leftPath = *(char *const *)leftEntry;
     char *const rightPath = *(char *const *)rightEntry;
 
-    if (strncmp(leftPath, "          ", FS_LOCALIZED_PAK_PREFIX_LENGTH) == 0 &&
-        strncmp(rightPath, "          ", FS_LOCALIZED_PAK_PREFIX_LENGTH) == 0) {
+    if (Q_strncmp(leftPath, "          ", FS_LOCALIZED_PAK_PREFIX_LENGTH) == 0 &&
+        Q_strncmp(rightPath, "          ", FS_LOCALIZED_PAK_PREFIX_LENGTH) == 0) {
         const char *const leftLanguage = PakFileLanguage(leftPath);
         const char *const rightLanguage = PakFileLanguage(rightPath);
 

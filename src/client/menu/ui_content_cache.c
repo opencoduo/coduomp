@@ -24,92 +24,71 @@ extern displayContextDef_t *DC;
  */
 void Window_CacheContents(windowDef_t *window)
 {
-    if (window != NULL && window->cinematicName != NULL) {
-        const char *cinematicName = window->cinematicName;
-        displayContextDef_t *display = DC;
-        int32_t handle = display->playCinematic(cinematicName, 0, 0, 0, 0);
-
-        display = DC;
-        display->stopCinematic(handle);
+    if (window) {
+        if (window->cinematicName) {
+            int32_t cin = DC->playCinematic(window->cinematicName, 0, 0, 0, 0);
+            DC->stopCinematic(cin);
+        }
     }
 }
 
 void Item_CacheContents(itemDef_t *item)
 {
-    if (item != NULL && item->window.cinematicName != NULL) {
-        const char *cinematicName = item->window.cinematicName;
-        displayContextDef_t *display = DC;
-        int32_t handle = display->playCinematic(cinematicName, 0, 0, 0, 0);
-
-        display = DC;
-        display->stopCinematic(handle);
+    if (item) {
+        Window_CacheContents(&item->window);
     }
 }
 
 void Menu_CacheContents(menuDef_t *menu)
 {
-    uint32_t indexBits = 0u;
+    if (menu) {
+        int32_t i;
 
-    if (menu == NULL) {
-        return;
-    }
-    if (menu->window.cinematicName != NULL) {
-        const char *cinematicName = menu->window.cinematicName;
-        displayContextDef_t *display = DC;
-        int32_t handle = display->playCinematic(cinematicName, 0, 0, 0, 0);
-
-        display = DC;
-        display->stopCinematic(handle);
-    }
-    while (coduo_int32_from_bits(indexBits) < menu->itemCount) {
-        itemDef_t *item = menu->items[indexBits];
-
-        if (item != NULL && item->window.cinematicName != NULL) {
-            const char *cinematicName = item->window.cinematicName;
-            displayContextDef_t *display = DC;
-            int32_t handle =
-                display->playCinematic(cinematicName, 0, 0, 0, 0);
-
-            display = DC;
-            display->stopCinematic(handle);
+        Window_CacheContents(&menu->window);
+        for (i = 0; i < menu->itemCount; i++) {
+            Item_CacheContents(menu->items[i]);
         }
-        indexBits += 1u;
     }
 }
 
 void Display_CacheAll(void)
 {
-    uint32_t indexBits = 0u;
+    int32_t i;
 
-    while (coduo_int32_from_bits(indexBits) < menuCount) {
-        Menu_CacheContents(&Menus[indexBits]);
-        indexBits += 1u;
+    for (i = 0; i < menuCount; i++) {
+        Menu_CacheContents(&Menus[i]);
     }
 }
 
 qboolean Menu_OverActiveItem(menuDef_t *menu, float x, float y)
 {
-    uint32_t indexBits;
+    if (menu && menu->window.flags & WINDOW_MOUSE_ACTIVE) {
+        if (Rect_ContainsPoint(&menu->window.rect, x, y)) {
+            int32_t i;
 
-    if (menu == NULL ||
-        ((uint32_t)menu->window.flags & WINDOW_MOUSE_ACTIVE) == 0u ||
-        !Rect_ContainsPoint(&menu->window.rect, x, y)) {
-        return qfalse;
-    }
+            for (i = 0; i < menu->itemCount; i++) {
+                if (!(menu->items[i]->window.flags & WINDOW_MOUSE_ACTIVE)) {
+                    continue;
+                }
 
-    for (indexBits = 0u;
-         coduo_int32_from_bits(indexBits) < menu->itemCount;
-         indexBits += 1u) {
-        itemDef_t *item = menu->items[indexBits];
+                if (menu->items[i]->window.flags & WINDOW_DECORATION) {
+                    continue;
+                }
 
-        if (((uint32_t)item->window.flags & WINDOW_MOUSE_ACTIVE) == 0u ||
-            ((uint32_t)item->window.flags & WINDOW_DECORATION) != 0u ||
-            !Rect_ContainsPoint(&item->window.rect, x, y)) {
-            continue;
-        }
-        if (item->type != ITEM_TYPE_TEXT || item->text == NULL ||
-            Rect_ContainsPoint(Item_CorrectedTextRect(item), x, y)) {
-            return qtrue;
+                if (Rect_ContainsPoint(&menu->items[i]->window.rect, x, y)) {
+                    itemDef_t *overItem = menu->items[i];
+
+                    if (overItem->type == ITEM_TYPE_TEXT && overItem->text) {
+                        if (Rect_ContainsPoint(Item_CorrectedTextRect(overItem), x, y)) {
+                            return qtrue;
+                        } else {
+                            continue;
+                        }
+                    } else {
+                        return qtrue;
+                    }
+                }
+            }
         }
     }
     return qfalse;

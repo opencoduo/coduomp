@@ -69,16 +69,14 @@ void PM_AddTouchEnt(int32_t entityNum)
     pm->numtouch = coduo_int32_from_bits((uint32_t)pm->numtouch + 1u);
 }
 
-void PM_ClipVelocity(const vec3_t input, const vec3_t normal, vec3_t output,
-                     float overbounce)
+void PM_ClipVelocity(const vec3_t input, const vec3_t normal, vec3_t output, float overbounce)
 {
+    WIDE_FLOAT backoff;
+
     /* Both Windows modules accumulate Y, Z, X and retain the x87 value through
      * the scale and three output expressions.  The original process control
      * word supplies PC=53; the native intermediate must retain x87 precision. */
-    WIDE_FLOAT backoff =
-        (WIDE_FLOAT)input[1] * normal[1] +
-        (WIDE_FLOAT)normal[2] * input[2] +
-        (WIDE_FLOAT)input[0] * normal[0];
+    backoff = (WIDE_FLOAT)input[1] * normal[1] + (WIDE_FLOAT)normal[2] * input[2] + (WIDE_FLOAT)input[0] * normal[0];
 
     if (backoff < 0.0f) {
         backoff *= overbounce;

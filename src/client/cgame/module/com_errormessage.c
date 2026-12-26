@@ -78,7 +78,7 @@ void CG_Error(const char *format, ...)
     buffer[sizeof(buffer) - 1] = '\0';
 
     // 0x3002b32c..0x3002b333: emit the formatted text through the engine's error
-    // trap. The engine's system-call function pointer is installed by dllEntry;
+    // trap (trap_Error, inlined by retail). The engine's system-call function pointer is installed by dllEntry;
     // PUSH 0x1 is the CG_ERROR command id, PUSH &buffer its single arg.
-    cgame_syscall(CG_ERROR, buffer);
+    trap_Error(buffer);
 }

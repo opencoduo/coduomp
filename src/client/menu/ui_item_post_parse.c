@@ -9,19 +9,18 @@ void Com_Printf(const char *format, ...);
 
 void Item_InitControls(itemDef_t *item)
 {
-    if (item == NULL || item->type != ITEM_TYPE_LISTBOX)
+    listBoxDef_t *listPtr;
+
+    if (!item) {
         return;
-
-    listBoxDef_t *listBox = NULL;
-    if (item->typeValidated == ITEM_TYPE_LISTBOX)
-        listBox = (listBoxDef_t *)item->typeData;
-    else
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-
-    item->cursorPos = 0;
-    if (listBox != NULL) {
-        listBox->startPos = 0;
-        listBox->endPos = 0;
-        listBox->cursorPos = 0;
+    }
+    if (item->type == ITEM_TYPE_LISTBOX) {
+        listPtr = Item_GetListBoxDef(item);
+        item->cursorPos = 0;
+        if (listPtr) {
+            listPtr->startPos = 0;
+            listPtr->endPos = 0;
+            listPtr->cursorPos = 0;
+        }
     }
 }

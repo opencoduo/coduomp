@@ -154,12 +154,22 @@ extern int32_t numStats;
  * refresh command at 0x004c39e0. Cmd_Argv's bounds behavior is inlined there
  * as an empty-string fallback. */
 extern const vec4_t colorBlack;               /* original 0x0058fb98 */
+extern const vec4_t colorRed;                 /* original 0x0058fba8 */
+extern const vec4_t colorGreen;               /* original 0x0058fbb8 */
+extern const vec4_t colorBlue;                /* original 0x0058fbd8 */
+extern const vec4_t colorYellow;              /* original 0x0058fbe8 */
+extern const vec4_t colorLtYellow;            /* original 0x0058fbf8 */
+extern const vec4_t colorCyan;                /* original 0x0058fc28 */
+extern const vec4_t colorLtCyan;              /* original 0x0058fc38 */
+extern const vec4_t colorMdCyan;              /* original 0x0058fc48 */
 extern const vec4_t colorWhite;               /* original 0x0058fc68 */
+extern const vec4_t colorLtGrey;              /* original 0x0058fc78 */
+extern const vec4_t colorOrange;              /* original 0x0058fca8 */
 uint32_t Sys_Milliseconds(void);
 qboolean Com_ConfigureFileChanged(void);
 void Com_SetRecommended(qboolean restartSound);
 char *Sys_DateTimeStamp(void);
-int32_t fastftol(float value);
+int32_t fastftol(float f);
 void Sys_SnapVector(vec3_t vector);
 qboolean Sys_DetectSSESupport(void);
 sysCpuClass_t Sys_DetectCpuClass(void);
@@ -227,15 +237,15 @@ void Sys_ListFilteredFiles(const char *directory, const char *subdirectory,
                            const char *filter, char **list,
                            int32_t *numFiles);
 char **Sys_ListFiles(const char *directory, const char *extension,
-                     const char *filter, int32_t *numFiles,
-                     qboolean wantDirectories);
-int32_t FS_ReadFile(const char *path, void **buffer);
+                     const char *filter, int32_t *numfiles,
+                     qboolean wantsubs);
+int32_t FS_ReadFile(const char *qpath, void **buffer);
 void FS_ResetFiles(void);
 int32_t FS_FOpenFileWrite(const char *path);
 qboolean FS_FileExists(const char *path);
 char **FS_ListFiles(const char *path, const char *extension,
                     int32_t *fileCount);
-int32_t FS_FOpenFileRead(const char *path, int32_t *handle,
+int32_t FS_FOpenFileRead(const char *qpath, int32_t *handle,
                          qboolean uniqueFile);
 int32_t FS_FOpenFileRead_Internal(const char *path, int32_t *handle,
                                   qboolean uniqueFile, qboolean quiet);
@@ -271,13 +281,13 @@ int32_t FS_FOpenFileByMode(const char *filename, int32_t *handle,
 int32_t FS_GetFileList(const char *path, const char *extension,
                        char *listBuffer, int32_t bufferSize);
 void Cvar_CommandCompletion(name_completion_callback_t callback);
-int32_t FS_Read(void *buffer, int32_t byteCount, int32_t handle);
-int32_t FS_Write(const void *buffer, int32_t byteCount, int32_t handle);
+int32_t FS_Read(void *buffer, int32_t len, int32_t f);
+int32_t FS_Write(const void *buffer, int32_t len, int32_t h);
 void FS_Rename(const char *from, const char *to);
-void FS_WriteFile(const char *filename, const void *buffer,
+void FS_WriteFile(const char *qpath, const void *buffer,
                   int32_t byteCount);
-void FS_FCloseFile(int32_t handle);
-int32_t FS_Seek(int32_t handle, int32_t offset, int32_t origin);
+void FS_FCloseFile(int32_t f);
+int32_t FS_Seek(int32_t f, int32_t offset, int32_t origin);
 int32_t FS_FTell(int32_t handle);
 void FS_Flush(int32_t handle);
 void FS_Printf(int32_t fileHandle, const char *format, ...);

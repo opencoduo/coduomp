@@ -49,11 +49,13 @@ int32_t msg_hData[HUFFMAN_SYMBOL_COUNT] = {
  * initialization, and count-controlled training of all 256 byte symbols. */
 void MSG_initHuffman(void)
 {
+    int32_t symbol;
     msgInit = qtrue;
     Huff_Init(&msgHuff);
 
-    for (int32_t symbol = 0; symbol < HUFFMAN_SYMBOL_COUNT; ++symbol) {
-        for (int32_t count = 0; count < msg_hData[symbol]; ++count) {
+    for (symbol = 0; symbol < HUFFMAN_SYMBOL_COUNT; ++symbol) {
+        int32_t count;
+        for (count = 0; count < msg_hData[symbol]; ++count) {
             Huff_addRef(&msgHuff.compressor, (uint8_t)symbol);
             Huff_addRef(&msgHuff.decompressor, (uint8_t)symbol);
         }

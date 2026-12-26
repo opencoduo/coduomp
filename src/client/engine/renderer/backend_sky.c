@@ -376,125 +376,98 @@ typedef enum renderer_sky_clip_side_e {
  * same-module Mac symbol/signature ClipSkyPolygon. The input needs one spare
  * vector because the original body closes the polygon in place before
  * splitting it; every maintained caller provides that storage. */
-void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices,
-                    int32_t clipStage)
+void ClipSkyPolygon(int32_t vertexCount, vec3_t *vertices, int32_t clipStage)
 {
+    qboolean front, back;
+    WIDE_FLOAT d;
+    float dists[R_SKY_MAX_CLIP_VERTICES];
     renderer_sky_clip_side_t sides[R_SKY_MAX_CLIP_VERTICES];
-    float distances[R_SKY_MAX_CLIP_VERTICES];
-    vec3_t clipped[2][R_SKY_MAX_CLIP_VERTICES];
-    int32_t clippedCount[2] = {0, 0};
-    qboolean hasFront = qfalse;
-    qboolean hasBack = qfalse;
-    int32_t vertexIndex;
+    vec3_t newv[2][R_SKY_MAX_CLIP_VERTICES];
+    int32_t newc[2];
+    int32_t i, j;
+    vec3_t intersection;
 
-    if (vertexCount > R_SKY_MAX_INPUT_CLIP_VERTICES) {
+    if (vertexCount > R_SKY_MAX_INPUT_CLIP_VERTICES)
         ri.Error(ERR_DROP, "\x15" "ClipSkyPolygon: MAX_CLIP_VERTS");
-    }
-
     if (clipStage == R_SKY_CLIP_PLANE_COUNT) {
         AddSkyPolygon(vertexCount, vertices);
         return;
     }
 
-    for (vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex) {
+    front = back = qfalse;
+    for (i = 0; i < vertexCount; i++) {
         /* 0x00513f50..0x00513fa7 sums z, x, then y, classifies the unstored
          * x87 distance, and only then stores it. */
-        const WIDE_FLOAT distance =
-            ((WIDE_FLOAT)vertices[vertexIndex][2] *
-                 rendererSkyClipNormals[clipStage][2] +
-             (WIDE_FLOAT)vertices[vertexIndex][0] *
-                 rendererSkyClipNormals[clipStage][0]) +
-            (WIDE_FLOAT)vertices[vertexIndex][1] *
-                rendererSkyClipNormals[clipStage][1];
+        d = ((WIDE_FLOAT)vertices[i][2] * rendererSkyClipNormals[clipStage][2] +
+             (WIDE_FLOAT)vertices[i][0] * rendererSkyClipNormals[clipStage][0]) +
+            (WIDE_FLOAT)vertices[i][1] * rendererSkyClipNormals[clipStage][1];
 
-        distances[vertexIndex] = (float)distance;
-        if (distance > rendererSkyClipEpsilon) {
-            sides[vertexIndex] = R_SKY_CLIP_FRONT;
-            hasFront = qtrue;
-        } else if (distance < -rendererSkyClipEpsilon) {
-            sides[vertexIndex] = R_SKY_CLIP_BACK;
-            hasBack = qtrue;
+        dists[i] = (float)d;
+        if (d > rendererSkyClipEpsilon) {
+            sides[i] = R_SKY_CLIP_FRONT;
+            front = qtrue;
+        } else if (d < -rendererSkyClipEpsilon) {
+            sides[i] = R_SKY_CLIP_BACK;
+            back = qtrue;
         } else {
-            sides[vertexIndex] = R_SKY_CLIP_ON_PLANE;
+            sides[i] = R_SKY_CLIP_ON_PLANE;
         }
     }
 
-    if (hasFront == qfalse || hasBack == qfalse) {
+    if (!front || !back) {
         ClipSkyPolygon(vertexCount, vertices, clipStage + 1);
         return;
     }
 
-    sides[vertexCount] = sides[0];
-    distances[vertexCount] = distances[0];
-    vertices[vertexCount][0] = vertices[0][0];
-    vertices[vertexCount][1] = vertices[0][1];
-    vertices[vertexCount][2] = vertices[0][2];
+    sides[i] = sides[0];
+    dists[i] = dists[0];
+    vertices[i][0] = vertices[0][0];
+    vertices[i][1] = vertices[0][1];
+    vertices[i][2] = vertices[0][2];
+    newc[0] = newc[1] = 0;
 
-    for (vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex) {
-        int32_t outputSide;
-
-        switch (sides[vertexIndex]) {
+    for (i = 0; i < vertexCount; i++) {
+        switch (sides[i]) {
         case R_SKY_CLIP_FRONT:
-            clipped[0][clippedCount[0]][0] = vertices[vertexIndex][0];
-            clipped[0][clippedCount[0]][1] = vertices[vertexIndex][1];
-            clipped[0][clippedCount[0]][2] = vertices[vertexIndex][2];
-            ++clippedCount[0];
+            newv[0][newc[0]][0] = vertices[i][0];
+            newv[0][newc[0]][1] = vertices[i][1];
+            newv[0][newc[0]][2] = vertices[i][2];
+            newc[0]++;
             break;
-
         case R_SKY_CLIP_BACK:
-            clipped[1][clippedCount[1]][0] = vertices[vertexIndex][0];
-            clipped[1][clippedCount[1]][1] = vertices[vertexIndex][1];
-            clipped[1][clippedCount[1]][2] = vertices[vertexIndex][2];
-            ++clippedCount[1];
+            newv[1][newc[1]][0] = vertices[i][0];
+            newv[1][newc[1]][1] = vertices[i][1];
+            newv[1][newc[1]][2] = vertices[i][2];
+            newc[1]++;
             break;
-
         case R_SKY_CLIP_ON_PLANE:
-            for (outputSide = 0; outputSide < 2; ++outputSide) {
-                clipped[outputSide][clippedCount[outputSide]][0] =
-                    vertices[vertexIndex][0];
-                clipped[outputSide][clippedCount[outputSide]][1] =
-                    vertices[vertexIndex][1];
-                clipped[outputSide][clippedCount[outputSide]][2] =
-                    vertices[vertexIndex][2];
-                ++clippedCount[outputSide];
-            }
+            newv[0][newc[0]][0] = vertices[i][0];
+            newv[0][newc[0]][1] = vertices[i][1];
+            newv[0][newc[0]][2] = vertices[i][2];
+            newc[0]++;
+            newv[1][newc[1]][0] = vertices[i][0];
+            newv[1][newc[1]][1] = vertices[i][1];
+            newv[1][newc[1]][2] = vertices[i][2];
+            newc[1]++;
             break;
         }
 
-        if (sides[vertexIndex] == R_SKY_CLIP_ON_PLANE ||
-            sides[vertexIndex + 1] == R_SKY_CLIP_ON_PLANE ||
-            sides[vertexIndex] == sides[vertexIndex + 1]) {
+        if (sides[i] == R_SKY_CLIP_ON_PLANE || sides[i + 1] == R_SKY_CLIP_ON_PLANE || sides[i + 1] == sides[i])
             continue;
-        }
 
-        {
-            /* 0x00514101..0x0051416b keeps the fraction on the x87 stack. */
-            const WIDE_FLOAT fraction =
-                distances[vertexIndex] /
-                ((WIDE_FLOAT)distances[vertexIndex] - distances[vertexIndex + 1]);
-            vec3_t intersection;
-            int32_t component;
-
-            for (component = 0;
-                 component < R_SKY_TRIANGLE_VERTEX_COUNT;
-                 ++component) {
-                intersection[component] =
-                    vertices[vertexIndex][component] +
-                    fraction *
-                        ((WIDE_FLOAT)vertices[vertexIndex + 1][component] -
-                         vertices[vertexIndex][component]);
-                clipped[0][clippedCount[0]][component] =
-                    intersection[component];
-                clipped[1][clippedCount[1]][component] =
-                    intersection[component];
-            }
-            ++clippedCount[0];
-            ++clippedCount[1];
+        /* 0x00514101..0x0051416b keeps the fraction on the x87 stack. */
+        d = dists[i] / ((WIDE_FLOAT)dists[i] - dists[i + 1]);
+        for (j = 0; j < R_SKY_TRIANGLE_VERTEX_COUNT; j++) {
+            intersection[j] = vertices[i][j] + d * ((WIDE_FLOAT)vertices[i + 1][j] - vertices[i][j]);
+            newv[0][newc[0]][j] = intersection[j];
+            newv[1][newc[1]][j] = intersection[j];
         }
+        newc[0]++;
+        newc[1]++;
     }
 
-    ClipSkyPolygon(clippedCount[0], clipped[0], clipStage + 1);
-    ClipSkyPolygon(clippedCount[1], clipped[1], clipStage + 1);
+    ClipSkyPolygon(newc[0], newv[0], clipStage + 1);
+    ClipSkyPolygon(newc[1], newv[1], clipStage + 1);
 }
 
 /* Source: CoDUOMP.exe 0x00514210..0x00514300.
@@ -506,10 +479,8 @@ static void ClearSkyBox(void)
     int32_t side;
 
     for (side = 0; side < R_SKYBOX_FACE_COUNT; ++side) {
-        sky_mins[0][side] = 9999.0f;
-        sky_mins[1][side] = 9999.0f;
-        sky_maxs[0][side] = -9999.0f;
-        sky_maxs[1][side] = -9999.0f;
+        sky_mins[0][side] = sky_mins[1][side] = 9999.0f;
+        sky_maxs[0][side] = sky_maxs[1][side] = -9999.0f;
     }
 }
 
@@ -558,19 +529,19 @@ void RB_ClipSkyPolygons(shaderCommands_t *tessellation)
  * same-module Mac symbol and five-argument signature MakeSkyVec. Windows
  * instructions prove the signed axis table, homogeneous zero, and clamped
  * sky-image texcoord transformation. */
-void MakeSkyVec(float s, float t, int32_t axis,
-                vec2_t texCoord, vec4_t position)
+void MakeSkyVec(float s, float t, int32_t axis, vec2_t texCoord, vec4_t position)
 {
-    const float source[R_SKY_TRIANGLE_VERTEX_COUNT] = {s, t, 1.0f};
+    float source[R_SKY_TRIANGLE_VERTEX_COUNT];
     WIDE_FLOAT skyS;
     float skyT;
     int32_t component;
 
-    for (component = 0;
-         component < R_SKY_TRIANGLE_VERTEX_COUNT;
-         ++component) {
-        const int32_t sourceSelector =
-            rendererSkyAxisMap[axis][component];
+    source[0] = s;
+    source[1] = t;
+    source[2] = 1.0f;
+
+    for (component = 0; component < R_SKY_TRIANGLE_VERTEX_COUNT; ++component) {
+        const int32_t sourceSelector = rendererSkyAxisMap[axis][component];
 
         if (sourceSelector < 0) {
             position[component] = -source[-sourceSelector - 1];
@@ -605,79 +576,43 @@ void MakeSkyVec(float s, float t, int32_t axis,
  * Windows proves the inclusive 9-point grid walks through zero-extended
  * 16-bit loop values and dimensions, cloud-coordinate lookup, vertex-limit
  * check, and both triangle windings. */
-static void FillCloudySkySide(const int32_t mins[2],
-                              const int32_t maxs[2], int32_t side,
-                              qboolean addIndexes)
+static void FillCloudySkySide(const int32_t mins[2], const int32_t maxs[2], int32_t side, qboolean addIndexes)
 {
-    const int32_t vertexStart = tess.vertexCount;
-    const uint16_t sWidth = (uint16_t)(
-        (uint16_t)maxs[0] - (uint16_t)mins[0] + 1u);
-    const uint16_t tHeight = (uint16_t)(
-        (uint16_t)maxs[1] - (uint16_t)mins[1] + 1u);
-    const int32_t maxSBound = (int32_t)(
-        (uint32_t)maxs[0] + R_SKY_GRID_CENTER);
-    const int32_t maxTBound = (int32_t)(
-        (uint32_t)maxs[1] + R_SKY_GRID_CENTER);
-    uint16_t t;
-    uint16_t s;
+    uint16_t s, t;
+    int32_t vertexStart = tess.vertexCount;
+    uint16_t tHeight, sWidth;
 
-    for (t = (uint16_t)(
-             (uint16_t)mins[1] + R_SKY_GRID_CENTER);
-         (int32_t)(uint32_t)t <= maxTBound;
-         t = (uint16_t)(t + 1u)) {
-        for (s = (uint16_t)(
-                 (uint16_t)mins[0] + R_SKY_GRID_CENTER);
-             (int32_t)(uint32_t)s <= maxSBound;
-             s = (uint16_t)(s + 1u)) {
-            float *position =
-                &tess.xyz[tess.vertexCount *
-                          tess.vertexComponentCount];
+    tHeight = (uint16_t)((uint16_t)maxs[1] - (uint16_t)mins[1] + 1u);
+    sWidth = (uint16_t)((uint16_t)maxs[0] - (uint16_t)mins[0] + 1u);
 
-            MakeSkyVec((float)((int32_t)(uint32_t)s -
-                               R_SKY_GRID_CENTER) * 0.25f,
-                       (float)((int32_t)(uint32_t)t -
-                               R_SKY_GRID_CENTER) * 0.25f,
-                       side, NULL, position);
-            tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                          [tess.vertexCount][0] =
-                s_cloudTexCoords[side][t][s][0];
-            tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                          [tess.vertexCount][1] =
-                s_cloudTexCoords[side][t][s][1];
+    for (t = (uint16_t)((uint16_t)mins[1] + R_SKY_GRID_CENTER);
+         (int32_t)(uint32_t)t <= (int32_t)((uint32_t)maxs[1] + R_SKY_GRID_CENTER); t = (uint16_t)(t + 1u)) {
+        for (s = (uint16_t)((uint16_t)mins[0] + R_SKY_GRID_CENTER);
+             (int32_t)(uint32_t)s <= (int32_t)((uint32_t)maxs[0] + R_SKY_GRID_CENTER); s = (uint16_t)(s + 1u)) {
+            MakeSkyVec((float)((int32_t)(uint32_t)s - R_SKY_GRID_CENTER) * 0.25f,
+                       (float)((int32_t)(uint32_t)t - R_SKY_GRID_CENTER) * 0.25f, side, NULL,
+                       &tess.xyz[tess.vertexCount * tess.vertexComponentCount]);
+            tess.texCoords[R_TESS_BASE_TEXCOORD_SET][tess.vertexCount][0] = s_cloudTexCoords[side][t][s][0];
+            tess.texCoords[R_TESS_BASE_TEXCOORD_SET][tess.vertexCount][1] = s_cloudTexCoords[side][t][s][1];
 
-            ++tess.vertexCount;
-            if (tess.vertexCount >= R_MAX_TESS_VERTICES) {
-                ri.Error(
-                    ERR_DROP,
-                    "\x15" "SHADER_MAX_VERTEXES hit in "
-                    "FillCloudySkySide()\n");
-            }
+            tess.vertexCount++;
+            if (tess.vertexCount >= R_MAX_TESS_VERTICES)
+                ri.Error(ERR_DROP, "\x15" "SHADER_MAX_VERTEXES hit in FillCloudySkySide()\n");
         }
     }
 
-    if (addIndexes == qfalse)
-        return;
+    if (addIndexes) {
+        for (t = 0; (int32_t)(uint32_t)t < (int32_t)(uint32_t)tHeight - 1; t = (uint16_t)(t + 1u)) {
+            for (s = 0; (int32_t)(uint32_t)s < (int32_t)(uint32_t)sWidth - 1; s = (uint16_t)(s + 1u)) {
+                tess.indexes[tess.indexCount++] = (uint16_t)((uint32_t)vertexStart + s + (uint32_t)t * sWidth);
+                tess.indexes[tess.indexCount++] = (uint16_t)((uint32_t)vertexStart + s + ((uint32_t)t + 1) * sWidth);
+                tess.indexes[tess.indexCount++] = (uint16_t)((uint32_t)vertexStart + s + 1 + (uint32_t)t * sWidth);
 
-    for (t = 0;
-         (int32_t)(uint32_t)t < (int32_t)(uint32_t)tHeight - 1;
-         t = (uint16_t)(t + 1u)) {
-        for (s = 0;
-             (int32_t)(uint32_t)s < (int32_t)(uint32_t)sWidth - 1;
-             s = (uint16_t)(s + 1u)) {
-            const uint32_t vertex =
-                (uint32_t)vertexStart +
-                (uint32_t)t * (uint32_t)sWidth +
-                (uint32_t)s;
-
-            tess.indexes[tess.indexCount++] = (uint16_t)vertex;
-            tess.indexes[tess.indexCount++] =
-                (uint16_t)(vertex + sWidth);
-            tess.indexes[tess.indexCount++] = (uint16_t)(vertex + 1);
-            tess.indexes[tess.indexCount++] =
-                (uint16_t)(vertex + sWidth);
-            tess.indexes[tess.indexCount++] =
-                (uint16_t)(vertex + sWidth + 1);
-            tess.indexes[tess.indexCount++] = (uint16_t)(vertex + 1);
+                tess.indexes[tess.indexCount++] = (uint16_t)((uint32_t)vertexStart + s + ((uint32_t)t + 1) * sWidth);
+                tess.indexes[tess.indexCount++] =
+                    (uint16_t)((uint32_t)vertexStart + s + 1 + ((uint32_t)t + 1) * sWidth);
+                tess.indexes[tess.indexCount++] = (uint16_t)((uint32_t)vertexStart + s + 1 + (uint32_t)t * sWidth);
+            }
         }
     }
 }
@@ -686,58 +621,51 @@ static void FillCloudySkySide(const int32_t mins[2],
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00514cf0_00514f07.mcode. The exact
  * same-module Mac body preserves the otherwise optimized-away shader argument
  * in the source signature. The function deliberately omits cube side 5. */
-static void FillCloudBox(shader_t *shader, int32_t stageIndex)
+static void FillCloudBox(shader_t *shader, int32_t stage)
 {
-    int32_t side;
+    int32_t sky_maxs_subd[2], sky_mins_subd[2];
+    int32_t i;
+    WIDE_FLOAT maxTRaw;
 
     (void)shader;
-    for (side = 0; side < R_SKYBOX_FACE_COUNT; ++side) {
-        int32_t mins[2];
-        int32_t maxs[2];
-        int32_t coordinate;
-
-        if (side == R_SKYBOX_FACE_COUNT - 1)
+    for (i = 0; i < R_SKYBOX_FACE_COUNT; i++) {
+        if (i == R_SKYBOX_FACE_COUNT - 1)
             continue;
 
-        sky_mins[0][side] =
-            (float)((WIDE_FLOAT)coduomp_crt_floor((double)(
-                        (WIDE_FLOAT)sky_mins[0][side] * 4.0L)) *
-                    0.25L);
-        sky_mins[1][side] =
-            (float)((WIDE_FLOAT)coduomp_crt_floor((double)(
-                        (WIDE_FLOAT)sky_mins[1][side] * 4.0L)) *
-                    0.25L);
-        sky_maxs[0][side] =
-            (float)((WIDE_FLOAT)coduomp_crt_ceil((double)(
-                        (WIDE_FLOAT)sky_maxs[0][side] * 4.0L)) *
-                    0.25L);
-        const WIDE_FLOAT maxTRaw =
-            (WIDE_FLOAT)coduomp_crt_ceil((double)(
-                (WIDE_FLOAT)sky_maxs[1][side] * 4.0L)) * 0.25L;
-        sky_maxs[1][side] = (float)maxTRaw;
+        sky_mins[0][i] = (float)((WIDE_FLOAT)coduomp_crt_floor((double)((WIDE_FLOAT)sky_mins[0][i] * 4.0L)) * 0.25L);
+        sky_mins[1][i] = (float)((WIDE_FLOAT)coduomp_crt_floor((double)((WIDE_FLOAT)sky_mins[1][i] * 4.0L)) * 0.25L);
+        sky_maxs[0][i] = (float)((WIDE_FLOAT)coduomp_crt_ceil((double)((WIDE_FLOAT)sky_maxs[0][i] * 4.0L)) * 0.25L);
+        maxTRaw = (WIDE_FLOAT)coduomp_crt_ceil((double)((WIDE_FLOAT)sky_maxs[1][i] * 4.0L)) * 0.25L;
+        sky_maxs[1][i] = (float)maxTRaw;
 
-        if (sky_mins[0][side] >= sky_maxs[0][side] ||
-            (WIDE_FLOAT)sky_mins[1][side] >= maxTRaw) {
+        if (sky_mins[0][i] >= sky_maxs[0][i] || (WIDE_FLOAT)sky_mins[1][i] >= maxTRaw) {
             continue;
         }
 
-        mins[0] = (int32_t)(sky_mins[0][side] * 4.0f);
-        mins[1] = (int32_t)(sky_mins[1][side] * 4.0f);
-        maxs[0] = (int32_t)(sky_maxs[0][side] * 4.0f);
-        maxs[1] = (int32_t)(sky_maxs[1][side] * 4.0f);
-        for (coordinate = 0; coordinate < 2; ++coordinate) {
-            if (mins[coordinate] < -R_SKY_GRID_CENTER)
-                mins[coordinate] = -R_SKY_GRID_CENTER;
-            else if (mins[coordinate] > R_SKY_GRID_CENTER)
-                mins[coordinate] = R_SKY_GRID_CENTER;
-            if (maxs[coordinate] < -R_SKY_GRID_CENTER)
-                maxs[coordinate] = -R_SKY_GRID_CENTER;
-            else if (maxs[coordinate] > R_SKY_GRID_CENTER)
-                maxs[coordinate] = R_SKY_GRID_CENTER;
-        }
+        sky_mins_subd[0] = (int32_t)(sky_mins[0][i] * 4.0f);
+        sky_mins_subd[1] = (int32_t)(sky_mins[1][i] * 4.0f);
+        sky_maxs_subd[0] = (int32_t)(sky_maxs[0][i] * 4.0f);
+        sky_maxs_subd[1] = (int32_t)(sky_maxs[1][i] * 4.0f);
 
-        FillCloudySkySide(mins, maxs, side,
-                          stageIndex == 0 ? qtrue : qfalse);
+        if (sky_mins_subd[0] < -R_SKY_GRID_CENTER)
+            sky_mins_subd[0] = -R_SKY_GRID_CENTER;
+        else if (sky_mins_subd[0] > R_SKY_GRID_CENTER)
+            sky_mins_subd[0] = R_SKY_GRID_CENTER;
+        if (sky_mins_subd[1] < -R_SKY_GRID_CENTER)
+            sky_mins_subd[1] = -R_SKY_GRID_CENTER;
+        else if (sky_mins_subd[1] > R_SKY_GRID_CENTER)
+            sky_mins_subd[1] = R_SKY_GRID_CENTER;
+
+        if (sky_maxs_subd[0] < -R_SKY_GRID_CENTER)
+            sky_maxs_subd[0] = -R_SKY_GRID_CENTER;
+        else if (sky_maxs_subd[0] > R_SKY_GRID_CENTER)
+            sky_maxs_subd[0] = R_SKY_GRID_CENTER;
+        if (sky_maxs_subd[1] < -R_SKY_GRID_CENTER)
+            sky_maxs_subd[1] = -R_SKY_GRID_CENTER;
+        else if (sky_maxs_subd[1] > R_SKY_GRID_CENTER)
+            sky_maxs_subd[1] = R_SKY_GRID_CENTER;
+
+        FillCloudySkySide(sky_mins_subd, sky_maxs_subd, i, stage == 0 ? qtrue : qfalse);
     }
 }
 
@@ -810,47 +738,41 @@ static void R_BuildSkyBox(const renderer_sky_vertex_t skyVertices
 void R_InitSkyTexCoords(float cloudHeight)
 {
     renderer_sky_vertex_t skyVertices[R_SKY_VERTEX_COUNT];
-    const float cloudHeightSquared = cloudHeight * cloudHeight;
-    const float cloudHeightSquaredPlusRadiusSquared =
-        cloudHeightSquared + r_skyCloudWorldRadiusSquared;
-    int32_t side;
+    int32_t i, s, t;
+    float cloudHeightSquared;
+    float cloudHeightSquaredPlusRadiusSquared;
+    renderer_sky_vertex_t *vertex;
+    float skyS;
+    float skyT;
+    float xSquared;
+    float ySquared;
+    float zSquared;
+    WIDE_FLOAT lengthSquared;
+    WIDE_FLOAT radicand;
+    float root;
+    WIDE_FLOAT numerator;
+    WIDE_FLOAT inverseDenominator;
+    float p;
+    vec3_t v;
+    float angle;
 
-    sky_max = 1.0f;
+    cloudHeightSquared = cloudHeight * cloudHeight;
+    cloudHeightSquaredPlusRadiusSquared = cloudHeightSquared + r_skyCloudWorldRadiusSquared;
+
     sky_min = 0.0f;
+    sky_max = 1.0f;
     /* The original store targets backEnd.viewParms.zFar at 0x0489a4a0.
      * RB_DrawSurfs replaces it with the active view value before rendering. */
     backEnd.viewParms.zFar = (float)R_SKY_SUBDIVISION_COUNT;
 
-    for (side = 0; side < R_SKYBOX_FACE_COUNT; ++side) {
-        int32_t t;
+    for (i = 0; i < R_SKYBOX_FACE_COUNT; i++) {
+        for (t = 0; t < R_SKY_GRID_SIDE; t++) {
+            for (s = 0; s < R_SKY_GRID_SIDE; s++) {
+                vertex = &skyVertices[i * R_SKY_GRID_SIDE * R_SKY_GRID_SIDE + t * R_SKY_GRID_SIDE + s];
+                skyS = (float)(s - R_SKY_GRID_CENTER) * 0.25f;
+                skyT = (float)(t - R_SKY_GRID_CENTER) * 0.25f;
 
-        for (t = 0; t < R_SKY_GRID_SIDE; ++t) {
-            int32_t s;
-
-            for (s = 0; s < R_SKY_GRID_SIDE; ++s) {
-                const int32_t vertexIndex =
-                    side * R_SKY_GRID_SIDE * R_SKY_GRID_SIDE +
-                    t * R_SKY_GRID_SIDE + s;
-                renderer_sky_vertex_t *vertex =
-                    &skyVertices[vertexIndex];
-                const float skyS =
-                    (float)(s - R_SKY_GRID_CENTER) * 0.25f;
-                const float skyT =
-                    (float)(t - R_SKY_GRID_CENTER) * 0.25f;
-                float xSquared;
-                float ySquared;
-                float zSquared;
-                WIDE_FLOAT lengthSquared;
-                WIDE_FLOAT radicand;
-                float root;
-                WIDE_FLOAT numerator;
-                WIDE_FLOAT inverseDenominator;
-                float rayScale;
-                vec3_t cloudDirection;
-                float angle;
-
-                MakeSkyVec(skyS, skyT, side, vertex->texCoord,
-                           vertex->position);
+                MakeSkyVec(skyS, skyT, i, vertex->texCoord, vertex->position);
                 xSquared = vertex->position[0] * vertex->position[0];
                 ySquared = vertex->position[1] * vertex->position[1];
                 zSquared = vertex->position[2] * vertex->position[2];
@@ -865,30 +787,30 @@ void R_InitSkyTexCoords(float cloudHeight)
                 numerator = ((WIDE_FLOAT)root + root) - (WIDE_FLOAT)vertex->position[2] * r_skyCloudWorldDiameter;
                 lengthSquared = ((WIDE_FLOAT)xSquared + ySquared) + zSquared;
                 inverseDenominator = (WIDE_FLOAT)1.0f / (lengthSquared + lengthSquared);
-                rayScale = (float)(numerator * inverseDenominator);
-                rendererSkyCloudTexP[side][t][s] = rayScale;
+                p = (float)(numerator * inverseDenominator);
+                rendererSkyCloudTexP[i][t][s] = p;
 
-                cloudDirection[0] = vertex->position[0] * rayScale;
-                cloudDirection[1] = vertex->position[1] * rayScale;
+                v[0] = vertex->position[0] * p;
+                v[1] = vertex->position[1] * p;
                 /* Retail stores the scaled Z (0x0051535f) before adding the
                  * radius. */
-                cloudDirection[2] = vertex->position[2] * rayScale;
-                cloudDirection[2] += r_skyCloudWorldRadius;
-                (void)VectorNormalize(cloudDirection);
+                v[2] = vertex->position[2] * p;
+                v[2] += r_skyCloudWorldRadius;
+                (void)VectorNormalize(v);
 
-                angle = (float)coduomp_crt_acosl((double)cloudDirection[0]);
+                angle = (float)coduomp_crt_acosl((double)v[0]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
                     angle = r_pi; /* 0x00515389..0x005153aa keeps the preloaded +pi. */
-                s_cloudTexCoords[side][t][s][0] = angle;
+                s_cloudTexCoords[i][t][s][0] = angle;
 
-                angle = (float)coduomp_crt_acosl((double)cloudDirection[1]);
+                angle = (float)coduomp_crt_acosl((double)v[1]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
                     angle = r_pi; /* 0x005153ce..0x005153e4 keeps the preloaded +pi. */
-                s_cloudTexCoords[side][t][s][1] = angle;
+                s_cloudTexCoords[i][t][s][1] = angle;
             }
         }
     }
@@ -1464,17 +1386,23 @@ void RB_BuildCloudData(shaderCommands_t *tessellation)
  * counter updates below. */
 void DrawSkyBox(shader_t *shader, int32_t boxSet)
 {
-    renderer_sky_vertex_storage_t *storage = rendererSkyBox;
     uint16_t indexes[R_SKY_MAX_INDEX_COUNT];
-    qboolean arraysLocked = qfalse;
+    qboolean arraysLocked;
     int32_t side;
+    int32_t indexCount;
+    int32_t minS;
+    int32_t minT;
+    int32_t maxS;
+    int32_t maxT;
+    int32_t t;
+    int32_t s;
+    int32_t vertex;
 
     RB_EndMultitexture();
-    RB_SelectStorage(storage->memorySource);
+    RB_SelectStorage(rendererSkyBox->memorySource);
     GL_State(GLS_DEPTHMASK_TRUE);
     GL_Cull(CT_FRONT_SIDED);
-    GL_ClientState(GLS_CLIENT_TEXCOORD0_ARRAY |
-                   GLS_CLIENT_VERTEX_ARRAY);
+    GL_ClientState(GLS_CLIENT_TEXCOORD0_ARRAY | GLS_CLIENT_VERTEX_ARRAY);
     qglColor3f(tr.identityLight, tr.identityLight, tr.identityLight);
 
     if (boxSet != R_SKY_BOX_OUTER) {
@@ -1483,14 +1411,13 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
         GL_TexEnv(GL_MODULATE);
     }
 
-    switch (storage->backend) {
+    arraysLocked = qfalse;
+    switch (rendererSkyBox->backend) {
     case R_SKY_VERTEX_BACKEND_CLIENT:
-        qglTexCoordPointer(2, GL_FLOAT,
-                          (int32_t)sizeof(renderer_sky_vertex_t),
-                          &storage->base.vertices[0].texCoord);
-        qglVertexPointer(4, GL_FLOAT,
-                         (int32_t)sizeof(renderer_sky_vertex_t),
-                         &storage->base.vertices[0].position);
+        qglTexCoordPointer(2, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
+                           &rendererSkyBox->base.vertices[0].texCoord);
+        qglVertexPointer(4, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
+                         &rendererSkyBox->base.vertices[0].position);
         if (qglLockArraysEXT != NULL) {
             qglLockArraysEXT(0, R_SKY_VERTEX_COUNT);
             arraysLocked = qtrue;
@@ -1498,68 +1425,41 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
         break;
 
     case R_SKY_VERTEX_BACKEND_ARB_BUFFER:
-        qglBindBufferARB(GL_ARRAY_BUFFER_ARB, storage->base.bufferObject);
-        qglTexCoordPointer(
-            2, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t), NULL);
-        qglVertexPointer(
-            4, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
-            (const void *)(uintptr_t)offsetof(renderer_sky_vertex_t,
-                                              position));
+        qglBindBufferARB(GL_ARRAY_BUFFER_ARB, rendererSkyBox->base.bufferObject);
+        qglTexCoordPointer(2, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t), NULL);
+        qglVertexPointer(4, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
+                         (const void *)(uintptr_t)offsetof(renderer_sky_vertex_t, position));
         break;
 
     case R_SKY_VERTEX_BACKEND_ATI_OBJECT:
-        qglArrayObjectATI(
-            GL_TEXTURE_COORD_ARRAY, 2, GL_FLOAT,
-            (int32_t)sizeof(renderer_sky_vertex_t),
-            storage->base.bufferObject, storage->objectOffset);
-        qglArrayObjectATI(
-            GL_VERTEX_ARRAY, 4, GL_FLOAT,
-            (int32_t)sizeof(renderer_sky_vertex_t),
-            storage->base.bufferObject,
-            storage->objectOffset +
-                (uint32_t)offsetof(renderer_sky_vertex_t, position));
+        qglArrayObjectATI(GL_TEXTURE_COORD_ARRAY, 2, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
+                          rendererSkyBox->base.bufferObject, rendererSkyBox->objectOffset);
+        qglArrayObjectATI(GL_VERTEX_ARRAY, 4, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
+                          rendererSkyBox->base.bufferObject,
+                          rendererSkyBox->objectOffset + (uint32_t)offsetof(renderer_sky_vertex_t, position));
         break;
 
     case R_SKY_VERTEX_BACKEND_NV_MEMORY:
-        qglTexCoordPointer(2, GL_FLOAT,
-                          (int32_t)sizeof(renderer_sky_vertex_t),
-                          &storage->base.vertices[0].texCoord);
-        qglVertexPointer(4, GL_FLOAT,
-                         (int32_t)sizeof(renderer_sky_vertex_t),
-                         &storage->base.vertices[0].position);
+        qglTexCoordPointer(2, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
+                           &rendererSkyBox->base.vertices[0].texCoord);
+        qglVertexPointer(4, GL_FLOAT, (int32_t)sizeof(renderer_sky_vertex_t),
+                         &rendererSkyBox->base.vertices[0].position);
         break;
 
     default:
         return;
     }
 
+    indexCount = 0;
     for (side = 0; side < R_SKYBOX_FACE_COUNT; ++side) {
-        int32_t minS;
-        int32_t minT;
-        int32_t maxS;
-        int32_t maxT;
-        int32_t indexCount = 0;
-        int32_t t;
-        int32_t s;
-        image_t *image;
-
         /* Exact original constants are 4.0f and 0.25f: snap each bound to
          * the 9-point grid before deciding whether this side is visible. */
-        sky_mins[0][side] =
-            (float)(coduomp_crt_floor((double)sky_mins[0][side] * 4.0) *
-                    0.25);
-        sky_mins[1][side] =
-            (float)(coduomp_crt_floor((double)sky_mins[1][side] * 4.0) *
-                    0.25);
-        sky_maxs[0][side] =
-            (float)(coduomp_crt_ceil((double)sky_maxs[0][side] * 4.0) *
-                    0.25);
-        sky_maxs[1][side] =
-            (float)(coduomp_crt_ceil((double)sky_maxs[1][side] * 4.0) *
-                    0.25);
+        sky_mins[0][side] = (float)(coduomp_crt_floor((double)sky_mins[0][side] * 4.0) * 0.25);
+        sky_mins[1][side] = (float)(coduomp_crt_floor((double)sky_mins[1][side] * 4.0) * 0.25);
+        sky_maxs[0][side] = (float)(coduomp_crt_ceil((double)sky_maxs[0][side] * 4.0) * 0.25);
+        sky_maxs[1][side] = (float)(coduomp_crt_ceil((double)sky_maxs[1][side] * 4.0) * 0.25);
 
-        if (sky_mins[0][side] >= sky_maxs[0][side] ||
-            sky_mins[1][side] >= sky_maxs[1][side]) {
+        if (sky_mins[0][side] >= sky_maxs[0][side] || sky_mins[1][side] >= sky_maxs[1][side]) {
             continue;
         }
 
@@ -1585,58 +1485,43 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
         else if (maxT > R_SKY_GRID_CENTER)
             maxT = R_SKY_GRID_CENTER;
 
-        minS += R_SKY_GRID_CENTER;
-        minT += R_SKY_GRID_CENTER;
-        maxS += R_SKY_GRID_CENTER;
-        maxT += R_SKY_GRID_CENTER;
-
-        for (t = minT; t < maxT; ++t) {
-            for (s = minS; s < maxS; ++s) {
-                const int32_t vertex =
-                    side * R_SKY_GRID_SIDE * R_SKY_GRID_SIDE +
-                    t * R_SKY_GRID_SIDE + s;
+        for (t = minT + R_SKY_GRID_CENTER; t < maxT + R_SKY_GRID_CENTER; ++t) {
+            for (s = minS + R_SKY_GRID_CENTER; s < maxS + R_SKY_GRID_CENTER; ++s) {
+                vertex = side * R_SKY_GRID_SIDE * R_SKY_GRID_SIDE + t * R_SKY_GRID_SIDE + s;
 
                 indexes[indexCount + 0] = (uint16_t)(vertex + 1);
                 indexes[indexCount + 1] = (uint16_t)vertex;
-                indexes[indexCount + 2] =
-                    (uint16_t)(vertex + R_SKY_GRID_SIDE);
-                indexes[indexCount + 3] =
-                    (uint16_t)(vertex + R_SKY_GRID_SIDE + 1);
+                indexes[indexCount + 2] = (uint16_t)(vertex + R_SKY_GRID_SIDE);
+                indexes[indexCount + 3] = (uint16_t)(vertex + R_SKY_GRID_SIDE + 1);
                 indexCount += 4;
             }
         }
 
-        if (boxSet != R_SKY_BOX_OUTER) {
-            image = shader->skyInnerBox[rendererSkyFaceImageOrder[side]];
-        } else {
-            image = shader->skyOuterBox[rendererSkyFaceImageOrder[side]];
-        }
-        GL_Bind(image);
+        if (boxSet != R_SKY_BOX_OUTER)
+            GL_Bind(shader->skyInnerBox[rendererSkyFaceImageOrder[side]]);
+        else
+            GL_Bind(shader->skyOuterBox[rendererSkyFaceImageOrder[side]]);
         GL_DrawElements(GL_QUADS, indexCount, GL_UNSIGNED_SHORT, indexes);
 
         if (r_showtris->integer != 0) {
             qglPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
             qglDisable(GL_TEXTURE_2D);
             qglColor3f(1.0f, 1.0f, 1.0f);
-            GL_DrawElements(GL_QUADS, indexCount, GL_UNSIGNED_SHORT,
-                            indexes);
+            GL_DrawElements(GL_QUADS, indexCount, GL_UNSIGNED_SHORT, indexes);
             qglEnable(GL_TEXTURE_2D);
             qglPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         }
 
-        backEnd.pc.indexCount = (int32_t)(
-            (uint32_t)backEnd.pc.indexCount +
-            (uint32_t)indexCount);
-        backEnd.pc.vertexCount = (int32_t)(
-            (uint32_t)backEnd.pc.vertexCount +
-            (uint32_t)R_SKY_VERTEX_COUNT);
+        backEnd.pc.indexCount = (int32_t)((uint32_t)backEnd.pc.indexCount + (uint32_t)indexCount);
+        backEnd.pc.vertexCount = (int32_t)((uint32_t)backEnd.pc.vertexCount + (uint32_t)R_SKY_VERTEX_COUNT);
+        indexCount = 0;
     }
 
     if (arraysLocked != qfalse)
         qglUnlockArraysEXT();
     if (boxSet != R_SKY_BOX_OUTER)
         qglDisable(GL_BLEND);
-    if (storage->backend == R_SKY_VERTEX_BACKEND_ARB_BUFFER)
+    if (rendererSkyBox->backend == R_SKY_VERTEX_BACKEND_ARB_BUFFER)
         qglBindBufferARB(GL_ARRAY_BUFFER_ARB, 0);
 }
 
@@ -1663,8 +1548,7 @@ void RB_StageIteratorSky(qboolean portalPass)
         return;
     }
 
-    if (skyboxportal != 0 &&
-        (backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) == 0) {
+    if (skyboxportal != 0 && (backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) == 0) {
         return;
     }
 
@@ -1691,8 +1575,7 @@ void RB_StageIteratorSky(qboolean portalPass)
     R_FogOff();
 
     shader = tess.shader;
-    if (shader->skyOuterBox[0] != NULL &&
-        shader->skyOuterBox[0] != tr.defaultImage) {
+    if (shader->skyOuterBox[0] != NULL && shader->skyOuterBox[0] != tr.defaultImage) {
         DrawSkyBox(shader, R_SKY_BOX_OUTER);
     }
 
@@ -1703,10 +1586,8 @@ void RB_StageIteratorSky(qboolean portalPass)
     if (tess.indexCount != 0)
         tr.stageIteratorFunc(qfalse);
 
-    shader = tess.shader;
-    if (shader->skyInnerBox[0] != NULL &&
-        shader->skyInnerBox[0] != tr.defaultImage) {
-        DrawSkyBox(shader, R_SKY_BOX_INNER);
+    if (tess.shader->skyInnerBox[0] != NULL && tess.shader->skyInnerBox[0] != tr.defaultImage) {
+        DrawSkyBox(tess.shader, R_SKY_BOX_INNER);
     }
 
     R_FogOn();

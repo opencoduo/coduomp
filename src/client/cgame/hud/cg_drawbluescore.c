@@ -73,56 +73,42 @@
  * MOV ESI,0x10 (the Com_sprintf size) and LEA EDI,[ESP+0x18] (dest). */
 enum { CG_HUDSTAT_STRING_SIZE = 16 };
 
-void CG_DrawBlueScore(rectDef_t *obj /* EBX */,
-                      intptr_t arg0, intptr_t arg1, intptr_t arg2,
-                      intptr_t arg3)
+void CG_DrawBlueScore(rectDef_t *rect /* EBX */, intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle)
 {
-    char displayString[CG_HUDSTAT_STRING_SIZE];
+    int32_t value;
+    char num[CG_HUDSTAT_STRING_SIZE];
+    float coordA;
+    float coordB;
 
     /* MOV EAX,[0x304480e0] ; CMP EAX,0xffffd8f1 (== -9999). Signed sentinel gate. */
-    int32_t statValue = cgs.scores2;
-
-    if (statValue == CG_SCORE_VALUE_UNSET) {
+    if (cgs.scores2 == CG_SCORE_VALUE_UNSET) {
         /* JNZ not taken: PUSH "-" ; Com_sprintf(buf, 16, "-"). */
-        Com_sprintf(displayString, CG_HUDSTAT_STRING_SIZE, cg_hudStatUnsetText);
+        Com_sprintf(num, CG_HUDSTAT_STRING_SIZE, cg_hudStatUnsetText);
     } else {
-        /* PUSH statValue ; PUSH "%i" ; Com_sprintf(buf, 16, "%i", statValue). */
-        Com_sprintf(displayString, CG_HUDSTAT_STRING_SIZE,
-                   "%i", statValue);
+        /* PUSH cgs.scores2 ; PUSH "%i" ; Com_sprintf(buf, 16, "%i", cgs.scores2). */
+        Com_sprintf(num, CG_HUDSTAT_STRING_SIZE, "%i", cgs.scores2);
     }
 
     /*
-     * cgame_syscall(CG_R_TEXT_WIDTH, buf, arg0, arg1, 0) -> int32.  (id first, then
-     * PUSH &buf ; PUSH EBP(arg0) ; PUSH ECX(arg1) ; PUSH 0.)  The trap-52 helper
+     * cgame_syscall(CG_R_TEXT_WIDTH, buf, font, scale, 0) -> int32.  (id first, then
+     * PUSH &buf ; PUSH EBP(font) ; PUSH ECX(scale) ; PUSH 0.)  The trap-52 helper
      * returns an integer (FISUB below reads it as an integer memory operand).
      */
-    int32_t keyedResult = (int32_t)cgame_syscall(CG_R_TEXT_WIDTH,
-                                        (intptr_t)displayString,
-                                        arg0, arg1, 0);
+    value = (int32_t)cgame_syscall(CG_R_TEXT_WIDTH, (intptr_t)num, font, scale, 0);
 
     /* FLD f_c ; FADD f_4 (stored first, to the trap-54 arg2 slot). */
-    float coordA = obj->h + obj->y;
-    /* FLD f_8 ; FADD f_0 ; FISUB (integer)keyedResult (0x3003166e, the trap-54 arg1
-     * slot). keyedResult is subtracted as an INTEGER straight into the 80-bit chain
+    coordA = rect->h + rect->y;
+    /* FLD f_8 ; FADD f_0 ; FISUB (integer)value (0x3003166e, the trap-54 arg1
+     * slot). value is subtracted as an INTEGER straight into the 80-bit chain
      * -- no FSTP DWORD rounds it first, so no (float) cast (that would round). */
-    float coordB =
-        (float)(((WIDE_FLOAT)obj->w + (WIDE_FLOAT)obj->x) -
-                (WIDE_FLOAT)keyedResult);
+    coordB = (float)(((WIDE_FLOAT)rect->w + (WIDE_FLOAT)rect->x) - (WIDE_FLOAT)value);
 
     /*
-     * cgame_syscall(CG_R_TEXT_PAINT, bits(coordB), bits(coordA), arg0, arg1, arg2,
-     *               buf, 0, 0, arg3) — the 10-slot trap-54 draw frame. Both floats
+     * cgame_syscall(CG_R_TEXT_PAINT, bits(coordB), bits(coordA), font, scale, color,
+     *               buf, 0, 0, textStyle) — the 10-slot trap-54 draw frame. Both floats
      * are forwarded as their raw 32-bit words (FSTP float -> dword), matching the
      * rest of the CG_R_TEXT_PAINT emitter family.
      */
-    cgame_syscall(CG_R_TEXT_PAINT,
-                  CG_FloatBits(coordB),
-                  CG_FloatBits(coordA),
-                  arg0,
-                  arg1,
-                  arg2,
-                  (intptr_t)displayString,
-                  0,
-                  0,
-                  arg3);
+    cgame_syscall(CG_R_TEXT_PAINT, CG_FloatBits(coordB), CG_FloatBits(coordA), font, scale, color, (intptr_t)num, 0, 0,
+                  textStyle);
 }

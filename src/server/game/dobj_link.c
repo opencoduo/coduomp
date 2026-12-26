@@ -78,8 +78,7 @@ static char s_vtosfBuffers[VTOS_RING_COUNT][VTOSF_BUFFER_SIZE];
 
 /* VERIFIED_DECOMPILER(0x7799c, 8799c_G_FindConfigstringIndex.c, VERIFY-P1-DOBJLINK-2026-06-17): DATAFLOW_VERIFIED - empty-name return, lookup/create loop, not-precached error, overflow check, configstring write, and return index checked against current decompiler output. */
 /* 0x7799c G_FindConfigstringIndex */
-int G_FindConfigstringIndex(const char *name, int start, int max,
-                            qboolean create, const char *fieldname)
+int G_FindConfigstringIndex(const char *name, int start, int max, qboolean create, const char *fieldname)
 {
     int index;
 
@@ -127,8 +126,7 @@ int G_ModelIndex(const char *modelName)
     }
 
     for (index = 1; index < CS_MODELS_COUNT; index++) {
-        const char *configstring =
-            trap_GetConfigstringConst(CS_MODELS + index);
+        const char *configstring = trap_GetConfigstringConst(CS_MODELS + index);
 
         if (configstring[0] == '\0') {
             break;
@@ -991,18 +989,15 @@ gentity_t *G_PickTarget(uint16_t targetname)
         return NULL;
     }
 
-    while (count < PICK_TARGET_MAX_ENTITIES) {
-        ent = G_Find(ent, offsetof(gentity_t, targetname), targetname);
-        if (ent == NULL) {
+    while ((ent = G_Find(ent, offsetof(gentity_t, targetname), targetname)) != NULL) {
+        choices[count++] = ent;
+        if (count == PICK_TARGET_MAX_ENTITIES) {
             break;
         }
-
-        choices[count++] = ent;
     }
 
     if (count == 0) {
-        G_Printf("G_PickTarget: target %s not found\n",
-                 SL_ConvertToString(targetname));
+        G_Printf("G_PickTarget: target %s not found\n", SL_ConvertToString(targetname));
         return NULL;
     }
 

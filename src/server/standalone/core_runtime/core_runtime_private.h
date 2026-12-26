@@ -140,7 +140,7 @@ extern char sys_delayedProcessCommand[SYS_DELAYED_PROCESS_COMMAND_SIZE];
 void PB_Print(const char *message, int32_t limit);
 void PB_StartServer(void);
 void PB_RunServerFrame(void);
-void Cbuf_ExecuteText(cbufExec_t exec_when, const char *text);
+void Cbuf_ExecuteText(cbufExec_t executionMode, const char *text);
 cvar_t *Cvar_Get(const char *name, const char *value,
                               uint32_t flags);
 void Cvar_Set(const char *name, const char *value);
@@ -169,10 +169,10 @@ int32_t FS_FOpenFileWrite(const char *qpath);
 int32_t FS_FOpenTextFileWrite(const char *qpath);
 void FS_ForceFlush(int32_t handle);
 int32_t FS_LoadStack(void);
-int32_t FS_Read(void *buffer, int32_t length, int32_t handle);
-int32_t FS_Write(const void *buffer, int32_t length,
-                 int32_t handle);
-int32_t FS_Seek(int32_t handle, int32_t offset, int32_t origin);
+int32_t FS_Read(void *buffer, int32_t len, int32_t f);
+int32_t FS_Write(const void *buffer, int32_t len,
+                 int32_t h);
+int32_t FS_Seek(int32_t f, int32_t offset, int32_t origin);
 void Cmd_Shutdown(void);
 void Cvar_Shutdown(void);
 /*

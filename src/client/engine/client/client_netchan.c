@@ -18,23 +18,20 @@ enum {
  * CL_Netchan_Encode. */
 void CL_Netchan_Encode(uint8_t *data, int32_t length)
 {
-    const char *const command =
-        clc.serverCommands[
-            clc.serverCommandSequence &
-            (CODUO_RELIABLE_COMMAND_COUNT - 1)];
-    uint8_t key = (uint8_t)cl.serverId ^
-                  (uint8_t)clc.challenge ^
-                  (uint8_t)clc.serverMessageSequence;
-    int32_t commandIndex = 0;
+    const uint8_t *string;
+    uint8_t key;
+    int32_t index;
+    int32_t i;
 
-    for (int32_t byteIndex = 0; byteIndex < length; ++byteIndex) {
-        if (command[commandIndex] == '\0')
-            commandIndex = 0;
-
-        key ^= (uint8_t)(
-            (uint8_t)command[commandIndex] << (byteIndex & 1));
-        ++commandIndex;
-        data[byteIndex] ^= key;
+    string = (const uint8_t *)clc.serverCommands[clc.serverCommandSequence & (CODUO_RELIABLE_COMMAND_COUNT - 1)];
+    index = 0;
+    key = (uint8_t)clc.challenge ^ (uint8_t)cl.serverId ^ (uint8_t)clc.serverMessageSequence;
+    for (i = 0; i < length; i++, data++) {
+        if (!string[index])
+            index = 0;
+        key ^= (uint8_t)(string[index] << (i & 1));
+        index++;
+        *data ^= key;
     }
 }
 
@@ -44,22 +41,20 @@ void CL_Netchan_Encode(uint8_t *data, int32_t length)
  * CL_Netchan_Decode. */
 void CL_Netchan_Decode(uint8_t *data, int32_t length)
 {
-    const char *const command =
-        clc.reliableCommands[
-            clc.reliableAcknowledge &
-            (CODUO_RELIABLE_COMMAND_COUNT - 1)];
-    uint8_t key = (uint8_t)clc.challenge ^
-                  (uint8_t)clc.serverMessageSequence;
-    int32_t commandIndex = 0;
+    const uint8_t *string;
+    uint8_t key;
+    int32_t index;
+    int32_t i;
 
-    for (int32_t byteIndex = 0; byteIndex < length; ++byteIndex) {
-        if (command[commandIndex] == '\0')
-            commandIndex = 0;
-
-        key ^= (uint8_t)(
-            (uint8_t)command[commandIndex] << (byteIndex & 1));
-        ++commandIndex;
-        data[byteIndex] ^= key;
+    string = (const uint8_t *)clc.reliableCommands[clc.reliableAcknowledge & (CODUO_RELIABLE_COMMAND_COUNT - 1)];
+    index = 0;
+    key = (uint8_t)clc.challenge ^ (uint8_t)clc.serverMessageSequence;
+    for (i = 0; i < length; i++, data++) {
+        if (!string[index])
+            index = 0;
+        key ^= (uint8_t)(string[index] << (i & 1));
+        index++;
+        *data ^= key;
     }
 }
 

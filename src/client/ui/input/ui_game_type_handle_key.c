@@ -16,8 +16,7 @@ qboolean UI_GameType_HandleKey(int32_t flags, float *special, int32_t key)
 
     (void)special;
 
-    if (key != K_MOUSE1 && key != K_MOUSE2 &&
-        key != K_ENTER && key != K_KP_ENTER) {
+    if (key != K_MOUSE1 && key != K_MOUSE2 && key != K_ENTER && key != K_KP_ENTER) {
         return qfalse;
     }
 
@@ -29,11 +28,11 @@ qboolean UI_GameType_HandleKey(int32_t flags, float *special, int32_t key)
         } else if (ui_gameType < UI_GAMETYPE_SKIPPED_INDEX) {
             /* Any decremented value below the skipped slot (1, 0, or
              * negative) wraps to the last game type. */
-            ui_gameType = ui_gameTypeCount - 1;
+            ui_gameType = uiInfo.numGameTypes - 1;
         }
     } else {
         ++ui_gameType;
-        if (ui_gameType >= ui_gameTypeCount) {
+        if (ui_gameType >= uiInfo.numGameTypes) {
             ui_gameType = UI_GAMETYPE_WRAP_INDEX;
         } else if (ui_gameType == UI_GAMETYPE_SKIPPED_INDEX) {
             ui_gameType = UI_GAMETYPE_FORWARD_AFTER_SKIP;

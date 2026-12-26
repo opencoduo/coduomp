@@ -11,22 +11,24 @@
  * original passes sign-extended name bytes to the locale-aware CRT tolower,
  * normalizes backslashes, and ignores the extension beginning at the first
  * period. The signed shifts reproduce the x86 SAR hash mixing. */
-uint32_t FS_HashFileName(const char *name, int32_t hashSize)
+uint32_t FS_HashFileName(const char *fname, int32_t hashSize)
 {
-    uint32_t hash = 0;
+    int32_t i;
+    uint32_t hash;
+    int32_t letter;
 
-    for (int32_t index = 0; name[index] != '\0'; ++index) {
-        int32_t character = tolower(
-            coduo_ctype_signed_byte_arg(name[index]));
-        if (character == '.')
+    hash = 0;
+    i = 0;
+    while (fname[i] != '\0') {
+        letter = tolower(coduo_ctype_signed_byte_arg(fname[i]));
+        if (letter == '.')
             break;
-        if (character == '\\')
-            character = '/';
-
-        hash += (uint32_t)(index + 119) * (uint32_t)character;
+        if (letter == '\\')
+            letter = '/';
+        hash += (uint32_t)letter * (uint32_t)(i + 119);
+        i++;
     }
-
-    hash = coduo_int32_sar_bits(hash, 20U) ^
-           coduo_int32_sar_bits(hash, 10U) ^ hash;
-    return hash & ((uint32_t)hashSize - 1u);
+    hash = coduo_int32_sar_bits(hash, 20U) ^ coduo_int32_sar_bits(hash, 10U) ^ hash;
+    hash &= ((uint32_t)hashSize - 1u);
+    return hash;
 }

@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-void CM_TestInLeaf(traceWork_t *traceWork,
+void CM_TestInLeaf(traceWork_t *tw,
                    const collisionLeaf_t *leaf);
 void CM_TraceThroughLeaf(traceWork_t *traceWork,
                          const collisionLeaf_t *leaf);

@@ -21,17 +21,25 @@ int32_t CG_FeederCount(float feederID) /* 0x3002d480 */
         CG_FEEDER_ALLIES_PLAYERS = 6,
         CG_FEEDER_ALL_PLAYERS = 11
     };
+    int32_t i, count;
 
-    int32_t count = 0;
-    if (feederID == CG_FEEDER_AXIS_PLAYERS ||
-        feederID == CG_FEEDER_ALLIES_PLAYERS) {
-        team_t team = feederID == CG_FEEDER_AXIS_PLAYERS
-            ? TEAM_AXIS : TEAM_ALLIES;
-        for (int32_t i = 0; i < cg.numScores; ++i)
-            if (cg.scores[i].team == team) ++count;
-        return count;
+    count = 0;
+    if (feederID == CG_FEEDER_AXIS_PLAYERS) {
+        for (i = 0; i < cg.numScores; i++) {
+            if (cg.scores[i].team == TEAM_AXIS) {
+                count++;
+            }
+        }
+    } else if (feederID == CG_FEEDER_ALLIES_PLAYERS) {
+        for (i = 0; i < cg.numScores; i++) {
+            if (cg.scores[i].team == TEAM_ALLIES) {
+                count++;
+            }
+        }
+    } else if (feederID == CG_FEEDER_ALL_PLAYERS) {
+        return cg.numScores;
     }
-    return feederID == CG_FEEDER_ALL_PLAYERS ? cg.numScores : 0;
+    return count;
 }
 
 qboolean CG_OwnerDrawVisible(int32_t flags) /* 0x300318d0 */
@@ -44,76 +52,84 @@ qboolean CG_OwnerDrawVisible(int32_t flags) /* 0x300318d0 */
         OWNER_VISIBLE_HEALTH_THRESHOLD = 25,
     };
 
-    if (((uint32_t)flags & OWNER_VISIBLE_SELECTED_IS_END) != 0) {
-        const int32_t selected = cg_currentSelectedPlayer.integer;
-        const int32_t count = cg_hudEmitCount;
-        return selected == count;
+    if (flags & OWNER_VISIBLE_SELECTED_IS_END) {
+        return (cg_currentSelectedPlayer.integer == cg_hudEmitCount);
     }
-    if (((uint32_t)flags & OWNER_VISIBLE_SELECTED_NOT_END) != 0) {
-        const int32_t selected = cg_currentSelectedPlayer.integer;
-        const int32_t count = cg_hudEmitCount;
-        return selected != count;
+    if (flags & OWNER_VISIBLE_SELECTED_NOT_END) {
+        return !(cg_currentSelectedPlayer.integer == cg_hudEmitCount);
     }
 
     /* Retail loads the snapshot pointer here but only dereferences health in
      * a branch whose corresponding visibility bit is set. Keep the two field
      * reads branch-local; an unconditional cached read changes the no-health-
      * flag path and also erases the second load when both bits are present. */
-    const snapshot_t *snap = cg.snap;
-    if (((uint32_t)flags & OWNER_VISIBLE_HEALTH_BELOW_25) != 0) {
-        if (snap->ps.stats[STAT_HEALTH] < OWNER_VISIBLE_HEALTH_THRESHOLD)
+    if (flags & OWNER_VISIBLE_HEALTH_BELOW_25) {
+        if (cg.snap->ps.stats[STAT_HEALTH] < OWNER_VISIBLE_HEALTH_THRESHOLD) {
             return qtrue;
+        }
     }
-    if (((uint32_t)flags & OWNER_VISIBLE_HEALTH_ABOVE_25) != 0) {
-        if (snap->ps.stats[STAT_HEALTH] > OWNER_VISIBLE_HEALTH_THRESHOLD)
+    if (flags & OWNER_VISIBLE_HEALTH_ABOVE_25) {
+        if (cg.snap->ps.stats[STAT_HEALTH] > OWNER_VISIBLE_HEALTH_THRESHOLD) {
             return qtrue;
+        }
     }
     return qfalse;
 }
 
-int32_t CG_ClientNumFromName(const char *name) /* 0x300327f0 */
+int32_t CG_ClientNumFromName(const char *p) /* 0x300327f0 */
 {
     enum { CG_CLIENT_NAME_COMPARE_LIMIT = 99999 };
-    /* 0x300327f1 snapshots cgs.maxclients once in EBP for the whole loop. */
-    const int32_t maxclients = cgs.maxclients;
+    int32_t i;
+    int32_t maxclients;
+    const clientInfo_t *state;
+    const char *rowName;
 
-    for (int32_t i = 0; i < maxclients; ++i) {
+    /* 0x300327f1 snapshots cgs.maxclients once in EBP for the whole loop. */
+    maxclients = cgs.maxclients;
+
+    for (i = 0; i < maxclients; i++) {
         /* The retail loop trusts the serverinfo-derived maxclients contract and
          * advances a raw 0x4d0 row pointer; it has no local array-bound branch. */
-        const clientInfo_t *state = cgame_compat_unchecked_clientinfo(
-            &bgs.clientinfo[0], i);
-        const char *rowName = state->name;
-        if (state->infoValid != 0 && rowName != NULL && name != NULL &&
-            Q_stricmpn(name, rowName, CG_CLIENT_NAME_COMPARE_LIMIT) == 0) return i;
+        state = cgame_compat_unchecked_clientinfo(&bgs.clientinfo[0], i);
+        rowName = state->name;
+        if (state->infoValid && rowName && p && Q_stricmpn(p, rowName, CG_CLIENT_NAME_COMPARE_LIMIT) == 0) {
+            return i;
+        }
     }
     return -1;
 }
 
 void CG_GetTeamColor(vec4_t color) /* 0x30032890 */
 {
+    int32_t clientNum;
+
+    clientNum = cg.snap->ps.psClientNum;
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    const int32_t clientNum = cg.snap->ps.psClientNum;
     if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-        Com_Error(ERR_DROP,
-                  "\x15" "CG_GetTeamColor: invalid client number %i",
-                  clientNum);
+        Com_Error(ERR_DROP, "\x15" "CG_GetTeamColor: invalid client number %i", clientNum);
         return;
     }
-    const clientInfo_t *state = &bgs.clientinfo[clientNum];
-    const int32_t infoValid = state->infoValid;
-    if (infoValid != 0) {
-        const int32_t team = state->team;
-        if (team == TEAM_AXIS) {
-            color[0] = 1.0f; color[1] = 0.0f; color[2] = 0.0f; color[3] = 0.25f;
+    if (bgs.clientinfo[clientNum].infoValid) {
+        if (bgs.clientinfo[clientNum].team == TEAM_AXIS) {
+            color[0] = 1.0f;
+            color[1] = 0.0f;
+            color[2] = 0.0f;
+            color[3] = 0.25f;
             return;
         }
-        if (team == TEAM_ALLIES) {
+        if (bgs.clientinfo[clientNum].team == TEAM_ALLIES) {
             /* 0x300328d9..0x300328e5 publishes green, red, blue, alpha. */
-            color[1] = 0.0f; color[0] = 0.0f; color[2] = 1.0f; color[3] = 0.25f;
+            color[1] = 0.0f;
+            color[0] = 0.0f;
+            color[2] = 1.0f;
+            color[3] = 0.25f;
             return;
         }
     }
-    color[0] = 0.0f; color[1] = 0.1700000018f; color[2] = 0.0f; color[3] = 0.25f;
+    color[0] = 0.0f;
+    color[1] = 0.17f;
+    color[2] = 0.0f;
+    color[3] = 0.25f;
 }
 
 /* 0x3001d270..0x3001d2ea.  The original register ABI receives value in ECX and

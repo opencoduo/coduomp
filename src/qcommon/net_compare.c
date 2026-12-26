@@ -26,7 +26,7 @@ int32_t NET_CompareBaseAdrSigned(const netadr_t *left,
     if (left->type == NA_LOOPBACK) {
         return 0;
     }
-    if (left->type == NA_BAD) {
+    if (left->type == NA_BOT) {
         return (int32_t)left->port - (int32_t)right->port;
     }
     if (left->type == NA_IP) {
@@ -114,7 +114,7 @@ qboolean NET_CompareAdr(netadr_t left, netadr_t right)
 
 qboolean NET_IsLocalAddress(netadr_t address)
 {
-    return address.type == NA_LOOPBACK || address.type == NA_BAD
+    return address.type == NA_LOOPBACK || address.type == NA_BOT
                ? qtrue
                : qfalse;
 }

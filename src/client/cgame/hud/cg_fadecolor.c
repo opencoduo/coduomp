@@ -34,6 +34,8 @@ vec_t *CG_FadeColor(int32_t startMsec, int32_t totalMsec)
      * float. The ONLY rounding in this function is the FSTP DWORD at 0x3001d25a
      * into cg_fadeColor[3]. Held as `long double` to keep the chain 80-bit. */
     WIDE_FLOAT frac;
+    WIDE_FLOAT alpha;
+    WIDE_FLOAT scaledAlpha;
 
     // 0x3001d201 TEST EDX,EDX / 0x3001d203 JZ: effect never started.
     if (startMsec == 0) {
@@ -72,11 +74,9 @@ vec_t *CG_FadeColor(int32_t startMsec, int32_t totalMsec)
     // frac. The target then stores color[2], multiplies ST0 by ST1 at 0x3001d23f,
     // and stores color[1] and color[0] before committing the float alpha.
     // Stock Quake3 CG_FadeColor omits this global scale; the client applies it.
-    WIDE_FLOAT alpha = (WIDE_FLOAT)cg_hudAlpha_vmCvar.value;
-    cg_fadeColor[2] = 1.0f;
-    WIDE_FLOAT scaledAlpha = alpha * frac;
-    cg_fadeColor[1] = 1.0f;
-    cg_fadeColor[0] = 1.0f;
+    cg_fadeColor[0] = cg_fadeColor[1] = cg_fadeColor[2] = 1.0f;
+    alpha = (WIDE_FLOAT)cg_hudAlpha_vmCvar.value;
+    scaledAlpha = alpha * frac;
     // 0x3001d25a FSTP float ptr [0x300a84f4] stores color[3]; 0x3001d260 FSTP
     // ST0 discards the leftover frac.
     cg_fadeColor[3] = (float)scaledAlpha;

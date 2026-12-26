@@ -64,45 +64,47 @@ const char *GL_DepthFuncToString(uint32_t depthFunc)
  * fallback are both observable original behavior. */
 const char *PrimToString(uint32_t primitiveMode)
 {
-    const char *name;
-
-    switch (primitiveMode) {
-    case GL_POINTS:
-        name = "GL_POINTS";
-        break;
-    case GL_LINES:
-        name = "GL_LINES";
-        break;
-    case GL_LINE_LOOP:
-        name = "GL_LINE_LOOP";
-        break;
-    case GL_LINE_STRIP:
-        name = "GL_LINE_STRIP";
-        break;
-    case GL_TRIANGLES:
-        name = "GL_TRIANGLES";
-        break;
-    case GL_TRIANGLE_STRIP:
-        name = "GL_TRIANGLE_STRIP";
-        break;
-    case GL_TRIANGLE_FAN:
-        name = "GL_TRIANGLE_FAN";
-        break;
-    case GL_QUADS:
-        name = "GL_QUADS";
-        break;
-    case GL_QUAD_STRIP:
-        name = "GL_QUAD_STRIP";
-        break;
-    case GL_POLYGON:
-        name = "GL_POLYGON";
-        break;
-    default:
-        sprintf(glPrimitiveModeString, "0x%x", primitiveMode);
+    if (primitiveMode == GL_TRIANGLES) {
+        strcpy(glPrimitiveModeString, "GL_TRIANGLES");
         return glPrimitiveModeString;
     }
-
-    strcpy(glPrimitiveModeString, name);
+    if (primitiveMode == GL_TRIANGLE_STRIP) {
+        strcpy(glPrimitiveModeString, "GL_TRIANGLE_STRIP");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_TRIANGLE_FAN) {
+        strcpy(glPrimitiveModeString, "GL_TRIANGLE_FAN");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_QUADS) {
+        strcpy(glPrimitiveModeString, "GL_QUADS");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_QUAD_STRIP) {
+        strcpy(glPrimitiveModeString, "GL_QUAD_STRIP");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_POLYGON) {
+        strcpy(glPrimitiveModeString, "GL_POLYGON");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_POINTS) {
+        strcpy(glPrimitiveModeString, "GL_POINTS");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_LINES) {
+        strcpy(glPrimitiveModeString, "GL_LINES");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_LINE_STRIP) {
+        strcpy(glPrimitiveModeString, "GL_LINE_STRIP");
+        return glPrimitiveModeString;
+    }
+    if (primitiveMode == GL_LINE_LOOP) {
+        strcpy(glPrimitiveModeString, "GL_LINE_LOOP");
+        return glPrimitiveModeString;
+    }
+    sprintf(glPrimitiveModeString, "0x%x", primitiveMode);
     return glPrimitiveModeString;
 }
 
@@ -114,33 +116,22 @@ const char *PrimToString(uint32_t primitiveMode)
 const char *CapToString(uint32_t value)
 {
     switch (value) {
-    case GL_ADD: return "GL_ADD";
-    case GL_SRC_COLOR: return "GL_SRC_COLOR";
-    case GL_ONE_MINUS_SRC_COLOR: return "GL_ONE_MINUS_SRC_COLOR";
-    case GL_SRC_ALPHA: return "GL_SRC_ALPHA";
-    case GL_ONE_MINUS_SRC_ALPHA: return "GL_ONE_MINUS_SRC_ALPHA";
-    case GL_FRONT: return "GL_FRONT";
-    case GL_BACK: return "GL_BACK";
-    case GL_FRONT_AND_BACK: return "GL_FRONT_AND_BACK";
-    case GL_CULL_FACE: return "GL_CULL_FACE";
-    case GL_LIGHTING: return "GL_LIGHTING";
-    case GL_FOG: return "GL_FOG";
-    case GL_DEPTH_TEST: return "GL_DEPTH_TEST";
-    case GL_STENCIL_TEST: return "GL_STENCIL_TEST";
-    case GL_NORMALIZE: return "GL_NORMALIZE";
-    case GL_ALPHA_TEST: return "GL_ALPHA_TEST";
-    case GL_BLEND: return "GL_BLEND";
-    case GL_ALPHA_SCALE: return "GL_ALPHA_SCALE";
     case GL_TEXTURE_2D: return "GL_TEXTURE_2D";
-    case GL_TEXTURE: return "GL_TEXTURE";
-    case GL_POINT: return "GL_POINT";
-    case GL_LINE: return "GL_LINE";
-    case GL_FILL: return "GL_FILL";
-    case GL_REPLACE: return "GL_REPLACE";
-    case GL_MODULATE: return "GL_MODULATE";
-    case GL_TEXTURE_ENV_MODE: return "GL_TEXTURE_ENV_MODE";
-    case GL_TEXTURE_ENV: return "GL_TEXTURE_ENV";
+    case GL_TEXTURE_CUBE_MAP_ARB: return "GL_TEXTURE_CUBE_MAP_ARB";
+    case GL_BLEND: return "GL_BLEND";
+    case GL_DEPTH_TEST: return "GL_DEPTH_TEST";
+    case GL_CULL_FACE: return "GL_CULL_FACE";
     case GL_CLIP_PLANE0: return "GL_CLIP_PLANE0";
+    case GL_COLOR_ARRAY: return "GL_COLOR_ARRAY";
+    case GL_TEXTURE_COORD_ARRAY: return "GL_TEXTURE_COORD_ARRAY";
+    case GL_VERTEX_ARRAY: return "GL_VERTEX_ARRAY";
+    case GL_NORMAL_ARRAY: return "GL_NORMAL_ARRAY";
+    case GL_ALPHA_TEST: return "GL_ALPHA_TEST";
+    case GL_STENCIL_TEST: return "GL_STENCIL_TEST";
+    case GL_VERTEX_ARRAY_RANGE_NV: return "GL_VERTEX_ARRAY_RANGE_NV";
+    case GL_VERTEX_ARRAY_RANGE_WITHOUT_FLUSH_NV:
+        return "GL_VERTEX_ARRAY_RANGE_WITHOUT_FLUSH_NV";
+    case GL_LIGHTING: return "GL_LIGHTING";
     case GL_LIGHT0: return "GL_LIGHT0";
     case GL_LIGHT1: return "GL_LIGHT1";
     case GL_LIGHT2: return "GL_LIGHT2";
@@ -150,44 +141,52 @@ const char *CapToString(uint32_t value)
     case GL_LIGHT6: return "GL_LIGHT6";
     case GL_LIGHT7: return "GL_LIGHT7";
     case GL_POLYGON_OFFSET_FILL: return "GL_POLYGON_OFFSET_FILL";
-    case GL_RESCALE_NORMAL_EXT: return "GL_RESCALE_NORMAL_EXT";
-    case GL_VERTEX_ARRAY: return "GL_VERTEX_ARRAY";
-    case GL_NORMAL_ARRAY: return "GL_NORMAL_ARRAY";
-    case GL_COLOR_ARRAY: return "GL_COLOR_ARRAY";
-    case GL_TEXTURE_COORD_ARRAY: return "GL_TEXTURE_COORD_ARRAY";
-    case GL_TEXTURE_CUBE_MAP_ARB: return "GL_TEXTURE_CUBE_MAP_ARB";
-    case GL_VERTEX_ARRAY_RANGE_NV: return "GL_VERTEX_ARRAY_RANGE_NV";
-    case GL_VERTEX_ARRAY_RANGE_WITHOUT_FLUSH_NV:
-        return "GL_VERTEX_ARRAY_RANGE_WITHOUT_FLUSH_NV";
+    case GL_FOG: return "GL_FOG";
+    case GL_TEXTURE_ENV: return "GL_TEXTURE_ENV";
+    case GL_TEXTURE_ENV_MODE: return "GL_TEXTURE_ENV_MODE";
     case GL_COMBINE_ARB: return "GL_COMBINE_ARB";
     case GL_COMBINE_RGB_ARB: return "GL_COMBINE_RGB_ARB";
-    case GL_COMBINE_ALPHA_ARB: return "GL_COMBINE_ALPHA_ARB";
     case GL_RGB_SCALE_ARB: return "GL_RGB_SCALE_ARB";
-    case GL_ADD_SIGNED_EXT: return "GL_ADD_SIGNED_EXT";
-    case GL_INTERPOLATE_EXT: return "GL_INTERPOLATE_EXT";
-    case GL_CONSTANT_EXT: return "GL_CONSTANT_EXT";
-    case GL_PRIMARY_COLOR_EXT: return "GL_PRIMARY_COLOR_EXT";
-    case GL_PREVIOUS_EXT: return "GL_PREVIOUS_EXT";
     case GL_SOURCE0_RGB_ARB: return "GL_SOURCE0_RGB_ARB";
     case GL_SOURCE1_RGB_ARB: return "GL_SOURCE1_RGB_ARB";
     case GL_SOURCE2_RGB_ARB: return "GL_SOURCE2_RGB_ARB";
-    case GL_SOURCE0_ALPHA_ARB: return "GL_SOURCE0_ALPHA_ARB";
-    case GL_SOURCE1_ALPHA_ARB: return "GL_SOURCE1_ALPHA_ARB";
-    case GL_SOURCE2_ALPHA_ARB: return "GL_SOURCE2_ALPHA_ARB";
     case GL_OPERAND0_RGB_ARB: return "GL_OPERAND0_RGB_ARB";
     case GL_OPERAND1_RGB_ARB: return "GL_OPERAND1_RGB_ARB";
     case GL_OPERAND2_RGB_ARB: return "GL_OPERAND2_RGB_ARB";
+    case GL_COMBINE_ALPHA_ARB: return "GL_COMBINE_ALPHA_ARB";
+    case GL_ALPHA_SCALE: return "GL_ALPHA_SCALE";
+    case GL_SOURCE0_ALPHA_ARB: return "GL_SOURCE0_ALPHA_ARB";
+    case GL_SOURCE1_ALPHA_ARB: return "GL_SOURCE1_ALPHA_ARB";
+    case GL_SOURCE2_ALPHA_ARB: return "GL_SOURCE2_ALPHA_ARB";
     case GL_OPERAND0_ALPHA_ARB: return "GL_OPERAND0_ALPHA_ARB";
     case GL_OPERAND1_ALPHA_ARB: return "GL_OPERAND1_ALPHA_ARB";
     case GL_OPERAND2_ALPHA_ARB: return "GL_OPERAND2_ALPHA_ARB";
-    case GL_VERTEX_PROGRAM_ARB: return "GL_VERTEX_PROGRAM_ARB";
+    case GL_TEXTURE: return "GL_TEXTURE";
+    case GL_CONSTANT_EXT: return "GL_CONSTANT_EXT";
+    case GL_PRIMARY_COLOR_EXT: return "GL_PRIMARY_COLOR_EXT";
+    case GL_PREVIOUS_EXT: return "GL_PREVIOUS_EXT";
+    case GL_SRC_COLOR: return "GL_SRC_COLOR";
+    case GL_ONE_MINUS_SRC_COLOR: return "GL_ONE_MINUS_SRC_COLOR";
+    case GL_SRC_ALPHA: return "GL_SRC_ALPHA";
+    case GL_ONE_MINUS_SRC_ALPHA: return "GL_ONE_MINUS_SRC_ALPHA";
+    case GL_REPLACE: return "GL_REPLACE";
+    case GL_MODULATE: return "GL_MODULATE";
+    case GL_ADD: return "GL_ADD";
+    case GL_ADD_SIGNED_EXT: return "GL_ADD_SIGNED_EXT";
+    case GL_INTERPOLATE_EXT: return "GL_INTERPOLATE_EXT";
     case GL_DOT3_RGB_ARB: return "GL_DOT3_RGB_ARB";
     case GL_DOT3_RGBA_ARB: return "GL_DOT3_RGBA_ARB";
+    case GL_FRONT_AND_BACK: return "GL_FRONT_AND_BACK";
+    case GL_FRONT: return "GL_FRONT";
+    case GL_POINT: return "GL_POINT";
+    case GL_LINE: return "GL_LINE";
+    case GL_FILL: return "GL_FILL";
+    case GL_NORMALIZE: return "GL_NORMALIZE";
+    case GL_RESCALE_NORMAL_EXT: return "GL_RESCALE_NORMAL_EXT";
+    case GL_VERTEX_PROGRAM_ARB: return "GL_VERTEX_PROGRAM_ARB";
+    case GL_FRAGMENT_SHADER_ATI: return "GL_FRAGMENT_SHADER_ATI";
     case GL_ARRAY_BUFFER_ARB: return "GL_ARRAY_BUFFER_ARB";
     case GL_ELEMENT_ARRAY_BUFFER_ARB: return "GL_ELEMENT_ARRAY_BUFFER_ARB";
-    case GL_READ_ONLY_ARB: return "GL_READ_ONLY_ARB";
-    case GL_WRITE_ONLY_ARB: return "GL_WRITE_ONLY_ARB";
-    case GL_READ_WRITE_ARB: return "GL_READ_WRITE_ARB";
     case GL_STREAM_DRAW_ARB: return "GL_STREAM_DRAW_ARB";
     case GL_STREAM_READ_ARB: return "GL_STREAM_READ_ARB";
     case GL_STREAM_COPY_ARB: return "GL_STREAM_COPY_ARB";
@@ -197,7 +196,10 @@ const char *CapToString(uint32_t value)
     case GL_DYNAMIC_DRAW_ARB: return "GL_DYNAMIC_DRAW_ARB";
     case GL_DYNAMIC_READ_ARB: return "GL_DYNAMIC_READ_ARB";
     case GL_DYNAMIC_COPY_ARB: return "GL_DYNAMIC_COPY_ARB";
-    case GL_FRAGMENT_SHADER_ATI: return "GL_FRAGMENT_SHADER_ATI";
+    case GL_READ_ONLY_ARB: return "GL_READ_ONLY_ARB";
+    case GL_WRITE_ONLY_ARB: return "GL_WRITE_ONLY_ARB";
+    case GL_READ_WRITE_ARB: return "GL_READ_WRITE_ARB";
+    case GL_BACK: return "GL_BACK";
     default:
         sprintf(glEnumString, "0x%x", value);
         return glEnumString;

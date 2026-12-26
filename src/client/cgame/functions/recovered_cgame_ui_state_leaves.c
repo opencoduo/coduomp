@@ -36,9 +36,12 @@ void CG_QuickMessage_f(void) /* 0x300176f0 */
 // Source RVA: 0x30031a60
 const char *CG_GetKillerText(void)
 {
-    if (cg.killerName[0] == '\0')
-        return "";
-    return va("Fragged by %s", cg.killerName);
+    const char *s = "";
+
+    if (cg.killerName[0]) {
+        s = va("Fragged by %s", cg.killerName);
+    }
+    return s;
 }
 
 // Source RVA: 0x30023af0
@@ -53,10 +56,11 @@ void CG_UpdateFlameTime(void)
 
 void CG_AddLagometerFrameInfo(void) /* 0x30018a10 */
 {
-    lagometer.frameSamples[lagometer.frameCount & (LAG_SAMPLES - 1)] =
-        coduo_wrap_sub_i32(cg.time, cg.latestSnapshotTime);
-    lagometer.frameCount =
-        coduo_int32_from_bits((uint32_t)lagometer.frameCount + 1u);
+    int32_t offset;
+
+    offset = coduo_wrap_sub_i32(cg.time, cg.latestSnapshotTime);
+    lagometer.frameSamples[lagometer.frameCount & (LAG_SAMPLES - 1)] = offset;
+    lagometer.frameCount = coduo_int32_from_bits((uint32_t)lagometer.frameCount + 1u);
 }
 
 void UnresolvedFunction_3001c4c0(float *x, float *y) /* 0x3001c4c0 */

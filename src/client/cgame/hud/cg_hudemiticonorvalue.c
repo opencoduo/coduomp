@@ -36,11 +36,11 @@ _Static_assert(offsetof(rectDef_t, h) == 0xc, "rectDef_t.h +0xc");
  * per-client bgs.clientinfo[] index, and early-outs if that state is empty.
  * It then renders in one of two modes:
  *
- *   - ICON mode  (hIcon != 0): set the 2D draw color to `color` (trap_R_SetColor),
+ *   - ICON mode  (shader != 0): set the 2D draw color to `color` (trap_R_SetColor),
  *     draw the icon shader stretched to the whole element rect (CG_DrawPic), then
  *     reset the color to opaque white (trap_R_SetColor(NULL)).
  *
- *   - VALUE mode (hIcon == 0): format the iterated client's per-client integer
+ *   - VALUE mode (shader == 0): format the iterated client's per-client integer
  *     cached health with "%i" into a 16-byte buffer (Com_sprintf), measure the text
  *     width (trap_R_Text_Width), and draw the text centered horizontally in the rect at
  *     y = rect.h + rect.y (trap_R_Text_Paint).
@@ -58,18 +58,18 @@ _Static_assert(offsetof(rectDef_t, h) == 0xc, "rectDef_t.h +0xc");
  * are int32.
  *
  * Register-argument ABI (non-default; proven from the call site at 0x30032229):
- *   ECX = hIcon    // MOV ESI,ECX ; the icon shader handle (qhandle_t), 0 selects value mode
+ *   ECX = shader   // MOV ESI,ECX ; the icon shader handle (qhandle_t), 0 selects value mode
  *   EBX = rect     // LEA EBX,[ESP+0x1c] at the call site: a rectDef_t {x,y,w,h}
  * plus four cdecl stack words (caller cleans 0x10 = four dwords):
- *   arg0 (EBP)   = drawParamA   // CG_R_TEXT_WIDTH slot a1 + CG_R_TEXT_PAINT slot a2 (value mode)
- *   arg1         = drawParamB   // CG_R_TEXT_WIDTH slot a2 + CG_R_TEXT_PAINT slot a3 (value mode)
- *   arg2         = drawColor    // trap_R_SetColor(rgba) pointer in ICON mode;
+ *   arg0 (EBP)   = font         // CG_R_TEXT_WIDTH slot a1 + CG_R_TEXT_PAINT slot a2 (value mode)
+ *   arg1         = scale        // CG_R_TEXT_WIDTH slot a2 + CG_R_TEXT_PAINT slot a3 (value mode)
+ *   arg2         = color        // trap_R_SetColor(rgba) pointer in ICON mode;
  *                              //   CG_R_TEXT_PAINT slot a4 in value mode
- *   arg3         = drawParamD   // CG_R_TEXT_PAINT slot a8 (value mode)
+ *   arg3         = textStyle    // CG_R_TEXT_PAINT slot a8 (value mode)
  * The four cdecl values are forwarded verbatim into the draw traps; only arg2's role
  * as the trap_R_SetColor rgba pointer (icon mode) is proven. The exact draw-parameter
  * meaning of the others (font handle, scale, style flags) is not individually proven
- * here, so they carry role-shaped pass-through names.
+ * from these bytes; they carry the original source's parameter names.
  *
  * The /GS stack canary (MOV EAX,[__security_cookie] at entry, __security_check_cookie
  * at both exits) and the EBP/ESI/EDI save/restore + the RET (caller-cleaned cdecl)
@@ -91,14 +91,22 @@ static const char CG_HUD_EMIT_VALUE_FORMAT[] = "%i";
 /* The value-text buffer size (MOV ESI,0x10 -> Com_sprintf size argument). */
 enum { CG_HUD_EMIT_VALUE_BUFSIZE = 16 };
 
-void CG_DrawSelectedPlayerHealth(qhandle_t hIcon /*ECX*/,
+void CG_DrawSelectedPlayerHealth(qhandle_t shader /*ECX*/,
                            const rectDef_t *rect /*EBX*/,
-                           int32_t drawParamA /*stack arg0, EBP*/,
-                           int32_t drawParamB /*stack arg1*/,
-                           const vec4_t drawColor /*stack arg2*/,
-                           int32_t drawParamD /*stack arg3*/)
+                           int32_t font /*stack arg0, EBP*/,
+                           int32_t scale /*stack arg1*/,
+                           const vec4_t color /*stack arg2*/,
+                           int32_t textStyle /*stack arg3*/)
 {
-    int32_t idx = cg_currentSelectedPlayer.integer;
+    int32_t idx;
+    int32_t clientNum;
+    clientInfo_t *ci;
+    int32_t value;
+    char num[CG_HUD_EMIT_VALUE_BUFSIZE];
+    float drawY;
+    float centerX;
+
+    idx = cg_currentSelectedPlayer.integer;
 
     /* Out-of-range (idx < 0 OR idx >= count, signed) -> reset to slot 0 and store
      * back. */
@@ -107,56 +115,45 @@ void CG_DrawSelectedPlayerHealth(qhandle_t hIcon /*ECX*/,
         cg_currentSelectedPlayer.integer = 0;
     }
 
-    int32_t clientNum = cgame_compat_read_target_i32_index(
-        cg_hudEmitClientTable, idx);
-    clientInfo_t *state = cgame_compat_unchecked_clientinfo(
-        &bgs.clientinfo[0], clientNum);
+    clientNum = cgame_compat_read_target_i32_index(cg_hudEmitClientTable, idx);
+    ci = cgame_compat_unchecked_clientinfo(&bgs.clientinfo[0], clientNum);
 
     /* No valid per-client state at this table slot -> emit nothing. */
-    if (state->infoValid == 0) {
-        return;
+    if (ci->infoValid) {
+        if (shader) {
+            /* ICON mode (0x30030f5b): color modulation, icon fills the whole rect,
+             * then reset to opaque white. The color pointer used here is arg2
+             * (color, `MOV EAX,[ESP+0x2c]` at 0x30030f5b), i.e. a float[4] rgba
+             * pointer; the machine code forwards the raw dword slot unchanged. */
+            trap_R_SetColor(color);
+            CG_DrawPic(rect->x, rect->y, rect->w, rect->h, shader);
+            trap_R_SetColor(NULL);
+        } else {
+            /* VALUE mode (0x30030f99): format the iterated client's integer and draw it
+             * centered horizontally in the rect. */
+            Com_sprintf(num, CG_HUD_EMIT_VALUE_BUFSIZE, CG_HUD_EMIT_VALUE_FORMAT, ci->health);
+
+            /* trap_R_Text_Width (trap id 52) measures the text width; the caller FILDs it below.
+             * The four data slots are (text, font[arg0], scale[arg1], 0),
+             * proven from the push order at 0x30030fb5..0x30030fbe (PUSH 0x0; PUSH arg1;
+             * PUSH arg0; PUSH buffer; PUSH 0x34). */
+            value = trap_R_Text_Width(num, font, scale, 0);
+
+            /* y = rect.h + rect.y (FLD [EBX+0xc]; FADD [EBX+4]). */
+            drawY = (float)((WIDE_FLOAT)rect->h + (WIDE_FLOAT)rect->y);
+
+            /* Centered x = rect.x + 0.5f * (rect.w - value)
+             * (FILD width; FSUBR [EBX+8]; FMUL 0.5f (0x3007bce8); FADD [EBX]). value
+             * enters via a bare FILD (0x30030ff5) straight into the FSUBR with no FSTP
+             * DWORD, so it stays exact in 80-bit -- no (float) cast (that would round). */
+            centerX = (float)((WIDE_FLOAT)rect->x + ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)value) * 0.5L);
+
+            /* trap_R_Text_Paint slot mapping (proven from the push order 0x30030fdf..0x30031004):
+             *   a0 = centerX (float bits), a1 = drawY (float bits),
+             *   a2 = font (arg0), a3 = scale (arg1), a4 = color (arg2),
+             *   a5 = num, a6 = 0, a7 = 0, a8 = textStyle (arg3). */
+            trap_R_Text_Paint(CG_FloatBits(centerX), CG_FloatBits(drawY), font, scale, (intptr_t)color, (intptr_t)num,
+                              0, 0, textStyle);
+        }
     }
-
-    if (hIcon != 0) {
-        /* ICON mode (0x30030f5b): color modulation, icon fills the whole rect,
-         * then reset to opaque white. The color pointer used here is arg2
-         * (drawColor, `MOV EAX,[ESP+0x2c]` at 0x30030f5b), i.e. a float[4] rgba
-         * pointer; the machine code forwards the raw dword slot unchanged. */
-        trap_R_SetColor(drawColor);
-        CG_DrawPic(rect->x, rect->y, rect->w, rect->h, hIcon);
-        trap_R_SetColor(NULL);
-        return;
-    }
-
-    /* VALUE mode (0x30030f99): format the iterated client's integer and draw it
-     * centered horizontally in the rect. */
-    char valueText[CG_HUD_EMIT_VALUE_BUFSIZE];
-    Com_sprintf(valueText, CG_HUD_EMIT_VALUE_BUFSIZE,
-               CG_HUD_EMIT_VALUE_FORMAT, state->health);
-
-    /* trap_R_Text_Width (trap id 52) measures the text width; the caller FILDs it below.
-     * The four data slots are (text, drawParamA[arg0], drawParamB[arg1], 0),
-     * proven from the push order at 0x30030fb5..0x30030fbe (PUSH 0x0; PUSH arg1;
-     * PUSH arg0; PUSH buffer; PUSH 0x34). */
-    int32_t textWidth = trap_R_Text_Width(valueText, drawParamA, drawParamB, 0);
-
-    /* y = rect.h + rect.y (FLD [EBX+0xc]; FADD [EBX+4]). */
-    float drawY = (float)((WIDE_FLOAT)rect->h +
-                          (WIDE_FLOAT)rect->y);
-
-    /* Centered x = rect.x + 0.5f * (rect.w - textWidth)
-     * (FILD width; FSUBR [EBX+8]; FMUL 0.5f (0x3007bce8); FADD [EBX]). textWidth
-     * enters via a bare FILD (0x30030ff5) straight into the FSUBR with no FSTP
-     * DWORD, so it stays exact in 80-bit -- no (float) cast (that would round). */
-    float centerX = (float)(
-        (WIDE_FLOAT)rect->x +
-        ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)textWidth) * 0.5L);
-
-    /* trap_R_Text_Paint slot mapping (proven from the push order 0x30030fdf..0x30031004):
-     *   a0 = centerX (float bits), a1 = drawY (float bits),
-     *   a2 = drawParamA (arg0), a3 = drawParamB (arg1), a4 = drawColor (arg2),
-     *   a5 = valueText, a6 = 0, a7 = 0, a8 = drawParamD (arg3). */
-    trap_R_Text_Paint(CG_FloatBits(centerX), CG_FloatBits(drawY),
-              drawParamA, drawParamB, (intptr_t)drawColor,
-              (intptr_t)valueText, 0, 0, drawParamD);
 }

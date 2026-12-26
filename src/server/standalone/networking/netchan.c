@@ -35,7 +35,7 @@ void NET_SendPacket(netsrc_t sock,
         return;
     }
 
-    if (to.type != NA_BOT && to.type != NA_BAD) {
+    if (to.type != NA_BAD && to.type != NA_BOT) {
         Sys_SendPacket(length, data, to);
     }
 }

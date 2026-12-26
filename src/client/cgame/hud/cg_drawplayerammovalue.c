@@ -42,51 +42,53 @@
 /* Value clamp used for both counts: the display never shows more than 999. */
 enum { CG_AMMO_COUNT_DISPLAY_MAX = 999 }; /* 0x3e7 */
 
-void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
-                            const rectDef_t *rect /*ESI*/,
-                            int32_t font /*EBX*/,
-                            int32_t scaleBits /*stack arg0*/,
-                            const vec4_t color /*stack arg1*/,
+void CG_DrawPlayerAmmoValue(int32_t vehicle /*ECX*/, const rectDef_t *rect /*ESI*/, int32_t font /*EBX*/,
+                            int32_t scale /*stack arg0*/, const vec4_t color /*stack arg1*/,
                             int32_t textStyle /*stack arg2*/)
 {
+    int ammoShown;
+    const char *clipStr = NULL; /* S-0x8 */
+    int clipShown;
+    int32_t ammo;
+    const char *ammoStr = NULL; /* EBP, initialized NULL at entry */
+    const centity_t *cent;
+    int32_t weapon;
+    int32_t clip;
+    weaponInfo_t *wi;
+    int32_t textWidth;
+    WIDE_FLOAT rightEdge;
+    float x;
+
     /* EAX at entry: cg.predictedPlayerState.entityStateFlags (0x30483248). */
-    uint32_t entityFlags = cg.predictedPlayerState.entityStateFlags;
 
     /* 0x30030c6b TEST AH,0x60 / JNZ: any scope/zoom-FOV bit set suppresses the
      * whole HUD ammo element. */
-    if ((entityFlags & EF_ZOOM_FOV_MASK) != 0) {
+    if (cg.predictedPlayerState.entityStateFlags & EF_ZOOM_FOV_MASK) {
         return;
     }
 
     /* 0x30030c78..0x30030c8e: the EF_IN_VEHICLE (0x100000) gate flips with
-     * viewMode. viewMode==0 requires the flag CLEAR; viewMode!=0 requires it SET. */
-    uint32_t flag20 = entityFlags & EF_IN_VEHICLE;
-    if (viewMode == 0) {
-        if (flag20 != 0) {
+     * vehicle. vehicle==0 requires the flag CLEAR; vehicle!=0 requires it SET. */
+    if (!vehicle) {
+        if (cg.predictedPlayerState.entityStateFlags & EF_IN_VEHICLE) {
             return;
         }
-        /* JMP 0x30030c94 with flag20 == 0 */
-    } else {
-        if (flag20 == 0) {
-            return;
-        }
+        /* JMP 0x30030c94 with EF_IN_VEHICLE clear */
+    } else if (!(cg.predictedPlayerState.entityStateFlags & EF_IN_VEHICLE)) {
+        return;
     }
 
-    /* 0x30030c94 CMP EAX,0 / JZ 0x30030cb6: when flag20 is set (only reachable via
-     * viewMode!=0 here) the element additionally requires a specific vehicle state:
-     * vehicleType == 1 and vehiclePosition == 3. When flag20 is clear (viewMode==0)
+    /* 0x30030c94 CMP EAX,0 / JZ 0x30030cb6: when EF_IN_VEHICLE is set (only reachable via
+     * vehicle!=0 here) the element additionally requires a specific vehicle state:
+     * vehicleType == 1 and vehiclePosition == 3. When the flag is clear (vehicle==0)
      * this block is skipped. */
-    if (flag20 != 0) {
-        if (cg.predictedPlayerState.vehicleType != 1) {
-            return;
-        }
-        if (cg.predictedPlayerState.vehiclePosition != 3) {
-            return;
-        }
+    if ((cg.predictedPlayerState.entityStateFlags & EF_IN_VEHICLE) &&
+        (cg.predictedPlayerState.vehicleType != 1 || cg.predictedPlayerState.vehiclePosition != 3)) {
+        return;
     }
 
     /* 0x30030cb6: require a current weapon. */
-    if (cg.predictedPlayerState.currentWeapon == 0) {
+    if (!cg.predictedPlayerState.currentWeapon) {
         return;
     }
 
@@ -94,81 +96,68 @@ void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
      * Default is the followed/local snapshot entity's weaponIndex (the
      * centity_t at cg_entities[cg.snap->ps.psClientNum]); but for the active local
      * player, use a valid local weapon selection instead. */
-    const snapshot_t *snap = cg.snap;
 
-    int32_t weapon;
-    {
-        /* cg_entities base 0x3048c6e0, stride 0x288 (centity_t), indexed by
-         * snapshot clientNum (0x30030cc8: [cg.snap+0xe0], IMUL 0x288, ADD base). */
-        const centity_t *ent =
-            cg_entities + snap->ps.psClientNum;
-        uint32_t psFlags = snap->ps.playerStateFlags; /* [cg.snap+0x18] */
-
-        weapon = ent->currentState.weapon; /* default: [ent+0xcc] */
-        if ((psFlags & PSF_ACTIVE_PLAYER) != 0) {
-            int32_t localSel = cg_weaponSelect.integer; /* 0x3044034c */
-            if (localSel >= 0 && localSel < bg_numWeapons) {
-                weapon = localSel;
-            }
-        }
+    /* cg_entities base 0x3048c6e0, stride 0x288 (centity_t), indexed by
+     * snapshot clientNum (0x30030cc8: [cg.snap+0xe0], IMUL 0x288, ADD base). */
+    cent = &cg_entities[cg.snap->ps.psClientNum];
+    /* [cg.snap+0x18] PSF_ACTIVE_PLAYER; cg_weaponSelect at 0x3044034c; default [cent+0xcc] */
+    if ((cg.snap->ps.playerStateFlags & PSF_ACTIVE_PLAYER) && cg_weaponSelect.integer >= 0 &&
+        cg_weaponSelect.integer < bg_numWeapons) {
+        weapon = cg_weaponSelect.integer;
+    } else {
+        weapon = cent->currentState.weapon;
     }
 
-    if (weapon == 0) {
+    if (!weapon) {
         return; /* 0x30030cff JZ: no weapon to draw */
     }
 
     /* 0x30030d0c/0x30030d10: both count-present flags default to shown (1). */
-    int clipShown = 1; /* S-0xc */
-    int ammoShown = 1; /* S-0x4 */
+    ammoShown = 1; /* S-0x4 */
+    clipShown = 1; /* S-0xc */
 
     /* 0x30030d14: total reserve+clip ammo usable through this weapon. */
-    int32_t ammoValue =
-        BG_GetTotalAmmoReserve(&cg.predictedPlayerState, weapon);
+    ammo = BG_GetTotalAmmoReserve(&cg.predictedPlayerState, weapon);
 
-    weaponInfo_t *wi = bg_weaponInfos[weapon]; /* [0x30134cd8 + weapon*4] */
+    wi = bg_weaponInfos[weapon]; /* [0x30134cd8 + weapon*4] */
 
     /* 0x30030d22..0x30030d47: derive the clip (magazine) count. A clip-only weapon
      * (weaponInfo_t.clipRequired != 0) has no separate reserve display, so its clip
      * value is forced to the "unavailable" sentinel -1; otherwise the clip count
      * is the predicted clips[] entry for this weapon's clipIndex. A negative clip
      * count clears the clip-shown flag. */
-    int32_t clipValue;
-    if (wi->clipRequired != 0) {
-        clipValue = -1;
-        clipShown = 0;
+    if (wi->clipRequired) {
+        clip = -1;
     } else {
-        clipValue = cg.predictedPlayerState.clips[wi->clipIndex]; /* [clipIndex*4 + 0x304834f8] */
-        if (clipValue < 0) {
-            clipShown = 0;
-        }
+        clip = cg.predictedPlayerState.clips[wi->clipIndex]; /* [clipIndex*4 + 0x304834f8] */
+    }
+    if (clip < 0) {
+        clipShown = 0;
     }
 
     /* 0x30030d51: clamp the clip count to the display maximum. */
-    if (clipValue > CG_AMMO_COUNT_DISPLAY_MAX) {
-        clipValue = CG_AMMO_COUNT_DISPLAY_MAX;
+    if (clip > CG_AMMO_COUNT_DISPLAY_MAX) {
+        clip = CG_AMMO_COUNT_DISPLAY_MAX;
     }
 
     /* 0x30030d5e: a negative total ammo count clears the ammo-shown flag. */
-    if (ammoValue < 0) {
+    if (ammo < 0) {
         ammoShown = 0;
     }
 
     /* 0x30030d6a: clamp the total ammo count to the display maximum. */
-    if (ammoValue > CG_AMMO_COUNT_DISPLAY_MAX) {
-        ammoValue = CG_AMMO_COUNT_DISPLAY_MAX;
+    if (ammo > CG_AMMO_COUNT_DISPLAY_MAX) {
+        ammo = CG_AMMO_COUNT_DISPLAY_MAX;
     }
 
     /* 0x30030d7d..0x30030dad: format the two counts into ring-buffer strings. The
      * clip string is a right-justified two-column "%2i"; the reserve/total string
-     * is a plain "%i". EBP (reserveStr) is NULL unless the ammo count is shown. */
-    const char *clipStr = 0;   /* S-0x8 */
-    const char *reserveStr = 0; /* EBP, initialized NULL at entry */
-
+     * is a plain "%i". EBP (ammoStr) is NULL unless the ammo count is shown. */
     if (clipShown) {
-        clipStr = va("%2i", clipValue);
+        clipStr = va("%2i", clip);
     }
     if (ammoShown) {
-        reserveStr = va("%i", ammoValue);
+        ammoStr = va("%i", ammo);
     }
 
     /* 0x30030db3..: three draw layouts.
@@ -182,66 +171,45 @@ void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
             /* 0x30030dc7 block: left clip + centered "|" separator + right reserve. */
 
             /* Left-aligned clip string drawn at (rect.x, rect.y). */
-            trap_R_Text_Paint(CG_FloatBits(rect->x), CG_FloatBits(rect->y),
-                      font, scaleBits, (intptr_t)color,
-                      (intptr_t)clipStr, 0, 0, textStyle);
+            trap_R_Text_Paint(CG_FloatBits(rect->x), CG_FloatBits(rect->y), font, scale, (intptr_t)color,
+                              (intptr_t)clipStr, 0, 0, textStyle);
 
             /* Reserve string width, then right-align it inside the rect:
              * x = rect.w + rect.x - reserveWidth. */
             /* 0x30030de8..0x30030e04 forms and retains the right edge in
              * ST0 across the width callback, then subtracts the returned
              * integer without an intervening binary32 store. */
-            WIDE_FLOAT rightEdge =
-                (WIDE_FLOAT)rect->w + (WIDE_FLOAT)rect->x;
-            int32_t reserveWidth =
-                trap_R_Text_Width(reserveStr, font, scaleBits, 0);
-            float rightX =
-                (float)(rightEdge - (WIDE_FLOAT)reserveWidth);
-
-            trap_R_Text_Paint(CG_FloatBits(rightX), CG_FloatBits(rect->y),
-                      font, scaleBits, (intptr_t)color,
-                      (intptr_t)reserveStr, 0, 0, textStyle);
+            rightEdge = (WIDE_FLOAT)rect->w + (WIDE_FLOAT)rect->x;
+            textWidth = trap_R_Text_Width(ammoStr, font, scale, 0);
+            x = (float)(rightEdge - (WIDE_FLOAT)textWidth);
+            trap_R_Text_Paint(CG_FloatBits(x), CG_FloatBits(rect->y), font, scale, (intptr_t)color,
+                              (intptr_t)ammoStr, 0, 0, textStyle);
 
             /* 0x30030e25..0x30030e69: draw the "|" clip/reserve separator centered.
-             * After trap_R_Text_Width(reserveStr), 0x30030e0c reloads the caller's
+             * After trap_R_Text_Width(ammoStr), 0x30030e0c reloads the caller's
              * color pointer into EBP from the expanded stack.  The separator draw
              * therefore receives the same color as both number draws; EBP no longer
-             * holds reserveStr at 0x30030e4f. */
-            int32_t separatorWidth =
-                trap_R_Text_Width(cg_ammoCountSeparator, font, scaleBits, 0);
-            /* 0x30030e3b FILD separatorWidth; FSUBR rect->w -- fed straight into the
+             * holds ammoStr at 0x30030e4f. */
+            textWidth = trap_R_Text_Width(cg_ammoCountSeparator, font, scale, 0);
+            /* 0x30030e3b FILD textWidth; FSUBR rect->w -- fed straight into the
              * subtract with no FSTP DWORD, so no (float) cast. */
-            float separatorX = (float)(
-                (WIDE_FLOAT)rect->x +
-                ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)separatorWidth) * 0.5L);
-
-            trap_R_Text_Paint(CG_FloatBits(separatorX), CG_FloatBits(rect->y),
-                      font, scaleBits, (intptr_t)color,
-                      (intptr_t)cg_ammoCountSeparator, 0, 0, textStyle);
+            x = (float)((WIDE_FLOAT)rect->x + ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)textWidth) * 0.5L);
+            trap_R_Text_Paint(CG_FloatBits(x), CG_FloatBits(rect->y), font, scale, (intptr_t)color,
+                              (intptr_t)cg_ammoCountSeparator, 0, 0, textStyle);
         } else {
             /* 0x30030e72 block: clip only, horizontally centered. */
-            int32_t clipWidth =
-                trap_R_Text_Width(clipStr, font, scaleBits, 0);
-            /* 0x30030e8b FILD clipWidth; FSUBR rect->w (no FSTP DWORD) -> no cast. */
-            float centerX = (float)(
-                (WIDE_FLOAT)rect->x +
-                ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)clipWidth) * 0.5L);
-
-            trap_R_Text_Paint(CG_FloatBits(centerX), CG_FloatBits(rect->y),
-                      font, scaleBits, (intptr_t)color,
-                      (intptr_t)clipStr, 0, 0, textStyle);
+            textWidth = trap_R_Text_Width(clipStr, font, scale, 0);
+            /* 0x30030e8b FILD textWidth; FSUBR rect->w (no FSTP DWORD) -> no cast. */
+            x = (float)((WIDE_FLOAT)rect->x + ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)textWidth) * 0.5L);
+            trap_R_Text_Paint(CG_FloatBits(x), CG_FloatBits(rect->y), font, scale, (intptr_t)color,
+                              (intptr_t)clipStr, 0, 0, textStyle);
         }
     } else if (ammoShown) {
         /* 0x30030ebf block: reserve/total only, horizontally centered. */
-        int32_t reserveWidth =
-            trap_R_Text_Width(reserveStr, font, scaleBits, 0);
-        /* 0x30030edc FILD reserveWidth; FSUBR rect->w (no FSTP DWORD) -> no cast. */
-        float centerX = (float)(
-            (WIDE_FLOAT)rect->x +
-            ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)reserveWidth) * 0.5L);
-
-        trap_R_Text_Paint(CG_FloatBits(centerX), CG_FloatBits(rect->y),
-                  font, scaleBits, (intptr_t)color,
-                  (intptr_t)reserveStr, 0, 0, textStyle);
+        textWidth = trap_R_Text_Width(ammoStr, font, scale, 0);
+        /* 0x30030edc FILD textWidth; FSUBR rect->w (no FSTP DWORD) -> no cast. */
+        x = (float)((WIDE_FLOAT)rect->x + ((WIDE_FLOAT)rect->w - (WIDE_FLOAT)textWidth) * 0.5L);
+        trap_R_Text_Paint(CG_FloatBits(x), CG_FloatBits(rect->y), font, scale, (intptr_t)color,
+                          (intptr_t)ammoStr, 0, 0, textStyle);
     }
 }

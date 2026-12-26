@@ -17,9 +17,7 @@ void CL_ShutdownUI(void)
     if (uivm == NULL)
         return;
 
-    (void)VM_Call(
-        uivm, UIVM_SHUTDOWN,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    (void)VM_Call(uivm, UIVM_SHUTDOWN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     VM_Free(uivm);
     uivm = NULL;
 }

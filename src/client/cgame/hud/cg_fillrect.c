@@ -55,22 +55,13 @@ void CG_FillRect(float x, float y, float width, float height, const float *color
     qhandle_t shader = cgs.media.whiteShader;
     scaledHeightRaw *= (WIDE_FLOAT)height;
     float scaledHeight = (float)scaledHeightRaw;
-    float scaledWidth = (float)(
-        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)width);
-    float scaledY = (float)(
-        (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
-    float scaledX = (float)(
-        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)x);
+    float scaledWidth = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)width);
+    float scaledY = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
+    float scaledX = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)x);
 
-    trap_R_DrawStretchPic(CG_FloatBits(scaledX),
-                          CG_FloatBits(scaledY),
-                          CG_FloatBits(scaledWidth),
-                          CG_FloatBits(scaledHeight),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(1.0f),
-                          shader);
+    trap_R_DrawStretchPic(CG_FloatBits(scaledX), CG_FloatBits(scaledY), CG_FloatBits(scaledWidth),
+                          CG_FloatBits(scaledHeight), CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(0.0f),
+                          CG_FloatBits(1.0f), shader);
 
     trap_R_SetColor(NULL);
 }

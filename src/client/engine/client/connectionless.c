@@ -130,7 +130,7 @@ void CL_GetAutoUpdate(void)
  * address fragments. */
 void CL_UpdateInfoPacket(netadr_t address)
 {
-    if (cls.autoUpdateServer.type == NA_BOT) {
+    if (cls.autoUpdateServer.type == NA_BAD) {
         Com_DPrintf(
             "CL_UpdateInfoPacket:  Auto-Updater has bad address\n");
         return;

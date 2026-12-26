@@ -69,8 +69,7 @@ UI_EXPORT intptr_t UI_ABI_CDECL vmMain(
     case UIVM_GET_FONT:
         /* The DLL FILDs arg1 straight into the FMUL by 0.01f (0x40008675);
          * an explicit (float) cast would round the integer first. */
-        return (intptr_t)Text_GetFont((int32_t)arg0,
-                                     (int32_t)arg1 * 0.01f);
+        return (intptr_t)Text_GetFont((int32_t)arg0, (int32_t)arg1 * 0.01f);
     }
 
     return -1;

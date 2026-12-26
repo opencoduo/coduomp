@@ -123,7 +123,7 @@ void Con_PageUp(void);
 void Con_RunConsole(void);
 void Con_DrawConsole(void);
 void coduomp_console_draw_compat(void);
-void Con_DrawSolidConsole(float fraction);
+void Con_DrawSolidConsole(float frac);
 void Con_DrawMessageWindow(console_message_window_t *window,
                            int32_t x, int32_t y, float alpha,
                            int32_t drawMode);

@@ -46,20 +46,39 @@ static const char CG_HEAD_TAG_NAME[] = "Bip01 Head";
 void CG_PlayerFloatSprite(centity_t *entity, int32_t sfxOrShaderHandle,
                           int32_t iconScale, int32_t attenuateByDistance)
 {
+    int32_t rf;
+    refEntity_t ent;
+    float   originX;
+    int32_t originYBits;
+    /* originZ is a raw-st value: the FILD/FADD/FADD chain (0x3003298a..0x3003299b
+     * / 0x300329a9..0x300329b6) is never stored — it rides the x87 stack through
+     * the distance math and only rounds at the final refEntity origin[2] FSTP
+     * (0x30032a4e), so it stays long double. */
+    WIDE_FLOAT originZ;
+    /* Exact DObjSkelMat output record at [ESP+0x18]; its origin row is at
+     * +0x30..+0x38. */
+    DObjSkelMat tagMat;
+    struct DObj_s *dobj;
+    WIDE_FLOAT dist;
+    WIDE_FLOAT scale;
+    WIDE_FLOAT radius;   /* ST0 at the store block (refEntity.radius / radius2) */
+    WIDE_FLOAT finalZ;   /* ST1 at the store block (refEntity.origin.z) */
+
     /* ---- Spectator/follow-view renderfx gate (0x30032928..0x30032952) ------------
      * renderfx = RF_THIRD_PERSON when the local player is following/spectating this
      * very entity in first person AND the mid-transition follow-view flag is clear;
      * otherwise 0. This keeps the head icon out of the first-person view. */
-    int32_t renderfx = 0;
-    if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0 &&  /* TEST [cg.snap+0x18],0xc0000 */
-        entity->currentState.number == cg.snap->ps.psClientNum &&                    /* CMP [ESI],[cg.snap+0xe0] */
-        cg.renderingThirdPerson == 0) {                                      /* TEST [0x304831c0] */
+    if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) &&      /* TEST [cg.snap+0x18],0xc0000 */
+        entity->currentState.number == cg.snap->ps.psClientNum &&        /* CMP [ESI],[cg.snap+0xe0] */
+        !cg.renderingThirdPerson) {                                      /* TEST [0x304831c0] */
         /* 0x304831c0: a per-frame follow/intermission view gate written by the
          * function at 0x30042510 as (cg.nextSnap->ps.pmType >= 6 || flag@0x3044f2ac).
          * Its mechanical owner label ("pm_viewheighttablelerp") is wrong; the exact
          * source name is not resolved from current evidence, so the mechanical symbol
          * is kept (no alias). Tested here as a boolean guard only. */
-        renderfx = (int32_t)RF_THIRD_PERSON;                          /* MOV EBX,2 */
+        rf = (int32_t)RF_THIRD_PERSON;                                   /* MOV EBX,2 */
+    } else {
+        rf = 0;
     }
 
     /* ---- Icon origin: head tag if available, else the entity origin --------------
@@ -68,47 +87,26 @@ void CG_PlayerFloatSprite(centity_t *entity, int32_t sfxOrShaderHandle,
      *   originX     -> ST1 (refEntity.origin.x)
      *   originYBits -> a raw dword ([ESP+0x10]) (refEntity.origin.y, stored verbatim)
      *   originZ     -> ST0 (iconScale + origin.z + fixed lift) */
-    float   originX;
-    int32_t originYBits;
-    /* originZ is a raw-st value: the FILD/FADD/FADD chain (0x3003298a..0x3003299b
-     * / 0x300329a9..0x300329b6) is never stored — it rides the x87 stack through
-     * the distance math and only rounds at the final refEntity origin[2] FSTP
-     * (0x30032a4e), so it stays long double. */
-    WIDE_FLOAT originZ;
+    dobj = trap_GetDObj(entity->currentState.number); /* push entityNum; push 0xa5 */
 
-    struct DObj_s *dobjHandle = trap_GetDObj(entity->currentState.number); /* push entityNum; push 0xa5 */
-
-    /* Exact DObjSkelMat output record at [ESP+0x18]; its origin row is at
-     * +0x30..+0x38. */
-    DObjSkelMat boneMatrix;
-    int   haveHeadTag = 0;
-
-    if (dobjHandle != 0) {
-        /* The caller loads the tag name into EAX right before the call (MOV EAX,
-         * 0x30079af8 = "Bip01 Head"); self = dobjHandle (ECX at the call). EAX is
-         * the tagName argument the callee (CG_DObjGetWorldTagMatrix, 0x3001fdf0)
-         * forwards to trap(0xb2, self, tagName) — proven from its body; the earlier
-         * "EAX is scratch" reading was wrong and the signature is now widened. */
-        haveHeadTag = CG_DObjGetWorldTagMatrix(dobjHandle,
-                                                      CG_HEAD_TAG_NAME, entity,
-                                                      &boneMatrix);
-    }
-
-    if (dobjHandle != 0 && haveHeadTag) {
+    /* The caller loads the tag name into EAX right before the call (MOV EAX,
+     * 0x30079af8 = "Bip01 Head"); self = dobj (ECX at the call). EAX is
+     * the tagName argument the callee (CG_DObjGetWorldTagMatrix, 0x3001fdf0)
+     * forwards to trap(0xb2, self, tagName) — proven from its body; the earlier
+     * "EAX is scratch" reading was wrong and the signature is now widened. */
+    if (dobj && CG_DObjGetWorldTagMatrix(dobj, CG_HEAD_TAG_NAME, entity, &tagMat)) {
         /* Head-tag branch (0x30032982..0x3003299b): at the head bone plus an 18-unit
          * lift, raised by iconScale. */
-        originX     = boneMatrix.origin[0];                  /* FLD [ESP+0x48] (tag.x) */
-        originYBits = CG_FloatBits(boneMatrix.origin[1]);    /* MOV [ESP+0x10],[ESP+0x4c] (tag.y bits) */
-        originZ = (WIDE_FLOAT)iconScale +
-                  (WIDE_FLOAT)boneMatrix.origin[2] + 18.0L;
+        originX     = tagMat.origin[0];                  /* FLD [ESP+0x48] (tag.x) */
+        originYBits = CG_FloatBits(tagMat.origin[1]);    /* MOV [ESP+0x10],[ESP+0x4c] (tag.y bits) */
+        originZ = (WIDE_FLOAT)iconScale + (WIDE_FLOAT)tagMat.origin[2] + 18.0L;
     } else {
         /* No-tag branch (0x3003299d..0x300329b6): at the entity's placement origin
          * (centity_t +0x208, the interpolated placement vec3 the entity copier
          * fills; the canonical centity name is lerpOrigin) plus a 72-unit lift. */
         originX     = entity->lerpOrigin[0];               /* FLD [ESI+0x208] */
         originYBits = CG_FloatBits(entity->lerpOrigin[1]); /* MOV [ESP+0x10],[ESI+0x20c] */
-        originZ = (WIDE_FLOAT)iconScale +
-                  (WIDE_FLOAT)entity->lerpOrigin[2] + 72.0L;
+        originZ = (WIDE_FLOAT)iconScale + (WIDE_FLOAT)entity->lerpOrigin[2] + 72.0L;
     }
 
     /* ---- Distance-based radius (0x300329bc..0x30032a34) ---------------------------
@@ -121,28 +119,23 @@ void CG_PlayerFloatSprite(centity_t *entity, int32_t sfxOrShaderHandle,
      * (0x300329c3..0x30032a2c); the only roundings are the refEntity FSTP/FSTs
      * at 0x30032a47..0x30032a63.  All the locals are long double for that
      * reason (cg_addscalefade.c precedent). */
-    WIDE_FLOAT radius;   /* ST0 at the store block (refEntity.radius / radius2) */
-    WIDE_FLOAT finalZ;   /* ST1 at the store block (refEntity.origin.z) */
-
-    if (attenuateByDistance != 0) {
+    if (attenuateByDistance) {
         float originY = CG_FloatFromBits((uint32_t)originYBits);
-        WIDE_FLOAT dx =
-            (WIDE_FLOAT)originX - (WIDE_FLOAT)cg.refdef.vieworg[0];
-        WIDE_FLOAT dy =
-            (WIDE_FLOAT)originY - (WIDE_FLOAT)cg.refdef.vieworg[1];
-        WIDE_FLOAT dz =
-            originZ - (WIDE_FLOAT)cg.refdef.vieworg[2];
-        WIDE_FLOAT dist = sqrtl(dz * dz + dy * dy + dx * dx); /* FSQRT (dz^2 + dy^2 + dx^2), summed in that order */
+        WIDE_FLOAT dx = (WIDE_FLOAT)originX - (WIDE_FLOAT)cg.refdef.vieworg[0];
+        WIDE_FLOAT dy = (WIDE_FLOAT)originY - (WIDE_FLOAT)cg.refdef.vieworg[1];
+        WIDE_FLOAT dz = originZ - (WIDE_FLOAT)cg.refdef.vieworg[2];
 
-        /* scaled = dist*(1/256) + 0.2, floored to 0.6. The FCOM/FNSTSW/TEST AH,5/JP
+        dist = sqrtl(dz * dz + dy * dy + dx * dx); /* FSQRT (dz^2 + dy^2 + dx^2), summed in that order */
+
+        /* scale = dist*(1/256) + 0.2, floored to 0.6. The FCOM/FNSTSW/TEST AH,5/JP
          * keeps the value when value >= 0.6 and clamps up to 0.6 otherwise, i.e.
          * max(value, 0.6). */
-        WIDE_FLOAT scaled = dist * 0.00390625f + 0.2f;      /* FMUL 1/256; FADD 0.2 */
-        if (scaled < 0.6f)                                   /* FCOM 0.6; clamp-up path */
-            scaled = 0.6f;
+        scale = dist * 0.00390625f + 0.2f;      /* FMUL 1/256; FADD 0.2 */
+        if (scale < 0.6f)                       /* FCOM 0.6; clamp-up path */
+            scale = 0.6f;
 
-        finalZ = originZ + (8.0f * scaled - 8.0f);           /* FLD 8; FMUL scaled; FSUB 8; FADDP into z */
-        radius = scaled * 6.66f;                             /* FMUL 6.66 */
+        finalZ = originZ + (8.0f * scale - 8.0f);           /* FLD 8; FMUL scale; FSUB 8; FADDP into z */
+        radius = scale * 6.66f;                             /* FMUL 6.66 */
     } else {
         finalZ = originZ;
         radius = 6.66f;                                     /* FLD [0x3007c2cc] */
@@ -152,30 +145,29 @@ void CG_PlayerFloatSprite(centity_t *entity, int32_t sfxOrShaderHandle,
      * The whole refEntity (39 dwords) is zeroed first (rep stosd), so any field not
      * written stays 0. origin is stored non-sequentially: x and z via x87 spills, y
      * copied as the raw dword carried through the math. */
-    refEntity_t re;
-    memset(&re, 0, sizeof(re));                              /* XOR EAX; MOV ECX,0x27; rep stosd */
+    memset(&ent, 0, sizeof(ent));                            /* XOR EAX; MOV ECX,0x27; rep stosd */
 
     /* 0x30032a47..0x30032a63 drains the three live x87 values in the
      * retail order: origin.x, origin.z, radius at +0x7c (FST), then the same
      * radius at +0x64 (FSTP). */
-    re.origin[0] = originX;                                 /* FSTP [+0x44] */
-    re.origin[2] = finalZ;                                  /* FSTP [+0x4c] */
-    re.radius  = radius;                                    /* FST  [+0x7c] (no pop) */
-    re.radius2 = radius;                                    /* FSTP [+0x64] */
-    re.spriteShaderHandle = sfxOrShaderHandle;               /* MOV [+0x68],EAX */
+    ent.origin[0] = originX;                                 /* FSTP [+0x44] */
+    ent.origin[2] = finalZ;                                  /* FSTP [+0x4c] */
+    ent.radius  = radius;                                    /* FST  [+0x7c] (no pop) */
+    ent.radius2 = radius;                                    /* FSTP [+0x64] */
+    ent.spriteShaderHandle = sfxOrShaderHandle;               /* MOV [+0x68],EAX */
 
     /* These integer stores follow the radius stores in the original body.
      * origin.y is the raw dword carried from the selected source position. */
-    memcpy(&re.origin[1], &originYBits, sizeof(originYBits)); /* MOV [+0x48],EDX */
-    re.reType   = (int32_t)RT_SPRITE;             /* MOV [+0x00],4 */
-    re.renderfx = renderfx;                                  /* MOV [+0x04],EBX */
+    memcpy(&ent.origin[1], &originYBits, sizeof(originYBits)); /* MOV [+0x48],EDX */
+    ent.reType   = (int32_t)RT_SPRITE;                       /* MOV [+0x00],4 */
+    ent.renderfx = rf;                                       /* MOV [+0x04],EBX */
 
-    re.shaderRGBA[0] = 0xff;                                /* MOV byte [+0x6c],0xff */
-    re.shaderRGBA[1] = 0xff;                                /* MOV byte [+0x6d],0xff */
-    re.shaderRGBA[2] = 0xff;                                /* MOV byte [+0x6e],0xff */
-    re.shaderRGBA[3] = 0xff;                                /* MOV byte [+0x6f],0xff (opaque white) */
+    ent.shaderRGBA[0] = 0xff;                                /* MOV byte [+0x6c],0xff */
+    ent.shaderRGBA[1] = 0xff;                                /* MOV byte [+0x6d],0xff */
+    ent.shaderRGBA[2] = 0xff;                                /* MOV byte [+0x6e],0xff */
+    ent.shaderRGBA[3] = 0xff;                                /* MOV byte [+0x6f],0xff (opaque white) */
 
-    trap_R_AddRefEntityToScene(&re);                        /* push &re; push 0x3d; call cgame_syscall */
+    trap_R_AddRefEntityToScene(&ent);                        /* push &ent; push 0x3d; call cgame_syscall */
 
     /* epilogue: __security_check_cookie(canary); RET (caller-cleaned) */
 }

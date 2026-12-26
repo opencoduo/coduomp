@@ -18,7 +18,7 @@
 #include "collision/collision_leaf_traces.h"
 #include "collision/collision_map_load.h"
 
-float VectorNormalize2(const vec3_t in, vec3_t out);
+float VectorNormalize2(const vec3_t input, vec3_t output);
 
 
 float CM_TraceFloatAbs(float value);

@@ -45,51 +45,41 @@ qboolean cgame_compat_weapon_is_registered(int32_t weapon)
 
 snapshot_t *CG_ReadNextSnapshot(void)
 {
-    /* 0x3003d220 / 0x3003d225: snapshot the two counters into locals. */
-    int32_t processed = cgs.processedSnapshotNum;      /* [0x30447ab4] */
-    int32_t latest = cg.latestSnapshotNum;            /* [0x30459158] */
+    qboolean r;
+    snapshot_t *dest;
 
+    /* 0x3003d220 / 0x3003d225: [0x30447ab4] processedSnapshotNum, [0x30459158] latestSnapshotNum. */
     /* 0x3003d22b..0x3003d24c: warn if the engine has run far ahead of us.
      * CMP latestSnapshotNum, processedSnapshotNum+0x3e8 ; JLE skips the warning,
      * so the warning fires when latest > processed + 1000. */
-    int32_t warningLimit = coduo_int32_from_bits(
-        (uint32_t)processed + (uint32_t)CG_SNAPSHOT_RANGE_WARN);
-    if (latest > warningLimit) {
-        CG_Printf("WARNING: CG_ReadNextSnapshot: way out of range, %i > %i\n",
-                         latest, processed);
+    if (cg.latestSnapshotNum > coduo_int32_from_bits((uint32_t)cgs.processedSnapshotNum + (uint32_t)CG_SNAPSHOT_RANGE_WARN)) {
+        CG_Printf("WARNING: CG_ReadNextSnapshot: way out of range, %i > %i\n", cg.latestSnapshotNum, cgs.processedSnapshotNum);
         /* 0x3003d241/0x3003d247: reload both counters after the call. */
-        latest = cg.latestSnapshotNum;
-        processed = cgs.processedSnapshotNum;
     }
 
     /* 0x3003d24f/0x3003d252: if we have already processed everything the engine has,
      * there is no next snapshot — return NULL. Signed CMP EAX,ECX ; JGE. */
-    while (processed < latest) {
+    while (cgs.processedSnapshotNum < cg.latestSnapshotNum) {
         /* 0x3003d260..0x3003d276: pick the free double-buffer slot — the one NOT
          * currently installed as cg.snap.
          *   CMP [cg.snap], &cg.activeSnapshots[0] ; JZ keeps ESI = &cg.activeSnapshots[1]. */
-        snapshot_t *dest = (cg.snap == &cg.activeSnapshots[0])
-                                 ? &cg.activeSnapshots[1]
-                                 : &cg.activeSnapshots[0];
+        if (cg.snap == &cg.activeSnapshots[0]) {
+            dest = &cg.activeSnapshots[1];
+        } else {
+            dest = &cg.activeSnapshots[0];
+        }
 
         /* 0x3003d276/0x3003d27b: ++processedSnapshotNum, written back to the global. */
-        processed = coduo_int32_from_bits((uint32_t)processed + 1u);
-        cgs.processedSnapshotNum = processed;
-
+        cgs.processedSnapshotNum = coduo_int32_from_bits((uint32_t)cgs.processedSnapshotNum + 1u);
         /* 0x3003d277..0x3003d286: trap_GetSnapshot(processedSnapshotNum, dest).
          * Three dwords pushed (id, number, dest), caller-cleaned (ADD ESP,0xc). */
-        int32_t got = (int32_t)trap_GetSnapshot(processed, dest);
+        r = trap_GetSnapshot(cgs.processedSnapshotNum, dest);
 
         /* 0x3003d289/0x3003d28b: nonzero => the snapshot was delivered. */
-        if (got != 0) {
+        if (r) {
             /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-            if ((uint32_t)dest->ps.psClientNum >=
-                (uint32_t)MAX_CLIENTS) {
-                Com_Error(
-                    ERR_DROP,
-                    "\x15" "CG_ReadNextSnapshot: "
-                    "invalid player client number %i",
-                    dest->ps.psClientNum);
+            if ((uint32_t)dest->ps.psClientNum >= (uint32_t)MAX_CLIENTS) {
+                Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid player client number %i", dest->ps.psClientNum);
                 return NULL;
             }
 
@@ -97,11 +87,7 @@ snapshot_t *CG_ReadNextSnapshot(void)
             {
                 const int32_t currentWeapon = dest->ps.currentWeapon;
                 if (cgame_compat_weapon_is_registered(currentWeapon) == qfalse) {
-                    Com_Error(
-                        ERR_DROP,
-                        "\x15" "CG_ReadNextSnapshot: "
-                        "invalid player weapon %i",
-                        currentWeapon);
+                    Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid player weapon %i", currentWeapon);
                     return NULL;
                 }
             }
@@ -112,33 +98,16 @@ snapshot_t *CG_ReadNextSnapshot(void)
                     return NULL;
                 }
             }
-            for (int32_t eventSlot = 0;
-                 eventSlot < MAX_PS_EVENTS;
-                 ++eventSlot) {
-                if ((uint32_t)dest->ps.events[eventSlot] >=
-                    (uint32_t)EV_MAX_EVENTS) {
-                    Com_Error(
-                        ERR_DROP,
-                        "\x15" "CG_ReadNextSnapshot: "
-                        "invalid player event %i",
-                        dest->ps.events[eventSlot]);
+            for (int32_t eventSlot = 0; eventSlot < MAX_PS_EVENTS; ++eventSlot) {
+                if ((uint32_t)dest->ps.events[eventSlot] >= (uint32_t)EV_MAX_EVENTS) {
+                    Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid player event %i", dest->ps.events[eventSlot]);
                     return NULL;
                 }
             }
-            for (int32_t entityIndex = 0;
-                 entityIndex < dest->numEntities;
-                 ++entityIndex) {
-                const entityState_t *const entity =
-                    &dest->entities[entityIndex];
-                if ((entity->eType == ET_PLAYER ||
-                     entity->eType == ET_PLAYER_CORPSE) &&
-                    (uint32_t)entity->clientNum >=
-                        (uint32_t)MAX_CLIENTS) {
-                    Com_Error(
-                        ERR_DROP,
-                        "\x15" "CG_ReadNextSnapshot: "
-                        "invalid entity client number %i",
-                        entity->clientNum);
+            for (int32_t entityIndex = 0; entityIndex < dest->numEntities; ++entityIndex) {
+                const entityState_t *const entity = &dest->entities[entityIndex];
+                if ((entity->eType == ET_PLAYER || entity->eType == ET_PLAYER_CORPSE) && (uint32_t)entity->clientNum >= (uint32_t)MAX_CLIENTS) {
+                    Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid entity client number %i", entity->clientNum);
                     return NULL;
                 }
 
@@ -148,33 +117,18 @@ snapshot_t *CG_ReadNextSnapshot(void)
                 {
                     const int32_t weapon = entity->weapon;
                     if (cgame_compat_weapon_is_registered(weapon) == qfalse) {
-                        Com_Error(ERR_DROP,
-                                  "\x15" "CG_ReadNextSnapshot: invalid entity weapon %i",
-                                  weapon);
+                        Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid entity weapon %i", weapon);
                         return NULL;
                     }
                 }
 
-                if (entity->eType > ET_EVENTS &&
-                    (uint32_t)(entity->eType - ET_EVENTS) >=
-                        (uint32_t)EV_MAX_EVENTS) {
-                    Com_Error(
-                        ERR_DROP,
-                        "\x15" "CG_ReadNextSnapshot: "
-                        "invalid event entity type %i",
-                        entity->eType);
+                if (entity->eType > ET_EVENTS && (uint32_t)(entity->eType - ET_EVENTS) >= (uint32_t)EV_MAX_EVENTS) {
+                    Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid event entity type %i", entity->eType);
                     return NULL;
                 }
-                for (int32_t eventSlot = 0;
-                     eventSlot < MAX_ENTITY_EVENTS;
-                     ++eventSlot) {
-                    if ((uint32_t)entity->events[eventSlot] >=
-                        (uint32_t)EV_MAX_EVENTS) {
-                        Com_Error(
-                            ERR_DROP,
-                            "\x15" "CG_ReadNextSnapshot: "
-                            "invalid entity event %i",
-                            entity->events[eventSlot]);
+                for (int32_t eventSlot = 0; eventSlot < MAX_ENTITY_EVENTS; ++eventSlot) {
+                    if ((uint32_t)entity->events[eventSlot] >= (uint32_t)EV_MAX_EVENTS) {
+                        Com_Error(ERR_DROP, "\x15" "CG_ReadNextSnapshot: invalid entity event %i", entity->events[eventSlot]);
                         return NULL;
                     }
                 }
@@ -185,22 +139,18 @@ snapshot_t *CG_ReadNextSnapshot(void)
             return dest;
         }
 
-        /* 0x3003d28d..0x3003d2ba: the read failed (snapshot dropped). This is the
-         * NULL branch of CG_AddLagometerSnapshotInfo inlined:
+        /* 0x3003d28d..0x3003d2ba: the read failed (snapshot dropped). Retail inlines
+         * the NULL branch of CG_AddLagometerSnapshotInfo here:
          *   lagometer.snapshotSamples[snapshotCount & 0x7f] = -1;
          *   ++lagometer.snapshotCount;
          * Then reload processed/latest and continue the loop while processed < latest
-         * (JL 0x3003d260). The index mask is LAG_SAMPLES-1 (128-entry ring). */
-        int32_t snapshotCount = lagometer.snapshotCount; /* 0x3003d28d */
-        latest = cg.latestSnapshotNum;                    /* 0x3003d292 reload */
-        lagometer.snapshotSamples[
-            (uint32_t)snapshotCount & (uint32_t)(LAG_SAMPLES - 1)] = -1;
-        int32_t nextSnapshotCount = coduo_int32_from_bits(
-            (uint32_t)lagometer.snapshotCount + 1u);    /* 0x3003d2a6/0x3003d2b1 */
-        processed = cgs.processedSnapshotNum;              /* 0x3003d2ac reload */
-        lagometer.snapshotCount = nextSnapshotCount;    /* 0x3003d2b4 store */
+         * (JL 0x3003d260). The index mask is LAG_SAMPLES-1 (128-entry ring).
+         * Retail sequence: 0x3003d28d load snapshotCount; 0x3003d292 reload latest;
+         * 0x3003d2a6/0x3003d2b1 sample store and increment; 0x3003d2ac reload processed;
+         * 0x3003d2b4 store snapshotCount. */
+        CG_AddLagometerSnapshotInfo(NULL);
     }
 
     /* 0x3003d2bc: XOR EAX,EAX ; RET — no next snapshot available. */
-    return (snapshot_t *)0;
+    return NULL;
 }

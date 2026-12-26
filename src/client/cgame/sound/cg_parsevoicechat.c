@@ -52,7 +52,8 @@
 // "kill_gauntlet" and "praise". A match on any one skips the display and returns. When
 // the flag is zero the comparisons are bypassed and the message is always displayed.
 // (The REP CMPSB blocks zero EAX/EDX first, but that scratch value is dead afterward —
-// only the compare's ZF is tested by the JZ; modeled as memcmp()==0.)
+// only the compare's ZF is tested by the JZ; modeled as strcmp()==0, which is the same
+// test as memcmp()==0 over the full stored length including the NUL.)
 //
 // The display call (0x3003a583..0x3003a59d): CG_VoiceChatLocal is fastcall with ECX = a
 // pointer into a local message struct that holds the origin vec3 (proven contiguous)
@@ -76,62 +77,39 @@
 
 void CG_VoiceChat(int32_t mode)
 {
+    const char *cmd;
+    int32_t clientNum;
+    int32_t voiceOnly;
     cgVoiceChatMessage_t msg;
 
     /* 0x3003a417..0x3003a433: argv[1] -> int. */
-    trap_Argv(1, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-    int32_t field1 = coduo_crt_atoi(g_textScratchBuffer);
-
+    voiceOnly = coduo_crt_atoi(CG_Argv(1));
     /* 0x3003a435..0x3003a453: argv[2] -> int. */
-    trap_Argv(2, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-    int32_t field2 = coduo_crt_atoi(g_textScratchBuffer);
-
+    clientNum = coduo_crt_atoi(CG_Argv(2));
     /* 0x3003a455..0x3003a483: argv[3] -> the chat-line color char value. */
-    trap_Argv(3, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-    msg.color = coduo_crt_atoi(g_textScratchBuffer);
+    msg.color = coduo_crt_atoi(CG_Argv(3));
 
     /* 0x3003a475..0x3003a4b0: argv[5] -> int -> float (origin[0]). */
-    trap_Argv(5, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-    msg.origin[0] = (float)coduo_crt_atoi(g_textScratchBuffer);
-
+    msg.origin[0] = (float)coduo_crt_atoi(CG_Argv(5));
     /* 0x3003a4a7..0x3003a4dd: argv[6] -> int -> float (origin[1]). */
-    trap_Argv(6, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-    msg.origin[1] = (float)coduo_crt_atoi(g_textScratchBuffer);
-
+    msg.origin[1] = (float)coduo_crt_atoi(CG_Argv(6));
     /* 0x3003a4d1..0x3003a507: argv[7] -> int -> float (origin[2]). */
-    trap_Argv(7, g_textScratchBuffer, sizeof(g_textScratchBuffer));
-    msg.origin[2] = (float)coduo_crt_atoi(g_textScratchBuffer);
+    msg.origin[2] = (float)coduo_crt_atoi(CG_Argv(7));
 
     /* 0x3003a4fb..0x3003a50c: argv[4] left as a string in g_textScratchBuffer (no
      * Q_atoi) — the voice-chat-string token used below and by CG_VoiceChatLocal. */
-    trap_Argv(4, g_textScratchBuffer, sizeof(g_textScratchBuffer));
+    cmd = CG_Argv(4);
 
     /* 0x3003a50e..0x3003a581: if the category filter is enabled, suppress the
      * insult/taunt/praise/gauntlet categories. */
-    if (cg_noTaunt.integer != 0) {
-        if (memcmp(g_textScratchBuffer, cg_voiceChatKillInsultCommandName,
-                   sizeof(cg_voiceChatKillInsultCommandName)) == 0) {
-            return;
-        }
-        if (memcmp(g_textScratchBuffer, cg_voiceChatTauntCommandName,
-                   sizeof(cg_voiceChatTauntCommandName)) == 0) {
-            return;
-        }
-        if (memcmp(g_textScratchBuffer, cg_voiceChatDeathInsultCommandName,
-                   sizeof(cg_voiceChatDeathInsultCommandName)) == 0) {
-            return;
-        }
-        if (memcmp(g_textScratchBuffer, cg_voiceChatGauntletKillCommandName,
-                   sizeof(cg_voiceChatGauntletKillCommandName)) == 0) {
-            return;
-        }
-        if (memcmp(g_textScratchBuffer, cg_voiceChatPraiseCommandName,
-                   sizeof(cg_voiceChatPraiseCommandName)) == 0) {
+    if (cg_noTaunt.integer) {
+        if (!strcmp(cmd, cg_voiceChatKillInsultCommandName) || !strcmp(cmd, cg_voiceChatTauntCommandName) ||
+            !strcmp(cmd, cg_voiceChatDeathInsultCommandName) || !strcmp(cmd, cg_voiceChatGauntletKillCommandName) ||
+            !strcmp(cmd, cg_voiceChatPraiseCommandName)) {
             return;
         }
     }
 
     /* 0x3003a583..0x3003a59d: display the decoded voice-chat message. */
-    CG_VoiceChatLocal(&msg, mode, field1, field2, msg.color,
-                 g_textScratchBuffer);
+    CG_VoiceChatLocal(&msg, mode, voiceOnly, clientNum, msg.color, cmd);
 }

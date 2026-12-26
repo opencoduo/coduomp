@@ -33,59 +33,42 @@ enum {
 
 int32_t Item_ListBox_MaxScroll(itemDef_t *item)
 {
-    listBoxDef_t *listBox;
-    int32_t count;
-    int32_t maximum;
+    listBoxDef_t *listPtr = Item_GetListBoxDef(item);
+    int32_t count = DC->feederCount(item->special);
+    int32_t max;
 
-    if (item->typeValidated == ITEM_TYPE_LISTBOX) {
-        listBox = (listBoxDef_t *)item->typeData;
-    } else {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-        listBox = NULL;
-    }
-
-    count = DC->feederCount(item->special);
-    if (listBox == NULL) {
+    if (!listPtr) {
         return 0;
     }
 
-    if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {
-        maximum = coduo_int32_from_bits(
-            (uint32_t)count -
-            (uint32_t)coduo_fp_to_i32_extended(
-                (WIDE_FLOAT)item->window.rect.w / listBox->elementWidth) +
-            1u);
+    if (item->window.flags & WINDOW_HORIZONTAL) {
+        max = coduo_int32_from_bits(
+            (uint32_t)count - (uint32_t)coduo_fp_to_i32_extended((WIDE_FLOAT)item->window.rect.w / listPtr->elementWidth) + 1u);
     } else {
-        maximum = coduo_int32_from_bits(
-            (uint32_t)count -
-            (uint32_t)coduo_fp_to_i32_extended(
-                (WIDE_FLOAT)item->window.rect.h / listBox->elementHeight) +
-            1u);
+        max = coduo_int32_from_bits(
+            (uint32_t)count - (uint32_t)coduo_fp_to_i32_extended((WIDE_FLOAT)item->window.rect.h / listPtr->elementHeight) + 1u);
     }
 
-    return maximum < 0 ? 0 : maximum;
+    if (max < 0) {
+        return 0;
+    }
+    return max;
 }
 
 int32_t Item_ListBox_ThumbPosition(itemDef_t *item)
 {
-    listBoxDef_t *listBox;
-    int32_t maximum;
-    WIDE_FLOAT trackStep;
+    WIDE_FLOAT pos;
     float extent;
     float origin;
+    int32_t max;
+    listBoxDef_t *listPtr = Item_GetListBoxDef(item);
 
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
+    if (!listPtr) {
         return 0;
     }
 
-    listBox = (listBoxDef_t *)item->typeData;
-    if (listBox == NULL) {
-        return 0;
-    }
-
-    maximum = Item_ListBox_MaxScroll(item);
-    if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {
+    max = Item_ListBox_MaxScroll(item);
+    if (item->window.flags & WINDOW_HORIZONTAL) {
         extent = item->window.rect.w;
         origin = item->window.rect.x;
     } else {
@@ -95,201 +78,161 @@ int32_t Item_ListBox_ThumbPosition(itemDef_t *item)
 
     /* The original FIDIV leaves this quotient in the x87 stack through the
      * following FILD/FMUL; there is no binary32 spill before conversion. */
-    if (maximum > 0) {
-        trackStep =
-            ((WIDE_FLOAT)extent - (WIDE_FLOAT)(SCROLLBAR_SIZE * 2) - 2.0L -
-             (WIDE_FLOAT)SCROLLBAR_SIZE) /
-            (WIDE_FLOAT)maximum;
+    if (max > 0) {
+        pos = ((WIDE_FLOAT)extent - (WIDE_FLOAT)(SCROLLBAR_SIZE * 2) - 2.0L - (WIDE_FLOAT)SCROLLBAR_SIZE) / (WIDE_FLOAT)max;
     } else {
-        trackStep = 0.0L;
+        pos = 0.0L;
     }
 
-    return coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)listBox->startPos * trackStep +
-        (WIDE_FLOAT)origin + (WIDE_FLOAT)(SCROLLBAR_SIZE + 1));
+    return coduo_fp_to_i32_extended((WIDE_FLOAT)listPtr->startPos * pos + (WIDE_FLOAT)origin + (WIDE_FLOAT)(SCROLLBAR_SIZE + 1));
 }
 
 int32_t Item_ListBox_ThumbDrawPosition(itemDef_t *item)
 {
-    int32_t cursor;
-    int32_t lowerBound;
-    int32_t upperBound;
+    int32_t min, max;
     WIDE_FLOAT edge;
 
-    if (captureItem != item) {
-        return Item_ListBox_ThumbPosition(item);
-    }
-
-    if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {
-        cursor = DC->cursorx;
-        edge = (WIDE_FLOAT)item->window.rect.x +
-               (WIDE_FLOAT)(SCROLLBAR_SIZE + 1);
-        lowerBound = coduo_int32_from_bits(
-            (uint32_t)coduo_fp_to_i32_extended(edge) +
-            LISTBOX_SCROLLBAR_HALF_PIXELS);
-        edge = ((WIDE_FLOAT)item->window.rect.w +
-                (WIDE_FLOAT)item->window.rect.x) -
-               (WIDE_FLOAT)(SCROLLBAR_SIZE * 2) - 1.0L;
-        upperBound = coduo_int32_from_bits(
-            (uint32_t)coduo_fp_to_i32_extended(edge) +
-            LISTBOX_SCROLLBAR_HALF_PIXELS);
+    if (captureItem == item) {
+        if (item->window.flags & WINDOW_HORIZONTAL) {
+            edge = (WIDE_FLOAT)item->window.rect.x + (WIDE_FLOAT)(SCROLLBAR_SIZE + 1);
+            min = coduo_fp_to_i32_extended(edge);
+            edge = ((WIDE_FLOAT)item->window.rect.w + (WIDE_FLOAT)item->window.rect.x) - (WIDE_FLOAT)(SCROLLBAR_SIZE * 2) - 1.0L;
+            max = coduo_fp_to_i32_extended(edge);
+            if (DC->cursorx >= coduo_int32_from_bits((uint32_t)min + LISTBOX_SCROLLBAR_HALF_PIXELS) &&
+                DC->cursorx <= coduo_int32_from_bits((uint32_t)max + LISTBOX_SCROLLBAR_HALF_PIXELS)) {
+                return coduo_int32_from_bits((uint32_t)DC->cursorx - LISTBOX_SCROLLBAR_HALF_PIXELS);
+            } else {
+                return Item_ListBox_ThumbPosition(item);
+            }
+        } else {
+            edge = (WIDE_FLOAT)item->window.rect.y + (WIDE_FLOAT)(SCROLLBAR_SIZE + 1);
+            min = coduo_fp_to_i32_extended(edge);
+            edge = ((WIDE_FLOAT)item->window.rect.h + (WIDE_FLOAT)item->window.rect.y) - (WIDE_FLOAT)(SCROLLBAR_SIZE * 2) - 1.0L;
+            max = coduo_fp_to_i32_extended(edge);
+            if (DC->cursory >= coduo_int32_from_bits((uint32_t)min + LISTBOX_SCROLLBAR_HALF_PIXELS) &&
+                DC->cursory <= coduo_int32_from_bits((uint32_t)max + LISTBOX_SCROLLBAR_HALF_PIXELS)) {
+                return coduo_int32_from_bits((uint32_t)DC->cursory - LISTBOX_SCROLLBAR_HALF_PIXELS);
+            } else {
+                return Item_ListBox_ThumbPosition(item);
+            }
+        }
     } else {
-        cursor = DC->cursory;
-        edge = (WIDE_FLOAT)item->window.rect.y +
-               (WIDE_FLOAT)(SCROLLBAR_SIZE + 1);
-        lowerBound = coduo_int32_from_bits(
-            (uint32_t)coduo_fp_to_i32_extended(edge) +
-            LISTBOX_SCROLLBAR_HALF_PIXELS);
-        edge = ((WIDE_FLOAT)item->window.rect.h +
-                (WIDE_FLOAT)item->window.rect.y) -
-               (WIDE_FLOAT)(SCROLLBAR_SIZE * 2) - 1.0L;
-        upperBound = coduo_int32_from_bits(
-            (uint32_t)coduo_fp_to_i32_extended(edge) +
-            LISTBOX_SCROLLBAR_HALF_PIXELS);
-    }
-
-    if (cursor < lowerBound || cursor > upperBound) {
         return Item_ListBox_ThumbPosition(item);
     }
-    return coduo_int32_from_bits(
-        (uint32_t)cursor - LISTBOX_SCROLLBAR_HALF_PIXELS);
 }
 
 int32_t Item_ListBox_OverLB(itemDef_t *item, float x, float y)
 {
-    listBoxDef_t *listBox;
-    rectDef_t region;
-    float thumb;
+    rectDef_t r;
+    listBoxDef_t *listPtr;
+    float thumbstart;
 
     (void)DC->feederCount(item->special);
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-        return 0;
-    }
-    listBox = (listBoxDef_t *)item->typeData;
-    if (listBox == NULL) {
+    listPtr = Item_GetListBoxDef(item);
+    if (!listPtr) {
         return 0;
     }
 
-    region.w = SCROLLBAR_SIZE;
-    region.h = SCROLLBAR_SIZE;
-    if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {
+    if (item->window.flags & WINDOW_HORIZONTAL) {
+        r.x = item->window.rect.x;
         /* 0x30052f41..0x30052f53: the extent sum stays wide through the
          * SCROLLBAR_SIZE subtraction; only the region edge is stored. */
-        region.y = (float)((WIDE_FLOAT)item->window.rect.h + item->window.rect.y - SCROLLBAR_SIZE);
-        region.x = item->window.rect.x;
-        if (Rect_ContainsPoint(&region, x, y)) {
+        r.y = (float)((WIDE_FLOAT)item->window.rect.h + item->window.rect.y - SCROLLBAR_SIZE);
+        r.h = r.w = SCROLLBAR_SIZE;
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_LEFTARROW;
         }
-        region.x = (float)((WIDE_FLOAT)item->window.rect.w + item->window.rect.x - SCROLLBAR_SIZE);
-        if (Rect_ContainsPoint(&region, x, y)) {
+        r.x = (float)((WIDE_FLOAT)item->window.rect.w + item->window.rect.x - SCROLLBAR_SIZE);
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_RIGHTARROW;
         }
-        thumb = (float)Item_ListBox_ThumbPosition(item);
-        region.x = thumb;
-        if (Rect_ContainsPoint(&region, x, y)) {
+        thumbstart = (float)Item_ListBox_ThumbPosition(item);
+        r.x = thumbstart;
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_THUMB;
         }
-        region.x = item->window.rect.x + SCROLLBAR_SIZE;
-        region.w = thumb - region.x;
-        if (Rect_ContainsPoint(&region, x, y)) {
+        r.x = item->window.rect.x + SCROLLBAR_SIZE;
+        r.w = thumbstart - r.x;
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_PGUP;
         }
-        region.x = thumb + SCROLLBAR_SIZE;
+        r.x = thumbstart + SCROLLBAR_SIZE;
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        region.w = item->window.rect.x + item->window.rect.w -
-                   SCROLLBAR_SIZE - region.x;
+        r.w = item->window.rect.x + item->window.rect.w - SCROLLBAR_SIZE - r.x;
+        if (Rect_ContainsPoint(&r, x, y)) {
+            return WINDOW_LB_PGDN;
+        }
     } else {
         /* 0x30053001..0x30053013: as for the horizontal arrows. */
-        region.x = (float)((WIDE_FLOAT)item->window.rect.w + item->window.rect.x - SCROLLBAR_SIZE);
-        region.y = item->window.rect.y;
-        if (Rect_ContainsPoint(&region, x, y)) {
+        r.x = (float)((WIDE_FLOAT)item->window.rect.w + item->window.rect.x - SCROLLBAR_SIZE);
+        r.y = item->window.rect.y;
+        r.h = r.w = SCROLLBAR_SIZE;
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_LEFTARROW;
         }
-        region.y = (float)((WIDE_FLOAT)item->window.rect.y + item->window.rect.h - SCROLLBAR_SIZE);
-        if (Rect_ContainsPoint(&region, x, y)) {
+        r.y = (float)((WIDE_FLOAT)item->window.rect.y + item->window.rect.h - SCROLLBAR_SIZE);
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_RIGHTARROW;
         }
-        thumb = (float)Item_ListBox_ThumbPosition(item);
-        region.y = thumb;
-        if (Rect_ContainsPoint(&region, x, y)) {
+        thumbstart = (float)Item_ListBox_ThumbPosition(item);
+        r.y = thumbstart;
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_THUMB;
         }
-        region.y = item->window.rect.y + SCROLLBAR_SIZE;
-        region.h = thumb - region.y;
-        if (Rect_ContainsPoint(&region, x, y)) {
+        r.y = item->window.rect.y + SCROLLBAR_SIZE;
+        r.h = thumbstart - r.y;
+        if (Rect_ContainsPoint(&r, x, y)) {
             return WINDOW_LB_PGUP;
         }
-        region.y = thumb + SCROLLBAR_SIZE;
+        r.y = thumbstart + SCROLLBAR_SIZE;
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        region.h = item->window.rect.y + item->window.rect.h -
-                   SCROLLBAR_SIZE - region.y;
+        r.h = item->window.rect.y + item->window.rect.h - SCROLLBAR_SIZE - r.y;
+        if (Rect_ContainsPoint(&r, x, y)) {
+            return WINDOW_LB_PGDN;
+        }
     }
-
-    return Rect_ContainsPoint(&region, x, y) ? WINDOW_LB_PGDN : 0;
+    return 0;
 }
 
 void Item_ListBox_MouseEnter(itemDef_t *item, float x, float y)
 {
-    listBoxDef_t *listBox;
-    rectDef_t body;
-    int32_t cursor;
+    rectDef_t r;
+    listBoxDef_t *listPtr = Item_GetListBoxDef(item);
 
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-        return;
-    }
-    listBox = (listBoxDef_t *)item->typeData;
-    if (listBox == NULL) {
+    if (!listPtr) {
         return;
     }
 
     item->window.flags &= ~WINDOW_LB_REGION_MASK;
     item->window.flags |= Item_ListBox_OverLB(item, x, y);
-    memcpy(&body.x, &item->window.rect.x, sizeof(body.x));
-    memcpy(&body.y, &item->window.rect.y, sizeof(body.y));
+    memcpy(&r.x, &item->window.rect.x, sizeof(r.x));
+    memcpy(&r.y, &item->window.rect.y, sizeof(r.y));
 
-    if ((item->window.flags & WINDOW_HORIZONTAL) != 0) {
-        if ((item->window.flags & WINDOW_LB_REGION_MASK) != 0 ||
-            listBox->elementStyle != LISTBOX_ELEMENT_IMAGE) {
-            return;
+    if (item->window.flags & WINDOW_HORIZONTAL) {
+        if (!(item->window.flags & WINDOW_LB_REGION_MASK)) {
+            if (listPtr->elementStyle == LISTBOX_ELEMENT_IMAGE) {
+                r.w = (float)((WIDE_FLOAT)item->window.rect.w - (WIDE_FLOAT)listPtr->drawPadding);
+                r.h = (float)((WIDE_FLOAT)item->window.rect.h - (WIDE_FLOAT)SCROLLBAR_SIZE);
+                if (Rect_ContainsPoint(&r, x, y)) {
+                    listPtr->cursorPos = coduo_int32_from_bits(
+                        (uint32_t)coduo_fp_to_i32_extended(((WIDE_FLOAT)x - item->window.rect.x) / listPtr->elementWidth) +
+                        (uint32_t)listPtr->startPos);
+                    if (listPtr->cursorPos >= listPtr->endPos) {
+                        listPtr->cursorPos = listPtr->endPos;
+                    }
+                }
+            }
         }
-        body.w = (float)((WIDE_FLOAT)item->window.rect.w -
-                         (WIDE_FLOAT)listBox->drawPadding);
-        body.h = (float)((WIDE_FLOAT)item->window.rect.h -
-                         (WIDE_FLOAT)SCROLLBAR_SIZE);
-        if (!Rect_ContainsPoint(&body, x, y)) {
-            return;
+    } else if (!(item->window.flags & WINDOW_LB_REGION_MASK)) {
+        r.w = (float)((WIDE_FLOAT)item->window.rect.w - (WIDE_FLOAT)SCROLLBAR_SIZE);
+        r.h = (float)((WIDE_FLOAT)item->window.rect.h - (WIDE_FLOAT)listPtr->drawPadding);
+        if (Rect_ContainsPoint(&r, x, y)) {
+            listPtr->cursorPos = coduo_int32_from_bits(
+                (uint32_t)coduo_fp_to_i32_extended((((WIDE_FLOAT)y - 2.0L) - item->window.rect.y) / listPtr->elementHeight) +
+                (uint32_t)listPtr->startPos);
+            if (listPtr->cursorPos > listPtr->endPos) {
+                listPtr->cursorPos = listPtr->endPos;
+            }
         }
-        cursor = coduo_int32_from_bits(
-            (uint32_t)coduo_fp_to_i32_extended(
-                ((WIDE_FLOAT)x - item->window.rect.x) /
-                listBox->elementWidth) +
-            (uint32_t)listBox->startPos);
-        listBox->cursorPos = cursor;
-        if (cursor >= listBox->endPos) {
-            listBox->cursorPos = listBox->endPos;
-        }
-        return;
-    }
-
-    if ((item->window.flags & WINDOW_LB_REGION_MASK) != 0) {
-        return;
-    }
-    body.w = (float)((WIDE_FLOAT)item->window.rect.w -
-                     (WIDE_FLOAT)SCROLLBAR_SIZE);
-    body.h = (float)((WIDE_FLOAT)item->window.rect.h -
-                     (WIDE_FLOAT)listBox->drawPadding);
-    if (!Rect_ContainsPoint(&body, x, y)) {
-        return;
-    }
-    cursor = coduo_int32_from_bits(
-        (uint32_t)coduo_fp_to_i32_extended(
-            (((WIDE_FLOAT)y - 2.0L) - item->window.rect.y) /
-            listBox->elementHeight) +
-        (uint32_t)listBox->startPos);
-    listBox->cursorPos = cursor;
-    if (cursor > listBox->endPos) {
-        listBox->cursorPos = listBox->endPos;
     }
 }

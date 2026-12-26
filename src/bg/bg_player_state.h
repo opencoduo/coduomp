@@ -37,7 +37,7 @@ void BG_PlayerStateToEntityStateExtrapolate(playerState_t *ps,
                                             qboolean snap);
 extern const int32_t iSingleClientEvents[7];
 extern const int32_t *pEventSingleClientList;
-void BG_EvaluateTrajectory(const trajectory_t *trajectory, int32_t atTime,
+void BG_EvaluateTrajectory(const trajectory_t *tr, int32_t atTime,
                            vec3_t result);
 void BG_EvaluateTrajectoryDelta(const trajectory_t *trajectory,
                                 int32_t atTime, vec3_t result);

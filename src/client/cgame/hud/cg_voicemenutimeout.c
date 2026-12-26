@@ -19,11 +19,14 @@ enum { CG_VOICE_MENU_TIMEOUT_MS = 2500 };
 
 void CG_DrawTimedMenus(void)
 {
+    int32_t startTime;
+    int32_t elapsed;
+
     /*
      * 0x3001ab00..0x3001ab07: load the armed start time; zero means the timer
      * is inactive, so return with no work.
      */
-    int32_t startTime = cg.voiceMenuStartTime;
+    startTime = cg.voiceMenuStartTime;
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (startTime == 0) {
         return;
@@ -34,19 +37,17 @@ void CG_DrawTimedMenus(void)
      * signed against 2500 (0x9c4). JLE returns, so work runs only when the
      * signed elapsed value is strictly greater than 2500 ms.
      */
-    int32_t elapsed = coduo_wrap_sub_i32(cg.time, startTime);
+    elapsed = coduo_wrap_sub_i32(cg.time, startTime);
     if (elapsed <= CG_VOICE_MENU_TIMEOUT_MS) {
         return;
     }
 
     /*
      * 0x3001ab1a..0x3001ab2a: find the "voiceMenu" menu and, if it is open,
-     * close it. Both callees take the menu argument in EBX.
+     * close it (Menus_CloseByName, inlined in the machine code). Both callees
+     * take the menu argument in EBX.
      */
-    menuDef_t *found = Menus_FindByName(g_str_voiceMenu);
-    if (found != NULL) {
-        Menus_Close(found);
-    }
+    Menus_CloseByName(g_str_voiceMenu);
 
     /*
      * 0x3001ab2f..0x3001ab41: trap_Cvar_Set("cl_conXOffset", "0"). Push order is

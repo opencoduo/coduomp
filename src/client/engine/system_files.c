@@ -45,13 +45,11 @@ void Sys_Mkdir(const char *path)
 const char *Sys_Cwd(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (coduomp_crt_getcwd(sysCurrentWorkingDirectory,
-                           sizeof(sysCurrentWorkingDirectory) - 1u) == NULL) {
+    if (coduomp_crt_getcwd(sysCurrentWorkingDirectory, sizeof(sysCurrentWorkingDirectory) - 1u) == NULL) {
         sysCurrentWorkingDirectory[0] = '.';
         sysCurrentWorkingDirectory[1] = '\0';
     }
-    sysCurrentWorkingDirectory[
-        sizeof(sysCurrentWorkingDirectory) - 1u] = '\0';
+    sysCurrentWorkingDirectory[sizeof(sysCurrentWorkingDirectory) - 1u] = '\0';
     return sysCurrentWorkingDirectory;
 }
 
@@ -73,8 +71,7 @@ const char *Sys_DefaultCDPath(void)
 const char *Sys_DefaultBasePath(void)
 {
 #if defined(__APPLE__)
-    const char *const resourcesPath =
-        coduomp_macos_bundle_resources_path();
+    const char *const resourcesPath = coduomp_macos_bundle_resources_path();
     if (resourcesPath != NULL)
         return resourcesPath;
 #endif
@@ -97,18 +94,15 @@ const char *Sys_DefaultHomePath(void)
 
 #if defined(__APPLE__)
     /* NOT_FROM_ORIGINAL_SOURCE: standard modern macOS application-data root. */
-    Com_sprintf(sysDefaultHomePath, sizeof(sysDefaultHomePath),
-                "%s/Library/Application Support/OpenCoDUO", home);
+    Com_sprintf(sysDefaultHomePath, sizeof(sysDefaultHomePath), "%s/Library/Application Support/OpenCoDUO", home);
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: XDG persistent user-data root, with the
      * specified ~/.local/share fallback when XDG_DATA_HOME is unset. */
     const char *const xdgDataHome = getenv("XDG_DATA_HOME");
     if (xdgDataHome != NULL && xdgDataHome[0] == '/') {
-        Com_sprintf(sysDefaultHomePath, sizeof(sysDefaultHomePath),
-                    "%s/opencoduo", xdgDataHome);
+        Com_sprintf(sysDefaultHomePath, sizeof(sysDefaultHomePath), "%s/opencoduo", xdgDataHome);
     } else {
-        Com_sprintf(sysDefaultHomePath, sizeof(sysDefaultHomePath),
-                    "%s/.local/share/opencoduo", home);
+        Com_sprintf(sysDefaultHomePath, sizeof(sysDefaultHomePath), "%s/.local/share/opencoduo", home);
     }
 #endif
 
@@ -122,8 +116,7 @@ const char *Sys_DefaultHomePath(void)
 const char *Sys_DefaultInstallPath(void)
 {
 #if defined(__APPLE__)
-    const char *const resourcesPath =
-        coduomp_macos_bundle_resources_path();
+    const char *const resourcesPath = coduomp_macos_bundle_resources_path();
     if (resourcesPath != NULL)
         return resourcesPath;
 #endif
@@ -178,67 +171,61 @@ static qboolean Sys_PosixNameHasExtension(const char *name,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00468980_00468b37.mcode.
  * Name: exact same-module Mac symbol
  * Sys_ListFilteredFiles(char const *, char *, char *, char **, int *). */
-void Sys_ListFilteredFiles(const char *directory, const char *subdirectory,
-                           const char *filter, char **list,
-                           int32_t *numFiles)
+void Sys_ListFilteredFiles(const char *basedir, const char *subdirs, const char *filter, char **list, int32_t *numfiles)
 {
-    char searchPath[MAX_OSPATH];
-    char relativePath[MAX_OSPATH];
+    char search[MAX_OSPATH];
+    char filename[MAX_OSPATH];
+#if defined(_WIN32)
+    intptr_t findhandle;
+    struct _finddata_t findinfo;
+#else
+    DIR *handle;
+#endif
 
-    if (*numFiles >= SYS_LISTFILES_MAX_COUNT)
+    if (*numfiles >= SYS_LISTFILES_MAX_COUNT)
         return;
 
 #if defined(_WIN32)
-    struct _finddata_t findData;
-    intptr_t findHandle;
-
-    if (strlen(subdirectory) != 0) {
-        Com_sprintf(searchPath, sizeof(searchPath), "%s\\%s\\*",
-                    directory, subdirectory);
+    if (strlen(subdirs) != 0) {
+        Com_sprintf(search, sizeof(search), "%s\\%s\\*", basedir, subdirs);
     } else {
-        Com_sprintf(searchPath, sizeof(searchPath), "%s\\*", directory);
+        Com_sprintf(search, sizeof(search), "%s\\*", basedir);
     }
 
-    findHandle = _findfirst(searchPath, &findData);
-    if (findHandle == -1)
+    findhandle = _findfirst(search, &findinfo);
+    if (findhandle == -1)
         return;
 
     do {
         /* The Windows listing does not descend into subdirectories: the
          * managed directory names are skipped and every other directory is
          * filtered and listed like a file. */
-        if ((findData.attrib & _A_SUBDIR) != 0 &&
-            Sys_IsManagedDirectoryName(findData.name) != qfalse)
+        if ((findinfo.attrib & _A_SUBDIR) != 0 && Sys_IsManagedDirectoryName(findinfo.name) != qfalse)
             continue;
 
-        if (*numFiles >= SYS_LISTFILES_MAX_COUNT)
+        if (*numfiles >= SYS_LISTFILES_MAX_COUNT)
             break;
 
-        if (subdirectory != NULL) {
-            Com_sprintf(relativePath, sizeof(relativePath), "%s\\%s",
-                        subdirectory, findData.name);
+        if (subdirs != NULL) {
+            Com_sprintf(filename, sizeof(filename), "%s\\%s", subdirs, findinfo.name);
         } else {
-            Com_sprintf(relativePath, sizeof(relativePath), "%s",
-                        findData.name);
+            Com_sprintf(filename, sizeof(filename), "%s", findinfo.name);
         }
-        if (Com_FilterPath(filter, relativePath, qfalse) != qfalse) {
-            list[*numFiles] = CopyStringInternal(relativePath);
-            ++*numFiles;
+        if (Com_FilterPath(filter, filename, qfalse) != qfalse) {
+            list[*numfiles] = CopyStringInternal(filename);
+            ++*numfiles;
         }
-    } while (_findnext(findHandle, &findData) != -1);
+    } while (_findnext(findhandle, &findinfo) != -1);
 
-    _findclose(findHandle);
+    _findclose(findhandle);
 #else
-    DIR *handle;
-
-    if (subdirectory[0] != '\0') {
-        Com_sprintf(searchPath, sizeof(searchPath), "%s/%s", directory,
-                    subdirectory);
+    if (subdirs[0] != '\0') {
+        Com_sprintf(search, sizeof(search), "%s/%s", basedir, subdirs);
     } else {
-        Com_sprintf(searchPath, sizeof(searchPath), "%s", directory);
+        Com_sprintf(search, sizeof(search), "%s", basedir);
     }
 
-    handle = opendir(searchPath);
+    handle = opendir(search);
     if (handle == NULL)
         return;
 
@@ -249,18 +236,16 @@ void Sys_ListFilteredFiles(const char *directory, const char *subdirectory,
             break;
         /* Same listing rule as the Windows path: no descent into
          * subdirectories, managed directory names skipped. */
-        if (Sys_PosixPathIsDirectory(searchPath, entry->d_name) != qfalse &&
-            Sys_IsManagedDirectoryName(entry->d_name) != qfalse)
+        if (Sys_PosixPathIsDirectory(search, entry->d_name) && Sys_IsManagedDirectoryName(entry->d_name))
             continue;
 
-        if (*numFiles >= SYS_LISTFILES_MAX_COUNT)
+        if (*numfiles >= SYS_LISTFILES_MAX_COUNT)
             break;
 
-        Com_sprintf(relativePath, sizeof(relativePath), "%s/%s",
-                    subdirectory, entry->d_name);
-        if (Com_FilterPath(filter, relativePath, qfalse) != qfalse) {
-            list[*numFiles] = CopyStringInternal(relativePath);
-            ++*numFiles;
+        Com_sprintf(filename, sizeof(filename), "%s/%s", subdirs, entry->d_name);
+        if (Com_FilterPath(filter, filename, qfalse)) {
+            list[*numfiles] = CopyStringInternal(filename);
+            ++*numfiles;
         }
     }
 
@@ -271,98 +256,111 @@ void Sys_ListFilteredFiles(const char *directory, const char *subdirectory,
 /* Source: CoDUOMP.exe 0x00468b40..0x00468d8c.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00468b40_00468d8d.mcode.
  * Name: exact same-module Mac symbol Sys_ListFiles. */
-char **Sys_ListFiles(const char *directory, const char *extension,
-                     const char *filter, int32_t *numFiles,
-                     qboolean wantDirectories)
+char **Sys_ListFiles(const char *directory, const char *extension, const char *filter, int32_t *numfiles, qboolean wantsubs)
 {
-    char *list[SYS_LISTFILES_STACK_CAPACITY];
-    int32_t count = 0;
-
-    if (filter != NULL) {
-        Sys_ListFilteredFiles(directory, "", filter, list, &count);
-    } else {
-        qboolean listDirectories =
-            wantDirectories;
-
-        if (extension == NULL)
-            extension = "";
-        if (extension[0] == '/' && extension[1] == '\0') {
-            extension = "";
-            listDirectories = qtrue;
-        }
-
 #if defined(_WIN32)
-        char searchPath[MAX_OSPATH];
-        struct _finddata_t findData;
-        intptr_t findHandle;
-
-        Com_sprintf(searchPath, sizeof(searchPath), "%s\\*%s", directory,
-                    extension);
-        findHandle = _findfirst(searchPath, &findData);
-        if (findHandle == -1) {
-            *numFiles = 0;
-            return NULL;
-        }
-
-        do {
-            const qboolean isDirectory =
-                (findData.attrib & _A_SUBDIR) != 0 ? qtrue : qfalse;
-
-            if (isDirectory != listDirectories)
-                continue;
-            if (isDirectory != qfalse &&
-                Sys_IsManagedDirectoryName(findData.name) != qfalse)
-                continue;
-            list[count++] = CopyStringInternal(findData.name);
-            if (count == SYS_LISTFILES_MAX_COUNT)
-                break;
-        } while (_findnext(findHandle, &findData) != -1);
-
-        _findclose(findHandle);
-#else
-        DIR *handle = opendir(directory);
-
-        if (handle == NULL) {
-            *numFiles = 0;
-            return NULL;
-        }
-
-        for (;;) {
-            const struct dirent *entry = readdir(handle);
-            qboolean isDirectory;
-
-            if (entry == NULL)
-                break;
-            isDirectory =
-                Sys_PosixPathIsDirectory(directory, entry->d_name);
-            if ((listDirectories != qfalse) != (isDirectory != qfalse))
-                continue;
-            if (isDirectory != qfalse &&
-                Sys_IsManagedDirectoryName(entry->d_name) != qfalse)
-                continue;
-            if (Sys_PosixNameHasExtension(entry->d_name, extension) ==
-                qfalse) {
-                continue;
-            }
-            list[count++] = CopyStringInternal(entry->d_name);
-            if (count == SYS_LISTFILES_MAX_COUNT)
-                break;
-        }
-
-        closedir(handle);
+    char search[MAX_OSPATH];
 #endif
+    int32_t nfiles;
+    char **listCopy;
+    char *list[SYS_LISTFILES_STACK_CAPACITY];
+#if defined(_WIN32)
+    struct _finddata_t findinfo;
+    intptr_t findhandle;
+#else
+    DIR *handle;
+#endif
+    qboolean listDirectories;
+    int32_t i;
+
+    if (filter) {
+        nfiles = 0;
+        Sys_ListFilteredFiles(directory, "", filter, list, &nfiles);
+
+        list[nfiles] = NULL;
+        *numfiles = nfiles;
+
+        if (!nfiles)
+            return NULL;
+
+        listCopy = Z_MallocInternal(((size_t)nfiles + 1U) * sizeof(*listCopy));
+        for (i = 0; i < nfiles; i++)
+            listCopy[i] = list[i];
+        listCopy[i] = NULL;
+
+        return listCopy;
     }
 
-    list[count] = NULL;
-    *numFiles = count;
-    if (count == 0)
+    listDirectories = wantsubs;
+    if (!extension)
+        extension = "";
+    if (extension[0] == '/' && extension[1] == '\0') {
+        extension = "";
+        listDirectories = qtrue;
+    }
+
+    nfiles = 0;
+
+#if defined(_WIN32)
+    Com_sprintf(search, sizeof(search), "%s\\*%s", directory, extension);
+    findhandle = _findfirst(search, &findinfo);
+    if (findhandle == -1) {
+        *numfiles = 0;
+        return NULL;
+    }
+
+    do {
+        const qboolean isDirectory = (findinfo.attrib & _A_SUBDIR) != 0 ? qtrue : qfalse;
+
+        if (isDirectory != listDirectories)
+            continue;
+        if (isDirectory != qfalse && Sys_IsManagedDirectoryName(findinfo.name) != qfalse)
+            continue;
+        list[nfiles++] = CopyStringInternal(findinfo.name);
+        if (nfiles == SYS_LISTFILES_MAX_COUNT)
+            break;
+    } while (_findnext(findhandle, &findinfo) != -1);
+
+    _findclose(findhandle);
+#else
+    handle = opendir(directory);
+    if (handle == NULL) {
+        *numfiles = 0;
+        return NULL;
+    }
+
+    for (;;) {
+        const struct dirent *entry = readdir(handle);
+        qboolean isDirectory;
+
+        if (entry == NULL)
+            break;
+        isDirectory = Sys_PosixPathIsDirectory(directory, entry->d_name);
+        if ((listDirectories != qfalse) != (isDirectory != qfalse))
+            continue;
+        if (isDirectory && Sys_IsManagedDirectoryName(entry->d_name))
+            continue;
+        if (!Sys_PosixNameHasExtension(entry->d_name, extension))
+            continue;
+        list[nfiles++] = CopyStringInternal(entry->d_name);
+        if (nfiles == SYS_LISTFILES_MAX_COUNT)
+            break;
+    }
+
+    closedir(handle);
+#endif
+
+    list[nfiles] = NULL;
+    *numfiles = nfiles;
+    if (!nfiles)
         return NULL;
 
-    char **result = Z_MallocInternal(
-        ((size_t)count + 1U) * sizeof(result[0]));
-    memcpy(result, list, (size_t)count * sizeof(result[0]));
-    result[count] = NULL;
-    return result;
+    listCopy = Z_MallocInternal(((size_t)nfiles + 1U) * sizeof(*listCopy));
+    for (i = 0; i < nfiles; i++)
+        listCopy[i] = list[i];
+    listCopy[i] = NULL;
+
+    return listCopy;
 }
 
 /* Source: CoDUOMP.exe 0x00468d90..0x00468dbb.

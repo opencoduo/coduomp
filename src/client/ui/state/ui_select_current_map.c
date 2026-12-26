@@ -34,7 +34,7 @@ void UI_SelectCurrentMap(void)
     }
 
     strcpy(mapName, Info_ValueForKey(serverInfo, "mapname"));
-    mapCount = ui_mapCount;
+    mapCount = uiInfo.mapCount;
     for (mapIndex = 0; mapIndex < mapCount; ++mapIndex) {
         uiMapInfo_t *map = &ui_maps[mapIndex];
 

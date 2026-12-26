@@ -1161,33 +1161,42 @@ void R_LoadCorona(int32_t pairCount,
  * classname dispatch, temporary 512-corona table, and final hunk copy. */
 void R_LoadEntities(const lump_t *entityLump)
 {
-    const float legacyAmbientScale =
-        0.01568627543747425f; /* 4 / 255 */
-    const char *diskEntityString = (const char *)(
-        fileBase + entityLump->fileofs);
+    const float legacyAmbientScale = 0.01568627543747425f; /* 4 / 255 */
+    const char *diskEntityString;
+    char *parse;
+    char *token;
+    float ambient;
+    vec3_t entityAmbientColor = {0.0f, 0.0f, 0.0f};
+    float diffuseFraction;
+    vec3_t sunColor = {0.0f, 0.0f, 0.0f};
+    vec3_t sunDiffuseColor = {0.0f, 0.0f, 0.0f};
+    qboolean hasSunDiffuseColor;
+    float sunlight;
+    char key[R_ENTITY_KEY_CHARS];
+    char value[R_ENTITY_VALUE_CHARS];
+    WIDE_FLOAT sunScale;
+    WIDE_FLOAT directScale;
+    WIDE_FLOAT diffuseScale;
+    int32_t component;
+    renderer_world_corona_t temporaryCoronas[R_MAX_MAP_CORONAS];
+    renderer_entity_pair_t pairs[R_MAX_ENTITY_PAIRS];
 
-    s_worldData.entityString =
-        ri.Hunk_Alloc((size_t)entityLump->filelen + 1u);
+    diskEntityString = (const char *)(fileBase + entityLump->fileofs);
+    s_worldData.entityString = ri.Hunk_Alloc((size_t)entityLump->filelen + 1u);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    memcpy(s_worldData.entityString, diskEntityString,
-           (size_t)entityLump->filelen);
+    memcpy(s_worldData.entityString, diskEntityString, (size_t)entityLump->filelen);
     s_worldData.entityString[entityLump->filelen] = '\0';
     s_worldData.entityParsePoint = s_worldData.entityString;
 
-    char *parse = s_worldData.entityParsePoint;
-    char *token = Com_Parse(&parse);
+    parse = s_worldData.entityParsePoint;
+    token = Com_Parse(&parse);
     if (token[0] == '\0' || token[0] != '{')
         return;
 
-    float ambient = 0.0f;
-    vec3_t entityAmbientColor = {0.0f, 0.0f, 0.0f};
-    float diffuseFraction = 0.5f;
-    vec3_t sunColor = {0.0f, 0.0f, 0.0f};
-    vec3_t sunDiffuseColor = {0.0f, 0.0f, 0.0f};
-    qboolean hasSunDiffuseColor = qfalse;
-    float sunlight = 1.0f;
-    char key[R_ENTITY_KEY_CHARS];
-    char value[R_ENTITY_VALUE_CHARS];
+    ambient = 0.0f;
+    hasSunDiffuseColor = qfalse;
+    sunlight = 1.0f;
+    diffuseFraction = 0.5f;
 
     for (;;) {
         token = Com_Parse(&parse);
@@ -1206,10 +1215,7 @@ void R_LoadEntities(const lump_t *entityLump)
             /* 0x0050d133 stores ambient as float while comparing retained
              * atof precision with the legacy-scale threshold. */
             if (ambientRaw > 2.0L) {
-                ri.Printf(
-                    R_PRINT_ALL,
-                    "^3WARNING: ambient too big, assuming it uses the old 0-255 scale instead of the proper 0-1 scale (value = '%s')\n",
-                    value);
+                ri.Printf(R_PRINT_ALL, "^3WARNING: ambient too big, assuming it uses the old 0-255 scale instead of the proper 0-1 scale (value = '%s')\n", value);
                 ambient *= legacyAmbientScale;
             }
         } else if (Q_stricmp(key, "_color") == 0) {
@@ -1233,52 +1239,41 @@ void R_LoadEntities(const lump_t *entityLump)
     }
 
     s_worldData.entityAmbientBase[3] = 1.0f;
-    if (ambient != 0.0f &&
-        ColorNormalize(entityAmbientColor, entityAmbientColor) != 0.0f) {
-        const WIDE_FLOAT ambientScale =
-            (WIDE_FLOAT)tr.identityLight * ambient;
-        for (int32_t component = 0; component < 3; ++component) {
-            s_worldData.entityAmbientBase[component] = (float)(
-                (WIDE_FLOAT)entityAmbientColor[component] * ambientScale);
-        }
-        qglLightModelfv(GL_LIGHT_MODEL_AMBIENT,
-                        s_worldData.entityAmbientBase);
+    if (ambient != 0.0f && ColorNormalize(entityAmbientColor, entityAmbientColor) != 0.0f) {
+        const WIDE_FLOAT ambientScale = (WIDE_FLOAT)tr.identityLight * ambient;
+        for (component = 0; component < 3; component++)
+            s_worldData.entityAmbientBase[component] = (float)((WIDE_FLOAT)entityAmbientColor[component] * ambientScale);
+        qglLightModelfv(GL_LIGHT_MODEL_AMBIENT, s_worldData.entityAmbientBase);
     }
 
-    if (hasSunDiffuseColor == qfalse) {
+    if (!hasSunDiffuseColor)
         memcpy(sunDiffuseColor, sunColor, sizeof(sunDiffuseColor));
-    }
 
-    const WIDE_FLOAT sunScale =
-        ((WIDE_FLOAT)sunlight - ambient) * tr.identityLight;
-    const WIDE_FLOAT directScale =
-        (1.0L - (WIDE_FLOAT)diffuseFraction) * sunScale;
+    sunScale = ((WIDE_FLOAT)sunlight - ambient) * tr.identityLight;
+    directScale = (1.0L - (WIDE_FLOAT)diffuseFraction) * sunScale;
     /* The third direct-color FSTP at 0x0050d3f5 consumes directScale and
      * exposes the still-live sunScale. 0x0050d3fb then multiplies that value
      * by diffuseFraction for the authored sundiffusecolor path. */
-    const WIDE_FLOAT diffuseScale =
-        sunScale * (WIDE_FLOAT)diffuseFraction;
-    for (int32_t component = 0; component < 3; ++component) {
-        s_worldData.sunDiffuseColor[component] = (float)(
-            (WIDE_FLOAT)sunColor[component] * directScale);
-        s_worldData.entityAmbientScale[component] = (float)(
-            (WIDE_FLOAT)sunDiffuseColor[component] * diffuseScale);
+    diffuseScale = sunScale * (WIDE_FLOAT)diffuseFraction;
+    for (component = 0; component < 3; component++) {
+        s_worldData.sunDiffuseColor[component] = (float)((WIDE_FLOAT)sunColor[component] * directScale);
+        s_worldData.entityAmbientScale[component] = (float)((WIDE_FLOAT)sunDiffuseColor[component] * diffuseScale);
     }
     s_worldData.sunDiffuseColor[3] = 1.0f;
     s_worldData.entityAmbientScale[3] = 1.0f;
 
-    renderer_world_corona_t temporaryCoronas[R_MAX_MAP_CORONAS];
     s_worldData.coronas = temporaryCoronas;
     s_worldData.coronaCount = 0;
 
-    renderer_entity_pair_t pairs[R_MAX_ENTITY_PAIRS];
     for (;;) {
+        int32_t pairCount;
+
         token = Com_Parse(&parse);
         if (token[0] == '\0' || token[0] != '{')
             break;
 
         pairs[0].key[0] = '\0';
-        int32_t pairCount = 1;
+        pairCount = 1;
         for (;;) {
             token = Com_Parse(&parse);
             if (token[0] == '\0' || token[0] == '}')
@@ -1291,11 +1286,8 @@ void R_LoadEntities(const lump_t *entityLump)
                 continue;
             }
 
-            if (pairCount == R_MAX_ENTITY_PAIRS) {
-                ri.Error(ERR_DROP,
-                         "\x15R_LoadEntities: MAX_SPAWN_VARS (%i) reached\n",
-                         R_MAX_ENTITY_PAIRS);
-            }
+            if (pairCount == R_MAX_ENTITY_PAIRS)
+                ri.Error(ERR_DROP, "\x15R_LoadEntities: MAX_SPAWN_VARS (%i) reached\n", R_MAX_ENTITY_PAIRS);
 
             strcpy(pairs[pairCount].key, token);
             token = Com_Parse(&parse);
@@ -1303,10 +1295,8 @@ void R_LoadEntities(const lump_t *entityLump)
             ++pairCount;
         }
 
-        if (pairs[0].key[0] == '\0') {
-            ri.Error(ERR_DROP,
-                     "\x15R_LoadEntities: entity without a classname\n");
-        }
+        if (pairs[0].key[0] == '\0')
+            ri.Error(ERR_DROP, "\x15R_LoadEntities: entity without a classname\n");
 
         if (coduo_crt_stricmp(pairs[0].value, "misc_model") == 0) {
             R_LoadMiscModel(pairCount, pairs);
@@ -1316,12 +1306,8 @@ void R_LoadEntities(const lump_t *entityLump)
     }
 
     if (s_worldData.coronaCount != 0) {
-        const size_t coronaBytes =
-            (size_t)s_worldData.coronaCount *
-            sizeof(*s_worldData.coronas);
-        s_worldData.coronas = ri.Hunk_Alloc(coronaBytes);
-        Com_Memcpy(s_worldData.coronas, temporaryCoronas,
-                   coronaBytes);
+        s_worldData.coronas = ri.Hunk_Alloc((size_t)s_worldData.coronaCount * sizeof(*s_worldData.coronas));
+        Com_Memcpy(s_worldData.coronas, temporaryCoronas, (size_t)s_worldData.coronaCount * sizeof(*s_worldData.coronas));
     } else {
         s_worldData.coronas = NULL;
     }
@@ -1871,14 +1857,15 @@ void R_LoadOccluderIndexes(const lump_t *indexLump)
 void RE_LoadWorldMap(const char *name, int32_t *checksum)
 {
     void *fileBuffer = NULL;
-    renderer_lightmap_placement_t
-        lightmapPlacements[R_MAX_LIGHTMAPS];
+    renderer_lightmap_placement_t lightmapPlacements[R_MAX_LIGHTMAPS];
+    int32_t fileLength;
+    uint8_t *hunkStart;
+    int32_t invalidLump;
+    const dheader_t *header;
 
     skyboxportal = 0;
-    if (tr.worldMapLoaded != qfalse) {
-        ri.Error(ERR_DROP,
-                 "\x15" "ERROR: attempted to redundantly load world map\n");
-    }
+    if (tr.worldMapLoaded)
+        ri.Error(ERR_DROP, "\x15" "ERROR: attempted to redundantly load world map\n");
 
     R_InitStaticModelCache();
     tr.sunDirection[0] = 0.44999998807907104f; /* 0x3ee66666 */
@@ -1895,41 +1882,29 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     (void)VectorNormalize(tr.sunDirection);
 
     tr.worldMapLoaded = qtrue;
-    const int32_t fileLength = ri.FS_ReadFile(name, &fileBuffer);
-    if (fileBuffer == NULL) {
-        ri.Error(ERR_DROP,
-                 "\x15" "RE_LoadWorldMap: %s not found", name);
-    }
+    fileLength = ri.FS_ReadFile(name, &fileBuffer);
+    if (fileBuffer == NULL)
+        ri.Error(ERR_DROP, "\x15" "RE_LoadWorldMap: %s not found", name);
 
-    if (checksum != NULL) {
+    if (checksum != NULL)
         *checksum = (int32_t)Com_BlockChecksum(fileBuffer, fileLength);
-    }
 
     tr.world = NULL;
     memset(&s_worldData, 0, sizeof(s_worldData));
-    Q_strncpyz(s_worldData.name, name,
-               (int32_t)sizeof(s_worldData.name));
-    Q_strncpyz(s_worldData.baseName,
-               Com_SkipPath(s_worldData.name),
-               (int32_t)sizeof(s_worldData.baseName));
-    Com_StripExtension(s_worldData.baseName,
-                       s_worldData.baseName);
+    Q_strncpyz(s_worldData.name, name, (int32_t)sizeof(s_worldData.name));
+    Q_strncpyz(s_worldData.baseName, Com_SkipPath(s_worldData.name), (int32_t)sizeof(s_worldData.baseName));
+    Com_StripExtension(s_worldData.baseName, s_worldData.baseName);
 
     R_SetSkyBox(&s_worldData.skyVertexStorage);
-    uint8_t *const hunkStart = (uint8_t *)ri.Hunk_Alloc(0);
+    hunkStart = (uint8_t *)ri.Hunk_Alloc(0);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    const int32_t invalidLump =
-        coduo_compat_bsp_invalid_load_lump_index(fileBuffer, fileLength);
-    if (invalidLump == CODUO_BSP_VALIDATION_SHORT_HEADER) {
-        ri.Error(ERR_DROP, "RE_LoadWorldMap: %s has a truncated BSP header",
-                 name);
-    }
-    if (invalidLump >= 0) {
-        ri.Error(ERR_DROP, "RE_LoadWorldMap: %s has invalid BSP lump %i",
-                 name, invalidLump);
-    }
+    invalidLump = coduo_compat_bsp_invalid_load_lump_index(fileBuffer, fileLength);
+    if (invalidLump == CODUO_BSP_VALIDATION_SHORT_HEADER)
+        ri.Error(ERR_DROP, "RE_LoadWorldMap: %s has a truncated BSP header", name);
+    if (invalidLump >= 0)
+        ri.Error(ERR_DROP, "RE_LoadWorldMap: %s has invalid BSP lump %i", name, invalidLump);
 
-    const dheader_t *header = (const dheader_t *)fileBuffer;
+    header = (const dheader_t *)fileBuffer;
     fileBase = (uint8_t *)fileBuffer;
     coduomp_rendererWorldFileLength = fileLength;
 
@@ -1937,58 +1912,42 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
      * LittleLong pass over the 68 header words consequently compiled into an
      * empty counted loop; direct typed reads preserve those exact values. */
     if (header->version != BSP_VERSION) {
-        ri.Error(
-            ERR_DROP,
-            va("EXE_ERR_WRONG_MAP_VERSION_NUM\x15%s\x15(%i "
-               "\x14" "EXE_ERR_SHOULD_BE\x15 %i)",
-               name, header->version, BSP_VERSION));
+        ri.Error(ERR_DROP, va("EXE_ERR_WRONG_MAP_VERSION_NUM\x15%s\x15(%i " "\x14" "EXE_ERR_SHOULD_BE\x15 %i)", name, header->version, BSP_VERSION));
     }
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     R_LoadShaders(&header->lumps[BSP_LUMP_SHADERS]);
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if (coduomp_renderer_validate_triangle_soup_records(
-            &header->lumps[BSP_LUMP_SURFACES],
-            &header->lumps[BSP_LUMP_DRAW_VERTICES],
-            &header->lumps[BSP_LUMP_DRAW_INDICES]) == qfalse) {
+    if (!coduomp_renderer_validate_triangle_soup_records(&header->lumps[BSP_LUMP_SURFACES], &header->lumps[BSP_LUMP_DRAW_VERTICES], &header->lumps[BSP_LUMP_DRAW_INDICES])) {
         ri.FS_FreeFile(fileBuffer);
         tr.worldMapLoaded = qfalse;
         return;
     }
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
-    R_LoadLightmaps(&header->lumps[BSP_LUMP_LIGHTMAPS],
-                    &header->lumps[BSP_LUMP_SURFACES],
-                    lightmapPlacements);
+    R_LoadLightmaps(&header->lumps[BSP_LUMP_LIGHTMAPS], &header->lumps[BSP_LUMP_SURFACES], lightmapPlacements);
 
         ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     ri.Printf(R_PRINT_ALL, "Loading surfaces...\n");
-    R_LoadSurfaces(&header->lumps[BSP_LUMP_SURFACES],
-                   &header->lumps[BSP_LUMP_DRAW_VERTICES],
-                   &header->lumps[BSP_LUMP_DRAW_INDICES],
-                   lightmapPlacements);
+    R_LoadSurfaces(&header->lumps[BSP_LUMP_SURFACES], &header->lumps[BSP_LUMP_DRAW_VERTICES], &header->lumps[BSP_LUMP_DRAW_INDICES], lightmapPlacements);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     ri.Printf(R_PRINT_ALL, "Loading cull groups...\n");
     R_LoadCullGroups(&header->lumps[BSP_LUMP_CULL_GROUPS]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
-    R_LoadCullGroupIndexes(
-        &header->lumps[BSP_LUMP_CULL_GROUP_INDICES]);
+    R_LoadCullGroupIndexes(&header->lumps[BSP_LUMP_CULL_GROUP_INDICES]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     ri.Printf(R_PRINT_ALL, "Loading visibility info...\n");
     R_LoadPortalVerts(&header->lumps[BSP_LUMP_PORTAL_VERTICES]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
-    R_LoadOccluders(&header->lumps[BSP_LUMP_OCCLUDERS],
-                    &header->lumps[BSP_LUMP_OCCLUDER_PLANES],
-                    &header->lumps[BSP_LUMP_OCCLUDER_EDGES]);
+    R_LoadOccluders(&header->lumps[BSP_LUMP_OCCLUDERS], &header->lumps[BSP_LUMP_OCCLUDER_PLANES], &header->lumps[BSP_LUMP_OCCLUDER_EDGES]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
-    R_LoadOccluderIndexes(
-        &header->lumps[BSP_LUMP_OCCLUDER_INDICES]);
+    R_LoadOccluderIndexes(&header->lumps[BSP_LUMP_OCCLUDER_INDICES]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     R_LoadAABBTrees(&header->lumps[BSP_LUMP_AABB_TREES]);
@@ -2001,8 +1960,7 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     R_LoadLightIndexes(&header->lumps[BSP_LUMP_LIGHT_INDICES]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
-    R_LoadNodesAndLeafs(&header->lumps[BSP_LUMP_NODES],
-                        &header->lumps[BSP_LUMP_LEAFS]);
+    R_LoadNodesAndLeafs(&header->lumps[BSP_LUMP_NODES], &header->lumps[BSP_LUMP_LEAFS]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
     ri.Printf(R_PRINT_ALL, "Loading models and entities...\n");
@@ -2022,8 +1980,7 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     R_LoadLightVisCache(&header->lumps[BSP_LUMP_LIGHT_VIS_CACHE]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
-    s_worldData.dataSize = (int32_t)(
-        (uint8_t *)ri.Hunk_Alloc(0) - hunkStart);
+    s_worldData.dataSize = (int32_t)((uint8_t *)ri.Hunk_Alloc(0) - hunkStart);
     tr.world = &s_worldData;
 
     if (r_vc_compile->integer != 0)

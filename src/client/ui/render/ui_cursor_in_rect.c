@@ -6,12 +6,12 @@
 // comparisons establish the behavior.
 qboolean UI_CursorInRect(int32_t x, int32_t y, int32_t width, int32_t height)
 {
-    if (uiInfo.context.cursorx < x ||
-        uiInfo.context.cursory < y) {
+    if (uiInfo.uiDC.cursorx < x ||
+        uiInfo.uiDC.cursory < y) {
         return qfalse;
     }
-    if (uiInfo.context.cursorx > x + width ||
-        uiInfo.context.cursory > y + height) {
+    if (uiInfo.uiDC.cursorx > x + width ||
+        uiInfo.uiDC.cursory > y + height) {
         return qfalse;
     }
     return qtrue;

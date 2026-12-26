@@ -49,12 +49,12 @@ float vectoyaw(const vec3_t direction)
     float yaw;
 
     if (direction[1] == 0.0f && direction[0] == 0.0f) {
-        return 0.0f;
-    }
-
-    yaw = Q_DIRECTION_DEGREES(direction[1], direction[0], 180.0);
-    if (yaw < 0.0f) {
-        yaw = Q_DIRECTION_WRAP(yaw);
+        yaw = 0.0f;
+    } else {
+        yaw = Q_DIRECTION_DEGREES(direction[1], direction[0], 180.0);
+        if (yaw < 0.0f) {
+            yaw = Q_DIRECTION_WRAP(yaw);
+        }
     }
     return yaw;
 }

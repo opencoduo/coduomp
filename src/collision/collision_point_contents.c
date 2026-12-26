@@ -26,54 +26,45 @@ extern collisionBrush_t *cm_brushes;
  * CM_PointContents consumes it.
  */
 
-int32_t CM_PointContents(const vec3_t point, int32_t modelHandle)
+int32_t CM_PointContents(const vec3_t p, int32_t model)
 {
+    int32_t i, k;
     const collisionLeaf_t *leaf;
-    if (modelHandle != CM_WORLD_MODEL) {
-        leaf = &CM_ClipHandleToModel(modelHandle)->leaf;
+    const collisionBrush_t *b;
+    const collisionBrushSide_t *side;
+    const cplane_t *plane;
+    WIDE_FLOAT distance;
+    int32_t contents;
+
+    if (model != CM_WORLD_MODEL) {
+        leaf = &CM_ClipHandleToModel(model)->leaf;
     } else {
-        leaf = &cm_leafs[CM_PointLeafnum(point)];
+        leaf = &cm_leafs[CM_PointLeafnum(p)];
     }
 
-    int32_t contents = 0;
-    for (int32_t leafBrushIndex = 0;
-         leafBrushIndex < (int32_t)leaf->numLeafBrushes;
-         ++leafBrushIndex) {
-        const int32_t brushIndex =
-            cm_leafbrushes[leaf->firstLeafBrush + leafBrushIndex];
-        const collisionBrush_t *const brush = &cm_brushes[brushIndex];
-        qboolean outside = qfalse;
+    contents = 0;
+    for (k = 0; k < (int32_t)leaf->numLeafBrushes; k++) {
+        b = &cm_brushes[cm_leafbrushes[leaf->firstLeafBrush + k]];
 
-        for (int32_t axis = 0; axis < 3; ++axis) {
-            if (point[axis] < brush->mins[axis] ||
-                brush->maxs[axis] < point[axis]) {
-                outside = qtrue;
-                break;
+        for (i = 0; i < 3; i++) {
+            if (p[i] < b->mins[i] || b->maxs[i] < p[i]) {
+                goto nextBrush;
             }
         }
-        if (outside != qfalse) {
-            continue;
-        }
 
-        const collisionBrushSide_t *side = brush->nonAxialSides;
-        for (int32_t sideCount = brush->nonAxialSideCount;
-             sideCount != 0;
-             --sideCount, ++side) {
-            const cplane_t *const plane = side->plane;
-            WIDE_FLOAT distance;
-            distance =
-                ((WIDE_FLOAT)plane->normal[2] * (WIDE_FLOAT)point[2] +
-                 (WIDE_FLOAT)plane->normal[1] * (WIDE_FLOAT)point[1]) +
-                (WIDE_FLOAT)plane->normal[0] * (WIDE_FLOAT)point[0];
+        side = b->nonAxialSides;
+        for (i = b->nonAxialSideCount; i; i--, side++) {
+            plane = side->plane;
+            distance = ((WIDE_FLOAT)plane->normal[2] * (WIDE_FLOAT)p[2] + (WIDE_FLOAT)plane->normal[1] * (WIDE_FLOAT)p[1])
+                + (WIDE_FLOAT)plane->normal[0] * (WIDE_FLOAT)p[0];
             if (distance > (WIDE_FLOAT)plane->dist) {
-                outside = qtrue;
-                break;
+                goto nextBrush;
             }
         }
 
-        if (outside == qfalse) {
-            contents |= brush->contents;
-        }
+        contents |= b->contents;
+nextBrush:
+        ;
     }
 
     return contents;

@@ -43,11 +43,11 @@ void Cvar_VariableStringBuffer(const char *name, char *buffer,
                                int32_t bufferLength);
 int32_t FS_FOpenFileByMode(const char *path, int32_t *handleOut,
                            fsMode_t mode);
-int32_t FS_Read(void *buffer, int32_t length, int32_t handle);
-int32_t FS_Write(const void *buffer, int32_t length, int32_t handle);
+int32_t FS_Read(void *buffer, int32_t len, int32_t f);
+int32_t FS_Write(const void *buffer, int32_t len, int32_t h);
 void FS_Rename(const char *from, const char *to);
-void FS_FCloseFile(int32_t handle);
-void Cbuf_ExecuteText(cbufExec_t execWhen, const char *text);
+void FS_FCloseFile(int32_t f);
+void Cbuf_ExecuteText(cbufExec_t executionMode, const char *text);
 qboolean NET_IsLocalAddress(netadr_t address);
 void CM_BoxTrace(trace_t *trace, const vec3_t start, const vec3_t end,
                  const vec3_t mins, const vec3_t maxs, int32_t model,
@@ -61,7 +61,7 @@ int32_t CM_AreaEntities(const vec3_t mins, const vec3_t maxs,
                         int32_t contentMask);
 char *Com_Parse(char **data);
 void Q_strncpyz(char *destination, const char *source,
-                int32_t destinationSize);
+                int32_t size);
 int32_t FS_GetFileList(const char *path, const char *extension,
                        char *listBuffer, int32_t bufferSize);
 void Sys_SnapVector(vec3_t vector);
@@ -72,7 +72,7 @@ void SV_XModelDebugBoxes(int32_t entityNum);
 void SV_FreeClientScriptPers(void);
 void AngleVectors(const vec3_t angles, vec3_t forward, vec3_t right,
                   vec3_t up);
-void PerpendicularVector(vec3_t destination, const vec3_t source);
+void PerpendicularVector(vec3_t output, const vec3_t source);
 /* NOT_FROM_ORIGINAL_SOURCE: the dedicated handlers return zero without
  * inspecting their debug-draw arguments. */
 static inline void server_compat_game_debug_string(

@@ -35,24 +35,24 @@ void MSG_BeginReading(msg_t *message);
 void MSG_WriteBits(msg_t *message, int32_t value, int32_t bitCount);
 void MSG_WriteBit0(msg_t *message);
 void MSG_WriteBit1(msg_t *message);
-int32_t MSG_ReadBits(msg_t *message, int32_t bitCount);
+int32_t MSG_ReadBits(msg_t *msg, int32_t bits);
 int32_t MSG_ReadBit(msg_t *message);
 void MSG_WriteByte(msg_t *message, int32_t value);
-void MSG_WriteData(msg_t *message, const void *data, int32_t length);
-void MSG_WriteShort(msg_t *message, int32_t value);
-void MSG_WriteLong(msg_t *message, int32_t value);
+void MSG_WriteData(msg_t *buf, const void *data, int32_t length);
+void MSG_WriteShort(msg_t *msg, int32_t c);
+void MSG_WriteLong(msg_t *msg, int32_t c);
 void MSG_WriteString(msg_t *message, const char *string);
 void MSG_WriteBigString(msg_t *message, const char *string);
 void MSG_WriteAngle(msg_t *message, float angle);
 void MSG_WriteAngle16(msg_t *message, float angle);
-int32_t MSG_ReadByte(msg_t *message);
-int32_t MSG_ReadShort(msg_t *message);
-int32_t MSG_ReadLong(msg_t *message);
+int32_t MSG_ReadByte(msg_t *msg);
+int32_t MSG_ReadShort(msg_t *msg);
+int32_t MSG_ReadLong(msg_t *msg);
 char *MSG_ReadString(msg_t *message);
 char *MSG_ReadBigString(msg_t *message);
 char *MSG_ReadStringLine(msg_t *message);
 float MSG_ReadAngle16(msg_t *message);
-void MSG_ReadData(msg_t *message, void *data, int32_t length);
+void MSG_ReadData(msg_t *msg, void *data, int32_t len);
 
 #ifdef __cplusplus
 }

@@ -40,111 +40,98 @@ void CM_BoxTrace(trace_t *trace, const vec3_t start, const vec3_t end,
              modelHandle, contentMask, capsule, NULL);
 }
 
-void CM_TransformedBoxTrace(trace_t *trace,
-                            const vec3_t start, const vec3_t end,
-                            const vec3_t mins, const vec3_t maxs,
-                            int32_t modelHandle, int32_t contentMask,
-                            const vec3_t origin, const vec3_t angles,
-                            qboolean capsule)
+void CM_TransformedBoxTrace(trace_t *results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs,
+                            int32_t model, int32_t brushmask, const vec3_t origin, const vec3_t angles, qboolean capsule)
 {
     static const vec3_t zero = {0.0f, 0.0f, 0.0f};
-    const float *const inputMins = mins != NULL ? mins : zero;
-    const float *const inputMaxs = maxs != NULL ? maxs : zero;
-    vec3_t traceMins;
-    vec3_t traceMaxs;
-    vec3_t startLocal;
-    vec3_t endLocal;
-
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        const float offset = (float)(
-            ((WIDE_FLOAT)inputMins[axis] +
-             (WIDE_FLOAT)inputMaxs[axis]) * 0.5L);
-        traceMins[axis] = (float)(
-            (WIDE_FLOAT)inputMins[axis] - (WIDE_FLOAT)offset);
-        traceMaxs[axis] = (float)(
-            (WIDE_FLOAT)inputMaxs[axis] - (WIDE_FLOAT)offset);
-        startLocal[axis] = (float)(
-            (WIDE_FLOAT)start[axis] + (WIDE_FLOAT)offset);
-        endLocal[axis] = (float)(
-            (WIDE_FLOAT)end[axis] + (WIDE_FLOAT)offset);
-    }
-
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        startLocal[axis] = (float)(
-            (WIDE_FLOAT)startLocal[axis] - (WIDE_FLOAT)origin[axis]);
-        endLocal[axis] = (float)(
-            (WIDE_FLOAT)endLocal[axis] - (WIDE_FLOAT)origin[axis]);
-    }
-
-    const qboolean rotated =
-        modelHandle != CM_TEMP_BOX_MODEL_HANDLE &&
-        (angles[0] != 0.0f || angles[1] != 0.0f || angles[2] != 0.0f);
-
+    trace_t trace;
+    vec3_t start_l, end_l;
+    qboolean rotated;
+    float offset;
+    vec3_t symetricSize[2];
+    axis_t matrix, transpose;
+    const float (*const matrixReadOnly)[3] = (const float (*)[3])matrix;
+    int32_t i;
+    float halfwidth;
+    float halfheight;
+    float t;
     /* Stock initializes only +0x00..+0x17 before CM_Trace copies the complete
      * 0x24-byte record.  The three trailing dwords are overwritten before a
      * moving trace reads them and are unused by stationary paths.  Zero the
      * dead lanes so portable C never evaluates indeterminate float objects. */
     cmTraceSphereRecord_t sphere = {0};
-    sphere.sphere.use = capsule;
-    sphere.sphere.radius =
-        traceMaxs[2] < traceMaxs[0] ? traceMaxs[2] : traceMaxs[0];
-    sphere.sphere.halfheight = traceMaxs[2];
-    const float cylinderOffset = (float)(
-        (WIDE_FLOAT)traceMaxs[2] -
-        (WIDE_FLOAT)sphere.sphere.radius);
 
-    axis_t matrix;
-    const float (*const matrixReadOnly)[3] =
-        (const float (*)[3])matrix;
-    if (rotated != qfalse) {
-        CreateRotationMatrix(angles, matrix);
+    if (!mins) {
+        mins = zero;
+    }
+    if (!maxs) {
+        maxs = zero;
+    }
+
+    for (i = 0; i < 3; i++) {
+        offset = (float)(((WIDE_FLOAT)mins[i] + (WIDE_FLOAT)maxs[i]) * 0.5L);
+        symetricSize[0][i] = (float)((WIDE_FLOAT)mins[i] - (WIDE_FLOAT)offset);
+        symetricSize[1][i] = (float)((WIDE_FLOAT)maxs[i] - (WIDE_FLOAT)offset);
+        start_l[i] = (float)((WIDE_FLOAT)start[i] + (WIDE_FLOAT)offset);
+        end_l[i] = (float)((WIDE_FLOAT)end[i] + (WIDE_FLOAT)offset);
+    }
+
+    for (i = 0; i < 3; i++) {
+        start_l[i] = (float)((WIDE_FLOAT)start_l[i] - (WIDE_FLOAT)origin[i]);
+        end_l[i] = (float)((WIDE_FLOAT)end_l[i] - (WIDE_FLOAT)origin[i]);
+    }
+
+    if (model != CM_TEMP_BOX_MODEL_HANDLE && (angles[0] != 0.0f || angles[1] != 0.0f || angles[2] != 0.0f)) {
+        rotated = qtrue;
+    } else {
+        rotated = qfalse;
+    }
+
+    halfwidth = symetricSize[1][0];
+    halfheight = symetricSize[1][2];
+
+    sphere.sphere.use = capsule;
+    sphere.sphere.radius = (halfwidth > halfheight) ? halfheight : halfwidth;
+    sphere.sphere.halfheight = halfheight;
+    t = (float)((WIDE_FLOAT)halfheight - (WIDE_FLOAT)sphere.sphere.radius);
+
+    if (rotated) {
         /* Input rotation adds X/Y before Z. Normal rotation below uses the
          * separate RotatePoint operation order. Preserve the input lanes. */
-        const vec3_t unrotatedStart = {startLocal[0], startLocal[1], startLocal[2]};
-        const vec3_t unrotatedEnd = {endLocal[0], endLocal[1], endLocal[2]};
-        for (int32_t row = 0; row < 3; ++row) {
-            startLocal[row] = (float)(
-                ((WIDE_FLOAT)matrixReadOnly[row][0] * unrotatedStart[0] +
-                 (WIDE_FLOAT)matrixReadOnly[row][1] * unrotatedStart[1]) +
-                (WIDE_FLOAT)matrixReadOnly[row][2] * unrotatedStart[2]);
-            endLocal[row] = (float)(
-                ((WIDE_FLOAT)matrixReadOnly[row][0] * unrotatedEnd[0] +
-                 (WIDE_FLOAT)matrixReadOnly[row][1] * unrotatedEnd[1]) +
-                (WIDE_FLOAT)matrixReadOnly[row][2] * unrotatedEnd[2]);
+        const vec3_t unrotatedStart = {start_l[0], start_l[1], start_l[2]};
+        const vec3_t unrotatedEnd = {end_l[0], end_l[1], end_l[2]};
+
+        CreateRotationMatrix(angles, matrix);
+        for (i = 0; i < 3; i++) {
+            start_l[i] = (float)(((WIDE_FLOAT)matrixReadOnly[i][0] * unrotatedStart[0] +
+                                  (WIDE_FLOAT)matrixReadOnly[i][1] * unrotatedStart[1]) +
+                                 (WIDE_FLOAT)matrixReadOnly[i][2] * unrotatedStart[2]);
+            end_l[i] = (float)(((WIDE_FLOAT)matrixReadOnly[i][0] * unrotatedEnd[0] +
+                                (WIDE_FLOAT)matrixReadOnly[i][1] * unrotatedEnd[1]) +
+                               (WIDE_FLOAT)matrixReadOnly[i][2] * unrotatedEnd[2]);
         }
-        sphere.sphere.offset[0] = (float)(
-            (WIDE_FLOAT)matrix[0][2] * (WIDE_FLOAT)cylinderOffset);
-        sphere.sphere.offset[1] = (float)(
-            -(WIDE_FLOAT)matrix[1][2] * (WIDE_FLOAT)cylinderOffset);
-        sphere.sphere.offset[2] = (float)(
-            (WIDE_FLOAT)matrix[2][2] * (WIDE_FLOAT)cylinderOffset);
+        sphere.sphere.offset[0] = (float)((WIDE_FLOAT)matrix[0][2] * (WIDE_FLOAT)t);
+        sphere.sphere.offset[1] = (float)(-(WIDE_FLOAT)matrix[1][2] * (WIDE_FLOAT)t);
+        sphere.sphere.offset[2] = (float)((WIDE_FLOAT)matrix[2][2] * (WIDE_FLOAT)t);
     } else {
         sphere.sphere.offset[0] = 0.0f;
         sphere.sphere.offset[1] = 0.0f;
-        sphere.sphere.offset[2] = cylinderOffset;
+        sphere.sphere.offset[2] = t;
     }
 
-    trace_t localTrace;
-    localTrace.fraction = trace->fraction;
-    CM_Trace(&localTrace, startLocal, endLocal, traceMins, traceMaxs,
-             modelHandle, contentMask, capsule, &sphere);
+    trace.fraction = results->fraction;
+    CM_Trace(&trace, start_l, end_l, symetricSize[0], symetricSize[1], model, brushmask, capsule, &sphere);
 
-    const qboolean closer =
-        localTrace.fraction < trace->fraction ? qtrue : qfalse;
-    if (rotated != qfalse && closer != qfalse) {
-        axis_t transpose;
+    if (rotated && trace.fraction < results->fraction) {
         TransposeMatrix(matrixReadOnly, transpose);
-        RotatePoint(localTrace.normal,
-                    (const float (*)[3])transpose);
+        RotatePoint(trace.normal, (const float (*)[3])transpose);
     }
 
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        localTrace.endpos[axis] = (float)(
-            ((WIDE_FLOAT)end[axis] - (WIDE_FLOAT)start[axis]) *
-                (WIDE_FLOAT)localTrace.fraction +
-            (WIDE_FLOAT)start[axis]);
+    for (i = 0; i < 3; i++) {
+        trace.endpos[i] = (float)(((WIDE_FLOAT)end[i] - (WIDE_FLOAT)start[i]) * (WIDE_FLOAT)trace.fraction +
+                                  (WIDE_FLOAT)start[i]);
     }
-    *trace = localTrace;
+    *results = trace;
 }
 
 void CM_TransformedBoxTraceExternal(trace_t *trace,

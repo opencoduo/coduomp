@@ -40,32 +40,35 @@ static const vec3_t cg_viewCollisionMaxs = {  8.0f,  8.0f,  8.0f };
 
 qboolean CG_CalcViewValues(void)
 {
+    playerState_t *ps;
+    qboolean clipped;
+
+    clipped = qfalse;
     /* 0x30041a35..0x30041a41: exactly 20 dwords (sizeof refdef_t) cleared. */
     memset(&cg.refdef, 0, sizeof(cg.refdef));
 
     /* Locked/cube-face rendering owns a complete special refdef and never runs
      * the normal FOV/projection path. */
-    if (cg.lockedViewFace != 0) {
+    if (cg.lockedViewFace) {
         CG_CalcCubemapViewValues();
         return qfalse;
     }
 
     CG_CalcVrect();
 
-    if (cg.screenReadyState != 0) {
+    if (cg.screenReadyState) {
         CG_Error(cg_cinematicCameraUnavailableMessage);
     }
 
-    if (cg.predictedPlayerState.pmType == PM_TYPE_INTERMISSION) {
+    ps = &cg.predictedPlayerState;
+
+    if (ps->pmType == PM_TYPE_INTERMISSION) {
         vec3_t right;
 
-        memcpy(cg.refdef.vieworg, cg.predictedPlayerState.psOrigin,
-               sizeof(cg.refdef.vieworg));
-        memcpy(cg.refdefViewAngles, cg.predictedPlayerState.viewAngles,
-               sizeof(cg.refdefViewAngles));
+        memcpy(cg.refdef.vieworg, ps->psOrigin, sizeof(cg.refdef.vieworg));
+        memcpy(cg.refdefViewAngles, ps->viewAngles, sizeof(cg.refdefViewAngles));
 
-        AngleVectors(cg.refdefViewAngles, cg.refdef.viewaxis[0], right,
-                     cg.refdef.viewaxis[2]);
+        AngleVectors(cg.refdefViewAngles, cg.refdef.viewaxis[0], right, cg.refdef.viewaxis[2]);
         /* Retail computes row 1 as 0.0f - right (FLD 0.0 / FSUB, 0x30041ae0..0x30041b0a),
          * so a +0.0 right component yields +0.0, not -0.0. */
         cg.refdef.viewaxis[1][0] = 0.0f - right[0];
@@ -79,56 +82,49 @@ qboolean CG_CalcViewValues(void)
      * by first-person/weapon bob. The bit-0x10 path suppresses it for 500 ms,
      * then uses vertical speed; the ordinary path uses horizontal magnitude. */
     {
-        float bobByte = (float)(cg.predictedPlayerState.bobCycle & 255);
-        cg.bobCyclePhase = (float)(
-            ((WIDE_FLOAT)bobByte / (WIDE_FLOAT)CG_BOB_CYCLE_DIVISOR) *
-            (WIDE_FLOAT)CG_BOB_PHASE_TWO_PI +
-            (WIDE_FLOAT)CG_BOB_PHASE_TWO_PI);
-
-        if ((cg.predictedPlayerState.playerStateFlags &
-             CG_VIEW_BOB_VERTICAL_SPEED_FLAG) != 0) {
-            int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.predictedPlayerState.lastJumpCommandTime);
-            cg.xyspeed =
-                (elapsed < CG_VIEW_BOB_VERTICAL_DELAY_MS)
-                    ? 0.0f
-                    : cg.predictedPlayerState.velocity[2];
+        float bobCycle = (float)(ps->bobCycle & 255);
+        cg.bobCyclePhase = (float)(((WIDE_FLOAT)bobCycle / (WIDE_FLOAT)CG_BOB_CYCLE_DIVISOR) * (WIDE_FLOAT)CG_BOB_PHASE_TWO_PI + (WIDE_FLOAT)CG_BOB_PHASE_TWO_PI);
+    }
+    if (cg.predictedPlayerState.playerStateFlags & CG_VIEW_BOB_VERTICAL_SPEED_FLAG) {
+        int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.predictedPlayerState.lastJumpCommandTime);
+        if (elapsed < CG_VIEW_BOB_VERTICAL_DELAY_MS) {
+            cg.xyspeed = 0.0f;
         } else {
-            float vx = cg.predictedPlayerState.velocity[0];
-            float vy = cg.predictedPlayerState.velocity[1];
-            /* 0x30041b91: _CIsqrt consumes the sum-of-squares as a raw st(0)
-             * (80-bit, never rounded to float). sqrtl keeps the argument 80-bit;
-             * the store to cg.xyspeed (0x30041b96 FSTP DWORD) is the only
-             * rounding to float. sqrtf would round the argument first. */
-            cg.xyspeed = (float)coduomp_crt_sqrtl(
-                (WIDE_FLOAT)vy * (WIDE_FLOAT)vy +
-                (WIDE_FLOAT)vx * (WIDE_FLOAT)vx);
+            cg.xyspeed = cg.predictedPlayerState.velocity[2];
         }
+    } else {
+        float vx = cg.predictedPlayerState.velocity[0];
+        float vy = cg.predictedPlayerState.velocity[1];
+        /* 0x30041b91: _CIsqrt consumes the sum-of-squares as a raw st(0)
+         * (80-bit, never rounded to float). sqrtl keeps the argument 80-bit;
+         * the store to cg.xyspeed (0x30041b96 FSTP DWORD) is the only
+         * rounding to float. sqrtf would round the argument first. */
+        cg.xyspeed = (float)coduomp_crt_sqrtl((WIDE_FLOAT)vy * (WIDE_FLOAT)vy + (WIDE_FLOAT)vx * (WIDE_FLOAT)vx);
     }
 
     /* Vehicle/turret angle state is updated before the predicted angles are
      * copied into the refdef; the callee may update playerState.viewAngles. */
     CG_CalcVehicleViewValues();
-    memcpy(cg.refdef.vieworg, cg.predictedPlayerState.psOrigin,
-           sizeof(cg.refdef.vieworg));
-    memcpy(cg.refdefViewAngles, cg.predictedPlayerState.viewAngles,
-           sizeof(cg.refdefViewAngles));
+
+    memcpy(cg.refdef.vieworg, ps->psOrigin, sizeof(cg.refdef.vieworg));
+    memcpy(cg.refdefViewAngles, ps->viewAngles, sizeof(cg.refdefViewAngles));
 
     /* 0x30041bb0..0x30041c9e: decay the prediction-origin error only for a
      * strictly interior fraction. The timestamp is cleared outside (0,1). */
     if (cg_errorDecay.value > 0.0f) {
-        int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.predictedErrorTime);
-        float elapsedFloat = (float)elapsed;
-        float decay = (float)(
-            ((WIDE_FLOAT)cg_errorDecay.value -
-             (WIDE_FLOAT)elapsedFloat) /
-            (WIDE_FLOAT)cg_errorDecay.value);
+        int32_t elapsed;
+        float t;
+        float f;
 
-        if (decay > 0.0f && decay < 1.0f) {
+        elapsed = coduo_wrap_sub_i32(cg.time, cg.predictedErrorTime);
+        t = (float)elapsed;
+        f = (float)(((WIDE_FLOAT)cg_errorDecay.value - (WIDE_FLOAT)t) / (WIDE_FLOAT)cg_errorDecay.value);
+        if (f > 0.0f && f < 1.0f) {
             /* Each scaled error stays wide until it has been added to the
              * origin; only the resulting coordinate is rounded to float. */
-            cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)cg.predictedError[0] * decay + cg.refdef.vieworg[0]);
-            cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)cg.predictedError[1] * decay + cg.refdef.vieworg[1]);
-            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.predictedError[2] * decay + cg.refdef.vieworg[2]);
+            cg.refdef.vieworg[0] = (float)((WIDE_FLOAT)cg.predictedError[0] * f + cg.refdef.vieworg[0]);
+            cg.refdef.vieworg[1] = (float)((WIDE_FLOAT)cg.predictedError[1] * f + cg.refdef.vieworg[1]);
+            cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.predictedError[2] * f + cg.refdef.vieworg[2]);
         } else {
             cg.predictedErrorTime = 0;
         }
@@ -137,50 +133,36 @@ qboolean CG_CalcViewValues(void)
     CG_CalcTurretViewValues();
 
     /* 0x30041ca9..0x30041cdc: choose the final positional view offset. */
-    if (cg.renderingThirdPerson != 0) {
+    if (cg.renderingThirdPerson) {
         CG_OffsetThirdPersonView();
-    } else if ((cg.predictedPlayerState.entityStateFlags &
-                EF_IN_VEHICLE) != 0 &&
-               cg.predictedPlayerState.viewLockedEntityNum != ENTITYNUM_NONE) {
+    } else if ((cg.predictedPlayerState.entityStateFlags & EF_IN_VEHICLE) && cg.predictedPlayerState.viewLockedEntityNum != ENTITYNUM_NONE) {
         CG_CalcVehicleViewPos();
     } else {
         CG_OffsetFirstPersonView();
     }
-
-    qboolean cameraClipped = qfalse;
 
     /* Noclip bypasses the vertical view-origin collision adjustment. Otherwise
      * the content probe at vieworg-8 gates an 8-unit box trace from vieworg+200
      * down to that lower point. A hit (fraction < 1) replaces vieworg with
      * trace.endpos. */
     if (cg.predictedPlayerState.pmType != PM_TYPE_NOCLIP) {
-        vec3_t lowerPoint;
-        lowerPoint[0] = cg.refdef.vieworg[0];
-        lowerPoint[1] = cg.refdef.vieworg[1];
-        lowerPoint[2] = cg.refdef.vieworg[2] - CG_VIEW_COLLISION_DOWN;
+        vec3_t end;
 
-        if (CG_PointContents(lowerPoint,
-                                        CG_VIEW_TRACE_EXCLUDE_NONE,
-                                        CG_VIEW_COLLISION_MASK) != 0) {
-            vec3_t upperPoint;
+        end[0] = cg.refdef.vieworg[0];
+        end[1] = cg.refdef.vieworg[1];
+        end[2] = cg.refdef.vieworg[2] - CG_VIEW_COLLISION_DOWN;
+        if (CG_PointContents(end, CG_VIEW_TRACE_EXCLUDE_NONE, CG_VIEW_COLLISION_MASK)) {
+            vec3_t start;
             trace_t trace;
 
-            upperPoint[0] = cg.refdef.vieworg[0];
-            upperPoint[1] = cg.refdef.vieworg[1];
-            upperPoint[2] = cg.refdef.vieworg[2] + CG_VIEW_COLLISION_UP;
-
+            start[0] = cg.refdef.vieworg[0];
+            start[1] = cg.refdef.vieworg[1];
+            start[2] = cg.refdef.vieworg[2] + CG_VIEW_COLLISION_UP;
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            CG_Trace(CG_VIEW_COLLISION_HANDLE, lowerPoint,
-                     cg_viewCollisionMaxs,
-                     &trace,
-                     upperPoint,
-                     cg_viewCollisionMins,
-                     CG_VIEW_TRACE_EXCLUDE_NONE);
-
+            CG_Trace(CG_VIEW_COLLISION_HANDLE, end, cg_viewCollisionMaxs, &trace, start, cg_viewCollisionMins, CG_VIEW_TRACE_EXCLUDE_NONE);
             if (trace.fraction < 1.0f) {
-                memcpy(cg.refdef.vieworg, trace.endpos,
-                       sizeof(cg.refdef.vieworg));
-                cameraClipped = qtrue;
+                memcpy(cg.refdef.vieworg, trace.endpos, sizeof(cg.refdef.vieworg));
+                clipped = qtrue;
             }
         }
     }
@@ -190,14 +172,13 @@ qboolean CG_CalcViewValues(void)
      * 0x30041dca..0x30041df4), so a +0.0 right component yields +0.0. */
     {
         vec3_t right;
-        AngleVectors(cg.refdefViewAngles, cg.refdef.viewaxis[0], right,
-                     cg.refdef.viewaxis[2]);
+        AngleVectors(cg.refdefViewAngles, cg.refdef.viewaxis[0], right, cg.refdef.viewaxis[2]);
         cg.refdef.viewaxis[1][0] = 0.0f - right[0];
         cg.refdef.viewaxis[1][1] = 0.0f - right[1];
         cg.refdef.viewaxis[1][2] = 0.0f - right[2];
     }
 
-    if (CG_CalcFov() != qfalse || cameraClipped != qfalse) {
+    if (CG_CalcFov() || clipped) {
         return qtrue;
     }
     return qfalse;

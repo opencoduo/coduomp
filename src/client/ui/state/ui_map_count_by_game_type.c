@@ -5,20 +5,17 @@
 // Exact same-module PPC symbol: UI_MapCountByGameType.
 int32_t UI_MapCountByGameType(void)
 {
-    int32_t mapIndex;
-    int32_t count = 0;
-    uint32_t gameTypeBit =
-        1u << ((uint32_t)ui_netGameType & 31u);
+    int32_t i, c;
+    uint32_t game;
 
-    for (mapIndex = 0; mapIndex < ui_mapCount; ++mapIndex) {
-        uiMapInfo_t *map = &ui_maps[mapIndex];
-
-        map->active = qfalse;
-        if ((map->typeBits & gameTypeBit) != 0) {
-            ++count;
-            map->active = qtrue;
+    c = 0;
+    game = (uint32_t)ui_netGameType & 31u;
+    for (i = 0; i < uiInfo.mapCount; i++) {
+        ui_maps[i].active = qfalse;
+        if (ui_maps[i].typeBits & (1u << game)) {
+            c++;
+            ui_maps[i].active = qtrue;
         }
     }
-
-    return count;
+    return c;
 }

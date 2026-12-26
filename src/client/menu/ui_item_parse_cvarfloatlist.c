@@ -13,34 +13,38 @@ void Com_Printf(const char *format, ...);
 qboolean ItemParse_cvarFloatList(itemDef_t *item, int handle)
 {
     pc_token_t token;
+    multiDef_t *multiPtr;
+
     Item_ValidateTypeData(item, handle);
-    multiDef_t *multi = (multiDef_t *)item->typeData;
-    if (multi == NULL || item->typeValidated != ITEM_TYPE_MULTI) {
-        if (multi != NULL)
-            Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MULTI\n");
+    if (!item->typeData)
         return qfalse;
-    }
-
-    multi->count = 0;
-    multi->strDef = 0;
-    if (!trap_PC_ReadToken(handle, &token) ||
-        token.string[0] != '{')
+    multiPtr = Item_GetMultiDef(item);
+    if (!multiPtr)
         return qfalse;
 
-    while (trap_PC_ReadToken(handle, &token)) {
-        if (token.string[0] == '}')
+    multiPtr->count = 0;
+    multiPtr->strDef = qfalse;
+    if (!trap_PC_ReadToken(handle, &token))
+        return qfalse;
+    if (*token.string != '{')
+        return qfalse;
+
+    while (1) {
+        if (!trap_PC_ReadToken(handle, &token)) {
+            PC_SourceError(handle, "end of file inside menu item\n");
+            return qfalse;
+        }
+        if (*token.string == '}')
             return qtrue;
-        if (token.string[0] == ',' || token.string[0] == ';')
+        if (*token.string == ',' || *token.string == ';')
             continue;
 
-        multi->cvarList[multi->count] = String_Alloc(token.string);
-        if (!PC_Float_Parse(handle, &multi->cvarValue[multi->count]))
+        multiPtr->cvarList[multiPtr->count] = String_Alloc(token.string);
+        if (!PC_Float_Parse(handle, &multiPtr->cvarValue[multiPtr->count]))
             return qfalse;
+        multiPtr->count++;
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (++multi->count >= MAX_MULTI_CVARS)
+        if (multiPtr->count >= MAX_MULTI_CVARS)
             return qfalse;
     }
-
-    PC_SourceError(handle, "end of file inside menu item\n");
-    return qfalse;
 }

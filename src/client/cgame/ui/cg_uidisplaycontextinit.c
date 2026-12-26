@@ -136,16 +136,15 @@ static void cgame_compat_execute_text(int32_t executionMode, const char *text)
 
 void CG_LoadHudMenu(void)
 {
-    displayContextDef_t *display = &cgDC;
-    char cvarValue[MAX_STRING_CHARS]; // [ESP+0x14]: cg_hudFiles value buffer
-    const char *menuFile;             // EDI: chosen menu-list filename
+    char buff[MAX_STRING_CHARS]; // [ESP+0x14]: cg_hudFiles value buffer
+    const char *hudSet;          // EDI: chosen menu-list filename
 
     // 0x3002daaf..0x3002dc7b: install every DC vtable slot from its fixed code
     // address. Each machine-code address has been resolved to the recovered
     // original function.
-    display->registerShaderNoMip = trap_R_RegisterShaderNoMip; // +0x00
-    display->setColor            = trap_R_SetColor;            // +0x04
-    display->drawHandlePic       = CG_DrawPic;                 // +0x08
+    cgDC.registerShaderNoMip = trap_R_RegisterShaderNoMip; // +0x00
+    cgDC.setColor            = trap_R_SetColor;            // +0x04
+    cgDC.drawHandlePic       = CG_DrawPic;                 // +0x08
     /* ORIGINAL_SOURCE_DIFFERENCE: retail stores the four trap-wrapper
      * addresses 0x3003e0f0/0x3003de30/0x3003dde0/0x3003de10 directly. Their
      * recovered signatures carry float arguments as opaque syscall dwords,
@@ -154,61 +153,61 @@ void CG_LoadHudMenu(void)
      * both signatures identical stack slots, and register-based 64-bit ABIs
      * are not compatible at all. These typed adapters preserve the argument
      * bits while keeping the callback boundary defined on every host. */
-    display->drawStretchPic = cgame_compat_ui_draw_stretch_pic; // +0x0c
-    display->drawText       = cgame_compat_ui_draw_text;        // +0x10
-    display->textWidth      = cgame_compat_ui_text_width;       // +0x14
-    display->textHeight     = cgame_compat_ui_text_height;      // +0x18
-    display->translateString     = trap_SE_TranslateReference;     // +0x1c
-    display->getLocalizedString  = CG_SafeTranslateString;         // +0x20
-    display->localizeWithBinding = CG_TranslateMessage;            // +0x24
-    display->registerModel       = trap_R_RegisterModel;               // +0x2c
-    display->modelBounds         = trap_R_ModelBounds;             // +0x30
-    display->fillRect            = CG_FillRect;                    // +0x34
-    display->drawRect            = CG_DrawRect;                    // +0x38
-    display->drawSides           = CG_DrawSides;                   // +0x3c
-    display->drawTopBottom       = CG_DrawTopBottom;               // +0x40
-    display->clearScene          = trap_R_ClearScene;              // +0x44
-    display->addRefEntityToScene = trap_R_AddRefEntityToScene;     // +0x48
-    display->renderScene         = trap_R_RenderScene;             // +0x4c
-    display->registerFont        = trap_R_RegisterFont;            // +0x50
-    display->ownerDrawItem       = CG_OwnerDraw;                   // +0x54
-    display->ownerDrawValue      = CG_GetValue;              // +0x58
-    display->ownerDrawVisible    = CG_OwnerDrawVisible;            // +0x5c
-    display->runScript           = CG_RunMenuScript;               // +0x60
-    display->getTeamColor        = CG_GetTeamColor;                // +0x64
-    display->getCVarString       = trap_Cvar_VariableStringBuffer; // +0x68
-    display->getCVarValue        = CG_Cvar_Get;                    // +0x6c
-    display->setCVar             = trap_Cvar_Set;                  // +0x70
-    display->getConfigString     = CG_ConfigString;                // +0x74
-    display->drawTextWithCursor = cgame_compat_ui_draw_text_with_cursor; // +0x78
+    cgDC.drawStretchPic      = cgame_compat_ui_draw_stretch_pic; // +0x0c
+    cgDC.drawText            = cgame_compat_ui_draw_text;        // +0x10
+    cgDC.textWidth           = cgame_compat_ui_text_width;       // +0x14
+    cgDC.textHeight          = cgame_compat_ui_text_height;      // +0x18
+    cgDC.translateString     = trap_SE_TranslateReference;       // +0x1c
+    cgDC.getLocalizedString  = CG_SafeTranslateString;           // +0x20
+    cgDC.localizeWithBinding = CG_TranslateMessage;              // +0x24
+    cgDC.registerModel       = trap_R_RegisterModel;             // +0x2c
+    cgDC.modelBounds         = trap_R_ModelBounds;               // +0x30
+    cgDC.fillRect            = CG_FillRect;                      // +0x34
+    cgDC.drawRect            = CG_DrawRect;                      // +0x38
+    cgDC.drawSides           = CG_DrawSides;                     // +0x3c
+    cgDC.drawTopBottom       = CG_DrawTopBottom;                 // +0x40
+    cgDC.clearScene          = trap_R_ClearScene;                // +0x44
+    cgDC.addRefEntityToScene = trap_R_AddRefEntityToScene;       // +0x48
+    cgDC.renderScene         = trap_R_RenderScene;               // +0x4c
+    cgDC.registerFont        = trap_R_RegisterFont;              // +0x50
+    cgDC.ownerDrawItem       = CG_OwnerDraw;                     // +0x54
+    cgDC.ownerDrawValue      = CG_GetValue;                      // +0x58
+    cgDC.ownerDrawVisible    = CG_OwnerDrawVisible;              // +0x5c
+    cgDC.runScript           = CG_RunMenuScript;                 // +0x60
+    cgDC.getTeamColor        = CG_GetTeamColor;                  // +0x64
+    cgDC.setCVar             = trap_Cvar_Set;                    // +0x70
+    cgDC.getCVarString       = trap_Cvar_VariableStringBuffer;   // +0x68
+    cgDC.getCVarValue        = CG_Cvar_Get;                      // +0x6c
+    cgDC.getConfigString     = CG_ConfigString;                  // +0x74
+    cgDC.drawTextWithCursor  = cgame_compat_ui_draw_text_with_cursor; // +0x78
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    display->setOverstrikeMode = cgame_compat_set_overstrike_mode; // +0x7c
-    display->getOverstrikeMode = cgame_compat_get_overstrike_mode; // +0x80
-    display->startLocalSound    = CG_PlayClientSoundAliasByName; // +0x84
-    display->ownerDrawHandleKey = CG_OwnerDrawHandleKey;         // +0x88
-    display->feederCount        = CG_FeederCount;                // +0x8c
-    display->feederItemText     = CG_FeederItemText;             // +0x90
+    cgDC.setOverstrikeMode   = cgame_compat_set_overstrike_mode; // +0x7c
+    cgDC.getOverstrikeMode   = cgame_compat_get_overstrike_mode; // +0x80
+    cgDC.startLocalSound     = CG_PlayClientSoundAliasByName;    // +0x84
+    cgDC.ownerDrawHandleKey  = CG_OwnerDrawHandleKey;            // +0x88
+    cgDC.feederCount         = CG_FeederCount;                   // +0x8c
+    cgDC.feederItemImage     = CG_FeederItemImage;               // +0x98
+    cgDC.feederItemText      = CG_FeederItemText;                // +0x90
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    display->resolveTextToken = cgame_compat_resolve_text_token; // +0x94
-    display->feederItemImage = CG_FeederItemImage; // +0x98
-    display->feederSelection = CG_FeederSelection; // +0x9c
+    cgDC.resolveTextToken    = cgame_compat_resolve_text_token;  // +0x94
+    cgDC.feederSelection     = CG_FeederSelection;               // +0x9c
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    display->feederAddItem = cgame_compat_feeder_add_item;   // +0xa0
-    display->getAutoUpdate = cgame_compat_get_auto_update;   // +0xa4
-    display->runningGame   = cgame_compat_running_game;      // +0xa8
-    display->keynumToStringBuf = trap_Key_KeynumToStringBuf; // +0xac
-    display->getBindingBuf     = trap_Key_GetBindingBuf;     // +0xb0
-    display->setBinding        = trap_Key_SetBinding;        // +0xb4
+    cgDC.feederAddItem       = cgame_compat_feeder_add_item;     // +0xa0
+    cgDC.getAutoUpdate       = cgame_compat_get_auto_update;     // +0xa4
+    cgDC.runningGame         = cgame_compat_running_game;        // +0xa8
+    cgDC.setBinding          = trap_Key_SetBinding;              // +0xb4
+    cgDC.getBindingBuf       = trap_Key_GetBindingBuf;           // +0xb0
+    cgDC.keynumToStringBuf   = trap_Key_KeynumToStringBuf;       // +0xac
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    display->executeText        = cgame_compat_execute_text; // +0xb8
-    display->error             = Com_Error;                 // +0xbc
-    display->print             = Com_Printf;                // +0xc0
-    display->ownerDrawWidth    = CG_OwnerDrawWidth;         // +0xc8
-    display->registerAsset     = trap_Com_SoundAliasString; // +0xcc
-    display->playCinematic     = CG_PlayCinematic;          // +0xd0
-    display->stopCinematic     = CG_StopCinematic;          // +0xd4
-    display->drawCinematic     = CG_DrawCinematic;          // +0xd8
-    display->runCinematicFrame = CG_RunCinematicFrame;      // +0xdc
+    cgDC.executeText         = cgame_compat_execute_text;        // +0xb8
+    cgDC.error               = Com_Error;                        // +0xbc
+    cgDC.print               = Com_Printf;                       // +0xc0
+    cgDC.ownerDrawWidth      = CG_OwnerDrawWidth;                // +0xc8
+    cgDC.registerAsset       = trap_Com_SoundAliasString;        // +0xcc
+    cgDC.playCinematic       = CG_PlayCinematic;                 // +0xd0
+    cgDC.stopCinematic       = CG_StopCinematic;                 // +0xd4
+    cgDC.drawCinematic       = CG_DrawCinematic;                 // +0xd8
+    cgDC.runCinematicFrame   = CG_RunCinematicFrame;             // +0xdc
 
     // 0x3002da9c..0x3002daa6 push this call's arguments before the assignment
     // block, but the indirect CALL itself is at 0x3002dc99, after every callback
@@ -216,24 +215,22 @@ void CG_LoadHudMenu(void)
     // not merely the earlier argument-materialization order.
 
     // 0x3002dc85: publish the context pointer through the shared ui layer.
-    Init_Display(display);
+    Init_Display(&cgDC);
 
     // 0x3002dc8f: reset the registered-menu/ownerDraw count before loading.
     menuCount = 0;
 
     // 0x3002dc99: set the default HUD-menu-list cvar.
-    cgame_syscall(CG_CVAR_SET,
-                  (intptr_t)CG_HUD_FILES_CVAR,
-                  (intptr_t)CG_HUD_MENU_FILE_DEFAULT);
+    trap_Cvar_Set(CG_HUD_FILES_CVAR, CG_HUD_MENU_FILE_DEFAULT);
 
     // 0x3002dc9f..0x3002dcbf: read the current cg_hudFiles value, then choose the
     // menu file: the buffer if non-empty, else the built-in default.
-    cgame_syscall(CG_CVAR_VARIABLE_STRING_BUFFER,
-                  (intptr_t)CG_HUD_FILES_CVAR,
-                  (intptr_t)cvarValue,
-                  0x400);
-    menuFile = (cvarValue[0] != '\0') ? cvarValue : CG_HUD_MENU_FILE_DEFAULT;
+    trap_Cvar_VariableStringBuffer(CG_HUD_FILES_CVAR, buff, sizeof(buff));
+    hudSet = buff;
+    if (hudSet[0] == '\0') {
+        hudSet = CG_HUD_MENU_FILE_DEFAULT;
+    }
 
     // 0x3002dcca..0x3002dccc: load the selected HUD menu list.
-    CG_LoadMenus(CG_HUD_LOAD_MODE, menuFile);
+    CG_LoadMenus(CG_HUD_LOAD_MODE, hudSet);
 }

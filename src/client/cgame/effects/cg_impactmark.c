@@ -28,82 +28,79 @@
 
 #include "client/cgame/client_recovered.h"
 
-void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir,
-                   float orientation, float red, float green, float blue,
-                   float alpha, qboolean alphaFade, float radius,
-                   qboolean temporary, int32_t markLifeTime)
+void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir, float orientation, float red,
+                   float green, float blue, float alpha, qboolean alphaFade, float radius, qboolean temporary,
+                   int32_t duration)
 {
-    /* NOTE: the final two params are (temporary, markLifeTime) in stack order:
+    /* NOTE: the final two params are (temporary, duration) in stack order:
      * the DLL reads the immediate-draw flag from the 2nd-to-last slot (entry+0x28,
      * 0x3002e7ff) and the mark lifetime/duration from the LAST slot (entry+0x2C,
      * 0x3002e558, defaulted to 20000 and stored to mark->duration at 0x3002e868).
-     * A prior pass declared them (markLifeTime, temporary), reading both backwards. */
+     * A prior pass declared them (duration, temporary), reading both backwards. */
     /* 0x3002e571..0x3002e5df builds one contiguous renderer projection axis:
      * [0] is normalized dir, [2] is the rotated perpendicular, and [1] is then
      * overwritten with [0] x [2]. The syscall passes &axis[0], and the engine
      * reads all three rows through its axis_t MarkFragments parameter. */
-    axis_t   projectionAxis;          /* [esp+0x1c..0x3f] */
-    vec3_t   markPoints[4];           /* [esp+0x68..]: the 4 source quad corners     */
-    polyVert_t projectedPoints[1024]; /* trap output vertex buffer (maxPoints 0x400;
-                                       * indexed with a 32-byte polyVert_t stride)   */
-    markFragment_t markFragments[384];/* trap output fragments (maxFragments 0x180)  */
-    uint8_t  colorInt[4];             /* [esp+0x10]: packed RGBA byte quad           */
+    axis_t   axis;                    /* [esp+0x1c..0x3f] */
+    vec3_t   originalPoints[4];       /* [esp+0x68..]: the 4 source quad corners     */
+    uint8_t  colors[4];               /* [esp+0x10]: packed RGBA byte quad           */
+    int32_t  i, j;
     int32_t  numFragments;            /* trap_R_MarkFragments return value          */
+    markFragment_t markFragments[384], *mf; /* trap output fragments (maxFragments 0x180)  */
+    polyVert_t markPoints[1024];      /* trap output vertex buffer (maxPoints 0x400;
+                                       * indexed with a 32-byte polyVert_t stride)   */
+    polyVert_t *v;
+    markPoly_t *mark;
+    int32_t  numPoints;
+    float    rc;
+    float    rr;
+    float    originMinusRc;
 
     /* 3002e536 / 3002e54b: both marks-subsystem gates. */
-    if (cg_marks_vmCvar.integer == 0) {
+    if (!cg_marks_vmCvar.integer) {
         return;
     }
-    if (cg.suppressMarksGate != 0) {
+    if (cg.suppressMarksGate) {
         return;
     }
 
     /* 3002e558: a negative lifetime defaults to 20000 ms. */
-    if (markLifeTime < 0) {
-        markLifeTime = 20000;
+    if (duration < 0) {
+        duration = 20000;
     }
 
     /* 3002e571-3002e57c: normalize `dir` into row 0 (length discarded). */
-    VectorNormalize2(dir, projectionAxis[0]);
+    VectorNormalize2(dir, axis[0]);
 
     /* 3002e57e-3002e584: build the temporary perpendicular in row 1. */
-    PerpendicularVector(projectionAxis[1], projectionAxis[0]);
+    PerpendicularVector(axis[1], axis[0]);
 
     /* 3002e589-3002e59c: rotate row 1 about row 0 into row 2. */
-    RotatePointAroundVector(projectionAxis[2], projectionAxis[0],
-                            projectionAxis[1], orientation);
+    RotatePointAroundVector(axis[2], axis[0], axis[1], orientation);
 
     /* 3002e5a1-3002e5df: overwrite row 1 with row 0 x row 2, retaining both
      * products through the subtraction before each binary32 output store. */
-    projectionAxis[1][0] =
-        (WIDE_FLOAT)projectionAxis[2][2] * (WIDE_FLOAT)projectionAxis[0][1] -
-        (WIDE_FLOAT)projectionAxis[2][1] * (WIDE_FLOAT)projectionAxis[0][2];
-    projectionAxis[1][1] =
-        (WIDE_FLOAT)projectionAxis[2][0] * (WIDE_FLOAT)projectionAxis[0][2] -
-        (WIDE_FLOAT)projectionAxis[2][2] * (WIDE_FLOAT)projectionAxis[0][0];
-    projectionAxis[1][2] =
-        (WIDE_FLOAT)projectionAxis[2][1] * (WIDE_FLOAT)projectionAxis[0][0] -
-        (WIDE_FLOAT)projectionAxis[2][0] * (WIDE_FLOAT)projectionAxis[0][1];
+    axis[1][0] = (WIDE_FLOAT)axis[2][2] * (WIDE_FLOAT)axis[0][1] - (WIDE_FLOAT)axis[2][1] * (WIDE_FLOAT)axis[0][2];
+    axis[1][1] = (WIDE_FLOAT)axis[2][0] * (WIDE_FLOAT)axis[0][2] - (WIDE_FLOAT)axis[2][2] * (WIDE_FLOAT)axis[0][0];
+    axis[1][2] = (WIDE_FLOAT)axis[2][1] * (WIDE_FLOAT)axis[0][0] - (WIDE_FLOAT)axis[2][0] * (WIDE_FLOAT)axis[0][1];
 
     /* 3002e5e3-3002e74b: form the four quad corners of side 2*radius, centered on
      * `origin` in the (axis[1], axis[2]) plane. Verified component-by-component
      * against the x87 dataflow for all of x, y and z. */
-    for (int c = 0; c < 3; c++) {
-        float rc = projectionAxis[1][c] * radius;
-        float rr = projectionAxis[2][c] * radius;
-        /* origin[c] - rc is spilled to a float slot (FSTP 3002e5f9 / 3002e65f /
+    for (i = 0; i < 3; i++) {
+        rc = axis[1][i] * radius;
+        rr = axis[2][i] * radius;
+        /* origin[i] - rc is spilled to a float slot (FSTP 3002e5f9 / 3002e65f /
          * 3002e6f0) and the ROUNDED value is reloaded for both corner 0 and
          * corner 3 — recomputing it in registers would skip that rounding. */
-        float originMinusRc = origin[c] - rc;
+        originMinusRc = origin[i] - rc;
 
-        markPoints[0][c] = originMinusRc - rr; /* origin - r*axis1 - r*axis2 */
+        originalPoints[0][i] = originMinusRc - rr; /* origin - r*axis1 - r*axis2 */
         /* Corners 1 and 2 keep their complete expressions wide until the
          * destination store; rc, rr and originMinusRc above remain floats. */
-        markPoints[1][c] = ((WIDE_FLOAT)rc + (WIDE_FLOAT)origin[c]) - (WIDE_FLOAT)rr;
-        markPoints[2][c] =
-            ((WIDE_FLOAT)projectionAxis[2][c] + (WIDE_FLOAT)projectionAxis[1][c]) * (WIDE_FLOAT)radius +
-            (WIDE_FLOAT)origin[c];
-        markPoints[3][c] = rr + originMinusRc;
+        originalPoints[1][i] = ((WIDE_FLOAT)rc + (WIDE_FLOAT)origin[i]) - (WIDE_FLOAT)rr;
+        originalPoints[2][i] = ((WIDE_FLOAT)axis[2][i] + (WIDE_FLOAT)axis[1][i]) * (WIDE_FLOAT)radius + (WIDE_FLOAT)origin[i];
+        originalPoints[3][i] = rr + originMinusRc;
     }
 
     /* 3002e6b9-3002e752: clip the quad against world surfaces. trap returns the
@@ -112,26 +109,22 @@ void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir,
      * maxFragments=384, fragmentBuffer, markShader). */
     numFragments = coduo_int32_from_bits((uint32_t)trap_R_MarkFragments(
                                           4,                    /* numPoints     */
-                                          markPoints,           /* source quad   */
+                                          originalPoints,       /* source quad   */
                                           origin,               /* projection origin */
-                                          projectionAxis,       /* contiguous basis  */
+                                          axis,                 /* contiguous basis  */
                                           radius,               /* radius        */
                                           1024,                 /* maxPoints     */
-                                          projectedPoints,      /* point buffer  */
+                                          markPoints,           /* point buffer  */
                                           384,                  /* maxFragments  */
                                           markFragments,        /* frag buffer   */
                                           markShader));         /* mark shader   */
 
     /* 3002e758-3002e7b3: pack (r,g,b,a)*255 rounded to bytes. The trap return in
      * EAX is captured as numFragments before the first Q_rint call. */
-    colorInt[0] = (uint8_t)coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)red * (WIDE_FLOAT)255.0f);
-    colorInt[1] = (uint8_t)coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)green * (WIDE_FLOAT)255.0f);
-    colorInt[2] = (uint8_t)coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)blue * (WIDE_FLOAT)255.0f);
-    colorInt[3] = (uint8_t)coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)alpha * (WIDE_FLOAT)255.0f);
+    colors[0] = (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)red * (WIDE_FLOAT)255.0f);
+    colors[1] = (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)green * (WIDE_FLOAT)255.0f);
+    colors[2] = (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)blue * (WIDE_FLOAT)255.0f);
+    colors[3] = (uint8_t)coduo_fp_to_i32_extended((WIDE_FLOAT)alpha * (WIDE_FLOAT)255.0f);
 
     /* 3002e7b7: nothing to do if the projection produced no fragments. */
     if (numFragments <= 0) {
@@ -139,50 +132,46 @@ void CG_ImpactMark(qhandle_t markShader, const vec3_t origin, const vec3_t dir,
     }
 
     /* 3002e7bd-3002e89d: per-fragment emit loop. */
-    for (int32_t i = 0; i < numFragments; i++) {
-        markFragment_t *frag = &markFragments[i];
-        polyVert_t     *verts;
-        int32_t         numPoints;
-
+    for (i = 0, mf = markFragments; i < numFragments; i++, mf++) {
         /* 3002e7d0-3002e7d5: clamp to the poly vertex capacity, written back into
          * the fragment record (MOV DWORD PTR [ebx],0xa) so both the emit and the
          * mark copy use the clamped count. */
-        if (frag->numPoints > MARK_FRAGMENT_MAX_POINTS) {
-            frag->numPoints = MARK_FRAGMENT_MAX_POINTS;
+        if (mf->numPoints > MARK_FRAGMENT_MAX_POINTS) {
+            mf->numPoints = MARK_FRAGMENT_MAX_POINTS;
         }
-        numPoints = frag->numPoints;
-        verts = &projectedPoints[frag->firstPoint];
+        numPoints = mf->numPoints;
+        v = &markPoints[mf->firstPoint];
 
         /* 3002e7db-3002e7fd: color every vertex of this fragment (one RGBA dword). */
-        for (int32_t p = 0; p < numPoints; p++) {
-            verts[p].modulate[0] = colorInt[0];
-            verts[p].modulate[1] = colorInt[1];
-            verts[p].modulate[2] = colorInt[2];
-            verts[p].modulate[3] = colorInt[3];
+        for (j = 0; j < numPoints; j++) {
+            v[j].modulate[0] = colors[0];
+            v[j].modulate[1] = colors[1];
+            v[j].modulate[2] = colors[2];
+            v[j].modulate[3] = colors[3];
         }
 
         if (temporary) {
             /* 3002e80a-3002e818: draw immediately as a transient scene poly. */
-            trap_R_AddPolyToScene(frag->shaderHandle, numPoints, verts);
-        } else {
-            /* 3002e81d-3002e88f: persist as a mark for CG_AddMarks. */
-            markPoly_t *mark = CG_AllocMark();
+            trap_R_AddPolyToScene(mf->shaderHandle, numPoints, v);
+            continue;
+        }
 
-            mark->markTime   = cg.time;         /* +0x08 */
-            mark->duration   = markLifeTime;    /* +0x170 */
-            mark->markShader = frag->shaderHandle;/* +0x0c */
-            mark->numVerts   = numPoints;       /* +0x28 */
-            mark->colors[0]  = red;             /* +0x14 */
-            mark->colors[1]  = green;           /* +0x18 */
-            mark->colors[2]  = blue;            /* +0x1c */
-            mark->colors[3]  = alpha;           /* +0x20 */
-            mark->alphaFade  = alphaFade;       /* +0x10 */
+        /* 3002e81d-3002e88f: persist as a mark for CG_AddMarks. */
+        mark = CG_AllocMark();
+        mark->markTime   = cg.time;         /* +0x08 */
+        mark->alphaFade  = alphaFade;       /* +0x10 */
+        mark->markShader = mf->shaderHandle;/* +0x0c */
+        mark->numVerts   = numPoints;       /* +0x28 */
+        mark->colors[0]  = red;             /* +0x14 */
+        mark->colors[1]  = green;           /* +0x18 */
+        mark->colors[2]  = blue;            /* +0x1c */
+        mark->colors[3]  = alpha;           /* +0x20 */
+        mark->duration   = duration;        /* +0x170 */
 
-            /* 3002e86e-3002e88f: copy numPoints verts (32 bytes each) into the
-             * mark node (REP MOVSD + REP MOVSB over numPoints*0x20 bytes). */
-            for (int32_t p = 0; p < numPoints; p++) {
-                mark->verts[p] = verts[p];
-            }
+        /* 3002e86e-3002e88f: copy numPoints verts (32 bytes each) into the
+         * mark node (REP MOVSD + REP MOVSB over numPoints*0x20 bytes). */
+        for (j = 0; j < numPoints; j++) {
+            mark->verts[j] = v[j];
         }
     }
 }

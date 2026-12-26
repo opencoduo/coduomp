@@ -47,45 +47,49 @@ static void coduomp_audio_ui_replace_backends(
 qboolean ItemParse_cvarStrList(itemDef_t *item, int handle)
 {
     pc_token_t token;
+    multiDef_t *multiPtr;
+    int pass;
+
     Item_ValidateTypeData(item, handle);
-    multiDef_t *multi = (multiDef_t *)item->typeData;
-    if (multi == NULL || item->typeValidated != ITEM_TYPE_MULTI) {
-        if (multi != NULL)
-            Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MULTI\n");
+    if (!item->typeData)
         return qfalse;
-    }
-
-    multi->count = 0;
-    multi->strDef = 1;
-    if (!trap_PC_ReadToken(handle, &token) ||
-        token.string[0] != '{')
+    multiPtr = Item_GetMultiDef(item);
+    if (!multiPtr)
         return qfalse;
 
-    qboolean valueToken = qfalse;
-    while (trap_PC_ReadToken(handle, &token)) {
+    multiPtr->count = 0;
+    multiPtr->strDef = qtrue;
+    if (!trap_PC_ReadToken(handle, &token))
+        return qfalse;
+    if (*token.string != '{')
+        return qfalse;
+
+    pass = 0;
+    while (1) {
+        if (!trap_PC_ReadToken(handle, &token)) {
+            PC_SourceError(handle, "end of file inside menu item\n");
+            return qfalse;
+        }
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (token.string[0] == '}') {
+        if (*token.string == '}') {
 #if defined(__APPLE__) || defined(__linux__) || defined(_WIN32)
-            coduomp_audio_ui_replace_backends(item, multi);
+            coduomp_audio_ui_replace_backends(item, multiPtr);
 #endif
             return qtrue;
         }
-        if (token.string[0] == ',' || token.string[0] == ';')
+        if (*token.string == ',' || *token.string == ';')
             continue;
 
-        const char *value = String_Alloc(token.string);
-        if (!valueToken) {
-            multi->cvarList[multi->count] = value;
-            valueToken = qtrue;
+        if (pass == 0) {
+            multiPtr->cvarList[multiPtr->count] = String_Alloc(token.string);
+            pass = 1;
         } else {
-            multi->cvarStr[multi->count] = value;
-            valueToken = qfalse;
+            multiPtr->cvarStr[multiPtr->count] = String_Alloc(token.string);
+            pass = 0;
+            multiPtr->count++;
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (++multi->count >= MAX_MULTI_CVARS)
+            if (multiPtr->count >= MAX_MULTI_CVARS)
                 return qfalse;
         }
     }
-
-    PC_SourceError(handle, "end of file inside menu item\n");
-    return qfalse;
 }

@@ -16,129 +16,93 @@ enum {
  * uo_ui_mp_x86.dll 0x40017630. */
 extern displayContextDef_t *DC;
 
-void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *text,
-                                 const vec4_t color)
+void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *text, const vec4_t color)
 {
-    char line[MAX_STRING_CHARS];
-    displayContextDef_t *display;
-    int32_t lineHeight;
-    int32_t fullWidth;
-    int32_t maxWidth;
-    int32_t textWidth;
-    int32_t breakWidth = 0;
-    int32_t breakIndex = 0;
-    int32_t length = 0;
-    const char *cursor = text;
-    const char *breakCursor = text;
-    float y;
+    const char *p, *newLinePtr;
+    char buff[MAX_STRING_CHARS];
+    int32_t height, len, textWidth, newLine, newLineWidth, maxWidth;
+    float width, y;
+    qboolean lineFull;
 
-    {
-        int32_t font = item->font;
-        display = DC;
-        lineHeight = display->textHeight(font, item->textscale);
-    }
-    {
-        int32_t font = item->font;
-        display = DC;
-        fullWidth = display->textWidth(text, font, item->textscale, 0);
-    }
-    float fullWidthFloat = (float)fullWidth; /* FST [esp+0xc], FILD value retained */
-    if ((WIDE_FLOAT)fullWidth > item->window.rect.w) {
-        int32_t columns = coduo_fp_to_i32_extended((WIDE_FLOAT)coduomp_crt_ceil((double)(
-            (WIDE_FLOAT)fullWidthFloat / item->window.rect.w)));
+    newLinePtr = NULL;
 
-        /* 0x400176bd FILD keeps columns exact in the division; fullWidthFloat
+    height = DC->textHeight(item->font, item->textscale);
+    textWidth = DC->textWidth(text, item->font, item->textscale, 0);
+    width = (float)textWidth; /* FST [esp+0xc], FILD value retained */
+
+    if ((WIDE_FLOAT)textWidth > item->window.rect.w) {
+        int32_t columns = coduo_fp_to_i32_extended((WIDE_FLOAT)coduomp_crt_ceil((double)((WIDE_FLOAT)width / item->window.rect.w)));
+
+        /* 0x400176bd FILD keeps columns exact in the division; width
          * is the float scratch reloaded at 0x4001769f. */
-        maxWidth = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)fullWidthFloat / (WIDE_FLOAT)columns);
+        maxWidth = coduo_fp_to_i32_extended((WIDE_FLOAT)width / (WIDE_FLOAT)columns);
     } else {
         maxWidth = coduo_fp_to_i32_extended((WIDE_FLOAT)item->window.rect.w);
     }
 
     y = item->textaligny;
-    textWidth = fullWidth;
-    line[0] = '\0';
-    if (cursor == NULL) return;
-
-    for (;;) {
-        char character = *cursor;
-        qboolean flush;
-        qboolean lineFull;
-
-        if (character == ' ' || character == '\t' ||
-            character == '\n' || character == '\0') {
-            breakWidth = textWidth;
-            breakCursor = cursor + 1;
-            breakIndex = length;
+    len = 0;
+    buff[0] = '\0';
+    newLine = 0;
+    newLineWidth = 0;
+    p = text;
+    while (p) {
+        if (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\0') {
+            newLine = len;
+            newLinePtr = p + 1;
+            newLineWidth = textWidth;
         }
-
-        {
-            float scale = item->textscale;
-            int32_t font = item->font;
-            display = DC;
-            textWidth = display->textWidth(line, font, scale, 0);
-        }
+        textWidth = DC->textWidth(buff, item->font, item->textscale, 0);
         /* NOT_FROM_ORIGINAL_SOURCE: force a visual line break at the shared
          * text capacity. An unbroken word uses the current source position;
          * prior whitespace retains the normal wrapping preference. */
-        lineFull = length >= MAX_STRING_CHARS - 1 ? qtrue : qfalse;
-        if (lineFull != qfalse && breakIndex == 0) {
-            breakWidth = textWidth;
-            breakCursor = cursor;
-            breakIndex = length;
+        lineFull = len >= MAX_STRING_CHARS - 1 ? qtrue : qfalse;
+        if (lineFull && !newLine) {
+            newLine = len;
+            newLinePtr = p;
+            newLineWidth = textWidth;
         }
-        flush = lineFull != qfalse || (breakIndex != 0 &&
-                 (WIDE_FLOAT)textWidth > item->window.rect.w) ||
-                character == '\n' || character == '\0' ||
-                (character == ' ' && textWidth > maxWidth);
-
-        if (!flush) {
-            line[length] = character;
-            length = coduo_int32_from_bits((uint32_t)length + 1u);
-            ++cursor;
-            if (character == '\r') line[length - 1] = ' ';
-            line[length] = '\0';
+        if (lineFull || (newLine && (WIDE_FLOAT)textWidth > item->window.rect.w) || *p == '\n' || *p == '\0' || (*p == ' ' && textWidth > maxWidth)) {
+            if (len) {
+                if (item->textalignment == UI_TEXT_ALIGN_CENTER) {
+                    /* bare FILD at 0x400177b5/0x4001779e: newLineWidth stays an
+                     * exact integer. */
+                    item->textRect.x = (float)((WIDE_FLOAT)item->textalignx - newLineWidth / 2);
+                } else if (item->textalignment == UI_TEXT_ALIGN_RIGHT) {
+                    item->textRect.x = (float)((WIDE_FLOAT)item->textalignx - newLineWidth);
+                } else {
+                    item->textRect.x = item->textalignx;
+                }
+                item->textRect.y = y;
+                if (item->window.border != 0) {
+                    item->textRect.x = item->window.borderSize + item->textRect.x;
+                    item->textRect.y = item->window.borderSize + item->textRect.y;
+                }
+                item->textRect.x = item->window.rect.x + item->textRect.x;
+                buff[newLine] = '\0';
+                item->textRect.y = item->window.rect.y + item->textRect.y;
+                DC->drawText(item->textRect.x, item->textRect.y, item->font, item->textscale, color, buff, 0, 0, item->textStyle);
+            }
+            if (*p == '\0') {
+                break;
+            }
+            /* bare FILD at 0x4001787f: height+spacing stays an exact int. */
+            {
+                int32_t lineStep = coduo_int32_from_bits((uint32_t)height + UI_TEXT_LINE_SPACING);
+                y = (float)((WIDE_FLOAT)lineStep + (WIDE_FLOAT)y);
+            }
+            p = newLinePtr;
+            len = 0;
+            newLine = 0;
+            newLineWidth = 0;
             continue;
         }
-
-        if (length != 0) {
-            if (item->textalignment == UI_TEXT_ALIGN_CENTER) {
-                /* bare FILD at 0x400177b5/0x4001779e: breakWidth stays an
-                 * exact integer. */
-                item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
-                                           breakWidth / 2);
-            } else if (item->textalignment == UI_TEXT_ALIGN_RIGHT) {
-                item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
-                                           breakWidth);
-            } else {
-                item->textRect.x = item->textalignx;
-            }
-            item->textRect.y = y;
-            if (item->window.border != 0) {
-                item->textRect.x =
-                    item->window.borderSize + item->textRect.x;
-                item->textRect.y =
-                    item->window.borderSize + item->textRect.y;
-            }
-            item->textRect.x = item->window.rect.x + item->textRect.x;
-            line[breakIndex] = '\0';
-            item->textRect.y = item->window.rect.y + item->textRect.y;
-            display = DC;
-            display->drawText(
-                item->textRect.x, item->textRect.y, item->font,
-                item->textscale, color, line, 0, 0, item->textStyle);
+        buff[len] = *p;
+        len = coduo_int32_from_bits((uint32_t)len + 1u);
+        p++;
+        if (buff[len - 1] == '\r') {
+            buff[len - 1] = ' ';
         }
-
-        if (*cursor == '\0') return;
-        /* bare FILD at 0x4001787f: lineHeight+spacing stays an exact int. */
-        {
-            int32_t lineStep = coduo_int32_from_bits(
-                (uint32_t)lineHeight + UI_TEXT_LINE_SPACING);
-            y = (float)((WIDE_FLOAT)lineStep + (WIDE_FLOAT)y);
-        }
-        cursor = breakCursor;
-        breakIndex = 0;
-        length = 0;
-        breakWidth = 0;
+        buff[len] = '\0';
     }
 }

@@ -41,16 +41,22 @@
 
 void CG_DrawCrosshairNames(void)
 {
+    vec_t *color;
+    team_t team;
+    char *name;
+    WIDE_FLOAT frac;
+    vec4_t textColor;
+
     // 0x3001a610..0x3001a634: three enable gates. cg_drawCrosshair.integer is treated as a
     // signed flag here (JL): a negative value disables. The cvar toggle and the
     // view-state flag are plain nonzero/zero tests.
     if (cg_drawCrosshair.integer < 0) {
         return;
     }
-    if (cg_drawCrosshairNames_vmCvar.integer == 0) {
+    if (!cg_drawCrosshairNames_vmCvar.integer) {
         return;
     }
-    if (cg.renderingThirdPerson != 0) {
+    if (cg.renderingThirdPerson) {
         return;
     }
 
@@ -61,38 +67,34 @@ void CG_DrawCrosshairNames(void)
     // last acquired. CG_FadeColor returns a static vec4_t RGBA (white, alpha ramped)
     // or NULL once the fade has expired. The alpha (color[3]) is reused below as the
     // name's draw opacity.
-    vec_t *fade = CG_FadeColor(cg.crosshairClientTime, 150);
-    if (fade == NULL) {
+    color = CG_FadeColor(cg.crosshairClientTime, 150);
+    if (!color) {
         return;
     }
 
     // 0x3001a65a: crosshair entity must be a real client slot.
-    int32_t entityNum = cg.crosshairClientNum;
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if ((uint32_t)entityNum >= (uint32_t)MAX_CLIENTS) {
+    if ((uint32_t)cg.crosshairClientNum >= (uint32_t)MAX_CLIENTS) {
         return;
     }
 
     // 0x3001a668..0x3001a690: the LOCAL player's per-client state must be live and
     // have a team. cg.snap->ps.psClientNum indexes bgs.clientinfo[] (stride 0x4d0).
-    snapshot_t *snap = cg.snap;
-    clientInfo_t *localState = &bgs.clientinfo[snap->ps.psClientNum];
-    if (localState->infoValid == 0) {
+    if (!bgs.clientinfo[cg.snap->ps.psClientNum].infoValid) {
         return;
     }
-    team_t localTeam = localState->team;
-    if (localTeam == TEAM_FREE) {
+    team = bgs.clientinfo[cg.snap->ps.psClientNum].team;
+    if (team == TEAM_FREE) {
         return;
     }
 
     // 0x3001a696..0x3001a6b5: the crosshair TARGET's per-client state must be live,
     // and (unless the local player is on team 3 = "see everyone") the target must be
     // on the local player's team.
-    clientInfo_t *targetState = &bgs.clientinfo[entityNum];
-    if (targetState->infoValid == 0) {
+    if (!bgs.clientinfo[cg.crosshairClientNum].infoValid) {
         return;
     }
-    if (localTeam != TEAM_SPECTATOR && targetState->team != localTeam) {
+    if (team != TEAM_SPECTATOR && bgs.clientinfo[cg.crosshairClientNum].team != team) {
         return;
     }
 
@@ -106,8 +108,9 @@ void CG_DrawCrosshairNames(void)
     // pass cleaned before the empty guard (and cleaned twice), so an all-color-code
     // name (e.g. "^1^2") -- non-empty raw but empty once cleaned -- was dropped by the
     // recon where the DLL proceeds to draw it.
-    char *name = (char *)va("%s", targetState->name);
-    if (name == NULL || name[0] == '\0') {
+    name = bgs.clientinfo[cg.crosshairClientNum].name;
+    name = (char *)va("%s", name);
+    if (!name || !name[0]) {
         return;
     }
     Q_CleanStr(name);
@@ -115,7 +118,6 @@ void CG_DrawCrosshairNames(void)
     // 0x3001a6ea..0x3001a77f: compose the name color (RGBA). The array is drawn as a
     // vec4_t; only R,G,B are computed by the branches below, and the alpha (index 3)
     // is set from the faded-out crosshair opacity at the end.
-    float color[4];
 
     // 0x3001a6f0: only tint by health when the latched health entity matches the
     // entity actually under the crosshair; otherwise the name is plain white.
@@ -124,7 +126,7 @@ void CG_DrawCrosshairNames(void)
         // 0x3001a6f8 FILD feeds FMUL 0.01 directly (no FSTP DWORD), so the health
         // is not rounded to float first. It remains live in x87 through both
         // clamps, the 0.5 comparison, and the selected color calculation.
-        WIDE_FLOAT frac = (WIDE_FLOAT)cg.crosshairHealth * 0.01f;
+        frac = (WIDE_FLOAT)cg.crosshairHealth * 0.01f;
         if (frac > 1.0f) {
             frac = 1.0f;
         } else if (frac < 0.0f) {
@@ -137,30 +139,29 @@ void CG_DrawCrosshairNames(void)
         // frac>=0.5, inverting the health gradient (full health drew yellow, not green).
         //   frac <= 0.5 (hurt side):    R = 1,           G = 2*frac
         //   frac >  0.5 (healthy side): R = 2*(1 - frac), G = 1
-        color[2] = 0.0f;
-        if (!(frac > 0.5f)) {
-            color[0] = 1.0f;                  // 0x3001a759 MOV [ESP+8],1.0
-            color[1] = (float)(frac + frac);  // 0x3001a757 FADD ST0,ST0; FSTP [ESP+0xc]
-        } else {
+        textColor[2] = 0.0f;
+        if (frac > 0.5f) {
             WIDE_FLOAT red = 1.0L - frac;
-            color[0] = (float)(red + red);   // 0x3001a745 FSUB; FADD ST0,ST0
-            color[1] = 1.0f;                 // 0x3001a777 MOV [ESP+0xc],1.0
+            textColor[0] = (float)(red + red);   // 0x3001a745 FSUB; FADD ST0,ST0
+            textColor[1] = 1.0f;                 // 0x3001a777 MOV [ESP+0xc],1.0
+        } else {
+            textColor[0] = 1.0f;                  // 0x3001a759 MOV [ESP+8],1.0
+            textColor[1] = (float)(frac + frac);  // 0x3001a757 FADD ST0,ST0; FSTP [ESP+0xc]
         }
     } else {
         // 0x3001a767..0x3001a77d: white.
-        color[0] = 1.0f;
-        color[2] = 1.0f;
-        color[1] = 1.0f;
+        textColor[0] = 1.0f;
+        textColor[2] = 1.0f;
+        textColor[1] = 1.0f;
     }
 
     // 0x3001a77f..0x3001a793: alpha = crosshairFadeAlpha * 0.6.
-    color[3] = (float)((WIDE_FLOAT)fade[3] * 0.6f);
+    textColor[3] = (float)((WIDE_FLOAT)color[3] * 0.6f);
 
     // 0x3001a782..0x3001a7a9: draw the name centered via CG_R_TEXT_PAINT (2D text draw).
     // The push order proves the slot mapping:
     //   a0 = 345.0 (x), a1 = 217.0 (y), a2 = 0, a3 = 0.25 (scale),
-    //   a4 = &color, a5 = name, a6 = 0, a7 = 0, a8 = 3 (style/flags).
-    trap_R_Text_Paint(CG_FloatBits(345.0f), CG_FloatBits(217.0f),
-              0, CG_FloatBits(0.25f), (intptr_t)color,
-              (intptr_t)name, 0, 0, 3);
+    //   a4 = &textColor, a5 = name, a6 = 0, a7 = 0, a8 = 3 (style/flags).
+    trap_R_Text_Paint(CG_FloatBits(345.0f), CG_FloatBits(217.0f), 0, CG_FloatBits(0.25f), (intptr_t)textColor,
+                      (intptr_t)name, 0, 0, 3);
 }

@@ -19,7 +19,7 @@ int32_t SV_ClipSightTraceToEntity(cmClipSightTraceWork_t *work,
 int32_t SV_PointSightTraceToEntity(cmPointSightTraceWork_t *work,
                                    svEntity_t *serverEntity);
 
-void SV_Trace(trace_t *trace, const vec3_t start,
+void SV_Trace(trace_t *results, const vec3_t start,
               const vec3_t mins, const vec3_t maxs, const vec3_t end,
               int32_t passEntityNum, int32_t contentMask,
               qboolean capsule, qboolean useDObj,

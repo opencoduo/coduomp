@@ -38,14 +38,19 @@ const int32_t iSingleClientEvents[7] = {
 };
 const int32_t *pEventSingleClientList = iSingleClientEvents;
 
-void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
-                                 qboolean snap)
+void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es, qboolean snap)
 {
+    int32_t movementDir;
+    WIDE_FLOAT movementYaw;
+    uint32_t vehicleEFlags;
+    uint32_t vehicleState;
+    int32_t pendingDelta;
+    int32_t eventCursor;
+    const int32_t *eventExclusions;
+
     /* Follow/spectator states are rendered as a player; other states use the
      * client-reserved no-op entity type. The NEG/SBB expression yields 1 or 7. */
-    es->eType = (ps->playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0
-                    ? ET_PLAYER
-                    : ET_INVISIBLE;
+    es->eType = (ps->playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0 ? ET_PLAYER : ET_INVISIBLE;
     bg_compat_player_state_set_entity_number(es, ps);
 
     es->posTrType = TR_INTERPOLATE;
@@ -68,8 +73,8 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
         es->angles[2] = (float)coduo_fp_to_i32_extended(es->angles[2]);
     }
 
-    int32_t movementDir = ps->movementDir;
-    WIDE_FLOAT movementYaw = (WIDE_FLOAT)movementDir;
+    movementDir = ps->movementDir;
+    movementYaw = (WIDE_FLOAT)movementDir;
     if (movementDir > BG_MOVEMENT_DIR_FOLD_LIMIT) {
         movementYaw -= (WIDE_FLOAT)BG_MOVEMENT_DIR_FULL_RANGE;
     }
@@ -80,25 +85,19 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
     es->clientNum = ps->psClientNum;
     es->eFlags = ps->entityStateFlags;
 
-    uint32_t vehicleEFlags = ps->entityStateFlags; /* 0x300066ac reload */
+    vehicleEFlags = ps->entityStateFlags; /* 0x300066ac reload */
     if ((vehicleEFlags & EF_RESTRICTED_MASK) != 0) {
         es->vehicleEntityNum = ps->viewLockedEntityNum;
     }
 
     /* Preserve unrelated bits in the packed vehicle state while replacing the
      * 3-bit position, 3-bit type, and 2-bit animation-pitch fields in order. */
-    uint32_t vehicleState = (uint32_t)es->vehicleAnimState;
-    vehicleState =
-        (vehicleState & ~VEHICLE_ANIM_STATE_POS_MASK) |
-        ((uint32_t)ps->vehiclePosition << VEHICLE_ANIM_STATE_POS_SHIFT);
+    vehicleState = (uint32_t)es->vehicleAnimState;
+    vehicleState = (vehicleState & ~VEHICLE_ANIM_STATE_POS_MASK) | ((uint32_t)ps->vehiclePosition << VEHICLE_ANIM_STATE_POS_SHIFT);
     es->vehicleAnimState = (int32_t)vehicleState;
-    vehicleState =
-        (vehicleState & ~VEHICLE_ANIM_STATE_TYPE_MASK) |
-        ((uint32_t)ps->vehicleType << VEHICLE_ANIM_STATE_TYPE_SHIFT);
+    vehicleState = (vehicleState & ~VEHICLE_ANIM_STATE_TYPE_MASK) | ((uint32_t)ps->vehicleType << VEHICLE_ANIM_STATE_TYPE_SHIFT);
     es->vehicleAnimState = (int32_t)vehicleState;
-    vehicleState =
-        (vehicleState & ~VEHICLE_ANIM_STATE_MOTION_MASK) |
-        ((uint32_t)ps->vehicleMotion << VEHICLE_ANIM_STATE_MOTION_SHIFT);
+    vehicleState = (vehicleState & ~VEHICLE_ANIM_STATE_MOTION_MASK) | ((uint32_t)ps->vehicleMotion << VEHICLE_ANIM_STATE_MOTION_SHIFT);
     es->vehicleAnimState = (int32_t)vehicleState;
 
     if (ps->pmType >= PM_TYPE_DEAD) {
@@ -117,32 +116,27 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
 
     /* The three output view angles carry the prone lean payload only at the
      * configured prone viewheight; every other stance writes zeroes. */
-    if (ps->viewHeightTarget == ps->proneViewHeight &&
-        ps->viewHeightTarget != ps->crouchViewHeight) {
+    if (ps->viewHeightTarget == ps->proneViewHeight && ps->viewHeightTarget != ps->crouchViewHeight) {
         float fraction;
-        if (ps->viewHeightLerpTime == 0) {
-            fraction = 1.0f;
-        } else {
+        if (ps->viewHeightLerpTime != 0) {
             int32_t duration;
+            int32_t elapsed;
+            WIDE_FLOAT fractionWide;
+
             if (ps->viewHeightLerpTarget == ps->proneViewHeight) {
                 duration = BG_VIEWHEIGHT_LERP_LONG_MS;
             } else if (ps->viewHeightLerpTarget == ps->crouchViewHeight) {
-                duration = ps->viewHeightLerpDown != 0
-                               ? BG_VIEWHEIGHT_LERP_SHORT_MS
-                               : BG_VIEWHEIGHT_LERP_LONG_MS;
+                duration = ps->viewHeightLerpDown != 0 ? BG_VIEWHEIGHT_LERP_SHORT_MS : BG_VIEWHEIGHT_LERP_LONG_MS;
             } else {
                 duration = BG_VIEWHEIGHT_LERP_SHORT_MS;
             }
 
-            int32_t elapsed =
-                coduo_int32_from_bits((uint32_t)ps->commandTime -
-                                 (uint32_t)ps->viewHeightLerpTime);
+            elapsed = coduo_int32_from_bits((uint32_t)ps->commandTime - (uint32_t)ps->viewHeightLerpTime);
             /* 0x300067aa..0x300067db: FILD/FIDIV leaves the exact quotient in
              * st0 while FST writes the rounded float used by later paths. The
              * first (negative) compare consumes the retained quotient; only
              * the upper-bound compare reloads the rounded copy. */
-            WIDE_FLOAT fractionWide =
-                (WIDE_FLOAT)elapsed / (WIDE_FLOAT)duration;
+            fractionWide = (WIDE_FLOAT)elapsed / (WIDE_FLOAT)duration;
             fraction = (float)fractionWide;
             if (fractionWide < 0.0L) {
                 fraction = 0.0f;
@@ -153,13 +147,13 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
             if (ps->viewHeightLerpDown == 0) {
                 fraction = 1.0f - fraction;
             }
+        } else {
+            fraction = 1.0f;
         }
 
         es->viewAngles[0] = fraction * ps->torsoHeight;
-        es->viewAngles[1] =
-            AngleNormalize180(ps->torsoPitch) * fraction;
-        es->viewAngles[2] =
-            AngleNormalize180(ps->waistPitch) * fraction;
+        es->viewAngles[1] = AngleNormalize180(ps->torsoPitch) * fraction;
+        es->viewAngles[2] = AngleNormalize180(ps->waistPitch) * fraction;
     } else {
         es->viewAngles[0] = 0.0f;
         es->viewAngles[1] = 0.0f;
@@ -169,66 +163,54 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es,
     /* Publish one pending predictable-event parm through the direct event slot.
      * If its cursor fell over four entries behind, catch it up to the oldest
      * event still resident in the four-slot player-state ring. */
-    int32_t pendingDelta =
-        coduo_int32_from_bits((uint32_t)ps->oldEventIndex -
-                         (uint32_t)ps->eventIndex);
+    pendingDelta = coduo_int32_from_bits((uint32_t)ps->oldEventIndex - (uint32_t)ps->eventIndex);
     if (pendingDelta < 0) {
-        int32_t behind =
-            coduo_int32_from_bits((uint32_t)ps->eventIndex -
-                             (uint32_t)ps->oldEventIndex);
+        int32_t behind = coduo_int32_from_bits((uint32_t)ps->eventIndex - (uint32_t)ps->oldEventIndex);
         if (behind > BG_MAX_PENDING_EVENTS) {
-            ps->oldEventIndex = coduo_int32_from_bits(
-                (uint32_t)ps->eventIndex - (uint32_t)BG_MAX_PENDING_EVENTS);
+            ps->oldEventIndex = coduo_int32_from_bits((uint32_t)ps->eventIndex - (uint32_t)BG_MAX_PENDING_EVENTS);
         }
-        es->eventParm =
-            (uint8_t)ps->eventParms[(uint32_t)ps->oldEventIndex &
-                                    (MAX_PS_EVENTS - 1)];
-        ps->oldEventIndex =
-            coduo_int32_from_bits((uint32_t)ps->oldEventIndex + 1u);
+        es->eventParm = (uint8_t)ps->eventParms[(uint32_t)ps->oldEventIndex & (MAX_PS_EVENTS - 1)];
+        ps->oldEventIndex = coduo_int32_from_bits((uint32_t)ps->oldEventIndex + 1u);
     } else {
         es->eventParm = 0;
     }
 
     /* Transfer every event not present in the six-entry exclusion list. Input
      * events/parms are byte-truncated exactly as the MOVZX byte loads prove. */
-    int32_t eventCursor = ps->lastEventIndex;
-    if (eventCursor != ps->eventIndex) {
-        const int32_t *eventExclusions = pEventSingleClientList;
-        for (;;) {
-            uint32_t sourceSlot =
-                (uint32_t)eventCursor & (MAX_PS_EVENTS - 1);
-            uint8_t event = (uint8_t)ps->events[sourceSlot];
+    eventExclusions = pEventSingleClientList;
+    /* 0x3000693e snapshots the live producer cursor before INC EBX; the loop
+     * test rereads ps->eventIndex after each event. */
+    for (eventCursor = ps->lastEventIndex; eventCursor != ps->eventIndex; eventCursor = coduo_int32_from_bits((uint32_t)eventCursor + 1u)) {
+        uint32_t sourceSlot;
+        uint8_t event;
+        int32_t exclusionIndex;
 
-            bg_compat_player_event(es->number, event);
+        sourceSlot = (uint32_t)eventCursor & (MAX_PS_EVENTS - 1);
+        event = (uint8_t)ps->events[sourceSlot];
 
-            int32_t exclusionIndex = 0;
-            while (eventExclusions[exclusionIndex] > 0 &&
-                   eventExclusions[exclusionIndex] != event) {
-                exclusionIndex++;
-            }
+        bg_compat_player_event(es->number, event);
 
-            if (eventExclusions[exclusionIndex] < 0) {
-                /* Recoil leaves the input event ring unchanged, so this reload
-                 * retains the captured event. Reload eventSequence for each store. */
-                uint8_t eventForStore = (uint8_t)ps->events[sourceSlot];
-                uint32_t eventOutputSlot =
-                    (uint32_t)es->eventSequence & (MAX_PS_EVENTS - 1);
-                es->events[eventOutputSlot] = eventForStore;
+        exclusionIndex = 0;
+        while (eventExclusions[exclusionIndex] > 0 && eventExclusions[exclusionIndex] != event) {
+            exclusionIndex++;
+        }
 
-                uint32_t parmOutputSlot =
-                    (uint32_t)es->eventSequence & (MAX_PS_EVENTS - 1);
-                uint8_t eventParm = (uint8_t)ps->eventParms[sourceSlot];
-                es->eventParms[parmOutputSlot] = eventParm;
-                es->eventSequence = coduo_int32_from_bits(
-                    (uint32_t)es->eventSequence + 1u);
-            }
+        if (eventExclusions[exclusionIndex] < 0) {
+            uint8_t eventForStore;
+            uint32_t eventOutputSlot;
+            uint32_t parmOutputSlot;
+            uint8_t eventParm;
 
-            /* 0x3000693e snapshots the live producer cursor before INC EBX. */
-            int32_t liveEventIndex = ps->eventIndex;
-            eventCursor = coduo_int32_from_bits((uint32_t)eventCursor + 1u);
-            if (eventCursor == liveEventIndex) {
-                break;
-            }
+            /* Recoil leaves the input event ring unchanged, so this reload
+             * retains the captured event. Reload eventSequence for each store. */
+            eventForStore = (uint8_t)ps->events[sourceSlot];
+            eventOutputSlot = (uint32_t)es->eventSequence & (MAX_PS_EVENTS - 1);
+            es->events[eventOutputSlot] = eventForStore;
+
+            parmOutputSlot = (uint32_t)es->eventSequence & (MAX_PS_EVENTS - 1);
+            eventParm = (uint8_t)ps->eventParms[sourceSlot];
+            es->eventParms[parmOutputSlot] = eventParm;
+            es->eventSequence = coduo_int32_from_bits((uint32_t)es->eventSequence + 1u);
         }
     }
     ps->lastEventIndex = ps->eventIndex;

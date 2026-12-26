@@ -37,8 +37,8 @@ typedef void (*parse_config_copy_string_t)(char *destination,
 
 const char *Info_ValueForKey(const char *info, const char *key);
 void Info_NextPair(const char **head, char *key, char *value);
-void Info_RemoveKey(char *info, const char *key);
-void Info_RemoveKey_Big(char *info, const char *key);
+void Info_RemoveKey(char *cursor, const char *key);
+void Info_RemoveKey_Big(char *cursor, const char *key);
 qboolean Info_Validate(const char *info);
 void Info_SetValueForKey(char *info, const char *key, const char *value);
 void Info_SetValueForKey_Big(char *info, const char *key, const char *value);
@@ -47,7 +47,7 @@ qboolean ParseConfigStringToStruct(
     const char *info, int32_t customTypeLimit,
     parse_config_custom_t customParser,
     parse_config_copy_string_t stringSetter);
-void Info_Print(const char *info);
+void Info_Print(const char *s);
 
 #ifdef __cplusplus
 }

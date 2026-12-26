@@ -19,11 +19,11 @@ void UI_GetGameTypesList(void)
     int32_t fileCount;
     int32_t fileIndex;
 
-    ui_gameTypeCount = 0;
-    ui_joinGameTypeCount = 0;
-    ui_joinGameTypes[0].gameType = String_Alloc("All");
-    ui_joinGameTypes[0].displayName = "";
-    ui_joinGameTypeCount = 1;
+    uiInfo.numGameTypes = 0;
+    uiInfo.numJoinGameTypes = 0;
+    uiInfo.joinGameTypes[0].gameType = String_Alloc("All");
+    uiInfo.joinGameTypes[0].displayName = "";
+    uiInfo.numJoinGameTypes = 1;
 
     fileCount = trap_FS_GetFileList("maps/mp/gametypes", "gsc", fileList,
                                     sizeof(fileList));
@@ -44,17 +44,17 @@ void UI_GetGameTypesList(void)
                            UI_GAMETYPE_SUFFIX_COMPARE_LIMIT) == 0) {
                 suffix[0] = '\0';
             }
-            if (ui_gameTypeCount == UI_MAX_GAMETYPES ||
-                ui_joinGameTypeCount == UI_MAX_GAMETYPES) {
+            if (uiInfo.numGameTypes == UI_MAX_GAMETYPES ||
+                uiInfo.numJoinGameTypes == UI_MAX_GAMETYPES) {
                 Com_Printf("Too many game type scripts found! Only loading "
                            "the first %i\n",
                            UI_GAMETYPE_MAX_LOADABLE);
                 break;
             }
 
-            ui_gameTypes[ui_gameTypeCount].gameType = String_Alloc(filename);
-            ui_joinGameTypes[ui_joinGameTypeCount].gameType =
-                ui_gameTypes[ui_gameTypeCount].gameType;
+            uiInfo.gameTypes[uiInfo.numGameTypes].gameType = String_Alloc(filename);
+            uiInfo.joinGameTypes[uiInfo.numJoinGameTypes].gameType =
+                uiInfo.gameTypes[uiInfo.numGameTypes].gameType;
             {
                 char *fileText = GetMenuBuffer(
                     va("maps/mp/gametypes/%s.txt", filename));
@@ -62,21 +62,21 @@ void UI_GetGameTypesList(void)
 
                 if (fileText == NULL) {
                     displayName =
-                        ui_gameTypes[ui_gameTypeCount].gameType;
+                        uiInfo.gameTypes[uiInfo.numGameTypes].gameType;
                 } else {
                     displayName = String_Alloc(Com_Parse(&fileText));
                 }
-                ui_gameTypes[ui_gameTypeCount].displayName = displayName;
-                ui_joinGameTypes[ui_joinGameTypeCount].displayName =
+                uiInfo.gameTypes[uiInfo.numGameTypes].displayName = displayName;
+                uiInfo.joinGameTypes[uiInfo.numJoinGameTypes].displayName =
                     displayName;
             }
-            ++ui_gameTypeCount;
-            ++ui_joinGameTypeCount;
+            ++uiInfo.numGameTypes;
+            ++uiInfo.numJoinGameTypes;
         }
         filename += length + 1;
     }
 
-    if (ui_gameTypeCount == 0) {
+    if (uiInfo.numGameTypes == 0) {
         Com_Error(ERR_FATAL,
                   "\x15" "No game type scripts found in maps/mp/gametypes folder");
     }

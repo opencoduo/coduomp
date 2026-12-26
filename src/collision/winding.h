@@ -41,26 +41,26 @@ extern float cm_windingChopDist;
 void PrintWinding(const winding_t *winding);
 winding_t *AllocWinding(int32_t pointCapacity);
 void FreeWinding(winding_t *winding);
-void RemoveColinearPoints(winding_t *winding);
-void WindingPlane(const winding_t *winding, vec3_t normal,
-                  float *distance);
+void RemoveColinearPoints(winding_t *w);
+void WindingPlane(const winding_t *w, vec3_t normal,
+                  float *dist);
 float WindingArea(const winding_t *winding);
 void WindingBounds(const winding_t *winding, vec3_t mins, vec3_t maxs);
 void WindingCenter(const winding_t *winding, vec3_t center);
-winding_t *BaseWindingForPlane(const vec3_t normal, float distance);
+winding_t *BaseWindingForPlane(const vec3_t normal, float dist);
 winding_t *CopyWinding(const winding_t *winding);
 winding_t *ReverseWinding(const winding_t *winding);
-void ClipWindingEpsilon(const winding_t *winding,
-                        const vec3_t normal, float distance,
+void ClipWindingEpsilon(const winding_t *in,
+                        const vec3_t normal, float dist,
                         float epsilon, winding_t **front,
                         winding_t **back);
 winding_t *ChopWinding(winding_t *winding,
                        const vec3_t normal, float distance);
-void ChopWindingInPlace(winding_t **winding, const vec3_t normal,
-                        float distance, float epsilon);
-void CheckWinding(const winding_t *winding);
-int32_t WindingOnPlaneSide(const winding_t *winding,
-                           const vec3_t normal, float distance);
+void ChopWindingInPlace(winding_t **inout, const vec3_t normal,
+                        float dist, float epsilon);
+void CheckWinding(const winding_t *w);
+int32_t WindingOnPlaneSide(const winding_t *w,
+                           const vec3_t normal, float dist);
 void AddWindingToConvexHull(const winding_t *source,
                             winding_t **winding,
                             const vec3_t normal);

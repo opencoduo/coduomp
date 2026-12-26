@@ -61,103 +61,52 @@
  * calling-convention details, recorded here and expressed as plain C per the contract.
  */
 
-/* Valid range of the bytedirs[] direction index (signed compare: 0 <= idx < 162). */
-enum { BYTEDIRS_INDEX_COUNT = NUMVERTEXNORMALS /* 162, 0xa2 */ };
-
 void CG_Portal(centity_t *cent /* ESI */)
 {
-    refEntity_t re;
-    uint32_t originXBits;
-    uint32_t originYBits;
-    uint32_t originZBits;
-    uint32_t oldOriginXBits;
-    uint32_t oldOriginYBits;
-    uint32_t oldOriginZBits;
+    refEntity_t ent;
+    entityState_t *s1;
+
+    s1 = &cent->currentState;
+
+    /* 0x3001f476..0x3001f49b: aligned frame + REP STOSD zero of 0x9c bytes. */
+    memset(&ent, 0, sizeof(ent));
 
     /* 0x3001f481: the z origin dword is fetched before the stack entity is
      * cleared and remains live in EDX until the store at 0x3001f4c1. */
-    memcpy(&originZBits, &cent->lerpOrigin[2],
-                     sizeof(originZBits));
-
-    /* 0x3001f476..0x3001f49b: aligned frame + REP STOSD zero of 0x9c bytes. */
-    memset(&re, 0, sizeof(re));
-
-    /* 0x3001f49d..0x3001f4d0: reproduce the interleaved raw-dword load/store
-     * graph. No component travels through an FP register, so NaN payloads and
-     * signed-zero bits copy verbatim. */
-    memcpy(&originXBits, &cent->lerpOrigin[0],
-                     sizeof(originXBits));
-    memcpy(&originYBits, &cent->lerpOrigin[1],
-                     sizeof(originYBits));
-    memcpy(&re.origin[0], &originXBits, sizeof(originXBits));
-    memcpy(&oldOriginXBits, &cent->currentState.effectEndOrigin[0],
-                     sizeof(oldOriginXBits));
-    memcpy(&re.oldorigin[0], &oldOriginXBits,
-                     sizeof(oldOriginXBits));
+    /* 0x3001f49d..0x3001f4d0: the retail code interleaves the raw-dword
+     * load/store graph of both endpoints. No component travels through an FP
+     * register, so NaN payloads and signed-zero bits copy verbatim. */
+    memcpy(ent.origin, cent->lerpOrigin, sizeof(ent.origin));
+    memcpy(ent.oldorigin, s1->effectEndOrigin, sizeof(ent.oldorigin));
 
     /* 0x3001f4b4 reads eventParm before publishing origin.y and the remaining
      * endpoint components. The original compare interprets the dword as signed. */
-    int32_t dirIndex = coduo_int32_from_bits(cent->currentState.eventParm);
-    memcpy(&re.origin[1], &originYBits, sizeof(originYBits));
-    memcpy(&oldOriginYBits, &cent->currentState.effectEndOrigin[1],
-                     sizeof(oldOriginYBits));
-    memcpy(&re.origin[2], &originZBits, sizeof(originZBits));
-    memcpy(&oldOriginZBits, &cent->currentState.effectEndOrigin[2],
-                     sizeof(oldOriginZBits));
-    memcpy(&re.oldorigin[1], &oldOriginYBits,
-                     sizeof(oldOriginYBits));
-    memcpy(&re.oldorigin[2], &oldOriginZBits,
-                     sizeof(oldOriginZBits));
-
     /* 0x3001f4b4..0x3001f50f: axis[0] (forward) = the byte-encoded direction.
      * The index is compared as a signed int against 0 and 162. */
-    {
-        if (dirIndex < 0 || dirIndex >= BYTEDIRS_INDEX_COUNT) {
-            re.axis[0][0] = 0.0f;
-            re.axis[0][1] = 0.0f;
-            re.axis[0][2] = 0.0f;
-        } else {
-            re.axis[0][0] = bytedirs[dirIndex][0];
-            re.axis[0][1] = bytedirs[dirIndex][1];
-            re.axis[0][2] = bytedirs[dirIndex][2];
-        }
-    }
+    ByteToDir(s1->eventParm, ent.axis[0]);
 
     /* 0x3001f517: axis[1] = PerpendicularVector(axis[0]). */
-    PerpendicularVector(re.axis[1], re.axis[0]);
+    PerpendicularVector(ent.axis[1], ent.axis[0]);
 
     /* 0x3001f51c..0x3001f55f: negate axis[1] in place (right = -perpendicular).
      * These are x87 `0.0f - component` operations with a float store after each
-     * result. The first result remains live while the shader handle is fetched;
-     * the second loads zero before reType is published, then subtracts afterward. */
-    WIDE_FLOAT negRight0 = 0.0L - (WIDE_FLOAT)re.axis[1][0];
-    int32_t shaderHandle = cent->currentState.effectShaderHandle;
-    re.axis[1][0] = (float)negRight0;
-
-    WIDE_FLOAT negRight1 = 0.0L;
-    re.reType = RT_PORTALSURFACE;
-    negRight1 -= (WIDE_FLOAT)re.axis[1][1];
-    re.frame = 0; /* 0x3001f546: redundant re-clear after the initial memset. */
-    re.customShader = shaderHandle;
-    re.axis[1][1] = (float)negRight1;
-
-    re.axis[1][2] = (float)(0.0L - (WIDE_FLOAT)re.axis[1][2]);
+     * result. Retail interleaves the first two with the shader handle fetch and
+     * the reType store. */
+    ent.axis[1][0] = (float)(0.0L - (WIDE_FLOAT)ent.axis[1][0]);
+    ent.axis[1][1] = (float)(0.0L - (WIDE_FLOAT)ent.axis[1][1]);
+    ent.axis[1][2] = (float)(0.0L - (WIDE_FLOAT)ent.axis[1][2]);
 
     /* 0x3001f563..0x3001f5a1: axis[2] = CrossProduct(axis[0], axis[1]) (up), the
      * standard determinant expansion. Each FLD/FMUL pair and FSUBP remains in
      * x87 extended precision until that component's float FSTP. */
-    re.axis[2][0] = (float)(
-        (WIDE_FLOAT)re.axis[0][1] * (WIDE_FLOAT)re.axis[1][2] -
-        (WIDE_FLOAT)re.axis[0][2] * (WIDE_FLOAT)re.axis[1][1]);
-    re.axis[2][1] = (float)(
-        (WIDE_FLOAT)re.axis[0][2] * (WIDE_FLOAT)re.axis[1][0] -
-        (WIDE_FLOAT)re.axis[0][0] * (WIDE_FLOAT)re.axis[1][2]);
-    re.axis[2][2] = (float)(
-        (WIDE_FLOAT)re.axis[0][0] * (WIDE_FLOAT)re.axis[1][1] -
-        (WIDE_FLOAT)re.axis[0][1] * (WIDE_FLOAT)re.axis[1][0]);
+    CrossProduct(ent.axis[0], ent.axis[1], ent.axis[2]);
 
-    /* 0x3001f5a5: trap_R_AddRefEntityToScene(&re). */
-    trap_R_AddRefEntityToScene(&re);
+    ent.reType = RT_PORTALSURFACE;
+    ent.frame = 0; /* 0x3001f546: redundant re-clear after the initial memset. */
+    ent.customShader = s1->effectShaderHandle;
+
+    /* 0x3001f5a5: trap_R_AddRefEntityToScene(&ent). */
+    trap_R_AddRefEntityToScene(&ent);
 
     /* 0x3001f5ab..0x3001f5bf: /GS cookie verify + epilogue (omitted). */
 }

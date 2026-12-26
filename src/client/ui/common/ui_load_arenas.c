@@ -19,87 +19,73 @@ static char ui_arenaFileList[UI_ARENA_FILE_LIST_SIZE];
 // Same-module PPC symbol: UI_LoadArenas.
 void UI_LoadArenas(void)
 {
-    int32_t fileCount;
-    char *filename;
-    int32_t arenaIndex;
+    int32_t numdirs;
+    char filename[UI_ARENA_PATH_SIZE];
+    char *dirptr;
+    int32_t i, n, j;
+    size_t dirlen;
+    const char *type;
+    char *p;
+    char *token;
 
     ui_arenaInfoCount = 0;
-    ui_mapCount = 0;
-    fileCount = trap_FS_GetFileList("mp", ".arena", ui_arenaFileList,
-                                    sizeof(ui_arenaFileList));
-    filename = ui_arenaFileList;
-    while (fileCount > 0) {
-        char path[UI_ARENA_PATH_SIZE];
-        size_t filenameLength = strlen(filename);
-
+    uiInfo.mapCount = 0;
+    numdirs = trap_FS_GetFileList("mp", ".arena", ui_arenaFileList, sizeof(ui_arenaFileList));
+    dirptr = ui_arenaFileList;
+    for (i = 0; i < numdirs; i++, dirptr += dirlen + 1) {
+        dirlen = strlen(dirptr);
         /* NOT_FROM_ORIGINAL_SOURCE: skip an arena filename unless its complete
          * path and terminator fit; truncation could select another arena. */
-        if (filenameLength > sizeof(path) - sizeof("mp/")) {
+        if (dirlen > sizeof(filename) - sizeof("mp/")) {
             trap_Print("WARNING: ignoring overlong .arena filename\n");
-            filename += filenameLength + 1;
-            fileCount--;
             continue;
         }
         /* ORIGINAL_SOURCE_DIFFERENCE: retail formats this as "mp/%s". The
          * precision is never reached for an accepted name because the gate
-         * above proves filenameLength <= UI_ARENA_FILENAME_MAX, so output is
+         * above proves dirlen <= UI_ARENA_FILENAME_MAX, so output is
          * unchanged. The explicit precision gives GCC the same bound and
          * eliminates its -Wformat-overflow warning. */
-        Com_sprintf(path, sizeof(path), "mp/%.*s",
-                    UI_ARENA_FILENAME_MAX, filename);
-        UI_LoadArenasFromFile(path);
-        filename += filenameLength + 1;
-        fileCount--;
+        Com_sprintf(filename, sizeof(filename), "mp/%.*s", UI_ARENA_FILENAME_MAX, dirptr);
+        UI_LoadArenasFromFile(filename);
     }
 
-    if (outOfMemory != qfalse) {
+    if (outOfMemory) {
         /* "anough" is the original retail spelling (typo) at rodata 0x40032a9c;
          * preserved byte-exact for machine-code fidelity, do not "correct". */
         trap_Print("^3WARNING: not anough memory in pool to load all arenas\n");
     }
 
-    for (arenaIndex = 0;
-         arenaIndex < ui_arenaInfoCount && ui_mapCount < UI_MAX_MAPS;
-         arenaIndex++) {
-        const char *info = ui_arenaInfos[arenaIndex];
-        uiMapInfo_t *map = &ui_maps[ui_mapCount];
-        const char *gameTypes;
-
-        map->cinematic = -1;
-        map->mapName = String_Alloc(Info_ValueForKey(info, "map"));
-        map->displayName = String_Alloc(Info_ValueForKey(info, "longname"));
-        map->imageShader = -1;
-        map->imageName = String_Alloc(va("levelshots/%s", map->mapName));
-        gameTypes = Info_ValueForKey(info, "gametype");
-        if (gameTypes == NULL || *gameTypes == '\0') {
-            map->typeBits = -1;
-        } else {
-            char *cursor = (char *)gameTypes;
-            char *token;
-
-            map->typeBits = 0;
-            Com_BeginParseSession(va(".arena files : %s", map->mapName));
-            for (;;) {
-                int32_t gameTypeIndex;
-
-                token = Com_Parse(&cursor);
-                if (token == NULL || *token == '\0') {
+    for (n = 0; n < ui_arenaInfoCount; n++) {
+        ui_maps[uiInfo.mapCount].cinematic = -1;
+        ui_maps[uiInfo.mapCount].mapName = String_Alloc(Info_ValueForKey(ui_arenaInfos[n], "map"));
+        ui_maps[uiInfo.mapCount].displayName = String_Alloc(Info_ValueForKey(ui_arenaInfos[n], "longname"));
+        ui_maps[uiInfo.mapCount].imageShader = -1;
+        ui_maps[uiInfo.mapCount].imageName = String_Alloc(va("levelshots/%s", ui_maps[uiInfo.mapCount].mapName));
+        type = Info_ValueForKey(ui_arenaInfos[n], "gametype");
+        if (type && *type) {
+            ui_maps[uiInfo.mapCount].typeBits = 0;
+            Com_BeginParseSession(va(".arena files : %s", ui_maps[uiInfo.mapCount].mapName));
+            p = (char *)type;
+            while (1) {
+                token = Com_Parse(&p);
+                if (!token || !token[0]) {
                     break;
                 }
-                for (gameTypeIndex = 0; gameTypeIndex < ui_gameTypeCount;
-                     gameTypeIndex++) {
-                    if (ui_gameTypes[gameTypeIndex].gameType != NULL &&
-                        Q_stricmpn(token,
-                                  ui_gameTypes[gameTypeIndex].gameType,
-                                  UI_ARENA_TYPE_COMPARE_LIMIT) == 0) {
-                        map->typeBits = coduo_int32_from_bits(
-                            (uint32_t)map->typeBits |
-                            (1u << ((uint32_t)gameTypeIndex & 31u)));
+                for (j = 0; j < uiInfo.numGameTypes; j++) {
+                    if (uiInfo.gameTypes[j].gameType != NULL &&
+                        !Q_stricmpn(token, uiInfo.gameTypes[j].gameType, UI_ARENA_TYPE_COMPARE_LIMIT)) {
+                        ui_maps[uiInfo.mapCount].typeBits =
+                            coduo_int32_from_bits((uint32_t)ui_maps[uiInfo.mapCount].typeBits | (1u << ((uint32_t)j & 31u)));
                     }
                 }
             }
             Com_EndParseSession();
+        } else {
+            ui_maps[uiInfo.mapCount].typeBits = -1;
         }
-        ui_mapCount++;
+        uiInfo.mapCount++;
+        if (uiInfo.mapCount >= UI_MAX_MAPS) {
+            break;
+        }
     }
 }

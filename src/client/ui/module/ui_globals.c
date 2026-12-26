@@ -5,36 +5,6 @@
 
 // Source: uo_ui_mp_x86.dll 0x401c46b0.
 int32_t ui_activeMenu;
-// Source: uo_ui_mp_x86.dll 0x4021c9a8.
-int32_t ui_gameTypeCount;
-// Source: uo_ui_mp_x86.dll 0x4021c9ac..0x4021caab.
-uiGameTypeInfo_t ui_gameTypes[UI_MAX_GAMETYPES];
-// Source: uo_ui_mp_x86.dll 0x4021b798..0x4021bba0.
-int32_t ui_teamCount;
-// Source: uo_ui_mp_x86.dll 0x4021b7a0..0x4021bb9f.
-uiTeamInfo_t ui_teams[UI_MAX_TEAMS];
-// Source: uo_ui_mp_x86.dll 0x4021caac/0x4021cab0.
-int32_t ui_joinGameTypeCount;
-// Source: uo_ui_mp_x86.dll 0x4021cab0..0x4021cbaf.
-uiGameTypeInfo_t ui_joinGameTypes[UI_MAX_GAMETYPES];
-// Source: uo_ui_mp_x86.dll 0x402234e8..0x402238e7.
-const char *ui_movieNames[UI_MAX_MOVIES];
-// Source: uo_ui_mp_x86.dll 0x402238e8.
-int32_t ui_movieCount;
-// Source: uo_ui_mp_x86.dll 0x402238ec.
-int32_t ui_movieIndex;
-// Source: uo_ui_mp_x86.dll 0x402238f0.
-int32_t ui_previewMovie;
-// Source: uo_ui_mp_x86.dll 0x402234e4.
-int32_t ui_demoIndex;
-// Source: uo_ui_mp_x86.dll 0x402234e0/0x402230e0..0x402234df.
-int32_t ui_demoCount;
-// Source: uo_ui_mp_x86.dll 0x402230e0..0x402234df.
-const char *ui_demoNames[UI_MAX_DEMOS];
-// Source: uo_ui_mp_x86.dll 0x40237610; server-browser map preview shader.
-qhandle_t ui_serverMapPreviewShader;
-// Source: uo_ui_mp_x86.dll 0x40237614; server-browser map cinematic handle.
-int32_t ui_serverMapCinematic;
 // Source: uo_ui_mp_x86.dll 0x401f96ec; server-filter selection.
 int32_t ui_serverFilterType;
 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
@@ -49,8 +19,6 @@ char ui_ownerDrawWidthBuffer[64];
 char pc_sourceWarningMessage[4096];
 // Source: uo_ui_mp_x86.dll 0x40239c50.
 int32_t activeFontIdx;
-// Source: uo_ui_mp_x86.dll 0x4021dcd0.
-int32_t ui_mapCount;
 // Source: uo_ui_mp_x86.dll 0x4021dcd4..0x40222ed3.
 uiMapInfo_t ui_maps[UI_MAX_MAPS];
 // Source: uo_ui_mp_x86.dll 0x400556d0..0x40055acf.
@@ -94,8 +62,8 @@ int32_t lastListBoxClickTime;
 char *ui_arenaInfos[UI_MAX_ARENA_INFOS];
 // Source: uo_ui_mp_x86.dll 0x40055fd0.
 int32_t ui_arenaInfoCount;
-// Source: uo_ui_mp_x86.dll 0x401fd3a0..0x4021b797.
-uiDisplayContextStorage_t uiInfo;
+// Source: uo_ui_mp_x86.dll 0x401fd3a0..0x40239c4f.
+uiInfo_t uiInfo;
 // Source: uo_ui_mp_x86.dll 0x401c46c4; UI_Init installs 0x401fd3a0.
 displayContextDef_t *DC;
 // Source: uo_ui_mp_x86.dll 0x4005fbf8.
@@ -104,63 +72,10 @@ int32_t ui_frameSampleCount;
 int32_t ui_frameSamples[4];
 // Source: uo_ui_mp_x86.dll 0x401c46e0.
 int32_t debugMode;
-// Source: uo_ui_mp_x86.dll 0x40223d74.
-qboolean ui_serverRefreshActive;
-// Source: uo_ui_mp_x86.dll 0x40223d60.
-int32_t ui_serverRefreshTime;
-// Source: uo_ui_mp_x86.dll 0x40237608.
-int32_t ui_nextDisplayRefresh;
-// Source: uo_ui_mp_x86.dll 0x40237600; last observed LAN server count.
-int32_t ui_serverCount;
-// Source: uo_ui_mp_x86.dll 0x402375fc.
-int32_t ui_displayServerCount;
-// Source: uo_ui_mp_x86.dll 0x40237604.
-int32_t ui_numPlayers;
 // Source: uo_ui_mp_x86.dll 0x40060458; accepted positive-ping count.
 int32_t ui_filteredServerCount;
-// Source: uo_ui_mp_x86.dll 0x40223d78.
-int32_t ui_currentServer;
-// Source: uo_ui_mp_x86.dll 0x40237618/0x4023761c/0x40237630.
-int32_t ui_motdLength;
-// Source: uo_ui_mp_x86.dll 0x4023761c.
-int32_t ui_motdOffset;
-// Source: uo_ui_mp_x86.dll 0x40237630..0x40237a2f.
-char ui_motd[MAX_STRING_CHARS];
-// Source: uo_ui_mp_x86.dll vmCvar mirrors; listed addresses are integer +0x0c.
-// Source: uo_ui_mp_x86.dll 0x40223d68/0x40223d6c.
-int32_t ui_serverSortKey;
-// Source: uo_ui_mp_x86.dll 0x40223d6c.
-int32_t ui_serverSortDirection;
-// Source: uo_ui_mp_x86.dll 0x40223d7c..0x402375fb.
-int32_t ui_displayServers[UI_MAX_DISPLAY_SERVERS];
-// Source: uo_ui_mp_x86.dll 0x4021cbb4.
-int32_t ui_playerCount;
-// Source: uo_ui_mp_x86.dll 0x4021cbc0; player-list refresh deadline.
-int32_t ui_playerRefreshDeadline;
-// Source: uo_ui_mp_x86.dll 0x4021cbc4.
-int32_t ui_playerIndex;
-// Source: uo_ui_mp_x86.dll 0x4021bba0; init-only store.
-int32_t ui_teamListReservedMarker;
-// Source: uo_ui_mp_x86.dll 0x4021bea4; init-only store.
-int32_t ui_gameTypeListReservedMarker;
-// Source: uo_ui_mp_x86.dll 0x40238774; server-status retry deadline.
-int32_t ui_serverStatusNextRefresh;
-// Source: uo_ui_mp_x86.dll 0x40239c44; find-player refresh deadline.
-int32_t ui_findPlayerNextRefresh;
-// Source: uo_ui_mp_x86.dll 0x40237a30..0x40237a6f.
-char ui_serverStatusAddress[64];
 // Source: uo_ui_mp_x86.dll 0x40237a70..0x40238773.
 uiServerStatusInfo_t ui_serverStatusInfo;
-// Source: uo_ui_mp_x86.dll 0x4021cbc8.
-int32_t ui_myClientNum;
-// Source: uo_ui_mp_x86.dll 0x4021cbd0..0x4021d3cf.
-char ui_playerNames[UI_MAX_PLAYER_NAMES][UI_PLAYER_NAME_SIZE];
-// Source: uo_ui_mp_x86.dll 0x4021cbb8/0x4021d3d0.
-int32_t ui_teamPlayerCount;
-// Source: uo_ui_mp_x86.dll 0x4021d3d0..0x4021dbcf.
-char ui_teamPlayerNames[UI_MAX_TEAM_PLAYER_NAMES][UI_PLAYER_NAME_SIZE];
-// Source: uo_ui_mp_x86.dll 0x40239c40.
-int32_t ui_foundPlayerServerCount;
 /* Source: uo_ui_mp_x86.dll 0x4023903c..0x402397fb.
  * The 1024-byte find-player syscall destination overlaps the first 64-byte
  * address slot at offset 960; result counting starts at one, leaving that
@@ -169,10 +84,6 @@ uiFindPlayerStorage_t ui_findPlayerStorage;
 // Source: uo_ui_mp_x86.dll 0x402397fc..0x40239bfb.
 char ui_foundPlayerServerNames[UI_MAX_FOUND_PLAYER_SERVERS]
                               [UI_FOUND_PLAYER_SERVER_TEXT_SIZE];
-// Source: uo_ui_mp_x86.dll 0x402238f4..0x4022390b.
-qhandle_t ui_serverHardwareShaders[UI_SERVER_HARDWARE_SHADER_COUNT];
-// Source: uo_ui_mp_x86.dll 0x4022390c.
-qhandle_t ui_punkbusterShader;
 // Source: uo_ui_mp_x86.dll 0x40040434/0x401c46a8/0x40055fd8/0x4005fbd8.
 int32_t ui_cachedServerInfoColumn = -1;
 // Source: uo_ui_mp_x86.dll 0x401c46a8.
@@ -181,20 +92,12 @@ int32_t ui_cachedServerInfoTime;
 char ui_cachedServerInfo[MAX_STRING_CHARS];
 // Source: uo_ui_mp_x86.dll 0x4005fbd8..0x4005fbf7.
 char ui_serverClientText[32];
-// Source: uo_ui_mp_x86.dll 0x40238778..0x4023903b.
-int32_t ui_findPlayerServerIndex;
-// Source: uo_ui_mp_x86.dll 0x4023877c..0x4023903b.
-uiPendingServerStatus_t ui_pendingServerStatus[UI_MAX_FOUND_PLAYER_SERVERS];
 // Source: uo_ui_mp_x86.dll 0x40060440/0x40060454.
 int32_t ui_findPlayerCompletedCount;
 // Source: uo_ui_mp_x86.dll 0x40060454.
 int32_t ui_findPlayerRequestCount;
 // Source: uo_ui_mp_x86.dll 0x4021cbcc.
 int32_t ui_teamLeader;
-// Source: uo_ui_mp_x86.dll 0x4021dbd0..0x4021dccf.
-int32_t ui_playerNumbers[UI_MAX_PLAYER_NAMES];
-// Source: uo_ui_mp_x86.dll 0x40239c4c.
-const char *ui_newHighScoreSound;
 // Source: uo_ui_mp_x86.dll 0x401c46b4/0x40040470..0x400405af.
 int32_t ui_downloadEstimateIndex;
 // Source: uo_ui_mp_x86.dll 0x40040470..0x400405af.
@@ -208,16 +111,6 @@ int32_t ui_downloadEstimates[UI_DOWNLOAD_ESTIMATE_SAMPLES] = {
     60, 60, 60, 60, 60, 60, 60, 60, 60, 60,
     60, 60, 60, 60, 60, 60, 60, 60, 60, 60
 };
-// Source: uo_ui_mp_x86.dll 0x402230d8/0x40222ed8..0x402230d7.
-int32_t ui_modCount;
-// Source: uo_ui_mp_x86.dll 0x40222ed8..0x402230d7.
-uiModInfo_t ui_mods[UI_MAX_MODS];
-// Source: uo_ui_mp_x86.dll 0x402230dc.
-int32_t ui_modIndex;
-// Source: uo_ui_mp_x86.dll 0x4021cbbc.
-int32_t ui_teamPlayerIndex;
-// Source: uo_ui_mp_x86.dll 0x40239c3c.
-int32_t ui_foundPlayerServerIndex;
 // Source: uo_ui_mp_x86.dll 0x400573d8..0x400577d7.
 char ui_selectedServerInfo[MAX_STRING_CHARS];
 // Source: uo_ui_mp_x86.dll 0x401fc080..0x401fc18f.

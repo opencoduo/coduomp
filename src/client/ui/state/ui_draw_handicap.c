@@ -19,12 +19,12 @@ const char *const ui_handicapLabels[22] = {
 // Source: uo_ui_mp_x86.dll 0x400099e0..0x40009a9d
 // Evidence: cgame_mp/mcode/uo_ui_mp_x86/FUN_400099e0_40009a9d.mcode
 // Exact same-module PPC symbol: UI_DrawHandicap.
-void UI_DrawHandicap(const rectDef_t *rect, int32_t font, float scale,
-                     const vec4_t color, int32_t textStyle)
+void UI_DrawHandicap(const rectDef_t *rect, int32_t font, float scale, const vec4_t color, int32_t textStyle)
 {
-    float handicap = trap_Cvar_VariableValue("handicap");
-    int32_t labelIndex;
+    float handicap;
+    int32_t h, i;
 
+    handicap = trap_Cvar_VariableValue("handicap");
     if (handicap < (float)UI_HANDICAP_MINIMUM) {
         handicap = (float)UI_HANDICAP_MINIMUM;
     } else if (handicap > (float)UI_HANDICAP_MAXIMUM) {
@@ -32,8 +32,7 @@ void UI_DrawHandicap(const rectDef_t *rect, int32_t font, float scale,
     }
 
     /* 0x40009a54 calls _ftol2 and consumes its low dword. */
-    labelIndex =
-        coduo_fp_to_i32_extended((WIDE_FLOAT)handicap) / UI_HANDICAP_STEP;
-    trap_R_Text_Paint(rect->x, rect->y, font, scale, color,
-                      ui_handicapLabels[21 - labelIndex], 0, 0, textStyle);
+    h = coduo_fp_to_i32_extended((WIDE_FLOAT)handicap);
+    i = 21 - h / UI_HANDICAP_STEP;
+    trap_R_Text_Paint(rect->x, rect->y, font, scale, color, ui_handicapLabels[i], 0, 0, textStyle);
 }

@@ -142,31 +142,29 @@ void hurt_touch(gentity_t *ent, gentity_t *other, int traceMode)
     (void)traceMode;
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (game_compat_trigger_hurt_toucher_active(other) == 0 ||
-        ent->dynaSinkEndTime > level.time) {
+    if (game_compat_trigger_hurt_toucher_active(other) == 0 || ent->dynaSinkEndTime > level.time) {
         return;
     }
 
     G_Trigger(ent, other);
 
-    if ((ent->spawnflags & TRIGGER_HURT_SPAWNFLAG_SLOW) == 0) {
-        ent->dynaSinkEndTime = coduo_int32_from_bits((uint32_t)level.time + TRIGGER_HURT_REPEAT_MS);
-    } else {
+    if ((ent->spawnflags & TRIGGER_HURT_SPAWNFLAG_SLOW) != 0) {
         ent->dynaSinkEndTime = coduo_int32_from_bits((uint32_t)level.time + TRIGGER_HURT_SLOW_REPEAT_MS);
+    } else {
+        ent->dynaSinkEndTime = coduo_int32_from_bits((uint32_t)level.time + TRIGGER_HURT_REPEAT_MS);
     }
 
     if ((ent->spawnflags & TRIGGER_HURT_SPAWNFLAG_SILENT) == 0) {
         G_PlaySoundAliasAtPoint(other->currentOrigin, ent->itemSoundAlias);
     }
 
-    if ((ent->spawnflags & TRIGGER_HURT_SPAWNFLAG_NO_PROTECTION) == 0) {
-        damageFlags = 0;
-    } else {
+    if ((ent->spawnflags & TRIGGER_HURT_SPAWNFLAG_NO_PROTECTION) != 0) {
         damageFlags = DAMAGE_NO_PROTECTION;
+    } else {
+        damageFlags = 0;
     }
 
-    G_Damage(other, ent, ent, NULL, NULL, ent->damage, damageFlags,
-             MOD_TRIGGER_HURT, 0);
+    G_Damage(other, ent, ent, NULL, NULL, ent->damage, damageFlags, MOD_TRIGGER_HURT, 0);
 
     if ((ent->spawnflags & TRIGGER_HURT_SPAWNFLAG_ONCE) != 0) {
         ent->touch = NULL;
@@ -207,13 +205,14 @@ void hurt_use(gentity_t *ent, gentity_t *other, gentity_t *activator)
     }
 
     if (*game_compat_trigger_hurt_duration_seconds(ent) != 0.0f) {
+        volatile WIDE_FLOAT durationMs;
+
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         ent->nextthink = coduo_int32_from_bits((uint32_t)level.time + TRIGGER_HURT_TIMER_THINK_MS);
         ent->think = hurt_think;
         /* 0x7695f..0x76978: fild level.time joins the 80-bit chain directly;
          * the only rounding is the final store to the end-time slot. */
-        volatile WIDE_FLOAT durationMs =
-            (WIDE_FLOAT)*game_compat_trigger_hurt_duration_seconds(ent) * TRIGGER_HURT_DURATION_SCALE;
+        durationMs = (WIDE_FLOAT)*game_compat_trigger_hurt_duration_seconds(ent) * TRIGGER_HURT_DURATION_SCALE;
         *game_compat_trigger_hurt_end_time(ent) = (float)(durationMs + (WIDE_FLOAT)level.time);
     }
 }

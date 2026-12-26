@@ -46,20 +46,12 @@ void Con_ClearMessageWindow(console_message_window_t *window)
  * Name: exact same-module Mac symbol Con_ClearNotify. */
 void Con_ClearNotify(void)
 {
-    coduomp_con_zero_dwords(
-        con_gameMessageWindow.lineStartTimes,
-        (uint32_t)con_gameMessageWindow.lineCapacity);
-    coduomp_con_zero_dwords(
-        con_gameMessageWindow.lineEndTimes,
-        (uint32_t)con_gameMessageWindow.lineCapacity);
+    coduomp_con_zero_dwords(con_gameMessageWindow.lineStartTimes, (uint32_t)con_gameMessageWindow.lineCapacity);
+    coduomp_con_zero_dwords(con_gameMessageWindow.lineEndTimes, (uint32_t)con_gameMessageWindow.lineCapacity);
     con_gameMessageWindow.activeLineIndex = 0;
 
-    coduomp_con_zero_dwords(
-        con_boldGameMessageWindow.lineStartTimes,
-        (uint32_t)con_boldGameMessageWindow.lineCapacity);
-    coduomp_con_zero_dwords(
-        con_boldGameMessageWindow.lineEndTimes,
-        (uint32_t)con_boldGameMessageWindow.lineCapacity);
+    coduomp_con_zero_dwords(con_boldGameMessageWindow.lineStartTimes, (uint32_t)con_boldGameMessageWindow.lineCapacity);
+    coduomp_con_zero_dwords(con_boldGameMessageWindow.lineEndTimes, (uint32_t)con_boldGameMessageWindow.lineCapacity);
     con_boldGameMessageWindow.activeLineIndex = 0;
 }
 

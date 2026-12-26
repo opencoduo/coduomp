@@ -37,11 +37,11 @@ void Item_SetScreenCoords(itemDef_t *item, float x, float y)
         effectiveY = (WIDE_FLOAT)y + item->window.borderSize;
     }
 
+    item->window.rect.x = x + item->window.rectClient.x;
+    item->window.rect.y = (float)(effectiveY + item->window.rectClient.y);
     item->window.rect.w = item->window.rectClient.w;
     item->window.rect.h = item->window.rectClient.h;
-    item->window.rect.x = x + item->window.rectClient.x;
-    item->window.rect.y =
-        (float)(effectiveY + item->window.rectClient.y);
+
     item->textRect.w = 0.0f;
     item->textRect.h = 0.0f;
 }
@@ -68,23 +68,22 @@ void Item_UpdatePosition(itemDef_t *item)
 
 void Menu_UpdatePosition(menuDef_t *menu)
 {
-    WIDE_FLOAT menuX;
-    WIDE_FLOAT menuY;
-    int32_t index;
+    int32_t i;
+    WIDE_FLOAT x, y;
 
     if (menu == NULL) {
         return;
     }
 
-    menuX = menu->window.rect.x;
-    menuY = menu->window.rect.y;
+    x = menu->window.rect.x;
+    y = menu->window.rect.y;
     if (menu->window.border != 0) {
-        menuX += menu->window.borderSize;
-        menuY += menu->window.borderSize;
+        x += menu->window.borderSize;
+        y += menu->window.borderSize;
     }
 
-    for (index = 0; index < menu->itemCount; ++index) {
-        itemDef_t *item = menu->items[index];
+    for (i = 0; i < menu->itemCount; i++) {
+        itemDef_t *item = menu->items[i];
         WIDE_FLOAT itemX;
         float itemY;
 
@@ -92,23 +91,21 @@ void Menu_UpdatePosition(menuDef_t *menu)
             continue;
         }
 
-        itemX = menuX;
+        itemX = x;
         /* Both originals round Y once per item while retaining X in the x87
          * stack across the item-border adjustment. */
-        itemY = (float)menuY;
+        itemY = (float)y;
         if (item->window.border != 0) {
             itemX += item->window.borderSize;
-            itemY = (float)(menuY + item->window.borderSize);
+            itemY = (float)(y + item->window.borderSize);
         }
 
-        item->window.rect.x =
-            (float)(itemX + item->window.rectClient.x);
+        item->window.rect.x = (float)(itemX + item->window.rectClient.x);
         item->window.rect.w = item->window.rectClient.w;
         item->window.rect.h = item->window.rectClient.h;
         item->textRect.w = 0.0f;
         item->textRect.h = 0.0f;
-        item->window.rect.y =
-            (float)((WIDE_FLOAT)itemY + item->window.rectClient.y);
+        item->window.rect.y = (float)((WIDE_FLOAT)itemY + item->window.rectClient.y);
     }
 }
 
@@ -117,27 +114,16 @@ rectDef_t *Item_CorrectedTextRect(itemDef_t *item)
     /* Each original module owns one 16-byte static scratch rectangle
      * (cgame 0x30133c18, UI 0x401c35e8).  Every caller consumes the returned
      * pointer immediately; no caller retains or publishes it. */
-    static rectDef_t correctedTextRect;
+    static rectDef_t rect;
 
-    correctedTextRect.x = 0.0f;
-    correctedTextRect.y = 0.0f;
-    correctedTextRect.w = 0.0f;
-    correctedTextRect.h = 0.0f;
-    if (item != NULL) {
-        uint32_t heightBits;
-        qboolean hasWidth;
-
-        memcpy(&correctedTextRect.x, &item->textRect.x, sizeof(uint32_t));
-        memcpy(&correctedTextRect.y, &item->textRect.y, sizeof(uint32_t));
-        memcpy(&correctedTextRect.w, &item->textRect.w, sizeof(uint32_t));
-        memcpy(&heightBits, &item->textRect.h, sizeof(heightBits));
-        hasWidth = correctedTextRect.w != 0.0f;
-        memcpy(&correctedTextRect.h, &heightBits, sizeof(heightBits));
-        if (hasWidth) {
-            correctedTextRect.y -= correctedTextRect.h;
+    memset(&rect, 0, sizeof(rectDef_t));
+    if (item) {
+        rect = item->textRect;
+        if (rect.w) {
+            rect.y -= rect.h;
         }
     }
-    return &correctedTextRect;
+    return &rect;
 }
 
 void ToWindowCoords(float *x, float *y, const windowDef_t *window)

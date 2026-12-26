@@ -52,33 +52,32 @@
 
 void CG_AddPacketEntities(void)
 {
-    int i;
+    int32_t num;
+    struct DObj_s *obj;
+    centity_t *cent;
 
     /* 3001f817: trap(0x97) — invalidate the client DObj skeleton cache for the
      * new frame (id only pushed, ADD ESP,4). */
     trap_DObjInvalidateSkels();
 
     /* First pass: advance each incoming-snapshot entity's DObj animation.
-     * 3001f822: EAX = cg.nextSnap; ECX = cg.nextSnap->numEntities. EBX = i (loop
-     * counter), ESI = i*0xf4 byte offset into entities[]. */
-    for (i = 0; i < cg.nextSnap->numEntities; i++) {
-        /* 3001f840: entityNum = cg.nextSnap->entities[i].number. */
-        int32_t entityNum = cg.nextSnap->entities[i].number;
-
-        /* 3001f847: dObjHandle = trap(0xa5, entityNum) (ADD ESP,8). */
-        struct DObj_s *dObjHandle = trap_GetDObj(entityNum);
-        if (dObjHandle != 0) {
+     * 3001f822: EAX = cg.nextSnap; ECX = cg.nextSnap->numEntities. EBX = num (loop
+     * counter), ESI = num*0xf4 byte offset into entities[]. */
+    for (num = 0; num < cg.nextSnap->numEntities; num++) {
+        /* 3001f840: entity number = cg.nextSnap->entities[num].number.
+         * 3001f847: obj = trap(0xa5, entity number) (ADD ESP,8). */
+        obj = trap_GetDObj(cg.nextSnap->entities[num].number);
+        if (obj) {
             /* 3001f85a: advance the animation by cg.frametime seconds. FILD
-             * cg.frametime; FMUL 0.001f; trap(0x98, dObjHandle, dtSeconds). */
+             * cg.frametime; FMUL 0.001f; trap(0x98, obj, dtSeconds). */
             float frameMilliseconds = (float)cg.frametime;
-            float dtSeconds = (float)(
-                (WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
-            trap_DObjUpdateInfo(dObjHandle, dtSeconds);
+            float dtSeconds = (float)((WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
+            trap_DObjUpdateInfo(obj, dtSeconds);
 
-            /* 3001f883: re-read cg.nextSnap->entities[i].number into EDI, then
-             * CG_ProcessClientNoteTracks(entityNum) (CALL 0x3001f760). The reload
+            /* 3001f883: re-read cg.nextSnap->entities[num].number into EDI, then
+             * CG_ProcessClientNoteTracks(entity number) (CALL 0x3001f760). The reload
              * is the compiler re-fetching the entity number across the trap call. */
-            CG_ProcessClientNoteTracks(cg.nextSnap->entities[i].number);
+            CG_ProcessClientNoteTracks(cg.nextSnap->entities[num].number);
         }
     }
 
@@ -97,15 +96,14 @@ void CG_AddPacketEntities(void)
 
         /* Integer masked-and-scaled products (0x168 == 360). Written before the
          * FILD/FDIV so the exact 32-bit multiply is preserved. */
-        int32_t spin0 = (t & 0xfff) * 360;
-        int32_t spin1 = (t & 0x7ff) * 360;
-        int32_t spin2 = (t & 0x3ff) * 360;
+        int32_t spin0 = (t & 4095) * 360;
+        int32_t spin1 = (t & 2047) * 360;
+        int32_t spin2 = (t & 1023) * 360;
 
         /* Each FILD result is first rounded through the shared float scratch.
          * The first FDIV result remains live on x87 through the six zero stores. */
         float spin0AsFloat = (float)spin0;
-        WIDE_FLOAT yaw0Carrier =
-            (WIDE_FLOAT)spin0AsFloat / (WIDE_FLOAT)4095.0f;
+        WIDE_FLOAT yaw0Carrier = (WIDE_FLOAT)spin0AsFloat / (WIDE_FLOAT)4095.0f;
 
         /* 3001f901: cg.shakeExternAmplitude cleared to 0 (MOV [0x3048b5c0],EBP with
          * EBP==0). Consumed by CG_CalcViewShake (0x3001b550), which merges it as an
@@ -125,14 +123,12 @@ void CG_AddPacketEntities(void)
         /* 3001f93f/3001f94d: o1.angles.yaw = spin1 / 2048.0f. */
         {
             float spin1AsFloat = (float)spin1;
-            o1->angles[1] = (float)(
-                (WIDE_FLOAT)spin1AsFloat / (WIDE_FLOAT)2048.0f);
+            o1->angles[1] = (float)((WIDE_FLOAT)spin1AsFloat / (WIDE_FLOAT)2048.0f);
         }
         /* 3001f95b/3001f965: o2.angles.yaw = spin2 / 1024.0f. */
         {
             float spin2AsFloat = (float)spin2;
-            o2->angles[1] = (float)(
-                (WIDE_FLOAT)spin2AsFloat / (WIDE_FLOAT)1024.0f);
+            o2->angles[1] = (float)((WIDE_FLOAT)spin2AsFloat / (WIDE_FLOAT)1024.0f);
         }
 
         /* 3001f96b: AngleVectors(o0.angles, forward=o0.forward, right=tmp,
@@ -168,32 +164,28 @@ void CG_AddPacketEntities(void)
      * template. Register ABI: es=ESI=&cg.predictedPlayerEntity.nextState,
      * ps=EDI=cg.predictedPlayerState (0x304831c4), snap=EAX=0. The template lives at
      * 0x304877bc, the source of the MOVSD.REP copy just below. */
-    BG_PlayerStateToEntityState(&cg.predictedPlayerState,
-                                &cg.predictedPlayerEntity.nextState, qfalse);
+    BG_PlayerStateToEntityState(&cg.predictedPlayerState, &cg.predictedPlayerEntity.nextState, qfalse);
 
     /* 3001fa41: MOVSD.REP of 0x3d (=61) dwords from the template (0x304877bc) into
      * cg.predictedPlayerEntity (0x304876c8). 61 dwords == 244 bytes == one
      * entityState_t / the leading currentState of the centity. */
-    memcpy(&cg.predictedPlayerEntity, &cg.predictedPlayerEntity.nextState,
-           sizeof(cg.predictedPlayerEntity.nextState));
+    memcpy(&cg.predictedPlayerEntity.currentState, &cg.predictedPlayerEntity.nextState, sizeof(entityState_t));
 
     /* 3001fa52..3001fad6: this whole stage runs ONLY when the local player has a
      * live first-person DObj (ps.playerStateFlags & 0xc0000). The JZ at 0x3001fa5e
      * jumps past the entire block (including the predicted-entity add below) to the
      * second entity loop at 0x3001fadb. cg.nextSnap->ps.playerStateFlags is
      * ps.playerStateFlags at snapshot+0x18; clientNum is at +0xe0. */
-    if ((cg.nextSnap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0) {
-        /* 3001fa60: dObjHandle = trap(0xa5, cg.nextSnap->ps.psClientNum). */
-        struct DObj_s *dObjHandle =
-            trap_GetDObj(cg.nextSnap->ps.psClientNum);
+    if (cg.nextSnap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) {
+        /* 3001fa60: obj = trap(0xa5, cg.nextSnap->ps.psClientNum). */
+        obj = trap_GetDObj(cg.nextSnap->ps.psClientNum);
         /* 3001fa77: JZ 0x3001fab6 — a zero handle skips only the anim-advance and
          * falls into the predicted-entity add. */
-        if (dObjHandle != 0) {
+        if (obj) {
             /* 3001fa79: advance by cg.frametime seconds (same idiom as loop 1). */
             float frameMilliseconds = (float)cg.frametime;
-            float dtSeconds = (float)(
-                (WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
-            trap_DObjUpdateInfo(dObjHandle, dtSeconds);
+            float dtSeconds = (float)((WIDE_FLOAT)frameMilliseconds * (WIDE_FLOAT)0.001f);
+            trap_DObjUpdateInfo(obj, dtSeconds);
             /* 3001faa2: CG_ProcessClientNoteTracks(cg.nextSnap->ps.psClientNum). */
             CG_ProcessClientNoteTracks(cg.nextSnap->ps.psClientNum);
         }
@@ -212,12 +204,11 @@ void CG_AddPacketEntities(void)
     }
 
     /* Second pass: add every snapshot entity to the scene.
-     * 3001fadb: reload EAX=cg.nextSnap, ECX=numEntities. EBX = i, EDI = i*0xf4. */
-    for (i = 0; i < cg.nextSnap->numEntities; i++) {
-        /* 3001faf0: cent = &cg_entities[ cg.nextSnap->entities[i].number ]
+     * 3001fadb: reload EAX=cg.nextSnap, ECX=numEntities. EBX = num, EDI = num*0xf4. */
+    for (num = 0; num < cg.nextSnap->numEntities; num++) {
+        /* 3001faf0: cent = &cg_entities[ cg.nextSnap->entities[num].number ]
          * (stride 0x288, base 0x3048c6e0 — the established cg_entities[] view). */
-        centity_t *cent = cg_entities +
-                               cg.nextSnap->entities[i].number;
+        cent = &cg_entities[cg.nextSnap->entities[num].number];
 
         /* 3001fb03: only ordinary entity types below ET_EVENTS are added. */
         if (cent->currentState.eType < ET_EVENTS) {
@@ -231,16 +222,13 @@ void CG_AddPacketEntities(void)
     /* 3001fb2f: finalize the special view/local DObj. Requires the index in
      * [0, MAX_GENTITIES) and the draw-inhibit gate clear; then fetch its handle and
      * commit it if valid. The signed compares JL/JGE prove a signed index range. */
-    if (cg_dumpAnims.integer >= 0 &&
-        cg_dumpAnims.integer < MAX_GENTITIES &&
-        cg_paused.integer == 0) {
-        /* 3001fb47: handle = trap(0xa5, cg_dumpAnims.integer). */
-        struct DObj_s *dObjHandle =
-            trap_GetDObj(cg_dumpAnims.integer);
-        if (dObjHandle != 0) {
-            /* 3001fb5a: trap(0x9b, handle) — display the selected DObj's
+    if (cg_dumpAnims.integer >= 0 && cg_dumpAnims.integer < MAX_GENTITIES && !cg_paused.integer) {
+        /* 3001fb47: obj = trap(0xa5, cg_dumpAnims.integer). */
+        obj = trap_GetDObj(cg_dumpAnims.integer);
+        if (obj) {
+            /* 3001fb5a: trap(0x9b, obj) — display the selected DObj's
              * animation diagnostics. */
-            cgame_syscall(CG_DOBJ_DISPLAY_ANIM, dObjHandle);
+            trap_DObjDisplayAnim(obj);
         }
     }
 }

@@ -50,11 +50,11 @@ void CG_SetInitialSnapshot(snapshot_t *snap)
     /* 0x3048c8c8 is cg_entities[0]+0x1e8. The loop walks that field with the
      * entity stride to the 0x3052e8c8 sentinel, exactly MAX_GENTITIES times. */
     for (i = 0; i < MAX_GENTITIES; i++) {
-        cg_entities[i].currentValid = 0;
+        cg_entities[i].currentValid = qfalse;
     }
 
     /* trap(0xdb, 1.0f_bits, 0): restore full master volume immediately. */
-    cgame_syscall(CG_MSS_FADE_ALL_SOUNDS, CG_FloatBits(1.0f), 0);
+    trap_MSS_FadeAllSounds(1.0f, 0);
 
     /* Tail call into the next snapshot-transition stage (0x30034d40). */
     CG_Respawn();

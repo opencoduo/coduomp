@@ -57,52 +57,41 @@
 
 void CG_TileClear(void)
 {
-    /* 0x3001d160..0x3001d186 load x, width, vidWidth, vidHeight, y, height in
-     * exactly this order before testing the captured x. */
-    int32_t rx = coduo_int32_from_bits((uint32_t)cg.refdef.x);
-    int32_t rw = coduo_int32_from_bits((uint32_t)cg.refdef.width);
-    int32_t vidWidth  = cgs.glconfig.vidWidth;
-    int32_t vidHeight = cgs.glconfig.vidHeight;
-    int32_t ry = coduo_int32_from_bits((uint32_t)cg.refdef.y);
-    int32_t rh = coduo_int32_from_bits((uint32_t)cg.refdef.height);
+    int32_t top, bottom, left, right;
+    int32_t w, h;
+
+    /* 0x3001d160..0x3001d186: the machine code loads x, width, vidWidth,
+     * vidHeight, y, height in this order before testing the captured x. */
+    w = cgs.glconfig.vidWidth;
+    h = cgs.glconfig.vidHeight;
 
     // Full-screen 3D view: nothing outside it to clear.
-    if (rx == 0 && ry == 0 && rw == vidWidth && rh == vidHeight) {
+    if (cg.refdef.x == 0 && cg.refdef.y == 0 && cg.refdef.width == w && cg.refdef.height == h) {
         return;
     }
 
-    // Precomputed inclusive right/bottom edges (rx+rw-1, ry+rh-1), matching the two
+    // Precomputed inclusive right/bottom edges (x+width-1, y+height-1), matching the two
     // LEA instructions; computed with 32-bit wrapping semantics.
-    int32_t edgeXR = coduo_int32_from_bits((uint32_t)rx + (uint32_t)rw - 1u);
-    int32_t edgeYB = coduo_int32_from_bits((uint32_t)ry + (uint32_t)rh - 1u);
+    top = cg.refdef.y;
+    bottom = coduo_int32_from_bits((uint32_t)top + (uint32_t)cg.refdef.height - 1u);
+    left = cg.refdef.x;
+    right = coduo_int32_from_bits((uint32_t)left + (uint32_t)cg.refdef.width - 1u);
 
-    int32_t hShader = (int32_t)cgs.media.backTileShader;
+    // CALL1 (0x3001d1b5): top strip. args (arg0..arg3) = (0, 0, w, top).
+    CG_TileClearBox((int32_t)cgs.media.backTileShader, 0, 0, w, top);
 
-    // CALL1 (0x3001d1b5): top strip. args (arg0..arg3) = (0, 0, vidWidth, ry).
-    CG_TileClearBox(hShader, 0, 0, vidWidth, ry);
+    // CALL2 (0x3001d1c6): bottom strip. args = (0, bottom, w, h-bottom).
+    CG_TileClearBox((int32_t)cgs.media.backTileShader, 0, bottom, w, coduo_int32_from_bits((uint32_t)h - (uint32_t)bottom));
 
-    // CALL2 (0x3001d1c6): bottom strip. args = (0, edgeYB, vidWidth, vidHeight-edgeYB).
-    hShader = (int32_t)cgs.media.backTileShader;
-    CG_TileClearBox(hShader, 0, edgeYB, vidWidth,
-                    coduo_int32_from_bits((uint32_t)vidHeight -
-                                     (uint32_t)edgeYB));
+    // CALL3 (0x3001d1dc): left strip. args = (0, top, left, height).
+    // (arg2 = left via ECX reloaded from the spilled x at [ESP+0x30]; EDI recomputed
+    //  as (bottom - top) + 1 = height.)
+    CG_TileClearBox((int32_t)cgs.media.backTileShader, 0, top, left,
+                    coduo_int32_from_bits((uint32_t)bottom - (uint32_t)top + 1u));
 
-    // CALL3 (0x3001d1dc): left strip. args = (0, ry, rx, rh).
-    // (arg2 = rx via ECX reloaded from the spilled rx at [ESP+0x30]; EDI recomputed
-    //  as (edgeYB - ry) + 1 = rh.)
-    {
-        int32_t leftX = rx;
-        hShader = (int32_t)cgs.media.backTileShader;
-        int32_t leftHeight = coduo_int32_from_bits(
-            (uint32_t)edgeYB - (uint32_t)ry + 1u);
-        CG_TileClearBox(hShader, 0, ry, leftX, leftHeight);
-
-        // CALL4 (0x3001d1f0): right strip. args = (edgeXR, ry, vidWidth-edgeXR, rh).
-        // (arg0/EAX = edgeXR reloaded from the spilled rx+rw-1 at [ESP+0x44];
-        //  arg2 = vidWidth - edgeXR via SUB EBX,EAX.)
-        int32_t rightWidth = coduo_int32_from_bits(
-            (uint32_t)vidWidth - (uint32_t)edgeXR);
-        hShader = (int32_t)cgs.media.backTileShader;
-        CG_TileClearBox(hShader, edgeXR, ry, rightWidth, leftHeight);
-    }
+    // CALL4 (0x3001d1f0): right strip. args = (right, top, w-right, height).
+    // (arg0/EAX = right reloaded from the spilled x+width-1 at [ESP+0x44];
+    //  arg2 = w - right via SUB EBX,EAX.)
+    CG_TileClearBox((int32_t)cgs.media.backTileShader, right, top, coduo_int32_from_bits((uint32_t)w - (uint32_t)right),
+                    coduo_int32_from_bits((uint32_t)bottom - (uint32_t)top + 1u));
 }

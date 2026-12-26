@@ -51,7 +51,7 @@ extern size_t xanim_bytes;
 extern uint16_t xanim_rootTreeHandle;
 extern uint16_t xanimDefaultPartRemapHandle;
 
-int32_t FS_ReadFile(const char *path, void **buffer);
+int32_t FS_ReadFile(const char *qpath, void **buffer);
 void FS_FreeFile(void *buffer);
 uint16_t SL_GetStringOfLen(const char *text, uint8_t user, size_t size,
                            int32_t type);

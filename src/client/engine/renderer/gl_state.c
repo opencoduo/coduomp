@@ -8,7 +8,6 @@
  * Name: same-module Mac symbol GL_Bind. */
 void GL_Bind(image_t *image)
 {
-    const int32_t textureUnit = glState.currenttmu;
     uint32_t texnum;
 
     /* The DLL substitutes only the TEXNUM (EDI), never the image pointer (ESI).
@@ -24,16 +23,16 @@ void GL_Bind(image_t *image)
     if (r_nobind->integer != 0 && tr.dlightImage != NULL)
         texnum = tr.dlightImage->texnum;
 
-    if (glState.currentTextureTargets[textureUnit] != image->target) {
-        if (glState.currentTextureTargets[textureUnit] != 0)
-            qglDisable(glState.currentTextureTargets[textureUnit]);
+    if (glState.currentTextureTargets[glState.currenttmu] != image->target) {
+        if (glState.currentTextureTargets[glState.currenttmu] != 0)
+            qglDisable(glState.currentTextureTargets[glState.currenttmu]);
         qglEnable(image->target);
-        glState.currentTextureTargets[textureUnit] = image->target;
+        glState.currentTextureTargets[glState.currenttmu] = image->target;
     }
 
-    if (glState.currenttextures[textureUnit] != texnum) {
+    if (glState.currenttextures[glState.currenttmu] != texnum) {
         image->frameUsed = tr.frameCount;
-        glState.currenttextures[textureUnit] = texnum;
+        glState.currenttextures[glState.currenttmu] = texnum;
         qglBindTexture(image->target, texnum);
     }
 }
@@ -62,14 +61,12 @@ void GL_SetTextureTarget(uint32_t target)
  * Name: same-module Mac symbol GL_SelectTexture. */
 void GL_SelectTexture(int32_t textureUnit)
 {
-    const uint32_t glTextureUnit = GL_TEXTURE0_ARB + (uint32_t)textureUnit;
-
     if (glState.currenttmu != textureUnit) {
-        qglActiveTextureARB(glTextureUnit);
+        qglActiveTextureARB(GL_TEXTURE0_ARB + (uint32_t)textureUnit);
         glState.currenttmu = textureUnit;
     }
     if (glState.currentClientTmu != textureUnit) {
-        qglClientActiveTextureARB(glTextureUnit);
+        qglClientActiveTextureARB(GL_TEXTURE0_ARB + (uint32_t)textureUnit);
         glState.currentClientTmu = textureUnit;
     }
 }
@@ -118,17 +115,22 @@ void GL_Cull(cullType_t cullType)
 
     if (cullType == CT_TWO_SIDED) {
         qglDisable(GL_CULL_FACE);
-        glState.faceCulling = cullType;
-        return;
+    } else {
+        if (glState.faceCulling == CT_TWO_SIDED)
+            qglEnable(GL_CULL_FACE);
+
+        if (cullType == CT_BACK_SIDED) {
+            if (backEnd.viewParms.isMirror)
+                qglCullFace(GL_FRONT);
+            else
+                qglCullFace(GL_BACK);
+        } else {
+            if (backEnd.viewParms.isMirror)
+                qglCullFace(GL_BACK);
+            else
+                qglCullFace(GL_FRONT);
+        }
     }
-
-    if (glState.faceCulling == CT_TWO_SIDED)
-        qglEnable(GL_CULL_FACE);
-
-    if (cullType == CT_BACK_SIDED)
-        qglCullFace(backEnd.viewParms.isMirror ? GL_FRONT : GL_BACK);
-    else
-        qglCullFace(backEnd.viewParms.isMirror ? GL_BACK : GL_FRONT);
 
     glState.faceCulling = cullType;
 }
@@ -138,20 +140,25 @@ void GL_Cull(cullType_t cullType)
  * Name: same-module Mac symbol GL_TexEnv. */
 void GL_TexEnv(int32_t environment)
 {
-    if (glState.texEnv[glState.currenttmu] == environment)
+    if (environment == glState.texEnv[glState.currenttmu])
         return;
 
     glState.texEnv[glState.currenttmu] = environment;
     switch (environment) {
-    case GL_MODULATE:
-    case GL_ADD:
     case GL_REPLACE:
+        qglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+        break;
+    case GL_ADD:
+        qglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_ADD);
+        break;
+    case GL_MODULATE:
+        qglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+        break;
     case GL_DECAL:
-        qglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, environment);
+        qglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
         break;
     default:
-        ri.Error(ERR_DROP, "\x15GL_TexEnv: invalid env '%x' passed\n",
-                 environment);
+        ri.Error(ERR_DROP, "\x15GL_TexEnv: invalid env '%x' passed\n", environment);
         break;
     }
 }
@@ -205,13 +212,18 @@ void GL_State(uint32_t stateBits)
             qglDepthFunc(GL_LEQUAL);
     }
 
-    if ((diff & GLS_DEPTHMASK_TRUE) != 0)
-        qglDepthMask((stateBits & GLS_DEPTHMASK_TRUE) != 0);
+    if (diff & GLS_DEPTHMASK_TRUE) {
+        if (stateBits & GLS_DEPTHMASK_TRUE)
+            qglDepthMask(GL_TRUE);
+        else
+            qglDepthMask(GL_FALSE);
+    }
 
-    if ((diff & GLS_POLYMODE_LINE) != 0) {
-        qglPolygonMode(GL_FRONT_AND_BACK,
-                       (stateBits & GLS_POLYMODE_LINE) != 0
-                           ? GL_LINE : GL_FILL);
+    if (diff & GLS_POLYMODE_LINE) {
+        if (stateBits & GLS_POLYMODE_LINE)
+            qglPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        else
+            qglPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
 
     if ((diff & GLS_ATEST_BITS) != 0) {
@@ -247,8 +259,7 @@ void GL_State(uint32_t stateBits)
                     qglDisableClientState(GL_COLOR_ARRAY);
                     glState.clientStateBits &= ~GLS_CLIENT_COLOR_ARRAY;
                 }
-                qglColor3f(tr.identityLight, tr.identityLight,
-                           tr.identityLight);
+                qglColor3f(tr.identityLight, tr.identityLight, tr.identityLight);
                 stateBits &= ~GLS_LIGHTING;
             }
         }
@@ -267,11 +278,9 @@ void GL_State(uint32_t stateBits)
         if ((stateBits & GLS_POLYGON_OFFSET_BITS) != 0) {
             qglEnable(GL_POLYGON_OFFSET_FILL);
             if ((stateBits & GLS_POLYGON_OFFSET) != 0) {
-                qglPolygonOffset(r_offsetFactor->value,
-                                 r_offsetUnits->value);
+                qglPolygonOffset(r_offsetFactor->value, r_offsetUnits->value);
             } else if ((stateBits & GLS_POLYGON_OFFSET_DOUBLE) != 0) {
-                qglPolygonOffset(r_offsetFactor->value * 2.0f,
-                                 r_offsetUnits->value * 2.0f);
+                qglPolygonOffset(r_offsetFactor->value * 2.0f, r_offsetUnits->value * 2.0f);
             } else {
                 qglPolygonOffset(0.0f, r_offsetUnits->value);
             }
@@ -307,64 +316,59 @@ void GL_State(uint32_t stateBits)
 
     glState.glStateBits = stateBits;
 
-    if ((diff & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) == 0)
-        return;
+    if (diff & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) {
+        if (stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) {
+            switch (stateBits & GLS_SRCBLEND_BITS) {
+            case GLS_SRCBLEND_ZERO: sourceFactor = GL_ZERO; break;
+            case GLS_SRCBLEND_ONE: sourceFactor = GL_ONE; break;
+            case GLS_SRCBLEND_DST_COLOR: sourceFactor = GL_DST_COLOR; break;
+            case GLS_SRCBLEND_ONE_MINUS_DST_COLOR:
+                sourceFactor = GL_ONE_MINUS_DST_COLOR;
+                break;
+            case GLS_SRCBLEND_SRC_ALPHA: sourceFactor = GL_SRC_ALPHA; break;
+            case GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA:
+                sourceFactor = GL_ONE_MINUS_SRC_ALPHA;
+                break;
+            case GLS_SRCBLEND_DST_ALPHA: sourceFactor = GL_DST_ALPHA; break;
+            case GLS_SRCBLEND_ONE_MINUS_DST_ALPHA:
+                sourceFactor = GL_ONE_MINUS_DST_ALPHA;
+                break;
+            case GLS_SRCBLEND_ALPHA_SATURATE:
+                sourceFactor = GL_SRC_ALPHA_SATURATE;
+                break;
+            default:
+                sourceFactor = GL_ONE;
+                ri.Error(ERR_DROP, "\x15GL_State: invalid src blend state bits\n");
+                break;
+            }
 
-    if ((stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) == 0) {
-        qglDisable(GL_BLEND);
+            switch (stateBits & GLS_DSTBLEND_BITS) {
+            case GLS_DSTBLEND_ZERO: destinationFactor = GL_ZERO; break;
+            case GLS_DSTBLEND_ONE: destinationFactor = GL_ONE; break;
+            case GLS_DSTBLEND_SRC_COLOR: destinationFactor = GL_SRC_COLOR; break;
+            case GLS_DSTBLEND_ONE_MINUS_SRC_COLOR:
+                destinationFactor = GL_ONE_MINUS_SRC_COLOR;
+                break;
+            case GLS_DSTBLEND_SRC_ALPHA: destinationFactor = GL_SRC_ALPHA; break;
+            case GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA:
+                destinationFactor = GL_ONE_MINUS_SRC_ALPHA;
+                break;
+            case GLS_DSTBLEND_DST_ALPHA: destinationFactor = GL_DST_ALPHA; break;
+            case GLS_DSTBLEND_ONE_MINUS_DST_ALPHA:
+                destinationFactor = GL_ONE_MINUS_DST_ALPHA;
+                break;
+            default:
+                destinationFactor = GL_ONE;
+                ri.Error(ERR_DROP, "\x15GL_State: invalid dst blend state bits\n");
+                break;
+            }
+
+            /* 0x004be0c5 enables blending after both factor switches. */
+            qglEnable(GL_BLEND);
+            qglBlendFunc(sourceFactor, destinationFactor);
+        } else {
+            qglDisable(GL_BLEND);
+        }
         R_SetFogColor();
-        return;
     }
-
-    switch (stateBits & GLS_SRCBLEND_BITS) {
-    case GLS_SRCBLEND_ZERO: sourceFactor = GL_ZERO; break;
-    case GLS_SRCBLEND_ONE: sourceFactor = GL_ONE; break;
-    case GLS_SRCBLEND_DST_COLOR: sourceFactor = GL_DST_COLOR; break;
-    case GLS_SRCBLEND_ONE_MINUS_DST_COLOR:
-        sourceFactor = GL_ONE_MINUS_DST_COLOR;
-        break;
-    case GLS_SRCBLEND_SRC_ALPHA: sourceFactor = GL_SRC_ALPHA; break;
-    case GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA:
-        sourceFactor = GL_ONE_MINUS_SRC_ALPHA;
-        break;
-    case GLS_SRCBLEND_DST_ALPHA: sourceFactor = GL_DST_ALPHA; break;
-    case GLS_SRCBLEND_ONE_MINUS_DST_ALPHA:
-        sourceFactor = GL_ONE_MINUS_DST_ALPHA;
-        break;
-    case GLS_SRCBLEND_ALPHA_SATURATE:
-        sourceFactor = GL_SRC_ALPHA_SATURATE;
-        break;
-    default:
-        sourceFactor = GL_ONE;
-        ri.Error(ERR_DROP,
-                 "\x15GL_State: invalid src blend state bits\n");
-        break;
-    }
-
-    switch (stateBits & GLS_DSTBLEND_BITS) {
-    case GLS_DSTBLEND_ZERO: destinationFactor = GL_ZERO; break;
-    case GLS_DSTBLEND_ONE: destinationFactor = GL_ONE; break;
-    case GLS_DSTBLEND_SRC_COLOR: destinationFactor = GL_SRC_COLOR; break;
-    case GLS_DSTBLEND_ONE_MINUS_SRC_COLOR:
-        destinationFactor = GL_ONE_MINUS_SRC_COLOR;
-        break;
-    case GLS_DSTBLEND_SRC_ALPHA: destinationFactor = GL_SRC_ALPHA; break;
-    case GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA:
-        destinationFactor = GL_ONE_MINUS_SRC_ALPHA;
-        break;
-    case GLS_DSTBLEND_DST_ALPHA: destinationFactor = GL_DST_ALPHA; break;
-    case GLS_DSTBLEND_ONE_MINUS_DST_ALPHA:
-        destinationFactor = GL_ONE_MINUS_DST_ALPHA;
-        break;
-    default:
-        destinationFactor = GL_ONE;
-        ri.Error(ERR_DROP,
-                 "\x15GL_State: invalid dst blend state bits\n");
-        break;
-    }
-
-    /* 0x004be0c5 enables blending after both factor switches. */
-    qglEnable(GL_BLEND);
-    qglBlendFunc(sourceFactor, destinationFactor);
-    R_SetFogColor();
 }

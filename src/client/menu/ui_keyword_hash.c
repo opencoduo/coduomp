@@ -26,46 +26,41 @@ enum {
  */
 int32_t KeywordHash_Key(const char *keyword)
 {
-    uint32_t sum = 0;
-    int32_t weight = KEYWORD_HASH_START_WEIGHT;
-    uint32_t mixed;
+    uint32_t hash;
+    int32_t i, c;
 
-    while (*keyword != '\0') {
-        int32_t character = (int8_t)*keyword++;
-
-        if (character >= 'A' && character <= 'Z') {
-            character += 'a' - 'A';
+    hash = 0;
+    for (i = 0; keyword[i] != '\0'; i++) {
+        c = (int8_t)keyword[i];
+        if (Q_isupper(c)) {
+            hash += (uint32_t)((c + ('a' - 'A')) * (KEYWORD_HASH_START_WEIGHT + i));
+        } else {
+            hash += (uint32_t)(c * (KEYWORD_HASH_START_WEIGHT + i));
         }
-        sum += (uint32_t)(character * weight++);
     }
-
-    mixed = (uint32_t)coduo_int32_sar(
-                sum, KEYWORD_HASH_MIX_SHIFT) ^ sum;
-    mixed = (uint32_t)coduo_int32_sar(
-                mixed, KEYWORD_HASH_MIX_SHIFT) ^ sum;
-    return (int32_t)(mixed & KEYWORD_HASH_MASK);
+    hash = (uint32_t)coduo_int32_sar((uint32_t)coduo_int32_sar(hash, KEYWORD_HASH_MIX_SHIFT) ^ hash, KEYWORD_HASH_MIX_SHIFT) ^ hash;
+    return (int32_t)(hash & KEYWORD_HASH_MASK);
 }
 
-void KeywordHash_Add(keywordHash_t **hashTable, keywordHash_t *keyword)
+void KeywordHash_Add(keywordHash_t **table, keywordHash_t *key)
 {
-    const int32_t hash = KeywordHash_Key(keyword->keyword);
+    int32_t hash;
 
-    keyword->next = hashTable[hash];
-    hashTable[hash] = keyword;
+    hash = KeywordHash_Key(key->keyword);
+    key->next = table[hash];
+    table[hash] = key;
 }
 
-keywordHash_t *KeywordHash_Find(keywordHash_t *const *hashTable,
-                                const char *keyword)
+keywordHash_t *KeywordHash_Find(keywordHash_t *const *table, const char *keyword)
 {
-    keywordHash_t *entry = hashTable[KeywordHash_Key(keyword)];
+    keywordHash_t *key;
+    int32_t hash;
 
-    while (entry != NULL) {
-        if (entry->keyword != NULL && keyword != NULL &&
-            Q_stricmpn(keyword, entry->keyword,
-                       KEYWORD_FIND_COMPARE_LIMIT) == 0) {
-            return entry;
+    hash = KeywordHash_Key(keyword);
+    for (key = table[hash]; key; key = key->next) {
+        if (key->keyword && keyword && !Q_stricmpn(keyword, key->keyword, KEYWORD_FIND_COMPARE_LIMIT)) {
+            return key;
         }
-        entry = entry->next;
     }
     return NULL;
 }

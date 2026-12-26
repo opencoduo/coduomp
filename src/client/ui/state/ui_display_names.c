@@ -8,7 +8,7 @@ const char *UI_GetMapDisplayName(const char *mapName)
 {
     enum { UI_DISPLAY_NAME_COMPARE_LIMIT = 99999 };
 
-    for (int32_t index = 0; index < ui_mapCount; ++index) {
+    for (int32_t index = 0; index < uiInfo.mapCount; ++index) {
         const char *candidate = ui_maps[index].mapName;
 
         if (mapName != NULL && candidate != NULL &&
@@ -28,13 +28,13 @@ const char *UI_GetGameTypeDisplayName(const char *gameType)
 {
     enum { UI_DISPLAY_NAME_COMPARE_LIMIT = 99999 };
 
-    for (int32_t index = 0; index < ui_gameTypeCount; ++index) {
-        const char *candidate = ui_gameTypes[index].gameType;
+    for (int32_t index = 0; index < uiInfo.numGameTypes; ++index) {
+        const char *candidate = uiInfo.gameTypes[index].gameType;
 
         if (gameType != NULL && candidate != NULL &&
             Q_stricmpn(candidate, gameType,
                        UI_DISPLAY_NAME_COMPARE_LIMIT) == 0) {
-            return ui_gameTypes[index].displayName;
+            return uiInfo.gameTypes[index].displayName;
         }
     }
 

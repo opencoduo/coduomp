@@ -32,9 +32,8 @@ void Com_Printf(const char *format, ...);
 
 qboolean ItemParse_columns(itemDef_t *item, int handle)
 {
+    int num, i;
     listBoxDef_t *listPtr;
-    int numColumns;
-    int i;
 
     /* 0x30059681: Item_ValidateTypeData(item, handle) — allocate the listbox
      * typeData payload once (caller-cleaned stack arg). */
@@ -42,54 +41,43 @@ qboolean ItemParse_columns(itemDef_t *item, int handle)
 
     /* 0x30059686: reload typeData after validation; 0x3005968f/0x30059691:
      * fail (return qfalse) if it is still NULL. */
-    listPtr = (listBoxDef_t *)item->typeData;
-    if (listPtr == 0) {
+    if (!item->typeData)
         return qfalse;
-    }
 
     /* 0x30059693: require the committed type to be ITEM_TYPE_LISTBOX; otherwise
      * emit the menu error and return qfalse. */
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
+    listPtr = Item_GetListBoxDef(item);
+    if (!listPtr)
         return qfalse;
-    }
 
     /* 0x300596b6: parse the column count. */
-    if (!PC_Int_Parse(handle, &numColumns)) {
+    if (PC_Int_Parse(handle, &num)) {
+        /* 0x300596c3: clamp num to MAX_LB_COLUMNS (JLE keeps <= 16 as-is). */
+        if (num > MAX_LB_COLUMNS) {
+            num = MAX_LB_COLUMNS;
+        }
+
+        /* 0x300596d9: commit the (clamped) count. */
+        listPtr->numColumns = num;
+
+        /* 0x300596d7/0x300596dc: signed test — a non-positive count parses nothing
+         * and still succeeds. The loop index (EBP) is a signed compare (JL). */
+        for (i = 0; i < num; i++) {
+            int pos, width, maxChars;
+
+            /* 0x300596e5 / 0x300596f2 / 0x300596ff: three ints per column, in call
+             * order pos, width, maxChars; any failure returns qfalse. */
+            if (PC_Int_Parse(handle, &pos) && PC_Int_Parse(handle, &width) && PC_Int_Parse(handle, &maxChars)) {
+                /* 0x30059714/0x3005971b/0x3005971d: store this column. */
+                listPtr->columnInfo[i].pos = pos;
+                listPtr->columnInfo[i].width = width;
+                listPtr->columnInfo[i].maxChars = maxChars;
+            } else {
+                return qfalse;
+            }
+        }
+    } else {
         return qfalse;
-    }
-
-    /* 0x300596c3: clamp numColumns to MAX_LB_COLUMNS (JLE keeps <= 16 as-is). */
-    if (numColumns > MAX_LB_COLUMNS) {
-        numColumns = MAX_LB_COLUMNS;
-    }
-
-    /* 0x300596d9: commit the (clamped) count. */
-    listPtr->numColumns = numColumns;
-
-    /* 0x300596d7/0x300596dc: signed test — a non-positive count parses nothing
-     * and still succeeds. The loop index (EBP) is a signed compare (JL). */
-    for (i = 0; i < numColumns; i++) {
-        int pos;
-        int width;
-        int maxChars;
-
-        /* 0x300596e5 / 0x300596f2 / 0x300596ff: three ints per column, in call
-         * order pos, width, maxChars; any failure returns qfalse. */
-        if (!PC_Int_Parse(handle, &pos)) {
-            return qfalse;
-        }
-        if (!PC_Int_Parse(handle, &width)) {
-            return qfalse;
-        }
-        if (!PC_Int_Parse(handle, &maxChars)) {
-            return qfalse;
-        }
-
-        /* 0x30059714/0x3005971b/0x3005971d: store this column. */
-        listPtr->columnInfo[i].pos = pos;
-        listPtr->columnInfo[i].width = width;
-        listPtr->columnInfo[i].maxChars = maxChars;
     }
 
     /* 0x3005972b: return qtrue. */

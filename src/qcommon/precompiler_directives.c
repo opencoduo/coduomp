@@ -52,20 +52,19 @@ static int32_t coduo_pc_f64_to_low_i32(double value)
  * Name: exact same-module Mac symbol PC_ReadLine. */
 qboolean PC_ReadLine(source_t *source, token_t *token)
 {
-    int32_t continuationLines = 0;
+    int32_t crossline;
 
-    while (PC_ReadSourceToken(source, token) != qfalse) {
-        if (token->linesCrossed > continuationLines) {
+    crossline = 0;
+    do {
+        if (!PC_ReadSourceToken(source, token))
+            return qfalse;
+        if (token->linesCrossed > crossline) {
             PC_UnreadSourceToken(source, token);
             return qfalse;
         }
-
-        continuationLines = 1;
-        if (strcmp(token->string, "\\") != 0)
-            return qtrue;
-    }
-
-    return qfalse;
+        crossline = 1;
+    } while (!strcmp(token->string, "\\"));
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00443e20..0x00443e33.
@@ -94,42 +93,37 @@ void PC_ClearTokenWhiteSpace(token_t *token)
  * Name: exact same-module Mac symbol PC_Directive_undef. */
 qboolean PC_Directive_undef(source_t *source)
 {
+    token_t token;
+    define_t *define, *lastdefine;
+    uint32_t hash;
+
     if (source->skip > 0)
         return qtrue;
-
-    token_t token;
-    if (PC_ReadLine(source, &token) == qfalse) {
+    if (!PC_ReadLine(source, &token)) {
         SourceError(source, "undef without name");
         return qfalse;
     }
-
     if (token.type != PC_TOKEN_TYPE_NAME) {
         PC_UnreadSourceToken(source, &token);
         SourceError(source, "expected name, found %s", token.string);
         return qfalse;
     }
-
-    const uint32_t bucket = PC_NameHash(token.string);
-    define_t *previous = NULL;
-    define_t *define = source->defineHash[bucket];
-    while (define != NULL) {
-        if (strcmp(define->name, token.string) == 0) {
-            if ((define->flags & PC_DEFINE_FLAG_BUILTIN) != 0) {
+    hash = PC_NameHash(token.string);
+    for (lastdefine = NULL, define = source->defineHash[hash]; define; define = define->hashNext) {
+        if (!strcmp(define->name, token.string)) {
+            if (define->flags & PC_DEFINE_FLAG_BUILTIN) {
                 SourceWarning(source, "can't undef %s", token.string);
             } else {
-                if (previous == NULL)
-                    source->defineHash[bucket] = define->hashNext;
+                if (lastdefine)
+                    lastdefine->hashNext = define->hashNext;
                 else
-                    previous->hashNext = define->hashNext;
+                    source->defineHash[hash] = define->hashNext;
                 PC_FreeDefine(define);
             }
             break;
         }
-
-        previous = define;
-        define = define->hashNext;
+        lastdefine = define;
     }
-
     return qtrue;
 }
 
@@ -138,52 +132,40 @@ qboolean PC_Directive_undef(source_t *source)
  * Name: exact same-module Mac symbol PC_Directive_define. */
 qboolean PC_Directive_define(source_t *source)
 {
+    token_t token, *t, *last;
+    define_t *define;
+
     if (source->skip > 0)
         return qtrue;
-
-    token_t token;
     if (PC_ReadLine(source, &token) == qfalse) {
         SourceError(source, "#define without name");
         return qfalse;
     }
-
     if (token.type != PC_TOKEN_TYPE_NAME) {
         PC_UnreadSourceToken(source, &token);
-        SourceError(source, "expected name after #define, found %s",
-                    token.string);
+        SourceError(source, "expected name after #define, found %s", token.string);
         return qfalse;
     }
-
-    define_t *existing =
-        PC_FindHashedDefine(source->defineHash, token.string);
-    if (existing != NULL) {
-        if ((existing->flags & PC_DEFINE_FLAG_BUILTIN) != 0) {
+    define = PC_FindHashedDefine(source->defineHash, token.string);
+    if (define != NULL) {
+        if ((define->flags & PC_DEFINE_FLAG_BUILTIN) != 0) {
             SourceError(source, "can't redefine %s", token.string);
             return qfalse;
         }
-
         SourceWarning(source, "redefinition of %s", token.string);
         PC_UnreadSourceToken(source, &token);
         if (PC_Directive_undef(source) == qfalse)
             return qfalse;
     }
-
-    const size_t nameLength = strlen(token.string);
-    define_t *define;
-    define = GetMemory(sizeof(*define) + nameLength + 1);
+    define = GetMemory(sizeof(*define) + strlen(token.string) + 1);
     memset(define, 0, sizeof(*define));
     define->name = define->nameStorage;
     strcpy(define->name, token.string);
     PC_AddDefineToHash(define, source->defineHash);
-
     if (PC_ReadLine(source, &token) == qfalse)
         return qtrue;
-
-    const qboolean hasFormalParms =
-        PC_WhiteSpaceBeforeToken(&token) == qfalse &&
-        strcmp(token.string, "(") == 0 ? qtrue : qfalse;
-    if (hasFormalParms != qfalse) {
-        token_t *lastParm = NULL;
+    if (PC_WhiteSpaceBeforeToken(&token) == qfalse && strcmp(token.string, "(") == 0) {
+        last = NULL;
         if (PC_CheckTokenString(source, ")") == qfalse) {
             for (;;) {
                 if (PC_ReadLine(source, &token) == qfalse) {
@@ -198,61 +180,52 @@ qboolean PC_Directive_define(source_t *source)
                     SourceError(source, "two the same define parameters");
                     return qfalse;
                 }
-
-                token_t *parm = PC_CopyToken(&token);
-                PC_ClearTokenWhiteSpace(parm);
-                parm->next = NULL;
-                if (lastParm == NULL)
-                    define->parms = parm;
+                t = PC_CopyToken(&token);
+                PC_ClearTokenWhiteSpace(t);
+                t->next = NULL;
+                if (last)
+                    last->next = t;
                 else
-                    lastParm->next = parm;
-                ++define->numParms;
-
+                    define->parms = t;
+                last = t;
+                define->numParms++;
                 if (PC_ReadLine(source, &token) == qfalse) {
-                    SourceError(source,
-                                "define parameters not terminated");
+                    SourceError(source, "define parameters not terminated");
                     return qfalse;
                 }
                 if (strcmp(token.string, ")") == 0)
                     break;
-
-                lastParm = parm;
                 if (strcmp(token.string, ",") != 0) {
                     SourceError(source, "define not terminated");
                     return qfalse;
                 }
             }
         }
-
         if (PC_ReadLine(source, &token) == qfalse)
             return qtrue;
     }
-
-    token_t *lastToken = NULL;
+    last = NULL;
     do {
-        token_t *copy = PC_CopyToken(&token);
-        if (copy->type == PC_TOKEN_TYPE_NAME &&
-            strcmp(copy->string, define->name) == 0) {
+        t = PC_CopyToken(&token);
+        if (t->type == PC_TOKEN_TYPE_NAME && strcmp(t->string, define->name) == 0) {
             SourceError(source, "recursive define (removed recursion)");
-        } else {
-            PC_ClearTokenWhiteSpace(copy);
-            copy->next = NULL;
-            if (lastToken == NULL)
-                define->tokens = copy;
-            else
-                lastToken->next = copy;
-            lastToken = copy;
+            continue;
         }
+        PC_ClearTokenWhiteSpace(t);
+        t->next = NULL;
+        if (last)
+            last->next = t;
+        else
+            define->tokens = t;
+        last = t;
     } while (PC_ReadLine(source, &token) != qfalse);
-
-    if (lastToken == NULL ||
-        (strcmp(define->tokens->string, "##") != 0 &&
-         strcmp(lastToken->string, "##") != 0)) {
-        return qtrue;
+    if (last) {
+        if (strcmp(define->tokens->string, "##") == 0 || strcmp(last->string, "##") == 0) {
+            SourceError(source, "define with misplaced ##");
+            return qfalse;
+        }
     }
-
-    SourceError(source, "define with misplaced ##");
-    return qfalse;
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x004444e0..0x00444682.
@@ -260,55 +233,48 @@ qboolean PC_Directive_define(source_t *source)
  * Name: exact same-module Mac symbol PC_DefineFromString. */
 define_t *PC_DefineFromString(const char *string)
 {
+    script_t *script;
+    source_t src;
+    token_t *t;
+    int32_t res, i;
+    define_t *def;
+
     PC_InitTokenHeap();
-
-    script_t *script =
-        LoadScriptMemory(string, strlen(string), "*extern");
-
-    source_t source;
-    memset(&source, 0, sizeof(source));
-    strncpy(source.filename, "*extern", sizeof(source.filename));
-    source.scriptStack = script;
-    source.defineHash = GetClearedMemory(
-        PC_DEFINE_HASH_BUCKET_COUNT * sizeof(*source.defineHash));
-
-    const qboolean parsed = PC_Directive_define(&source);
-
-    while (source.tokens != NULL) {
-        token_t *token = source.tokens;
-        source.tokens = token->next;
-        PC_FreeToken(token);
+    script = LoadScriptMemory(string, strlen(string), "*extern");
+    memset(&src, 0, sizeof(source_t));
+    strncpy(src.filename, "*extern", sizeof(src.filename));
+    src.scriptStack = script;
+    src.defineHash = GetClearedMemory(PC_DEFINE_HASH_BUCKET_COUNT * sizeof(*src.defineHash));
+    res = PC_Directive_define(&src);
+    for (t = src.tokens; t; t = src.tokens) {
+        src.tokens = src.tokens->next;
+        PC_FreeToken(t);
     }
-
-    define_t *define = NULL;
-    for (int32_t bucket = 0; bucket < PC_DEFINE_HASH_BUCKET_COUNT;
-         ++bucket) {
-        if (source.defineHash[bucket] != NULL) {
-            define = source.defineHash[bucket];
+    def = NULL;
+    for (i = 0; i < PC_DEFINE_HASH_BUCKET_COUNT; i++) {
+        if (src.defineHash[i]) {
+            def = src.defineHash[i];
             break;
         }
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (parsed == qfalse) {
-        for (int32_t bucket = 0; bucket < PC_DEFINE_HASH_BUCKET_COUNT;
-             ++bucket) {
-            while (source.defineHash[bucket] != NULL) {
-                define_t *const failedDefine = source.defineHash[bucket];
-                source.defineHash[bucket] = failedDefine->hashNext;
+    if (!res) {
+        for (i = 0; i < PC_DEFINE_HASH_BUCKET_COUNT; i++) {
+            while (src.defineHash[i] != NULL) {
+                define_t *const failedDefine = src.defineHash[i];
+                src.defineHash[i] = failedDefine->hashNext;
                 PC_FreeDefine(failedDefine);
             }
         }
-        define = NULL;
+        def = NULL;
     }
 
-    FreeMemory(source.defineHash);
+    FreeMemory(src.defineHash);
     FreeScript(script);
-
-    if (parsed == qfalse)
+    if (!res)
         return NULL;
-
-    return define;
+    return def;
 }
 
 /* Source: CoDUOMP.exe 0x00444690..0x004446c0.
@@ -328,12 +294,14 @@ qboolean PC_AddDefineToSource(source_t *source, const char *string)
  * Name: exact same-module Mac symbol PC_AddGlobalDefine. */
 qboolean PC_AddGlobalDefine(const char *string)
 {
-    define_t *define = PC_DefineFromString(string);
-    if (define != NULL) {
-        define->next = globaldefines;
-        globaldefines = define;
-    }
-    return define != NULL ? qtrue : qfalse;
+    define_t *define;
+
+    define = PC_DefineFromString(string);
+    if (!define)
+        return qfalse;
+    define->next = globaldefines;
+    globaldefines = define;
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x004446f0..0x00444713.
@@ -373,15 +341,19 @@ void PC_RemoveAllGlobalDefines(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00444750_00444834.mcode.
  * Name: exact same-module Mac symbol PC_CopyDefine. The source parameter is
  * present in the original API but is not read by the PE implementation. */
-define_t *PC_CopyDefine(source_t *source,
-                           const define_t *define)
+define_t *PC_CopyDefine(source_t *source, const define_t *define)
 {
+    const token_t *token;
+    const token_t *parm;
+    size_t nameLength;
+    define_t *copy;
+    token_t *lastToken;
+    token_t *lastParm;
+
     (void)source;
 
-    const size_t nameLength = strlen(define->name);
-    define_t *copy;
+    nameLength = strlen(define->name);
     copy = GetMemory(sizeof(*copy) + nameLength + 1);
-
     copy->name = copy->nameStorage;
     strcpy(copy->name, define->name);
     copy->flags = define->flags;
@@ -391,28 +363,26 @@ define_t *PC_CopyDefine(source_t *source,
     copy->hashNext = NULL;
     copy->tokens = NULL;
 
-    token_t *lastToken = NULL;
-    for (const token_t *token = define->tokens;
-         token != NULL; token = token->next) {
+    lastToken = NULL;
+    for (token = define->tokens; token != NULL; token = token->next) {
         token_t *tokenCopy = PC_CopyToken(token);
         tokenCopy->next = NULL;
-        if (lastToken == NULL)
-            copy->tokens = tokenCopy;
-        else
+        if (lastToken)
             lastToken->next = tokenCopy;
+        else
+            copy->tokens = tokenCopy;
         lastToken = tokenCopy;
     }
 
     copy->parms = NULL;
-    token_t *lastParm = NULL;
-    for (const token_t *parm = define->parms;
-         parm != NULL; parm = parm->next) {
+    lastParm = NULL;
+    for (parm = define->parms; parm != NULL; parm = parm->next) {
         token_t *parmCopy = PC_CopyToken(parm);
         parmCopy->next = NULL;
-        if (lastParm == NULL)
-            copy->parms = parmCopy;
-        else
+        if (lastParm)
             lastParm->next = parmCopy;
+        else
+            copy->parms = parmCopy;
         lastParm = parmCopy;
     }
 
@@ -424,8 +394,8 @@ define_t *PC_CopyDefine(source_t *source,
  * Name: exact same-module Mac symbol PC_AddGlobalDefinesToSource. */
 void PC_AddGlobalDefinesToSource(source_t *source)
 {
-    for (define_t *define = globaldefines; define != NULL;
-         define = define->next) {
+    define_t *define;
+    for (define = globaldefines; define != NULL; define = define->next) {
         define_t *copy = PC_CopyDefine(source, define);
         PC_AddDefineToHash(copy, source->defineHash);
     }
@@ -437,26 +407,19 @@ void PC_AddGlobalDefinesToSource(source_t *source)
 qboolean PC_Directive_if_def(source_t *source, int32_t type)
 {
     token_t token;
+    qboolean skip;
+
     if (PC_ReadLine(source, &token) == qfalse) {
         SourceError(source, "#ifdef without name");
         return qfalse;
     }
-
     if (token.type != PC_TOKEN_TYPE_NAME) {
         PC_UnreadSourceToken(source, &token);
-        SourceError(source, "expected name after #ifdef, found %s",
-                    token.string);
+        SourceError(source, "expected name after #ifdef, found %s", token.string);
         return qfalse;
     }
-
-    const qboolean undefined =
-        PC_FindHashedDefine(source->defineHash, token.string) == NULL
-            ? qtrue
-            : qfalse;
-    const qboolean isIfdef =
-        type == PC_INDENT_TYPE_IFDEF ? qtrue : qfalse;
-    PC_PushIndent(source, type,
-                  undefined == isIfdef ? qtrue : qfalse);
+    skip = (type == PC_INDENT_TYPE_IFDEF) == (PC_FindHashedDefine(source->defineHash, token.string) == NULL);
+    PC_PushIndent(source, type, skip);
     return qtrue;
 }
 
@@ -524,19 +487,17 @@ qboolean PC_Directive_elif(source_t *source)
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     int32_t type;
     qboolean skip;
-    PC_PopIndent(source, &type, &skip);
+    int32_t value;
 
+    PC_PopIndent(source, &type, &skip);
     if (type == PC_INDENT_TYPE_NONE || type == PC_INDENT_TYPE_ELSE) {
         SourceError(source, "misplaced #elif");
         return qfalse;
     }
-
-    int32_t value;
     if (PC_Evaluate(source, &value, NULL, qtrue) == qfalse)
         return qfalse;
-
-    PC_PushIndent(source, PC_INDENT_TYPE_ELIF,
-                  value == 0 ? qtrue : qfalse);
+    skip = (value == 0);
+    PC_PushIndent(source, PC_INDENT_TYPE_ELIF, skip);
     return qtrue;
 }
 
@@ -596,14 +557,14 @@ qboolean PC_Directive_pragma(source_t *source)
 void UnreadSignToken(source_t *source)
 {
     token_t token;
-    token.string[0] = '-';
-    token.string[1] = '\0';
-    token.type = PC_TOKEN_TYPE_PUNCTUATION;
-    token.subtype = PC_OPERATOR_SUBTRACT;
+
+    token.line = source->scriptStack->line;
     token.whitespaceStart = source->scriptStack->scriptCursor;
     token.whitespaceEnd = source->scriptStack->scriptCursor;
-    token.line = source->scriptStack->line;
     token.linesCrossed = 0;
+    strcpy(token.string, "-");
+    token.type = PC_TOKEN_TYPE_PUNCTUATION;
+    token.subtype = PC_OPERATOR_SUBTRACT;
     (void)PC_UnreadSourceToken(source, &token);
 }
 
@@ -614,26 +575,23 @@ void UnreadSignToken(source_t *source)
 qboolean PC_Directive_eval(source_t *source)
 {
     int32_t value;
-    if (PC_Evaluate(source, &value, NULL, qtrue) == qfalse)
-        return qfalse;
-
     token_t token;
-    const int32_t magnitude = value == INT32_MIN
-                                  ? INT32_MIN
-                                  : (value < 0 ? -value : value);
-    coduo_crt_snprintf(token.string, sizeof(token.string), "%d",
-                         magnitude);
+    int32_t magnitude;
+
+    if (!PC_Evaluate(source, &value, NULL, qtrue))
+        return qfalse;
+    token.line = source->scriptStack->line;
+    token.whitespaceStart = source->scriptStack->scriptCursor;
+    token.whitespaceEnd = source->scriptStack->scriptCursor;
+    token.linesCrossed = 0;
+    magnitude = value == INT32_MIN ? INT32_MIN : (value < 0 ? -value : value);
+    coduo_crt_snprintf(token.string, sizeof(token.string), "%d", magnitude);
     token.type = PC_TOKEN_TYPE_NUMBER;
     token.subtype = PC_TOKEN_SUBTYPE_DECIMAL_INTEGER_LONG;
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     token.intValue = value;
     coduo_pc_store_synthetic_float_from_i32(&token, value);
-    token.whitespaceStart = source->scriptStack->scriptCursor;
-    token.whitespaceEnd = source->scriptStack->scriptCursor;
-    token.line = source->scriptStack->line;
-    token.linesCrossed = 0;
     (void)PC_UnreadSourceToken(source, &token);
-
     if (value < 0)
         UnreadSignToken(source);
     return qtrue;
@@ -646,23 +604,21 @@ qboolean PC_Directive_eval(source_t *source)
 qboolean PC_Directive_evalfloat(source_t *source)
 {
     double value;
-    if (PC_Evaluate(source, NULL, &value, qfalse) == qfalse)
-        return qfalse;
-
     token_t token;
-    coduo_crt_snprintf(token.string, sizeof(token.string), "%1.2f",
-                         fabs(value));
+
+    if (!PC_Evaluate(source, NULL, &value, qfalse))
+        return qfalse;
+    token.line = source->scriptStack->line;
+    token.whitespaceStart = source->scriptStack->scriptCursor;
+    token.whitespaceEnd = source->scriptStack->scriptCursor;
+    token.linesCrossed = 0;
+    coduo_crt_snprintf(token.string, sizeof(token.string), "%1.2f", fabs(value));
     token.type = PC_TOKEN_TYPE_NUMBER;
     token.subtype = PC_TOKEN_SUBTYPE_DECIMAL_FLOAT_LONG;
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     token.intValue = coduo_pc_f64_to_low_i32(value);
     coduo_pc_store_synthetic_float_from_f64(&token, value);
-    token.whitespaceStart = source->scriptStack->scriptCursor;
-    token.whitespaceEnd = source->scriptStack->scriptCursor;
-    token.line = source->scriptStack->line;
-    token.linesCrossed = 0;
     (void)PC_UnreadSourceToken(source, &token);
-
     if (value < 0.0)
         UnreadSignToken(source);
     return qtrue;
@@ -717,25 +673,23 @@ static const pc_directive_entry_t pc_directives[] = {
 qboolean PC_ReadDirective(source_t *source)
 {
     token_t token;
-    if (PC_ReadSourceToken(source, &token) == qfalse) {
+    int32_t i;
+
+    if (!PC_ReadSourceToken(source, &token)) {
         SourceError(source, "found # without name");
         return qfalse;
     }
-
     if (token.linesCrossed > 0) {
         (void)PC_UnreadSourceToken(source, &token);
         SourceError(source, "found # at end of line");
         return qfalse;
     }
-
     if (token.type == PC_TOKEN_TYPE_NAME) {
-        for (const pc_directive_entry_t *directive = pc_directives;
-             directive->directiveName != NULL; ++directive) {
-            if (strcmp(directive->directiveName, token.string) == 0)
-                return directive->handler(source);
+        for (i = 0; pc_directives[i].directiveName; i++) {
+            if (!strcmp(pc_directives[i].directiveName, token.string))
+                return pc_directives[i].handler(source);
         }
     }
-
     SourceError(source, "unknown precompiler directive %s", token.string);
     return qfalse;
 }
@@ -746,25 +700,22 @@ qboolean PC_ReadDirective(source_t *source)
 qboolean PC_DollarDirective_evalint(source_t *source)
 {
     int32_t value;
-    if (PC_DollarEvaluate(source, &value, NULL, qtrue) == qfalse)
-        return qfalse;
-
     token_t token;
-    const int32_t magnitude = value == INT32_MIN
-                                  ? INT32_MIN
-                                  : (value < 0 ? -value : value);
-    coduo_crt_snprintf(token.string, sizeof(token.string), "%d",
-                         magnitude);
+    int32_t magnitude;
+
+    if (!PC_DollarEvaluate(source, &value, NULL, qtrue))
+        return qfalse;
+    token.line = source->scriptStack->line;
+    token.whitespaceStart = source->scriptStack->scriptCursor;
+    token.whitespaceEnd = source->scriptStack->scriptCursor;
+    token.linesCrossed = 0;
+    magnitude = value == INT32_MIN ? INT32_MIN : (value < 0 ? -value : value);
+    coduo_crt_snprintf(token.string, sizeof(token.string), "%d", magnitude);
     token.type = PC_TOKEN_TYPE_NUMBER;
     token.subtype = PC_TOKEN_SUBTYPE_DECIMAL_INTEGER_LONG;
     token.intValue = value;
     coduo_pc_store_synthetic_float_from_i32(&token, value);
-    token.whitespaceStart = source->scriptStack->scriptCursor;
-    token.whitespaceEnd = source->scriptStack->scriptCursor;
-    token.line = source->scriptStack->line;
-    token.linesCrossed = 0;
     (void)PC_UnreadSourceToken(source, &token);
-
     if (value < 0)
         UnreadSignToken(source);
     return qtrue;
@@ -777,22 +728,20 @@ qboolean PC_DollarDirective_evalint(source_t *source)
 qboolean PC_DollarDirective_evalfloat(source_t *source)
 {
     double value;
-    if (PC_DollarEvaluate(source, NULL, &value, qfalse) == qfalse)
-        return qfalse;
-
     token_t token;
-    coduo_crt_snprintf(token.string, sizeof(token.string), "%1.2f",
-                         fabs(value));
+
+    if (!PC_DollarEvaluate(source, NULL, &value, qfalse))
+        return qfalse;
+    token.line = source->scriptStack->line;
+    token.whitespaceStart = source->scriptStack->scriptCursor;
+    token.whitespaceEnd = source->scriptStack->scriptCursor;
+    token.linesCrossed = 0;
+    coduo_crt_snprintf(token.string, sizeof(token.string), "%1.2f", fabs(value));
     token.type = PC_TOKEN_TYPE_NUMBER;
     token.subtype = PC_TOKEN_SUBTYPE_DECIMAL_FLOAT_LONG;
     token.intValue = coduo_pc_f64_to_low_i32(value);
     coduo_pc_store_synthetic_float_from_f64(&token, value);
-    token.whitespaceStart = source->scriptStack->scriptCursor;
-    token.whitespaceEnd = source->scriptStack->scriptCursor;
-    token.line = source->scriptStack->line;
-    token.linesCrossed = 0;
     (void)PC_UnreadSourceToken(source, &token);
-
     if (value < 0.0)
         UnreadSignToken(source);
     return qtrue;
@@ -813,25 +762,23 @@ static const pc_directive_entry_t pc_dollarDirectives[] = {
 qboolean PC_ReadDollarDirective(source_t *source)
 {
     token_t token;
-    if (PC_ReadSourceToken(source, &token) == qfalse) {
+    int32_t i;
+
+    if (!PC_ReadSourceToken(source, &token)) {
         SourceError(source, "found $ without name");
         return qfalse;
     }
-
     if (token.linesCrossed > 0) {
         (void)PC_UnreadSourceToken(source, &token);
         SourceError(source, "found $ at end of line");
         return qfalse;
     }
-
     if (token.type == PC_TOKEN_TYPE_NAME) {
-        for (const pc_directive_entry_t *directive = pc_dollarDirectives;
-             directive->directiveName != NULL; ++directive) {
-            if (strcmp(directive->directiveName, token.string) == 0)
-                return directive->handler(source);
+        for (i = 0; pc_dollarDirectives[i].directiveName; i++) {
+            if (!strcmp(pc_dollarDirectives[i].directiveName, token.string))
+                return pc_dollarDirectives[i].handler(source);
         }
     }
-
     (void)PC_UnreadSourceToken(source, &token);
     SourceError(source, "unknown precompiler directive %s", token.string);
     return qfalse;

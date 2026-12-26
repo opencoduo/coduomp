@@ -41,9 +41,9 @@ void CM_TransformedBoxTraceExternal(
     int32_t contentMask, const vec3_t origin, const vec3_t angles,
     qboolean capsule);
 void CM_TransformedBoxTrace(
-    trace_t *trace, const vec3_t start, const vec3_t end,
+    trace_t *results, const vec3_t start, const vec3_t end,
     const vec3_t mins, const vec3_t maxs,
-    int32_t modelHandle, int32_t contentMask,
+    int32_t model, int32_t brushmask,
     const vec3_t origin, const vec3_t angles,
     qboolean capsule);
 

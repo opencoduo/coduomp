@@ -34,8 +34,7 @@ void Menu_ShowItemByName(menuDef_t *menu, const char *name, qboolean show)
     int32_t index;
 
     for (index = 0; index < count; ++index) {
-        itemDef_t *item =
-            Menu_GetMatchingItemByNumber(menu, name, index);
+        itemDef_t *item = Menu_GetMatchingItemByNumber(menu, name, index);
 
         if (item == NULL) {
             continue;
@@ -45,10 +44,7 @@ void Menu_ShowItemByName(menuDef_t *menu, const char *name, qboolean show)
         } else {
             item->window.flags &= ~WINDOW_VISIBLE;
             if (item->window.cinematic >= 0) {
-                int32_t cinematic = item->window.cinematic;
-                displayContextDef_t *display = DC;
-
-                display->stopCinematic(cinematic);
+                DC->stopCinematic(item->window.cinematic);
                 item->window.cinematic = -1;
             }
         }

@@ -8,8 +8,8 @@
 #include <stdint.h>
 
 typedef enum netadrtype_e {
-    NA_BAD = 0,
-    NA_BOT = 1,
+    NA_BOT = 0,
+    NA_BAD = 1,
     NA_LOOPBACK = 2,
     NA_BROADCAST = 3,
     NA_IP = 4,

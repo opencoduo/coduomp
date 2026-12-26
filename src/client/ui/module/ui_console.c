@@ -20,32 +20,26 @@ qboolean UI_ConsoleCommand(int32_t realtime)
 {
     const char *command;
 
-    uiInfo.context.frameTime =
-        realtime - uiInfo.context.realTime;
-    uiInfo.context.realTime = realtime;
+    uiInfo.uiDC.frameTime = realtime - uiInfo.uiDC.realTime;
+    uiInfo.uiDC.realTime = realtime;
     command = UI_Argv(0);
 
-    if (Q_stricmpn("ui_test", command,
-                   UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
+    if (Q_stricmpn("ui_test", command, UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
         UI_ShowPostGame(qtrue);
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     }
-    if (Q_stricmpn("ui_report", command,
-                   UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
+    if (Q_stricmpn("ui_report", command, UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
         UI_Report();
         return qtrue;
     }
-    if (Q_stricmpn("ui_load", command,
-                   UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
+    if (Q_stricmpn("ui_load", command, UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
         UI_Load();
         return qtrue;
     }
-    if (Q_stricmpn("ui_cache", command,
-                   UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
+    if (Q_stricmpn("ui_cache", command, UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {
         UI_Cache_f();
         return qtrue;
     }
 
-    return Q_stricmpn("ui_cdkey", command,
-                      UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0;
+    return Q_stricmpn("ui_cdkey", command, UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0;
 }

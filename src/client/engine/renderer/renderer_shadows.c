@@ -50,73 +50,58 @@ static int32_t
  * direction onto the entity's world-Z shadow plane. */
 void RB_ProjectionShadowDeform(void)
 {
-    const float groundDistance =
-        backEnd.orientation.origin[2] -
-        backEnd.currentEntity->e.shadowPlane;
-    const vec3_t groundNormal = {
-        backEnd.orientation.axis[0][2],
-        backEnd.orientation.axis[1][2],
-        backEnd.orientation.axis[2][2]
-    };
-    WIDE_FLOAT lightDirectionRaw[3] = {
-        (WIDE_FLOAT)backEnd.currentEntity->lightDir[0],
-        (WIDE_FLOAT)backEnd.currentEntity->lightDir[1],
-        (WIDE_FLOAT)backEnd.currentEntity->lightDir[2]
-    };
-    vec3_t projectedDirection;
-    WIDE_FLOAT lightDotRaw =
-        (lightDirectionRaw[2] * (WIDE_FLOAT)groundNormal[2] +
-         lightDirectionRaw[1] * (WIDE_FLOAT)groundNormal[1]) +
-        lightDirectionRaw[0] * (WIDE_FLOAT)groundNormal[0];
-    float roundedLightDirectionZ =
-        backEnd.currentEntity->lightDir[2];
+    float *xyz;
+    int32_t i;
+    WIDE_FLOAT h;
+    vec3_t ground;
+    vec3_t light;
+    float groundDist;
+    WIDE_FLOAT d;
+    WIDE_FLOAT lightDir[3];
+    float lightDirZ;
+    WIDE_FLOAT adjustment;
+    float inverseD;
 
-    if (lightDotRaw < 0.5L) {
-        const WIDE_FLOAT adjustment = 0.5L - lightDotRaw;
+    ground[0] = backEnd.orientation.axis[0][2];
+    ground[1] = backEnd.orientation.axis[1][2];
+    ground[2] = backEnd.orientation.axis[2][2];
+
+    groundDist = backEnd.orientation.origin[2] - backEnd.currentEntity->e.shadowPlane;
+
+    lightDir[0] = (WIDE_FLOAT)backEnd.currentEntity->lightDir[0];
+    lightDir[1] = (WIDE_FLOAT)backEnd.currentEntity->lightDir[1];
+    lightDir[2] = (WIDE_FLOAT)backEnd.currentEntity->lightDir[2];
+    lightDirZ = backEnd.currentEntity->lightDir[2];
+    d = (lightDir[2] * (WIDE_FLOAT)ground[2] + lightDir[1] * (WIDE_FLOAT)ground[1]) + lightDir[0] * (WIDE_FLOAT)ground[0];
+    if (d < 0.5L) {
+        adjustment = 0.5L - d;
 
         /* 0x004e8781..0x004e87b5 keeps the three adjusted directions in x87
          * registers. Only Z is also stored as float, and the recomputed dot
          * consumes its retained value. */
-        lightDirectionRaw[0] +=
-            adjustment * (WIDE_FLOAT)groundNormal[0];
-        lightDirectionRaw[1] +=
-            adjustment * (WIDE_FLOAT)groundNormal[1];
-        lightDirectionRaw[2] +=
-            adjustment * (WIDE_FLOAT)groundNormal[2];
-        roundedLightDirectionZ = (float)lightDirectionRaw[2];
-        lightDotRaw =
-            (lightDirectionRaw[2] * (WIDE_FLOAT)groundNormal[2] +
-             lightDirectionRaw[1] * (WIDE_FLOAT)groundNormal[1]) +
-            lightDirectionRaw[0] * (WIDE_FLOAT)groundNormal[0];
+        lightDir[0] += adjustment * (WIDE_FLOAT)ground[0];
+        lightDir[1] += adjustment * (WIDE_FLOAT)ground[1];
+        lightDir[2] += adjustment * (WIDE_FLOAT)ground[2];
+        lightDirZ = (float)lightDir[2];
+        d = (lightDir[2] * (WIDE_FLOAT)ground[2] + lightDir[1] * (WIDE_FLOAT)ground[1]) + lightDir[0] * (WIDE_FLOAT)ground[0];
     }
+    inverseD = (float)(1.0L / d);
 
-    const float inverseLightDot = (float)(1.0L / lightDotRaw);
     /* 0x004e87ce..0x004e87e7 multiplies retained X/Y by the rounded inverse,
      * then reloads the stored float Z for the third component. */
-    projectedDirection[0] = (float)(
-        lightDirectionRaw[0] * (WIDE_FLOAT)inverseLightDot);
-    projectedDirection[1] = (float)(
-        lightDirectionRaw[1] * (WIDE_FLOAT)inverseLightDot);
-    projectedDirection[2] =
-        roundedLightDirectionZ * inverseLightDot;
+    light[0] = (float)(lightDir[0] * (WIDE_FLOAT)inverseD);
+    light[1] = (float)(lightDir[1] * (WIDE_FLOAT)inverseD);
+    light[2] = lightDirZ * inverseD;
 
-    for (int32_t vertexIndex = 0;
-         vertexIndex < tess.vertexCount;
-         ++vertexIndex) {
-        float *vertex =
-            &tess.xyz[(size_t)vertexIndex *
-                      (size_t)tess.vertexComponentCount];
+    xyz = tess.xyz;
+    for (i = 0; i < tess.vertexCount; i++, xyz += tess.vertexComponentCount) {
         /* Retain the plane distance through all three projections; only
          * each resulting vertex coordinate rounds to float. */
-        const WIDE_FLOAT height =
-            (WIDE_FLOAT)vertex[2] * groundNormal[2] +
-            (WIDE_FLOAT)vertex[1] * groundNormal[1] +
-            (WIDE_FLOAT)vertex[0] * groundNormal[0] +
-            groundDistance;
+        h = (WIDE_FLOAT)xyz[2] * ground[2] + (WIDE_FLOAT)xyz[1] * ground[1] + (WIDE_FLOAT)xyz[0] * ground[0] + groundDist;
 
-        vertex[0] = (float)((WIDE_FLOAT)vertex[0] - (WIDE_FLOAT)projectedDirection[0] * height);
-        vertex[1] = (float)((WIDE_FLOAT)vertex[1] - (WIDE_FLOAT)projectedDirection[1] * height);
-        vertex[2] = (float)((WIDE_FLOAT)vertex[2] - (WIDE_FLOAT)projectedDirection[2] * height);
+        xyz[0] = (float)((WIDE_FLOAT)xyz[0] - (WIDE_FLOAT)light[0] * h);
+        xyz[1] = (float)((WIDE_FLOAT)xyz[1] - (WIDE_FLOAT)light[1] * h);
+        xyz[2] = (float)((WIDE_FLOAT)xyz[2] - (WIDE_FLOAT)light[2] * h);
     }
 }
 
@@ -125,19 +110,14 @@ void RB_ProjectionShadowDeform(void)
  * Name: exact same-module Mac symbol R_AddEdgeDef. The Windows LTCG body of
  * RB_ShadowTessEnd at 0x004e83df..0x004e8471 additionally contains three
  * inlined copies of this append operation. */
-void R_AddEdgeDef(int32_t firstVertex, int32_t secondVertex,
-                  qboolean facing)
+void R_AddEdgeDef(int32_t firstVertex, int32_t secondVertex, qboolean facing)
 {
-    const int32_t edgeCount = numEdgeDefs[firstVertex];
-    renderer_shadow_edge_t *edge;
-
-    if (edgeCount == R_MAX_SHADOW_EDGES_PER_VERTEX)
+    if (numEdgeDefs[firstVertex] == R_MAX_SHADOW_EDGES_PER_VERTEX)
         return;
 
-    edge = &rendererShadowEdges[firstVertex][edgeCount];
-    edge->secondVertex = secondVertex;
-    edge->facing = facing;
-    numEdgeDefs[firstVertex] = edgeCount + 1;
+    rendererShadowEdges[firstVertex][numEdgeDefs[firstVertex]].secondVertex = secondVertex;
+    rendererShadowEdges[firstVertex][numEdgeDefs[firstVertex]].facing = facing;
+    numEdgeDefs[firstVertex]++;
 }
 
 /* Source: CoDUOMP.exe 0x004e7e50..0x004e81d1.
@@ -147,57 +127,38 @@ void R_AddEdgeDef(int32_t firstVertex, int32_t secondVertex,
  * RB_glEnd, and RB_EndImmediateMode. */
 void R_RenderShadowEdges(void)
 {
+    int32_t i;
+    int32_t c, c2;
+    int32_t j, k;
+    int32_t i2;
+    int32_t hit[2];
+
     RB_BeginImmediateMode();
 
-    for (int32_t firstVertex = 0;
-         firstVertex < tess.vertexCount;
-         ++firstVertex) {
-        const int32_t edgeCount =
-            numEdgeDefs[firstVertex];
-
-        for (int32_t edgeIndex = 0;
-             edgeIndex < edgeCount;
-             ++edgeIndex) {
-            const renderer_shadow_edge_t *edge =
-                &rendererShadowEdges[firstVertex][edgeIndex];
-            int32_t reverseFacingCounts[2] = {0, 0};
-
-            if (edge->facing == qfalse)
+    for (i = 0; i < tess.vertexCount; i++) {
+        c = numEdgeDefs[i];
+        for (j = 0; j < c; j++) {
+            if (!rendererShadowEdges[i][j].facing)
                 continue;
 
-            for (int32_t reverseIndex = 0;
-                 reverseIndex <
-                     numEdgeDefs[edge->secondVertex];
-                 ++reverseIndex) {
-                const renderer_shadow_edge_t *reverseEdge =
-                    &rendererShadowEdges[edge->secondVertex][reverseIndex];
+            hit[0] = 0;
+            hit[1] = 0;
 
-                if (reverseEdge->secondVertex == firstVertex)
-                    ++reverseFacingCounts[reverseEdge->facing];
+            i2 = rendererShadowEdges[i][j].secondVertex;
+            c2 = numEdgeDefs[i2];
+            for (k = 0; k < c2; k++) {
+                if (rendererShadowEdges[i2][k].secondVertex == i)
+                    hit[rendererShadowEdges[i2][k].facing]++;
             }
 
-            if (reverseFacingCounts[1] != 0)
-                continue;
-
-            const float *firstFront =
-                &tess.xyz[(size_t)firstVertex *
-                          (size_t)tess.vertexComponentCount];
-            const float *firstBack =
-                &tess.xyz[(size_t)(firstVertex + tess.vertexCount) *
-                          (size_t)tess.vertexComponentCount];
-            const float *secondFront =
-                &tess.xyz[(size_t)edge->secondVertex *
-                          (size_t)tess.vertexComponentCount];
-            const float *secondBack =
-                &tess.xyz[(size_t)(edge->secondVertex + tess.vertexCount) *
-                          (size_t)tess.vertexComponentCount];
-
-            RB_glBegin(GL_TRIANGLE_STRIP);
-            RB_glVertex3fv(firstFront);
-            RB_glVertex3fv(firstBack);
-            RB_glVertex3fv(secondFront);
-            RB_glVertex3fv(secondBack);
-            RB_glEnd();
+            if (hit[1] == 0) {
+                RB_glBegin(GL_TRIANGLE_STRIP);
+                RB_glVertex3fv(&tess.xyz[(size_t)i * (size_t)tess.vertexComponentCount]);
+                RB_glVertex3fv(&tess.xyz[(size_t)(i + tess.vertexCount) * (size_t)tess.vertexComponentCount]);
+                RB_glVertex3fv(&tess.xyz[(size_t)i2 * (size_t)tess.vertexComponentCount]);
+                RB_glVertex3fv(&tess.xyz[(size_t)(i2 + tess.vertexCount) * (size_t)tess.vertexComponentCount]);
+                RB_glEnd();
+            }
         }
     }
 
@@ -211,90 +172,75 @@ void R_RenderShadowEdges(void)
  * R_RenderShadowEdges; the maintained source restores those boundaries. */
 void RB_ShadowTessEnd(void)
 {
-    vec3_t lightDirection;
+    int32_t i;
+    int32_t numTris;
+    vec3_t lightDir;
     vec3_t extrusion;
+    const float *src;
+    float *dst;
 
-    if (tess.vertexCount >= R_MAX_SHADOW_VERTICES ||
-        glConfig.stencilBits < 4) {
+    if (tess.vertexCount >= R_MAX_SHADOW_VERTICES)
         return;
+    if (glConfig.stencilBits < 4)
+        return;
+
+    lightDir[0] = backEnd.currentEntity->lightDir[0];
+    lightDir[1] = backEnd.currentEntity->lightDir[1];
+    lightDir[2] = backEnd.currentEntity->lightDir[2];
+    extrusion[0] = lightDir[0] * 512.0f;
+    extrusion[1] = lightDir[1] * 512.0f;
+    extrusion[2] = lightDir[2] * 512.0f;
+
+    src = tess.xyz;
+    dst = &tess.xyz[(size_t)tess.vertexComponentCount * (size_t)tess.vertexCount];
+    for (i = 0; i < tess.vertexCount; i++) {
+        dst[0] = src[0] - extrusion[0];
+        dst[1] = src[1] - extrusion[1];
+        dst[2] = src[2] - extrusion[2];
+        src += tess.vertexComponentCount;
+        dst += tess.vertexComponentCount;
     }
 
-    lightDirection[0] = backEnd.currentEntity->lightDir[0];
-    lightDirection[1] = backEnd.currentEntity->lightDir[1];
-    lightDirection[2] = backEnd.currentEntity->lightDir[2];
-    extrusion[0] = lightDirection[0] * 512.0f;
-    extrusion[1] = lightDirection[1] * 512.0f;
-    extrusion[2] = lightDirection[2] * 512.0f;
+    memset(numEdgeDefs, 0, (size_t)tess.vertexCount * sizeof(numEdgeDefs[0]));
 
-    for (int32_t vertexIndex = 0;
-         vertexIndex < tess.vertexCount;
-         ++vertexIndex) {
-        const float *front =
-            &tess.xyz[(size_t)vertexIndex *
-                      (size_t)tess.vertexComponentCount];
-        float *back =
-            &tess.xyz[(size_t)(vertexIndex + tess.vertexCount) *
-                      (size_t)tess.vertexComponentCount];
+    numTris = tess.indexCount / 3;
+    for (i = 0; i < numTris; i++) {
+        int32_t i1, i2, i3;
+        vec3_t d1, d2, normal;
+        const float *v1, *v2, *v3;
+        float d;
 
-        back[0] = front[0] - extrusion[0];
-        back[1] = front[1] - extrusion[1];
-        back[2] = front[2] - extrusion[2];
-    }
+        i1 = tess.indexes[i * 3 + 0];
+        i2 = tess.indexes[i * 3 + 1];
+        i3 = tess.indexes[i * 3 + 2];
 
-    memset(numEdgeDefs, 0,
-           (size_t)tess.vertexCount * sizeof(numEdgeDefs[0]));
+        v1 = &tess.xyz[(size_t)i1 * (size_t)tess.vertexComponentCount];
+        v2 = &tess.xyz[(size_t)i2 * (size_t)tess.vertexComponentCount];
+        v3 = &tess.xyz[(size_t)i3 * (size_t)tess.vertexComponentCount];
 
-    for (int32_t triangleIndex = 0;
-         triangleIndex < tess.indexCount / 3;
-         ++triangleIndex) {
-        const uint16_t *triangle = &tess.indexes[triangleIndex * 3];
-        const int32_t firstIndex = triangle[0];
-        const int32_t secondIndex = triangle[1];
-        const int32_t thirdIndex = triangle[2];
-        const float *first =
-            &tess.xyz[(size_t)firstIndex *
-                      (size_t)tess.vertexComponentCount];
-        const float *second =
-            &tess.xyz[(size_t)secondIndex *
-                      (size_t)tess.vertexComponentCount];
-        const float *third =
-            &tess.xyz[(size_t)thirdIndex *
-                      (size_t)tess.vertexComponentCount];
-        vec3_t firstToSecond;
-        vec3_t firstToThird;
-        vec3_t normal;
-        float facingDot;
-        qboolean triangleFacing;
-
-        firstToSecond[0] = second[0] - first[0];
-        firstToSecond[1] = second[1] - first[1];
-        firstToSecond[2] = second[2] - first[2];
-        firstToThird[0] = third[0] - first[0];
-        firstToThird[1] = third[1] - first[1];
-        firstToThird[2] = third[2] - first[2];
+        d1[0] = v2[0] - v1[0];
+        d1[1] = v2[1] - v1[1];
+        d1[2] = v2[2] - v1[2];
+        d2[0] = v3[0] - v1[0];
+        d2[1] = v3[1] - v1[1];
+        d2[2] = v3[2] - v1[2];
 
         /* Retail rounds only the stored normal lanes and the stored dot;
          * products and partial sums stay on the x87 stack
          * (0x004e8354..0x004e83b2). */
-        normal[0] = (WIDE_FLOAT)firstToSecond[1] * firstToThird[2] -
-                    (WIDE_FLOAT)firstToSecond[2] * firstToThird[1];
-        normal[1] = (WIDE_FLOAT)firstToSecond[2] * firstToThird[0] -
-                    (WIDE_FLOAT)firstToSecond[0] * firstToThird[2];
-        normal[2] = (WIDE_FLOAT)firstToSecond[0] * firstToThird[1] -
-                    (WIDE_FLOAT)firstToSecond[1] * firstToThird[0];
+        normal[0] = (WIDE_FLOAT)d1[1] * d2[2] - (WIDE_FLOAT)d1[2] * d2[1];
+        normal[1] = (WIDE_FLOAT)d1[2] * d2[0] - (WIDE_FLOAT)d1[0] * d2[2];
+        normal[2] = (WIDE_FLOAT)d1[0] * d2[1] - (WIDE_FLOAT)d1[1] * d2[0];
 
-        facingDot = (WIDE_FLOAT)normal[2] * lightDirection[2] +
-                    (WIDE_FLOAT)normal[1] * lightDirection[1] +
-                    (WIDE_FLOAT)normal[0] * lightDirection[0];
-        triangleFacing = facingDot > 0.0f ? qtrue : qfalse;
-        facing[triangleIndex] = triangleFacing;
+        d = (WIDE_FLOAT)normal[2] * lightDir[2] + (WIDE_FLOAT)normal[1] * lightDir[1] + (WIDE_FLOAT)normal[0] * lightDir[0];
+        if (d > 0.0f)
+            facing[i] = qtrue;
+        else
+            facing[i] = qfalse;
 
-        R_AddEdgeDef(firstIndex, secondIndex,
-                     facing[triangleIndex]);
-        R_AddEdgeDef(secondIndex, thirdIndex,
-                     facing[triangleIndex]);
-        R_AddEdgeDef(thirdIndex, firstIndex,
-                     facing[triangleIndex]);
+        R_AddEdgeDef(i1, i2, facing[i]);
+        R_AddEdgeDef(i2, i3, facing[i]);
+        R_AddEdgeDef(i3, i1, facing[i]);
     }
 
     GL_Bind(tr.whiteImage);
@@ -302,9 +248,7 @@ void RB_ShadowTessEnd(void)
      * i.e. blend func (GL_ONE, GL_ZERO). A prior pass used GLS_DSTBLEND_ONE (0x20 ->
      * 0x22), an additive dest factor that over-brightens the shadow fill. */
     GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO);
-    qglColor3f(0.20000000298023224f,
-               0.20000000298023224f,
-               0.20000000298023224f);
+    qglColor3f(0.20000000298023224f, 0.20000000298023224f, 0.20000000298023224f);
     qglColorMask(qfalse, qfalse, qfalse, qfalse);
     qglEnable(GL_STENCIL_TEST);
     qglStencilFunc(GL_ALWAYS, 1, UINT8_MAX);
@@ -338,12 +282,8 @@ void RB_ShadowFinish(void)
     qglLoadIdentity();
 
     RB_BeginImmediateMode();
-    RB_glColor3f(0.60000002384185791f,
-                 0.60000002384185791f,
-                 0.60000002384185791f);
-    GL_State(GLS_DEPTHMASK_TRUE |
-             GLS_SRCBLEND_DST_COLOR |
-             GLS_DSTBLEND_ZERO);
+    RB_glColor3f(0.60000002384185791f, 0.60000002384185791f, 0.60000002384185791f);
+    GL_State(GLS_DEPTHMASK_TRUE | GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO);
     RB_glBegin(GL_QUADS);
     RB_glVertex3f(-100.0f, 100.0f, -10.0f);
     RB_glVertex3f(100.0f, 100.0f, -10.0f);

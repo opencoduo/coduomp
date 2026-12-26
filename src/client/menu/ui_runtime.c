@@ -35,39 +35,30 @@ void Com_Printf(const char *format, ...);
  * cgame reconstruction's local Window_IsVisible spelling.
  */
 
-void Fade(int32_t *flags, float *alpha, float clamp, int32_t *nextTime,
-          int32_t offsetTime, qboolean clearFlags, float fadeAmount,
-          float fadeInAmount)
+void Fade(int32_t *flags, float *alpha, float clamp, int32_t *nextTime, int32_t offsetTime, qboolean clearFlags, float fadeAmount, float fadeInAmount)
 {
-    const int32_t realTime = DC->realTime;
+    if (*flags & (WINDOW_FADINGOUT | WINDOW_FADINGIN)) {
+        if (DC->realTime > *nextTime) {
+            *nextTime = coduo_int32_from_bits((uint32_t)DC->realTime + (uint32_t)offsetTime);
+            if (*flags & WINDOW_FADINGOUT) {
+                /* Both PE32 bodies store the rounded binary32 result with FST while
+                 * retaining the unrounded x87 value for the following comparison. */
+                WIDE_FLOAT faded = (WIDE_FLOAT)*alpha - fadeAmount;
 
-    if ((*flags & (WINDOW_FADINGOUT | WINDOW_FADINGIN)) == 0 ||
-        realTime <= *nextTime) {
-        return;
-    }
+                *alpha = (float)faded;
+                if (clearFlags && faded <= 0.0f) {
+                    *flags &= ~(WINDOW_FADINGOUT | WINDOW_VISIBLE);
+                }
+            } else {
+                WIDE_FLOAT faded = (WIDE_FLOAT)*alpha + fadeInAmount;
 
-    *nextTime = coduo_int32_from_bits((uint32_t)realTime +
-                                      (uint32_t)offsetTime);
-    if ((*flags & WINDOW_FADINGOUT) != 0) {
-        /* Both PE32 bodies store the rounded binary32 result with FST while
-         * retaining the unrounded x87 value for the following comparison. */
-        WIDE_FLOAT faded = (WIDE_FLOAT)*alpha - fadeAmount;
-
-        *alpha = (float)faded;
-        if (clearFlags && faded <= 0.0f) {
-            *flags &= ~(WINDOW_FADINGOUT | WINDOW_VISIBLE);
-        }
-        return;
-    }
-
-    {
-        WIDE_FLOAT faded = (WIDE_FLOAT)*alpha + fadeInAmount;
-
-        *alpha = (float)faded;
-        if (faded >= clamp) {
-            *alpha = clamp;
-            if (clearFlags) {
-                *flags &= ~WINDOW_FADINGIN;
+                *alpha = (float)faded;
+                if (faded >= clamp) {
+                    *alpha = clamp;
+                    if (clearFlags) {
+                        *flags &= ~WINDOW_FADINGIN;
+                    }
+                }
             }
         }
     }
@@ -98,36 +89,24 @@ void Menu_Init(menuDef_t *menu, int32_t loadMode)
     menu->loadMode = loadMode;
 
     /* Window_Init is inlined in both originals after the outer record clear. */
-    memset(&menu->window, 0, sizeof(menu->window));
-    menu->window.borderSize = 1.0f;
-    menu->window.foreColor[3] = 1.0f;
-    menu->window.foreColor[2] = 1.0f;
-    menu->window.foreColor[1] = 1.0f;
-    menu->window.foreColor[0] = 1.0f;
-    menu->window.cinematic = -1;
+    Window_Init(&menu->window);
 }
 
 void Item_Init(itemDef_t *item, int32_t loadMode)
 {
     memset(item, 0, sizeof(*item));
-    item->loadMode = loadMode;
     item->textscale = 0.55f;
+    item->loadMode = loadMode;
 
     /* Window_Init is likewise inlined in both retained Item_Init bodies. */
-    memset(&item->window, 0, sizeof(item->window));
-    item->window.borderSize = 1.0f;
-    item->window.foreColor[3] = 1.0f;
-    item->window.foreColor[2] = 1.0f;
-    item->window.foreColor[1] = 1.0f;
-    item->window.foreColor[0] = 1.0f;
-    item->window.cinematic = -1;
+    Window_Init(&item->window);
 }
 
 void Item_ValidateTypeData(itemDef_t *item, int32_t sourceHandle)
 {
-    int32_t type;
+    editFieldDef_t *editPtr;
 
-    if (item->typeData != NULL) {
+    if (item->typeData) {
         if (item->typeValidated != item->type) {
             PC_SourceError(sourceHandle,
                            "Attempting to change type from %d to %d.\n"
@@ -137,54 +116,30 @@ void Item_ValidateTypeData(itemDef_t *item, int32_t sourceHandle)
         return;
     }
 
-    type = item->type;
-    item->typeValidated = type;
-    if (type == ITEM_TYPE_LISTBOX) {
+    item->typeValidated = item->type;
+    if (item->type == ITEM_TYPE_LISTBOX) {
         item->typeData = UI_Alloc((int32_t)sizeof(listBoxDef_t));
         memset(item->typeData, 0, sizeof(listBoxDef_t));
-        return;
-    }
-
-    switch (type) {
-    case ITEM_TYPE_TEXT:
-    case ITEM_TYPE_EDITFIELD:
-    case ITEM_TYPE_NUMERICFIELD:
-    case ITEM_TYPE_UPREDITFIELD:
-    case ITEM_TYPE_YESNO:
-    case ITEM_TYPE_BIND:
-    case ITEM_TYPE_SLIDER: {
-        editFieldDef_t *editField;
-
+    } else if (item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD || item->type == ITEM_TYPE_UPREDITFIELD
+               || item->type == ITEM_TYPE_YESNO || item->type == ITEM_TYPE_BIND || item->type == ITEM_TYPE_SLIDER
+               || item->type == ITEM_TYPE_TEXT) {
         item->typeData = UI_Alloc((int32_t)sizeof(editFieldDef_t));
         memset(item->typeData, 0, sizeof(editFieldDef_t));
         /* Both binaries reload the parsed type after the allocator callback. */
-        type = item->type;
-        if (type == ITEM_TYPE_EDITFIELD ||
-            type == ITEM_TYPE_NUMERICFIELD ||
-            type == ITEM_TYPE_UPREDITFIELD) {
-            editField = Item_GetEditFieldDef(item);
-            if (editField->maxPaintChars == 0) {
-                editField->maxPaintChars = 256;
+        if (item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD || item->type == ITEM_TYPE_UPREDITFIELD) {
+            editPtr = Item_GetEditFieldDef(item);
+            if (!editPtr->maxPaintChars) {
+                editPtr->maxPaintChars = 256;
             }
         }
-        return;
-    }
-
-    case ITEM_TYPE_MULTI:
+    } else if (item->type == ITEM_TYPE_MULTI) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         item->typeData = UI_Alloc((int32_t)sizeof(multiDef_t));
         memset(item->typeData, 0, sizeof(multiDef_t));
-        return;
-
-    case ITEM_TYPE_MODEL:
-    case ITEM_TYPE_MENUMODEL:
+    } else if (item->type == ITEM_TYPE_MODEL || item->type == ITEM_TYPE_MENUMODEL) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         item->typeData = UI_Alloc((int32_t)sizeof(modelDef_t));
         memset(item->typeData, 0, sizeof(modelDef_t));
-        return;
-
-    default:
-        return;
     }
 }
 

@@ -57,45 +57,40 @@ static commandDef_t scriptCommandList[UI_SCRIPT_COMMAND_COUNT] = {
 };
 static int32_t scriptCommandCount = UI_SCRIPT_COMMAND_COUNT;
 
-void Item_RunScript(itemDef_t *item, const char *script)
+void Item_RunScript(itemDef_t *item, const char *s)
 {
-    char buffer[MAX_STRING_CHARS];
-    char *cursor;
-    const char *token;
+    char script[MAX_STRING_CHARS], *p;
+    int32_t i;
+    qboolean bRan;
 
     /* Both originals clear the complete 0x400-byte work buffer before testing
      * either argument. */
-    memset(buffer, 0, sizeof(buffer));
-    if (item == NULL || script == NULL || script[0] == '\0') {
-        return;
-    }
+    memset(script, 0, sizeof(script));
+    if (item && s && s[0]) {
+        Q_strcat(script, MAX_STRING_CHARS, s);
+        p = script;
+        while (1) {
+            const char *command;
 
-    Q_strcat(buffer, MAX_STRING_CHARS, script);
-    cursor = buffer;
-    if (!String_Parse(&cursor, &token)) {
-        return;
-    }
+            if (!String_Parse(&p, &command)) {
+                return;
+            }
 
-    do {
-        qboolean matched = qfalse;
-        int32_t index;
+            if (command[0] == ';' && command[1] == '\0') {
+                continue;
+            }
 
-        if (token[0] == ';' && token[1] == '\0') {
-            continue;
-        }
-        for (index = 0; index < scriptCommandCount; ++index) {
-            const char *name = scriptCommandList[index].name;
-
-            if (name != NULL &&
-                Q_stricmpn(name, token,
-                           UI_SCRIPT_COMMAND_COMPARE_LIMIT) == 0) {
-                scriptCommandList[index].handler(item, &cursor);
-                matched = qtrue;
-                break;
+            bRan = qfalse;
+            for (i = 0; i < scriptCommandCount; i++) {
+                if (scriptCommandList[i].name && Q_stricmpn(scriptCommandList[i].name, command, UI_SCRIPT_COMMAND_COMPARE_LIMIT) == 0) {
+                    scriptCommandList[i].handler(item, &p);
+                    bRan = qtrue;
+                    break;
+                }
+            }
+            if (!bRan) {
+                DC->runScript(&p);
             }
         }
-        if (matched == qfalse) {
-            DC->runScript(&cursor);
-        }
-    } while (String_Parse(&cursor, &token));
+    }
 }

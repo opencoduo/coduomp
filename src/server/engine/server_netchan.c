@@ -48,45 +48,37 @@ void Com_Printf(const char *format, ...);
  * unavailable presentation edge to a no-op.
  */
 
-void SV_Netchan_Encode(client_t *client, uint8_t *data,
-                       int32_t length)
+void SV_Netchan_Encode(client_t *client, uint8_t *data, int32_t length)
 {
-    uint8_t key = (uint8_t)client->netchan.outgoingSequence ^
-                  (uint8_t)client->challenge;
-    int32_t commandIndex = 0;
+    int32_t i, index;
+    uint8_t key;
 
-    for (int32_t byteIndex = 0; byteIndex < length; ++byteIndex) {
-        if (client->lastClientCommandString[commandIndex] == '\0')
-            commandIndex = 0;
-
-        key ^= (uint8_t)(
-            (uint8_t)client->lastClientCommandString[commandIndex]
-            << (byteIndex & 1));
-        ++commandIndex;
-        data[byteIndex] ^= key;
+    index = 0;
+    key = (uint8_t)client->challenge ^ (uint8_t)client->netchan.outgoingSequence;
+    for (i = 0; i < length; i++, data++) {
+        if (!client->lastClientCommandString[index])
+            index = 0;
+        key ^= (uint8_t)((uint8_t)client->lastClientCommandString[index] << (i & 1));
+        index++;
+        *data ^= key;
     }
 }
 
-void SV_Netchan_Decode(client_t *client, uint8_t *data,
-                       int32_t length)
+void SV_Netchan_Decode(client_t *client, uint8_t *data, int32_t length)
 {
-    const char *const command =
-        client->reliableCommands[
-            client->reliableAcknowledge &
-            (MAX_RELIABLE_COMMANDS - 1)].commandText;
-    uint8_t key = (uint8_t)client->challenge ^
-                  (uint8_t)client->serverId ^
-                  (uint8_t)client->messageAcknowledge;
-    int32_t commandIndex = 0;
+    int32_t i, index;
+    uint8_t key;
+    const char *string;
 
-    for (int32_t byteIndex = 0; byteIndex < length; ++byteIndex) {
-        if (command[commandIndex] == '\0')
-            commandIndex = 0;
-
-        key ^= (uint8_t)((uint8_t)command[commandIndex]
-                         << (byteIndex & 1));
-        ++commandIndex;
-        data[byteIndex] ^= key;
+    string = client->reliableCommands[client->reliableAcknowledge & (MAX_RELIABLE_COMMANDS - 1)].commandText;
+    index = 0;
+    key = (uint8_t)client->challenge ^ (uint8_t)client->serverId ^ (uint8_t)client->messageAcknowledge;
+    for (i = 0; i < length; i++, data++) {
+        if (!string[index])
+            index = 0;
+        key ^= (uint8_t)((uint8_t)string[index] << (i & 1));
+        index++;
+        *data ^= key;
     }
 }
 

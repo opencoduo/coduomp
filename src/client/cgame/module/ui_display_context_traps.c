@@ -81,24 +81,24 @@ void trap_PC_SourceFileAndLine(int32_t sourceHandle, char *filename,
  */
 
 // Source: uo_cgame_mp_x86.dll 0x3003d480..0x3003d488; retail retains this wrapper without a caller.
-int32_t PASSFLOAT(float value)
+int32_t PASSFLOAT(float x)
 {
     int32_t bits;
 
-    memcpy(&bits, &value, sizeof(bits));
+    memcpy(&bits, &x, sizeof(bits));
     return bits;
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d490..0x3003d49c; retail inlines its calls.
-void trap_Print(const char *message)
+void trap_Print(const char *fmt)
 {
-    cgame_syscall(CG_PRINT, (intptr_t)message);
+    cgame_syscall(CG_PRINT, (intptr_t)fmt);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d4a0..0x3003d4ac; retail inlines its calls.
-void trap_Error(const char *message)
+void trap_Error(const char *fmt)
 {
-    cgame_syscall(CG_ERROR, (intptr_t)message);
+    cgame_syscall(CG_ERROR, (intptr_t)fmt);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d520..0x3003d52b; retail inlines its calls.
@@ -114,34 +114,33 @@ void trap_Cvar_Update(vmCvar_t *vmCvar)
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d5f0..0x3003d5fe; retail inlines its calls.
-int32_t trap_FS_FOpenFile(const char *qpath, int32_t *handle, int32_t mode)
+int32_t trap_FS_FOpenFile(const char *qpath, int32_t *f, int32_t mode)
 {
-    return (int32_t)cgame_syscall(CG_FS_FOPEN_FILE, (intptr_t)qpath, (intptr_t)handle, mode);
+    return (int32_t)cgame_syscall(CG_FS_FOPEN_FILE, (intptr_t)qpath, (intptr_t)f, mode);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d600..0x3003d60e; retail inlines its calls.
-int32_t trap_FS_Read(void *buffer, int32_t length, int32_t handle)
+int32_t trap_FS_Read(void *buffer, int32_t len, int32_t f)
 {
-    return (int32_t)cgame_syscall(CG_FS_READ, (intptr_t)buffer, length, handle);
+    return (int32_t)cgame_syscall(CG_FS_READ, (intptr_t)buffer, len, f);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d610..0x3003d61e; retail inlines its calls.
-int32_t trap_FS_Write(const void *buffer, int32_t length, int32_t handle)
+int32_t trap_FS_Write(const void *buffer, int32_t len, int32_t f)
 {
-    return (int32_t)cgame_syscall(CG_FS_WRITE, (intptr_t)buffer, length, handle);
+    return (int32_t)cgame_syscall(CG_FS_WRITE, (intptr_t)buffer, len, f);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d620..0x3003d62c; retail inlines its calls.
-void trap_FS_FCloseFile(int32_t handle)
+void trap_FS_FCloseFile(int32_t f)
 {
-    cgame_syscall(CG_FS_FCLOSE_FILE, handle);
+    cgame_syscall(CG_FS_FCLOSE_FILE, f);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d630..0x3003d643; retail inlines its calls.
-int32_t trap_FS_GetFileList(const char *path, const char *extension, char *listBuffer, int32_t bufferSize)
+int32_t trap_FS_GetFileList(const char *path, const char *extension, char *listbuf, int32_t bufsize)
 {
-    return (int32_t)cgame_syscall(CG_FS_GETFILELIST, (intptr_t)path, (intptr_t)extension, (intptr_t)listBuffer,
-                                  bufferSize);
+    return (int32_t)cgame_syscall(CG_FS_GETFILELIST, (intptr_t)path, (intptr_t)extension, (intptr_t)listbuf, bufsize);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003d690..0x3003d69c; retail inlines its calls.
@@ -209,10 +208,9 @@ int32_t trap_RealTime(qtime_t *qtime)
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003e570..0x3003e58d; retail inlines its calls.
-int32_t trap_CIN_PlayCinematic(const char *name, int32_t x, int32_t y, int32_t width, int32_t height,
-                               int32_t bits)
+int32_t trap_CIN_PlayCinematic(const char *arg0, int32_t xpos, int32_t ypos, int32_t width, int32_t height, int32_t bits)
 {
-    return (int32_t)cgame_syscall(CG_CIN_PLAY_CINEMATIC, (intptr_t)name, x, y, width, height, bits);
+    return (int32_t)cgame_syscall(CG_CIN_PLAY_CINEMATIC, (intptr_t)arg0, xpos, ypos, width, height, bits);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003e590..0x3003e59c; retail inlines its calls.
@@ -234,9 +232,9 @@ void trap_CIN_DrawCinematic(int32_t handle)
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003e5c0..0x3003e5d8; retail inlines its calls.
-void trap_CIN_SetExtents(int32_t handle, int32_t x, int32_t y, int32_t width, int32_t height)
+void trap_CIN_SetExtents(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    cgame_syscall(CG_CIN_SET_EXTENTS, handle, x, y, width, height);
+    cgame_syscall(CG_CIN_SET_EXTENTS, handle, x, y, w, h);
 }
 
 // Source: uo_cgame_mp_x86.dll 0x3003e5e0..0x3003e5ed; retail retains this wrapper without a caller.

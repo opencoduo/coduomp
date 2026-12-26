@@ -71,10 +71,11 @@ void trap_Cvar_Set(const char *name, const char *value)
 // Evidence: cgame_mp/mcode/uo_ui_mp_x86/FUN_4001d2e0_4001d2fa.mcode
 float trap_Cvar_VariableValue(const char *name)
 {
-    int32_t bits = (int32_t)ui_syscall(UI_CVAR_VARIABLE_VALUE, (intptr_t)name);
+    int32_t temp;
     float value;
 
-    memcpy(&value, &bits, sizeof(value));
+    temp = (int32_t)ui_syscall(UI_CVAR_VARIABLE_VALUE, (intptr_t)name);
+    memcpy(&value, &temp, sizeof(value));
     return value;
 }
 

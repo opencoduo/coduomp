@@ -58,6 +58,13 @@ static qboolean svOperatorCommandsInitialized;
 
 void SV_Status_f(void)
 {
+    int32_t clientNum;
+    int32_t j;
+    int32_t l;
+    int32_t ping;
+    client_t *client;
+    const char *address;
+
     if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
@@ -71,10 +78,7 @@ void SV_Status_f(void)
         "--- ----- ---- ------ --------------- ------- --------------------- "
         "----- -----\n");
 
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
-        client_t *const client = &svs.clients[clientNum];
+    for (clientNum = 0, client = svs.clients; clientNum < sv_maxclients->integer; clientNum++, client++) {
         if (client->state == CS_FREE) {
             continue;
         }
@@ -87,28 +91,22 @@ void SV_Status_f(void)
         } else if (client->state == CS_ZOMBIE) {
             Com_Printf("ZMBI ");
         } else {
-            int32_t ping = client->ping;
-            if (ping > SERVER_STATUS_MAX_PING) {
-                ping = SERVER_STATUS_MAX_PING;
-            }
+            ping = client->ping < SERVER_STATUS_MAX_PING ? client->ping : SERVER_STATUS_MAX_PING;
             Com_Printf("%4i ", ping);
         }
 
         Com_Printf("%6i ", client->guid);
         Com_Printf("%s^7", client->name);
-        for (int32_t column = Q_DrawStrlen(client->name);
-             column < SERVER_STATUS_NAME_COLUMN_WIDTH;
-             ++column) {
+        l = SERVER_STATUS_NAME_COLUMN_WIDTH - Q_DrawStrlen(client->name);
+        for (j = 0; j < l; j++) {
             Com_Printf(" ");
         }
 
         Com_Printf("%7i ", svs.realTime - client->lastPacketTime);
-        const char *const address =
-            NET_AdrToString(client->netchan.remoteAddress);
+        address = NET_AdrToString(client->netchan.remoteAddress);
         Com_Printf("%s", address);
-        for (int32_t column = (int32_t)strlen(address);
-             column < SERVER_STATUS_ADDRESS_COLUMN_WIDTH;
-             ++column) {
+        l = SERVER_STATUS_ADDRESS_COLUMN_WIDTH - (int32_t)strlen(address);
+        for (j = 0; j < l; j++) {
             Com_Printf(" ");
         }
 
@@ -121,30 +119,31 @@ void SV_Status_f(void)
 
 void SV_ConSay_f(void)
 {
-    if (com_sv_running->integer == 0) {
+    char *p;
+    char text[MAX_STRING_CHARS] = SERVER_CONSOLE_CHAT_PREFIX;
+    size_t messageLength;
+
+    if (!com_sv_running->integer) {
         Com_Printf("Server is not running.\n");
         return;
     }
-    if (Cmd_Argc() <= 1) {
+    if (Cmd_Argc() < 2) {
         return;
     }
 
-    char text[MAX_STRING_CHARS] = SERVER_CONSOLE_CHAT_PREFIX;
-    const char *message = Cmd_Args(1);
-    if (message[0] == '"') {
-        char *const unquoted = (char *)message + 1;
-        unquoted[strlen(unquoted) - 1] = '\0';
-        message = unquoted;
+    p = Cmd_Args(1);
+    if (*p == '"') {
+        p++;
+        p[strlen(p) - 1] = 0;
     }
-    const size_t messageLength = strlen(message);
+    messageLength = strlen(p);
     /* NOT_FROM_ORIGINAL_SOURCE: the complete console message, fixed prefix,
      * and final NUL must fit before anything is sent. */
     if (messageLength > sizeof(text) - sizeof(SERVER_CONSOLE_CHAT_PREFIX)) {
         Com_Printf("SV_ConSay_f: console message is too long\n");
         return;
     }
-    memcpy(text + sizeof(SERVER_CONSOLE_CHAT_PREFIX) - 1,
-           message, messageLength + 1);
+    memcpy(text + sizeof(SERVER_CONSOLE_CHAT_PREFIX) - 1, p, messageLength + 1);
     SV_SendServerCommand(NULL, qfalse, "h \"\x15%s\"", text);
 }
 
@@ -206,6 +205,8 @@ void SV_Systeminfo_f(void)
 
 void SV_DumpUser_f(void)
 {
+    client_t *client;
+
     if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
@@ -215,7 +216,7 @@ void SV_DumpUser_f(void)
         return;
     }
 
-    client_t *const client = SV_GetPlayerByName();
+    client = SV_GetPlayerByName();
     if (client != NULL) {
         Com_Printf("userinfo\n");
         Com_Printf("--------\n");

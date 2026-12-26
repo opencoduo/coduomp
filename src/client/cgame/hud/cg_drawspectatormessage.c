@@ -83,31 +83,23 @@ void CG_DrawSpectator(void)
     /* 0x3001b72e..0x3001b746 initializes the complete local before the
      * translation call; the trap later receives this exact stack object. */
     vec4_t color = {1.0f, 1.0f, 1.0f, 1.0f};
-    char *translated = CG_SafeTranslateString_Internal("cgame", "CGAME_SPECTATOR");
+    const char *s = CG_SafeTranslateString("CGAME_SPECTATOR");
     int32_t trailingZero = 0;
     int32_t scaleBits = CG_FloatBits(CG_SPEC_SCALE);
     int32_t yBits = CG_FloatBits(CG_SPEC_Y);
+    int32_t width;
+    float x;
 
     /* 0x3001b755..0x3001b781: the scale word and the three later draw words are
      * materialized before the syscall; only EAX's low dword is consumed. */
-    int32_t width = coduo_int32_from_bits((uint32_t)cgame_syscall(
-        CG_R_TEXT_WIDTH, (intptr_t)translated, CG_SPEC_STYLE, scaleBits, 0));
+    width = trap_R_Text_Width(s, CG_SPEC_STYLE, scaleBits, 0);
 
     /* Center horizontally: x = (640.0f - width) * 0.5f. 0x3001b791 FILD width;
      * FSUBR 640.0f; FMUL 0.5f; FSTP -- width is loaded straight into the FSUBR with
      * no FSTP DWORD, so the implicit int->float conversion must stay exact (no
      * (float) cast, which would round width under -std=c11). */
-    float x = (float)(((WIDE_FLOAT)CG_SPEC_SCREEN_WIDTH -
-                       (WIDE_FLOAT)width) * (WIDE_FLOAT)CG_SPEC_HALF);
+    x = (float)(((WIDE_FLOAT)CG_SPEC_SCREEN_WIDTH - (WIDE_FLOAT)width) * (WIDE_FLOAT)CG_SPEC_HALF);
 
-    cgame_syscall(CG_R_TEXT_PAINT,
-                  CG_FloatBits(x),
-                  yBits,
-                  CG_SPEC_STYLE,
-                  scaleBits,
-                  (intptr_t)color,
-                  (intptr_t)translated,
-                  trailingZero,
-                  0,
-                  CG_SPEC_MODE);
+    trap_R_Text_Paint(CG_FloatBits(x), yBits, CG_SPEC_STYLE, scaleBits, (intptr_t)color, (intptr_t)s, trailingZero, 0,
+                      CG_SPEC_MODE);
 }

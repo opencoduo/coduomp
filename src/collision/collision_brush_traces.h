@@ -10,9 +10,9 @@
 extern "C" {
 #endif
 
-void CM_TestBoxInBrush(traceWork_t *traceWork,
+void CM_TestBoxInBrush(traceWork_t *tw,
                        const collisionBrush_t *brush);
-void CM_TraceThroughBrush(traceWork_t *traceWork,
+void CM_TraceThroughBrush(traceWork_t *tw,
                           const collisionBrush_t *brush);
 int32_t CM_SightTraceThroughBrush(
     const traceWork_t *traceWork,

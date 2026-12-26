@@ -43,22 +43,13 @@ extern displayContextDef_t *DC;
 qboolean Item_OwnerDraw_HandleKey(itemDef_t *item, int32_t key)
 {
     // 0x30053460: item == NULL => nothing to dispatch to.
-    if (item == NULL) {
-        return qfalse;
-    }
-
     // 0x30053464/0x3005346a/0x30053470: the DC must have an ownerDrawHandleKey
     // installed (the DC pointer itself is assumed valid here — the machine code
     // dereferences it without a NULL check).
-    ui_ownerDrawHandleKey_t handler = DC->ownerDrawHandleKey;
-    if (handler == NULL) {
-        return qfalse;
+    if (item && DC->ownerDrawHandleKey) {
+        // 0x30053474..0x30053486: forward the owner-draw id/flags, the address of the
+        // item's feeder id, and the key; return whatever the handler reports.
+        return DC->ownerDrawHandleKey(item->window.ownerDraw, item->window.ownerDrawFlags, &item->special, key);
     }
-
-    // 0x30053474..0x30053486: forward the owner-draw id/flags, the address of the
-    // item's feeder id, and the key; return whatever the handler reports.
-    return (qboolean)handler(item->window.ownerDraw,
-                             item->window.ownerDrawFlags,
-                             &item->special,
-                             key);
+    return qfalse;
 }

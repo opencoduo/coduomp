@@ -149,7 +149,7 @@ void SV_RunBotFrame(void)
          clientNum < sv_maxclients->integer;
          ++clientNum, ++client) {
         if (client->state != CS_FREE &&
-            client->netchan.remoteAddress.type == NA_BAD) {
+            client->netchan.remoteAddress.type == NA_BOT) {
             SV_BotUserMove(client);
         }
     }
@@ -159,6 +159,11 @@ void SV_RunBotFrame(void)
 
 void SV_Frame(int32_t msec)
 {
+    int32_t frameMsec;
+    char mapName[MAX_QPATH];
+    int32_t frameStartTime;
+    int32_t scaledFrameMsec;
+
     if (sv_killserver->integer != 0) {
         Com_Shutdown("EXE_SERVERKILLED");
         Cvar_Set("sv_killserver", "0");
@@ -173,95 +178,95 @@ void SV_Frame(int32_t msec)
         Cvar_Set("sv_fps", "10");
     }
 
-    const int32_t frameMsec = SERVER_FRAME_MSEC_BASE / sv_fps->integer;
+    frameMsec = SERVER_FRAME_MSEC_BASE / sv_fps->integer;
     sv_timeResidual += msec;
     if (sv_timeResidual < frameMsec) {
         return;
     }
 
-    const char *restartReason = NULL;
-    if (svs.realTime > SERVER_FRAME_TIME_WRAP_LIMIT ||
-        svs.time > SERVER_FRAME_TIME_WRAP_LIMIT) {
-        restartReason = "EXE_SERVERRESTARTTIMEWRAP";
-    } else if (svs.nextEntityStateSnapshot >=
-               SERVER_FRAME_COUNTER_LIMIT - svs.numEntityStateSnapshots) {
-        restartReason =
-            "EXE_SERVERRESTARTMISC\x15" "numSnapshotEntities";
-    } else if (svs.nextCachedSnapshotEntities >=
-               SERVER_FRAME_CACHED_ENTITY_LIMIT) {
-        restartReason =
-            "EXE_SERVERRESTARTMISC\x15" "nextCachedSnapshotEntities";
-    } else if (svs.nextCachedSnapshotClients >=
-               SERVER_FRAME_CACHED_CLIENT_LIMIT) {
-        restartReason =
-            "EXE_SERVERRESTARTMISC\x15" "nextCachedSnapshotClients";
-    } else if (svs.nextArchivedSnapshotFrames >=
-               SERVER_FRAME_ARCHIVED_FRAME_LIMIT) {
-        restartReason =
-            "EXE_SERVERRESTARTMISC\x15" "nextArchivedSnapshotFrames";
-    } else if (svs.nextArchivedSnapshotBuffer >=
-               SERVER_FRAME_ARCHIVED_BUFFER_LIMIT) {
-        restartReason =
-            "EXE_SERVERRESTARTMISC\x15" "nextArchivedSnapshotBuffer";
-    } else if (svs.nextCachedSnapshotFrames >=
-               SERVER_FRAME_CACHED_FRAME_LIMIT) {
-        restartReason =
-            "EXE_SERVERRESTARTMISC\x15" "nextCachedSnapshotFrames";
-    } else if (svs.nextClientSnapshot >=
-               SERVER_FRAME_COUNTER_LIMIT - svs.numClientSnapshots) {
-        restartReason =
-            "EXE_SERVERRESTARTMISC\x15" "numSnapshotClients";
-    }
-
-    if (restartReason != NULL) {
-        char mapName[MAX_QPATH];
+    if (svs.realTime > SERVER_FRAME_TIME_WRAP_LIMIT || svs.time > SERVER_FRAME_TIME_WRAP_LIMIT) {
         Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
-        Com_Shutdown(restartReason);
+        Com_Shutdown("EXE_SERVERRESTARTTIMEWRAP");
+        Cbuf_AddText(va("map %s\n", mapName));
+        return;
+    }
+    if (svs.nextEntityStateSnapshot >= SERVER_FRAME_COUNTER_LIMIT - svs.numEntityStateSnapshots) {
+        Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
+        Com_Shutdown("EXE_SERVERRESTARTMISC\x15" "numSnapshotEntities");
+        Cbuf_AddText(va("map %s\n", mapName));
+        return;
+    }
+    if (svs.nextCachedSnapshotEntities >= SERVER_FRAME_CACHED_ENTITY_LIMIT) {
+        Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
+        Com_Shutdown("EXE_SERVERRESTARTMISC\x15" "nextCachedSnapshotEntities");
+        Cbuf_AddText(va("map %s\n", mapName));
+        return;
+    }
+    if (svs.nextCachedSnapshotClients >= SERVER_FRAME_CACHED_CLIENT_LIMIT) {
+        Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
+        Com_Shutdown("EXE_SERVERRESTARTMISC\x15" "nextCachedSnapshotClients");
+        Cbuf_AddText(va("map %s\n", mapName));
+        return;
+    }
+    if (svs.nextArchivedSnapshotFrames >= SERVER_FRAME_ARCHIVED_FRAME_LIMIT) {
+        Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
+        Com_Shutdown("EXE_SERVERRESTARTMISC\x15" "nextArchivedSnapshotFrames");
+        Cbuf_AddText(va("map %s\n", mapName));
+        return;
+    }
+    if (svs.nextArchivedSnapshotBuffer >= SERVER_FRAME_ARCHIVED_BUFFER_LIMIT) {
+        Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
+        Com_Shutdown("EXE_SERVERRESTARTMISC\x15" "nextArchivedSnapshotBuffer");
+        Cbuf_AddText(va("map %s\n", mapName));
+        return;
+    }
+    if (svs.nextCachedSnapshotFrames >= SERVER_FRAME_CACHED_FRAME_LIMIT) {
+        Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
+        Com_Shutdown("EXE_SERVERRESTARTMISC\x15" "nextCachedSnapshotFrames");
+        Cbuf_AddText(va("map %s\n", mapName));
+        return;
+    }
+    if (svs.nextClientSnapshot >= SERVER_FRAME_COUNTER_LIMIT - svs.numClientSnapshots) {
+        Q_strncpyz(mapName, sv_mapname->string, sizeof(mapName));
+        Com_Shutdown("EXE_SERVERRESTARTMISC\x15" "numSnapshotClients");
         Cbuf_AddText(va("map %s\n", mapName));
         return;
     }
 
     XAnimSetUser(XANIM_USER_SERVER);
     if ((cvar_modifiedFlags & SERVER_FRAME_SERVERINFO_FLAGS) != 0) {
-        SV_SetConfigstring(
-            CS_SERVERINFO,
-            Cvar_InfoString(SERVER_FRAME_SERVERINFO_FLAGS));
+        SV_SetConfigstring(CS_SERVERINFO, Cvar_InfoString(SERVER_FRAME_SERVERINFO_FLAGS));
         cvar_modifiedFlags &= ~SERVER_FRAME_SERVERINFO_FLAGS;
     }
     if ((cvar_modifiedFlags & SERVER_FRAME_SYSTEMINFO_FLAGS) != 0) {
-        SV_SetConfigstring(
-            CS_SYSTEMINFO,
-            Cvar_InfoString_Big(SERVER_FRAME_SYSTEMINFO_FLAGS));
+        SV_SetConfigstring(CS_SYSTEMINFO, Cvar_InfoString_Big(SERVER_FRAME_SYSTEMINFO_FLAGS));
         cvar_modifiedFlags &= ~SERVER_FRAME_SYSTEMINFO_FLAGS;
     }
-    if ((cvar_modifiedFlags &
-         SERVER_FRAME_SCRIPT_CONFIGSTRING_FLAGS) != 0) {
-        Cvar_SetConfigstringValues(
-            CS_CONFIGVALUE_NAMES, CS_CONFIGVALUE_COUNT,
-            SERVER_FRAME_SCRIPT_CONFIGSTRING_FLAGS);
+    if ((cvar_modifiedFlags & SERVER_FRAME_SCRIPT_CONFIGSTRING_FLAGS) != 0) {
+        Cvar_SetConfigstringValues(CS_CONFIGVALUE_NAMES, CS_CONFIGVALUE_COUNT, SERVER_FRAME_SCRIPT_CONFIGSTRING_FLAGS);
         cvar_modifiedFlags &= ~SERVER_FRAME_SCRIPT_CONFIGSTRING_FLAGS;
     }
 
     SV_RunBotFrame();
-    int32_t frameStartTime = 0;
     if (com_speeds->integer != 0) {
         frameStartTime = SERVER_FRAME_MILLISECONDS();
+    } else {
+        frameStartTime = 0;
     }
 
     SV_CalcPings();
-    const int32_t scaledFrameMsec = Com_ModifyMsec(frameMsec);
-    for (;;) {
+    scaledFrameMsec = Com_ModifyMsec(frameMsec);
+
+    goto runFrame;
+    while (frameMsec > 0 && sv_timeResidual >= frameMsec) {
+        SV_ArchiveSnapshot();
+runFrame:
         sv_timeResidual -= frameMsec;
         svs.realTime += frameMsec;
         svs.time += scaledFrameMsec;
         SERVER_FRAME_PRE_GAME_VM();
         SV_RunFrame();
         Scr_SetLoading(qfalse);
-
-        if (frameMsec < 1 || sv_timeResidual < frameMsec) {
-            break;
-        }
-        SV_ArchiveSnapshot();
     }
 
     if (com_speeds->integer != 0) {

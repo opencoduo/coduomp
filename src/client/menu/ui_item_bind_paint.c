@@ -65,111 +65,77 @@ void Com_Printf(const char *format, ...);
 
 void Item_Bind_Paint(itemDef_t *item)
 {
-    vec4_t      color;
-    int32_t     maxPaintChars = 0;   /* drawText glyph limit (EBP in the body) */
+    vec4_t newColor, lowLight;  /* lowLight: the "from" color for the lerp */
+    int32_t phase;
+    float t;
+    int32_t maxChars = 0;   /* drawText glyph limit (EBP in the body) */
     const char *g_nameBind1;
-    menuDef_t  *parent = item->parent; /* 0x30056e21, before diagnostic callbacks */
-
+    menuDef_t *parent = item->parent; /* 0x30056e21, before diagnostic callbacks */
     /* 0x30056e1d..0x30056e44: accept only the bind-compatible item types; anything
      * else prints the ui_shared type-error diagnostic and still falls through to the
-     * draw (the machine code does not early-return). */
-    switch (item->typeValidated) {
-        case ITEM_TYPE_TEXT:
-        case ITEM_TYPE_EDITFIELD:
-        case ITEM_TYPE_NUMERICFIELD:
-        case ITEM_TYPE_SLIDER:
-        case ITEM_TYPE_YESNO:
-        case ITEM_TYPE_BIND:
-        case ITEM_TYPE_UPREDITFIELD:
-            /* 0x30056e46: invalid types branch around this read. */
-            if (item->typeData != NULL) {
-                maxPaintChars =
-                    ((editFieldDef_t *)item->typeData)->maxPaintChars;
-            }
-            break;
-        default:
-            /* 0x30056ea5: Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_..."). */
-            Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_EDITFIELD, "
-                       "ITEM_TYPE_NUMERICFIELD, ITEM_TYPE_UPREDITFIELD, "
-                       "ITEM_TYPE_YESNO, ITEM_TYPE_BIND, ITEM_TYPE_SLIDER, "
-                       "or ITEM_TYPE_TEXT\n");
-            break;
+     * draw (the machine code does not early-return).
+     * 0x30056ea5: Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_..."). */
+    editFieldDef_t *editPtr = Item_GetEditFieldDef(item);
+
+    /* 0x30056e46: invalid types branch around this read. */
+    if (editPtr) {
+        maxChars = editPtr->maxPaintChars;
     }
 
     /* 0x30056e53: force the linked cvar to exist/refresh before drawing. */
-    {
-        const char *cvar = item->cvar;
-        if (cvar != NULL)
-            (void)DC->getCVarValue(cvar);
+    if (item->cvar) {
+        (void)DC->getCVarValue(item->cvar);
     }
 
-    /* 0x30056e6f: retained across the color work and used by the no-text draw. */
-    displayContextDef_t *display = DC;
+    /* 0x30056e6f: DC is retained across the color work and used by the no-text draw. */
 
     /* 0x30056e6b / 0x30056f3d: focused bind items pulse their value-text color;
      * unfocused ones use the item's static foreColor. */
     if (item->window.flags & WINDOW_HASFOCUS) {
-        vec4_t     from;                    /* the "from" color for the lerp */
-        int32_t    phase;
-        float      t;
-
         if (g_bindItem == item) {
             /* 0x30056e83: this item is the one currently capturing a key press —
              * highlight in "press a key" red. 0.8f @ 0x3007bce0-family immediates
              * (0x3f4ccccd). */
-            from[0] = 0.8f;
-            from[1] = 0.0f;
-            from[2] = 0.0f;
-            from[3] = 0.8f;
+            lowLight[0] = 0.8f;
+            lowLight[1] = 0.0f;
+            lowLight[2] = 0.0f;
+            lowLight[3] = 0.8f;
         } else {
-            /* 0x30056eb4: from = 0.8 * parent->focusColor per component. */
-            from[0] = parent->focusColor[0] * 0.8f;
-            from[1] = parent->focusColor[1] * 0.8f;
-            from[2] = parent->focusColor[2] * 0.8f;
-            from[3] = parent->focusColor[3] * 0.8f;
+            /* 0x30056eb4: lowLight = 0.8 * parent->focusColor per component. */
+            lowLight[0] = parent->focusColor[0] * 0.8f;
+            lowLight[1] = parent->focusColor[1] * 0.8f;
+            lowLight[2] = parent->focusColor[2] * 0.8f;
+            lowLight[3] = parent->focusColor[3] * 0.8f;
         }
 
         /* 0x30056ef4..0x30056f2a: phase = DC->realTime / 75 (signed magic div,
          * truncated to int), t = (sin(phase) + 1.0) * 0.5. */
-        phase = display->realTime / 75;
-        t = (float)((coduo_x87_sinl((WIDE_FLOAT)phase) + 1.0f) *
-                    0.5f);
+        phase = DC->realTime / 75;
+        t = (float)((coduo_x87_sinl((WIDE_FLOAT)phase) + 1.0f) * 0.5f);
 
-        /* 0x30056f33: LerpColor(out=color, to=parent->focusColor, from, t). */
-        LerpColor(color, parent->focusColor, from, t);
+        /* 0x30056f33: LerpColor(out=newColor, to=parent->focusColor, lowLight, t). */
+        LerpColor(newColor, parent->focusColor, lowLight, t);
     } else {
-        color[0] = item->window.foreColor[0];
-        color[1] = item->window.foreColor[1];
-        color[2] = item->window.foreColor[2];
-        color[3] = item->window.foreColor[3];
+        newColor[0] = item->window.foreColor[0];
+        newColor[1] = item->window.foreColor[1];
+        newColor[2] = item->window.foreColor[2];
+        newColor[3] = item->window.foreColor[3];
     }
 
     /* 0x30056f5b: a text-bearing bind item draws its label first, then the bound-key
      * text to the right of it; a label-less one draws only the placeholder text. */
-    if (item->text != NULL) {
+    if (item->text) {
         Item_Text_Paint(item);                                  /* 0x30056f67 */
         g_nameBind1 = client_ui_compat_binding_from_name(item->cvar, qfalse);
 
-        /* 0x30056f79: x = textRect.x + textRect.w + 8.0 (8.0f @ 0x3007be08). */
-        float x = (float)((WIDE_FLOAT)item->textRect.w +
-                          (WIDE_FLOAT)item->textRect.x + 8.0f);
-        int32_t textStyle = item->textStyle;
-        int32_t font = item->font;
-        float y = item->textRect.y;
-        float textScale = item->textscale;
-        display = DC; /* 0x30056fb8: reload after both formatting callbacks. */
-        display->drawText(x, y, font, textScale, color,
-                          g_nameBind1,
-                          0, maxPaintChars, textStyle);
+        /* 0x30056f79: x = textRect.x + textRect.w + 8.0 (8.0f @ 0x3007be08).
+         * 0x30056fb8: DC is reloaded after both formatting callbacks. */
+        DC->drawText((float)((WIDE_FLOAT)item->textRect.w + (WIDE_FLOAT)item->textRect.x + 8.0f), item->textRect.y,
+                     item->font, item->textscale, newColor, g_nameBind1, 0, maxChars, item->textStyle);
     } else {
         /* 0x30056fce: no label — draw the "FIXME" placeholder (0x3007b540) at the
          * text-rect origin. Preserved verbatim from the original source. */
-        int32_t textStyle = item->textStyle;
-        int32_t font = item->font;
-        float y = item->textRect.y;
-        float textScale = item->textscale;
-        float x = item->textRect.x;
-        display->drawText(x, y, font, textScale, color, "FIXME",
-                          0, maxPaintChars, textStyle);
+        DC->drawText(item->textRect.x, item->textRect.y, item->font, item->textscale, newColor, "FIXME", 0, maxChars,
+                     item->textStyle);
     }
 }

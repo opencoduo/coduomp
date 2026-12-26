@@ -44,17 +44,6 @@ enum {
 #define R_LIGHT_DIRECTION_UP 1.0f
 #define R_LIGHT_DIRECTION_DOWN -1.0f
 
-static const vec4_t lightGridColorRed =
-    {1.0f, 0.0f, 0.0f, 1.0f};
-static const vec4_t lightGridColorGreen =
-    {0.0f, 1.0f, 0.0f, 1.0f};
-static const vec4_t lightGridColorBlue =
-    {0.0f, 0.0f, 1.0f, 1.0f};
-static const vec4_t lightGridColorYellow =
-    {1.0f, 1.0f, 0.0f, 1.0f};
-static const vec4_t lightGridColorWhite =
-    {1.0f, 1.0f, 1.0f, 1.0f};
-
 /* Source: CoDUOMP.exe 0x004c63d0..0x004c6474.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004c63d0_004c6475.mcode.
  * Name and parameter roles: same-module Mac symbol R_MaxLightIntensity.
@@ -355,7 +344,7 @@ int32_t R_GetStaticLightContributions(
             gridMaxs[0] = gridMins[0] + R_LIGHT_GRID_XY_SIZE;
             gridMaxs[1] = gridMins[1] + R_LIGHT_GRID_XY_SIZE;
             gridMaxs[2] = gridMins[2] + R_LIGHT_GRID_Z_SIZE;
-            R_AddDebugBox(gridMins, gridMaxs, lightGridColorWhite);
+            R_AddDebugBox(gridMins, gridMaxs, colorWhite);
         }
     }
 
@@ -406,7 +395,7 @@ int32_t R_GetStaticLightContributions(
 
         if (visibleLightBits == UINT32_MAX) {
             if (r_showLeafLights->integer < 0) {
-                R_AddDebugBox(debugMins, debugMaxs, lightGridColorRed);
+                R_AddDebugBox(debugMins, debugMaxs, colorRed);
             }
             continue;
         }
@@ -429,7 +418,7 @@ int32_t R_GetStaticLightContributions(
             if (visibleLightBits == 0) {
                 if (r_showLeafLights->integer < 0) {
                     R_AddDebugBox(debugMins, debugMaxs,
-                                  lightGridColorBlue);
+                                  colorBlue);
                 }
             } else {
                 for (int32_t lightIndex = 0;
@@ -457,10 +446,10 @@ int32_t R_GetStaticLightContributions(
                                 light->position[2] *
                                     R_LIGHT_GRID_DIRECTION_LENGTH;
                             R_AddDebugLine(samplePoint, lineEnd,
-                                           lightGridColorYellow);
+                                           colorYellow);
                         } else {
                             R_AddDebugLine(samplePoint, light->position,
-                                           lightGridColorGreen);
+                                           colorGreen);
                         }
                     }
                 }
@@ -775,8 +764,7 @@ void R_PickLights(const trRefdef_t *refdef, const vec3_t point,
  * The inverse-axis shadow direction is deliberately accumulated through the
  * entity field after each source-axis contribution, matching the DLL's float
  * stores and rounding at 0x004c79f3..0x004c7aa1. */
-void R_SetupEntityLighting(const trRefdef_t *refdef,
-                           trRefEntity_t *entity)
+void R_SetupEntityLighting(const trRefdef_t *refdef, trRefEntity_t *entity)
 {
     vec3_t samplePoint;
 
@@ -784,8 +772,7 @@ void R_SetupEntityLighting(const trRefdef_t *refdef,
         return;
     entity->lightingCalculated = 1;
 
-    if (((uint32_t)entity->e.renderfx &
-         RF_LIGHTING_ORIGIN) != 0U) {
+    if (((uint32_t)entity->e.renderfx & RF_LIGHTING_ORIGIN) != 0U) {
         samplePoint[0] = entity->e.lightingOrigin[0];
         samplePoint[1] = entity->e.lightingOrigin[1];
         samplePoint[2] = entity->e.lightingOrigin[2];
@@ -800,26 +787,17 @@ void R_SetupEntityLighting(const trRefdef_t *refdef,
         axis_t inverseAxis;
 
         MatrixInverse(entity->e.axis, inverseAxis);
-        entity->lightDir[0] =
-            inverseAxis[0][0] * tr.sunDirection[0];
-        entity->lightDir[1] =
-            inverseAxis[0][1] * tr.sunDirection[0];
-        entity->lightDir[2] =
-            inverseAxis[0][2] * tr.sunDirection[0];
+        entity->lightDir[0] = inverseAxis[0][0] * tr.sunDirection[0];
+        entity->lightDir[1] = inverseAxis[0][1] * tr.sunDirection[0];
+        entity->lightDir[2] = inverseAxis[0][2] * tr.sunDirection[0];
         /* Each accumulation adds the unstored product to the stored lane
          * (0x004c7a23..0x004c7aa1). */
-        entity->lightDir[0] +=
-            (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
-        entity->lightDir[1] +=
-            (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
-        entity->lightDir[2] +=
-            (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
-        entity->lightDir[0] +=
-            (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
-        entity->lightDir[1] +=
-            (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
-        entity->lightDir[2] +=
-            (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
+        entity->lightDir[0] += (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
+        entity->lightDir[1] += (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
+        entity->lightDir[2] += (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
+        entity->lightDir[0] += (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
+        entity->lightDir[1] += (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
+        entity->lightDir[2] += (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
     }
 }
 

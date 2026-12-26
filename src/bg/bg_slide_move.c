@@ -694,6 +694,10 @@ void PM_StepSlideMove(int32_t gravity)
     pmove_t *move = pm;
     playerState_t *ps = move->ps;
     uint32_t flags = ps->playerStateFlags;                    /* [ps+0xc] */
+    int32_t slideBlocked;
+    int32_t stepInt;
+    int32_t stepAbs;
+    int32_t prevBobCycle;
 
     int32_t airStepFlag  = 0;   /* [ESP+0x20]: this move was a jump/air step */
     int32_t groundStep;         /* [ESP+0x24]: this move is ground-step eligible */
@@ -705,13 +709,20 @@ void PM_StepSlideMove(int32_t gravity)
     float   stepUpReach;        /* [ESP+0x1c]: candidate step-up height */
     float   stepHeight = 0.0f;  /* [ESP+0x18]: achieved step-up height (0 == no step) */
     trace_t trace;              /* [ESP+0x70..] */
+    vec3_t  stepUpDest;
+    vec3_t  downTarget;         /* [ESP+0x40..0x48] */
+    float   moveDeltaX, moveDeltaY;
+    float   ceiling;
+    WIDE_FLOAT stepZRaw;
+    float   stepZ;
+    WIDE_FLOAT bobStep;
 
     // 0x3000f23d..0x3000f28c: pick the ground-step flag and clear a stale JUMPED
     // timer / take-off height where appropriate.
     if (flags & PMF_LADDER) {
+        groundStep = 0;
         ps->playerStateFlags = flags & ~(uint32_t)PMF_WALLJUMP;   // 0x3000f254/f256
         ps->jumpOriginZ = 0.0f;                               // 0x3000f25f
-        groundStep = 0;
     } else if (pml.groundPlane != 0) {
         groundStep = 1;                                       // 0x3000f26c
     } else {
@@ -732,7 +743,7 @@ void PM_StepSlideMove(int32_t gravity)
     memcpy(&startVelocity[2], &ps->velocity[2], sizeof(float));
 
     // 0x3000f2b9: run the slide core; its result is the blocked/free flag.
-    int32_t slideBlocked = PM_SlideMove(gravity);
+    slideBlocked = PM_SlideMove(gravity);
 
     move = pm;                                    /* 0x3000f2be */
     ps = move->ps;
@@ -749,48 +760,39 @@ void PM_StepSlideMove(int32_t gravity)
             ps->jumpOriginZ = 0.0f;
         }
 
-        int handled = 0;
-        if (slideBlocked != 0) {                              // 0x3000f301 (JZ f36f)
-            ps = move->ps;
-            flags = ps->playerStateFlags;                                // 0x3000f307
-            if (flags & PMF_WALLJUMP) {                // 0x3000f30a (JZ f36f)
-                // 0x3000f30f: ceiling on the take-off height for a jump-step.
-                float ceiling = (float)((WIDE_FLOAT)ps->jumpOriginZ
-                    + (WIDE_FLOAT)39.0f);
-                // 0x3000f320 FCOMP; TEST AH,5; JP f36f: startOrigin.z >= ceiling
-                // takes the low-check path (no jump step here).
-                if (startOrigin[2] < ceiling) {
-                    stepUpReach = 18.0f;                      // 0x3000f32f
-                    // 0x3000f33d FCOMP ceiling; TEST AH,0x41 (<=); JNZ f365.
-                    WIDE_FLOAT startPlusStep = (WIDE_FLOAT)startOrigin[2]
-                        + (WIDE_FLOAT)18.0f;
-                    /* TEST AH,0x41 takes less, equal, and unordered. */
-                    if (!(startPlusStep > (WIDE_FLOAT)ceiling)) {
-                        airStepFlag = 1;                      // 0x3000f365
-                    } else {
-                        // 0x3000f348: room left under the ceiling.
-                        WIDE_FLOAT stepUpReachRaw =
-                            (WIDE_FLOAT)ceiling -
-                            (WIDE_FLOAT)startOrigin[2];
-                        stepUpReach = (float)stepUpReachRaw; // FST [ESP+0x1c] keeps st0
-                        // 0x3000f354 FCOMP 1.0; TEST AH,5; JNP f9fa: room < 1.0
-                        // means there is not enough clean step room -> bail.
-                        // The FCOMP compares the UNROUNDED difference retained
-                        // on the x87 stack (FST, not FSTP), so the compare
-                        // recomputes it instead of reading the rounded local.
-                        if (stepUpReachRaw < 1.0L) {
-                            return;                           // -> 0x3000f9fa
-                        }
-                        airStepFlag = 1;                      // 0x3000f365
-                    }
-                    handled = 1;                              // 0x3000f36d JMP f38f
+        // 0x3000f301 (JZ f36f): slideBlocked; 0x3000f307/0x3000f30a (JZ f36f):
+        // reread flags and test the wall-jump bit.
+        // 0x3000f30f: ceiling on the take-off height for a jump-step.
+        // 0x3000f320 FCOMP; TEST AH,5; JP f36f: startOrigin.z >= ceiling
+        // takes the low-check path (no jump step here).
+        ps = move->ps;
+        ceiling = (float)((WIDE_FLOAT)ps->jumpOriginZ + (WIDE_FLOAT)39.0f);
+        if (slideBlocked != 0 && (ps->playerStateFlags & PMF_WALLJUMP) && startOrigin[2] < ceiling) {
+            WIDE_FLOAT startPlusStep;
+            WIDE_FLOAT stepUpReachRaw;
+
+            stepUpReach = 18.0f;                      // 0x3000f32f
+            // 0x3000f33d FCOMP ceiling; TEST AH,0x41 (<=); JNZ f365.
+            startPlusStep = (WIDE_FLOAT)startOrigin[2] + (WIDE_FLOAT)18.0f;
+            /* TEST AH,0x41 takes less, equal, and unordered. */
+            if (startPlusStep > (WIDE_FLOAT)ceiling) {
+                // 0x3000f348: room left under the ceiling.
+                stepUpReachRaw = (WIDE_FLOAT)ceiling - (WIDE_FLOAT)startOrigin[2];
+                stepUpReach = (float)stepUpReachRaw; // FST [ESP+0x1c] keeps st0
+                // 0x3000f354 FCOMP 1.0; TEST AH,5; JNP f9fa: room < 1.0
+                // means there is not enough clean step room -> bail.
+                // The FCOMP compares the UNROUNDED difference retained
+                // on the x87 stack (FST, not FSTP), so the compare
+                // recomputes it instead of reading the rounded local.
+                if (stepUpReachRaw < 1.0L) {
+                    return;                           // -> 0x3000f9fa
                 }
-                // startOrigin.z >= ceiling falls through to the low-check (f36f).
             }
-        }
-        if (!handled) {
+            airStepFlag = 1;                          // 0x3000f365
+            // 0x3000f36d JMP f38f
+        } else {
+            // startOrigin.z >= ceiling falls through to the low-check (f36f).
             // 0x3000f36f: only continue if BIT4 is set and moving upward.
-            ps = move->ps;
             if ((ps->playerStateFlags & PMF_LADDER) == 0) {
                 return;                                       // 0x3000f375
             }
@@ -808,35 +810,29 @@ void PM_StepSlideMove(int32_t gravity)
     memcpy(&afterVelocity[0], &ps->velocity[0], sizeof(float));
     memcpy(&afterVelocity[1], &ps->velocity[1], sizeof(float));
     memcpy(&afterVelocity[2], &ps->velocity[2], sizeof(float));
-    float moveDeltaX = (float)((WIDE_FLOAT)afterOrigin[0]
-        - (WIDE_FLOAT)startOrigin[0]);
-    float moveDeltaY = (float)((WIDE_FLOAT)afterOrigin[1]
-        - (WIDE_FLOAT)startOrigin[1]);
+    moveDeltaX = (float)((WIDE_FLOAT)afterOrigin[0] - (WIDE_FLOAT)startOrigin[0]);
+    moveDeltaY = (float)((WIDE_FLOAT)afterOrigin[1] - (WIDE_FLOAT)startOrigin[1]);
 
     // stepHeight ([ESP+0x18]) is 0.0 from entry (0x3000f241) unless the step-up
     // path below sets it.
     if (slideBlocked != 0) {                                  // 0x3000f3d3 (JZ f4cf)
         // 0x3000f3d9..0x3000f423: STEP-UP probe from the pre-move origin up to
         // origin + (stepUpReach + 1) in Z (X/Y unchanged).
-        vec3_t stepUpDest;
+        WIDE_FLOAT stepHeightRaw;
+
         memcpy(&stepUpDest[0], &startOrigin[0], sizeof(float));
         memcpy(&stepUpDest[1], &startOrigin[1], sizeof(float));
         // Windows forms (stepUpReach + start Z) + 1 (0x3000f3d9..0x3000f3ff).
-        stepUpDest[2] = (float)(((WIDE_FLOAT)stepUpReach
-            + (WIDE_FLOAT)startOrigin[2]) + (WIDE_FLOAT)1.0f);
+        stepUpDest[2] = (float)(((WIDE_FLOAT)stepUpReach + (WIDE_FLOAT)startOrigin[2]) + (WIDE_FLOAT)1.0f);
 
         ps = move->ps;
-        PM_trace(&trace, startOrigin, move->mins, move->maxs, stepUpDest,
-                 (int32_t)ps->psClientNum, move->traceMask);
+        PM_trace(&trace, startOrigin, move->mins, move->maxs, stepUpDest, (int32_t)ps->psClientNum, move->traceMask);
 
         // 0x3000f428..0x3000f44e: achieved step height. The FST at 0x3000f43f
         // keeps the UNROUNDED chain on st0 for the FCOMP 1.0 at 0x3000f443, so
         // the compare recomputes the expression instead of reading the rounded
         // local.
-        WIDE_FLOAT stepHeightRaw =
-            ((WIDE_FLOAT)stepUpReach + 1.0L) *
-                (WIDE_FLOAT)trace.fraction -
-            1.0L;
+        stepHeightRaw = ((WIDE_FLOAT)stepUpReach + 1.0L) * (WIDE_FLOAT)trace.fraction - 1.0L;
         stepHeight = (float)stepHeightRaw;
         /* JP also selects this path for an unordered x87 comparison. */
         if (!(stepHeightRaw < 1.0L)) {
@@ -849,8 +845,7 @@ void PM_StepSlideMove(int32_t gravity)
             ps = move->ps;
             memcpy(&ps->psOrigin[1], &stepUpDest[1], sizeof(float));
             ps = move->ps;
-            ps->psOrigin[2] = (float)((WIDE_FLOAT)startOrigin[2]
-                + (WIDE_FLOAT)stepHeight);
+            ps->psOrigin[2] = (float)((WIDE_FLOAT)startOrigin[2] + (WIDE_FLOAT)stepHeight);
             ps = move->ps;
             memcpy(&ps->velocity[0], &startVelocity[0], sizeof(float));
             ps = move->ps;
@@ -884,22 +879,18 @@ void PM_StepSlideMove(int32_t gravity)
     // 0x3000f4ee..0x3000f54e: trace straight down from the post-slide origin by the
     // step height, offset the X/Y down-target by 9.0 when this is a ground step.
     {
-        vec3_t downTarget;                                    /* [ESP+0x40..0x48] */
         ps = move->ps;
         memcpy(&downTarget[0], &ps->psOrigin[0], sizeof(float));
         ps = move->ps;
         memcpy(&downTarget[1], &ps->psOrigin[1], sizeof(float));
         ps = move->ps;
-        downTarget[2] = (float)((WIDE_FLOAT)ps->psOrigin[2]
-            - (WIDE_FLOAT)stepHeight);
+        downTarget[2] = (float)((WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)stepHeight);
         if (groundStep != 0) {
-            downTarget[2] = (float)((WIDE_FLOAT)downTarget[2]
-                - (WIDE_FLOAT)9.0f);
+            downTarget[2] = (float)((WIDE_FLOAT)downTarget[2] - (WIDE_FLOAT)9.0f);
         }
 
         ps = move->ps;
-        PM_trace(&trace, ps->psOrigin, move->mins, move->maxs, downTarget,
-                 (int32_t)ps->psClientNum, move->traceMask);
+        PM_trace(&trace, ps->psOrigin, move->mins, move->maxs, downTarget, (int32_t)ps->psClientNum, move->traceMask);
 
         // 0x3000f551: if the down trace hit a low-numbered entity, discard the
         // stepped result and commit the un-stepped post-slide origin/velocity.
@@ -942,8 +933,7 @@ void PM_StepSlideMove(int32_t gravity)
                 PM_ClipVelocity(ps->velocity, trace.normal, ps->velocity, 1.001f);
             } else if (stepHeight != 0.0f) {                  // 0x3000f5f1..f602
                 ps = move->ps;
-                ps->psOrigin[2] = (float)((WIDE_FLOAT)ps->psOrigin[2]
-                    - (WIDE_FLOAT)stepHeight);
+                ps->psOrigin[2] = (float)((WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)stepHeight);
             }
         }
     }
@@ -963,15 +953,10 @@ step_finish:
         // the commit-plain-slide path at f66c. The step is "kept" (fall-through to
         // f649) only when it moved MORE along the velocity than the plain slide:
         // lhs > rhs.
-        WIDE_FLOAT keptStepDot =
-            ((WIDE_FLOAT)ps->psOrigin[0] - (WIDE_FLOAT)startOrigin[0])
-                * (WIDE_FLOAT)ps->velocity[0]
-            + ((WIDE_FLOAT)ps->psOrigin[1] - (WIDE_FLOAT)startOrigin[1])
-                * (WIDE_FLOAT)ps->velocity[1];
-        WIDE_FLOAT plainSlideDot =
-            ((WIDE_FLOAT)moveDeltaX * (WIDE_FLOAT)ps->velocity[0]
-             + (WIDE_FLOAT)moveDeltaY * (WIDE_FLOAT)ps->velocity[1])
-            + (WIDE_FLOAT)PM_STEP_MIN_MOVE_SQ;
+        WIDE_FLOAT keptStepDot = ((WIDE_FLOAT)ps->psOrigin[0] - (WIDE_FLOAT)startOrigin[0]) * (WIDE_FLOAT)ps->velocity[0]
+                                 + ((WIDE_FLOAT)ps->psOrigin[1] - (WIDE_FLOAT)startOrigin[1]) * (WIDE_FLOAT)ps->velocity[1];
+        WIDE_FLOAT plainSlideDot = ((WIDE_FLOAT)moveDeltaX * (WIDE_FLOAT)ps->velocity[0] + (WIDE_FLOAT)moveDeltaY * (WIDE_FLOAT)ps->velocity[1])
+                                   + (WIDE_FLOAT)PM_STEP_MIN_MOVE_SQ;
         /* C0 is set for rhs < lhs and for unordered; both keep the step. */
         if (!(keptStepDot <= plainSlideDot)) {
             // 0x3000f649: air-step case — validate against the take-off ceiling.
@@ -979,8 +964,7 @@ step_finish:
                 // 0x3000f655..f65e: the sum is compared UNROUNDED (FLD/FADD
                 // straight into FCOMP psOrigin.z, no store); TEST AH,0x41; JP
                 // f7a4: JP taken when (jumpOriginZ+39) > psOrigin.z.
-                WIDE_FLOAT jumpCeiling = (WIDE_FLOAT)ps->jumpOriginZ
-                    + (WIDE_FLOAT)39.0f;
+                WIDE_FLOAT jumpCeiling = (WIDE_FLOAT)ps->jumpOriginZ + (WIDE_FLOAT)39.0f;
                 /* JP selects greater and unordered outcomes. */
                 if (!(jumpCeiling <= (WIDE_FLOAT)ps->psOrigin[2])) {
                     goto after_commit;                        // 0x3000f7a4
@@ -1008,8 +992,7 @@ step_finish:
     // 0x3000f6a0: debug-print the discarded step results.
     if (move->debugMove > 1) {                                 // CMP [EDI+0x38],1; JLE
         if (airStepFlag != 0) {
-            Com_Printf("%i:didn't use jump step results because it went too high\n",
-                       c_pmove);
+            Com_Printf("%i:didn't use jump step results because it went too high\n", c_pmove);
         } else {
             Com_Printf("%i:didn't use step results\n", c_pmove);
         }
@@ -1018,18 +1001,15 @@ step_finish:
 
     // 0x3000f6d6: on a ground step, try a corrective down step even after rejecting.
     if (groundStep != 0) {
-        vec3_t downTarget2;                                   /* [ESP+0x40..0x48] */
         ps = move->ps;
-        memcpy(&downTarget2[0], &ps->psOrigin[0], sizeof(float));
+        memcpy(&downTarget[0], &ps->psOrigin[0], sizeof(float));
         ps = move->ps;
-        memcpy(&downTarget2[1], &ps->psOrigin[1], sizeof(float));
+        memcpy(&downTarget[1], &ps->psOrigin[1], sizeof(float));
         ps = move->ps;
-        downTarget2[2] = (float)((WIDE_FLOAT)ps->psOrigin[2]
-            - (WIDE_FLOAT)9.0f);
+        downTarget[2] = (float)((WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)9.0f);
 
         ps = move->ps;
-        PM_trace(&trace, ps->psOrigin, move->mins, move->maxs, downTarget2,
-                 (int32_t)ps->psClientNum, move->traceMask);
+        PM_trace(&trace, ps->psOrigin, move->mins, move->maxs, downTarget, (int32_t)ps->psClientNum, move->traceMask);
 
         // 0x3000f72f: FLD trace.fraction; FCOMP 1.0; TEST AH,5; JP f7a4.
         // Only apply the corrective down step when the trace was blocked before the
@@ -1047,8 +1027,7 @@ step_finish:
                 ps = move->ps;
                 PM_ClipVelocity(ps->velocity, trace.normal, ps->velocity, 1.001f);
                 if (move->debugMove > 1) {                      // 0x3000f785 CMP EAX,1; JLE
-                    Com_Printf("%i:did down step after not using step results\n",
-                               c_pmove);
+                    Com_Printf("%i:did down step after not using step results\n", c_pmove);
                     move = pm;                       /* 0x3000f79b */
                 }
             }
@@ -1058,11 +1037,13 @@ step_finish:
 after_commit:
     // 0x3000f7a4: air-step landing-velocity clamp for the used jump step.
     if (airStepFlag != 0) {
+        WIDE_FLOAT raisedBy;
+        WIDE_FLOAT slack;
+
         ps = move->ps;
         // 0x3000f7b2: (psOrigin.z - afterOrigin.z) <= 0 => nothing to clamp.
         // FCOMP 0.0; TEST AH,0x41 (<=); JNZ f841.
-        WIDE_FLOAT raisedBy = (WIDE_FLOAT)ps->psOrigin[2]
-            - (WIDE_FLOAT)afterOrigin[2];
+        raisedBy = (WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)afterOrigin[2];
         if (!(raisedBy > (WIDE_FLOAT)0.0f)) {
             goto no_step_used;
         }
@@ -1070,8 +1051,7 @@ after_commit:
         // The slack chain is NEVER stored: FLD/FADD/FSUB straight into FCOM
         // 0.1f, and the retained st0 feeds the sqrt chain — so both uses
         // recompute the expression (bit-identical, same memory operands).
-        WIDE_FLOAT slack = ((WIDE_FLOAT)ps->jumpOriginZ
-            + (WIDE_FLOAT)39.0f) - (WIDE_FLOAT)ps->psOrigin[2];
+        slack = ((WIDE_FLOAT)ps->jumpOriginZ + (WIDE_FLOAT)39.0f) - (WIDE_FLOAT)ps->psOrigin[2];
         if (slack < (WIDE_FLOAT)0.1f) { // FCOM 0.1; TEST AH,0x5; JP f7ea (>=/unordered)
             // 0x3000f7df/f7e1: too little slack -> zero the vertical velocity.
             ps->velocity[2] = 0.0f;
@@ -1079,8 +1059,7 @@ after_commit:
             // 0x3000f7ea..f7f5: launchZ = sqrt(gravity * 2 * slack); the FSQRT
             // runs on the raw 80-bit product (bare FILD gravity, FADD ST0,ST0
             // on the unrounded slack), rounded only at the FSTP [ESP+0x10].
-            float launchZ = (float)sqrtl(
-                (WIDE_FLOAT)ps->gravity * (slack + slack));
+            float launchZ = (float)sqrtl((WIDE_FLOAT)ps->gravity * (slack + slack));
             // 0x3000f7f9: only clamp when the current vertical velocity exceeds it.
             // FCOMP launchZ; TEST AH,0x41 (<=); JNZ f841.
             if (!(ps->velocity[2] > launchZ)) {
@@ -1088,8 +1067,7 @@ after_commit:
             }
             if (move->debugMove != 0) {
                 // 0x3000f80e..f82a: "%.1f -> %.1f" = (current vel.z, launchZ).
-                Com_Printf("%i:adjusted jump vel: %.1f -> %.1f\n",
-                           c_pmove, (double)ps->velocity[2], (double)launchZ);
+                Com_Printf("%i:adjusted jump vel: %.1f -> %.1f\n", c_pmove, (double)ps->velocity[2], (double)launchZ);
                 move = pm;                           /* 0x3000f82f */
             }
             ps = move->ps;
@@ -1120,15 +1098,14 @@ no_step_used:
     // signed compares) instead of reading back the rounded local.
     move = pm;                                       /* 0x3000f873 */
     ps = move->ps;
-    WIDE_FLOAT stepZRaw =
-        (WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)afterOrigin[2];
-    float stepZ = (float)stepZRaw;                            // FST [ESP+0x10]
+    stepZRaw = (WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)afterOrigin[2];
+    stepZ = (float)stepZRaw;                                  // FST [ESP+0x10]
     if (!(stepZRaw > 0.5L || stepZRaw < -0.5L)) {
         return;                                               // 0x3000f893
     }
 
     // 0x3000f899..0x3000f8aa: quantize the step to an integer; nothing to do if 0.
-    int32_t stepInt = Script_RoundToNearestInt(stepZ);
+    stepInt = Script_RoundToNearestInt(stepZ);
     if (stepInt == 0) {
         return;
     }
@@ -1153,8 +1130,7 @@ no_step_used:
     // 0x3000f8fd..0x3000f92c: push EV_STEP_VIEW with the biased delta into the event ring.
     ps = move->ps;
     ps->events[ps->eventIndex & 3] = EV_STEP_VIEW;            // dword store 0x91
-    ps->eventParms[ps->eventIndex & 3] =
-        (uint8_t)((uint32_t)(stepInt + (int32_t)PM_STEP_PARM_BIAS) & 0xffu);
+    ps->eventParms[ps->eventIndex & 3] = (uint8_t)((uint32_t)(stepInt + (int32_t)PM_STEP_PARM_BIAS) & 0xffu);
     ps->eventIndex = coduo_int32_from_bits((uint32_t)ps->eventIndex + 1u);
 
     // 0x3000f932..0x3000f984: smooth the interpolated view height fraction. The
@@ -1162,12 +1138,13 @@ no_step_used:
     // velocity components (a step-smoothing kick).
     ps = move->ps;
     {
-        float shift = (float)((WIDE_FLOAT)ps->psOrigin[2]
-            - (WIDE_FLOAT)startOrigin[2]);
-        // AND [ESP+0x10],0x7fffffff => |shift|
+        float shift;
         uint32_t bits;
         float absShift;
+        WIDE_FLOAT scale;
 
+        shift = (float)((WIDE_FLOAT)ps->psOrigin[2] - (WIDE_FLOAT)startOrigin[2]);
+        // AND [ESP+0x10],0x7fffffff => |shift|
         memcpy(&bits, &shift, sizeof(bits));
         bits &= UINT32_C(0x7fffffff);
         memcpy(&absShift, &bits, sizeof(absShift));
@@ -1179,9 +1156,7 @@ no_step_used:
         // The scale chain is NEVER stored (0x3000f953..f984). FLD ST0 duplicates
         // one retained x87 value for the first two lanes; the third multiply
         // consumes the original value.
-        WIDE_FLOAT scale = (((WIDE_FLOAT)1.0f
-            - (WIDE_FLOAT)absShift / (WIDE_FLOAT)stepUpReach)
-            * (WIDE_FLOAT)0.8f) + (WIDE_FLOAT)0.19999999f;
+        scale = (((WIDE_FLOAT)1.0f - (WIDE_FLOAT)absShift / (WIDE_FLOAT)stepUpReach) * (WIDE_FLOAT)0.8f) + (WIDE_FLOAT)0.19999999f;
         ps->velocity[0] = (float)(scale * (WIDE_FLOAT)ps->velocity[0]);
         ps = move->ps;
         ps->velocity[1] = (float)(scale * (WIDE_FLOAT)ps->velocity[1]);
@@ -1190,7 +1165,7 @@ no_step_used:
     }
 
     // 0x3000f987..0x3000f993: |stepInt| must exceed 3 to bother with a footstep.
-    int32_t stepAbs = stepInt < 0 ? -stepInt : stepInt;       // CDQ/XOR/SUB idiom
+    stepAbs = stepInt < 0 ? -stepInt : stepInt;               // CDQ/XOR/SUB idiom
     if (stepAbs <= 3) {
         return;
     }
@@ -1207,16 +1182,14 @@ no_step_used:
 
     // 0x3000f9a9..0x3000f9f5: derive a bob-cycle advance from |stepInt|/2 (capped
     // at 4), quantize it, and fire the footstep event.
-    int32_t half = stepAbs / 2;                               // (stepAbs - sign)>>1 (rounds toward 0)
-    if (half > 4) {
-        half = 4;
+    stepInt = stepAbs / 2;                                    // (stepAbs - sign)>>1 (rounds toward 0)
+    if (stepInt > 4) {
+        stepInt = 4;
     }
-    int32_t prevBobCycle = ps->bobCycle;                      // [EBX+0x8] -> ESI
+    prevBobCycle = ps->bobCycle;                              // [EBX+0x8] -> ESI
     // _ftol2 truncates the live x87 sum, then the result is masked to a byte.
-    WIDE_FLOAT bobStep = ((WIDE_FLOAT)half * (WIDE_FLOAT)1.25f
-        + (WIDE_FLOAT)7.0f) + (WIDE_FLOAT)prevBobCycle;
-    int32_t newBob = coduo_fp_to_i32_extended(bobStep) & 255;
-    ps->bobCycle = newBob;
+    bobStep = ((WIDE_FLOAT)stepInt * (WIDE_FLOAT)1.25f + (WIDE_FLOAT)7.0f) + (WIDE_FLOAT)prevBobCycle;
+    ps->bobCycle = coduo_fp_to_i32_extended(bobStep) & 255;
 
     ps = move->ps;
     // 0x3000f9eb..0x3000f9f5: the register ABI supplies previous bob cycle,

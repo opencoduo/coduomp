@@ -11,34 +11,35 @@ enum {
 // Exact same-module PPC symbol: UI_Handicap_HandleKey.
 qboolean UI_Handicap_HandleKey(int32_t flags, float *special, int32_t key)
 {
-    float handicap;
-    int32_t value;
-
     (void)flags;
     (void)special;
 
-    if (key != K_MOUSE1 && key != K_MOUSE2 &&
-        key != K_ENTER && key != K_KP_ENTER) {
-        return qfalse;
-    }
+    if (key == K_MOUSE1 || key == K_MOUSE2 || key == K_ENTER || key == K_KP_ENTER) {
+        float handicap;
+        int32_t h;
 
-    handicap = trap_Cvar_VariableValue("handicap");
-    if (handicap < (float)UI_HANDICAP_MINIMUM) {
-        handicap = (float)UI_HANDICAP_MINIMUM;
-    } else if (handicap > (float)UI_HANDICAP_MAXIMUM) {
-        handicap = (float)UI_HANDICAP_MAXIMUM;
-    }
+        handicap = trap_Cvar_VariableValue("handicap");
+        if (handicap < (float)UI_HANDICAP_MINIMUM) {
+            handicap = (float)UI_HANDICAP_MINIMUM;
+        } else if (handicap > (float)UI_HANDICAP_MAXIMUM) {
+            handicap = (float)UI_HANDICAP_MAXIMUM;
+        }
 
-    /* 0x4000b27a calls _ftol2 and consumes its low dword. */
-    value = coduo_fp_to_i32_extended((WIDE_FLOAT)handicap);
-    value += key == K_MOUSE2 ? -UI_HANDICAP_STEP : UI_HANDICAP_STEP;
-    if (value > UI_HANDICAP_MAXIMUM) {
-        value = UI_HANDICAP_MINIMUM;
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    } else if (value < UI_HANDICAP_MINIMUM) {
-        value = UI_HANDICAP_MAXIMUM;
+        /* 0x4000b27a calls _ftol2 and consumes its low dword. */
+        h = coduo_fp_to_i32_extended((WIDE_FLOAT)handicap);
+        if (key == K_MOUSE2) {
+            h -= UI_HANDICAP_STEP;
+        } else {
+            h += UI_HANDICAP_STEP;
+        }
+        if (h > UI_HANDICAP_MAXIMUM) {
+            h = UI_HANDICAP_MINIMUM;
+        /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+        } else if (h < UI_HANDICAP_MINIMUM) {
+            h = UI_HANDICAP_MAXIMUM;
+        }
+        trap_Cvar_Set("handicap", va("%i", h));
+        return qtrue;
     }
-
-    trap_Cvar_Set("handicap", va("%i", value));
-    return qtrue;
+    return qfalse;
 }

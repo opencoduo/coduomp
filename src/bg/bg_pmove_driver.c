@@ -32,37 +32,34 @@ void Pmove(pmove_t *move)
         return;
     }
 
-    const int32_t windowEnd = coduo_int32_from_bits(
-        (uint32_t)ps->commandTime + (uint32_t)PMOVE_MAX_TIME_WINDOW);
-    if (finalTime > windowEnd) {
-        ps->commandTime = coduo_int32_from_bits(
-            (uint32_t)finalTime - (uint32_t)PMOVE_MAX_TIME_WINDOW);
-    }
+    {
+        const int32_t windowEnd = coduo_int32_from_bits((uint32_t)ps->commandTime + (uint32_t)PMOVE_MAX_TIME_WINDOW);
+        if (finalTime > windowEnd) {
+            ps->commandTime = coduo_int32_from_bits((uint32_t)finalTime - (uint32_t)PMOVE_MAX_TIME_WINDOW);
+        }
 
-    move->numtouch = 0;
-    pm = move;
+        move->numtouch = 0;
+        pm = move;
 
-    while (move->ps->commandTime != finalTime) {
-        const int32_t startTime = move->ps->commandTime;
-        int32_t msec = coduo_int32_from_bits(
-            (uint32_t)finalTime - (uint32_t)startTime);
+        while (move->ps->commandTime != finalTime) {
+            int32_t msec = coduo_int32_from_bits((uint32_t)finalTime - (uint32_t)move->ps->commandTime);
 
-        if (move->pmove_msec_min != 0) {
-            if (msec > move->pmove_msec_max) {
-                msec = move->pmove_msec_max;
+            if (move->pmove_msec_min != 0) {
+                if (msec > move->pmove_msec_max) {
+                    msec = move->pmove_msec_max;
+                }
+            } else if (msec > PMOVE_SUBSTEP_MSEC_MAX) {
+                msec = PMOVE_SUBSTEP_MSEC_MAX;
             }
-        } else if (msec > PMOVE_SUBSTEP_MSEC_MAX) {
-            msec = PMOVE_SUBSTEP_MSEC_MAX;
+
+            move->command.commandTime = coduo_int32_from_bits((uint32_t)move->ps->commandTime + (uint32_t)msec);
+            PmoveSingle(move);
+
+            if ((move->ps->playerStateFlags & PMF_JUMP_HELD) != 0) {
+                move->command.upmove = PMOVE_JUMP_HELD_UPMOVE;
+            }
         }
 
-        move->command.commandTime = coduo_int32_from_bits(
-            (uint32_t)startTime + (uint32_t)msec);
-        PmoveSingle(move);
-
-        if ((move->ps->playerStateFlags & PMF_JUMP_HELD) != 0) {
-            move->command.upmove = PMOVE_JUMP_HELD_UPMOVE;
-        }
+        pm = NULL;
     }
-
-    pm = NULL;
 }

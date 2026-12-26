@@ -69,7 +69,7 @@ void CG_Printf(const char *format, ...)
     buffer[sizeof(buffer) - 1] = '\0';
 
     // 0x3002b2dc..0x3002b2e3: emit the formatted text to the engine console via the
-    // cgame print trap. The engine's system-call function pointer is installed by
+    // cgame print trap (trap_Print, inlined by retail). The engine's system-call function pointer is installed by
     // dllEntry; PUSH 0x0 is the CG_PRINT command id, PUSH &buffer its single arg.
-    cgame_syscall(CG_PRINT, buffer);
+    trap_Print(buffer);
 }

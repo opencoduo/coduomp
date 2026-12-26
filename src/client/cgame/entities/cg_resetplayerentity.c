@@ -40,67 +40,59 @@
 #include "client/cgame/client_recovered.h"
 #include "client/cgame/globals.h"
 
-/* trap-arg 1.0f as its i386 bit pattern (the code writes 0x3f800000 to a stack slot
- * and pushes it; cgame_syscall takes int32 varargs, so the float is passed as bits,
- * matching the sibling BG_SetNewAnimation 0x30003a90 trap-144 call sites). */
-#define CG_TRAP_ARG_ONE_F ((int32_t)0x3F800000)   /* 1.0f */
-
 void CG_ResetPlayerEntity(entityState_t *renderEntity)
 {
+    clientInfo_t *ci;
+    XAnimTree *tree;
+    int32_t clientNum;
+
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    const int32_t clientNum =
-        coduo_int32_from_bits(renderEntity->clientNumBits);
+    clientNum = coduo_int32_from_bits(renderEntity->clientNumBits);
     if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-        Com_Error(ERR_DROP,
-                  "\x15" "CG_ResetPlayerEntity: invalid client number %i",
-                  clientNum);
+        Com_Error(ERR_DROP, "\x15" "CG_ResetPlayerEntity: invalid client number %i", clientNum);
         return;
     }
-    clientInfo_t *state = &bgs.clientinfo[clientNum];
+    ci = &bgs.clientinfo[clientNum];
 
     /* 0x300348a1 TEST AL,0x1 — skip the tag/reset block for a non-drawn model. */
-    if ((renderEntity->eFlags & EF_DEAD) == 0) {
-        XAnimTree *animTree = state->animTree;   /* [ESI+0x4c4] on i386 */
+    if (!(renderEntity->eFlags & EF_DEAD)) {
+        tree = ci->animTree;   /* [ESI+0x4c4] on i386 */
 
         /* trap(0x8a, handle, rootAnim16, 0) — clear the root subtree's goal weights. */
-        cgame_syscall(CG_XANIM_CLEAR_TREE_GOAL_WEIGHTS, (intptr_t)animTree,
-                      (int32_t)bgs.rootAnimHandle.animIndex, 0);
+        trap_XAnimClearTreeGoalWeights(tree, bgs.rootAnimHandle.animIndex, 0.0f);
 
         /* trap(0x90, handle, torsoBone16, 0, 0, 1.0f, 0, 0). */
-        cgame_syscall(CG_XANIM_SET_COMPLETE_GOAL_WEIGHT, (intptr_t)animTree,
-                      (int32_t)bgs.resolvedTorsoAnimHandle.animIndex,
-                      0, 0, CG_TRAP_ARG_ONE_F, 0, 0);
+        trap_XAnimSetCompleteGoalWeight(tree, bgs.resolvedTorsoAnimHandle.animIndex, 0.0f, 0.0f, 1.0f, 0, 0);
 
         /* trap(0x90, handle, legsBone16, 1.0f, 0, 1.0f, 0, 0). */
-        cgame_syscall(CG_XANIM_SET_COMPLETE_GOAL_WEIGHT, (intptr_t)animTree,
-                      (int32_t)bgs.resolvedLegsAnimHandle.animIndex,
-                      CG_TRAP_ARG_ONE_F, 0, CG_TRAP_ARG_ONE_F, 0, 0);
+        trap_XAnimSetCompleteGoalWeight(tree, bgs.resolvedLegsAnimHandle.animIndex, 1.0f, 0.0f, 1.0f, 0, 0);
 
         /* trap(0x90, handle, turningBone16, 0, 0, 1.0f, 0, 0). */
-        cgame_syscall(CG_XANIM_SET_COMPLETE_GOAL_WEIGHT, (intptr_t)animTree,
-                      (int32_t)bgs.resolvedTurningAnimHandle.animIndex,
-                      0, 0, CG_TRAP_ARG_ONE_F, 0, 0);
+        trap_XAnimSetCompleteGoalWeight(tree, bgs.resolvedTurningAnimHandle.animIndex, 0.0f, 0.0f, 1.0f, 0, 0);
 
         /* 0x30034967 reset the legs swing block (0x380..0x3b0, one 0x30-byte block via
          * REP STOSD ECX=0xc), then seed legsYawAngle from the current view yaw. */
-        memset(&state->legsYawAngle, 0, 0x30);
-        state->legsYawAngle = state->viewYaw;   /* [ESI+0x380] = [ESI+0x3ec] */
+        memset(&ci->legsYawAngle, 0, 0x30);
+        ci->legsYawAngle = ci->viewYaw;   /* [ESI+0x380] = [ESI+0x3ec] */
+        ci->legsYawActive = qfalse;
+        ci->legsTimer = 0;
+        ci->legsAnim = 0;
 
         /* 0x30034980 reset the torso/lean swing block (0x3b0..0x3e0), then seed the
          * yaw/lean angles: torsoYawAngle from view yaw, leanAngle from view pitch. */
-        memset(&state->torsoYawAngle, 0, 0x30);
-        state->torsoYawAngle = state->viewYaw;  /* [ESI+0x3b0] = [ESI+0x3ec] */
-        state->leanAngle     = state->viewPitch;/* [ESI+0x3b8] = [ESI+0x3e8] */
+        memset(&ci->torsoYawAngle, 0, 0x30);
+        ci->torsoYawAngle = ci->viewYaw;  /* [ESI+0x3b0] = [ESI+0x3ec] */
         /* torsoYawActive/leanActive land in the just-memset block (explicit 0 stores at
          * 0x300349b4/0x300349c0 re-write what REP STOSD already cleared). */
+        ci->torsoYawActive = qfalse;
+        ci->leanAngle = ci->viewPitch;    /* [ESI+0x3b8] = [ESI+0x3e8] */
+        ci->leanActive = qfalse;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: debug output only. The original formats the
      * promoted float yaw with "%i", which prints the low word of the double
      * instead of the angle; this prints it with "%f". */
-    if (cg_debugPosition.integer != 0) {
-        CG_Printf("%i ResetPlayerEntity yaw=%f\n",
-                         (int32_t)renderEntity->numberBits,
-                         (double)state->torsoYawAngle);
+    if (cg_debugPosition.integer) {
+        CG_Printf("%i ResetPlayerEntity yaw=%f\n", (int32_t)renderEntity->numberBits, (double)ci->torsoYawAngle);
     }
 }

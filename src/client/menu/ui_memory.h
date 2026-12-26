@@ -15,7 +15,7 @@ void UI_InitMemory(void);
 qboolean UI_OutOfMemory(void);
 
 int32_t hashForString(const char *string);
-const char *String_Alloc(const char *string);
+const char *String_Alloc(const char *p);
 void String_Init(void);
 
 #ifdef __cplusplus

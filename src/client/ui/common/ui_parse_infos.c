@@ -19,8 +19,6 @@ int32_t UI_ParseInfos(char *buffer, int32_t maxInfos, char **infos)
         char info[UI_INFO_BUFFER_SIZE];
         char key[UI_INFO_BUFFER_SIZE];
         char *token = Com_Parse(&buffer);
-        char *allocation;
-        size_t allocationSize;
 
         if (*token == '\0') {
             break;
@@ -46,8 +44,7 @@ int32_t UI_ParseInfos(char *buffer, int32_t maxInfos, char **infos)
             if (strcmp(token, "}") == 0) {
                 break;
             }
-            strncpy(key, token, UI_INFO_BUFFER_SIZE - 1);
-            key[UI_INFO_BUFFER_SIZE - 1] = '\0';
+            Q_strncpyz(key, token, UI_INFO_BUFFER_SIZE);
 
             value = Com_ParseOnLine(&buffer);
             if (*value == '\0') {
@@ -56,15 +53,11 @@ int32_t UI_ParseInfos(char *buffer, int32_t maxInfos, char **infos)
             Info_SetValueForKey(info, key, value);
         }
 
-        allocationSize = strlen(info) +
-                         strlen(va("%d", UI_INFO_MAX_NUMBER_RESERVE)) + 6;
-        allocation = UI_Alloc(allocationSize);
-        infos[count] = allocation;
-        if (allocation == NULL) {
-            continue;
+        infos[count] = UI_Alloc(strlen(info) + strlen("\\num\\") + strlen(va("%d", UI_INFO_MAX_NUMBER_RESERVE)) + 1);
+        if (infos[count]) {
+            strcpy(infos[count], info);
+            count++;
         }
-        strcpy(allocation, info);
-        count++;
     }
 
     return count;

@@ -98,20 +98,17 @@ qboolean QGL_Init(const char *dllName)
     int32_t logLevel;
 
 #if defined(_WIN32)
-    coduomp_system_library_directory(systemDirectory,
-                                     sizeof(systemDirectory));
+    coduomp_system_library_directory(systemDirectory, sizeof(systemDirectory));
     ri.Printf(R_PRINT_ALL, "...initializing QGL\n");
 
     if (dllName[0] != '!' && strstr("dllname", ".dll") == NULL) {
-        Com_sprintf(displayPath, sizeof(displayPath), "%s\\%s",
-                    systemDirectory, dllName);
+        Com_sprintf(displayPath, sizeof(displayPath), "%s\\%s", systemDirectory, dllName);
     } else {
         strncpy(displayPath, dllName, sizeof(displayPath) - 1);
         displayPath[sizeof(displayPath) - 1] = '\0';
     }
 
-    ri.Printf(R_PRINT_ALL, "...calling LoadLibrary( '%s.dll' ): ",
-              displayPath);
+    ri.Printf(R_PRINT_ALL, "...calling LoadLibrary( '%s.dll' ): ", displayPath);
     rendererGlLibrary = coduomp_library_open(dllName);
     if (rendererGlLibrary == NULL) {
         ri.Printf(R_PRINT_ALL, "failed\n");
@@ -208,8 +205,7 @@ qboolean QGL_Init(const char *dllName)
 #endif
 
     logLevel = r_logFile->integer;
-    QGL_EnableErrorChecking(logLevel == 0 &&
-                            r_debugGLErrors->integer != 0);
+    QGL_EnableErrorChecking(logLevel == 0 && r_debugGLErrors->integer != 0);
     QGL_EnableLogging(logLevel);
     return qtrue;
 }

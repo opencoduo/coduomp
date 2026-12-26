@@ -71,6 +71,10 @@ static const vec3_t pm_correctSolidOffsets[26] = {
  */
 qboolean PM_CorrectAllSolid(trace_t *results)
 {
+    playerState_t *groundPs;
+    playerState_t *flagPs;
+    playerState_t *originPs;
+
     pmove_t *move;
     vec3_t point;
     int i;
@@ -78,61 +82,78 @@ qboolean PM_CorrectAllSolid(trace_t *results)
     /* Probe each unit-cube neighbour offset until one is not startsolid. ESI walks
      * the offset table by 0xc bytes (one vec3_t) from 0 to 0x138 (26 entries). */
     for (i = 0; i < 26; i++) {
+        playerState_t *pointXPs;
+        playerState_t *pointYPs;
+        playerState_t *pointZPs;
+        playerState_t *tracePs;
+        int32_t traceClientNum;
+        int32_t traceMask;
+
         move = pm; /* 0x3000a150 reload for every probe. */
 
         /* point = ps->origin + pm_correctSolidOffsets[i]  (each component FADD'd) */
-        playerState_t *pointXPs = move->ps;
+        pointXPs = move->ps;
         point[0] = pm_correctSolidOffsets[i][0] + pointXPs->psOrigin[0];
-        playerState_t *pointYPs = move->ps;
+        pointYPs = move->ps;
         point[1] = pm_correctSolidOffsets[i][1] + pointYPs->psOrigin[1];
-        playerState_t *pointZPs = move->ps;
+        pointZPs = move->ps;
         point[2] = pm_correctSolidOffsets[i][2] + pointZPs->psOrigin[2];
 
         /* Zero-length point trace at the nudged spot (start == end == point). */
-        playerState_t *tracePs = move->ps;
-        int32_t traceClientNum = tracePs->psClientNum;
-        int32_t traceMask = move->traceMask;
-        PM_trace(results, point, move->mins, move->maxs, point,
-                 traceClientNum, traceMask);
+        tracePs = move->ps;
+        traceClientNum = tracePs->psClientNum;
+        traceMask = move->traceMask;
+        PM_trace(results, point, move->mins, move->maxs, point, traceClientNum, traceMask);
 
         /* [results+0x2f] == trace_t.startsolid. A neighbour that is not startsolid
          * is an acceptable non-solid position. */
         if (!results->startsolid) {
+            playerState_t *originXPs;
+            playerState_t *originYPs;
+            playerState_t *originZPs;
+            playerState_t *startXPs;
+            playerState_t *startYPs;
+            playerState_t *startZPs;
+            playerState_t *groundTracePs;
+            int32_t groundTraceClientNum;
+            int32_t groundTraceMask;
+            playerState_t *endXPs;
+            playerState_t *endYPs;
+            playerState_t *endZPs;
+
             move = pm; /* 0x3000a1f8 success-path reload. */
 
             /* Accept: move the origin to the good neighbour point. */
-            playerState_t *originXPs = move->ps;
+            originXPs = move->ps;
             originXPs->psOrigin[0] = point[0];
-            playerState_t *originYPs = move->ps;
+            originYPs = move->ps;
             originYPs->psOrigin[1] = point[1];
-            playerState_t *originZPs = move->ps;
+            originZPs = move->ps;
             originZPs->psOrigin[2] = point[2];
 
             /* Downward ground snap: trace 1 unit straight down from the new origin. */
-            playerState_t *startXPs = move->ps;
+            startXPs = move->ps;
             point[0] = startXPs->psOrigin[0];
-            playerState_t *startYPs = move->ps;
+            startYPs = move->ps;
             point[1] = startYPs->psOrigin[1];
-            playerState_t *startZPs = move->ps;
+            startZPs = move->ps;
             point[2] = startZPs->psOrigin[2] - 1.0f;
 
-            playerState_t *groundTracePs = move->ps;
-            int32_t groundTraceClientNum = groundTracePs->psClientNum;
-            int32_t groundTraceMask = move->traceMask;
-            PM_trace(results, groundTracePs->psOrigin, move->mins,
-                     move->maxs, point, groundTraceClientNum,
-                     groundTraceMask);
+            groundTracePs = move->ps;
+            groundTraceClientNum = groundTracePs->psClientNum;
+            groundTraceMask = move->traceMask;
+            PM_trace(results, groundTracePs->psOrigin, move->mins, move->maxs, point, groundTraceClientNum, groundTraceMask);
 
             /* Cache the whole trace_t (rep movsd, 0xc dwords == 48 bytes). */
             move = pm; /* 0x3000a262 reload before the copy. */
             pml.groundTrace = *results;
 
             /* Snap the origin to the ground trace endpos. */
-            playerState_t *endXPs = move->ps;
+            endXPs = move->ps;
             endXPs->psOrigin[0] = results->endpos[0];
-            playerState_t *endYPs = move->ps;
+            endYPs = move->ps;
             endYPs->psOrigin[1] = results->endpos[1];
-            playerState_t *endZPs = move->ps;
+            endZPs = move->ps;
             endZPs->psOrigin[2] = results->endpos[2];
             return qtrue;
         }
@@ -140,14 +161,14 @@ qboolean PM_CorrectAllSolid(trace_t *results)
 
     /* Every neighbour was solid: Quake3 ground-miss epilogue. */
     move = pm; /* 0x3000a1c0 failure-path reload. */
-    playerState_t *groundPs = move->ps;
+    groundPs = move->ps;
     groundPs->groundEntityNum = ENTITYNUM_NONE;
     pml.groundPlane = 0;
     pml.groundLiftFlag = 0;
     pml.walking = 0;
-    playerState_t *flagPs = move->ps;
+    flagPs = move->ps;
     flagPs->playerStateFlags &= ~(uint32_t)PMF_WALLJUMP;
-    playerState_t *originPs = move->ps;
+    originPs = move->ps;
     originPs->jumpOriginZ = 0.0f;
     return qfalse;
 }

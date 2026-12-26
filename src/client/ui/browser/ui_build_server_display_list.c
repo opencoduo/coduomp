@@ -24,7 +24,7 @@ void UI_BuildServerDisplayList(int32_t force)
     int32_t server;
 
     if (force == 0 &&
-        uiInfo.context.realTime <= ui_nextDisplayRefresh) {
+        uiInfo.uiDC.realTime <= uiInfo.serverStatus.nextDisplayRefresh) {
         return;
     }
     if (force == UI_SERVER_REBUILD_FINAL) {
@@ -33,7 +33,7 @@ void UI_BuildServerDisplayList(int32_t force)
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (ui_joinGameType < 0 ||
-        ui_joinGameType >= ui_joinGameTypeCount) {
+        ui_joinGameType >= uiInfo.numJoinGameTypes) {
         ui_joinGameType = 0;
         trap_Cvar_Set("ui_joinGameType", "0");
     }
@@ -42,22 +42,22 @@ void UI_BuildServerDisplayList(int32_t force)
         ui_serverFilterType = 0;
     }
 
-    trap_Cvar_VariableStringBuffer("cl_motdString", ui_motd,
-                                   sizeof(ui_motd));
-    if (ui_motd[0] == '\0') {
-        strcpy(ui_motd, CODUOMP_DISPLAY_LABEL);
+    trap_Cvar_VariableStringBuffer("cl_motdString", uiInfo.serverStatus.motd,
+                                   sizeof(uiInfo.serverStatus.motd));
+    if (uiInfo.serverStatus.motd[0] == '\0') {
+        strcpy(uiInfo.serverStatus.motd, CODUOMP_DISPLAY_LABEL);
     }
-    if ((int32_t)strlen(ui_motd) != ui_motdLength) {
-        ui_motdLength = (int32_t)strlen(ui_motd);
-        ui_motdOffset = -1;
+    if ((int32_t)strlen(uiInfo.serverStatus.motd) != uiInfo.serverStatus.motdLen) {
+        uiInfo.serverStatus.motdLen = (int32_t)strlen(uiInfo.serverStatus.motd);
+        uiInfo.serverStatus.motdWidth = -1;
     }
 
     if (force != 0) {
         ui_filteredServerCount = 0;
-        ui_displayServerCount = 0;
-        ui_numPlayers = 0;
-        ui_serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
-        if (ui_currentServer >= 0) {
+        uiInfo.serverStatus.numDisplayServers = 0;
+        uiInfo.serverStatus.numPlayersOnServers = 0;
+        uiInfo.serverStatus.serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
+        if (uiInfo.serverStatus.currentServer >= 0) {
             Menu_SetFeederSelection(NULL, NULL, UI_SERVER_FEEDER, 0);
         }
         trap_LAN_MarkServerDirty((int32_t)ui_netSource, UI_ALL_SERVERS,
@@ -67,11 +67,11 @@ void UI_BuildServerDisplayList(int32_t force)
     serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
     if (trap_LAN_WaitServerResponse((int32_t)ui_netSource) ||
         (ui_netSource == LAN_SERVER_SOURCE_LOCAL && serverCount == 0)) {
-        ui_displayServerCount = 0;
-        ui_numPlayers = 0;
-        ui_serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
-        ui_nextDisplayRefresh =
-            uiInfo.context.realTime +
+        uiInfo.serverStatus.numDisplayServers = 0;
+        uiInfo.serverStatus.numPlayersOnServers = 0;
+        uiInfo.serverStatus.serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
+        uiInfo.serverStatus.nextDisplayRefresh =
+            uiInfo.uiDC.realTime +
             UI_SERVER_LIST_RETRY_MILLISECONDS;
         return;
     }
@@ -105,7 +105,7 @@ void UI_BuildServerDisplayList(int32_t force)
         trap_LAN_GetServerInfo((int32_t)ui_netSource, server, serverInfo,
                                sizeof(serverInfo));
         clients = coduo_crt_atoi(Info_ValueForKey(serverInfo, "clients"));
-        ui_numPlayers += clients;
+        uiInfo.serverStatus.numPlayersOnServers += clients;
 
         if (Q_stricmpn(Info_ValueForKey(serverInfo, "addr"),
                        "000.000.000.000", 15) == 0) {
@@ -157,8 +157,8 @@ void UI_BuildServerDisplayList(int32_t force)
                 ui_browserShowPunkBuster.integer) {
             filtered = qtrue;
         }
-        if (!filtered && ui_joinGameTypes[ui_joinGameType].displayName[0] &&
-            Q_stricmp(ui_joinGameTypes[ui_joinGameType].gameType,
+        if (!filtered && uiInfo.joinGameTypes[ui_joinGameType].displayName[0] &&
+            Q_stricmp(uiInfo.joinGameTypes[ui_joinGameType].gameType,
                       Info_ValueForKey(serverInfo, "gametype")) != 0) {
             filtered = qtrue;
         }
@@ -190,5 +190,5 @@ void UI_BuildServerDisplayList(int32_t force)
         }
     }
 
-    ui_serverRefreshTime = uiInfo.context.realTime;
+    uiInfo.serverStatus.refreshtime = uiInfo.uiDC.realTime;
 }

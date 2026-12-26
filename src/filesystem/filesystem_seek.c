@@ -14,32 +14,38 @@ enum {
  * backward movement reopens the saved member and forward movement consumes
  * decompressed bytes. Target services retain the Windows recursive streamed
  * seek versus Linux stream-thread dispatch and each ZIP implementation. */
-int32_t FS_Seek(int32_t handle, int32_t offset, int32_t origin)
+int32_t FS_Seek(int32_t f, int32_t offset, int32_t origin)
 {
-    filesystem_compat_check_started();
-    fileHandleData_t *const fileHandle = &fs_handleFiles[handle];
+    int32_t _origin;
+    uint8_t foo[FS_ZIP_SEEK_BUFFER_SIZE];
 
-    if (fileHandle->seekCallbackGuard != qfalse) {
-        fileHandle->seekCallbackGuard = qfalse;
-        filesystem_compat_stream_seek(handle, offset, origin);
-        fileHandle->seekCallbackGuard = qtrue;
+    filesystem_compat_check_started();
+
+    if (fs_handleFiles[f].seekCallbackGuard) {
+        fs_handleFiles[f].seekCallbackGuard = qfalse;
+        filesystem_compat_stream_seek(f, offset, origin);
+        fs_handleFiles[f].seekCallbackGuard = qtrue;
     }
 
-    if (fileHandle->zipArchive != NULL) {
+    if (fs_handleFiles[f].zipArchive) {
+        int32_t currentPosition;
+        int32_t fileLength = 0;
+        int64_t targetPosition;
+        int32_t remainder;
+        int32_t requestedBytes;
+        int32_t bytesRead;
+
         if (offset == 0 && origin == FS_SEEK_ORIGIN_SET)
-            return filesystem_compat_archive_rewind(fileHandle);
+            return filesystem_compat_archive_rewind(&fs_handleFiles[f]);
         if (offset == 0 && origin == FS_SEEK_ORIGIN_CURRENT)
             return 0;
 
-        const int32_t currentPosition =
-            filesystem_compat_archive_tell(fileHandle);
-        int32_t fileLength = 0;
+        currentPosition = filesystem_compat_archive_tell(&fs_handleFiles[f]);
 
-        int64_t targetPosition;
         if (origin == FS_SEEK_ORIGIN_CURRENT) {
             targetPosition = (int64_t)currentPosition + (int64_t)offset;
         } else if (origin == FS_SEEK_ORIGIN_END) {
-            fileLength = FS_filelength(handle);
+            fileLength = FS_filelength(f);
             if (fileLength < 0) {
                 Com_Printf("FS_Seek: invalid archive length\n");
                 return -1;
@@ -53,71 +59,70 @@ int32_t FS_Seek(int32_t handle, int32_t offset, int32_t origin)
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate the resolved archive position in
          * the nonnegative signed domain before any rewind changes state. */
-        if (currentPosition < 0 || targetPosition < 0 ||
-            targetPosition > INT32_MAX) {
+        if (currentPosition < 0 || targetPosition < 0 || targetPosition > INT32_MAX) {
             Com_Printf("FS_Seek: invalid archive target position\n");
             return -1;
         }
 
         if (origin == FS_SEEK_ORIGIN_CURRENT) {
             if (offset < 0) {
-                if (filesystem_compat_archive_rewind(fileHandle) != 0)
+                if (filesystem_compat_archive_rewind(&fs_handleFiles[f]) != 0)
                     return -1;
-                offset = (int32_t)((uint32_t)offset +
-                                   (uint32_t)currentPosition);
+                remainder = (int32_t)((uint32_t)offset + (uint32_t)currentPosition);
+            } else {
+                remainder = offset;
             }
         } else if (origin == FS_SEEK_ORIGIN_END) {
             /* NOT_FROM_ORIGINAL_SOURCE: derive the target from the single
              * validated live length above. */
             if (targetPosition < currentPosition) {
-                if (filesystem_compat_archive_rewind(fileHandle) != 0)
+                if (filesystem_compat_archive_rewind(&fs_handleFiles[f]) != 0)
                     return -1;
-                offset = (int32_t)targetPosition;
+                remainder = (int32_t)targetPosition;
             } else {
-                offset = (int32_t)(targetPosition - currentPosition);
+                remainder = (int32_t)(targetPosition - currentPosition);
             }
-        } else if (origin == FS_SEEK_ORIGIN_SET) {
+        } else {
             if (offset < currentPosition) {
-                if (filesystem_compat_archive_rewind(fileHandle) != 0)
+                if (filesystem_compat_archive_rewind(&fs_handleFiles[f]) != 0)
                     return -1;
+                remainder = offset;
             } else {
-                offset = (int32_t)((uint32_t)offset -
-                                   (uint32_t)currentPosition);
+                remainder = (int32_t)((uint32_t)offset - (uint32_t)currentPosition);
             }
         }
 
-        uint8_t discard[FS_ZIP_SEEK_BUFFER_SIZE];
-        while (offset != 0) {
-            int32_t requestedBytes;
-            if (offset < FS_ZIP_SEEK_BUFFER_SIZE) {
-                requestedBytes = offset;
+        while (remainder) {
+            if (remainder < FS_ZIP_SEEK_BUFFER_SIZE) {
+                requestedBytes = remainder;
             } else {
                 requestedBytes = FS_ZIP_SEEK_BUFFER_SIZE;
             }
-            const int32_t bytesRead =
-                FS_Read(discard, requestedBytes, handle);
+            bytesRead = FS_Read(foo, requestedBytes, f);
 
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (bytesRead != requestedBytes)
                 return -1;
-            offset -= requestedBytes;
+            remainder -= requestedBytes;
         }
         return 0;
-    }
+    } else {
+        FILE *file;
 
-    int32_t whence;
-    switch (origin) {
-    case FS_SEEK_ORIGIN_CURRENT:
-        whence = SEEK_CUR;
-        break;
-    case FS_SEEK_ORIGIN_END:
-        whence = SEEK_END;
-        break;
-    case FS_SEEK_ORIGIN_SET:
-        whence = SEEK_SET;
-        break;
-    default:
-        return 0;
+        file = (FILE *)fs_handleFiles[f].ioObject;
+        switch (origin) {
+        case FS_SEEK_ORIGIN_CURRENT:
+            _origin = SEEK_CUR;
+            break;
+        case FS_SEEK_ORIGIN_END:
+            _origin = SEEK_END;
+            break;
+        case FS_SEEK_ORIGIN_SET:
+            _origin = SEEK_SET;
+            break;
+        default:
+            return 0;
+        }
+        return fseek(file, offset, _origin);
     }
-    return fseek((FILE *)fileHandle->ioObject, offset, whence);
 }

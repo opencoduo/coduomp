@@ -42,8 +42,8 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
     *imageHandle = UI_FEEDER_IMAGE_HANDLE_NONE;
 
     if (feeder == UI_FEEDER_TEAMS) {
-        if (index >= 0 && index < ui_teamCount) {
-            return ui_teams[index].name;
+        if (index >= 0 && index < uiInfo.characterCount) {
+            return uiInfo.characterList[index].name;
         }
         return empty;
     }
@@ -59,19 +59,19 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
         int32_t ping;
 
         UI_UpdateDisplayServers();
-        if (index < 0 || index >= ui_displayServerCount) {
+        if (index < 0 || index >= uiInfo.serverStatus.numDisplayServers) {
             return empty;
         }
         if (ui_cachedServerInfoColumn != column ||
             ui_cachedServerInfoTime >
-                (int32_t)((uint32_t)uiInfo.context.realTime +
+                (int32_t)((uint32_t)uiInfo.uiDC.realTime +
                           (uint32_t)UI_SERVER_INFO_REFRESH_WINDOW)) {
             trap_LAN_GetServerInfo(
-                (int32_t)ui_netSource, ui_displayServers[index],
+                (int32_t)ui_netSource, uiInfo.serverStatus.displayServers[index],
                 ui_cachedServerInfo, UI_SERVER_INFO_SIZE);
             ui_cachedServerInfoColumn = column;
             ui_cachedServerInfoTime =
-                uiInfo.context.realTime;
+                uiInfo.uiDC.realTime;
         }
 
         ping = coduo_crt_atoi(
@@ -91,7 +91,7 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
                 Info_ValueForKey(ui_cachedServerInfo, "hw"));
             if (hardware >= 0 &&
                 hardware < UI_SERVER_HARDWARE_SHADER_COUNT) {
-                *imageHandle = ui_serverHardwareShaders[hardware];
+                *imageHandle = uiInfo.serverHardwareShaders[hardware];
             }
             return empty;
         }
@@ -138,7 +138,7 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
         case UI_SERVER_COLUMN_PUNKBUSTER:
             if (coduo_crt_atoi(
                     Info_ValueForKey(ui_cachedServerInfo, "pb")) != 0) {
-                *imageHandle = ui_punkbusterShader;
+                *imageHandle = uiInfo.punkbusterShader;
             }
             return empty;
 
@@ -170,7 +170,7 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
     }
 
     if (feeder == UI_FEEDER_FOUND_PLAYER_SERVERS) {
-        if (index >= 0 && index < ui_foundPlayerServerCount) {
+        if (index >= 0 && index < uiInfo.numFoundPlayerServers) {
             /* Retail reserves slot 0: found-player results are written at
              * [count] with count starting at 1, so readers use the next
              * 64-byte slot (+0x40 base 0x4023983c). */
@@ -179,36 +179,36 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
         return empty;
     }
     if (feeder == UI_FEEDER_PLAYERS) {
-        if (index >= 0 && index < ui_playerCount) {
-            return ui_playerNames[index];
+        if (index >= 0 && index < uiInfo.playerCount) {
+            return uiInfo.playerNames[index];
         }
         return empty;
     }
     if (feeder == UI_FEEDER_TEAM_PLAYERS) {
-        if (index >= 0 && index < ui_teamPlayerCount) {
-            return ui_teamPlayerNames[index];
+        if (index >= 0 && index < uiInfo.myTeamCount) {
+            return uiInfo.teamNames[index];
         }
         return empty;
     }
     if (feeder == UI_FEEDER_MODS) {
-        if (index >= 0 && index < ui_modCount) {
-            const char *description = ui_mods[index].description;
+        if (index >= 0 && index < uiInfo.modCount) {
+            const char *description = uiInfo.modList[index].description;
             if (description != NULL && description[0] != '\0') {
                 return description;
             }
-            return ui_mods[index].directory;
+            return uiInfo.modList[index].directory;
         }
         return empty;
     }
     if (feeder == UI_FEEDER_MOVIES) {
-        if (index >= 0 && index < ui_movieCount) {
-            return ui_movieNames[index];
+        if (index >= 0 && index < uiInfo.movieCount) {
+            return uiInfo.movieList[index];
         }
         return empty;
     }
     if (feeder == UI_FEEDER_DEMOS) {
-        if (index >= 0 && index < ui_demoCount) {
-            return ui_demoNames[index];
+        if (index >= 0 && index < uiInfo.demoCount) {
+            return uiInfo.demoList[index];
         }
         return empty;
     }

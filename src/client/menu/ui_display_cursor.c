@@ -9,16 +9,16 @@
 
 #include "ui_menu_globals.h"
 
-uiCursorType_t Display_CursorType(int32_t cursorX, int32_t cursorY)
+uiCursorType_t Display_CursorType(int32_t x, int32_t y)
 {
-    const int32_t count = menuCount;
-    const float pointY = (float)cursorY; /* 0x3005b264: y spills first. */
-    const float pointX = (float)cursorX;
+    int32_t i;
+    const float pointY = (float)y; /* 0x3005b264: y spills first. */
+    const float pointX = (float)x;
 
-    for (int32_t i = 0; i < count; ++i) {
+    for (i = 0; i < menuCount; i++) {
         /* Asymmetric spill: resizeTop is stored to a float slot (0x3005b291 FSTP)
          * and reloaded, but resizeLeft stays 80-bit in an x87 register across both
-         * x comparisons (0x3005b299 FCOMP against cursorX, 0x3005b2a8 FADD ST0,ST1
+         * x comparisons (0x3005b299 FCOMP against x, 0x3005b2a8 FADD ST0,ST1
          * for resizeLeft+7, 0x3005b2ae FCOMPP) and is never stored -- so keep it
          * wide, or the field round would flip a boundary hit-test. */
         const WIDE_FLOAT resizeLeft = (WIDE_FLOAT)Menus[i].window.rect.x - 3.0f;
@@ -26,13 +26,9 @@ uiCursorType_t Display_CursorType(int32_t cursorX, int32_t cursorY)
 
         /* 0x3005b280..0x3005b2db uses inclusive x87 comparisons against a
          * 7-by-7 square whose upper edges are left/top + 7.0f. */
-        if (pointX >= resizeLeft &&
-            pointX <= resizeLeft + 7.0f &&
-            pointY >= resizeTop &&
-            (WIDE_FLOAT)pointY <= (WIDE_FLOAT)resizeTop + 7.0f) {
+        if (pointX >= resizeLeft && pointX <= resizeLeft + 7.0f && pointY >= resizeTop && (WIDE_FLOAT)pointY <= (WIDE_FLOAT)resizeTop + 7.0f) {
             return UI_CURSOR_SIZER;
         }
     }
-
     return UI_CURSOR_ARROW;
 }

@@ -40,105 +40,93 @@ static void coduo_pc_free_token_list(token_t **tokens)
 /* Source: CoDUOMP.exe 0x00442cd0..0x00443020.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00442cd0_00443021.mcode.
  * Name: exact same-module Mac symbol PC_ReadDefineParms. */
-qboolean PC_ReadDefineParms(source_t *source, const define_t *define,
-                            token_t **actualParms,
-                            int32_t maxParms)
+qboolean PC_ReadDefineParms(source_t *source, const define_t *define, token_t **parms, int32_t maxparms)
 {
-    token_t token;
-    if (PC_ReadSourceToken(source, &token) == qfalse) {
+    token_t token, *t, *last;
+    int32_t i, done, lastcomma, numparms, indent;
+
+    if (!PC_ReadSourceToken(source, &token)) {
         SourceError(source, "define %s missing parms", define->name);
         return qfalse;
     }
-
-    if (maxParms < define->numParms) {
-        SourceError(source, "define with more than %d parameters", maxParms);
+    if (define->numParms > maxparms) {
+        SourceError(source, "define with more than %d parameters", maxparms);
         return qfalse;
     }
+    for (i = 0; i < define->numParms; i++)
+        parms[i] = NULL;
 
-    for (int32_t parmIndex = 0; parmIndex < define->numParms; ++parmIndex)
-        actualParms[parmIndex] = NULL;
-
-    if (strcmp(token.string, "(") != 0) {
+    if (strcmp(token.string, "(")) {
         PC_UnreadSourceToken(source, &token);
         SourceError(source, "define %s missing parms", define->name);
         return qfalse;
     }
 
-    qboolean done = qfalse;
-    int32_t parmIndex = 0;
-    int32_t parentheses = 0;
-
-    while (done == qfalse) {
-        if (parmIndex >= maxParms) {
-            SourceError(source, "define %s with too many parms",
-                        define->name);
+    for (done = 0, numparms = 0, indent = 0; !done;) {
+        if (numparms >= maxparms) {
+            SourceError(source, "define %s with too many parms", define->name);
             goto failure;
         }
-        if (parmIndex >= define->numParms) {
-            SourceWarning(source, "define %s has too many parms",
-                          define->name);
+        if (numparms >= define->numParms) {
+            SourceWarning(source, "define %s has too many parms", define->name);
             goto failure;
         }
-
-        actualParms[parmIndex] = NULL;
-        qboolean firstToken = qtrue;
-        token_t *lastToken = NULL;
-
-        while (done == qfalse) {
-            if (PC_ReadSourceToken(source, &token) == qfalse) {
+        parms[numparms] = NULL;
+        lastcomma = 1;
+        last = NULL;
+        while (!done) {
+            if (!PC_ReadSourceToken(source, &token)) {
                 SourceError(source, "define %s incomplete", define->name);
                 goto failure;
             }
-
-            if (strcmp(token.string, ",") == 0 && parentheses < 1) {
-                if (firstToken != qfalse)
-                    SourceWarning(source, "too many comma's");
-                break;
+            if (!strcmp(token.string, ",")) {
+                if (indent <= 0) {
+                    if (lastcomma)
+                        SourceWarning(source, "too many comma's");
+                    lastcomma = 1;
+                    break;
+                }
             }
-
-            firstToken = qfalse;
-            if (strcmp(token.string, "(") == 0) {
-                ++parentheses;
+            lastcomma = 0;
+            if (!strcmp(token.string, "(")) {
+                indent++;
                 continue;
+            } else if (!strcmp(token.string, ")")) {
+                if (--indent <= 0) {
+                    if (!parms[define->numParms - 1])
+                        SourceWarning(source, "too few define parms");
+                    done = 1;
+                    break;
+                }
             }
-            if (strcmp(token.string, ")") == 0 && --parentheses < 1) {
-                if (actualParms[define->numParms - 1] == NULL)
-                    SourceWarning(source, "too few define parms");
-                done = qtrue;
-                break;
-            }
-
-            if (parmIndex < define->numParms) {
-                token_t *copy = PC_CopyToken(&token);
-                copy->next = NULL;
-                if (lastToken == NULL)
-                    actualParms[parmIndex] = copy;
+            if (numparms < define->numParms) {
+                t = PC_CopyToken(&token);
+                t->next = NULL;
+                if (last)
+                    last->next = t;
                 else
-                    lastToken->next = copy;
-                lastToken = copy;
+                    parms[numparms] = t;
+                last = t;
             }
         }
-
-        ++parmIndex;
+        numparms++;
     }
-
     return qtrue;
 
 failure:
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    for (int32_t cleanupIndex = 0; cleanupIndex < define->numParms;
-         ++cleanupIndex) {
-        coduo_pc_free_token_list(&actualParms[cleanupIndex]);
-    }
+    for (i = 0; i < define->numParms; i++)
+        coduo_pc_free_token_list(&parms[i]);
     return qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x00443030..0x004430d7.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00443030_004430d8.mcode.
  * Name: exact same-module Mac symbol PC_StringizeTokens. */
-qboolean PC_StringizeTokens(token_t *tokens,
-                            token_t *token)
+qboolean PC_StringizeTokens(token_t *tokens, token_t *token)
 {
+    token_t *t;
+
     token->type = PC_TOKEN_TYPE_STRING;
     token->whitespaceStart = NULL;
     token->whitespaceEnd = NULL;
@@ -147,14 +135,13 @@ qboolean PC_StringizeTokens(token_t *tokens,
 
     /* NOT_FROM_ORIGINAL_SOURCE: every token, both quotes, and the final NUL
      * must fit before publishing the stringized expansion. */
-    for (token_t *scan = tokens; scan != NULL;
-         scan = scan->next) {
+    for (t = tokens; t; t = t->next) {
         const size_t destinationLength = strlen(token->string);
-        const size_t sourceLength = strlen(scan->string);
+        const size_t sourceLength = strlen(t->string);
         if (sourceLength > MAX_TOKEN_CHARS - 1u - destinationLength) {
             return qfalse;
         }
-        strcat(token->string, scan->string);
+        strcat(token->string, t->string);
     }
 
     if (strlen(token->string) >= MAX_TOKEN_CHARS - 1u) {
@@ -167,42 +154,34 @@ qboolean PC_StringizeTokens(token_t *tokens,
 /* Source: CoDUOMP.exe 0x004430e0..0x00443174.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004430e0_00443175.mcode.
  * Name: exact same-module Mac symbol PC_MergeTokens. */
-qboolean PC_MergeTokens(token_t *token,
-                        const token_t *next)
+qboolean PC_MergeTokens(token_t *t1, const token_t *t2)
 {
-    if (token->type == PC_TOKEN_TYPE_NAME &&
-        (next->type == PC_TOKEN_TYPE_NAME ||
-         next->type == PC_TOKEN_TYPE_NUMBER)) {
-        const size_t tokenLength = strlen(token->string);
-        const size_t nextLength = strlen(next->string);
+    if (t1->type == PC_TOKEN_TYPE_NAME && (t2->type == PC_TOKEN_TYPE_NAME || t2->type == PC_TOKEN_TYPE_NUMBER)) {
+        const size_t tokenLength = strlen(t1->string);
+        const size_t nextLength = strlen(t2->string);
         /* NOT_FROM_ORIGINAL_SOURCE: both complete tokens and the final NUL
          * must fit before changing the destination token. */
-        if (tokenLength >= MAX_TOKEN_CHARS ||
-            nextLength >= MAX_TOKEN_CHARS ||
+        if (tokenLength >= MAX_TOKEN_CHARS || nextLength >= MAX_TOKEN_CHARS ||
             nextLength > MAX_TOKEN_CHARS - 1u - tokenLength) {
             return qfalse;
         }
-        strcat(token->string, next->string);
+        strcat(t1->string, t2->string);
         return qtrue;
     }
 
-    if (next->type == PC_TOKEN_TYPE_STRING &&
-        token->type == PC_TOKEN_TYPE_STRING) {
-        const size_t tokenLength = strlen(token->string);
-        const size_t nextLength = strlen(next->string);
+    if (t1->type == PC_TOKEN_TYPE_STRING && t2->type == PC_TOKEN_TYPE_STRING) {
+        const size_t tokenLength = strlen(t1->string);
+        const size_t nextLength = strlen(t2->string);
         /* NOT_FROM_ORIGINAL_SOURCE: both quoted tokens must form one complete
          * terminated token before either input is changed. */
-        if (tokenLength == 0 || nextLength == 0 ||
-            tokenLength >= MAX_TOKEN_CHARS ||
-            nextLength >= MAX_TOKEN_CHARS ||
+        if (tokenLength == 0 || nextLength == 0 || tokenLength >= MAX_TOKEN_CHARS || nextLength >= MAX_TOKEN_CHARS ||
             nextLength - 1u > MAX_TOKEN_CHARS - tokenLength) {
             return qfalse;
         }
-        token->string[tokenLength - 1u] = '\0';
-        strcat(token->string, next->string + 1);
+        t1->string[tokenLength - 1u] = '\0';
+        strcat(t1->string, &t2->string[1]);
         return qtrue;
     }
-
     return qfalse;
 }
 
@@ -212,10 +191,11 @@ qboolean PC_MergeTokens(token_t *token,
  * Role name: the botlib PC_PrintDefineHashTable diagnostic. */
 void PC_PrintDefineHashTable(define_t **defineHash)
 {
-    for (int32_t bucket = 0; bucket < PC_DEFINE_HASH_BUCKET_COUNT; ++bucket) {
+    int32_t bucket;
+    for (bucket = 0; bucket < PC_DEFINE_HASH_BUCKET_COUNT; ++bucket) {
+        define_t *define;
         Log_Write("%4d:", bucket);
-        for (define_t *define = defineHash[bucket]; define != NULL;
-             define = define->hashNext) {
+        for (define = defineHash[bucket]; define != NULL; define = define->hashNext) {
             Log_Write(" %s", define->name);
         }
         Log_Write("\n");
@@ -228,13 +208,16 @@ void PC_PrintDefineHashTable(define_t **defineHash)
 uint32_t PC_NameHash(const char *name)
 {
     uint32_t hash = 0;
-    for (int32_t index = 0; name[index] != '\0'; ++index) {
+    int32_t index;
+    int32_t signedHash;
+    int32_t foldedHash;
+    for (index = 0; name[index] != '\0'; ++index) {
         const int32_t character = (int8_t)name[index];
         hash += (uint32_t)((index + PC_DEFINE_HASH_INDEX_BIAS) * character);
     }
 
-    const int32_t signedHash = (int32_t)hash;
-    int32_t foldedHash = signedHash >> PC_DEFINE_HASH_SHIFT_A;
+    signedHash = (int32_t)hash;
+    foldedHash = signedHash >> PC_DEFINE_HASH_SHIFT_A;
     foldedHash ^= signedHash;
     foldedHash >>= PC_DEFINE_HASH_SHIFT_A;
     foldedHash ^= signedHash;
@@ -255,12 +238,11 @@ void PC_AddDefineToHash(define_t *define, define_t **defineHash)
 /* Source: CoDUOMP.exe 0x00443230..0x00443299.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00443230_0044329a.mcode.
  * Name: exact same-module Mac symbol PC_FindHashedDefine. */
-define_t *PC_FindHashedDefine(define_t **defineHash,
-                                 const char *name)
+define_t *PC_FindHashedDefine(define_t **defineHash, const char *name)
 {
     const uint32_t bucket = PC_NameHash(name);
-    for (define_t *define = defineHash[bucket]; define != NULL;
-         define = define->hashNext) {
+    define_t *define;
+    for (define = defineHash[bucket]; define != NULL; define = define->hashNext) {
         if (strcmp(define->name, name) == 0)
             return define;
     }
@@ -273,8 +255,8 @@ define_t *PC_FindHashedDefine(define_t **defineHash,
  * Role name: the botlib PC_FindDefine list lookup. */
 define_t *PC_FindDefine(define_t *defines, const char *name)
 {
-    for (define_t *define = defines; define != NULL;
-         define = define->next) {
+    define_t *define;
+    for (define = defines; define != NULL; define = define->next) {
         if (strcmp(define->name, name) == 0)
             return define;
     }
@@ -287,8 +269,8 @@ define_t *PC_FindDefine(define_t *defines, const char *name)
 int32_t PC_FindDefineParm(const define_t *define, const char *name)
 {
     int32_t parmIndex = 0;
-    for (token_t *parm = define->parms; parm != NULL;
-         parm = parm->next, ++parmIndex) {
+    token_t *parm;
+    for (parm = define->parms; parm != NULL; parm = parm->next, ++parmIndex) {
         if (strcmp(parm->string, name) == 0)
             return parmIndex;
     }
@@ -300,12 +282,14 @@ int32_t PC_FindDefineParm(const define_t *define, const char *name)
  * Name: exact same-module Mac symbol PC_FreeDefine. */
 void PC_FreeDefine(define_t *define)
 {
-    for (token_t *parm = define->parms; parm != NULL;) {
+    token_t *parm;
+    token_t *token;
+    for (parm = define->parms; parm != NULL;) {
         token_t *next = parm->next;
         PC_FreeToken(parm);
         parm = next;
     }
-    for (token_t *token = define->tokens; token != NULL;) {
+    for (token = define->tokens; token != NULL;) {
         token_t *next = token->next;
         PC_FreeToken(token);
         token = next;
@@ -318,12 +302,14 @@ void PC_FreeDefine(define_t *define)
  * Role name: install the four standard botlib builtin definitions. */
 void PC_AddBuiltinDefines(source_t *source)
 {
+    int32_t i;
+    define_t *define;
     /* The original constructs these five records in its stack frame. Host
      * pointers widen naturally; the Win32 record stride remains eight bytes. */
-    const struct pc_builtin_define_s {
-        const char *defineName;
-        enum pc_builtin_define_e builtinKind;
-    } builtins[] = {
+    const struct builtin {
+        const char *string;
+        enum pc_builtin_define_e builtin;
+    } builtin[] = {
         {"__LINE__", PC_BUILTIN_LINE},
         {"__FILE__", PC_BUILTIN_FILE},
         {"__DATE__", PC_BUILTIN_DATE},
@@ -331,15 +317,12 @@ void PC_AddBuiltinDefines(source_t *source)
         {NULL, PC_BUILTIN_NONE}
     };
 
-    for (int32_t index = 0; builtins[index].defineName != NULL; ++index) {
-        const size_t nameLength = strlen(builtins[index].defineName);
-        define_t *define;
-        define = GetClearedMemory(sizeof(*define) + nameLength + 1);
-
+    for (i = 0; builtin[i].string; i++) {
+        define = GetClearedMemory(sizeof(define_t) + strlen(builtin[i].string) + 1);
         define->name = define->nameStorage;
-        strcpy(define->name, builtins[index].defineName);
+        strcpy(define->name, builtin[i].string);
         define->flags |= PC_DEFINE_FLAG_BUILTIN;
-        define->builtin = builtins[index].builtinKind;
+        define->builtin = builtin[i].builtin;
         PC_AddDefineToHash(define, source->defineHash);
     }
 }
@@ -347,204 +330,174 @@ void PC_AddBuiltinDefines(source_t *source)
 /* Source: CoDUOMP.exe 0x00443550..0x0044373e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00443550_0044373f.mcode.
  * Name: exact same-module Mac symbol PC_ExpandBuiltinDefine. */
-qboolean PC_ExpandBuiltinDefine(source_t *source,
-                                const token_t *token,
-                                const define_t *define,
-                                token_t **firstToken,
-                                token_t **lastToken)
+qboolean PC_ExpandBuiltinDefine(source_t *source, const token_t *deftoken, const define_t *define,
+                                token_t **firsttoken, token_t **lasttoken)
 {
-    token_t *expanded = PC_CopyToken(token);
+    token_t *token;
+    time_t t;
+    const char *curtime;
 
+    token = PC_CopyToken(deftoken);
     switch (define->builtin) {
     case PC_BUILTIN_LINE:
-        coduo_crt_snprintf(expanded->string, sizeof(expanded->string),
-                             "%d", token->line);
-        expanded->intValue = token->line;
-        expanded->floatValue = (double)token->line;
-        expanded->type = PC_TOKEN_TYPE_NUMBER;
-        expanded->subtype = PC_TOKEN_SUBTYPE_DECIMAL_INTEGER;
-        *firstToken = expanded;
-        *lastToken = expanded;
+        coduo_crt_snprintf(token->string, sizeof(token->string), "%d", deftoken->line);
+        token->intValue = deftoken->line;
+        token->floatValue = (double)deftoken->line;
+        token->type = PC_TOKEN_TYPE_NUMBER;
+        token->subtype = PC_TOKEN_SUBTYPE_DECIMAL_INTEGER;
+        *firsttoken = token;
+        *lasttoken = token;
         break;
-
     case PC_BUILTIN_FILE:
-        strcpy(expanded->string, source->scriptStack->filename);
-        expanded->type = PC_TOKEN_TYPE_NAME;
-        expanded->subtype = (int32_t)strlen(expanded->string);
-        *firstToken = expanded;
-        *lastToken = expanded;
+        strcpy(token->string, source->scriptStack->filename);
+        token->type = PC_TOKEN_TYPE_NAME;
+        token->subtype = (int32_t)strlen(token->string);
+        *firsttoken = token;
+        *lasttoken = token;
         break;
-
-    case PC_BUILTIN_DATE: {
-        time_t rawTime = time(NULL);
-        const char *timeString = ctime(&rawTime);
-
-        strcpy(expanded->string, "\"");
-        strncat(expanded->string,
-                timeString + PC_CTIME_DATE_MONTH_DAY_OFFSET,
-                PC_CTIME_DATE_MONTH_DAY_LENGTH);
-        strncat(expanded->string + PC_CTIME_DATE_MONTH_DAY_LENGTH,
-                timeString + PC_CTIME_DATE_YEAR_OFFSET,
+    case PC_BUILTIN_DATE:
+        t = time(NULL);
+        curtime = ctime(&t);
+        strcpy(token->string, "\"");
+        strncat(token->string, curtime + PC_CTIME_DATE_MONTH_DAY_OFFSET, PC_CTIME_DATE_MONTH_DAY_LENGTH);
+        strncat(token->string + PC_CTIME_DATE_MONTH_DAY_LENGTH, curtime + PC_CTIME_DATE_YEAR_OFFSET,
                 PC_CTIME_DATE_YEAR_LENGTH);
-        strcat(expanded->string, "\"");
+        strcat(token->string, "\"");
         /* NOT_FROM_ORIGINAL_SOURCE: the C runtime retains ownership of the
          * static ctime result; there is intentionally no release here. */
-        expanded->type = PC_TOKEN_TYPE_NAME;
-        expanded->subtype = (int32_t)strlen(expanded->string);
-        *firstToken = expanded;
-        *lastToken = expanded;
+        token->type = PC_TOKEN_TYPE_NAME;
+        token->subtype = (int32_t)strlen(token->string);
+        *firsttoken = token;
+        *lasttoken = token;
         break;
-    }
-
-    case PC_BUILTIN_TIME: {
-        time_t rawTime = time(NULL);
-        const char *timeString = ctime(&rawTime);
-
-        strcpy(expanded->string, "\"");
-        strncat(expanded->string, timeString + PC_CTIME_TIME_OFFSET,
-                PC_CTIME_TIME_LENGTH);
-        strcat(expanded->string, "\"");
+    case PC_BUILTIN_TIME:
+        t = time(NULL);
+        curtime = ctime(&t);
+        strcpy(token->string, "\"");
+        strncat(token->string, curtime + PC_CTIME_TIME_OFFSET, PC_CTIME_TIME_LENGTH);
+        strcat(token->string, "\"");
         /* NOT_FROM_ORIGINAL_SOURCE: the C runtime retains ownership of the
          * static ctime result; there is intentionally no release here. */
-        expanded->type = PC_TOKEN_TYPE_NAME;
-        expanded->subtype = (int32_t)strlen(expanded->string);
-        *firstToken = expanded;
-        *lastToken = expanded;
+        token->type = PC_TOKEN_TYPE_NAME;
+        token->subtype = (int32_t)strlen(token->string);
+        *firsttoken = token;
+        *lasttoken = token;
         break;
-    }
-
     default:
-        *firstToken = NULL;
-        *lastToken = NULL;
+        *firsttoken = NULL;
+        *lasttoken = NULL;
         break;
     }
-
     return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00443750..0x00443a9a.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00443750_00443a9b.mcode.
  * Name: exact same-module Mac symbol PC_ExpandDefine. */
-qboolean PC_ExpandDefine(source_t *source,
-                         const token_t *token,
-                         const define_t *define,
-                         token_t **firstToken,
-                         token_t **lastToken)
+qboolean PC_ExpandDefine(source_t *source, const token_t *deftoken, const define_t *define,
+                         token_t **firsttoken, token_t **lasttoken)
 {
-    if (define->builtin != 0) {
-        return PC_ExpandBuiltinDefine(source, token, define, firstToken,
-                                      lastToken);
+    token_t *parms[PC_DEFINE_MAX_PARMS], *pt, *t;
+    const token_t *dt;
+    token_t *t1, *t2, *first, *last, token;
+    int32_t parmnum, i;
+
+    if (define->builtin) {
+        return PC_ExpandBuiltinDefine(source, deftoken, define, firsttoken, lasttoken);
     }
 
-    token_t *actualParms[PC_DEFINE_MAX_PARMS];
-    if (define->numParms != 0 &&
-        PC_ReadDefineParms(source, define, actualParms,
-                           PC_DEFINE_MAX_PARMS) == qfalse) {
-        return qfalse;
+    if (define->numParms) {
+        if (!PC_ReadDefineParms(source, define, parms, PC_DEFINE_MAX_PARMS))
+            return qfalse;
     }
 
-    token_t *first = NULL;
-    token_t *last = NULL;
+    first = NULL;
+    last = NULL;
 
-    for (const token_t *scan = define->tokens; scan != NULL;
-         scan = scan->next) {
-        int32_t parmIndex = PC_DEFINE_PARAMETER_NOT_FOUND;
-        if (scan->type == PC_TOKEN_TYPE_NAME)
-            parmIndex = PC_FindDefineParm(define, scan->string);
+    for (dt = define->tokens; dt; dt = dt->next) {
+        parmnum = PC_DEFINE_PARAMETER_NOT_FOUND;
 
-        token_t *copy;
-        if (parmIndex < 0) {
-            if (strcmp(scan->string, "#") == 0) {
-                const token_t *next = scan->next;
-                if (next != NULL)
-                    parmIndex = PC_FindDefineParm(define, next->string);
-                if (parmIndex < 0) {
-                    SourceWarning(
-                        source,
-                        "stringizing operator without define parameter");
+        if (dt->type == PC_TOKEN_TYPE_NAME)
+            parmnum = PC_FindDefineParm(define, dt->string);
+
+        if (parmnum >= 0) {
+            for (pt = parms[parmnum]; pt; pt = pt->next) {
+                t = PC_CopyToken(pt);
+                t->next = NULL;
+                if (last)
+                    last->next = t;
+                else
+                    first = t;
+                last = t;
+            }
+        } else {
+            if (dt->string[0] == '#' && dt->string[1] == '\0') {
+                if (dt->next)
+                    parmnum = PC_FindDefineParm(define, dt->next->string);
+                else
+                    parmnum = PC_DEFINE_PARAMETER_NOT_FOUND;
+                if (parmnum >= 0) {
+                    dt = dt->next;
+                    if (!PC_StringizeTokens(parms[parmnum], &token)) {
+                        SourceError(source, "can't stringize tokens");
+                        goto failure;
+                    }
+                    t = PC_CopyToken(&token);
+                } else {
+                    SourceWarning(source, "stringizing operator without define parameter");
                     continue;
                 }
-
-                scan = next;
-                token_t stringized;
-                if (PC_StringizeTokens(actualParms[parmIndex],
-                                       &stringized) == qfalse) {
-                    SourceError(source, "can't stringize tokens");
-                    goto failure;
-                }
-                copy = PC_CopyToken(&stringized);
             } else {
-                copy = PC_CopyToken(scan);
+                t = PC_CopyToken(dt);
             }
 
-            copy->next = NULL;
-            if (last == NULL)
-                first = copy;
+            t->next = NULL;
+            if (last)
+                last->next = t;
             else
-                last->next = copy;
-            last = copy;
-            continue;
-        }
-
-        for (token_t *parmToken = actualParms[parmIndex];
-             parmToken != NULL; parmToken = parmToken->next) {
-            copy = PC_CopyToken(parmToken);
-            copy->next = NULL;
-            if (last == NULL)
-                first = copy;
-            else
-                last->next = copy;
-            last = copy;
+                first = t;
+            last = t;
         }
     }
 
-    token_t *mergeToken = first;
-    while (mergeToken != NULL) {
-        token_t *hashHash = mergeToken->next;
-        if (hashHash == NULL ||
-            hashHash->string[0] != '#' ||
-            hashHash->string[1] != '#') {
-            mergeToken = hashHash;
-            continue;
+    for (t = first; t;) {
+        if (t->next) {
+            if (t->next->string[0] == '#' && t->next->string[1] == '#') {
+                t1 = t;
+                t2 = t->next->next;
+                if (t2) {
+                    if (!PC_MergeTokens(t1, t2)) {
+                        SourceError(source, "can't merge %s with %s", t1->string, t2->string);
+                        goto failure;
+                    }
+                    PC_FreeToken(t1->next);
+                    t1->next = t2->next;
+                    if (t2 == last)
+                        last = t1;
+                    PC_FreeToken(t2);
+                    /* 0x00443999 returns directly to the test at 0x00443900, retaining
+                     * the merged left token so a following ## is processed as part of
+                     * the same paste chain. */
+                    continue;
+                }
+            }
         }
-
-        token_t *right = hashHash->next;
-        if (right == NULL) {
-            mergeToken = hashHash;
-            continue;
-        }
-
-        if (PC_MergeTokens(mergeToken, right) == qfalse) {
-            SourceError(source, "can't merge %s with %s",
-                        mergeToken->string, right->string);
-            goto failure;
-        }
-
-        PC_FreeToken(hashHash);
-        mergeToken->next = right->next;
-        if (right == last)
-            last = mergeToken;
-        PC_FreeToken(right);
-
-        /* 0x00443999 returns directly to the test at 0x00443900, retaining
-         * the merged left token so a following ## is processed as part of
-         * the same paste chain. */
+        t = t->next;
     }
 
-    *firstToken = first;
-    *lastToken = last;
+    *firsttoken = first;
+    *lasttoken = last;
 
-    for (int32_t parmIndex = 0; parmIndex < define->numParms; ++parmIndex) {
-        coduo_pc_free_token_list(&actualParms[parmIndex]);
+    for (i = 0; i < define->numParms; i++) {
+        coduo_pc_free_token_list(&parms[i]);
     }
-
     return qtrue;
 
 failure:
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     coduo_pc_free_token_list(&first);
-    for (int32_t parmIndex = 0; parmIndex < define->numParms; ++parmIndex)
-        coduo_pc_free_token_list(&actualParms[parmIndex]);
+    for (i = 0; i < define->numParms; i++)
+        coduo_pc_free_token_list(&parms[i]);
     return qfalse;
 }
 
@@ -576,24 +529,25 @@ qboolean PC_ExpandDefineIntoSource(source_t *source,
  * same duplicate-separator collapse. */
 void PC_ConvertPath(char *path)
 {
-    char *cursor = path;
-    while (*cursor != '\0') {
-        if ((*cursor == '\\' || *cursor == '/') &&
-            (cursor[1] == '\\' || cursor[1] == '/')) {
-            memmove(cursor, cursor + 1, strlen(cursor));
+    char *ptr;
+
+    for (ptr = path; *ptr;) {
+        if ((*ptr == '\\' || *ptr == '/') && (*(ptr + 1) == '\\' || *(ptr + 1) == '/')) {
+            memmove(ptr, ptr + 1, strlen(ptr));
         } else {
-            ++cursor;
+            ptr++;
         }
     }
 
-    for (cursor = path; *cursor != '\0'; ++cursor) {
-        if (*cursor == '\\' || *cursor == '/') {
+    for (ptr = path; *ptr;) {
+        if (*ptr == '/' || *ptr == '\\') {
 #if defined(_WIN32)
-            *cursor = '\\';
+            *ptr = '\\';
 #else
-            *cursor = '/';
+            *ptr = '/';
 #endif
         }
+        ptr++;
     }
 }
 
@@ -603,87 +557,78 @@ void PC_ConvertPath(char *path)
  * Name: exact same-module Mac symbol PC_Directive_include. */
 qboolean PC_Directive_include(source_t *source)
 {
+    script_t *script;
+    token_t token;
+    char path[PC_SOURCE_INCLUDE_PATH_CAPACITY];
+
     if (source->skip > 0)
         return qtrue;
-
-    token_t token;
-    if (PC_ReadSourceToken(source, &token) == qfalse ||
-        token.linesCrossed > 0) {
+    if (!PC_ReadSourceToken(source, &token)) {
         SourceError(source, "#include without file name");
         return qfalse;
     }
-
-    script_t *script = NULL;
-    char includeName[PC_SOURCE_INCLUDE_PATH_CAPACITY];
-
+    if (token.linesCrossed > 0) {
+        SourceError(source, "#include without file name");
+        return qfalse;
+    }
     if (token.type == PC_TOKEN_TYPE_STRING) {
         StripDoubleQuotes(token.string);
         PC_ConvertPath(token.string);
         script = LoadScriptFile(token.string);
-        if (script == NULL) {
+        if (!script) {
             const size_t baseLength = strlen(source->includePath);
             const size_t nameLength = strlen(token.string);
             /* NOT_FROM_ORIGINAL_SOURCE: the complete base path, include name,
              * and NUL must fit; never substitute a truncated include path. */
-            if (baseLength >= sizeof(includeName) ||
-                nameLength > sizeof(includeName) - 1u - baseLength) {
+            if (baseLength >= sizeof(path) || nameLength > sizeof(path) - 1u - baseLength) {
                 SourceError(source, "include path is too long");
                 return qfalse;
             }
-            memcpy(includeName, source->includePath, baseLength);
-            memcpy(includeName + baseLength, token.string, nameLength + 1u);
-            script = LoadScriptFile(includeName);
+            memcpy(path, source->includePath, baseLength);
+            memcpy(path + baseLength, token.string, nameLength + 1u);
+            script = LoadScriptFile(path);
         }
-    } else {
-        if (token.type != PC_TOKEN_TYPE_PUNCTUATION ||
-            token.string[0] != '<') {
-            SourceError(source, "#include without file name");
-            return qfalse;
-        }
-
+    } else if (token.type == PC_TOKEN_TYPE_PUNCTUATION && *token.string == '<') {
         size_t includeLength = strlen(source->includePath);
-        if (includeLength >= sizeof(includeName)) {
+        if (includeLength >= sizeof(path)) {
             SourceError(source, "include path is too long");
             return qfalse;
         }
-        memcpy(includeName, source->includePath, includeLength + 1u);
-        while (PC_ReadSourceToken(source, &token) != qfalse) {
+        memcpy(path, source->includePath, includeLength + 1u);
+        while (PC_ReadSourceToken(source, &token)) {
+            size_t tokenLength;
             if (token.linesCrossed > 0) {
                 PC_UnreadSourceToken(source, &token);
                 break;
             }
-            if (token.type == PC_TOKEN_TYPE_PUNCTUATION &&
-                token.string[0] == '>')
+            if (token.type == PC_TOKEN_TYPE_PUNCTUATION && *token.string == '>')
                 break;
-
-            const size_t tokenLength = strlen(token.string);
+            tokenLength = strlen(token.string);
             /* NOT_FROM_ORIGINAL_SOURCE: every include token and the final NUL
              * must remain inside the complete pathname capacity. */
-            if (tokenLength > sizeof(includeName) - 1u - includeLength) {
+            if (tokenLength > sizeof(path) - 1u - includeLength) {
                 SourceError(source, "include path is too long");
                 return qfalse;
             }
-            memcpy(includeName + includeLength, token.string, tokenLength + 1u);
+            memcpy(path + includeLength, token.string, tokenLength + 1u);
             includeLength += tokenLength;
         }
-
-        if (token.string[0] != '>')
+        if (*token.string != '>')
             SourceWarning(source, "#include missing trailing >");
-        if (includeName[0] == '\0') {
-            SourceError(source,
-                        "#include without file name between < >");
+        if (!strlen(path)) {
+            SourceError(source, "#include without file name between < >");
             return qfalse;
         }
-
-        PC_ConvertPath(includeName);
-        script = LoadScriptFile(includeName);
-    }
-
-    if (script == NULL) {
-        SourceError(source, "file %s not found", includeName);
+        PC_ConvertPath(path);
+        script = LoadScriptFile(path);
+    } else {
+        SourceError(source, "#include without file name");
         return qfalse;
     }
-
+    if (!script) {
+        SourceError(source, "file %s not found", path);
+        return qfalse;
+    }
     PC_PushScript(source, script);
     return qtrue;
 }

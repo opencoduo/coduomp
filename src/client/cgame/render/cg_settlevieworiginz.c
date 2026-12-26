@@ -47,26 +47,27 @@
  */
 void CG_StepOffset(void)
 {
-    int32_t now = cg.time;
-    int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.stepTime);
+    int32_t timeDelta;
+
+    timeDelta = coduo_wrap_sub_i32(cg.time, cg.stepTime);
 
     /* Negative delta => the cg.time base moved backward (map restart / rollback):
-     * re-baseline the stamp. elapsed is left negative, so the window test below
+     * re-baseline the stamp. timeDelta is left negative, so the window test below
      * still treats us as inside the 100 ms window. */
-    if (elapsed < 0) {
-        cg.stepTime = now;
+    if (timeDelta < 0) {
+        cg.stepTime = cg.time;
     }
-
-    if (elapsed < 100) {
+    if (timeDelta < 100) {
         float k; /* 0.01f from the .rdata float pool */
+        int32_t remaining;
+        WIDE_FLOAT amount;
+
         memcpy(&k, &floatOneHundredth, sizeof(k));
-        /* 0x3003f9c8: FILD(100-elapsed); FMUL offset; FMUL k; FSUBR vieworg[2];
+        /* 0x3003f9c8: FILD(100-timeDelta); FMUL offset; FMUL k; FSUBR vieworg[2];
          * FSTP. One 80-bit chain -- the count feeds a bare FILD (no (float) cast
          * rounding, Class 4) and there is no intermediate float `amount` store. */
-        int32_t remaining = coduo_int32_from_bits(100u - (uint32_t)elapsed);
-        WIDE_FLOAT amount =
-            (WIDE_FLOAT)remaining * cg.stepChange * k;
-        cg.refdef.vieworg[2] =
-            (float)((WIDE_FLOAT)cg.refdef.vieworg[2] - amount); /* FSUBR: mem - st */
+        remaining = coduo_int32_from_bits(100u - (uint32_t)timeDelta);
+        amount = (WIDE_FLOAT)remaining * cg.stepChange * k;
+        cg.refdef.vieworg[2] = (float)((WIDE_FLOAT)cg.refdef.vieworg[2] - amount); /* FSUBR: mem - st */
     }
 }

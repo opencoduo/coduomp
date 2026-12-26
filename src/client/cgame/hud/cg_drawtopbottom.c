@@ -43,45 +43,32 @@
 // opaque 32-bit words, so CG_FloatBits reproduces the exact forwarding. Both trap
 // calls are caller-cleaned (ADD ESP,0x24 after each). void/cdecl (RET, no imm).
 
-void CG_DrawTopBottom(float x, float y, float width, float height, float size)
+void CG_DrawTopBottom(float x, float y, float w, float h, float size)
 {
     WIDE_FLOAT xScaleForX = (WIDE_FLOAT)cgs.screenXScale;
     qhandle_t firstShader = cgs.media.whiteShader;
     float xs = (float)(xScaleForX * (WIDE_FLOAT)x);
     float ys = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
-    float ws = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)width);
+    float ws = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)w);
     /* hs stays 80-bit: the DLL keeps screenYScale*height in ST0 across draw call 1
      * and feeds it UNSTORED into (ys + hs) - ss (FMUL @0x3001c9cd; FADD ST0,ST1
      * @0x3001c9f6, never an FSTP DWORD). A float local would round it before that
      * add, which the DLL does not (Class 8/1). ys and ss ARE stored+reloaded floats
      * (FSTP @0x3001c9ab reloaded @0x3001c9ec; FSTP @0x3001c9db), so they stay float. */
-    WIDE_FLOAT hs = (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)height;
+    WIDE_FLOAT hs = (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)h;
     float ss = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)size);
 
     /* top horizontal bar */
-    trap_R_DrawStretchPic(CG_FloatBits(xs),
-                          CG_FloatBits(ys),
-                          CG_FloatBits(ws),
-                          CG_FloatBits(ss),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          firstShader);
+    trap_R_DrawStretchPic(CG_FloatBits(xs), CG_FloatBits(ys), CG_FloatBits(ws), CG_FloatBits(ss), CG_FloatBits(0.0f),
+                          CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(0.0f), firstShader);
 
     /* bottom horizontal bar, at the scaled bottom edge minus one bar height */
     {
         WIDE_FLOAT bottomBase = (WIDE_FLOAT)ys;
         qhandle_t secondShader = cgs.media.whiteShader;
         float bottom = (float)((bottomBase + hs) - (WIDE_FLOAT)ss);
-        trap_R_DrawStretchPic(CG_FloatBits(xs),
-                          CG_FloatBits(bottom),
-                          CG_FloatBits(ws),
-                          CG_FloatBits(ss),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          secondShader);
+        trap_R_DrawStretchPic(CG_FloatBits(xs), CG_FloatBits(bottom), CG_FloatBits(ws), CG_FloatBits(ss),
+                              CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(0.0f),
+                              secondShader);
     }
 }

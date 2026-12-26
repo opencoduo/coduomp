@@ -46,11 +46,22 @@ void CG_DrawAreaHoldable(void) {}
 // Source RVA: 0x30031710
 void CG_DrawAreaWeapons(void) {}
 // Source RVA: 0x30032750
-void CG_MouseEvent(void) {}
+void CG_MouseEvent(int32_t x, int32_t y)
+{
+    (void)x;
+    (void)y;
+}
 // Source RVA: 0x30032760
-void CG_EventHandling(void) {}
+void CG_EventHandling(int32_t type)
+{
+    (void)type;
+}
 // Source RVA: 0x30032770
-void CG_KeyEvent(void) {}
+void CG_KeyEvent(int32_t key, int32_t down)
+{
+    (void)key;
+    (void)down;
+}
 
 // 0x30032880: installed as displayContextDef_t::runScript; matching PPC symbol.
 // Source RVA: 0x30032880

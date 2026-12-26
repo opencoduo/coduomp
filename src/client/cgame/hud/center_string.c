@@ -42,27 +42,29 @@
 enum { CG_CENTERSTRING_MAX_LINE_CHARS = 75 }; /* 0x4b: max glyphs copied per line */
 
 void CG_DrawCenterString(void) {
-    const char *s;
+    const char *start;
+    int32_t l;               /* glyphs copied into `linebuffer` */
+    float x;                 /* (640 - w) * 0.5 */
+    float y;                 /* running vertical position for the current line */
+    int32_t w;               /* trap-52 pixel width of `linebuffer` */
+    int32_t h;               /* trap-53 result, FILD'd without a binary32 spill */
+    float lineStep;          /* per-line vertical advance = 1.2 * h */
+    float scale;             /* text scale = cg.centerPrintCharWidth * (1/32) */
     vec_t *color;
     int32_t fadeMs;
-    int32_t charHeight; /* trap-53 result, FILD'd without a binary32 spill */
-    float yBaseline;    /* running vertical position for the current line */
-    float lineStep;     /* per-line vertical advance = 1.2 * charHeight */
-    float scale;        /* text scale = cg.centerPrintCharWidth * (1/32) */
 
     /* 0x300191bd: nothing queued -> nothing to draw. (Also the shared exit path
      * below runs the /GS check and returns.) */
-    if (cg.centerPrintTime == 0) {
+    if (!cg.centerPrintTime) {
         return;
     }
 
     /* 0x300191d4: fade duration in ms = truncate(cg_centertime_vmCvar.value * 1000).
      * 0x300191ea: CG_FadeColor(startMsec = cg.centerPrintTime, totalMsec = fadeMs)
      * returns the static fade color, or NULL once the message has fully expired. */
-    fadeMs = coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)cg_centertime_vmCvar.value * (WIDE_FLOAT)1000.0f);
+    fadeMs = coduo_fp_to_i32_extended((WIDE_FLOAT)cg_centertime_vmCvar.value * (WIDE_FLOAT)1000.0f);
     color = CG_FadeColor(cg.centerPrintTime, fadeMs);
-    if (color == NULL) {
+    if (!color) {
         /* 0x300191f7: expired -> clear the queue and stop. */
         cg.centerPrintTime = 0;
         cg.centerPrintPriority = 0;
@@ -70,98 +72,71 @@ void CG_DrawCenterString(void) {
     }
 
     /* 0x30019217: apply the fade color to following 2D draws. */
-    cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+    trap_R_SetColor(color);
 
     /* 0x30019220: text scale = cg.centerPrintCharWidth * 0.03125
      * (1/32, 0x3007bf3c). The integer enters the FMUL directly via FILD. */
-    scale = (float)((WIDE_FLOAT)cg.centerPrintCharWidth *
-                    (WIDE_FLOAT)0.03125f);
+    scale = (float)((WIDE_FLOAT)cg.centerPrintCharWidth * (WIDE_FLOAT)0.03125f);
 
-    s = cg.centerPrint; /* 0x30019226 ESI = &cg.centerPrint[0] */
+    start = cg.centerPrint; /* 0x30019226 ESI = &cg.centerPrint[0] */
 
     /* 0x30019239: line/char height for this scale. trap(53, 0, scale) -> int. */
-    charHeight = coduo_int32_from_bits((uint32_t)cgame_syscall(
-        CG_R_TEXT_HEIGHT, 0, CG_FloatBits(scale)));
+    h = coduo_int32_from_bits((uint32_t)cgame_syscall(CG_R_TEXT_HEIGHT, 0, CG_FloatBits(scale)));
 
     /* 0x30019256..0x3001928b: vertical start, centered on the total block height.
-     *   yBaseline = cg.centerPrintY - 0.5*cg.centerPrintLines*charHeight - charHeight
-     *   lineStep  = 1.2 * charHeight
-     * (FILD cg.centerPrintY; FILD charHeight; FMUL 0.5; FIMUL cg.centerPrintLines;
-     *  FSUBP; FSUB charHeight; -> yBaseline. FMUL 1.2 (0x3007bf38) -> lineStep.) */
-    yBaseline = (float)(
-        (WIDE_FLOAT)cg.centerPrintY -
-        ((WIDE_FLOAT)charHeight * (WIDE_FLOAT)0.5f) *
-            (WIDE_FLOAT)cg.centerPrintLines -
-        (WIDE_FLOAT)charHeight); /* FILD cg.centerPrintY (0x30019256) / FIMUL
-                               * cg.centerPrintLines (0x30019276): both integers
-                               * enter the chain exact, no float round/cast. */
-    lineStep = (float)((WIDE_FLOAT)charHeight * (WIDE_FLOAT)1.2f);
+     *   y        = cg.centerPrintY - 0.5*cg.centerPrintLines*h - h
+     *   lineStep = 1.2 * h
+     * (FILD cg.centerPrintY; FILD h; FMUL 0.5; FIMUL cg.centerPrintLines;
+     *  FSUBP; FSUB h; -> y. FMUL 1.2 (0x3007bf38) -> lineStep.) */
+    y = (float)((WIDE_FLOAT)cg.centerPrintY - ((WIDE_FLOAT)h * (WIDE_FLOAT)0.5f) * (WIDE_FLOAT)cg.centerPrintLines -
+                (WIDE_FLOAT)h); /* FILD cg.centerPrintY (0x30019256) / FIMUL
+                                 * cg.centerPrintLines (0x30019276): both integers
+                                 * enter the chain exact, no float round/cast. */
+    lineStep = (float)((WIDE_FLOAT)h * (WIDE_FLOAT)1.2f);
 
     /* 0x30019290: draw each line. */
-    for (;;) {
-        char line[128];
-        int32_t n;               /* glyphs copied into `line` */
-        int32_t textWidth;       /* trap-52 pixel width of `line` */
-        float centeredX;         /* (640 - textWidth) * 0.5 */
+    while (1) {
+        char linebuffer[128];
 
         /* 0x30019290..0x300192b3: copy up to 75 chars of the current line, stopping
          * at NUL or '\n'. */
-        n = 0;
-        while (s[n] != '\0' && s[n] != '\n') {
-            line[n] = s[n];
-            n = coduo_int32_from_bits((uint32_t)n + 1u);
-            if (n >= CG_CENTERSTRING_MAX_LINE_CHARS) {
+        for (l = 0; l < CG_CENTERSTRING_MAX_LINE_CHARS; l = coduo_int32_from_bits((uint32_t)l + 1u)) {
+            if (!start[l] || start[l] == '\n') {
                 break;
             }
+            linebuffer[l] = start[l];
         }
-        line[n] = '\0';          /* 0x300192c0 MOV [ESP+EAX+0x38],BL */
+        linebuffer[l] = 0;       /* 0x300192c0 MOV [ESP+EAX+0x38],BL */
 
-        /* 0x300192cf: pixel width of this line. trap(52, line, 0, scale, 0). */
-        textWidth = coduo_int32_from_bits((uint32_t)cgame_syscall(
-            CG_R_TEXT_WIDTH, (intptr_t)line, 0, CG_FloatBits(scale), 0));
+        /* 0x300192cf: pixel width of this line. trap(52, linebuffer, 0, scale, 0). */
+        w = trap_R_Text_Width(linebuffer, 0, CG_FloatBits(scale), 0);
 
-        /* 0x300192ed..0x300192fa: horizontal center. centeredX = (640 - width)*0.5.
-         * (FILD width (0x300192dd); FSUBR 640.0 (0x3007bf34); FMUL 0.5
-         * (0x3007bce8).) width is FILD'd straight into the FSUBR, no float cast. */
-        centeredX = (float)((640.0L - (WIDE_FLOAT)textWidth) * 0.5L);
+        /* 0x300192ed..0x300192fa: horizontal center. x = (640 - w)*0.5.
+         * (FILD w (0x300192dd); FSUBR 640.0 (0x3007bf34); FMUL 0.5
+         * (0x3007bce8).) w is FILD'd straight into the FSUBR, no float cast. */
+        x = (float)((640.0L - (WIDE_FLOAT)w) * 0.5L);
 
         /* 0x3001930d: draw the line.
-         * trap(54, centeredX, yBaseline, 0, scale, color, line, 0, 0, 3). */
-        cgame_syscall(CG_R_TEXT_PAINT,
-                      CG_FloatBits(centeredX),
-                      CG_FloatBits(yBaseline),
-                      0,
-                      CG_FloatBits(scale),
-                      (intptr_t)color,
-                      (intptr_t)line,
-                      0, 0, 3);
+         * trap(54, x, y, 0, scale, color, linebuffer, 0, 0, 3). */
+        cgame_syscall(CG_R_TEXT_PAINT, CG_FloatBits(x), CG_FloatBits(y), 0, CG_FloatBits(scale), (intptr_t)color,
+                      (intptr_t)linebuffer, 0, 0, 3);
 
         /* 0x30019313: advance to the next line's baseline. */
-        yBaseline = (float)((WIDE_FLOAT)yBaseline + (WIDE_FLOAT)lineStep);
+        y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)lineStep);
 
-        /* 0x3001931b..0x30019332: skip the just-drawn line's remaining characters.
-         * If it began with NUL -> done. If it began with '\n' -> handled below.
-         * Otherwise walk forward until the next '\n' or NUL. */
-        if (*s == '\0') {
-            break;
+        /* 0x3001931b..0x30019332: skip the just-drawn line's remaining characters,
+         * walking forward until the next '\n' or NUL. */
+        while (*start && (*start != '\n')) {
+            start++;
         }
-        if (*s != '\n') {
-            while (*s != '\0') {
-                s++;
-                if (*s == '\n') {
-                    break;
-                }
-            }
-        }
-
         /* 0x30019357: at a '\n' (or the walk stopped at NUL). If NUL -> done;
          * else step past the '\n' and draw the next line. */
-        if (*s == '\0') {
+        if (!*start) {
             break;
         }
-        s++;                     /* 0x3001935b INC ESI (past the '\n') */
+        start++;                 /* 0x3001935b INC ESI (past the '\n') */
     }
 
     /* 0x30019334: reset the 2D draw color (NULL). */
-    cgame_syscall(CG_R_SETCOLOR, 0);
+    trap_R_SetColor(NULL);
 }

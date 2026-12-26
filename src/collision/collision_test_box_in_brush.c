@@ -13,101 +13,75 @@
  * binary32.  The complete platform bodies preserve those proven spill points.
  */
 
-void CM_TestBoxInBrush(
-    traceWork_t *traceWork,
-    const collisionBrush_t *brush)
+void CM_TestBoxInBrush(traceWork_t *tw, const collisionBrush_t *brush)
 {
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        if (traceWork->bounds[0][axis] >
-            brush->maxs[axis]) {
-            return;
-        }
+    const collisionBrushSide_t *side;
+    int32_t sideCount;
+    const cplane_t *plane;
+    const float *offset;
+    WIDE_FLOAT dist;
+    WIDE_FLOAT t;
+    WIDE_FLOAT d1;
+    WIDE_FLOAT startp[3];
+    int32_t i;
+
+    if (tw->bounds[0][0] > brush->maxs[0]
+        || tw->bounds[0][1] > brush->maxs[1]
+        || tw->bounds[0][2] > brush->maxs[2]
+        || brush->mins[0] > tw->bounds[1][0]
+        || brush->mins[1] > tw->bounds[1][1]
+        || brush->mins[2] > tw->bounds[1][2]) {
+        return;
     }
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        if (brush->mins[axis] >
-            traceWork->bounds[1][axis]) {
-            return;
-        }
-    }
 
-    const collisionBrushSide_t *side = brush->nonAxialSides;
-    int32_t sideCount = brush->nonAxialSideCount;
+    side = brush->nonAxialSides;
+    sideCount = brush->nonAxialSideCount;
 
-    if (traceWork->sphere.use != qfalse) {
-        while (sideCount != 0) {
-            const cplane_t *const plane = side->plane;
-            const WIDE_FLOAT planeDistRaw =
-                (WIDE_FLOAT)plane->dist +
-                traceWork->sphere.radius;
-            const WIDE_FLOAT sphereOffsetRaw =
-                ((WIDE_FLOAT)plane->normal[1] *
-                     traceWork->sphere.offset[1] +
-                 (WIDE_FLOAT)plane->normal[0] *
-                     traceWork->sphere.offset[0]) +
-                (WIDE_FLOAT)plane->normal[2] *
-                    traceWork->sphere.offset[2];
-            WIDE_FLOAT testPoint[3];
+    if (tw->sphere.use) {
+        while (sideCount) {
+            plane = side->plane;
+            dist = (WIDE_FLOAT)plane->dist + tw->sphere.radius;
+            t = ((WIDE_FLOAT)plane->normal[1] * tw->sphere.offset[1] + (WIDE_FLOAT)plane->normal[0] * tw->sphere.offset[0])
+                + (WIDE_FLOAT)plane->normal[2] * tw->sphere.offset[2];
 
-            if (sphereOffsetRaw > 0.0L) {
-                for (int32_t axis = 0;
-                     axis < 3;
-                     ++axis) {
-                    testPoint[axis] =
-                        (WIDE_FLOAT)traceWork->start[axis] -
-                        traceWork->sphere.offset[axis];
+            if (t > 0.0L) {
+                for (i = 0; i < 3; i++) {
+                    startp[i] = (WIDE_FLOAT)tw->start[i] - tw->sphere.offset[i];
                 }
             } else {
-                for (int32_t axis = 0;
-                     axis < 3;
-                     ++axis) {
-                    testPoint[axis] =
-                        (WIDE_FLOAT)traceWork->start[axis] +
-                        traceWork->sphere.offset[axis];
+                for (i = 0; i < 3; i++) {
+                    startp[i] = (WIDE_FLOAT)tw->start[i] + tw->sphere.offset[i];
                 }
             }
 
-            const WIDE_FLOAT distanceRaw =
-                (testPoint[0] * plane->normal[0] +
-                 testPoint[2] * plane->normal[2]) +
-                testPoint[1] * plane->normal[1] -
-                planeDistRaw;
-            if (distanceRaw > 0.0L)
+            d1 = (startp[0] * plane->normal[0] + startp[2] * plane->normal[2]) + startp[1] * plane->normal[1] - dist;
+            if (d1 > 0.0L) {
                 return;
+            }
 
-            ++side;
-            --sideCount;
+            sideCount--;
+            side++;
         }
     } else {
-        while (sideCount != 0) {
-            const cplane_t *const plane = side->plane;
-            const float *const offset =
-                traceWork->offsets[plane->signbits];
-            const WIDE_FLOAT planeDistRaw =
-                (WIDE_FLOAT)plane->dist -
-                (((WIDE_FLOAT)offset[2] *
-                      plane->normal[2] +
-                  (WIDE_FLOAT)offset[0] *
-                      plane->normal[0]) +
-                 (WIDE_FLOAT)offset[1] *
-                     plane->normal[1]);
-            const WIDE_FLOAT distanceRaw =
-                ((WIDE_FLOAT)traceWork->start[1] *
-                     plane->normal[1] +
-                 (WIDE_FLOAT)traceWork->start[0] *
-                     plane->normal[0]) +
-                (WIDE_FLOAT)traceWork->start[2] *
-                    plane->normal[2] -
-                planeDistRaw;
-            if (distanceRaw > 0.0L)
+        while (sideCount) {
+            plane = side->plane;
+            offset = tw->offsets[plane->signbits];
+            dist = (WIDE_FLOAT)plane->dist
+                - (((WIDE_FLOAT)offset[2] * plane->normal[2] + (WIDE_FLOAT)offset[0] * plane->normal[0])
+                   + (WIDE_FLOAT)offset[1] * plane->normal[1]);
+            d1 = ((WIDE_FLOAT)tw->start[1] * plane->normal[1] + (WIDE_FLOAT)tw->start[0] * plane->normal[0])
+                + (WIDE_FLOAT)tw->start[2] * plane->normal[2] - dist;
+            if (d1 > 0.0L) {
                 return;
+            }
 
-            ++side;
-            --sideCount;
+            sideCount--;
+            side++;
         }
     }
 
-    traceWork->trace.allsolid = qtrue;
-    traceWork->trace.startsolid = qtrue;
-    traceWork->trace.fraction = 0.0f;
-    traceWork->trace.contents = brush->contents;
+    tw->trace.allsolid = qtrue;
+    tw->trace.startsolid = qtrue;
+    tw->trace.fraction = 0.0f;
+    tw->trace.contents = brush->contents;
 }

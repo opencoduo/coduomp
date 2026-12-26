@@ -27,8 +27,9 @@
 float RadiusFromBounds(const vec3_t mins, const vec3_t maxs)
 {
     vec3_t corner;
+    int32_t axis;
 
-    for (int32_t axis = 0; axis < 3; ++axis) {
+    for (axis = 0; axis < 3; ++axis) {
         const float minMagnitude = fabsf(mins[axis]);
         const float maxMagnitude = fabsf(maxs[axis]);
 
@@ -36,9 +37,7 @@ float RadiusFromBounds(const vec3_t mins, const vec3_t maxs)
          * predicate.  The four Windows bodies load/compare the first operand
          * and retain it only for ordered-greater; this spelling also preserves
          * the original second-operand choice for equality and NaNs. */
-        corner[axis] = minMagnitude > maxMagnitude
-                           ? minMagnitude
-                           : maxMagnitude;
+        corner[axis] = minMagnitude > maxMagnitude ? minMagnitude : maxMagnitude;
     }
 
     /* Volatile separates the two original FADDP operations and prevents an

@@ -37,7 +37,7 @@ void Netchan_Setup(netsrc_t source, netchan_t *channel,
 void Netchan_TransmitNextFragment(netchan_t *channel);
 void Netchan_Transmit(netchan_t *channel, int32_t length,
                       const void *data);
-qboolean Netchan_Process(netchan_t *channel, msg_t *message);
+qboolean Netchan_Process(netchan_t *chan, msg_t *msg);
 
 #ifdef __cplusplus
 }

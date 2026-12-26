@@ -91,93 +91,75 @@ static const char openVoiceChatFormat[]  = "%s %s(%s): %c%c%s";
 enum { CG_VOICECHAT_COLOR_ESCAPE = 0x5e /* '^' */ };
 
 void CG_VoiceChatLocal(cgVoiceChatMessage_t *msg, int32_t mode, int32_t voiceOnly,
-                  int32_t clientNum, int32_t color, const char *voiceChatString)
+                  int32_t clientNum, int32_t color, const char *cmd)
 {
-    clientInfo_t *element;
-    cgVoiceChatTable_t *aliasTable;
-    const char *sndA;
-    qhandle_t sndB;
-    const char *pickedText;
-    cgVoiceChatMsg_t out;
-    const char *cfgHint;
-    const char *translated;
-    const char *fmt;
+    const char *chat;
+    cgVoiceChatTable_t *voiceChatList;
+    const char *snd;
+    qhandle_t sprite;
+    cgVoiceChatMsg_t vchat;
+    const char *loc;
+    const char *text;
+    clientInfo_t *ci;
 
     /* 0x3003a263..0x3003a279: clamp the speaker clientNum to [0,64). */
     if (clientNum < 0 || clientNum >= MAX_CLIENTS_IN_SNAPSHOT) {
         clientNum = 0;
     }
-
     /* 0x3003a27b..0x3003a289: index the per-client anim-state table; the slot must be
      * live (infoValid != 0) or there is nothing to display. */
-    element = &bgs.clientinfo[clientNum];
-    if (element->infoValid == 0) {
+    ci = &bgs.clientinfo[clientNum];
+    if (!ci->infoValid) {
         return;
     }
 
     /* 0x3003a292..0x3003a2a2: pick the axis table for team 1, the allies table
      * otherwise. */
-    if (element->team == 1) {
-        aliasTable = &cg_voiceChatTables[0];
+    if (ci->team == 1) {
+        voiceChatList = &cg_voiceChatTables[0];
     } else {
-        aliasTable = &cg_voiceChatTables[1];
+        voiceChatList = &cg_voiceChatTables[1];
     }
 
     /* 0x3003a2a7..0x3003a2c8: resolve the token to a sound + head-icon handle. */
-    if (!CG_GetVoiceChat(aliasTable, voiceChatString, &sndA, &sndB, &pickedText)) {
-        return;
+    if (CG_GetVoiceChat(voiceChatList, cmd, &snd, &sprite, &chat)) {
+        /* 0x3003a2d5..0x3003a2e1: non-team (mode != 1) messages are suppressed when the
+         * cg_teamChatsOnly.integer gate is set. */
+        if (mode == 1 || !cg_teamChatsOnly.integer) {
+            /* 0x3003a2e7..0x3003a32e: assemble the CG_PlayVoiceChat descriptor. */
+            vchat.clientNum = clientNum;
+            vchat.soundName = snd;
+            vchat.icon = sprite;
+            vchat.voiceOnly = voiceOnly;
+            /* 0x3003a2fa/0x3003a300/0x3003a303/0x3003a316/0x3003a321/0x3003a32e: origin copy. */
+            vchat.spriteOrigin[0] = msg->origin[0];
+            vchat.spriteOrigin[1] = msg->origin[1];
+            vchat.spriteOrigin[2] = msg->origin[2];
+            /* 0x3003a311..0x3003a343: copy the token into the descriptor's token slot
+             * (+0x10): strncpy(token, src, 0x95) then token[0x95] = 0 at +0xa5 — the
+             * exact Q_strncpyz(dst, src, sizeof(token)) expansion for the 0x96 slot. */
+            Q_strncpyz(vchat.token, cmd, sizeof(vchat.token));
+
+            /* 0x3003a33a..0x3003a356: the HUD-hint location string and the localized
+             * display text. 0x3003a352 loads the pick call's FOURTH out slot (the display
+             * text), not the soundName slot. */
+            loc = CG_GetTranslatedLocationString(ci->location);
+            text = CG_GetTranslatedVoiceChatString(chat);
+            /* 0x3003a35b..0x3003a3b9: select the per-mode format string. */
+            /* 0x3003a3be..0x3003a3ca: format the display line into the descriptor's text.
+             * The "%c%c" pair prints '^' then (char)color (arg4, read at 0x3003a361/
+             * 0x3003a384/0x3003a3a2 — one push deeper than the 0x3003a30a cmd
+             * read with the same 0x17c displacement). */
+            if (mode == 2) {
+                Com_sprintf(vchat.text, sizeof(vchat.text), teamVoiceChatFormat, ci->name, voiceChatYellowColorPrefix, loc, CG_VOICECHAT_COLOR_ESCAPE, color, text);
+            } else if (mode == 1) {
+                Com_sprintf(vchat.text, sizeof(vchat.text), groupVoiceChatFormat, ci->name, voiceChatYellowColorPrefix, loc, CG_VOICECHAT_COLOR_ESCAPE, color, text);
+            } else {
+                Com_sprintf(vchat.text, sizeof(vchat.text), openVoiceChatFormat, ci->name, voiceChatYellowColorPrefix, loc, CG_VOICECHAT_COLOR_ESCAPE, color, text);
+            }
+            /* 0x3003a3cf..0x3003a3e7: relocate the descriptor to the global scratch and play. */
+            cgVoiceChatScratch = vchat;
+            CG_PlayVoiceChat(&cgVoiceChatScratch);
+        }
     }
-
-    /* 0x3003a2d5..0x3003a2e1: non-team (mode != 1) messages are suppressed when the
-     * cg_teamChatsOnly.integer gate is set. */
-    if (mode != 1 && cg_teamChatsOnly.integer != 0) {
-        return;
-    }
-
-    /* 0x3003a2e7..0x3003a32e: assemble the CG_PlayVoiceChat descriptor. */
-    out.soundName = sndA;
-    out.icon = sndB;
-    out.voiceOnly = voiceOnly;
-    out.clientNum = clientNum;
-
-    /* 0x3003a311..0x3003a343: copy the token into the descriptor's token slot
-     * (+0x10): strncpy(token, src, 0x95) then token[0x95] = 0 at +0xa5 — the
-     * exact Q_strncpyz(dst, src, sizeof(token)) expansion for the 0x96 slot. */
-    Q_strncpyz(out.token, voiceChatString, sizeof(out.token));
-
-    /* 0x3003a2fa/0x3003a300/0x3003a303/0x3003a316/0x3003a321/0x3003a32e: origin copy. */
-    out.spriteOrigin[0] = msg->origin[0];
-    out.spriteOrigin[1] = msg->origin[1];
-    out.spriteOrigin[2] = msg->origin[2];
-
-    /* 0x3003a33a..0x3003a356: the HUD-hint location string and the localized
-     * display text. 0x3003a352 loads the pick call's FOURTH out slot (the display
-     * text), not the soundName slot. */
-    cfgHint = CG_GetTranslatedLocationString(element->location);
-    translated = CG_GetTranslatedVoiceChatString(pickedText);
-
-    /* 0x3003a35b..0x3003a3b9: select the per-mode format string. */
-    if (mode == 2) {
-        fmt = teamVoiceChatFormat;
-    } else if (mode == 1) {
-        fmt = groupVoiceChatFormat;
-    } else {
-        fmt = openVoiceChatFormat;
-    }
-
-    /* 0x3003a3be..0x3003a3ca: format the display line into the descriptor's text.
-     * The "%c%c" pair prints '^' then (char)color (arg4, read at 0x3003a361/
-     * 0x3003a384/0x3003a3a2 — one push deeper than the 0x3003a30a voiceChatString
-     * read with the same 0x17c displacement). */
-    Com_sprintf(out.text, sizeof(out.text), fmt,
-               element->name,
-               voiceChatYellowColorPrefix,
-               cfgHint,
-               CG_VOICECHAT_COLOR_ESCAPE,
-               color,
-               translated);
-
-    /* 0x3003a3cf..0x3003a3e7: relocate the descriptor to the global scratch and play. */
-    cgVoiceChatScratch = out;
-    CG_PlayVoiceChat(&cgVoiceChatScratch);
 }

@@ -81,10 +81,11 @@ void Log_Shutdown(void)
  * coduomp/mcode/CoDUOMP/FUN_004426e0_00442708.mcode. */
 void Log_Write(const char *format, ...)
 {
+    va_list args;
+
     if (logFile == NULL)
         return;
 
-    va_list args;
     va_start(args, format);
     /* 0x004426f4 writes with the CRT vfprintf (0x0056e931); the shared
      * adapter reproduces it. */

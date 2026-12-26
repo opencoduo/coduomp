@@ -59,13 +59,13 @@ void ui_compat_extend_misc_binding_menu(void);
 void ui_compat_extend_advanced_menu(void);
 void ui_compat_brand_main_menu_version(void);
 void ui_compat_remove_single_player_menu_item(void);
-void UI_RunMenuScript(char **arguments);
+void UI_RunMenuScript(char **args);
 void UI_Shutdown(void);
 void UI_KeyEvent(int32_t key, qboolean down);
 void UI_MouseEvent(int32_t deltaX, int32_t deltaY);
 void _UI_Refresh(int32_t realtime);
 qboolean UI_IsFullscreen(void);
-int32_t UI_SetActiveMenu(int32_t menu);
+int32_t UI_SetActiveMenu(int32_t menuValue);
 int32_t _UI_GetActiveMenu(void);
 const char *UI_GetMapDisplayName(const char *mapName);
 const char *UI_GetGameTypeDisplayName(const char *gameType);
@@ -241,7 +241,7 @@ void UI_SyncServerListSelection(itemDef_t *item);
 void gunrandom(float *x, float *y);
 void UI_GetTeamColor(vec4_t color);
 void UI_FeederAddItem(float feeder, const char *name, int32_t value);
-void UI_StartSkirmish(void);
+void UI_StartSkirmish(qboolean next);
 void UI_DrawTextBox(int32_t x, int32_t y, int32_t width, int32_t lines);
 const char *stristr(const char *string, const char *substring);
 int32_t UI_FeederCount(float feeder);
@@ -250,9 +250,9 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
 qhandle_t UI_FeederItemImage(float feeder, int32_t index);
 qboolean trap_LAN_ServerStatus(const char *address, char *status,
                                int32_t statusSize);
-void UI_SortServerStatusInfo(uiServerStatusInfo_t *statusInfo);
-qboolean UI_GetServerStatusInfo(const char *address,
-                                uiServerStatusInfo_t *statusInfo);
+void UI_SortServerStatusInfo(uiServerStatusInfo_t *info);
+qboolean UI_GetServerStatusInfo(const char *serverAddress,
+                                uiServerStatusInfo_t *info);
 void UI_ReadableSize(char *buffer, int32_t bufferSize, int32_t value);
 void UI_PrintTime(char *buffer, int32_t bufferSize, int32_t time);
 void Text_PaintCenter(float x, float y, const char *text, float scale,
@@ -271,9 +271,9 @@ void UI_UpdatePendingPings(void);
 void UI_ClearDisplayedServers(void);
 void UI_UpdateDisplayServers(void);
 void UI_AddServerToFavoritesList(const char *name, const char *address);
-void UI_InsertServerIntoDisplayList(int32_t index, int32_t server);
+void UI_InsertServerIntoDisplayList(int32_t position, int32_t num);
 void UI_RemoveServerFromDisplayList(int32_t server);
-void UI_BinaryServerInsertion(int32_t server);
+void UI_BinaryServerInsertion(int32_t num);
 void UI_BuildServerDisplayList(int32_t force);
 void UI_StopServerRefresh(void);
 void UI_BuildServerStatus(qboolean force);

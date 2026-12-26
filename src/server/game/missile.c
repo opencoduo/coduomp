@@ -314,13 +314,12 @@ void G_RunMissile(gentity_t *ent)
 
     /* Special grenade-vs-linked-entity handling */
     if (ent->methodOfDeath == MOD_GRENADE) {
-        gentity_t *hitEnt = &g_entities[trace.entityNum];
-        if ((hitEnt->flags & GENTITY_OVERLAP_LINKED_ENTITY_FLAG) != 0) {
-            int savedContents = hitEnt->scriptContents;
-            hitEnt->scriptContents = 0;
-            G_MissileTrace(&trace, ent->currentOrigin, endOrigin,
-                           ent->passEntityNum, ent->clipmask);
-            hitEnt->scriptContents = savedContents;
+        int hitEntityNum = trace.entityNum;
+        if ((g_entities[hitEntityNum].flags & GENTITY_OVERLAP_LINKED_ENTITY_FLAG) != 0) {
+            int savedContents = g_entities[hitEntityNum].scriptContents;
+            g_entities[hitEntityNum].scriptContents = 0;
+            G_MissileTrace(&trace, ent->currentOrigin, endOrigin, ent->passEntityNum, ent->clipmask);
+            g_entities[hitEntityNum].scriptContents = savedContents;
         }
     }
 
@@ -519,11 +518,10 @@ int G_BounceMissile(gentity_t *ent, trace_t *trace)
     if ((ent->s.eFlags & MISSILE_LOW_BOUNCE_FLAG) != 0) {
         float scale;
 
-        if (pointContents == 0 &&
-            (trace->contents & CONTENTS_BODY) == 0) {
-            scale = 0.4f;
-        } else {
+        if (pointContents != 0 || (trace->contents & CONTENTS_BODY) != 0) {
             scale = 0.1f;
+        } else {
+            scale = 0.4f;
         }
         ent->s.pos.trDelta[0] *= scale;
         ent->s.pos.trDelta[1] *= scale;
@@ -620,26 +618,26 @@ void G_CheckHitTriggerDamage(gentity_t *trigger, const float *start,
 /* VERIFIED_DECOMPILER(0x5db67, 6db67_G_MissileImpact.c, VERIFY-MISSILE-PACKET-2026-06-17): DATAFLOW_VERIFIED - 27ee4_G_MissileImpact.c is the PLT/import thunk to this body. */
 void G_MissileImpact(gentity_t *ent, trace_t *trace, float *dir)
 {
-    (void)dir;  /* Parameter not used in original code */
     weaponInfo_t *weaponInfo;
     gentity_t *other;
-    gentity_t *inflictor;
     gentity_t *attacker;
+    gentity_t *inflictor;
     float distance;
     WIDE_FLOAT liveDamage;
     volatile float damage;
     vec3_t velocity;
     WIDE_FLOAT speed;
     int hitLogged;
-    int impactEvent;
     int surfaceType;
     int isVehicle;
+
+    (void)dir;  /* Parameter not used in original code */
 
     hitLogged = 0;
     weaponInfo = (weaponInfo_t *)BG_GetInfoForWeapon(ent->s.weapon);
     other = &g_entities[trace->entityNum];
-    inflictor = NULL;
     attacker = NULL;
+    inflictor = NULL;
 
     /* Handle non-damage missile (bounce only) */
     if (!game_compat_gentity_can_take_damage(other) &&
@@ -650,10 +648,7 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, float *dir)
             if (ent->scriptClassname == scr_const_flamebarrel) {
                 G_AddEvent(ent, EV_FLAMEBARREL_BOUNCE, 0);
             } else {
-                G_AddEvent(ent, EV_GRENADE_BOUNCE,
-                           (trace->surfaceFlags &
-                            (SURFACE_TYPE_MASK << SURFACE_TYPE_SHIFT)) >>
-                               SURFACE_TYPE_SHIFT);
+                G_AddEvent(ent, EV_GRENADE_BOUNCE, (trace->surfaceFlags & (SURFACE_TYPE_MASK << SURFACE_TYPE_SHIFT)) >> SURFACE_TYPE_SHIFT);
             }
         }
         return;
@@ -661,19 +656,14 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, float *dir)
 
     /* Determine inflictor and attacker entities */
     if (ent->passEntityNum != ENTITYNUM_NONE) {
-        gentity_t *parent = &g_entities[ent->passEntityNum];
+        attacker = &g_entities[ent->passEntityNum];
         inflictor = ent;
-        if (parent->s.eType == ET_TURRET &&
-            parent->passEntityNum != ENTITYNUM_NONE) {
-            inflictor = parent;
-            attacker = &g_entities[parent->passEntityNum];
-        } else {
-            attacker = parent;
-            if (parent->s.eType == ET_VEHICLE &&
-                ent->parentEntityNum != ENTITYNUM_NONE) {
-                attacker = &g_entities[ent->parentEntityNum];
-                inflictor = parent;
-            }
+        if (attacker->s.eType == ET_TURRET && attacker->passEntityNum != ENTITYNUM_NONE) {
+            inflictor = attacker;
+            attacker = &g_entities[attacker->passEntityNum];
+        } else if (attacker->s.eType == ET_VEHICLE && ent->parentEntityNum != ENTITYNUM_NONE) {
+            inflictor = attacker;
+            attacker = &g_entities[ent->parentEntityNum];
         }
     }
 
@@ -683,23 +673,18 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, float *dir)
             G_BounceMissile(ent, trace);
             return;
         }
-        if (weaponInfo == NULL) {
-            liveDamage = ent->damage;
-        } else {
+        if (weaponInfo != NULL) {
             distance = VectorDistance(ent->s.pos.trBase, ent->currentOrigin);
-            liveDamage = Damage_Falloff(distance, (float)ent->damage,
-                                       (float)weaponInfo->damageFalloffMinDamagePercent,
-                                       weaponInfo->damageFalloffMinRange,
-                                       weaponInfo->damageFalloffMaxRange);
+            liveDamage = Damage_Falloff(distance, (float)ent->damage, (float)weaponInfo->damageFalloffMinDamagePercent,
+                                        weaponInfo->damageFalloffMinRange, weaponInfo->damageFalloffMaxRange);
+        } else {
+            liveDamage = ent->damage;
         }
         /* Store damage for the later integer conversion, but test the live
          * result before reloading that binary32 value. */
         damage = (float)liveDamage;
         if (liveDamage > 0.0f) {
-            gentity_t *accuracyAttacker =
-                &g_entities[ent->passEntityNum];
-
-            if (LogAccuracyHit(other, accuracyAttacker) != 0) {
+            if (LogAccuracyHit(other, &g_entities[ent->passEntityNum]) != 0) {
                 hitLogged = 1;
             }
             BG_EvaluateTrajectoryDelta(&ent->s.pos, level.time, velocity);
@@ -712,42 +697,28 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, float *dir)
                 velocity[2] = 1.0f;
             }
             /* Truncate the stored damage to a signed qword and consume its low dword. */
-            G_Damage(other, inflictor, attacker, velocity, ent->currentOrigin,
-                     coduo_fp_to_i32_extended(damage), 0,
+            G_Damage(other, inflictor, attacker, velocity, ent->currentOrigin, coduo_fp_to_i32_extended(damage), 0,
                      ent->methodOfDeath, 0);
         }
     }
 
     /* Check for trigger damage */
     if (ent->damage != 0) {
-        gentity_t *trigger = attacker;
-        if (attacker == NULL) {
-            trigger = &g_entities[ENTITYNUM_WORLD];
-        }
-        G_CheckHitTriggerDamage(trigger, ent->currentOrigin, trace->endpos,
-                               ent->damage, ent->methodOfDeath);
+        G_CheckHitTriggerDamage(attacker ? attacker : &g_entities[ENTITYNUM_WORLD], ent->currentOrigin, trace->endpos,
+                                ent->damage, ent->methodOfDeath);
     }
 
     /* Determine impact event type */
     isVehicle = (hitLogged != 0 || trace->partName != 0) ? 1 : 0;
-    impactEvent = DirToByte(trace->normal);
-    if (isVehicle == 0) {
-        G_AddEvent(ent, EV_PROJECTILE_EXPLODE, impactEvent);
-    } else {
-        G_AddEvent(ent, EV_PROJECTILE_EXPLODE_NOMARKS, impactEvent);
-    }
+    G_AddEvent(ent, isVehicle ? EV_PROJECTILE_EXPLODE_NOMARKS : EV_PROJECTILE_EXPLODE, DirToByte(trace->normal));
     ent->skipTypeDispatch = 1;
 
     /* Determine surface type */
-    surfaceType = trap_PointContents(ent->currentOrigin, PASS_ENTITY_NONE,
-                                     MISSILE_WATER_CONTENTS);
-    if (surfaceType == 0) {
-        ent->s.surfType =
-            (trace->surfaceFlags &
-             (SURFACE_TYPE_MASK << SURFACE_TYPE_SHIFT)) >>
-            SURFACE_TYPE_SHIFT;
-    } else {
+    surfaceType = trap_PointContents(ent->currentOrigin, PASS_ENTITY_NONE, MISSILE_WATER_CONTENTS);
+    if (surfaceType != 0) {
         ent->s.surfType = SURFACE_TYPE_WATER;
+    } else {
+        ent->s.surfType = (trace->surfaceFlags & (SURFACE_TYPE_MASK << SURFACE_TYPE_SHIFT)) >> SURFACE_TYPE_SHIFT;
     }
 
     /* Store weapon-specific data */
@@ -767,7 +738,6 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, float *dir)
     if (ent->splashDamage != 0) {
         vec3_t splashOrigin;
         vec3_t splashEnd;
-        gentity_t *splashInflictor;
 
         splashOrigin[0] = trace->endpos[0];
         splashOrigin[1] = trace->endpos[1];
@@ -777,18 +747,10 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, float *dir)
         splashEnd[1] = (WIDE_FLOAT)trace->normal[1] * MISSILE_IMPACT_TRACE_OFFSET + splashOrigin[1];
         splashEnd[2] = (WIDE_FLOAT)trace->normal[2] * MISSILE_IMPACT_TRACE_OFFSET + splashOrigin[2];
 
-        trap_Trace(trace, splashOrigin, vec3_origin, vec3_origin,
-                   splashEnd, ent->s.number,
-                   MASK_GRENADE_TRACE);
+        trap_Trace(trace, splashOrigin, vec3_origin, vec3_origin, splashEnd, ent->s.number, MASK_GRENADE_TRACE);
 
-        splashInflictor = inflictor;
-        if (inflictor == NULL) {
-            splashInflictor = ent;
-        }
-        G_RadiusDamage(trace->endpos, splashInflictor, attacker,
-                       (float)ent->splashDamage, (float)ent->splashMinDamage,
-                       (float)ent->splashRadius, other,
-                       ent->splashMethodOfDeath);
+        G_RadiusDamage(trace->endpos, inflictor ? inflictor : ent, attacker, (float)ent->splashDamage,
+                       (float)ent->splashMinDamage, (float)ent->splashRadius, other, ent->splashMethodOfDeath);
     }
 
     trap_LinkEntity(ent);
@@ -843,7 +805,6 @@ void G_ExplodeMissile(gentity_t *ent)
     trace_t trace;
     vec3_t origin;
     vec3_t end;
-    vec3_t splashEnd;
     int byteDir;
     const weaponInfo_t *weaponInfo;
 
@@ -851,11 +812,11 @@ void G_ExplodeMissile(gentity_t *ent)
     if (ent->passEntityNum == ENTITYNUM_NONE) {
         ent->passEntityNum = ent->parentEntityNum;
     }
-    attacker = ent->entityRef;
-    if (attacker != NULL &&
-        attacker->s.eType == ET_TURRET &&
-        attacker->passEntityNum != ENTITYNUM_NONE) {
-        attacker = &g_entities[attacker->passEntityNum];
+    if (ent->entityRef != NULL) {
+        attacker = ent->entityRef;
+        if (attacker->s.eType == ET_TURRET && attacker->passEntityNum != ENTITYNUM_NONE) {
+            attacker = &g_entities[attacker->passEntityNum];
+        }
     }
 
     BG_EvaluateTrajectory(&ent->s.pos, level.time, origin);
@@ -890,28 +851,25 @@ void G_ExplodeMissile(gentity_t *ent)
     weaponInfo = (const weaponInfo_t *)BG_GetInfoForWeapon(ent->s.weapon);
     ent->s.hintStringIndex = weaponInfo->projectileExplosionType;
 
-    if (trap_PointContents(ent->currentOrigin, PASS_ENTITY_NONE,
-                           MISSILE_WATER_CONTENTS) == 0) {
-        ent->s.surfType =
-            (trace.surfaceFlags &
-             (SURFACE_TYPE_MASK << SURFACE_TYPE_SHIFT)) >>
-            SURFACE_TYPE_SHIFT;
-    } else {
-        splashEnd[0] = ent->currentOrigin[0];
-        splashEnd[1] = ent->currentOrigin[1];
-        splashEnd[2] = ent->currentOrigin[2] +
-                       MISSILE_WATER_SURFACE_TRACE_HEIGHT;
-        trap_Trace(&trace, splashEnd, vec3_origin, vec3_origin, end,
-                   ent->s.number, MISSILE_WATER_CONTENTS);
+    if (trap_PointContents(ent->currentOrigin, PASS_ENTITY_NONE, MISSILE_WATER_CONTENTS) != 0) {
+        vec3_t waterStart;
+
+        waterStart[0] = ent->currentOrigin[0];
+        waterStart[1] = ent->currentOrigin[1];
+        waterStart[2] = ent->currentOrigin[2] + MISSILE_WATER_SURFACE_TRACE_HEIGHT;
+        trap_Trace(&trace, waterStart, vec3_origin, vec3_origin, end, ent->s.number, MISSILE_WATER_CONTENTS);
         if (trace.fraction < 1.0f) {
             G_SetOrigin(ent, trace.endpos);
         }
         ent->s.surfType = SURFACE_TYPE_WATER;
+    } else {
+        ent->s.surfType = (trace.surfaceFlags & (SURFACE_TYPE_MASK << SURFACE_TYPE_SHIFT)) >> SURFACE_TYPE_SHIFT;
     }
 
     ent->skipTypeDispatch = 1;
     if (ent->splashDamage != 0) {
         vec3_t splashOrigin;
+        vec3_t splashEnd;
 
         /* Copy the trace start before raising the endpoint. X and Y retain
          * their bits, including signed zero; only Z has an addition. */
@@ -921,12 +879,9 @@ void G_ExplodeMissile(gentity_t *ent)
         splashEnd[0] = splashOrigin[0];
         splashEnd[1] = splashOrigin[1];
         splashEnd[2] = splashOrigin[2] + MISSILE_SPLASH_TRACE_OFFSET;
-        trap_Trace(&trace, splashOrigin, vec3_origin, vec3_origin,
-                   splashEnd, ent->s.number,
-                   MASK_GRENADE_TRACE);
-        G_RadiusDamage(trace.endpos, ent, attacker, (float)ent->splashDamage,
-                       (float)ent->splashMinDamage, (float)ent->splashRadius,
-                       ent, ent->splashMethodOfDeath);
+        trap_Trace(&trace, splashOrigin, vec3_origin, vec3_origin, splashEnd, ent->s.number, MASK_GRENADE_TRACE);
+        G_RadiusDamage(trace.endpos, ent, attacker, (float)ent->splashDamage, (float)ent->splashMinDamage,
+                       (float)ent->splashRadius, ent, ent->splashMethodOfDeath);
     }
 
     trap_LinkEntity(ent);
@@ -1132,15 +1087,14 @@ gentity_t *fire_grenade(gentity_t *self, float *start, float *dir, int weapon)
 {
     const weaponInfo_t *weaponInfo;
     gentity_t *grenade;
+    WIDE_FLOAT adjustedPitch;
+    uint32_t packedPitch;
 
     grenade = G_Spawn();
     if (self->client == NULL || self->client->ps.grenadeTimeLeft == 0) {
-        grenade->nextthink = coduo_int32_from_bits(
-            (uint32_t)level.time + (uint32_t)GRENADE_DEFAULT_FUSE_MS);
+        grenade->nextthink = coduo_int32_from_bits((uint32_t)level.time + (uint32_t)GRENADE_DEFAULT_FUSE_MS);
     } else {
-        grenade->nextthink = coduo_int32_from_bits(
-            (uint32_t)level.time +
-            (uint32_t)self->client->ps.grenadeTimeLeft);
+        grenade->nextthink = coduo_int32_from_bits((uint32_t)level.time + (uint32_t)self->client->ps.grenadeTimeLeft);
     }
     grenade->missileFuseTime = grenade->nextthink;
     if (self->client != NULL) {
@@ -1148,16 +1102,15 @@ gentity_t *fire_grenade(gentity_t *self, float *start, float *dir, int weapon)
     }
 
     weaponInfo = (const weaponInfo_t *)BG_GetInfoForWeapon(weapon);
-    if (weaponInfo->projectileExplosionType ==
-        PROJECTILE_EXPLOSION_TYPE_SMOKE) {
+    if (weaponInfo->projectileExplosionType == PROJECTILE_EXPLOSION_TYPE_SMOKE) {
         grenade->think = G_ExplodeSmokeGrenade;
     } else {
         grenade->think = G_ExplodeMissile;
     }
 
+    grenade->s.weapon = weapon;
     grenade->s.eType = ET_MISSILE;
     grenade->svFlags = ARTILLERY_DROP_SVFLAGS;
-    grenade->s.weapon = weapon;
     grenade->passEntityNum = self->s.number;
     grenade->entityRef = self;
     Scr_SetString(&grenade->scriptClassname, scr_const_grenade_projectile);
@@ -1182,8 +1135,8 @@ gentity_t *fire_grenade(gentity_t *self, float *start, float *dir, int weapon)
     vectoangles(dir, grenade->s.apos.trBase);
     /* The Windows launch-pitch subtraction remains wide through angle packing;
      * Linux stores the adjusted angle as float before normalization. */
-    WIDE_FLOAT adjustedPitch = (WIDE_FLOAT)grenade->s.apos.trBase[0] - GRENADE_LAUNCH_PITCH_ADJUSTMENT;
-    uint32_t packedPitch = coduo_fp_to_u32_extended(adjustedPitch * MISSILE_ANGLE_SHORT_SCALE) & MISSILE_ANGLE_SHORT_MASK;
+    adjustedPitch = (WIDE_FLOAT)grenade->s.apos.trBase[0] - GRENADE_LAUNCH_PITCH_ADJUSTMENT;
+    packedPitch = coduo_fp_to_u32_extended(adjustedPitch * MISSILE_ANGLE_SHORT_SCALE) & MISSILE_ANGLE_SHORT_MASK;
     grenade->s.apos.trBase[0] = (float)packedPitch * MISSILE_ANGLE_SHORT_TO_DEGREES;
     grenade->s.apos.trDelta[0] = 720.0f + flrand(-45.0f, 45.0f);
     grenade->s.apos.trDelta[1] = 0.0f;
@@ -1194,9 +1147,7 @@ gentity_t *fire_grenade(gentity_t *self, float *start, float *dir, int weapon)
 
     grenade->takeDamage = (uint8_t)weaponInfo->grenadeTouchDamageEnabled;
     if (grenade->takeDamage != 0 &&
-        coduo_int32_from_bits((uint32_t)level.time +
-                              (uint32_t)GRENADE_OWNER_LEAVE_DELAY_MS) <
-            grenade->missileFuseTime) {
+        grenade->missileFuseTime > coduo_int32_from_bits((uint32_t)level.time + (uint32_t)GRENADE_OWNER_LEAVE_DELAY_MS)) {
         grenade->mins[0] = -6.0f;
         grenade->mins[1] = -6.0f;
         grenade->mins[2] = 0.0f;
@@ -1211,9 +1162,7 @@ gentity_t *fire_grenade(gentity_t *self, float *start, float *dir, int weapon)
         grenade->die = G_GrenadeDie;
         grenade->parentEntityNum = grenade->passEntityNum;
         grenade->think = G_GrenadeLeaveOwnerThink;
-        grenade->nextthink = coduo_int32_from_bits(
-            (uint32_t)level.time +
-            (uint32_t)GRENADE_OWNER_LEAVE_DELAY_MS);
+        grenade->nextthink = coduo_int32_from_bits((uint32_t)level.time + (uint32_t)GRENADE_OWNER_LEAVE_DELAY_MS);
         trap_LinkEntity(grenade);
     }
 

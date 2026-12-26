@@ -36,27 +36,29 @@ void CG_OffsetThirdPersonView(void)
 {
     static const vec3_t traceMins = { -4.0f, -4.0f, -4.0f };
     static const vec3_t traceMaxs = {  4.0f,  4.0f,  4.0f };
-    vec3_t focusAngles;
-    vec3_t focusForward;
-    vec3_t focusPoint;
-    vec3_t camera;
     vec3_t forward;
     vec3_t right;
     vec3_t up;
+    vec3_t view;
+    vec3_t focusAngles;
     trace_t trace;
-    float horizontalDistance;
+    vec3_t focusPoint;
+    float focusDist;
+    float scale;
 
     /* Start at eye height.  Preserve the incoming pitch for the focus point;
      * death view changes only the focus yaw before the chase offset is built. */
     cg.refdef.vieworg[2] += cg.predictedPlayerState.viewHeightCurrent;
+
     focusAngles[0] = cg.refdefViewAngles[0];
     focusAngles[1] = cg.refdefViewAngles[1];
     focusAngles[2] = 0.0f;
+
     if (cg.predictedPlayerState.pmType >= PM_TYPE_DEAD) {
-        focusAngles[1] =
-            (float)cg.predictedPlayerState.stats[STAT_DEAD_YAW];
+        focusAngles[1] = (float)cg.predictedPlayerState.stats[STAT_DEAD_YAW];
         cg.refdefViewAngles[1] = focusAngles[1];
     }
+
     if (focusAngles[0] > CG_THIRD_PERSON_MAX_FOCUS_PITCH) {
         focusAngles[0] = CG_THIRD_PERSON_MAX_FOCUS_PITCH;
     }
@@ -75,94 +77,77 @@ void CG_OffsetThirdPersonView(void)
          * each stored float argument. */
         coduo_x87_sincosf(yaw, &sinYaw, &cosYaw);
         coduo_x87_sincosf(pitch, &sinPitch, &cosPitch);
-        focusForward[0] = cosPitch * cosYaw;
-        focusForward[1] = cosPitch * sinYaw;
-        focusForward[2] = -sinPitch;
+        forward[0] = cosPitch * cosYaw;
+        forward[1] = cosPitch * sinYaw;
+        forward[2] = -sinPitch;
     }
-    focusPoint[0] = cg.refdef.vieworg[0] + focusForward[0] * CG_THIRD_PERSON_FOCUS_DISTANCE;
-    focusPoint[1] = cg.refdef.vieworg[1] + focusForward[1] * CG_THIRD_PERSON_FOCUS_DISTANCE;
-    focusPoint[2] = cg.refdef.vieworg[2] + focusForward[2] * CG_THIRD_PERSON_FOCUS_DISTANCE;
 
-    camera[0] = cg.refdef.vieworg[0];
-    camera[1] = cg.refdef.vieworg[1];
-    camera[2] = cg.refdef.vieworg[2] + CG_THIRD_PERSON_CAMERA_RAISE;
+    focusPoint[0] = cg.refdef.vieworg[0] + forward[0] * CG_THIRD_PERSON_FOCUS_DISTANCE;
+    focusPoint[1] = cg.refdef.vieworg[1] + forward[1] * CG_THIRD_PERSON_FOCUS_DISTANCE;
+    focusPoint[2] = cg.refdef.vieworg[2] + forward[2] * CG_THIRD_PERSON_FOCUS_DISTANCE;
+
+    view[0] = cg.refdef.vieworg[0];
+    view[1] = cg.refdef.vieworg[1];
+    view[2] = cg.refdef.vieworg[2] + CG_THIRD_PERSON_CAMERA_RAISE;
 
     cg.refdefViewAngles[0] *= 0.5f;
     cg.refdefViewAngles[1] -= cg_thirdPersonAngle.value;
+
     AngleVectors(cg.refdefViewAngles, forward, right, up);
 
     /* 0x3003f7a9..0x3003f804: the negated range is stored as a float, then
-     * each range*forward product stays wide into its FADD; only the camera
+     * each range*forward product stays wide into its FADD; only the view
      * lane is rounded. */
-    {
-        const float negativeRange = -cg_thirdPersonRange.value;
+    scale = -cg_thirdPersonRange.value;
+    view[0] = (float)((WIDE_FLOAT)scale * forward[0] + view[0]);
+    view[1] = (float)((WIDE_FLOAT)scale * forward[1] + view[1]);
+    view[2] = (float)((WIDE_FLOAT)scale * forward[2] + view[2]);
 
-        camera[0] = (float)((WIDE_FLOAT)negativeRange * forward[0] + camera[0]);
-        camera[1] = (float)((WIDE_FLOAT)negativeRange * forward[1] + camera[1]);
-        camera[2] = (float)((WIDE_FLOAT)negativeRange * forward[2] + camera[2]);
-    }
-
-    CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, camera,
-                       traceMaxs, &trace,
-                       cg.refdef.vieworg,
-                       traceMins,
-                       cg.predictedPlayerState.psClientNum);
+    CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, view, traceMaxs, &trace, cg.refdef.vieworg, traceMins, cg.predictedPlayerState.psClientNum);
 
     if (trace.fraction != 1.0f) {
-        camera[0] = trace.endpos[0];
-        camera[1] = trace.endpos[1];
+        view[0] = trace.endpos[0];
+        view[1] = trace.endpos[1];
         /* 0x3003f827..0x3003f861: 1 - fraction, the lift multiply and the
          * endpos add form one x87 chain with a single binary32 store. */
-        camera[2] = (float)((1.0L - (WIDE_FLOAT)trace.fraction) * CG_THIRD_PERSON_COLLISION_LIFT + trace.endpos[2]);
+        view[2] = (float)((1.0L - (WIDE_FLOAT)trace.fraction) * CG_THIRD_PERSON_COLLISION_LIFT + trace.endpos[2]);
 
-        CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, camera,
-                           traceMaxs, &trace,
-                           cg.refdef.vieworg,
-                           traceMins,
-                           cg.predictedPlayerState.psClientNum);
-        camera[0] = trace.endpos[0];
-        camera[1] = trace.endpos[1];
-        camera[2] = trace.endpos[2];
+        CG_Trace(CG_THIRD_PERSON_TRACE_MODEL, view, traceMaxs, &trace, cg.refdef.vieworg, traceMins, cg.predictedPlayerState.psClientNum);
+        view[0] = trace.endpos[0];
+        view[1] = trace.endpos[1];
+        view[2] = trace.endpos[2];
 
-        if (trace.allsolid != 0 &&
-            (trace.contents & CG_THIRD_PERSON_TRACE_CONTENTS_0x20) != 0) {
-            vec3_t lifted;
-            lifted[0] = camera[0];
-            lifted[1] = camera[1];
-            lifted[2] = camera[2] + CG_THIRD_PERSON_VERTICAL_TRACE_HEIGHT;
-            CG_Trace(CG_THIRD_PERSON_VERTICAL_TRACE_MODEL, camera,
-                               traceMaxs, &trace,
-                               lifted,
-                               traceMins,
-                               cg.predictedPlayerState.psClientNum);
-            camera[0] = trace.endpos[0];
-            camera[1] = trace.endpos[1];
-            camera[2] = trace.endpos[2];
+        if (trace.allsolid && (trace.contents & CG_THIRD_PERSON_TRACE_CONTENTS_0x20)) {
+            vec3_t start;
+
+            start[0] = view[0];
+            start[1] = view[1];
+            start[2] = view[2] + CG_THIRD_PERSON_VERTICAL_TRACE_HEIGHT;
+            CG_Trace(CG_THIRD_PERSON_VERTICAL_TRACE_MODEL, view, traceMaxs, &trace, start, traceMins, cg.predictedPlayerState.psClientNum);
+            view[0] = trace.endpos[0];
+            view[1] = trace.endpos[1];
+            view[2] = trace.endpos[2];
         }
     }
 
-    cg.refdef.vieworg[0] = camera[0];
-    cg.refdef.vieworg[1] = camera[1];
-    cg.refdef.vieworg[2] = camera[2];
+    cg.refdef.vieworg[0] = view[0];
+    cg.refdef.vieworg[1] = view[1];
+    cg.refdef.vieworg[2] = view[2];
 
-    focusPoint[0] -= camera[0];
-    focusPoint[1] -= camera[1];
-    focusPoint[2] -= camera[2];
+    focusPoint[0] -= view[0];
+    focusPoint[1] -= view[1];
+    focusPoint[2] -= view[2];
     /* 0x3003f947: _CIsqrt consumes the sum-of-squares as a raw st(0) (80-bit,
      * not rounded to float); the x87 adapter keeps the argument in ST0 and the
-     * store to horizontalDistance (0x3003f94c FSTP DWORD) is the only rounding. */
-    horizontalDistance = (float)coduomp_crt_sqrtl(
-        (WIDE_FLOAT)focusPoint[0] * focusPoint[0] +
-        (WIDE_FLOAT)focusPoint[1] * focusPoint[1]);
-    if (horizontalDistance < CG_THIRD_PERSON_MIN_HORIZONTAL_DISTANCE) {
-        horizontalDistance = CG_THIRD_PERSON_MIN_HORIZONTAL_DISTANCE;
+     * store to focusDist (0x3003f94c FSTP DWORD) is the only rounding. */
+    focusDist = (float)coduomp_crt_sqrtl((WIDE_FLOAT)focusPoint[0] * focusPoint[0] + (WIDE_FLOAT)focusPoint[1] * focusPoint[1]);
+    if (focusDist < CG_THIRD_PERSON_MIN_HORIZONTAL_DISTANCE) {
+        focusDist = CG_THIRD_PERSON_MIN_HORIZONTAL_DISTANCE;
     }
     {
         /* _CIatan2 consumes both float loads in x87 precision, then the
          * original explicitly rounds its result to float before scaling. */
-        float pitchRadians = (float)coduomp_crt_atan2l(
-            (WIDE_FLOAT)focusPoint[2], (WIDE_FLOAT)horizontalDistance);
-        cg.refdefViewAngles[0] =
-            pitchRadians * CG_NEGATIVE_RADIANS_TO_DEGREES;
+        float pitchRadians = (float)coduomp_crt_atan2l((WIDE_FLOAT)focusPoint[2], (WIDE_FLOAT)focusDist);
+        cg.refdefViewAngles[0] = pitchRadians * CG_NEGATIVE_RADIANS_TO_DEGREES;
     }
 }

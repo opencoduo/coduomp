@@ -133,77 +133,65 @@ void FS_AddPakFilesForGameDirectory(const char *base, const char *game)
  * same-module Mac symbol FS_AddGameDirectory. Every original caller supplies
  * a non-null filesystem-root base; the Windows null test has no behavior in
  * that proven call domain and is retained as the canonical source guard. */
-void FS_AddGameDirectory(const char *base, const char *game,
-                         qboolean localized, int32_t language)
+void FS_AddGameDirectory(const char *base, const char *game, qboolean localized, int32_t language)
 {
     char gameName[FS_LOCALIZED_GAME_NAME_SIZE];
+    searchpath_t *search;
+    searchpath_t *searchpath;
+
     if (localized != qfalse) {
-        Com_sprintf(gameName, sizeof(gameName), "%s_%s", game,
-                    filesystem_compat_language_name(language));
+        Com_sprintf(gameName, sizeof(gameName), "%s_%s", game, filesystem_compat_language_name(language));
     } else {
         Q_strncpyz(gameName, game, sizeof(gameName));
     }
 
-    for (searchpath_t *search = fs_searchpaths;
-         search != NULL; search = search->next) {
+    search = fs_searchpaths;
+    while (search != NULL) {
         directory_t *const directory = search->dir;
         if (directory == NULL || base == NULL ||
             Q_stricmp(directory->path, base) != 0 ||
             Q_stricmp(directory->gamedir, gameName) != 0) {
+            search = search->next;
             continue;
         }
 
         if (search->localized != localized) {
-            const char *const existingFolderType =
-                search->localized == qfalse
-                    ? "non-localized"
-                    : "localized";
-            Com_Printf(
-                "WARNING: game folder %s/%s added as both localized & "
-                "non-localized. Using folder as %s\n",
-                base, gameName, existingFolderType);
+            const char *const existingFolderType = search->localized != qfalse ? "localized" : "non-localized";
+            Com_Printf("WARNING: game folder %s/%s added as both localized & non-localized. Using folder as %s\n",
+                       base, gameName, existingFolderType);
         }
 
-        if (search->localized == qfalse ||
-            search->language == language) {
+        if (search->localized == qfalse || search->language == language) {
             return;
         }
 
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        Com_Printf(
-            "WARNING: game golder %s/%s re-added as localized folder "
-            "with different language\n",
-            base, gameName);
+        Com_Printf("WARNING: game golder %s/%s re-added as localized folder with different language\n", base,
+                   gameName);
         return;
     }
 
     if (localized != qfalse) {
         char osPath[MAX_OSPATH];
+        char resolvedPath[MAX_OSPATH];
+        const char *directoryPath;
+
         FS_BuildOSPath(base, gameName, "", osPath);
         osPath[strlen(osPath) - 1] = '\0';
-        char resolvedPath[MAX_OSPATH];
-        const char *directoryPath = osPath;
-        if (filesystem_compat_resolve_case_path(
-                base, osPath, resolvedPath,
-                sizeof(resolvedPath)) != qfalse) {
+        directoryPath = osPath;
+        if (filesystem_compat_resolve_case_path(base, osPath, resolvedPath, sizeof(resolvedPath)) != qfalse) {
             directoryPath = resolvedPath;
         }
         if (FS_DirectoryHasNonDotEntries(directoryPath) == qfalse)
             return;
     } else {
-        Q_strncpyz(fs_gamedir, gameName,
-                   sizeof(fs_gamedir));
+        Q_strncpyz(fs_gamedir, gameName, sizeof(fs_gamedir));
     }
 
-    searchpath_t *const searchpath =
-        Z_MallocInternal(sizeof(*searchpath));
-    directory_t *const directory =
-        Z_MallocInternal(sizeof(*directory));
-    searchpath->dir = directory;
-
-    Q_strncpyz(directory->path, base, sizeof(directory->path));
-    Q_strncpyz(directory->gamedir, gameName,
-               sizeof(directory->gamedir));
+    searchpath = Z_MallocInternal(sizeof(*searchpath));
+    searchpath->dir = Z_MallocInternal(sizeof(*searchpath->dir));
+    Q_strncpyz(searchpath->dir->path, base, sizeof(searchpath->dir->path));
+    Q_strncpyz(searchpath->dir->gamedir, gameName, sizeof(searchpath->dir->gamedir));
 
     searchpath->localized = localized;
     searchpath->language = language;

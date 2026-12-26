@@ -13,22 +13,21 @@ enum {
 // Same-module PPC symbol/call graph: _UI_MouseEvent.
 void UI_MouseEvent(int32_t deltaX, int32_t deltaY)
 {
-    uiInfo.context.cursorx += deltaX;
-    if (uiInfo.context.cursorx < 0) {
-        uiInfo.context.cursorx = 0;
-    } else if (uiInfo.context.cursorx > UI_VIRTUAL_WIDTH) {
-        uiInfo.context.cursorx = UI_VIRTUAL_WIDTH;
+    uiInfo.uiDC.cursorx += deltaX;
+    if (uiInfo.uiDC.cursorx < 0) {
+        uiInfo.uiDC.cursorx = 0;
+    } else if (uiInfo.uiDC.cursorx > UI_VIRTUAL_WIDTH) {
+        uiInfo.uiDC.cursorx = UI_VIRTUAL_WIDTH;
     }
 
-    uiInfo.context.cursory += deltaY;
-    if (uiInfo.context.cursory < 0) {
-        uiInfo.context.cursory = 0;
-    } else if (uiInfo.context.cursory > UI_VIRTUAL_HEIGHT) {
-        uiInfo.context.cursory = UI_VIRTUAL_HEIGHT;
+    uiInfo.uiDC.cursory += deltaY;
+    if (uiInfo.uiDC.cursory < 0) {
+        uiInfo.uiDC.cursory = 0;
+    } else if (uiInfo.uiDC.cursory > UI_VIRTUAL_HEIGHT) {
+        uiInfo.uiDC.cursory = UI_VIRTUAL_HEIGHT;
     }
 
     if (Menu_Count() > 0) {
-        Display_MouseMove(NULL, uiInfo.context.cursorx,
-                          uiInfo.context.cursory);
+        Display_MouseMove(NULL, uiInfo.uiDC.cursorx, uiInfo.uiDC.cursory);
     }
 }

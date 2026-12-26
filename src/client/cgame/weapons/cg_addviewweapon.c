@@ -22,8 +22,23 @@ enum {
 
 void CG_AddViewWeapon(void)
 {
-    playerState_t *ps = &cg.predictedPlayerState;
+    playerState_t *ps;
+    qboolean drawViewWeapon;
+    float overlayFrac;
+    cgWeaponInfo_t *wi;
+    refEntity_t hand;
+    axis_t viewAxis;
+    axis_t offsetAxis;
+    axis_t weaponAxis;
+    vec3_t angles;
+    pm_weapon_angle_state_t state;
+    float fovOffset;
+    vec3_t positionOffset;
+    const weaponInfo_t *weapon;
+    vec3_t projectedAngles;
 
+    ps = &cg.predictedPlayerState;
+    drawViewWeapon = qtrue;
     if (ps->pmType == PM_TYPE_SPECTATOR || ps->pmType == PM_TYPE_INTERMISSION) {
         return;
     }
@@ -31,25 +46,17 @@ void CG_AddViewWeapon(void)
         CG_ResetWeaponAnimTrees(ps);
         return;
     }
-    if (cg.renderingThirdPerson != 0 ||
-        cg.viewWeaponSuppressed != 0) {
+    if (cg.renderingThirdPerson || cg.viewWeaponSuppressed) {
         return;
     }
-
-    qboolean drawViewWeapon = qtrue;
-    if (cg_drawGun.integer != CG_DRAW_GUN_ALWAYS) {
-        float overlayFrac;
-        if (cg_drawGun.integer == CG_DRAW_GUN_HIDDEN ||
-            CG_GetWeapReticleZoom(&overlayFrac)) {
-            drawViewWeapon = qfalse;
-        }
+    if (cg_drawGun.integer != CG_DRAW_GUN_ALWAYS &&
+        (cg_drawGun.integer == CG_DRAW_GUN_HIDDEN || CG_GetWeapReticleZoom(&overlayFrac))) {
+        drawViewWeapon = qfalse;
     }
-
-    if ((ps->entityStateFlags & EF_RESTRICTED_MASK) != 0 &&
+    if ((ps->entityStateFlags & EF_RESTRICTED_MASK) &&
         !BG_AllowPlayerWeaponAtVehiclePos(ps->vehicleType, ps->vehiclePosition)) {
         if (ps->currentWeapon > 0) {
-            cgWeaponInfo_t *wi = &cg_weapons[ps->currentWeapon];
-            CG_WeaponRunXModelAnims((playerState_t *)ps, wi);
+            CG_WeaponRunXModelAnims((playerState_t *)ps, &cg_weapons[ps->currentWeapon]);
         }
         return;
     }
@@ -62,18 +69,12 @@ void CG_AddViewWeapon(void)
     }
 
     CG_RegisterWeapon(ps->currentWeapon);
-    cgWeaponInfo_t *wi = &cg_weapons[ps->currentWeapon];
+    wi = &cg_weapons[ps->currentWeapon];
     CG_CalculateWeaponPosition_Sway();
     CG_CalculateWeaponPostion_PositionToADS();
 
-    vec3_t positionOffset;
     CG_CalculateWeaponPosition(positionOffset);
 
-    axis_t viewAxis;
-    axis_t offsetAxis;
-    axis_t weaponAxis;
-    vec3_t angleOffset;
-    pm_weapon_angle_state_t state;
     memset(&state, 0, sizeof(state));
 
     AnglesToAxisNegRight(viewAxis, cg.refdefViewAngles);
@@ -91,10 +92,11 @@ void CG_AddViewWeapon(void)
     state.moveOffset[2] = cg.weaponPosition.weaponPositionPrevAngles[2];
     state.idleScale = cg.weaponPosition.weaponPositionMoveScale;
     state.time = coduo_wrap_sub_i32(cg.time, ps->deltaTime);
-    state.viewKickStartTime = cg.damageDirLatestServerTime != 0
-        ? coduo_int32_from_bits((uint32_t)cg.damageDirLatestServerTime -
-                          (uint32_t)ps->deltaTime)
-        : 0;
+    if (cg.damageDirLatestServerTime) {
+        state.viewKickStartTime = coduo_int32_from_bits((uint32_t)cg.damageDirLatestServerTime - (uint32_t)ps->deltaTime);
+    } else {
+        state.viewKickStartTime = 0;
+    }
     state.viewKickPitch = cg.v_dmg_pitch;
     state.viewKickYaw = cg.v_dmg_roll;
     state.recoilPitch = cg.weaponPositionBaseAngles[0];
@@ -105,19 +107,17 @@ void CG_AddViewWeapon(void)
     /* The cgame caller copies the third recoil float through the otherwise
      * unused +0x40 word.  Preserve that original dword without converting it
      * through the game module's integer spelling for the same slot. */
-    memcpy(&state.weaponRecoilState, &cg.weaponRecoilAngles[2],
-           sizeof(state.weaponRecoilState));
+    memcpy(&state.weaponRecoilState, &cg.weaponRecoilAngles[2], sizeof(state.weaponRecoilState));
     state.baseAngles[0] = cg.weaponSwayAngles[0];
     state.baseAngles[1] = cg.weaponSwayAngles[1];
     state.baseAngles[2] = cg.weaponSwayAngles[2];
 
-    BG_CalculateWeaponAngles(&state, angleOffset);
-    AnglesToAxisNegRight(offsetAxis, angleOffset);
+    BG_CalculateWeaponAngles(&state, angles);
+    AnglesToAxisNegRight(offsetAxis, angles);
     MatrixMultiply(offsetAxis, viewAxis, weaponAxis);
 
-    const weaponInfo_t *weapon = bg_weaponInfos[ps->currentWeapon];
-    if (weapon->adsEnabled != 0 && ps->adsFraction != 0.0f) {
-        vec3_t projectedAngles;
+    weapon = bg_weaponInfos[ps->currentWeapon];
+    if (weapon->adsEnabled && ps->adsFraction != 0.0f) {
         AxisToAngles(weaponAxis, projectedAngles);
         cg.effectProjAnglePitch = AngleNormalize360(projectedAngles[0]);
         cg.effectProjAngleYaw = AngleNormalize360(projectedAngles[1]);
@@ -132,27 +132,23 @@ void CG_AddViewWeapon(void)
      * BasePosition_angles advances moveOffset, and AddWeaponIdle advances the
      * value/rate spring pairs. */
     cg.weaponPosition.weaponPositionMoveScale = state.idleScale;
-    memcpy(cg.weaponPosition.weaponPositionPrevAngles, state.moveOffset,
-           sizeof(cg.weaponPosition.weaponPositionPrevAngles));
+    memcpy(cg.weaponPosition.weaponPositionPrevAngles, state.moveOffset, sizeof(cg.weaponPosition.weaponPositionPrevAngles));
     cg.weaponPositionBaseAngles[0] = state.recoilPitch;
     cg.weaponPositionBaseAngles[1] = state.recoilYaw;
     cg.weaponPositionBaseAngles[2] = state.recoilRoll;
     cg.weaponRecoilAngles[0] = state.recoilPitchVelocity;
     cg.weaponRecoilAngles[1] = state.recoilYawVelocity;
-    memcpy(&cg.weaponRecoilAngles[2], &state.weaponRecoilState,
-           sizeof(cg.weaponRecoilAngles[2]));
+    memcpy(&cg.weaponRecoilAngles[2], &state.weaponRecoilState, sizeof(cg.weaponRecoilAngles[2]));
 
     CG_WeaponRunXModelAnims((playerState_t *)ps, wi);
 
-    refEntity_t hand;
     memset(&hand, 0, sizeof(hand));
     hand.renderfx = CG_VIEW_WEAPON_RENDERFX;
 
-    float viewOriginOffset = 0.0f;
-    if ((ps->playerStateFlags & CG_VIEW_WEAPON_PULLBACK_FLAG) != 0 &&
-        weapon->weaponClass == WEAPCLASS_LMG) {
-        viewOriginOffset = CG_VIEW_WEAPON_PULLBACK_DISTANCE;
-        CG_OffsetLMG(viewOriginOffset);
+    fovOffset = 0.0f;
+    if ((ps->playerStateFlags & CG_VIEW_WEAPON_PULLBACK_FLAG) && weapon->weaponClass == WEAPCLASS_LMG) {
+        fovOffset = CG_VIEW_WEAPON_PULLBACK_DISTANCE;
+        CG_OffsetLMG(fovOffset);
     }
 
     hand.axis[0][0] = weaponAxis[0][0];
@@ -203,7 +199,5 @@ void CG_AddViewWeapon(void)
                          (WIDE_FLOAT)cg.refdef.viewaxis[2][2]);
     }
 
-    CG_AddPlayerWeapon(&hand, ps,
-                       &cg.predictedPlayerEntity,
-                       drawViewWeapon, viewOriginOffset);
+    CG_AddPlayerWeapon(&hand, ps, &cg.predictedPlayerEntity, drawViewWeapon, fovOffset);
 }

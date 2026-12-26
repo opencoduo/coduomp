@@ -60,99 +60,84 @@
 
 void CG_InterpolatePlayerState(qboolean grabAngles)
 {
-    snapshot_t *snap = cg.snap;      /* EBX */
-    snapshot_t *next = cg.nextSnap;  /* EBP */
+    float f;
+    int32_t i;
+    playerState_t *out;
+    snapshot_t *prev;
+    snapshot_t *next;
 
-    playerState_t *out = &cg.predictedPlayerState;
+    out = &cg.predictedPlayerState;
+    prev = cg.snap;      /* EBX */
+    next = cg.nextSnap;  /* EBP */
 
     /* 1. cg.predictedPlayerState = cg.nextSnap->ps; (0x1141 dwords from next+0x0c). */
-    memcpy(out, &next->ps, sizeof(*out));
+    *out = next->ps;
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    cg.currentWeaponInfo = bg_weaponInfos[cg.predictedPlayerState.currentWeapon];
+    cg.currentWeaponInfo = bg_weaponInfos[out->currentWeapon];
 
     /* 3. Optionally fold the latest usercmd's angles into the predicted state. */
     if (grabAngles) {
         usercmd_t cmd;
-        int32_t cmdNumber = coduo_int32_from_bits(
-            (uint32_t)trap_GetCurrentCmdNumber());
-        trap_GetUserCmd(cmdNumber, &cmd);
+        int32_t cmdNum;
+
+        cmdNum = coduo_int32_from_bits((uint32_t)trap_GetCurrentCmdNumber());
+        trap_GetUserCmd(cmdNum, &cmd);
         /* ctx = CG_TraceCapsule (0x30035390), the capsule-trace callback. */
         PM_UpdateViewAngles(out, &cmd, CG_TraceCapsule);
     }
 
     /* 4. Interpolate only when the next snapshot is ahead in server time. */
-    if (next->serverTime <= snap->serverTime) {
+    if (next->serverTime <= prev->serverTime) {
         return;
     }
 
     /* The machine forms both operands as 32-bit integer differences and FILDs them
-     * (signed): numerator (cg.time - snap.serverTime), denominator (next - snap). */
-    int32_t sinceSnap = coduo_wrap_sub_i32(cg.time, snap->serverTime);
-    int32_t snapSpan = coduo_int32_from_bits(
-        (uint32_t)next->serverTime - (uint32_t)snap->serverTime);
-    float t = (float)((WIDE_FLOAT)sinceSnap / (WIDE_FLOAT)snapSpan);
+     * (signed): numerator (cg.time - prev.serverTime), denominator (next - prev). */
+    {
+        int32_t sinceSnap = coduo_wrap_sub_i32(cg.time, prev->serverTime);
+        int32_t snapSpan = coduo_int32_from_bits((uint32_t)next->serverTime - (uint32_t)prev->serverTime);
+        f = (float)((WIDE_FLOAT)sinceSnap / (WIDE_FLOAT)snapSpan);
+    }
 
     /* bobCycle: wrap the next value up by 256 when it is below the current one,
-     * then snap + (int)((next - snap) * t). Q_rint (_ftol2) TRUNCATES toward zero. */
+     * then prev + (int)((next - prev) * f). Q_rint (_ftol2) TRUNCATES toward zero. */
+    i = next->ps.bobCycle;
+    if (i < prev->ps.bobCycle) {
+        i = coduo_int32_from_bits((uint32_t)i + 256u);
+    }
     {
-        int32_t nextBob = next->ps.bobCycle;
-        if (nextBob < snap->ps.bobCycle) {
-            nextBob = coduo_int32_from_bits((uint32_t)nextBob + 256u);
-        }
-        int32_t bobDelta = coduo_int32_from_bits(
-            (uint32_t)nextBob - (uint32_t)snap->ps.bobCycle);
-        int32_t bobStep = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)bobDelta * (WIDE_FLOAT)t);
-        out->bobCycle = coduo_int32_from_bits(
-            (uint32_t)snap->ps.bobCycle + (uint32_t)bobStep);
+        int32_t bobDelta = coduo_int32_from_bits((uint32_t)i - (uint32_t)prev->ps.bobCycle);
+        int32_t bobStep = coduo_fp_to_i32_extended((WIDE_FLOAT)bobDelta * (WIDE_FLOAT)f);
+        out->bobCycle = coduo_int32_from_bits((uint32_t)prev->ps.bobCycle + (uint32_t)bobStep);
     }
 
     /* Interpolate ps.aimSpreadScale into its predicted-player-state field. */
-    cg.predictedPlayerState.aimSpreadScale =
-        (float)(((WIDE_FLOAT)next->ps.aimSpreadScale -
-                 (WIDE_FLOAT)snap->ps.aimSpreadScale) * (WIDE_FLOAT)t +
-                (WIDE_FLOAT)snap->ps.aimSpreadScale);
+    out->aimSpreadScale = (float)(((WIDE_FLOAT)next->ps.aimSpreadScale - (WIDE_FLOAT)prev->ps.aimSpreadScale) * (WIDE_FLOAT)f + (WIDE_FLOAT)prev->ps.aimSpreadScale);
 
     /* origin[3], velocity[3], and (only when not grabbing angles) viewangles[3]
      * are interpolated together in one 3-iteration loop.
      *   origin   -> cg.predictedPlayerState.psOrigin (0x304831d8 == predictedPlayerState.origin)
      *   viewangle-> interpolated-view-angle globals (0x304832ac/b0/b4, LerpAngle)
      *   velocity -> predictedPlayerState.velocity (0x304831e4) */
-    for (int32_t i = 0; i < 3; i++) {
-        cg.predictedPlayerState.psOrigin[i] =
-            (float)(((WIDE_FLOAT)next->ps.psOrigin[i] -
-                     (WIDE_FLOAT)snap->ps.psOrigin[i]) * (WIDE_FLOAT)t +
-                    (WIDE_FLOAT)snap->ps.psOrigin[i]);
+    for (i = 0; i < 3; i++) {
+        out->psOrigin[i] = (float)(((WIDE_FLOAT)next->ps.psOrigin[i] - (WIDE_FLOAT)prev->ps.psOrigin[i]) * (WIDE_FLOAT)f + (WIDE_FLOAT)prev->ps.psOrigin[i]);
 
         /* 0x300355d4..0x300355ff: the view-angle call is interleaved between
          * this component's origin and velocity stores. */
         if (!grabAngles) {
-            cg.predictedPlayerState.viewAngles[i] =
-                LerpAngle(snap->ps.viewAngles[i], next->ps.viewAngles[i], t);
+            out->viewAngles[i] = LerpAngle(prev->ps.viewAngles[i], next->ps.viewAngles[i], f);
         }
 
-        out->velocity[i] =
-            (float)(((WIDE_FLOAT)next->ps.velocity[i] -
-                     (WIDE_FLOAT)snap->ps.velocity[i]) * (WIDE_FLOAT)t +
-                    (WIDE_FLOAT)snap->ps.velocity[i]);
+        out->velocity[i] = (float)(((WIDE_FLOAT)next->ps.velocity[i] - (WIDE_FLOAT)prev->ps.velocity[i]) * (WIDE_FLOAT)f + (WIDE_FLOAT)prev->ps.velocity[i]);
     }
 
     /* viewHeightCurrent -> cg.predictedPlayerState.viewHeightCurrent (0x304832bc). */
-    cg.predictedPlayerState.viewHeightCurrent =
-        (float)(((WIDE_FLOAT)next->ps.viewHeightCurrent -
-                 (WIDE_FLOAT)snap->ps.viewHeightCurrent) * (WIDE_FLOAT)t +
-                (WIDE_FLOAT)snap->ps.viewHeightCurrent);
+    out->viewHeightCurrent = (float)(((WIDE_FLOAT)next->ps.viewHeightCurrent - (WIDE_FLOAT)prev->ps.viewHeightCurrent) * (WIDE_FLOAT)f + (WIDE_FLOAT)prev->ps.viewHeightCurrent);
 
     /* leanFraction -> shared interpolated global at 0x30483208. */
-    cg.predictedPlayerState.leanFraction =
-        (float)(((WIDE_FLOAT)next->ps.leanFraction -
-                 (WIDE_FLOAT)snap->ps.leanFraction) * (WIDE_FLOAT)t +
-                (WIDE_FLOAT)snap->ps.leanFraction);
+    out->leanFraction = (float)(((WIDE_FLOAT)next->ps.leanFraction - (WIDE_FLOAT)prev->ps.leanFraction) * (WIDE_FLOAT)f + (WIDE_FLOAT)prev->ps.leanFraction);
 
     /* adsFraction -> cg.predictedPlayerState.adsFraction (0x304832a4). */
-    cg.predictedPlayerState.adsFraction =
-        (float)(((WIDE_FLOAT)next->ps.adsFraction -
-                 (WIDE_FLOAT)snap->ps.adsFraction) * (WIDE_FLOAT)t +
-                (WIDE_FLOAT)snap->ps.adsFraction);
+    out->adsFraction = (float)(((WIDE_FLOAT)next->ps.adsFraction - (WIDE_FLOAT)prev->ps.adsFraction) * (WIDE_FLOAT)f + (WIDE_FLOAT)prev->ps.adsFraction);
 }

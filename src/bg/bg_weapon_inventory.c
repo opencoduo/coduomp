@@ -371,8 +371,7 @@ int32_t BG_TakePlayerWeapon(playerState_t *ps, int32_t weapon)
     return 1;
 }
 
-qboolean BG_CanItemBeGrabbed(const entityState_t *itemState,
-                             const playerState_t *ps, int32_t traceMode)
+qboolean BG_CanItemBeGrabbed(const entityState_t *itemState, const playerState_t *ps, int32_t traceMode)
 {
     int32_t itemIndex = itemState->itemIndex;
     const gitem_t *item;
@@ -387,31 +386,35 @@ qboolean BG_CanItemBeGrabbed(const entityState_t *itemState,
         return qfalse;
     }
 
-    weapon = item->weapon;
     switch (item->type) {
     case IT_WEAPON:
-        if ((ps->weaponBits[coduo_int32_sar((uint32_t)weapon, 5)] &
-             (1u << ((uint32_t)weapon & 31u))) != 0) {
-            return BG_GetMaxPickupableAmmo(ps, weapon) > 0 ? qtrue : qfalse;
-        }
-        return traceMode == 0 ? qtrue : qfalse;
-    case IT_AMMO:
-        if ((ps->weaponBits[coduo_int32_sar((uint32_t)weapon, 5)] &
-             (1u << ((uint32_t)weapon & 31u))) != 0) {
-            return BG_GetMaxPickupableAmmo(ps, weapon) > 0 ? qtrue : qfalse;
-        }
-        if (bg_weaponInfos[weapon]->clipRequired == 0) {
+        weapon = item->weapon;
+        if ((ps->weaponBits[coduo_int32_sar((uint32_t)weapon, 5)] & (1u << ((uint32_t)weapon & 31u))) != 0) {
+            if (BG_GetMaxPickupableAmmo(ps, weapon) <= 0) {
+                return qfalse;
+            }
+        } else if (traceMode != 0) {
             return qfalse;
         }
-        return BG_GetMaxPickupableAmmo(ps, weapon) > 0 ? qtrue : qfalse;
+        return qtrue;
     case IT_HEALTH:
-        return ps->stats[STAT_HEALTH] < ps->stats[STAT_MAX_HEALTH]
-                   ? qtrue
-                   : qfalse;
+        if (ps->stats[STAT_HEALTH] >= ps->stats[STAT_MAX_HEALTH]) {
+            return qfalse;
+        }
+        return qtrue;
+    case IT_AMMO:
+        weapon = item->weapon;
+        if ((ps->weaponBits[coduo_int32_sar((uint32_t)weapon, 5)] & (1u << ((uint32_t)weapon & 31u))) != 0) {
+            if (BG_GetMaxPickupableAmmo(ps, weapon) <= 0) {
+                return qfalse;
+            }
+        } else if (bg_weaponInfos[weapon]->clipRequired == 0 || BG_GetMaxPickupableAmmo(ps, weapon) <= 0) {
+            return qfalse;
+        }
+        return qtrue;
     case IT_BAD:
         BG_WEAPON_ERROR("\x15" "BG_CanItemBeGrabbed: IT_BAD");
-        return qfalse;
-    default:
-        return qfalse;
+        break;
     }
+    return qfalse;
 }

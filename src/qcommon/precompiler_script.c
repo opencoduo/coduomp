@@ -20,27 +20,28 @@ enum {
  * Name: exact same-module Mac symbol LoadScriptFile. */
 script_t *LoadScriptFile(const char *filename)
 {
+    char path[MAX_QPATH];
+    int32_t handle;
+    int32_t fileLength;
+    script_t *script;
+
     /* NOT_FROM_ORIGINAL_SOURCE: require the complete source name and NUL to
      * fit the platform-specific script record before opening or allocating. */
     if (strlen(filename) >= PC_SCRIPT_FILENAME_CAPACITY) {
         return NULL;
     }
 
-    char path[MAX_QPATH];
     if (strlen(basefolder) != 0) {
         Com_sprintf(path, sizeof(path), "%s/%s", basefolder, filename);
     } else {
         Com_sprintf(path, sizeof(path), "%s", filename);
     }
 
-    int32_t handle;
-    int32_t fileLength = FS_FOpenFileByMode(
-        path, &handle, FS_READ);
+    fileLength = FS_FOpenFileByMode(path, &handle, FS_READ);
     if (handle == 0)
         return NULL;
 
-    script_t *script = GetClearedMemory(
-        sizeof(*script) + (size_t)fileLength + 1);
+    script = GetClearedMemory(sizeof(*script) + (size_t)fileLength + 1);
     memset(script, 0, sizeof(*script));
     strcpy(script->filename, filename);
 
@@ -65,16 +66,17 @@ script_t *LoadScriptFile(const char *filename)
  * 0x0807f4f1..0x0807f5d9.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00448ab0_00448b9d.mcode.
  * Name: exact same-module Mac symbol LoadScriptMemory. */
-script_t *LoadScriptMemory(const char *buffer, size_t length,
-                              const char *name)
+script_t *LoadScriptMemory(const char *buffer, size_t length, const char *name)
 {
+    script_t *script;
+
     /* NOT_FROM_ORIGINAL_SOURCE: require the complete source name and NUL to
      * fit the platform-specific script record before allocating. */
     if (strlen(name) >= PC_SCRIPT_FILENAME_CAPACITY) {
         return NULL;
     }
 
-    script_t *script = GetClearedMemory(sizeof(*script) + length + 1);
+    script = GetClearedMemory(sizeof(*script) + length + 1);
     memset(script, 0, sizeof(*script));
     strcpy(script->filename, name);
 

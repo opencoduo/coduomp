@@ -50,60 +50,59 @@ _Static_assert(offsetof(centity_t, currentState.solid) == 0xa0,
 
 void CG_TouchTriggerPrediction(void)
 {
+    int32_t i;
+    trace_t trace;
+    entityState_t *ent;
+    int32_t cmodel;
+    centity_t *cent;
+    qboolean spectator;
+
     // 30035710..3003571b: modes at or beyond PM_TYPE_DEAD do not process triggers.
-    int32_t mode = cg.predictedPlayerState.pmType;
-    if (mode >= PM_TYPE_DEAD) {
+    if (cg.predictedPlayerState.pmType >= PM_TYPE_DEAD) {
         return;
     }
 
     // 30035721..3003572c: spectator mode suppresses predicted item pickup but
     // still admits inline brush triggers. The equality is materialized with SETZ.
-    int32_t noItemTouch = (mode == PM_TYPE_SPECTATOR);
+    spectator = (cg.predictedPlayerState.pmType == PM_TYPE_SPECTATOR);
 
     // 30035729..30035737: only normal, linked, and spectator modes enter the loop.
-    if (mode != PM_TYPE_NORMAL && mode != PM_TYPE_LINKED && !noItemTouch) {
+    if (cg.predictedPlayerState.pmType != PM_TYPE_NORMAL && cg.predictedPlayerState.pmType != PM_TYPE_LINKED && !spectator) {
         return;
     }
 
     // 3003573d..30035747: signed loop bound; if count <= 0 the loop body is skipped.
-    for (int32_t i = 0; i < cg_numTriggerEntities; i++) {
+    for (i = 0; i < cg_numTriggerEntities; i++) {
         // 30035750: EDI = cg_triggerEntities[i].
-        centity_t *entity = cg_triggerEntities[i];
+        cent = cg_triggerEntities[i];
+        ent = &cent->currentState;
 
         // 30035757..3003575f: ET_ITEM entities are handled by predicted item
         // touch, but only when the mode does not suppress it (mode != 4).
-        if (entity->currentState.eType == ET_ITEM && !noItemTouch) {
-            // 30035761: CG_TouchItem(entity) — entity forwarded in EDI. 30035766
+        if (ent->eType == ET_ITEM && !spectator) {
+            // 30035761: CG_TouchItem(cent) — entity forwarded in EDI. 30035766
             // jumps past the projection path to the loop tail.
-            CG_TouchItem(entity);
+            CG_TouchItem(cent);
             continue;
         }
 
         // 30035768..30035772: only inline brush models take the trace path.
-        if (entity->currentState.solid != SOLID_BMODEL) {
+        if (ent->solid != SOLID_BMODEL) {
             continue;
         }
 
         // 30035774..30035788: resolve the inline collision model.
-        int32_t inlineModel = (int32_t)trap_CM_InlineModel(entity->currentState.itemIndex);
-        if (inlineModel == 0) {
+        cmodel = (int32_t)trap_CM_InlineModel(ent->itemIndex);
+        if (!cmodel) {
             continue;
         }
 
         // 3003578a..300357ae: trace the predicted player bounds against the model.
         // 48-byte trace-result buffer (SUB ESP,0x30 reserves it). Push order
-        // (program order) is -1, inlineModel, &cg_pmove.maxs, &cg_pmove.mins,
+        // (program order) is -1, cmodel, &cg_pmove.maxs, &cg_pmove.mins,
         // cg.predictedPlayerState.psOrigin (the shared view-origin vec3 at 0x304831d8,
-        // pushed twice), &out, id; so on the callee side the argument order after the
+        // pushed twice), &trace, id; so on the callee side the argument order after the
         // trap id is (out, view, view, argA, argB, handle, -1).
-        trace_t out;
-        cgame_syscall(CG_CM_BOX_TRACE,
-                      (intptr_t)&out,
-                      (intptr_t)cg.predictedPlayerState.psOrigin,
-                      (intptr_t)cg.predictedPlayerState.psOrigin,
-                      (intptr_t)cg_pmove.mins,
-                      (intptr_t)cg_pmove.maxs,
-                      inlineModel,
-                      -1);
+        trap_CM_BoxTrace(&trace, cg.predictedPlayerState.psOrigin, cg.predictedPlayerState.psOrigin, cg_pmove.mins, cg_pmove.maxs, cmodel, -1);
     }
 }

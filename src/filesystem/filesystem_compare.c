@@ -24,9 +24,9 @@ int32_t FS_FilenameCompare(const char *left, const char *right)
         int32_t leftCharacter = (int8_t)*left++;
         int32_t rightCharacter = (int8_t)*right++;
 
-        if (leftCharacter >= 'a' && leftCharacter <= 'z')
+        if (Q_islower(leftCharacter))
             leftCharacter -= 'a' - 'A';
-        if (rightCharacter >= 'a' && rightCharacter <= 'z')
+        if (Q_islower(rightCharacter))
             rightCharacter -= 'a' - 'A';
 
         if (leftCharacter == '\\' || leftCharacter == ':')
@@ -101,18 +101,16 @@ qboolean FS_FileCompare(const char *leftPath, const char *rightPath)
 /* Source: CoDUOMP.exe 0x0042d640..0x0042d6ac.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0042d640_0042d6ad.mcode.
  * Name: exact same-module Mac symbol FS_ShiftedStrStr. */
-const char *FS_ShiftedStrStr(const char *haystack,
-                             const char *encodedNeedle, int8_t shift)
+const char *FS_ShiftedStrStr(const char *string, const char *substring, int8_t shift)
 {
-    char needle[MAX_OSPATH];
-    int32_t index;
+    char buf[MAX_OSPATH];
+    int32_t i;
 
-    for (index = 0; encodedNeedle[index] != '\0'; ++index) {
-        needle[index] = (char)(
-            (uint8_t)encodedNeedle[index] + (uint8_t)shift);
+    for (i = 0; substring[i]; i++) {
+        buf[i] = (char)((uint8_t)substring[i] + (uint8_t)shift);
     }
-    needle[index] = '\0';
-    return strstr(haystack, needle);
+    buf[i] = '\0';
+    return strstr(string, buf);
 }
 
 /* Retained original bodies:

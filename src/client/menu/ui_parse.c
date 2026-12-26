@@ -51,20 +51,7 @@ qboolean Float_Parse(char **handle, float *destination)
 {
     char *token;
 
-    if (com_parseSession->ungetToken != 0) {
-        int32_t wasSpaceDelimited = com_parseSession->spaceDelimited;
-
-        com_parseSession->ungetToken = 0;
-        if (wasSpaceDelimited == 0) {
-            token = com_parseSession->token;
-            goto have_token;
-        }
-        *handle = com_parseSession->savedParse;
-        com_parseSession->line = com_parseSession->savedLine;
-    }
-    token = Com_ParseExt(handle, qfalse);
-
-have_token:
+    token = Com_ParseOnLine(handle);
     if (token == NULL || token[0] == '\0')
         return qfalse;
 
@@ -76,20 +63,7 @@ qboolean Int_Parse(char **handle, int32_t *destination)
 {
     char *token;
 
-    if (com_parseSession->ungetToken != 0) {
-        int32_t wasSpaceDelimited = com_parseSession->spaceDelimited;
-
-        com_parseSession->ungetToken = 0;
-        if (wasSpaceDelimited == 0) {
-            token = com_parseSession->token;
-            goto have_token;
-        }
-        *handle = com_parseSession->savedParse;
-        com_parseSession->line = com_parseSession->savedLine;
-    }
-    token = Com_ParseExt(handle, qfalse);
-
-have_token:
+    token = Com_ParseOnLine(handle);
     if (token == NULL || token[0] == '\0')
         return qfalse;
 
@@ -120,23 +94,9 @@ qboolean String_Parse(char **handle, const char **destination)
 {
     char *token;
 
-    if (com_parseSession->ungetToken != 0) {
-        int32_t wasSpaceDelimited = com_parseSession->spaceDelimited;
-
-        com_parseSession->ungetToken = 0;
-        if (wasSpaceDelimited == 0) {
-            token = com_parseSession->token;
-            goto have_token;
-        }
-        *handle = com_parseSession->savedParse;
-        com_parseSession->line = com_parseSession->savedLine;
-    }
-    token = Com_ParseExt(handle, qfalse);
-
-have_token:
+    token = Com_ParseOnLine(handle);
     if (token == NULL || token[0] == '\0')
         return qfalse;
-
     if (token[0] == '@') {
         const char *translated = DC->translateString(token + 1);
 
@@ -146,12 +106,9 @@ have_token:
         }
         if (DC->getCVarValue("cl_languagewarnings") != 0.0L) {
             if (DC->getCVarValue("cl_languagewarningsaserrors") != 0.0L) {
-                Com_Error(ERR_LOCALIZATION,
-                          "Could not translate menu string reference %s",
-                          token);
+                Com_Error(ERR_LOCALIZATION, "Could not translate menu string reference %s", token);
             } else {
-                Com_Printf("^3WARNING: Could not translate menu string "
-                           "reference %s\n", token);
+                Com_Printf("^3WARNING: Could not translate menu string reference %s\n", token);
             }
         }
     }
@@ -173,8 +130,7 @@ qboolean PC_Float_Parse(int32_t sourceHandle, float *destination)
         negative = qtrue;
     }
     if (token.type != PC_TOKEN_TYPE_NUMBER) {
-        PC_SourceError(sourceHandle, "expected float but found %s\n",
-                       token.string);
+        PC_SourceError(sourceHandle, "expected float but found %s\n", token.string);
         return qfalse;
     }
 
@@ -200,8 +156,7 @@ qboolean PC_Int_Parse(int32_t sourceHandle, int32_t *destination)
         negative = qtrue;
     }
     if (token.type != PC_TOKEN_TYPE_NUMBER) {
-        PC_SourceError(sourceHandle, "expected integer but found %s\n",
-                       token.string);
+        PC_SourceError(sourceHandle, "expected integer but found %s\n", token.string);
         return qfalse;
     }
 
@@ -238,30 +193,25 @@ qboolean PC_Rect_Parse(int32_t sourceHandle, rectDef_t *destination)
 qboolean PC_String_Parse(int32_t sourceHandle, const char **destination)
 {
     pc_token_t token;
-    const char *result;
 
     if (!trap_PC_ReadToken(sourceHandle, &token))
         return qfalse;
-
-    result = token.string;
     if (token.string[0] == '@') {
         const char *translated = DC->translateString(token.string + 1);
 
-        if (translated != NULL) {
-            result = translated;
-        } else if (DC->getCVarValue("cl_languagewarnings") != 0.0L) {
+        if (translated) {
+            *destination = String_Alloc(translated);
+            return qtrue;
+        }
+        if (DC->getCVarValue("cl_languagewarnings") != 0.0L) {
             if (DC->getCVarValue("cl_languagewarningsaserrors") != 0.0L) {
-                Com_Error(ERR_LOCALIZATION,
-                          "Could not translate menu string reference %s",
-                          token.string);
+                Com_Error(ERR_LOCALIZATION, "Could not translate menu string reference %s", token.string);
             } else {
-                Com_Printf("^3WARNING: Could not translate menu string "
-                           "reference %s\n", token.string);
+                Com_Printf("^3WARNING: Could not translate menu string reference %s\n", token.string);
             }
         }
     }
-
-    *destination = String_Alloc(result);
+    *destination = String_Alloc(token.string);
     return qtrue;
 }
 
@@ -306,40 +256,40 @@ qboolean PC_Script_Parse(int32_t sourceHandle, const char **destination)
 
 void PC_SourceWarning(int32_t sourceHandle, const char *format, ...)
 {
-    va_list arguments;
+    int32_t line;
     char filename[PC_SOURCE_FILENAME_SIZE];
-    int32_t line = 0;
+    va_list argptr;
 
-    va_start(arguments, format);
+    va_start(argptr, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
      * destination. UI 0x40011b57 and cgame 0x30050037 call the module CRT
      * vsprintf; the shared adapter reproduces its conversions. */
-    (void)coduo_crt_vsnprintf(pc_sourceWarningMessage, sizeof(pc_sourceWarningMessage) - 1, format, arguments);
-    va_end(arguments);
+    (void)coduo_crt_vsnprintf(pc_sourceWarningMessage, sizeof(pc_sourceWarningMessage) - 1, format, argptr);
+    va_end(argptr);
     pc_sourceWarningMessage[sizeof(pc_sourceWarningMessage) - 1] = '\0';
 
     filename[0] = '\0';
+    line = 0;
     trap_PC_SourceFileAndLine(sourceHandle, filename, &line);
-    Com_Printf("^3WARNING: %s, line %d: %s\n",
-               filename, line, pc_sourceWarningMessage);
+    Com_Printf("^3WARNING: %s, line %d: %s\n", filename, line, pc_sourceWarningMessage);
 }
 
 void PC_SourceError(int32_t sourceHandle, const char *format, ...)
 {
-    va_list arguments;
+    int32_t line;
     char filename[PC_SOURCE_FILENAME_SIZE];
-    int32_t line = 0;
+    va_list argptr;
 
-    va_start(arguments, format);
+    va_start(argptr, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
      * destination. UI 0x40011bd7 calls the module CRT vsprintf (0x4001df31);
      * the shared adapter reproduces its conversions. */
-    (void)coduo_crt_vsnprintf(pc_sourceErrorMessage, sizeof(pc_sourceErrorMessage) - 1, format, arguments);
-    va_end(arguments);
+    (void)coduo_crt_vsnprintf(pc_sourceErrorMessage, sizeof(pc_sourceErrorMessage) - 1, format, argptr);
+    va_end(argptr);
     pc_sourceErrorMessage[sizeof(pc_sourceErrorMessage) - 1] = '\0';
 
     filename[0] = '\0';
+    line = 0;
     trap_PC_SourceFileAndLine(sourceHandle, filename, &line);
-    Com_Printf("^1Menu load error: %s, line %d: %s\n",
-               filename, line, pc_sourceErrorMessage);
+    Com_Printf("^1Menu load error: %s, line %d: %s\n", filename, line, pc_sourceErrorMessage);
 }

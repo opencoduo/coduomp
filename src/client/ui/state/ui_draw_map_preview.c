@@ -9,19 +9,15 @@ enum {
 // Exact same-module PPC symbol: UI_DrawMapPreview.
 void UI_DrawMapPreview(const rectDef_t *rect, qboolean netMap)
 {
-    int32_t mapIndex = netMap ? ui_currentNetMap : ui_currentMap;
-    uiMapInfo_t *map;
-    qhandle_t shader;
+    int32_t map = netMap ? ui_currentNetMap : ui_currentMap;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ui_mapCount <= 0) {
-        shader = trap_R_RegisterShaderNoMip("menu/art/unknownmap",
-                                           R_IMAGE_TRACK_UI);
-        UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, shader);
+    if (uiInfo.mapCount <= 0) {
+        UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, trap_R_RegisterShaderNoMip("menu/art/unknownmap", R_IMAGE_TRACK_UI));
         return;
     }
 
-    if (mapIndex < 0 || mapIndex >= ui_mapCount) {
+    if (map < 0 || map >= uiInfo.mapCount) {
         if (netMap) {
             ui_currentNetMap = 0;
             trap_Cvar_Set("ui_currentNetMap", "0");
@@ -29,19 +25,14 @@ void UI_DrawMapPreview(const rectDef_t *rect, qboolean netMap)
             ui_currentMap = 0;
             trap_Cvar_Set("ui_currentMap", "0");
         }
-        mapIndex = 0;
+        map = 0;
     }
-
-    map = &ui_maps[mapIndex];
-    if (map->imageShader == UI_MAP_SHADER_UNREGISTERED) {
-        map->imageShader = trap_R_RegisterShaderNoMip(
-            map->imageName, R_IMAGE_TRACK_UI);
+    if (ui_maps[map].imageShader == UI_MAP_SHADER_UNREGISTERED) {
+        ui_maps[map].imageShader = trap_R_RegisterShaderNoMip(ui_maps[map].imageName, R_IMAGE_TRACK_UI);
     }
-
-    shader = map->imageShader;
-    if (shader <= 0) {
-        shader = trap_R_RegisterShaderNoMip("menu/art/unknownmap",
-                                       R_IMAGE_TRACK_UI);
+    if (ui_maps[map].imageShader > 0) {
+        UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, ui_maps[map].imageShader);
+    } else {
+        UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, trap_R_RegisterShaderNoMip("menu/art/unknownmap", R_IMAGE_TRACK_UI));
     }
-    UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, shader);
 }

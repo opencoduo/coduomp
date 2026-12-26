@@ -42,7 +42,7 @@ uint32_t MSG_VertMoveFrom(int32_t upMove);
 void MSG_HorMoveTo(uint32_t packedMove, int8_t *forwardMove,
                    int8_t *rightMove);
 void MSG_VertMoveTo(uint32_t packedMove, int8_t *upMove);
-void MSG_WriteDeltaUsercmdKey(msg_t *message, uint32_t key,
+void MSG_WriteDeltaUsercmdKey(msg_t *msg, uint32_t key,
                               const usercmd_t *from,
                               const usercmd_t *to);
 void MSG_ReadDeltaUsercmdKey(msg_t *message, uint32_t key,

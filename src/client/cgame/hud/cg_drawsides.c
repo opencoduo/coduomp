@@ -42,7 +42,7 @@
 // takes them as opaque 32-bit words, so CG_FloatBits reproduces the exact
 // forwarding. Both trap calls are caller-cleaned (ADD ESP,0x24 after each).
 
-void CG_DrawSides(float x, float y, float width, float height, float size)
+void CG_DrawSides(float x, float y, float w, float h, float size)
 {
     /* 0x3001c8e0 loads X scale, then snapshots the first shader handle before
      * completing and storing the first product. */
@@ -55,34 +55,21 @@ void CG_DrawSides(float x, float y, float width, float height, float size)
      * 0x3001c956 (FADD ST0,ST1). A float local would round it where the DLL does
      * not, so ws is long double. xs/ys/hs/ss ARE spilled to float
      * (0x3001c8f2/0x3001c90b/0x3001c929/0x3001c93c) and stay float. */
-    WIDE_FLOAT ws = (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)width;
-    float hs = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)height);
+    WIDE_FLOAT ws = (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)w;
+    float hs = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)h);
     float ss = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)size);
 
     /* left vertical bar */
-    trap_R_DrawStretchPic(CG_FloatBits(xs),
-                          CG_FloatBits(ys),
-                          CG_FloatBits(ss),
-                          CG_FloatBits(hs),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          firstShader);
+    trap_R_DrawStretchPic(CG_FloatBits(xs), CG_FloatBits(ys), CG_FloatBits(ss), CG_FloatBits(hs), CG_FloatBits(0.0f),
+                          CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(0.0f), firstShader);
 
     /* right vertical bar, at the scaled right edge minus one bar width */
     {
         WIDE_FLOAT rightBase = (WIDE_FLOAT)xs;
         qhandle_t secondShader = cgs.media.whiteShader;
         float right = (float)((rightBase + ws) - (WIDE_FLOAT)ss);
-        trap_R_DrawStretchPic(CG_FloatBits(right),
-                          CG_FloatBits(ys),
-                          CG_FloatBits(ss),
-                          CG_FloatBits(hs),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          secondShader);
+        trap_R_DrawStretchPic(CG_FloatBits(right), CG_FloatBits(ys), CG_FloatBits(ss), CG_FloatBits(hs),
+                              CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(0.0f),
+                              secondShader);
     }
 }

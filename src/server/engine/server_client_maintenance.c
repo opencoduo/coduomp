@@ -38,30 +38,32 @@ void Com_DPrintf(const char *format, ...);
  * Name and source structure: exact same-module Mac symbol SV_CalcPings. */
 void SV_CalcPings(void)
 {
-    client_t *client = svs.clients;
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum, ++client) {
-        if (client->state != CS_ACTIVE || client->gentity == NULL) {
+    int32_t clientNum, frameIndex;
+    client_t *client;
+    int32_t pingTotal, pingSamples;
+    int32_t delta;
+
+    for (clientNum = 0; clientNum < sv_maxclients->integer; clientNum++) {
+        client = &svs.clients[clientNum];
+        if (client->state != CS_ACTIVE) {
+            client->ping = SERVER_MAX_PING;
+            continue;
+        }
+        if (!client->gentity) {
             client->ping = SERVER_MAX_PING;
             continue;
         }
 
-        int32_t pingTotal = 0;
-        int32_t pingSamples = 0;
-        for (int32_t frameIndex = 0;
-             frameIndex < SERVER_CLIENT_SNAPSHOT_FRAME_COUNT;
-             ++frameIndex) {
-            const clientSnapshot_t *const frame =
-                &client->snapshotFrames[frameIndex];
-            if (frame->messageAcknowledgedTime > 0) {
-                ++pingSamples;
-                pingTotal += frame->messageAcknowledgedTime -
-                             frame->messageSentTime;
-            }
+        pingTotal = 0;
+        pingSamples = 0;
+        for (frameIndex = 0; frameIndex < SERVER_CLIENT_SNAPSHOT_FRAME_COUNT; frameIndex++) {
+            if (client->snapshotFrames[frameIndex].messageAcknowledgedTime <= 0)
+                continue;
+            delta = client->snapshotFrames[frameIndex].messageAcknowledgedTime - client->snapshotFrames[frameIndex].messageSentTime;
+            pingSamples++;
+            pingTotal += delta;
         }
-
-        if (pingSamples == 0) {
+        if (!pingSamples) {
             client->ping = SERVER_MAX_PING;
         } else {
             client->ping = pingTotal / pingSamples;
@@ -76,30 +78,25 @@ void SV_CalcPings(void)
  * Name and source structure: exact same-module Mac symbol SV_CheckTimeouts. */
 void SV_CheckTimeouts(void)
 {
-    const int32_t timeoutLimit =
-        svs.realTime -
-        sv_timeout->integer * SERVER_TIMEOUT_SECONDS_TO_MSEC;
-    const int32_t zombieLimit =
-        svs.realTime -
-        sv_zombietime->integer * SERVER_TIMEOUT_SECONDS_TO_MSEC;
+    int32_t clientNum;
+    client_t *client;
+    int32_t timeoutLimit;
+    int32_t zombieLimit;
 
-    client_t *client = svs.clients;
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum, ++client) {
+    timeoutLimit = svs.realTime - sv_timeout->integer * SERVER_TIMEOUT_SECONDS_TO_MSEC;
+    zombieLimit = svs.realTime - sv_zombietime->integer * SERVER_TIMEOUT_SECONDS_TO_MSEC;
+
+    for (clientNum = 0, client = svs.clients; clientNum < sv_maxclients->integer; clientNum++, client++) {
         if (client->lastPacketTime > svs.realTime)
             client->lastPacketTime = svs.realTime;
 
-        if (client->isTestClient != qfalse)
+        if (client->isTestClient)
             continue;
 
-        if (client->state == CS_ZOMBIE &&
-            client->lastPacketTime < zombieLimit) {
-            Com_DPrintf("Going from CS_ZOMBIE to CS_FREE for %s\n",
-                        client->name);
+        if (client->state == CS_ZOMBIE && client->lastPacketTime < zombieLimit) {
+            Com_DPrintf("Going from CS_ZOMBIE to CS_FREE for %s\n", client->name);
             client->state = CS_FREE;
-        } else if (client->state >= CS_CONNECTED &&
-                   client->lastPacketTime < timeoutLimit) {
+        } else if (client->state >= CS_CONNECTED && client->lastPacketTime < timeoutLimit) {
             ++client->timeoutCount;
             if (client->timeoutCount > SERVER_TIMEOUT_DROP_SCANS) {
                 SV_DropClient(client, "EXE_TIMEDOUT");
@@ -116,14 +113,15 @@ void SV_CheckTimeouts(void)
  * Name and source structure: exact same-module Mac symbol SV_CheckPaused. */
 qboolean SV_CheckPaused(void)
 {
-    if (cl_paused->integer == 0)
+    int32_t connectedClients;
+    client_t *client;
+    int32_t clientNum;
+
+    if (!cl_paused->integer)
         return qfalse;
 
-    int32_t connectedClients = 0;
-    client_t *client = svs.clients;
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum, ++client) {
+    connectedClients = 0;
+    for (clientNum = 0, client = svs.clients; clientNum < sv_maxclients->integer; clientNum++, client++) {
         if (client->state >= CS_CONNECTED)
             ++connectedClients;
     }

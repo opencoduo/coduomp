@@ -22,9 +22,21 @@ enum {
  * 0x08063988..0x08063efb. Name and signature: exact same-module Mac symbol
  * FS_ListFilteredFiles. The original declarations are a 4096-pointer result
  * scratch list plus MAX_QPATH and MAX_OSPATH character arrays. */
-char **FS_ListFilteredFiles(const char *path, const char *extension,
-                            const char *filter, int32_t *fileCount)
+char **FS_ListFilteredFiles(const char *path, const char *extension, const char *filter, int32_t *fileCount)
 {
+    qboolean listFolders;
+    searchpath_t *search;
+    int32_t pathLength;
+    int32_t extensionLength;
+    char *list[FS_UNIQUE_STRING_LIST_STACK_CAPACITY];
+    int32_t i;
+    int32_t count;
+    char directory[MAX_OSPATH];
+    int32_t pathDepth;
+    char **result;
+    pack_t *pack;
+    fileInPack_t *buildBuffer;
+
     filesystem_compat_check_started();
 
     if (path == NULL) {
@@ -38,27 +50,20 @@ char **FS_ListFilteredFiles(const char *path, const char *extension,
 
     /* NOT_FROM_ORIGINAL_SOURCE: a module-supplied list path must remain
      * relative and below the selected game root. */
-    if (path[0] != '\0' &&
-        coduo_compat_path_is_safe_relative(path) == qfalse) {
+    if (path[0] != '\0' && !coduo_compat_path_is_safe_relative(path)) {
         *fileCount = 0;
         return NULL;
     }
 
-    const qboolean listFolders =
-        Q_stricmp(extension, "/") == 0 ? qtrue : qfalse;
-    int32_t pathLength = (int32_t)strlen(path);
-    if (pathLength != 0 &&
-        (path[pathLength - 1] == '/' ||
-         path[pathLength - 1] == '\\')) {
+    listFolders = Q_stricmp(extension, "/") == 0 ? qtrue : qfalse;
+    pathLength = (int32_t)strlen(path);
+    if (pathLength != 0 && (path[pathLength - 1] == '\\' || path[pathLength - 1] == '/')) {
         --pathLength;
     }
-    const int32_t extensionLength = (int32_t)strlen(extension);
+    extensionLength = (int32_t)strlen(extension);
 
-    char *list[FS_UNIQUE_STRING_LIST_STACK_CAPACITY];
-    int32_t count = 0;
+    count = 0;
 
-    char directory[MAX_OSPATH];
-    int32_t pathDepth;
     if (FS_ReturnPath(path, directory, &pathDepth) < 0) {
         *fileCount = 0;
         return NULL;
@@ -66,30 +71,38 @@ char **FS_ListFilteredFiles(const char *path, const char *extension,
     if (path[0] != '\0')
         ++pathDepth;
 
-    for (searchpath_t *search = fs_searchpaths;
-         search != NULL; search = search->next) {
-        if (FS_UseSearchPath(search) == qfalse)
+    for (search = fs_searchpaths; search != NULL; search = search->next) {
+        char osPath[MAX_OSPATH];
+        char resolvedPath[MAX_OSPATH];
+        const char *listPath;
+        int32_t hostFileCount;
+        char **hostFiles;
+        char *name;
+
+        if (!FS_UseSearchPath(search))
             continue;
 
-        pack_t *const pack = search->pack;
+        pack = search->pack;
         if (pack != NULL) {
-            if (search->localized == qfalse &&
-                FS_PakIsPure(pack) == qfalse) {
+            if (!search->localized && !FS_PakIsPure(pack)) {
                 continue;
             }
 
-            for (int32_t index = 0; index < pack->numFiles; ++index) {
-                const char *const packName = pack->fileList[index].name;
+            buildBuffer = pack->fileList;
+            for (i = 0; i < pack->numFiles; ++i) {
+                int32_t filenameDepth;
+                int32_t filenameBaseLength;
+                int32_t packNameLength;
+                int32_t temp;
+                const char *const packName = buildBuffer[i].name;
 
                 if (filter != NULL) {
-                    if (Com_FilterPath(filter, packName, qfalse) != qfalse)
+                    if (Com_FilterPath(filter, packName, qfalse))
                         count = FS_AddFileToList(packName, list, count);
                     continue;
                 }
 
-                int32_t filenameDepth;
-                const int32_t filenameBaseLength =
-                    FS_ReturnPath(packName, directory, &filenameDepth);
+                filenameBaseLength = FS_ReturnPath(packName, directory, &filenameDepth);
                 if (filenameBaseLength < 0 ||
                     filenameDepth != pathDepth ||
                     pathLength > filenameBaseLength ||
@@ -98,75 +111,63 @@ char **FS_ListFilteredFiles(const char *path, const char *extension,
                     continue;
                 }
 
-                const int32_t packNameLength = (int32_t)strlen(packName);
+                packNameLength = (int32_t)strlen(packName);
                 if (packNameLength < extensionLength ||
-                    Q_stricmp(packName + packNameLength - extensionLength,
-                              extension) != 0) {
+                    Q_stricmp(packName + packNameLength - extensionLength, extension) != 0) {
                     continue;
                 }
 
-                const size_t relativeOffset =
-                    (size_t)pathLength + (pathLength != 0 ? 1u : 0u);
-                if (listFolders == qfalse) {
-                    count = FS_AddFileToList(
-                        packName + relativeOffset, list, count);
-                } else {
+                temp = pathLength;
+                if (pathLength)
+                    temp++;
+                if (listFolders) {
                     char strippedName[FS_PACK_NAME_SIZE];
-                    const char *const relativeName =
-                        packName + relativeOffset;
+                    const char *const relativeName = packName + temp;
                     const size_t relativeLength = strlen(relativeName);
 
                     /* NOT_FROM_ORIGINAL_SOURCE: the accepted pack-relative
                      * name and final NUL must fit the policy-sized scratch
                      * object before it is copied. */
-                    if (relativeLength == 0 ||
-                        relativeLength >= sizeof(strippedName)) {
+                    if (relativeLength == 0 || relativeLength >= sizeof(strippedName)) {
                         Com_Printf("FS_ListFilteredFiles: pak folder name exceeds FS_PACK_NAME_SIZE\n");
                         continue;
                     }
                     memcpy(strippedName, relativeName, relativeLength + 1u);
                     strippedName[relativeLength - 1u] = '\0';
                     count = FS_AddFileToList(strippedName, list, count);
+                } else {
+                    count = FS_AddFileToList(packName + temp, list, count);
                 }
             }
-            continue;
-        }
+        } else if (search->dir) {
+            if ((fs_restrict->integer != 0 || fs_numServerPaks != 0) && Q_stricmp(extension, "svg") != 0) {
+                continue;
+            }
 
-        directory_t *const hostDirectory = search->dir;
-        if (hostDirectory == NULL)
-            continue;
-        if ((fs_restrict->integer != 0 || fs_numServerPaks != 0) &&
-            Q_stricmp(extension, "svg") != 0) {
-            continue;
-        }
+            FS_BuildOSPath(search->dir->path, search->dir->gamedir, path, osPath);
+            listPath = osPath;
+            if (filesystem_compat_resolve_case_path(search->dir->path, osPath, resolvedPath, sizeof(resolvedPath))) {
+                listPath = resolvedPath;
+            }
 
-        char osPath[MAX_OSPATH];
-        FS_BuildOSPath(hostDirectory->path, hostDirectory->gamedir,
-                       path, osPath);
-        char resolvedPath[MAX_OSPATH];
-        const char *listPath = osPath;
-        if (filesystem_compat_resolve_case_path(
-                hostDirectory->path, osPath, resolvedPath,
-                sizeof(resolvedPath)) != qfalse) {
-            listPath = resolvedPath;
+            hostFiles = Sys_ListFiles(listPath, extension, filter, &hostFileCount, listFolders);
+            for (i = 0; i < hostFileCount; ++i) {
+                name = hostFiles[i];
+                count = FS_AddFileToList(name, list, count);
+            }
+            Sys_FreeFileList(hostFiles);
         }
-
-        int32_t hostFileCount;
-        char **const hostFiles = Sys_ListFiles(
-            listPath, extension, filter, &hostFileCount, listFolders);
-        for (int32_t index = 0; index < hostFileCount; ++index)
-            count = FS_AddFileToList(hostFiles[index], list, count);
-        Sys_FreeFileList(hostFiles);
     }
 
     *fileCount = count;
     if (count == 0)
         return NULL;
 
-    char **const result = Z_MallocInternal(
-        ((size_t)count + 1u) * sizeof(*result));
-    memcpy(result, list, (size_t)count * sizeof(*result));
-    result[count] = NULL;
+    result = Z_MallocInternal(((size_t)count + 1u) * sizeof(*result));
+
+    for (i = 0; i < count; ++i)
+        result[i] = list[i];
+    result[i] = NULL;
     return result;
 }
 
@@ -183,11 +184,13 @@ char **FS_ListFiles(const char *path, const char *extension,
  * FS_FreeFileList. */
 void FS_FreeFileList(char **files)
 {
+    int32_t index;
+
     filesystem_compat_check_started();
 
     if (files == NULL)
         return;
-    for (int32_t index = 0; files[index] != NULL; ++index)
+    for (index = 0; files[index] != NULL; ++index)
         Z_FreeInternal(files[index]);
     Z_FreeInternal(files);
 }
@@ -210,37 +213,40 @@ static size_t Sys_CountFileListEntries(char *const *list)
  * 0x08075335..0x08075463. Name and ownership contract: exact same-module Mac
  * symbol Sys_ConcatenateFileLists. Input arrays surrender only their pointer
  * storage; their strings transfer into the result. */
-char **Sys_ConcatenateFileLists(char **firstList, char **secondList,
-                                char **thirdList)
+char **Sys_ConcatenateFileLists(char **list0, char **list1, char **list2)
 {
-    const size_t firstCount = Sys_CountFileListEntries(firstList);
-    const size_t secondCount = Sys_CountFileListEntries(secondList);
-    const size_t thirdCount = Sys_CountFileListEntries(thirdList);
-    char **const result = Z_MallocInternal(
-        (firstCount + secondCount + thirdCount + 1u) * sizeof(*result));
-    char **writeSlot = result;
+    size_t totalLength = 0;
+    char **cat = NULL, **dst, **src;
 
-    if (firstList != NULL) {
-        for (char **readSlot = firstList; *readSlot != NULL; ++readSlot)
-            *writeSlot++ = *readSlot;
-    }
-    if (secondList != NULL) {
-        for (char **readSlot = secondList; *readSlot != NULL; ++readSlot)
-            *writeSlot++ = *readSlot;
-    }
-    if (thirdList != NULL) {
-        for (char **readSlot = thirdList; *readSlot != NULL; ++readSlot)
-            *writeSlot++ = *readSlot;
-    }
-    *writeSlot = NULL;
+    totalLength += Sys_CountFileListEntries(list0);
+    totalLength += Sys_CountFileListEntries(list1);
+    totalLength += Sys_CountFileListEntries(list2);
 
-    if (firstList != NULL)
-        Z_FreeInternal(firstList);
-    if (secondList != NULL)
-        Z_FreeInternal(secondList);
-    if (thirdList != NULL)
-        Z_FreeInternal(thirdList);
-    return result;
+    dst = cat = Z_MallocInternal((totalLength + 1u) * sizeof(*cat));
+
+    if (list0) {
+        for (src = list0; *src; src++, dst++)
+            *dst = *src;
+    }
+    if (list1) {
+        for (src = list1; *src; src++, dst++)
+            *dst = *src;
+    }
+    if (list2) {
+        for (src = list2; *src; src++, dst++)
+            *dst = *src;
+    }
+
+    *dst = NULL;
+
+    if (list0)
+        Z_FreeInternal(list0);
+    if (list1)
+        Z_FreeInternal(list1);
+    if (list2)
+        Z_FreeInternal(list2);
+
+    return cat;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: isolates case-sensitive-host recovery at the

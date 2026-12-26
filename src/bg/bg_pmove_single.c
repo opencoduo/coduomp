@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>   /* abs for the prone move-magnitude tests */
 #include <string.h>   /* memset for the pmove-locals clear */
 
 // Sources: uo_cgame_mp_x86.dll 0x3000e050..0x3000e720,
@@ -80,12 +81,12 @@ void PmoveSingle(pmove_t *move)
 {
     pmove_t *stepPm;
     playerState_t *ps;
-    weaponInfo_t *wi;
     int32_t viewLerpMode = 0;   /* [ESP+0x20]: viewheight-lerp discriminant (0/1/2) */
     uint32_t pmType;
 
     /* 0x3000e05b: PUSH move; CALL 0x300035f0; ADD ESP,4. */
     BG_AnimUpdatePlayerStateConditions(move);
+    pm  = move;        /* 0x3000e088: [0x30539850] = move */
 
     /* 0x3000e061: ++pmoveCount. */
     c_pmove++;
@@ -93,15 +94,12 @@ void PmoveSingle(pmove_t *move)
     ps = move->ps;              /* 0x3000e073: ECX = move->ps */
     move->watertype  = 0;         /* 0x3000e076: [move+0xf0] = 0 */
     move->waterlevel = 0;         /* 0x3000e07c: [move+0xf1] = 0 */
-    uint32_t setupFlags = ps->playerStateFlags; /* MOV EAX,[ECX+0xc] */
-    pm  = move;        /* 0x3000e088: [0x30539850] = move */
 
     /* 0x3000e085: if (ps->playerStateFlags & 0x4000) clear the command/state
      * bytes (TEST AH,0x40 — AH holds flag bits 8..15). */
-    if (setupFlags & PMF_FOLLOW) {
-        uint8_t maskedWButtons = (uint8_t)(move->command.wbuttons & 0xc2u);
+    if (ps->playerStateFlags & PMF_FOLLOW) { /* MOV EAX,[ECX+0xc] */
         move->command.buttons     = 0;
-        move->command.wbuttons    = maskedWButtons;
+        move->command.wbuttons    = (uint8_t)(move->command.wbuttons & 0xc2u);
         move->command.forwardmove = 0;
         move->command.rightmove   = 0;
         move->command.upmove     = 0;
@@ -135,73 +133,45 @@ void PmoveSingle(pmove_t *move)
      */
     {
         ps = move->ps; /* 0x3000e0f0: reload after the weapon-info cache write. */
-        uint32_t flags = ps->playerStateFlags;
-        int takeFinishPath;   /* true -> 0x3000e159 finish-anim path; false -> 0x3000e1a1 */
 
-        if (flags & PMF_PRONE) {
-            /* 0x3000e0ff: compare current vs previous forward-move byte. */
-            if (move->command.forwardmove == move->oldCommand.forwardmove) {
-                takeFinishPath = 0;   /* JE -> block B (right-move test) */
-            } else {
-                /* 0x3000e109-0x3000e12a: FILD cur, FABS; FILD old, FABS; FCOMPP
-                 * compares ST0=|old| against ST1=|cur| (C0=1 iff |old| < |cur|);
-                 * TEST AH,0x5; JNP is taken iff exactly one of C0/C2 is set —
-                 * for ordered byte inputs, iff |old| < |cur| (the magnitude
-                 * INCREASED). Exact on integer bytes, so expressed as an
-                 * integer compare. */
-                int acur = (int)(int8_t)move->command.forwardmove;
-                int aold = (int)(int8_t)move->oldCommand.forwardmove;
-                if (acur < 0) acur = -acur;
-                if (aold < 0) aold = -aold;
-                if (aold < acur)
-                    takeFinishPath = 1;   /* JNP -> 0x3000e159 finish path */
-                else
-                    takeFinishPath = 0;   /* fall to block B */
-            }
-
-            if (!takeFinishPath) {
-                /* 0x3000e12c block B: right-move byte. */
-                if (move->command.rightmove == move->oldCommand.rightmove) {
-                    takeFinishPath = -1;  /* JE -> block E (0x3000e1a1) */
-                } else {
-                    /* 0x3000e136-0x3000e157: same FABS/FCOMPP setup; here the
-                     * branch is JP (taken iff C0 CLEAR for ordered inputs, i.e.
-                     * |old| >= |cur|) to block E; the fall-through when the
-                     * magnitude increased goes to the finish path. */
-                    int acur = (int)(int8_t)move->command.rightmove;
-                    int aold = (int)(int8_t)move->oldCommand.rightmove;
-                    if (acur < 0) acur = -acur;
-                    if (aold < 0) aold = -aold;
-                    if (aold >= acur)
-                        takeFinishPath = -1;  /* JP -> block E (0x3000e1a1) */
-                    else
-                        takeFinishPath = 1;   /* fall to the finish path */
+        if (ps->playerStateFlags & PMF_PRONE) {
+            /* 0x3000e0ff: compare current vs previous forward-move byte; equal
+             * (JE) goes to block B (right-move test).
+             * 0x3000e109-0x3000e12a: FILD cur, FABS; FILD old, FABS; FCOMPP
+             * compares ST0=|old| against ST1=|cur| (C0=1 iff |old| < |cur|);
+             * TEST AH,0x5; JNP is taken iff exactly one of C0/C2 is set —
+             * for ordered byte inputs, iff |old| < |cur| (the magnitude
+             * INCREASED), JNP -> 0x3000e159 finish path; otherwise fall to
+             * block B. Exact on integer bytes, so expressed as an integer
+             * compare.
+             * 0x3000e12c block B: right-move byte; equal (JE) goes to block E
+             * (0x3000e1a1).
+             * 0x3000e136-0x3000e157: same FABS/FCOMPP setup; here the
+             * branch is JP (taken iff C0 CLEAR for ordered inputs, i.e.
+             * |old| >= |cur|) to block E; the fall-through when the
+             * magnitude increased goes to the finish path.
+             * Condition true -> 0x3000e159 finish-anim path; false -> 0x3000e1a1. */
+            if ((move->command.forwardmove != move->oldCommand.forwardmove &&
+                 abs(move->command.forwardmove) > abs(move->oldCommand.forwardmove)) ||
+                (move->command.rightmove != move->oldCommand.rightmove &&
+                 abs(move->command.rightmove) > abs(move->oldCommand.rightmove))) {
+                /* ---- finish-anim path (0x3000e159) ---- */
+                if (PM_InteruptWeaponWithProneMove() != 0) {
+                    ps = move->ps;
+                    ps->playerStateFlags &= ~(uint32_t)PMF_PRONE_MOVEMENT_OVERRIDE;   /* &~0x400 */
+                    ps = move->ps;
+                    ps->playerStateFlags &= ~(uint32_t)PMF_ADS; /* &~0x20  */
                 }
-            }
-        } else {
-            /* 0x3000e0f9: ps->playerStateFlags bit 0x1 clear -> 0x3000e1c1: clear 0x400, then
-             * the SPRINTING-finish + viewLerpMode path (block F/G). */
-            takeFinishPath = -2;
-        }
-
-        if (takeFinishPath == 1) {
-            /* ---- finish-anim path (0x3000e159) ---- */
-            if (PM_InteruptWeaponWithProneMove() != 0) {
-                ps = move->ps;
-                ps->playerStateFlags &= ~(uint32_t)PMF_PRONE_MOVEMENT_OVERRIDE;   /* &~0x400 */
-                ps = move->ps;
-                ps->playerStateFlags &= ~(uint32_t)PMF_ADS; /* &~0x20  */
-            }
-        } else if (takeFinishPath == -1) {
-            /* ---- weapon-state path (0x3000e1a1) ---- */
-            if (!(flags & PMF_ADS)) {   /* TEST DL,0x20 */
-                uint32_t st = (uint32_t)ps->weaponState;
-                if (st == 0 || st == 1 || st == 2 || st == 5)
+            } else if (!(ps->playerStateFlags & PMF_ADS)) {   /* TEST DL,0x20 */
+                /* ---- weapon-state path (0x3000e1a1) ---- */
+                if (ps->weaponState == 0 || ps->weaponState == 1 || ps->weaponState == 2 || ps->weaponState == 5)
                     ps->playerStateFlags &= ~(uint32_t)PMF_PRONE_MOVEMENT_OVERRIDE;  /* 0x3000e1c1: &~0x400 */
                 /* else (0x3000e1bf JNE) fall through with 0x400 untouched */
             }
             /* both sub-branches converge to the SPRINTING-finish path below */
-        } else if (takeFinishPath == -2) {
+        } else {
+            /* 0x3000e0f9: ps->playerStateFlags bit 0x1 clear -> 0x3000e1c1: clear 0x400, then
+             * the SPRINTING-finish + viewLerpMode path (block F/G). */
             /* 0x3000e1c1 reached from the no-attack case: clear 0x400. */
             ps->playerStateFlags &= ~(uint32_t)PMF_PRONE_MOVEMENT_OVERRIDE;
         }
@@ -229,43 +199,32 @@ void PmoveSingle(pmove_t *move)
      * field == 3, clear the command-move bytes. */
     ps = move->ps;                                            /* MOV EAX,[EBP] */
     if (ps->playerStateFlags & PMF_ADS) {
-        wi = bg_weaponInfos[ps->currentWeapon];
-        if (wi->weaponClass == WEAPCLASS_LMG) {   /* CMP [wi+0x80],3 */
+        if (bg_weaponInfos[ps->currentWeapon]->weaponClass == WEAPCLASS_LMG) {   /* CMP [wi+0x80],3 */
             move->command.forwardmove = 0;
             move->command.rightmove   = 0;
         }
     }
 
     /* 0x3000e215: +0x84 bit 0x20000 = (move->command.buttons & 0x2) ? set : clear. */
-    uint8_t commandButtons = move->command.buttons;
     ps = move->ps;
-    uint32_t entityFlags = ps->entityStateFlags;
-    if (commandButtons & 0x2u)
-        entityFlags |= (uint32_t)EF_ADS_HELD;
+    if (move->command.buttons & 0x2u)
+        ps->entityStateFlags |= (uint32_t)EF_ADS_HELD;
     else
-        entityFlags &= ~(uint32_t)EF_ADS_HELD;
-    ps->entityStateFlags = entityFlags;
+        ps->entityStateFlags &= ~(uint32_t)EF_ADS_HELD;
 
     /* 0x3000e23b: always clear the +0x84 firing bit. */
     ps = move->ps;
     ps->entityStateFlags &= ~(uint32_t)EF_FIRING;
 
-    /* 0x3000e245: firing-eligibility -> maybe re-set the +0x84 firing bit. */
+    /* 0x3000e245: firing-eligibility -> maybe re-set the +0x84 firing bit.
+     * CMP [ps+0x4],5; JZ skip / TEST DH,0x8 / [ps+0xdc] == 0 || == 3 /
+     * [ps + clipIndex*4 + 0x334] / TEST 0x10000 / TEST [move+0x8],1. */
     ps = move->ps;
-    if (ps->pmType != PM_TYPE_INTERMISSION) {            /* CMP [ps+0x4],5; JZ skip */
-        uint32_t firingFlags = ps->playerStateFlags;
-        if (!(firingFlags & PMF_RESPAWNED)) {                       /* TEST DH,0x8 */
-            uint32_t st = (uint32_t)ps->weaponState;
-            if (st == 0 || st == 3) {                    /* [ps+0xdc] == 0 || == 3 */
-                wi = bg_weaponInfos[ps->currentWeapon];
-                if (ps->clips[wi->clipIndex] != 0) {  /* [ps + clipIndex*4 + 0x334] */
-                    if (!(firingFlags & PMF_SPRINTING)) {               /* TEST 0x10000 */
-                        if (move->command.buttons & 0x1u)               /* TEST [move+0x8],1 */
-                            ps->entityStateFlags |= (uint32_t)EF_FIRING;
-                    }
-                }
-            }
-        }
+    if (ps->pmType != PM_TYPE_INTERMISSION && !(ps->playerStateFlags & PMF_RESPAWNED) &&
+        (ps->weaponState == 0 || ps->weaponState == 3) &&
+        ps->clips[bg_weaponInfos[ps->currentWeapon]->clipIndex] != 0 &&
+        !(ps->playerStateFlags & PMF_SPRINTING) && (move->command.buttons & 0x1u)) {
+        ps->entityStateFlags |= (uint32_t)EF_FIRING;
     }
 
     /* 0x3000e29b: release the respawn attack latch when attack is no longer held. */
@@ -282,11 +241,9 @@ void PmoveSingle(pmove_t *move)
     /* pml.msec = clamp(move->command.commandTime - ps->commandTime, 1, 200); ps->commandTime = move->command.commandTime. */
     {
         ps = move->ps;
-        int32_t delta = coduo_int32_from_bits(
-            (uint32_t)move->command.commandTime - (uint32_t)ps->commandTime);
-        pml.msec = delta;                                  /* MOV before clamps */
-        if (delta < PMOVE_FRAME_MSEC_MIN)      pml.msec = PMOVE_FRAME_MSEC_MIN;
-        else if (delta > PMOVE_FRAME_MSEC_MAX) pml.msec = PMOVE_FRAME_MSEC_MAX;
+        pml.msec = coduo_int32_from_bits((uint32_t)move->command.commandTime - (uint32_t)ps->commandTime); /* MOV before clamps */
+        if (pml.msec < PMOVE_FRAME_MSEC_MIN)      pml.msec = PMOVE_FRAME_MSEC_MIN;
+        else if (pml.msec > PMOVE_FRAME_MSEC_MAX) pml.msec = PMOVE_FRAME_MSEC_MAX;
         ps = move->ps;                                       /* MOV EAX,[EBP] */
         ps->commandTime = move->command.commandTime;                      /* MOV [ps],[&move->command.commandTime] */
     }
@@ -306,8 +263,7 @@ void PmoveSingle(pmove_t *move)
     pml.previousVelocity[1] = ps->velocity[1];
     ps = move->ps;
     float previousVelocityZ = ps->velocity[2];
-    pml.frametime = (float)((WIDE_FLOAT)pml.msec *
-                            (WIDE_FLOAT)PM_MS_TO_SEC);
+    pml.frametime = (float)((WIDE_FLOAT)pml.msec * (WIDE_FLOAT)PM_MS_TO_SEC);
     pml.previousVelocity[2] = previousVelocityZ;
 
     ps = move->ps;
@@ -318,9 +274,7 @@ void PmoveSingle(pmove_t *move)
     /* 0x3000e36e/379: PM_UpdateViewAngles(ps, &move->command.commandTime, move->trace3). The command
      * pointer is LEA ESI,[EBP+0x4] — the usercmd window at pmove_t +0x04, which
      * this pmove_t view begins at the `time` field. */
-    pm_trace_fn_t trace3 = move->trace3;
-    ps = move->ps;
-    PM_UpdateViewAngles(ps, &move->command, trace3);
+    PM_UpdateViewAngles(move->ps, &move->command, move->trace3);
 
     /* 0x3000e39e: AngleVectors(ps->viewAngles, pml.forward, pml.right, pml.up). */
     stepPm = pm;
@@ -339,8 +293,7 @@ void PmoveSingle(pmove_t *move)
     if (stepPm->command.forwardmove < 0) {
         ps = stepPm->ps;
         ps->playerStateFlags |= (uint32_t)PMF_BACKPEDAL;            /* OR 0x40 */
-    } else if (stepPm->command.forwardmove > 0 ||
-               stepPm->command.rightmove != 0) {
+    } else if (stepPm->command.forwardmove > 0 || (stepPm->command.forwardmove == 0 && stepPm->command.rightmove != 0)) {
         ps = stepPm->ps;
         ps->playerStateFlags &= ~(uint32_t)PMF_BACKPEDAL;           /* AND ~0x40 */
     }
@@ -361,9 +314,6 @@ void PmoveSingle(pmove_t *move)
 
     /* ---- pmType dispatch (0x3000e410) ---- */
     pmType = (uint32_t)ps->pmType;
-    if ((uint32_t)(pmType - 1) > 6)                      /* CMP EDX,ESI(6); JA default */
-        goto pm_default_tail;
-
     switch (pmType) {
     case PM_TYPE_SPECTATOR:   /* table[3] -> 0x3000e423 */
         ps->playerStateFlags &= ~(uint32_t)PMF_LADDER;
@@ -403,11 +353,11 @@ void PmoveSingle(pmove_t *move)
     case PM_TYPE_DEAD:   /* table[5] -> 0x3000e52d: the SAME tail as out-of-range
                        * pmType values (verified from the jump table dwords at
                        * 0x3000e720), NOT the grounded 0x3000e4aa body. */
+    default:            /* CMP EDX,ESI(6); JA default */
         goto pm_default_tail;
 
     case PM_TYPE_LINKED:   /* table[0]/table[6] -> 0x3000e4aa */
     case PM_TYPE_LINKED_DEAD:
-    default:
         break;
     }
 
@@ -431,17 +381,11 @@ void PmoveSingle(pmove_t *move)
      * (PM_Weapon) at 0x3000e51c, the other vehicle path first CALLs 0x30011f50
      * (PM_UpdateAimDownSightLerp) at 0x3000e50b. */
     ps = pm->ps;
-    if (ps->entityStateFlags & EF_RESTRICTED_MASK) {   /* TEST +0x84,0x106000 */
-        if (ps->vehicleType == 1 && ps->vehiclePosition == 3) {  /* +0x618==1 && +0x614==3 */
-            PM_Weapon();                             /* 0x3000e51c CALL 0x30014710 */
-            PM_Footsteps();                          /* JMP 0x3000bba0 */
-            return;
-        }
+    /* TEST +0x84,0x106000; +0x618==1 && +0x614==3 */
+    if (!(ps->entityStateFlags & EF_RESTRICTED_MASK) || (ps->vehicleType == 1 && ps->vehiclePosition == 3))
+        PM_Weapon();                                 /* 0x3000e51c CALL 0x30014710 */
+    else
         PM_UpdateAimDownSightLerp();                 /* 0x3000e50b CALL 0x30011f50 */
-        PM_Footsteps();                              /* JMP 0x3000bba0 */
-        return;
-    }
-    PM_Weapon();                                     /* 0x3000e51c CALL 0x30014710 */
     PM_Footsteps();                                  /* JMP 0x3000bba0 */
     return;
 
@@ -467,10 +411,9 @@ pm_default_tail:
         ps = pm->ps;
         if (ps->vehicleType == 1 && ps->vehiclePosition == 3) {
             PM_Weapon();                             /* 0x3000e58f CALL 0x30014710 */
-            PM_Footsteps();                          /* JMP 0x3000bba0 */
-            return;
+        } else {
+            PM_UpdateAimDownSightLerp();             /* 0x3000e5a0 CALL 0x30011f50 */
         }
-        PM_UpdateAimDownSightLerp();                 /* 0x3000e5a0 CALL 0x30011f50 */
         PM_Footsteps();                              /* JMP 0x3000bba0 */
         return;
     }
@@ -532,25 +475,16 @@ pm_default_tail:
          * the velocity[0] rebuild (FMUL ST1 @ 0x3000e6d2) with no store -- asymmetric,
          * so dx is long double while dy/dz stay float. moveSq/velSq/lhs/rhs are all
          * register-carried into the FCOMPP (0x3000e6b7), never stored to a float slot. */
-        const WIDE_FLOAT dx = (WIDE_FLOAT)p->psOrigin[0] -
-                               (WIDE_FLOAT)pml.previousOrigin[0];
-        const float dy = (float)((WIDE_FLOAT)p->psOrigin[1] -
-                                 (WIDE_FLOAT)pml.previousOrigin[1]);
-        const float dz = (float)((WIDE_FLOAT)p->psOrigin[2] -
-                                 (WIDE_FLOAT)pml.previousOrigin[2]);
-        const WIDE_FLOAT moveSq =
-            ((WIDE_FLOAT)dz * dz + (WIDE_FLOAT)dy * dy) + dx * dx;
-        const WIDE_FLOAT lhs = moveSq /
-            ((WIDE_FLOAT)pml.frametime * (WIDE_FLOAT)pml.frametime);
-        const WIDE_FLOAT velSq =
-            ((WIDE_FLOAT)p->velocity[0] * p->velocity[0] +
-             (WIDE_FLOAT)p->velocity[1] * p->velocity[1]) +
-            (WIDE_FLOAT)p->velocity[2] * p->velocity[2];
+        const WIDE_FLOAT dx = (WIDE_FLOAT)p->psOrigin[0] - (WIDE_FLOAT)pml.previousOrigin[0];
+        const float dy = (float)((WIDE_FLOAT)p->psOrigin[1] - (WIDE_FLOAT)pml.previousOrigin[1]);
+        const float dz = (float)((WIDE_FLOAT)p->psOrigin[2] - (WIDE_FLOAT)pml.previousOrigin[2]);
+        const WIDE_FLOAT moveSq = ((WIDE_FLOAT)dz * dz + (WIDE_FLOAT)dy * dy) + dx * dx;
+        const WIDE_FLOAT lhs = moveSq / ((WIDE_FLOAT)pml.frametime * (WIDE_FLOAT)pml.frametime);
+        const WIDE_FLOAT velSq = ((WIDE_FLOAT)p->velocity[0] * p->velocity[0] + (WIDE_FLOAT)p->velocity[1] * p->velocity[1]) + (WIDE_FLOAT)p->velocity[2] * p->velocity[2];
         const WIDE_FLOAT rhs = velSq * (WIDE_FLOAT)PM_VEL_QUARTER;
 
         if (lhs < rhs) {
-            WIDE_FLOAT inverseFrame =
-                (WIDE_FLOAT)PM_ONE / (WIDE_FLOAT)pml.frametime;
+            WIDE_FLOAT inverseFrame = (WIDE_FLOAT)PM_ONE / (WIDE_FLOAT)pml.frametime;
             p->velocity[0] = (float)(inverseFrame * dx);
             p = notifyPm->ps;
             inverseFrame = (WIDE_FLOAT)PM_ONE / (WIDE_FLOAT)pml.frametime;

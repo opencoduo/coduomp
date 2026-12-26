@@ -95,25 +95,41 @@
 
 void CG_CalculateWeaponPosition(vec3_t out /* EAX -> EDI: in/out view offset vec3 */)
 {
+    float leanFraction;
+    float ads;
+    int32_t elapsed;
+    float kick;
+
     /* 0x3004523e: zero the output vector. */
     out[0] = 0.0f;
     out[1] = 0.0f;
     out[2] = 0.0f;
 
-    const float leanFraction = cg.predictedPlayerState.leanFraction;
-    const float ads = cg.predictedPlayerState.adsFraction;
+    leanFraction = cg.predictedPlayerState.leanFraction;
+    ads = cg.predictedPlayerState.adsFraction;
 
     /* 0x30045246 / 0x30045259: the lean-sway block runs only when there is a
      * non-zero lean AND the player is not fully aimed down sight. (Verified x87
      * flag semantics: FUCOMPP/TEST 0x44/JNP => skip iff lean==0.0; FCOMP 1.0/
      * TEST 0x5/JP => do-math iff ads < 1.0.) */
     if (leanFraction != 0.0f && ads < 1.0f) {
+        float envelope;
+        float push;
+        float angYaw;
+        float angMid;
+        float angPitch;
+        float sinYaw, cosYaw;
+        float sinMid, cosMid;
+        float sinPitch, cosPitch;
+        float sinPitchSinMid;
+        vec3_t dir;
+
         /* 0x30045284: smooth odd envelope over the lean fraction, peaking at +/-1
          * for lean == +/-1 and vanishing at 0 and +/-2. */
-        const float envelope = (float)((2.0L - (WIDE_FLOAT)fabsf(leanFraction)) * leanFraction);
+        envelope = (float)((2.0L - (WIDE_FLOAT)fabsf(leanFraction)) * leanFraction);
 
         /* 0x300452b2: sway push magnitude, faded out by ADS zoom. */
-        const float push = (float)((1.0L - (WIDE_FLOAT)ads) * envelope * (WIDE_FLOAT)1.6f);
+        push = (float)((1.0L - (WIDE_FLOAT)ads) * envelope * (WIDE_FLOAT)1.6f);
 
         /* Three FSINCOS angles (radians). Each block loads its phase from the
          * SAME stack slot base+0x1c (`FLD [esp+0x24]` after the two register
@@ -124,13 +140,9 @@ void CG_CalculateWeaponPosition(vec3_t out /* EAX -> EDI: in/out view offset vec
          *   block #3 (pitch): 0x3004533a FSTP [esp+0x1c] = -2*envelope*DEG2RAD.
          * A prior pass read block #1's phase as envelope*DEG2RAD (a generic
          * AngleVectors assumption), giving the sway a spurious X component. */
-        const float angYaw   = 0.0f * CG_DEG2RAD;            /* 0x300452cc: [esp+0x1c] = 0 */
-        const float angMid   = 0.0f * CG_DEG2RAD;            /* 0x300452fa: [esp+0x1c] = 0 */
-        const float angPitch = (-2.0f * envelope) * CG_DEG2RAD; /* 0x3004533a: [esp+0x1c] */
-
-        float sinYaw, cosYaw;
-        float sinMid, cosMid;
-        float sinPitch, cosPitch;
+        angYaw   = 0.0f * CG_DEG2RAD;            /* 0x300452cc: [esp+0x1c] = 0 */
+        angMid   = 0.0f * CG_DEG2RAD;            /* 0x300452fa: [esp+0x1c] = 0 */
+        angPitch = (-2.0f * envelope) * CG_DEG2RAD; /* 0x3004533a: [esp+0x1c] */
 
         coduo_x87_sincosf(angYaw, &sinYaw, &cosYaw);
         coduo_x87_sincosf(angMid, &sinMid, &cosMid);
@@ -139,8 +151,7 @@ void CG_CalculateWeaponPosition(vec3_t out /* EAX -> EDI: in/out view offset vec
         /* 0x30045358..0x300453a4: the spherical forward direction as emitted; the
          * sinMid (== 0) cross terms vanish, matching a yaw/pitch forward vector in
          * the -Y-forward axis convention. */
-        const float sinPitchSinMid = sinPitch * sinMid;
-        vec3_t dir;
+        sinPitchSinMid = sinPitch * sinMid;
         dir[0] = cosPitch * sinYaw - sinPitchSinMid * cosYaw;
         dir[1] = -(cosPitch * cosYaw) - sinPitchSinMid * sinYaw;
         dir[2] = -(sinPitch * cosMid);
@@ -164,8 +175,8 @@ void CG_CalculateWeaponPosition(vec3_t out /* EAX -> EDI: in/out view offset vec
     CG_CalculateWeaponPosition_ToWorldPosition(out);
 
     /* 0x300453f3: elapsed ms since the last impact-event kick was recorded. */
-    const int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.landTime);
-    const float kick = cg.landChange;
+    elapsed = coduo_wrap_sub_i32(cg.time, cg.landTime);
+    kick = cg.landChange;
 
     if (elapsed < 150) {
         /* 0x3004540c: recoil rise — linear ramp up over the first 150 ms. */

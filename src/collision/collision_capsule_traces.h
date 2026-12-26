@@ -9,8 +9,8 @@
 extern "C" {
 #endif
 
-void CM_TestCapsuleInCapsule(traceWork_t *traceWork);
-void CM_TestBoundingBoxInCapsule(traceWork_t *traceWork);
+void CM_TestCapsuleInCapsule(traceWork_t *tw);
+void CM_TestBoundingBoxInCapsule(traceWork_t *tw);
 qboolean CM_TraceSphereThroughSphere(
     traceWork_t *traceWork,
     const vec3_t start, const vec3_t end,
@@ -19,7 +19,7 @@ qboolean CM_TraceCylinderThroughCylinder(
     traceWork_t *traceWork,
     const vec3_t cylinderOrigin,
     float cylinderHalfHeight, float cylinderRadius);
-void CM_TraceCapsuleThroughCapsule(traceWork_t *traceWork);
+void CM_TraceCapsuleThroughCapsule(traceWork_t *tw);
 void CM_TraceBoundingBoxThroughCapsule(traceWork_t *traceWork);
 qboolean CM_SightTraceSphereThroughSphere(
     const traceWork_t *traceWork,

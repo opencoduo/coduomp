@@ -75,27 +75,16 @@ float CG_DrawSnapshot(float y)
     const char *s;
     int w;
 
-    int32_t commandSequence = cgs.serverCommandSequence;
-    int32_t snapshotNumber = cg.latestSnapshotNum;
-    snapshot_t *snapshot = cg.snap;
-    int32_t serverTime = snapshot->serverTime;
-    s = va("time:%i snap:%i cmd:%i",
-           serverTime, snapshotNumber, commandSequence);
+    s = va("time:%i snap:%i cmd:%i", cg.snap->serverTime, cg.latestSnapshotNum, cgs.serverCommandSequence);
 
     /* The DLL computes and stores the draw Y before calling Q_DrawStrlen. */
-    float drawY = (float)(
-        (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SNAPSHOT_LINE_Y_OFFSET);
+    float drawY = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)CG_SNAPSHOT_LINE_Y_OFFSET);
     w = Q_DrawStrlen(s);
 
     /* 0x30018064 FILD w feeds 0x30018069 FMUL 16.0f directly with no float store,
      * so w enters the product exact; a (float)w cast would round it first (Class 4). */
-    float drawX = (float)(
-        (WIDE_FLOAT)CG_SNAPSHOT_RIGHT_EDGE -
-        (WIDE_FLOAT)w * (WIDE_FLOAT)CG_BIGCHAR_WIDTH);
-    CG_DrawBigString(drawX,
-                     drawY,
-                     s,
-                     1.0f);
+    float drawX = (float)((WIDE_FLOAT)CG_SNAPSHOT_RIGHT_EDGE - (WIDE_FLOAT)w * (WIDE_FLOAT)CG_BIGCHAR_WIDTH);
+    CG_DrawBigString(drawX, drawY, s, 1.0f);
 
     return (WIDE_FLOAT)y + (WIDE_FLOAT)CG_SNAPSHOT_LINE_HEIGHT;
 }

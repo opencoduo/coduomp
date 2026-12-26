@@ -36,39 +36,38 @@ enum {
 
 void Com_Printf(const char *format, ...);
 
-void NET_OutOfBandPrint(netsrc_t source, netadr_t address,
-                        const char *format, ...)
+void NET_OutOfBandPrint(netsrc_t source, netadr_t address, const char *format, ...)
 {
-    uint8_t packet[NET_OOB_PRINT_BUFFER_SIZE];
+    uint8_t string[NET_OOB_PRINT_BUFFER_SIZE];
     va_list arguments;
+    size_t payloadCapacity;
+    int32_t payloadLength;
+    int32_t packetLength;
 
-    packet[0] = UINT8_MAX;
-    packet[1] = UINT8_MAX;
-    packet[2] = UINT8_MAX;
-    packet[3] = UINT8_MAX;
+    string[0] = UINT8_MAX;
+    string[1] = UINT8_MAX;
+    string[2] = UINT8_MAX;
+    string[3] = UINT8_MAX;
+
     va_start(arguments, format);
-    const size_t payloadCapacity =
-        sizeof(packet) - NET_OOB_MARKER_BYTES;
+    payloadCapacity = sizeof(string) - NET_OOB_MARKER_BYTES;
     /* 0x0044e181 formats with the CRT vsprintf (0x0056d475); the shared
      * adapter reproduces its conversions. */
-    const int32_t payloadLength = coduo_crt_vsnprintf(
-        (char *)packet + NET_OOB_MARKER_BYTES,
-        payloadCapacity, format, arguments);
+    payloadLength = coduo_crt_vsnprintf((char *)string + NET_OOB_MARKER_BYTES, payloadCapacity, format, arguments);
     va_end(arguments);
 
     /* NOT_FROM_ORIGINAL_SOURCE: emit a connectionless message only when the
      * complete formatted payload fits its protocol buffer. An exact fit
      * leaves no terminator and is rejected with longer output. */
-    if (payloadLength < 0 ||
-        (size_t)payloadLength >= payloadCapacity) {
+    if (payloadLength < 0 || (size_t)payloadLength >= payloadCapacity) {
         Com_Printf("NET_OutOfBandPrint: formatted packet too large\n");
         return;
     }
 
     /* 0x0044e18d..0x0044e19e: the packet length is the strlen of the marker
      * bytes and text. */
-    const int32_t packetLength = (int32_t)strlen((const char *)packet);
-    NET_SendPacket(source, packetLength, packet, address);
+    packetLength = (int32_t)strlen((const char *)string);
+    NET_SendPacket(source, packetLength, string, address);
     net_compat_profile_oob_packet(source, packetLength);
 }
 

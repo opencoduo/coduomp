@@ -92,32 +92,27 @@ static void MD4Update(MD4_CTX *context, const void *data,
     uint32_t inputIndex;
     uint32_t partLength;
     uint32_t copyIndex;
-    uint32_t lengthBits;
 
     inputIndex = (context->count[0] >> 3) & MD4_BLOCK_MASK;
-    lengthBits = length << 3;
-    context->count[0] += lengthBits;
-    if (context->count[0] < lengthBits) {
-        ++context->count[1];
+    if ((context->count[0] += (length << 3)) < (length << 3)) {
+        context->count[1]++;
     }
     context->count[1] += length >> MD4_COUNT_HIGH_SHIFT;
 
     partLength = MD4_BLOCK_SIZE - inputIndex;
-    if (length < partLength) {
-        copyIndex = 0;
-    } else {
+
+    if (length >= partLength) {
         Com_Memcpy(&context->buffer[inputIndex], input, partLength);
         MD4Transform(context, context->buffer);
-        for (copyIndex = partLength;
-             copyIndex + MD4_BLOCK_SIZE - 1 < length;
-             copyIndex += MD4_BLOCK_SIZE) {
+        for (copyIndex = partLength; copyIndex + MD4_BLOCK_SIZE - 1 < length; copyIndex += MD4_BLOCK_SIZE) {
             MD4Transform(context, &input[copyIndex]);
         }
         inputIndex = 0;
+    } else {
+        copyIndex = 0;
     }
 
-    Com_Memcpy(&context->buffer[inputIndex], &input[copyIndex],
-               length - copyIndex);
+    Com_Memcpy(&context->buffer[inputIndex], &input[copyIndex], length - copyIndex);
 }
 
 static void MD4Final(uint8_t digest[MD4_DIGEST_SIZE], MD4_CTX *context)
@@ -128,11 +123,7 @@ static void MD4Final(uint8_t digest[MD4_DIGEST_SIZE], MD4_CTX *context)
 
     Encode(bits, context->count, MD4_FINAL_LENGTH_SIZE);
     inputIndex = (context->count[0] >> 3) & MD4_BLOCK_MASK;
-    if (inputIndex < MD4_FINAL_COUNT_TARGET) {
-        padLength = MD4_FINAL_COUNT_TARGET - inputIndex;
-    } else {
-        padLength = MD4_FINAL_COUNT_TARGET_NEXT_BLOCK - inputIndex;
-    }
+    padLength = (inputIndex < MD4_FINAL_COUNT_TARGET) ? (MD4_FINAL_COUNT_TARGET - inputIndex) : (MD4_FINAL_COUNT_TARGET_NEXT_BLOCK - inputIndex);
 
     MD4Update(context, md4_padding, padLength);
     MD4Update(context, bits, MD4_FINAL_LENGTH_SIZE);
@@ -143,28 +134,30 @@ static void MD4Final(uint8_t digest[MD4_DIGEST_SIZE], MD4_CTX *context)
 
 uint32_t Com_BlockChecksum(const void *buffer, int32_t length)
 {
-    MD4_CTX context;
     uint8_t digest[MD4_DIGEST_SIZE];
     uint32_t digestWords[MD4_STATE_WORD_COUNT];
+    uint32_t val;
+    MD4_CTX ctx;
 
-    MD4Init(&context);
-    MD4Update(&context, buffer, (uint32_t)length);
-    MD4Final(digest, &context);
+    MD4Init(&ctx);
+    MD4Update(&ctx, buffer, (uint32_t)length);
+    MD4Final(digest, &ctx);
     /* The i386 authorities read the encoded digest as little-endian words.
      * Decode keeps that result independent of the reconstruction host; the
      * supporting PowerPC Mac wrapper instead used native big-endian loads. */
     Decode(digestWords, digest, MD4_DIGEST_SIZE);
 
-    return digestWords[1] ^ digestWords[0] ^ digestWords[2] ^
-           digestWords[3];
+    val = digestWords[0] ^ digestWords[1] ^ digestWords[2] ^ digestWords[3];
+
+    return val;
 }
 
-uint32_t Com_BlockChecksumKey(const void *buffer, int32_t length,
-                              int32_t key)
+uint32_t Com_BlockChecksumKey(const void *buffer, int32_t length, int32_t key)
 {
-    MD4_CTX context;
     uint8_t digest[MD4_DIGEST_SIZE];
     uint32_t digestWords[MD4_STATE_WORD_COUNT];
+    uint32_t val;
+    MD4_CTX ctx;
     const uint32_t keyValue = (uint32_t)key;
     const uint8_t keyBytes[COM_BLOCK_CHECKSUM_KEY_BYTES] = {
         (uint8_t)keyValue,
@@ -173,27 +166,29 @@ uint32_t Com_BlockChecksumKey(const void *buffer, int32_t length,
         (uint8_t)(keyValue >> 24U)
     };
 
-    MD4Init(&context);
+    MD4Init(&ctx);
     /* The Windows and Linux authorities are little-endian. The supporting
      * PowerPC Mac body at code offset 0x00050210 instead passes its native
      * big-endian key object. Materializing the authority byte sequence keeps
      * reconstruction behavior independent of the new host's byte order. */
-    MD4Update(&context, keyBytes, COM_BLOCK_CHECKSUM_KEY_BYTES);
-    MD4Update(&context, buffer, (uint32_t)length);
-    MD4Final(digest, &context);
+    MD4Update(&ctx, keyBytes, COM_BLOCK_CHECKSUM_KEY_BYTES);
+    MD4Update(&ctx, buffer, (uint32_t)length);
+    MD4Final(digest, &ctx);
     Decode(digestWords, digest, MD4_DIGEST_SIZE);
 
-    return digestWords[1] ^ digestWords[0] ^ digestWords[2] ^
-           digestWords[3];
+    val = digestWords[0] ^ digestWords[1] ^ digestWords[2] ^ digestWords[3];
+
+    return val;
 }
 
 uint32_t Com_HashKey(const char *text, int32_t length)
 {
-    uint32_t hash = 0;
+    uint32_t hash;
+    int32_t index;
 
-    for (int32_t index = 0; index < length && text[index] != '\0'; ++index) {
-        hash += ((uint32_t)index + COM_HASH_POSITION_BIAS) *
-                (uint32_t)(int32_t)(int8_t)(uint8_t)text[index];
+    hash = 0;
+    for (index = 0; index < length && text[index] != '\0'; index++) {
+        hash += ((uint32_t)index + COM_HASH_POSITION_BIAS) * (uint32_t)(int32_t)(int8_t)(uint8_t)text[index];
     }
 
     /* Arithmetic right shift is made explicit so the original SAR/SRAWI
@@ -202,12 +197,8 @@ uint32_t Com_HashKey(const char *text, int32_t length)
      * shift distributes over XOR, producing the same hash>>10/hash>>20 graph
      * emitted by Linux and the supporting Mac body at 0x000dead0. */
     const uint32_t signFill = 0U - (hash >> 31U);
-    const uint32_t shifted10 =
-        (hash >> COM_HASH_MIX_SHIFT) |
-        (signFill << COM_HASH_SIGN_FILL_SHIFT);
-    const uint32_t shifted20 =
-        (hash >> (2U * COM_HASH_MIX_SHIFT)) |
-        (signFill << (32U - (2U * COM_HASH_MIX_SHIFT)));
+    const uint32_t shifted10 = (hash >> COM_HASH_MIX_SHIFT) | (signFill << COM_HASH_SIGN_FILL_SHIFT);
+    const uint32_t shifted20 = (hash >> (2U * COM_HASH_MIX_SHIFT)) | (signFill << (32U - (2U * COM_HASH_MIX_SHIFT)));
 
     return hash ^ shifted10 ^ shifted20;
 }
@@ -215,16 +206,7 @@ uint32_t Com_HashKey(const char *text, int32_t length)
 static void MD4Transform(MD4_CTX *context,
                          const uint8_t block[MD4_BLOCK_SIZE])
 {
-    uint32_t a;
-    uint32_t b;
-    uint32_t c;
-    uint32_t d;
-    uint32_t x[MD4_BLOCK_SIZE / sizeof(uint32_t)];
-
-    a = context->state[0];
-    b = context->state[1];
-    c = context->state[2];
-    d = context->state[3];
+    uint32_t a = context->state[0], b = context->state[1], c = context->state[2], d = context->state[3], x[MD4_BLOCK_SIZE / sizeof(uint32_t)];
 
     Decode(x, block, MD4_BLOCK_SIZE);
 
@@ -314,19 +296,13 @@ static void MD4Transform(MD4_CTX *context,
 static void Encode(uint8_t *output, const uint32_t *input,
                    uint32_t length)
 {
-    uint32_t inputIndex;
-    uint32_t outputIndex;
+    uint32_t i, j;
 
-    inputIndex = 0;
-    for (outputIndex = 0; outputIndex < length; outputIndex += 4U) {
-        output[outputIndex] = (uint8_t)input[inputIndex];
-        output[outputIndex + 1U] =
-            (uint8_t)(input[inputIndex] >> 8U);
-        output[outputIndex + 2U] =
-            (uint8_t)(input[inputIndex] >> 16U);
-        output[outputIndex + 3U] =
-            (uint8_t)(input[inputIndex] >> 24U);
-        inputIndex++;
+    for (i = 0, j = 0; j < length; i++, j += 4) {
+        output[j] = (uint8_t)(input[i] & 0xff);
+        output[j + 1] = (uint8_t)((input[i] >> 8) & 0xff);
+        output[j + 2] = (uint8_t)((input[i] >> 16) & 0xff);
+        output[j + 3] = (uint8_t)((input[i] >> 24) & 0xff);
     }
 }
 

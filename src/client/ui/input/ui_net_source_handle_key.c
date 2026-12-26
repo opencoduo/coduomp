@@ -12,22 +12,23 @@ qboolean UI_NetSource_HandleKey(int32_t flags, float *special, int32_t key)
     (void)flags;
     (void)special;
 
-    if (key != K_MOUSE1 && key != K_MOUSE2 &&
-        key != K_ENTER && key != K_KP_ENTER) {
-        return qfalse;
+    if (key == K_MOUSE1 || key == K_MOUSE2 || key == K_ENTER || key == K_KP_ENTER) {
+        if (key == K_MOUSE2) {
+            ui_netSource--;
+        } else {
+            ui_netSource++;
+        }
+        if (ui_netSource >= LAN_SERVER_SOURCE_COUNT) {
+            ui_netSource = LAN_SERVER_SOURCE_LOCAL;
+        } else if (ui_netSource < LAN_SERVER_SOURCE_LOCAL) {
+            ui_netSource = LAN_SERVER_SOURCE_FAVORITES;
+        }
+        UI_BuildServerDisplayList(UI_SERVER_REBUILD_FORCE);
+        if (ui_netSource != LAN_SERVER_SOURCE_GLOBAL) {
+            UI_StartServerRefresh(qtrue);
+        }
+        trap_Cvar_Set("ui_netSource", va("%d", ui_netSource));
+        return qtrue;
     }
-
-    ui_netSource += key == K_MOUSE2 ? -1 : 1;
-    if (ui_netSource >= LAN_SERVER_SOURCE_COUNT) {
-        ui_netSource = LAN_SERVER_SOURCE_LOCAL;
-    } else if (ui_netSource < LAN_SERVER_SOURCE_LOCAL) {
-        ui_netSource = LAN_SERVER_SOURCE_FAVORITES;
-    }
-
-    UI_BuildServerDisplayList(UI_SERVER_REBUILD_FORCE);
-    if (ui_netSource != LAN_SERVER_SOURCE_GLOBAL) {
-        UI_StartServerRefresh(qtrue);
-    }
-    trap_Cvar_Set("ui_netSource", va("%d", ui_netSource));
-    return qtrue;
+    return qfalse;
 }

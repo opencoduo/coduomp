@@ -85,40 +85,32 @@ void PM_BeginWeaponChange(int32_t currentWeapon, int32_t nextWeapon)
     if (nextWeapon < 0 || nextWeapon > BG_GetNumWeapons()) {
         return;
     }
-    if (nextWeapon != 0 &&
-        Com_BitCheck(ps->weaponBits, nextWeapon) == qfalse) {
+    if (nextWeapon != 0 && Com_BitCheck(ps->weaponBits, nextWeapon) == qfalse) {
         return;
     }
     if (ps->weaponState == WEAPON_STATE_DROPPING) {
         return;
     }
-    if ((pml.weaponInfo->weaponClass == WEAPCLASS_LMG ||
-         pml.weaponInfo->weaponClass == WEAPCLASS_SPOTTER) &&
-        ((ps->playerStateFlags & PMF_ADS) != 0 ||
-         ps->adsFraction > PM_CHANGE_ADS_EPSILON)) {
+    if ((pml.weaponInfo->weaponClass == WEAPCLASS_LMG || pml.weaponInfo->weaponClass == WEAPCLASS_SPOTTER)
+        && ((ps->playerStateFlags & PMF_ADS) != 0 || ps->adsFraction > PM_CHANGE_ADS_EPSILON)) {
         return;
     }
 
     ps->weaponDelay = 0;
 
-    if (currentWeapon == 0 ||
-        Com_BitCheck(ps->weaponBits, currentWeapon) == qfalse ||
-        ps->grenadeTimeLeft > 0) {
+    if (currentWeapon == 0 || Com_BitCheck(ps->weaponBits, currentWeapon) == qfalse || ps->grenadeTimeLeft > 0) {
         ps->weaponTime = 0;
         ps->weaponState = WEAPON_STATE_DROPPING;
         ps->grenadeTimeLeft = 0;
         PM_SetProneMovementOverride();
-        BG_AddPredictableEventToPlayerstate(EV_REMOVE_WEAPON_ATTACHMENTS,
-                                            currentWeapon, ps);
+        BG_AddPredictableEventToPlayerstate(EV_REMOVE_WEAPON_ATTACHMENTS, currentWeapon, ps);
         return;
     }
 
     currentWeaponInfo = BG_GetInfoForWeapon(currentWeapon);
-    isAltSwitch = nextWeapon != 0 &&
-                  nextWeapon == currentWeaponInfo->altWeapon;
+    isAltSwitch = nextWeapon != 0 && nextWeapon == currentWeaponInfo->altWeapon;
     canPlayLowerAnim = qtrue;
-    if (currentWeaponInfo->clipRequired != 0 &&
-        ps->clips[currentWeaponInfo->clipIndex] == 0) {
+    if (currentWeaponInfo->clipRequired != 0 && ps->clips[currentWeaponInfo->clipIndex] == 0) {
         canPlayLowerAnim = qfalse;
     }
 
@@ -140,12 +132,15 @@ void PM_BeginWeaponChange(int32_t currentWeapon, int32_t nextWeapon)
 
     if (isAltSwitch != qfalse) {
         ps->weaponTime = currentWeaponInfo->altSwitchLowerTime;
+    } else {
+        ps->weaponTime = currentWeaponInfo->lowerTime;
+    }
+
+    if (isAltSwitch != qfalse) {
         altSlot = BG_IsPlayerWeaponInSlot(ps, currentWeapon, qtrue);
         if (altSlot != WEAPSLOT_NONE) {
             BG_SetPlayerWeaponForSlot(ps, altSlot, nextWeapon);
         }
-    } else {
-        ps->weaponTime = currentWeaponInfo->lowerTime;
     }
 }
 

@@ -19,14 +19,9 @@ mnode_t *R_PointInLeaf(const vec3_t point)
     node = tr.world->nodes;
     while (node->contents == R_WORLD_NODE_NO_CELL) {
         const cplane_t *plane = node->data.node.plane;
-        const WIDE_FLOAT distance =
-            (((WIDE_FLOAT)point[2] * plane->normal[2] +
-              (WIDE_FLOAT)point[1] * plane->normal[1]) +
-             (WIDE_FLOAT)point[0] * plane->normal[0]) -
-            (WIDE_FLOAT)plane->dist;
-        node = distance > 0.0f
-                   ? node->data.node.children[0]
-                   : node->data.node.children[1];
+        const WIDE_FLOAT d = (((WIDE_FLOAT)point[2] * plane->normal[2] + (WIDE_FLOAT)point[1] * plane->normal[1]) +
+                              (WIDE_FLOAT)point[0] * plane->normal[0]) - (WIDE_FLOAT)plane->dist;
+        node = d > 0 ? node->data.node.children[0] : node->data.node.children[1];
     }
     return node;
 }
