@@ -62,7 +62,9 @@ float BigFloat(float value)
 int16_t ShortSwap(int16_t value)
 {
     const uint16_t bits = (uint16_t)value;
-    const uint16_t swapped = (uint16_t)((bits << 8U) | (bits >> 8U));
+    uint8_t b1 = bits & 255;
+    uint8_t b2 = (bits >> 8) & 255;
+    const uint16_t swapped = (uint16_t)((b1 << 8) + b2);
     int16_t result;
 
     memcpy(&result, &swapped, sizeof(result));
@@ -77,11 +79,11 @@ int16_t ShortNoSwap(int16_t value)
 int32_t LongSwap(int32_t value)
 {
     const uint32_t bits = (uint32_t)value;
-    const uint32_t swapped =
-        ((bits & UINT32_C(0x000000ff)) << 24U) |
-        ((bits & UINT32_C(0x0000ff00)) << 8U) |
-        ((bits & UINT32_C(0x00ff0000)) >> 8U) |
-        ((bits & UINT32_C(0xff000000)) >> 24U);
+    uint8_t b1 = bits & 255;
+    uint8_t b2 = (bits >> 8) & 255;
+    uint8_t b3 = (bits >> 16) & 255;
+    uint8_t b4 = (bits >> 24) & 255;
+    const uint32_t swapped = ((uint32_t)b1 << 24) + ((uint32_t)b2 << 16) + ((uint32_t)b3 << 8) + b4;
     int32_t result;
 
     memcpy(&result, &swapped, sizeof(result));

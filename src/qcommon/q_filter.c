@@ -42,14 +42,12 @@ static int coduo_filter_toupper(int value)
  * and ':' to '/', and truncates both inputs at MAX_QPATH - 1.
  */
 
-const char *Com_StringContains(const char *haystack, const char *needle,
-                               qboolean caseSensitive)
+const char *Com_StringContains(const char *haystack, const char *needle, qboolean caseSensitive)
 {
-    const int32_t maximumOffset =
-        (int32_t)strlen(haystack) - (int32_t)strlen(needle);
+    const int32_t maximumOffset = (int32_t)strlen(haystack) - (int32_t)strlen(needle);
+    int32_t offset;
 
-    for (int32_t offset = 0; offset <= maximumOffset;
-         ++offset, ++haystack) {
+    for (offset = 0; offset <= maximumOffset; ++offset, ++haystack) {
         int32_t index;
 
         for (index = 0; needle[index] != '\0'; ++index) {
@@ -57,8 +55,7 @@ const char *Com_StringContains(const char *haystack, const char *needle,
                 if (haystack[index] != needle[index]) {
                     break;
                 }
-            } else if (coduo_filter_toupper(haystack[index]) !=
-                       coduo_filter_toupper(needle[index])) {
+            } else if (coduo_filter_toupper(haystack[index]) != coduo_filter_toupper(needle[index])) {
                 break;
             }
         }
@@ -70,151 +67,133 @@ const char *Com_StringContains(const char *haystack, const char *needle,
     return NULL;
 }
 
-qboolean Com_Filter(const char *filter, const char *name,
-                    qboolean caseSensitive)
+qboolean Com_Filter(const char *filter, const char *name, qboolean caseSensitive)
 {
-    char chunk[COM_FILTER_CHUNK_SIZE];
+    char buf[COM_FILTER_CHUNK_SIZE];
+    const char *ptr;
+    int32_t i;
+    qboolean found;
 
-    for (;;) {
-        if (*filter == '\0') {
-            return qtrue;
-        }
-
+    while (*filter) {
         if (*filter == '*') {
-            int32_t chunkLength = 0;
-
-            while (*++filter != '\0' && *filter != '*' && *filter != '?') {
+            filter++;
+            for (i = 0; *filter; i++) {
+                if (*filter == '*' || *filter == '?') {
+                    break;
+                }
                 /* NOT_FROM_ORIGINAL_SOURCE: a literal filter chunk and its
                  * terminator must fit the fixed matching buffer. */
-                if (chunkLength >= COM_FILTER_CHUNK_SIZE - 1) {
+                if (i >= COM_FILTER_CHUNK_SIZE - 1) {
                     return qfalse;
                 }
-                chunk[chunkLength++] = *filter;
+                buf[i] = *filter;
+                filter++;
             }
-            chunk[chunkLength] = '\0';
-
-            if (chunk[0] != '\0') {
-                const char *match =
-                    Com_StringContains(name, chunk, caseSensitive);
-
-                if (match == NULL) {
+            buf[i] = '\0';
+            if (strlen(buf)) {
+                ptr = Com_StringContains(name, buf, caseSensitive);
+                if (!ptr) {
                     return qfalse;
                 }
-                name = match + strlen(chunk);
+                name = ptr + strlen(buf);
             }
-            continue;
-        }
-
-        if (*filter == '?') {
+        } else if (*filter == '?') {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (*name == '\0') {
                 return qfalse;
             }
-            ++filter;
-            ++name;
-            continue;
-        }
+            filter++;
+            name++;
+        } else if (*filter == '[' && *(filter + 1) == '[') {
+            filter++;
+        } else if (*filter == '[') {
+            filter++;
+            found = qfalse;
+            while (*filter && !found) {
+                if (*filter == ']' && *(filter + 1) != ']') {
+                    break;
+                }
+                if (*(filter + 1) == '-' && *(filter + 2) && (*(filter + 2) != ']' || *(filter + 3) == ']')) {
+                    if (caseSensitive) {
+                        const int32_t nameCharacter = (int32_t)(int8_t)(uint8_t)*name;
 
-        if (*filter == '[' && filter[1] == '[') {
-            ++filter;
-            continue;
-        }
-
-        if (*filter == '[') {
-            qboolean matched = qfalse;
-
-            ++filter;
-            while (*filter != '\0' && matched == qfalse &&
-                   (*filter != ']' || filter[1] == ']')) {
-                if (filter[1] == '-' && filter[2] != '\0' &&
-                    (filter[2] != ']' || filter[3] == ']')) {
-                    if (caseSensitive != qfalse) {
-                        const int32_t nameCharacter =
-                            (int32_t)(int8_t)(uint8_t)*name;
-                        if ((int32_t)(int8_t)(uint8_t)*filter <=
-                                nameCharacter &&
-                            nameCharacter <=
-                                (int32_t)(int8_t)(uint8_t)filter[2]) {
-                            matched = qtrue;
+                        if (nameCharacter >= (int32_t)(int8_t)(uint8_t)*filter && nameCharacter <= (int32_t)(int8_t)(uint8_t)*(filter + 2)) {
+                            found = qtrue;
                         }
                     } else {
-                        const int32_t nameCharacter =
-                            coduo_filter_toupper(*name);
+                        const int32_t nameCharacter = coduo_filter_toupper(*name);
 
-                        if (coduo_filter_toupper(*filter) <= nameCharacter &&
-                            nameCharacter <=
-                                coduo_filter_toupper(filter[2])) {
-                            matched = qtrue;
+                        if (nameCharacter >= coduo_filter_toupper(*filter) && nameCharacter <= coduo_filter_toupper(*(filter + 2))) {
+                            found = qtrue;
                         }
                     }
                     filter += 3;
                 } else {
-                    if (caseSensitive != qfalse) {
+                    if (caseSensitive) {
                         if (*filter == *name) {
-                            matched = qtrue;
+                            found = qtrue;
                         }
-                    } else if (coduo_filter_toupper(*filter) ==
-                               coduo_filter_toupper(*name)) {
-                        matched = qtrue;
+                    } else {
+                        if (coduo_filter_toupper(*filter) == coduo_filter_toupper(*name)) {
+                            found = qtrue;
+                        }
                     }
-                    ++filter;
+                    filter++;
                 }
             }
-
-            if (matched == qfalse) {
+            if (!found) {
                 return qfalse;
             }
-            /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            while (*filter != '\0' &&
-                   (*filter != ']' || filter[1] == ']')) {
-                ++filter;
+            while (*filter) {
+                if (*filter == ']' && *(filter + 1) != ']') {
+                    break;
+                }
+                filter++;
             }
+            /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (*filter == '\0') {
                 return qfalse;
             }
-            ++filter;
-            ++name;
-            continue;
-        }
-
-        if (caseSensitive != qfalse) {
-            if (*filter != *name) {
-                return qfalse;
+            filter++;
+            name++;
+        } else {
+            if (caseSensitive) {
+                if (*filter != *name) {
+                    return qfalse;
+                }
+            } else {
+                if (coduo_filter_toupper(*filter) != coduo_filter_toupper(*name)) {
+                    return qfalse;
+                }
             }
-        } else if (coduo_filter_toupper(*filter) !=
-                   coduo_filter_toupper(*name)) {
-            return qfalse;
+            filter++;
+            name++;
         }
-
-        ++filter;
-        ++name;
     }
+    return qtrue;
 }
 
-qboolean Com_FilterPath(const char *filter, const char *name,
-                        qboolean caseSensitive)
+qboolean Com_FilterPath(const char *filter, const char *name, qboolean caseSensitive)
 {
-    char normalizedFilter[MAX_QPATH];
-    char normalizedName[MAX_QPATH];
-    int32_t index;
+    int32_t i;
+    char new_filter[MAX_QPATH];
+    char new_name[MAX_QPATH];
 
-    for (index = 0;
-         index < MAX_QPATH - 1 && filter[index] != '\0';
-         ++index) {
-        normalizedFilter[index] =
-            (filter[index] == '\\' || filter[index] == ':')
-                ? '/'
-                : filter[index];
+    for (i = 0; i < MAX_QPATH - 1 && filter[i]; i++) {
+        if (filter[i] == '\\' || filter[i] == ':') {
+            new_filter[i] = '/';
+        } else {
+            new_filter[i] = filter[i];
+        }
     }
-    normalizedFilter[index] = '\0';
-
-    for (index = 0;
-         index < MAX_QPATH - 1 && name[index] != '\0';
-         ++index) {
-        normalizedName[index] =
-            (name[index] == '\\' || name[index] == ':') ? '/' : name[index];
+    new_filter[i] = '\0';
+    for (i = 0; i < MAX_QPATH - 1 && name[i]; i++) {
+        if (name[i] == '\\' || name[i] == ':') {
+            new_name[i] = '/';
+        } else {
+            new_name[i] = name[i];
+        }
     }
-    normalizedName[index] = '\0';
-
-    return Com_Filter(normalizedFilter, normalizedName, caseSensitive);
+    new_name[i] = '\0';
+    return Com_Filter(new_filter, new_name, caseSensitive);
 }

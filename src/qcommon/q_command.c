@@ -63,41 +63,43 @@ void Cbuf_Init(void)
 
 void Cbuf_AddText(const char *text)
 {
-    const size_t textLength = strlen(text);
+    size_t l;
+
+    l = strlen(text);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (cmd_text.cursize < 0 || cmd_text.maxsize <= cmd_text.cursize ||
-        textLength >= (size_t)(cmd_text.maxsize - cmd_text.cursize)) {
+    if (cmd_text.cursize < 0 || cmd_text.maxsize <= cmd_text.cursize || l >= (size_t)(cmd_text.maxsize - cmd_text.cursize)) {
         Com_Printf("Cbuf_AddText: overflow\n");
         return;
     }
-
-    memcpy(cmd_text.data + cmd_text.cursize, text, textLength);
-    cmd_text.cursize += (int32_t)textLength;
+    memcpy(&cmd_text.data[cmd_text.cursize], text, l);
+    cmd_text.cursize += (int32_t)l;
 }
 
 void Cbuf_InsertText(const char *text)
 {
-    const size_t textLength = strlen(text);
+    size_t textLength;
+    int32_t len;
+    int32_t i;
+    int32_t newSize;
+
+    textLength = strlen(text);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (cmd_text.cursize < 0 || cmd_text.maxsize <= cmd_text.cursize ||
-        textLength >= (size_t)(cmd_text.maxsize - cmd_text.cursize)) {
+    if (cmd_text.cursize < 0 || cmd_text.maxsize <= cmd_text.cursize || textLength >= (size_t)(cmd_text.maxsize - cmd_text.cursize)) {
         Com_Printf("Cbuf_InsertText overflowed\n");
         return;
     }
-    const int32_t insertLength = (int32_t)textLength + 1;
-    const int32_t newSize = cmd_text.cursize + insertLength;
+    len = (int32_t)textLength + 1;
+    newSize = cmd_text.cursize + len;
 
     /* Both authoritative i386 bodies copy overlapping bytes backwards and
      * skip the move when cursize is negative.  A size_t memmove expression
      * would not preserve that corrupt-state behavior on native64. */
-    for (int32_t index = cmd_text.cursize - 1;
-         index >= 0;
-         --index) {
-        cmd_text.data[insertLength + index] = cmd_text.data[index];
+    for (i = cmd_text.cursize - 1; i >= 0; i--) {
+        cmd_text.data[i + len] = cmd_text.data[i];
     }
 
     memcpy(cmd_text.data, text, textLength);
-    cmd_text.data[insertLength - 1] = '\n';
+    cmd_text.data[len - 1] = '\n';
     cmd_text.cursize = newSize;
 }
 
@@ -105,21 +107,18 @@ void Cbuf_ExecuteText(cbufExec_t executionMode, const char *text)
 {
     switch (executionMode) {
     case EXEC_NOW:
-        if (text != NULL && text[0] != '\0') {
+        if (text && strlen(text) > 0) {
             Cmd_ExecuteString(text);
         } else {
             Cbuf_Execute();
         }
-        return;
-
+        break;
     case EXEC_INSERT:
         Cbuf_InsertText(text);
-        return;
-
+        break;
     case EXEC_APPEND:
         Cbuf_AddText(text);
-        return;
-
+        break;
     default:
         /* The leading control byte is present at CoDUOMP.exe 0x00596410 and
          * coduo_lnxded 0x080dcb00. */
@@ -129,47 +128,48 @@ void Cbuf_ExecuteText(cbufExec_t executionMode, const char *text)
 
 void Cbuf_Execute(void)
 {
-    char command[CBUF_COMMAND_CAPACITY];
+    int32_t i;
+    char *text;
+    char line[CBUF_COMMAND_CAPACITY];
+    int32_t quotes;
 
-    while (cmd_text.cursize != 0) {
-        if (cmd_wait != 0) {
-            --cmd_wait;
-            return;
+    while (cmd_text.cursize) {
+        if (cmd_wait) {
+            cmd_wait--;
+            break;
         }
 
-        int32_t quoteCount = 0;
-        int32_t commandLength;
-        for (commandLength = 0;
-             commandLength < cmd_text.cursize;
-             ++commandLength) {
-            const char character = cmd_text.data[commandLength];
-            if (character == '"') {
-                ++quoteCount;
-            }
+        text = (char *)cmd_text.data;
 
-            if ((((quoteCount & 1) == 0) && character == ';') ||
-                character == '\n' || character == '\r') {
+        quotes = 0;
+        for (i = 0; i < cmd_text.cursize; i++) {
+            if (text[i] == '"') {
+                quotes++;
+            }
+            if (!(quotes & 1) && text[i] == ';') {
+                break;
+            }
+            if (text[i] == '\n' || text[i] == '\r') {
                 break;
             }
         }
 
-        if (commandLength > CBUF_COMMAND_CAPACITY - 2) {
-            commandLength = CBUF_COMMAND_CAPACITY - 1;
+        if (i >= (CBUF_COMMAND_CAPACITY - 1)) {
+            i = CBUF_COMMAND_CAPACITY - 1;
         }
 
-        memcpy(command, cmd_text.data, (size_t)commandLength);
-        command[commandLength] = '\0';
+        memcpy(line, text, (size_t)i);
+        line[i] = 0;
 
-        if (commandLength == cmd_text.cursize) {
+        if (i == cmd_text.cursize) {
             cmd_text.cursize = 0;
         } else {
-            ++commandLength;
-            cmd_text.cursize -= commandLength;
-            memmove(cmd_text.data, cmd_text.data + commandLength,
-                    (size_t)(uint32_t)cmd_text.cursize);
+            i++;
+            cmd_text.cursize -= i;
+            memmove(text, text + i, (size_t)(uint32_t)cmd_text.cursize);
         }
 
-        Cmd_ExecuteString(command);
+        Cmd_ExecuteString(line);
     }
 }
 
@@ -177,6 +177,8 @@ void Cmd_Exec_f(void)
 {
     char filename[MAX_QPATH];
     void *fileBuffer;
+    int32_t fileLength;
+    const cvar_t *consoleLockout;
 
     if (Cmd_Argc() != 2) {
         Com_Printf("exec <filename> : execute a script file\n");
@@ -185,7 +187,7 @@ void Cmd_Exec_f(void)
 
     Q_strncpyz(filename, Cmd_Argv(1), (int32_t)sizeof(filename));
     Com_DefaultExtension(filename, (int32_t)sizeof(filename), ".cfg");
-    const int32_t fileLength = FS_ReadFile(filename, &fileBuffer);
+    fileLength = FS_ReadFile(filename, &fileBuffer);
 
     if (fileBuffer == NULL) {
         Com_Printf("couldn't exec %s\n", Cmd_Argv(1));
@@ -193,14 +195,10 @@ void Cmd_Exec_f(void)
     }
 
     Com_Printf("execing %s\n", Cmd_Argv(1));
-    const cvar_t *const consoleLockout =
-        Cvar_FindVar("sv_console_lockout");
+    consoleLockout = Cvar_FindVar("sv_console_lockout");
     if (consoleLockout != NULL && consoleLockout->integer != 0) {
-        const int32_t checksum =
-            (int32_t)Com_BlockChecksum(fileBuffer, fileLength);
-        Cbuf_InsertText(
-            va("say Server exec: %s, size: %i, checksum: %i",
-               filename, fileLength, checksum));
+        const int32_t checksum = (int32_t)Com_BlockChecksum(fileBuffer, fileLength);
+        Cbuf_InsertText(va("say Server exec: %s, size: %i, checksum: %i", filename, fileLength, checksum));
     }
 
     Cbuf_InsertText((const char *)fileBuffer);
@@ -236,20 +234,21 @@ void Cmd_ShowChecksum_f(void)
 
 void Cmd_Vstr_f(void)
 {
-    if (Cmd_Argc() == 2) {
-        Cbuf_InsertText(
-            va("%s\n", Cvar_VariableString(Cmd_Argv(1))));
-    } else {
-        Com_Printf(
-            "vstr <variablename> : execute a variable command\n");
+    const char *v;
+
+    if (Cmd_Argc() != 2) {
+        Com_Printf("vstr <variablename> : execute a variable command\n");
+        return;
     }
+
+    v = Cvar_VariableString(Cmd_Argv(1));
+    Cbuf_InsertText(va("%s\n", v));
 }
 
 void Cmd_Echo_f(void)
 {
-    for (int32_t argumentIndex = 1;
-         argumentIndex < Cmd_Argc();
-         ++argumentIndex) {
+    int32_t argumentIndex;
+    for (argumentIndex = 1; argumentIndex < Cmd_Argc(); ++argumentIndex) {
         Com_Printf("%s ", Cmd_Argv(argumentIndex));
     }
     Com_Printf("\n");
@@ -262,10 +261,10 @@ int32_t Cmd_Argc(void)
 
 const char *Cmd_Argv(int32_t argumentIndex)
 {
-    if ((uint32_t)argumentIndex < (uint32_t)cmd_argc) {
-        return cmd_argv[argumentIndex];
+    if ((uint32_t)argumentIndex >= (uint32_t)cmd_argc) {
+        return "";
     }
-    return "";
+    return cmd_argv[argumentIndex];
 }
 
 void Cmd_ArgvBuffer(int32_t argumentIndex, char *buffer,
@@ -554,12 +553,10 @@ void Cmd_List_f(void)
 {
     const char *filter = Cmd_Argc() > 1 ? Cmd_Argv(1) : NULL;
     int32_t commandCount = 0;
+    cmd_function_t *command;
 
-    for (cmd_function_t *command = cmd_functions;
-         command != NULL;
-         command = command->next) {
-        if (filter == NULL ||
-            Com_Filter(filter, command->name, qfalse) != qfalse) {
+    for (command = cmd_functions; command != NULL; command = command->next) {
+        if (filter == NULL || Com_Filter(filter, command->name, qfalse) != qfalse) {
             Com_Printf("%s\n", command->name);
             ++commandCount;
         }
