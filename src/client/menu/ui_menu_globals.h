@@ -33,12 +33,12 @@ extern menuDef_t *menuStack[MAX_OPEN_MENUS];
  * captureFunc        0x30134d20  0x401c46b8
  * captureData        0x30134d24  0x401c46bc
  * captureItem        0x30134d28  0x401c46c0
- * ui_scrollInfo      0x30133c28  0x401c35f8
+ * scrollInfo      0x30133c28  0x401c35f8
  */
 extern ui_captureFunc_t captureFunc;
 extern void *captureData;
 extern itemDef_t *captureItem;
-extern scrollInfo_t ui_scrollInfo;
+extern scrollInfo_t scrollInfo;
 
 /* Shared key/edit/debug state used by the identical menu input and paint
  * runtime.  The nonmatching ui_* spellings in the UI reconstruction were local

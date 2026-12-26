@@ -115,13 +115,13 @@ qboolean CG_CalcViewValues(void)
 
     /* 0x30041bb0..0x30041c9e: decay the prediction-origin error only for a
      * strictly interior fraction. The timestamp is cleared outside (0,1). */
-    if (cg_errordecay_vmCvar.value > 0.0f) {
+    if (cg_errorDecay.value > 0.0f) {
         int32_t elapsed = coduo_wrap_sub_i32(cg.time, cg.predictedErrorTime);
         float elapsedFloat = (float)elapsed;
         float decay = (float)(
-            ((WIDE_FLOAT)cg_errordecay_vmCvar.value -
+            ((WIDE_FLOAT)cg_errorDecay.value -
              (WIDE_FLOAT)elapsedFloat) /
-            (WIDE_FLOAT)cg_errordecay_vmCvar.value);
+            (WIDE_FLOAT)cg_errorDecay.value);
 
         if (decay > 0.0f && decay < 1.0f) {
             /* Each scaled error stays wide until it has been added to the

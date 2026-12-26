@@ -14,7 +14,7 @@ extern cvar_t *cvar_vars;
 extern uint32_t cvar_modifiedFlags;
 extern cvar_t *com_fixedtime; /* CoDUOMP 0x04927eb8; lnxded 0x084897d4 */
 extern cvar_t *com_timescale; /* CoDUOMP 0x04927ecc; lnxded 0x08488714 */
-extern cvar_t *sv_cheats;
+extern cvar_t *cvar_cheats;
 extern cvar_t *sv_console_lockout;
 
 void Cvar_Init(void);

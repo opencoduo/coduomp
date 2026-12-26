@@ -10,7 +10,7 @@ void RouteHudString(char *text, qboolean rotateScratch)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (!rotateScratch) {
-        Q_strncpyz(cg_trapStringBufferA, text, CG_HUD_STRING_BUFFER_SIZE);
+        Q_strncpyz(cg_trapStringBuffer1, text, CG_HUD_STRING_BUFFER_SIZE);
         return;
     }
 

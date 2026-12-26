@@ -197,12 +197,12 @@ qboolean Com_SoundAliasLoadSpec(const char *sourceFile,
             return 0;
         }
 
-        if (fs_gameDirVar[0] != '\0') {
+        if (fs_levelgamedir[0] != '\0') {
             match = strstr(cursor, "game_");
             if (match != NULL &&
                 strncmp(match + SOUND_ALIAS_GAME_PREFIX_CHARS,
-                        fs_gameDirVar,
-                        strlen(fs_gameDirVar)) == 0) {
+                        fs_levelgamedir,
+                        strlen(fs_levelgamedir)) == 0) {
                 return 0;
             }
         }
@@ -241,13 +241,13 @@ qboolean Com_SoundAliasLoadSpec(const char *sourceFile,
         }
     }
 
-    if (fs_gameDirVar[0] != '\0') {
+    if (fs_levelgamedir[0] != '\0') {
         match = strstr(cursor, "game_");
         if (match != NULL) {
             foundModifier = qtrue;
             if (strncmp(match + SOUND_ALIAS_GAME_PREFIX_CHARS,
-                        fs_gameDirVar,
-                        strlen(fs_gameDirVar)) != 0) {
+                        fs_levelgamedir,
+                        strlen(fs_levelgamedir)) != 0) {
                 return 0;
             }
         }

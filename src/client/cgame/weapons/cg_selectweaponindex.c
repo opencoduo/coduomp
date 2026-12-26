@@ -11,7 +11,7 @@
 // "weaponselect" console handler (0x3003ac90) and the next/prev/slot iterators
 // (0x300475f0, 0x30047820, 0x300478a0, 0x30047960), each of which loads a weapon
 // index from the per-slot byte table at 0x30483708 into EAX and the currently
-// selected weapon index cg_weaponSelect_vmCvar.integer (0x3044034c) into ECX before the call.
+// selected weapon index cg_weaponSelect.integer (0x3044034c) into ECX before the call.
 //
 // ABI (non-default register convention, proven from all five call sites, e.g.
 // 0x3004788e MOVSX EAX,[..+0x30483708] then 0x30047885 MOV ECX,[0x3044034c]):

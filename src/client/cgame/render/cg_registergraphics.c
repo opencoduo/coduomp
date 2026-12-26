@@ -214,7 +214,7 @@ void CG_RegisterGraphics(void)
      * whole PE32 arrays. sizeof preserves those extents on i386 and includes
      * naturally widened pointer members on native hosts. */
     memset(cg_items, 0, sizeof(cg_items));
-    memset(cg_weaponInfos, 0, sizeof(cg_weaponInfos));
+    memset(cg_weapons, 0, sizeof(cg_weapons));
 
     /* " - items" phase banner, then register all item visuals. */
     CG_LoadingString(" - items");

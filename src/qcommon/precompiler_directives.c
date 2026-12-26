@@ -16,7 +16,7 @@ void FreeMemory(void *memory);
 
 /* Original global-define list head at CoDUOMP.exe 0x04927e80; the Linux
  * dedicated parser owns the same process-global list. */
-define_t *pc_globalDefines;
+define_t *globaldefines;
 
 /* NOT_FROM_ORIGINAL_SOURCE: isolate the proved token payload ABI.  Windows
  * stores binary64; Linux stores an x87 TBYTE in the same logical field. */
@@ -330,8 +330,8 @@ qboolean PC_AddGlobalDefine(const char *string)
 {
     define_t *define = PC_DefineFromString(string);
     if (define != NULL) {
-        define->next = pc_globalDefines;
-        pc_globalDefines = define;
+        define->next = globaldefines;
+        globaldefines = define;
     }
     return define != NULL ? qtrue : qfalse;
 }
@@ -342,7 +342,7 @@ qboolean PC_AddGlobalDefine(const char *string)
  * Role name: the botlib PC_RemoveGlobalDefine API. */
 qboolean PC_RemoveGlobalDefine(const char *name)
 {
-    define_t **link = &pc_globalDefines;
+    define_t **link = &globaldefines;
     while (*link != NULL && strcmp((*link)->name, name) != 0)
         link = &(*link)->next;
 
@@ -362,9 +362,9 @@ qboolean PC_RemoveGlobalDefine(const char *name)
  * Role name: the botlib PC_RemoveAllGlobalDefines API. */
 void PC_RemoveAllGlobalDefines(void)
 {
-    while (pc_globalDefines != NULL) {
-        define_t *define = pc_globalDefines;
-        pc_globalDefines = define->next;
+    while (globaldefines != NULL) {
+        define_t *define = globaldefines;
+        globaldefines = define->next;
         PC_FreeDefine(define);
     }
 }
@@ -424,7 +424,7 @@ define_t *PC_CopyDefine(source_t *source,
  * Name: exact same-module Mac symbol PC_AddGlobalDefinesToSource. */
 void PC_AddGlobalDefinesToSource(source_t *source)
 {
-    for (define_t *define = pc_globalDefines; define != NULL;
+    for (define_t *define = globaldefines; define != NULL;
          define = define->next) {
         define_t *copy = PC_CopyDefine(source, define);
         PC_AddDefineToHash(copy, source->defineHash);

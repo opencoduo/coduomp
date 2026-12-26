@@ -26,7 +26,7 @@
  * EAX at the shared epilogue; the early-out paths XOR EAX,EAX). EBX/EDI are
  * callee-saved.
  *
- * The gating global cg_shadows_vmCvar.integer (0x3044fdec) is the shadow
+ * The gating global cg_shadows.integer (0x3044fdec) is the shadow
  * mode flag (idTech cg_shadows): nonzero to attempt a shadow at all, and exactly
  * == 1 selects the blob-decal path taken here (higher values would select the
  * stencil path, which this build does not implement). Its owner label
@@ -95,7 +95,7 @@ qboolean CG_PlayerShadow(float *shadowPlane, centity_t *cent)
 
     *shadowPlane = 0.0f;
 
-    if (cg_shadows_vmCvar.integer == 0)
+    if (cg_shadows.integer == 0)
         return qfalse;
 
     /* Trace straight down from the entity origin (Z dropped by 64) to find ground. */
@@ -117,7 +117,7 @@ qboolean CG_PlayerShadow(float *shadowPlane, centity_t *cent)
     *shadowPlane = traceResult.endpos[2] + 1.0f;
 
     /* Only the blob-shadow mode (== 1) draws a decal; higher modes fall through. */
-    if (cg_shadows_vmCvar.integer != 1)
+    if (cg_shadows.integer != 1)
         return qtrue;
 
     /* EF_DEAD suppresses the blob shadow for this entity. */

@@ -16,8 +16,8 @@ clientConnection_t clc;
 /* Autoupdate connection state. CL_CheckAutoUpdate resolves the address and
  * sets the latch at 0x04e19964; the connect response compares that address and
  * the cl_updateavailable control before setting the update-session flag. */
-qboolean cls_autoupdateServerResolved;       /* original 0x04e19964 */
-qboolean cl_updateStarted;                   /* original 0x0495806c */
+qboolean autoupdateChecked;       /* original 0x04e19964 */
+qboolean autoupdateStarted;                   /* original 0x0495806c */
 qboolean cl_connectedToPureServer;           /* original 0x04958060 */
 
 enum {
@@ -35,7 +35,7 @@ enum {
  * connectionless version query. */
 void CL_CheckAutoUpdate(void)
 {
-    if (cls_autoupdateServerResolved != qfalse)
+    if (autoupdateChecked != qfalse)
         return;
 
     coduo_crt_srand(Com_Milliseconds());
@@ -57,7 +57,7 @@ void CL_CheckAutoUpdate(void)
     if (resolvedServerCount == 0) {
         Com_DPrintf(
             "Couldn't resolve an AutoUpdate Server address.\n");
-        cls_autoupdateServerResolved = qtrue;
+        autoupdateChecked = qtrue;
         return;
     }
 
@@ -85,7 +85,7 @@ void CL_CheckAutoUpdate(void)
 
         if (fallbackOffset == resolvedServerCount) {
             Com_DPrintf("\nFailed to resolve any Auto-update servers.\n");
-            cls_autoupdateServerResolved = qtrue;
+            autoupdateChecked = qtrue;
             return;
         }
     }
@@ -103,7 +103,7 @@ void CL_CheckAutoUpdate(void)
     NET_OutOfBandPrint(NS_CLIENT, cls.autoUpdateServer,
                        "getUpdateInfo \"%s\" \"%s\"\n",
                        "1.51", CODUOMP_PLATFORM_TAG);
-    cls_autoupdateServerResolved = qtrue;
+    autoupdateChecked = qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00413e70..0x00413ee8.
@@ -111,15 +111,15 @@ void CL_CheckAutoUpdate(void)
  * Name and no-argument signature: exact same-module Mac symbol
  * CL_GetAutoUpdate. The Windows optimizer inlines Sys_OpenURL here; the Mac
  * body expresses the original source boundary directly as
- * Sys_OpenURL(cl_updateFiles->string, qtrue). */
+ * Sys_OpenURL(cl_updatefiles->string, qtrue). */
 void CL_GetAutoUpdate(void)
 {
-    if (cls_autoupdateServerResolved == qfalse)
+    if (autoupdateChecked == qfalse)
         return;
-    if (cl_updateFiles->string[0] == '\0')
+    if (cl_updatefiles->string[0] == '\0')
         return;
 
-    Sys_OpenURL(cl_updateFiles->string, qtrue);
+    Sys_OpenURL(cl_updatefiles->string, qtrue);
 }
 
 /* Source: CoDUOMP.exe 0x00415a50..0x00415be8.
@@ -157,8 +157,8 @@ void CL_UpdateInfoPacket(netadr_t address)
 
     (void)Cvar_Set2(
         "cl_updateavailable", Cmd_Argv(1), qtrue);
-    if (cl_updateAvailable->string == NULL ||
-        Q_stricmp(cl_updateAvailable->string, "1") != 0) {
+    if (cl_updateavailable->string == NULL ||
+        Q_stricmp(cl_updateavailable->string, "1") != 0) {
         return;
     }
 
@@ -249,11 +249,11 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
             return;
         }
 
-        if (cls_autoupdateServerResolved != qfalse &&
+        if (autoupdateChecked != qfalse &&
             NET_CompareAdr(clc.serverAddress, cls.autoUpdateServer) !=
                 qfalse &&
-            cl_updateAvailable->integer != 0) {
-            cl_updateStarted = qtrue;
+            cl_updateavailable->integer != 0) {
+            autoupdateStarted = qtrue;
         }
 
         /* _ftol2 low dword (0x00412ce3..0x00412cf1). */

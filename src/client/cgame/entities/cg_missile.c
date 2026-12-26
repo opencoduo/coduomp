@@ -69,8 +69,8 @@ void CG_Missile(centity_t *cent /* EBX */)
     if (cent->currentState.weapon > bg_numWeapons)
         cent->currentState.weapon = 0;
 
-    /* 0x3001ede8: wi = &cg_weaponInfos[weaponIndex] (IMUL idx,0x1c4; ADD base). */
-    cgWeaponInfo_t *wi = &cg_weaponInfos[cent->currentState.weapon];
+    /* 0x3001ede8: wi = &cg_weapons[weaponIndex] (IMUL idx,0x1c4; ADD base). */
+    cgWeaponInfo_t *wi = &cg_weapons[cent->currentState.weapon];
 
     /* 0x3001edfa: play the muzzle-flash local sound when this weapon defines one.
      * ECX = &cent->lerpOrigin (channel object), EAX = wi->flashSound (soundName),

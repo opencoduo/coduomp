@@ -24,10 +24,10 @@
 // cgame_syscall(CG_SE_TRANSLATE_REFERENCE /* 0x38 */, raw). On a hit (non-null) that translated
 // pointer is returned directly. On a miss (0), the behavior mirrors the sibling
 // CG_GetTranslatedVoiceChatString (0x3003a150) exactly:
-//   - cl_languagewarnings_vmCvar.integer == 0: return a plain strcpy of the raw string in
+//   - cg_languagewarnings.integer == 0: return a plain strcpy of the raw string in
 //     the static result buffer cg_translatedLocationString.
-//   - cl_languagewarnings_vmCvar.integer != 0: emit a diagnostic — a fatal BG_AnimParseError(7,...)
-//     when cl_languagewarningsaserrors_vmCvar.integer is set, otherwise a Com_Printf warning — then
+//   - cg_languagewarnings.integer != 0: emit a diagnostic — a fatal BG_AnimParseError(7,...)
+//     when cg_languagewarningsaserrors.integer is set, otherwise a Com_Printf warning — then
 //     return an "^1UNLOCALIZED(^7" + raw + "^1)^7" placeholder in that same buffer.
 //
 // Naming: adopted from the same-module (cgame_mp) PPC name bank
@@ -102,9 +102,9 @@ const char *CG_GetTranslatedLocationString(int32_t locationIndex)
         }
     }
 
-    /* 0x300310fb..0x30031102: if cl_languagewarnings_vmCvar.integer is 0, just copy the raw
+    /* 0x300310fb..0x30031102: if cg_languagewarnings.integer is 0, just copy the raw
      * location string into the static buffer and return it (JZ 0x300311c2). */
-    if (cl_languagewarnings_vmCvar.integer == 0) {
+    if (cg_languagewarnings.integer == 0) {
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         size_t rawLength = strlen(raw);
         size_t copyLength = rawLength;
@@ -125,7 +125,7 @@ const char *CG_GetTranslatedLocationString(int32_t locationIndex)
 
     /* 0x30031108..0x30031121: reporting enabled — emit the diagnostic. raw is the
      * %s argument in both branches (pushed once at 0x3003110f). */
-    if (cl_languagewarningsaserrors_vmCvar.integer != 0) {
+    if (cg_languagewarningsaserrors.integer != 0) {
         /* 0x30031112..0x30031119: Com_Error(7, "Could not translate map
          * location string \"%s\"", raw). Level 7 is a raw com_error code not covered
          * by the ERR_* enum in this build (PUSH 0x7 at 0x30031117). */

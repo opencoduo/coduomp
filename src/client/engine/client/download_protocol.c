@@ -21,7 +21,7 @@ enum {
 
 /* Original Win32 storage at 0x04ad3d00. During an autoupdate download this
  * retains the single update filename until CL_DownloadsComplete launches it. */
-char cl_updateFileName[MAX_QPATH];
+char autoupdateFilename[MAX_QPATH];
 /* Original 0x0389fce8. This remembers that the aborting state was already
  * reported while the server completes the WWW-download abort handshake. */
 static qboolean cl_wwwDownloadAbortReported;
@@ -76,7 +76,7 @@ void CL_WWWDownload(void)
         cls.staticDownload.downloadTempName[0] = '\0';
 
         if (cls.wwwDownloadDisconnected != 0) {
-            if (cl_updateStarted == qfalse) {
+            if (autoupdateStarted == qfalse) {
                 Cbuf_AddText("reconnect\n");
                 clc.wwwDownloadActive = qfalse;
                 CL_NextDownload();
@@ -178,13 +178,13 @@ void CL_DownloadsComplete(void)
 {
     (void)Cvar_Set2("ui_dl_running", "0", qtrue);
 
-    if (cl_updateStarted != qfalse) {
-        if (strlen(cl_updateFileName) >=
+    if (autoupdateStarted != qfalse) {
+        if (strlen(autoupdateFilename) >=
             CL_UPDATE_FILE_NAME_MINIMUM_LENGTH) {
             const char *const updateDirectory =
                 FS_ShiftStr("ni]Zm^l", CL_UPDATE_PATH_SHIFT);
             const char *const updatePath =
-                va("%s/%s", updateDirectory, cl_updateFileName);
+                va("%s/%s", updateDirectory, autoupdateFilename);
 
             if (cls.wwwDownloadDisconnected != 0) {
                 cls.wwwDownloadDisconnected = 0;
@@ -193,7 +193,7 @@ void CL_DownloadsComplete(void)
             Sys_StartProcess(updatePath, qtrue);
         }
 
-        cl_updateStarted = qfalse;
+        autoupdateStarted = qfalse;
         if (cls.wwwDownloadDisconnected == 0)
             CL_Disconnect(qtrue);
         cls.wwwDownloadDisconnected = 0;
@@ -219,10 +219,10 @@ void CL_DownloadsComplete(void)
 
     (void)Cvar_Set2(
         "r_uiFullScreen", "0", qtrue);
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         CL_ShutdownAll();
         Hunk_Clear();
-    } else if (coduo_cgameVm != NULL) {
+    } else if (cgvm != NULL) {
         return;
     }
 
@@ -243,7 +243,7 @@ void CL_DownloadsComplete(void)
 void CL_BeginDownload(const char *localName, const char *remoteName)
 {
     const qboolean authorizedUpdate =
-        cl_updateStarted != qfalse &&
+        autoupdateStarted != qfalse &&
         NET_CompareAdrSigned(
             &clc.serverAddress, &cls.autoUpdateServer) == 0;
 
@@ -359,29 +359,29 @@ void CL_InitDownloads(void)
     cls.wwwDownloadDisconnected = 0;
     CL_ClearStaticDownload();
 
-    if (cl_updateStarted != qfalse &&
+    if (autoupdateStarted != qfalse &&
         NET_CompareAdrSigned(
             &clc.serverAddress, &cls.autoUpdateServer) == 0) {
         /* A short update list completes without the pak checks. */
-        if (strlen(cl_updateFiles->string) >=
+        if (strlen(cl_updatefiles->string) >=
             CL_UPDATE_FILE_NAME_MINIMUM_LENGTH) {
             strncpy(
-                cl_updateFileName, cl_updateFiles->string,
-                sizeof(cl_updateFileName) - 1);
-            cl_updateFileName[sizeof(cl_updateFileName) - 1] = '\0';
+                autoupdateFilename, cl_updatefiles->string,
+                sizeof(autoupdateFilename) - 1);
+            autoupdateFilename[sizeof(autoupdateFilename) - 1] = '\0';
 
             strncpy(
                 clc.downloadList,
                 va("@%s/%s@%s/%s",
-                   updateDirectory, cl_updateFiles->string,
-                   updateDirectory, cl_updateFiles->string),
+                   updateDirectory, cl_updatefiles->string,
+                   updateDirectory, cl_updatefiles->string),
                 sizeof(clc.downloadList) - 1);
             clc.downloadList[sizeof(clc.downloadList) - 1] = '\0';
             cls.state = CA_CONNECTED;
             CL_NextDownload();
             return;
         }
-    } else if (sv_running->integer == 0 &&
+    } else if (com_sv_running->integer == 0 &&
                cl_allowDownload->integer != 0 &&
                cl_serverAllowDownload->integer != 0) {
         /* Nothing to download completes directly; the missing-pak report

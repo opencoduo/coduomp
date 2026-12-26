@@ -12,7 +12,7 @@
 //
 // Proven instruction-by-instruction:
 //
-//   3002b370 a1 4c c1 48 30   MOV EAX,[0x3048c14c]   EAX = cg_gameBoldMessageWidth_vmCvar.integer
+//   3002b370 a1 4c c1 48 30   MOV EAX,[0x3048c14c]   EAX = cg_gameBoldMessageWidth.integer
 //   3002b375 50               PUSH EAX               cgame_syscall arg3 = that global
 //   3002b376 51               PUSH ECX               cgame_syscall arg2 = caller's ECX arg
 //   3002b377 6a 03            PUSH 0x3               cgame_syscall command = CG_BOLD_GAME_MESSAGE (id 3)
@@ -23,7 +23,7 @@
 // Argument shape (3 dwords pushed, caller-cleaned): id 3, then the ECX register
 // argument, then the .data global at 0x3048c14c. The ECX-in convention makes the
 // wrapper itself __fastcall; the first (and only) user parameter arrives in ECX
-// and is forwarded verbatim. The trailing global cg_gameBoldMessageWidth_vmCvar.integer
+// and is forwarded verbatim. The trailing global cg_gameBoldMessageWidth.integer
 // (0x3048c14c) is referenced ONLY by this wrapper (refs=1) and is .data-initialized
 // to 0; its role is not proven, so it stays a mechanical global.
 //
@@ -39,7 +39,7 @@
 // it, but the original engine command's return contract is not needed or assumed.
 int32_t CG_BoldGameMessage(const char *message /* ECX */)
 {
-    return coduo_int32_from_bits((uint32_t)trap_BoldGameMessage(message, cg_gameBoldMessageWidth_vmCvar.integer));
+    return coduo_int32_from_bits((uint32_t)trap_BoldGameMessage(message, cg_gameBoldMessageWidth.integer));
 }
 
 /* 0x3002b390 (Mac symbol CG_DeathMessage): print an obituary line with its

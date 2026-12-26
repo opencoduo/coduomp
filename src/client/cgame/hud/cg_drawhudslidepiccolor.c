@@ -8,14 +8,14 @@
 //
 // CG_DrawPlayerCompassBack — draw shader `hShader` as a 2D stretch-pic in `color`,
 // with the rect `rect` (a float[4] = {x, y, width, height}) transformed by the HUD
-// "slide" animation fraction cg_hudCompassSize_vmCvar.value (0x3048c4a8) before the usual
+// "slide" animation fraction cg_hudCompassSize.value (0x3048c4a8) before the usual
 // virtual-640x480 -> real-screen scaling. It is a near-identical sibling of
 // CG_DrawStretchPicColor (0x30032050): both set the 2D draw color from a float[4]
 // (r,g,b,a) via trap_R_SetColor (cgame trap 72), draw the shader as a stretch-pic
 // with full-image texcoords (0,0,1,1), and reset the draw color to nothing with
 // trap_R_SetColor(NULL) via a tail call. The only difference is the coordinate
 // transform: instead of a plain screenXScale/screenYScale scale, each of x/y/w/h is
-// first blended by cg_hudCompassSize_vmCvar.value to produce a slide-in animation, then scaled.
+// first blended by cg_hudCompassSize.value to produce a slide-in animation, then scaled.
 //
 // Register/stack ABI (Ghidra __usercall): the rect pointer arrives in EAX; the two
 // remaining arguments are on the stack. Proven by the sole caller at 0x300324ae
@@ -29,7 +29,7 @@
 //   ADD ESP,8                                 ; caller cleans the two stack args
 //
 // Machine-code proof (E = entry ESP; after SUB ESP,0x10 the frame base is E-0x10;
-// slide = cg_hudCompassSize_vmCvar.value). Four products are stored into the local frame:
+// slide = cg_hudCompassSize.value). Four products are stored into the local frame:
 //   x  @E-0x4 : FLD [rect+0]; FSUB [-25.0]; FMUL [slide]; FSUB [25.0]; FMUL [Xscale]
 //               = (((rect[0] - (-25.0)) * slide) - 25.0) * screenXScale
 //   y  @E-0x8 : FLD [rect+4]; FSUB [345.0]; FMUL [slide]; FADD [345.0];
@@ -64,7 +64,7 @@
 // that BG helper computes and returns a float bob factor, whereas this function sets
 // a draw color, draws a stretch-pic, and resets the color (two trap-72 calls plus a
 // trap-73 draw). Name resolved by behavior/call-graph as a HUD-slide colored-pic
-// drawer, the cg_hudCompassSize_vmCvar.value-animated sibling of CG_DrawStretchPicColor. Exact
+// drawer, the cg_hudCompassSize.value-animated sibling of CG_DrawStretchPicColor. Exact
 // CoD source symbol unproven (same-module PPC bank exposes no matching entry at this
 // address); role name used with an uncertainty note.
 
@@ -74,19 +74,19 @@ void CG_DrawPlayerCompassBack(const rectDef_t *rect, qhandle_t hShader,
     /* Constants from .rdata (natural-form): -25.0 (0x3007be9c), 25.0 (0x3007be98),
      * 345.0 (0x3007be94), 160.0 (0x3007be90), 1.0 (0x3007bce0). */
     const float x = (float)(((((WIDE_FLOAT)rect->x - (-25.0L)) *
-                              (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value) -
+                              (WIDE_FLOAT)cg_hudCompassSize.value) -
                              25.0L) * (WIDE_FLOAT)cgs.screenXScale);
     const WIDE_FLOAT yAnchor =
         (((WIDE_FLOAT)rect->y - 345.0L) *
-         (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value) + 345.0L;
+         (WIDE_FLOAT)cg_hudCompassSize.value) + 345.0L;
     const WIDE_FLOAT ySlide =
-        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) * 160.0L;
+        ((WIDE_FLOAT)cg_hudCompassSize.value - 1.0L) * 160.0L;
     const float y = (float)((yAnchor - ySlide) *
                             (WIDE_FLOAT)cgs.screenYScale);
-    const float w = (float)((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+    const float w = (float)((WIDE_FLOAT)cg_hudCompassSize.value *
                             (WIDE_FLOAT)rect->w *
                             (WIDE_FLOAT)cgs.screenXScale);
-    const float h = (float)((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+    const float h = (float)((WIDE_FLOAT)cg_hudCompassSize.value *
                             (WIDE_FLOAT)rect->h *
                             (WIDE_FLOAT)cgs.screenYScale);
 

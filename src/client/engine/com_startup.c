@@ -486,7 +486,7 @@ void Com_Init(char *commandLine)
                CODUOMP_DISPLAY_BUILD_DATE, CODUOMP_DISPLAY_BUILD_TIME,
                CODUOMP_GIT_REVISION);
 
-    if (setjmp(com_abortFrame) != 0) {
+    if (setjmp(abortframe) != 0) {
         Com_ErrorCleanup();
         Sys_Error("Error during initialization");
     }
@@ -612,8 +612,8 @@ void Com_Init(char *commandLine)
     com_speeds = Cvar_Get("com_speeds", "0", 0);
     sv_paused = Cvar_Get("sv_paused", "0", CVAR_ROM);
     cl_paused = Cvar_Get("cl_paused", "0", CVAR_ROM);
-    sv_running = Cvar_Get("sv_running", "0", CVAR_ROM);
-    cl_running = Cvar_Get("cl_running", "0", CVAR_ROM);
+    com_sv_running = Cvar_Get("sv_running", "0", CVAR_ROM);
+    com_cl_running = Cvar_Get("cl_running", "0", CVAR_ROM);
     com_introPlayed =
         Cvar_Get("com_introplayed", "0", CVAR_ARCHIVE);
     com_animCheck = Cvar_Get("com_animCheck", "0", 0);
@@ -638,7 +638,7 @@ void Com_Init(char *commandLine)
                     CODUOMP_DISPLAY_PRODUCT, CODUOMP_DISPLAY_VERSION,
                     Com_GetBuildVersion(), CODUOMP_PLATFORM_TAG),
                  CVAR_ROM);
-    com_shortVersion =
+    com_shortversion =
         Cvar_Get("shortversion", "1.51",
                  CVAR_ROM | CVAR_SERVERINFO);
 

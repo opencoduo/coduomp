@@ -71,12 +71,12 @@ void DObjTraceModelParts(const DObj *obj, const vec3_t start,
                          const vec3_t end, int32_t contentsMask,
                          dobj_trace_result_t *trace);
 
-extern int32_t dobj_skelCacheKey;
-extern int32_t dobjLastAllocatedIndex;
-extern uint16_t serverDObjHandleByEntity[DOBJ_SERVER_HANDLE_COUNT];
-extern uint8_t dobjAllocState[DOBJ_ALLOC_STATE_BYTES];
-extern DObj dobjPool[DOBJ_POOL_COUNT];
-extern uint16_t clientDObjHandleByEntity[DOBJ_CLIENT_HANDLE_COUNT];
+extern int32_t com_skelTimeStamp;
+extern int32_t objHint;
+extern uint16_t serverObjMap[DOBJ_SERVER_HANDLE_COUNT];
+extern uint8_t objAlloced[DOBJ_ALLOC_STATE_BYTES];
+extern DObj objBuf[DOBJ_POOL_COUNT];
+extern uint16_t clientObjMap[DOBJ_CLIENT_HANDLE_COUNT];
 extern qboolean comDObjInitialized;
 
 void Com_InitDObj(void);

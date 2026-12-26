@@ -38,7 +38,7 @@
  *   - if cg.lockedViewFace != 0                -> same bare return. (JNZ 0x3001c0f6)
  *   - if cg.screenReadyState != 0    -> jump to the fade-overlay tail
  *     (0x3001c0f1: CG_DrawScreenFadeOverlay then return). (JNZ 0x3001c0f1)
- *   - if cg_draw2D_vmCvar.integer == 0    -> same fade-overlay tail; the flag
+ *   - if cg_draw2D.integer == 0    -> same fade-overlay tail; the flag
  *     must be SET to proceed to drawing. (JZ 0x3001c0f1)
  *
  * Always-run pre-pass once past the guards (0x3001c015..0x3001c01f):
@@ -49,7 +49,7 @@
  *     returns directly, skipping the fade-overlay tail. (0x3001c02f..0x3001c037)
  *   - PM_TYPE_SPECTATOR (4): CG_DrawSpectator(); CG_DrawSpectatorHud();
  *     CG_DrawChatMessages(); then the scoreboard gate: if
- *     cg_drawStatus_vmCvar.integer == 0 jump straight to the scoreboard tail
+ *     cg_drawStatus.integer == 0 jump straight to the scoreboard tail
  *     at 0x3001c091 (skipping the overlay/hud-elem block), else jump to
  *     CG_DrawHudElems() at 0x3001c08c (skipping Menu_PaintAll + lagometer).
  *     (0x3001c038..0x3001c055)
@@ -60,7 +60,7 @@
  *   - dead states (psPmType >= 6): JGE skips straight to the common tail.
  *
  * Common tail from 0x3001c074:
- *   CG_DrawChatMessages(); then if cg_drawStatus_vmCvar.integer != 0:
+ *   CG_DrawChatMessages(); then if cg_drawStatus.integer != 0:
  *     Menu_PaintAll(); CG_DrawLagometer(); (fall into) CG_DrawHudElems();
  *   else jump past those to the scoreboard block. (The SPECTATOR branch's
  *   0x3001c08c entry lands on CG_DrawHudElems() only; its 0x3001c091 entry lands
@@ -111,7 +111,7 @@ void CG_Draw2D(void)
         return; /* bare RET at 0x3001c0f6 */
     }
     if (cg.screenReadyState != 0 ||
-        cg_draw2D_vmCvar.integer == 0) {
+        cg_draw2D.integer == 0) {
         CG_DrawFlashFade(); /* fade-overlay tail at 0x3001c0f1 */
         return;
     }
@@ -134,7 +134,7 @@ void CG_Draw2D(void)
         CG_DrawSpectator();
         CG_DrawCrosshairNames();
         CG_DrawChatMessages();
-        if (cg_drawStatus_vmCvar.integer != 0) {
+        if (cg_drawStatus.integer != 0) {
             /* JMP 0x3001c08c: draw hud elements only, skip Menu_PaintAll +
              * lagometer, then continue into the scoreboard block. */
             CG_DrawHudElems();
@@ -145,12 +145,12 @@ void CG_Draw2D(void)
         /* alive/playing states 0..3 (PM_TYPE_NORMAL..PM_TYPE_UFO). */
         CG_DrawCrosshair();
         CG_DrawCrosshairNames();
-        if (cg_drawStatus_vmCvar.integer != 0) {
+        if (cg_drawStatus.integer != 0) {
             CG_DrawWeaponSelect();
         }
         /* fall through to the common tail below. */
         CG_DrawChatMessages(); /* 0x3001c074 */
-        if (cg_drawStatus_vmCvar.integer != 0) {
+        if (cg_drawStatus.integer != 0) {
             Menu_PaintAll();
             CG_DrawTimedMenus();
             CG_DrawHudElems();
@@ -158,7 +158,7 @@ void CG_Draw2D(void)
     } else {
         /* dead states (psPmType >= 6): JGE straight to the common tail. */
         CG_DrawChatMessages(); /* 0x3001c074 */
-        if (cg_drawStatus_vmCvar.integer != 0) {
+        if (cg_drawStatus.integer != 0) {
             Menu_PaintAll();
             CG_DrawTimedMenus();
             CG_DrawHudElems();

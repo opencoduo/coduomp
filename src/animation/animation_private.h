@@ -22,32 +22,32 @@ fileData_t *FS_GetDataForFile(const char *base, const char *path,
 void xmodel_compat_optimize_loaded_surfs(
     XModelSurfsData *surfs, xmodel_asset_alloc_fn alloc);
 
-extern int32_t xanim_poolHighWaterCount;
-extern int32_t xanim_poolUsedCount;
-extern XAnimInfo xanim_pool[XANIM_POOL_NODE_COUNT];
+extern int32_t xanim_highWater;
+extern int32_t xanim_inUse;
+extern XAnimInfo xanim_infoPoolNodes[XANIM_POOL_NODE_COUNT];
 extern uint16_t xanim_endNotifyHandle;
-extern XAnimTree *xanim_currentTree;
+extern XAnimTree *xanim_curTree;
 extern float xanim_evalCurrentTime;
-extern int16_t xanim_evalCurrentFrame;
-extern uint16_t xanim_evalRootHandle;
-extern int16_t xanim_evalStartFrame;
-extern float xanim_evalStartTime;
+extern int16_t xanim_serverNowFrame;
+extern uint16_t xanim_evalRootName;
+extern int16_t xanim_evalFromFrame;
+extern float xanim_evalBaseTime;
 extern float xanim_evalTimeStep;
-extern float xanim_evalTime;
-extern int16_t xanim_evalWindowFrame;
-extern float xanim_evalWindowTime;
-extern int32_t xanim_deferredNotifyCount;
+extern float xanim_noteTime;
+extern int16_t xanim_serverLastFrame;
+extern float xanim_notifyEndTime;
+extern int32_t xanim_clientNotifyCount;
 extern xanim_deferred_notify_t
-    xanim_deferredNotifies[XANIM_DEFERRED_NOTIFY_CAPACITY];
+    xanim_notifyList[XANIM_DEFERRED_NOTIFY_CAPACITY];
 extern int32_t xanim_evalPartCount;
-extern uint32_t xanim_evalPartBits[DOBJ_PART_BITSET_WORD_COUNT];
-extern uint32_t xanim_evalSkipBits[DOBJ_PART_BITSET_WORD_COUNT];
-extern uint8_t xanim_evalLeafOutputMode;
+extern uint32_t xanim_usedBits[DOBJ_PART_BITSET_WORD_COUNT];
+extern uint32_t xanim_ignoreBits[DOBJ_PART_BITSET_WORD_COUNT];
+extern uint8_t xanim_leafOutputMode;
 extern int32_t xanim_evalPoolWeightSelector;
 extern DObj *xanim_currentEvalState;
 extern int32_t xanim_evalChildCount;
-extern XModel **xanim_evalChildRefs;
-extern size_t xanim_evalPartBytes;
+extern XModel **xanim_animChildRefs;
+extern size_t xanim_bytes;
 extern uint16_t xanim_rootTreeHandle;
 extern uint16_t xanimDefaultPartRemapHandle;
 

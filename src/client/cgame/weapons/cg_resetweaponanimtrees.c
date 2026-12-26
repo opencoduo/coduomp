@@ -11,8 +11,8 @@
 //
 // NAMING: the .mcode header guess "Script_ExecOnCvarIntValue" is REJECTED. It is a
 // size-only match (win size 0xd4 == matched size 0xd4). This body accesses no cvar
-// and no script VM: it reads bg_numWeapons (0x30134cd4), the cg_weaponInfos value
-// array (0x30413744 == &cg_weaponInfos[1], stride 0x1c4), the bg_weaponInfos pointer
+// and no script VM: it reads bg_numWeapons (0x30134cd4), the cg_weapons value
+// array (0x30413744 == &cg_weapons[1], stride 0x1c4), the bg_weaponInfos pointer
 // array (0x30134cd8), and the caller's playerState clips[] — i.e. a cgame-side
 // weapon XAnim-tree reset, not a cvar-gated script action. The macOS/PPC function
 // with the exact CG_ResetWeaponAnimTrees symbol has
@@ -31,15 +31,15 @@
 //   30042fc9  MOV EBP,[ESP+0x18]        EBP = ps (arg0)
 //   30042fce  MOV ESI,1                 ESI = weaponIndex = 1
 //   30042fd3  CMP EAX,ESI ; JL 0x3004308e   bg_numWeapons < 1 -> return
-//   30042fdd  MOV EDI,0x30413744        EDI = &cg_weaponInfos[1]
+//   30042fdd  MOV EDI,0x30413744        EDI = &cg_weapons[1]
 //   -- loop head (0x30042fe2) --
-//   30042fe2  MOV EAX,[EDI]             EAX = cg_weaponInfos[i].overlayDObj (record +0x0)
+//   30042fe2  MOV EAX,[EDI]             EAX = cg_weapons[i].overlayDObj (record +0x0)
 //   30042fe4  TEST EAX,EAX ; JZ 0x30043078   no overlay DObj -> skip this weapon
 //   30042fec  PUSH EAX ; PUSH 0xb5 ; CALL [0x30085e9c]   EBX = trap(0xb5, overlayDObj)
 //   30042ff8  MOV EBX,EAX              EBX = runtime XAnim tree (returned)
 //   30042ffa  local0 = 0
 //   30043002  PUSH local0 ; PUSH 0 ; PUSH EBX ; PUSH 0x8a ; CALL   trap(0x8a, EBX, 0, 0)
-//   30043015  MOV ECX,[EDI+0x4]        ECX = cg_weaponInfos[i].animRates[ROOT]
+//   30043015  MOV ECX,[EDI+0x4]        ECX = cg_weapons[i].animRates[ROOT]
 //   -- build trap(0x8f) args (last push = first arg) --
 //   30043018  PUSH 0                   flagD = 0
 //   3004301a  PUSH 1                   flagC = 1
@@ -63,7 +63,7 @@
 //   -- loop tail (0x30043078) --
 //   30043078  MOV EAX,[0x30134cd4]     reload bg_numWeapons
 //   3004307d  INC ESI                  ++weaponIndex
-//   3004307e  ADD EDI,0x1c4            advance to next cg_weaponInfos record
+//   3004307e  ADD EDI,0x1c4            advance to next cg_weapons record
 //   30043084  CMP ESI,EAX ; JLE 0x30042fe2   continue while weaponIndex <= count
 //   30043090  ADD ESP,0x10 ; RET       plain RET (cdecl; caller cleans arg0)
 //
@@ -74,7 +74,7 @@
 
 #include <stdint.h>
 
-#include "client/cgame/globals.h"          /* bg_numWeapons, bg_weaponInfos, cg_weaponInfos,
+#include "client/cgame/globals.h"          /* bg_numWeapons, bg_weaponInfos, cg_weapons,
                                * cgWeaponInfo_t, cgame_syscall */
 #include "client/cgame/client_recovered.h" /* weaponInfo_t, playerState_t,
                                * CG_DOBJ_GET_TREE, CG_XANIM_CLEAR_TREE_GOAL_WEIGHTS, CG_XANIM_SET_GOAL_WEIGHT,
@@ -90,7 +90,7 @@ void CG_ResetWeaponAnimTrees(playerState_t *ps)
     /* bg_numWeapons is re-read each iteration (matches the two 0x30134cd4 loads);
      * the loop runs weaponIndex = 1..bg_numWeapons with a signed compare. */
     for (weaponIndex = 1; weaponIndex <= bg_numWeapons; ++weaponIndex) {
-        cgWeaponInfo_t *record = &cg_weaponInfos[weaponIndex];
+        cgWeaponInfo_t *record = &cg_weapons[weaponIndex];
 
         struct DObj_s *overlayDObj = record->viewDObjSelf; /* MOV EAX,[EDI] on i386 */
         if (overlayDObj == 0)

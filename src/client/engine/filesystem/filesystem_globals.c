@@ -6,7 +6,7 @@ int32_t fs_checksumFeed;
 
 /* Original Win32 active game-directory buffer at 0x0492d0e0. Empty or null
  * game arguments to FS_BuildOSPath_Internal resolve through this buffer. */
-char fs_currentGameDir[FS_PACK_NAME_SIZE];
+char fs_gamedir[FS_PACK_NAME_SIZE];
 
 /* Original Win32 filesystem cvar pointers. FS_Startup at 0x00430800 assigns
  * every slot from the correspondingly named Cvar_Get result. */
@@ -15,16 +15,16 @@ cvar_t *fs_cdpath;          /* 0x049290b4 */
 cvar_t *fs_restrict;        /* 0x049311e0 */
 cvar_t *fs_debug;
 cvar_t *fs_basepath;        /* 0x04935420 */
-cvar_t *fs_ignoreLocalized; /* 0x04935424 */
+cvar_t *fs_skipLocalized; /* 0x04935424 */
 cvar_t *fs_game;            /* 0x04935428 */
 cvar_t *fs_homepath;        /* 0x04939560 */
 cvar_t *fs_basegame;        /* 0x0492d0c0 */
 
 /* Source: CoDUOMP.exe 0x04935320 and 0x04939460. Startup and restart retain
- * the accepted base/game cvar strings here. The separate fs_gameDirVar at
+ * the accepted base/game cvar strings here. The separate fs_levelgamedir at
  * 0x04935200 is cleared after the initial filesystem validation. */
-char fs_savedBasePath[FS_PACK_NAME_SIZE];
-char fs_savedGame[FS_PACK_NAME_SIZE];
+char lastValidBase[FS_PACK_NAME_SIZE];
+char lastValidGame[FS_PACK_NAME_SIZE];
 
 /* Original Win32 filesystem search-path head at 0x0389fcfc and the optional
  * test checksum at 0x04935308. */
@@ -35,7 +35,7 @@ int32_t fs_packFiles; /* original 0x0389fd0c */
 /* Source: CoDUOMP.exe 0x04935300 (.bss). File-open entry points set this
  * per-frame flag; Com_Frame samples and clears it for the statmon disk-access
  * warning. It is distinct from the outstanding FS_ReadFile allocation count. */
-qboolean fs_fileAccessed;
+qboolean fs_fileAccess;
 
 /* Source: CoDUOMP.exe 0x0389fd00. Loose non-pack asset directories are
  * indexed into this linked list by FS_AddNonPackFileDirectory_Internal. */
@@ -65,7 +65,7 @@ int32_t fs_loadStack; /* original 0x0493542c */
 
 /* Source: CoDUOMP.exe 0x04935200..0x049352ff (.bss). Opening a BSP records
  * the selected pack or directory's game name for later map-path consumers. */
-char fs_gameDirVar[FS_PACK_NAME_SIZE];
+char fs_levelgamedir[FS_PACK_NAME_SIZE];
 
 /* Source: CoDUOMP.exe 0x049311e4 and 0x04935440..0x0493943f (.bss).
  * FS_PureServerSetLoadedPaks installs up to 4096 checksums here;

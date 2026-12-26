@@ -85,40 +85,40 @@ enum {
  * field. */
 cvar_t *showpackets;
 cvar_t *net_profile;
-loopback_t net_loopbacks[NET_LOOPBACK_QUEUE_COUNT]; /* 0x0491cda0 */
+loopback_t loopbacks[NET_LOOPBACK_QUEUE_COUNT]; /* 0x0491cda0 */
 
 /* Original Win32 socket state. SOCKET is pointer-width on Win64; retaining
  * its native type avoids narrowing the platform handle. Retail Windows uses
  * zero for a closed endpoint. Native POSIX uses -1 so descriptor zero remains
  * a valid socket. */
-static net_socket_handle_t netIpSocket =
+static net_socket_handle_t ip_socket =
     NET_CLOSED_SOCKET_HANDLE;                 /* original 0x009d04f4 */
-static net_socket_handle_t netIpxSocket =
+static net_socket_handle_t ipx_socket =
     NET_CLOSED_SOCKET_HANDLE;                 /* original 0x009cf310 */
-static qboolean netUsingSocks;                /* original 0x0389fdd4 */
+static qboolean usingSocks;                /* original 0x0389fdd4 */
 static cvar_t *netSocksEnabled;               /* original 0x009cf2f4 */
 static cvar_t *netSocksServer;                /* original 0x009d04f0 */
-static cvar_t *netSocksPort;                  /* original 0x009cf35c */
-static cvar_t *netSocksUsername;              /* original 0x009cf314 */
-static cvar_t *netSocksPassword;              /* original 0x009d04f8 */
+static cvar_t *net_socksPort;                  /* original 0x009cf35c */
+static cvar_t *net_socksUsername;              /* original 0x009cf314 */
+static cvar_t *net_socksPassword;              /* original 0x009d04f8 */
 static cvar_t *netNoUdp;                      /* original 0x009d04fc */
 static cvar_t *netNoIpx;                      /* original 0x009cf30c */
-static net_socket_handle_t netSocksSocket =
+static net_socket_handle_t socks_socket =
     NET_CLOSED_SOCKET_HANDLE;                 /* original 0x009cf2f8 */
 static qboolean netWinsockInitialized;        /* original 0x0389fdd0 */
 static qboolean netNetworkingEnabled;         /* original 0x0389fdd8 */
 #if defined(_WIN32)
 static WSADATA netWinsockData;                /* original 0x009d0360 */
 #endif
-static struct sockaddr_in netSocksRelayAddress;
+static struct sockaddr_in socksRelayAddr;
                                                 /* original 0x009cf2fc */
-static uint8_t netSocksSendBuffer[
+static uint8_t socksBuf[
     NET_SOCKS_SEND_BUFFER_BYTES];
                                                 /* original 0x009cf360 */
-static uint8_t sysLocalIpAddresses[
+static uint8_t localIP[
     NET_LOCAL_IP_ADDRESS_COUNT][NET_IPV4_ADDRESS_BYTES];
                                                 /* original 0x009cf318 */
-static int32_t sysLocalIpAddressCount;           /* original 0x009cf358 */
+static int32_t numIP;           /* original 0x009cf358 */
 
 /* Winsock owns the 14-byte SOCKADDR_IPX layout. The modern Unix targets do
  * not expose AF_IPX, but retaining the typed record keeps address conversion
@@ -394,8 +394,8 @@ qboolean Sys_GetPacket(netadr_t *address, msg_t *message)
          socketIndex < NET_PLATFORM_SOCKET_COUNT; ++socketIndex) {
         const net_socket_handle_t socketHandle =
             socketIndex == NET_PLATFORM_IP_SOCKET
-                ? netIpSocket
-                : netIpxSocket;
+                ? ip_socket
+                : ipx_socket;
         if (socketHandle == NET_CLOSED_SOCKET_HANDLE)
             continue;
 
@@ -433,10 +433,10 @@ qboolean Sys_GetPacket(netadr_t *address, msg_t *message)
                    sizeof(sourceAddress.ipv4.sin_zero));
         }
 
-        if (netUsingSocks != qfalse &&
+        if (usingSocks != qfalse &&
             socketIndex == NET_PLATFORM_IP_SOCKET &&
             memcmp(
-                &sourceAddress.ipv4, &netSocksRelayAddress,
+                &sourceAddress.ipv4, &socksRelayAddr,
                 (size_t)sourceAddressLength) == 0) {
             if (received < NET_SOCKS_UDP_HEADER_BYTES ||
                 message->data[0] != 0 ||
@@ -517,11 +517,11 @@ void Sys_SendPacket(int32_t length, const void *data, netadr_t address)
     switch (address.type) {
     case NA_BROADCAST:
     case NA_IP:
-        socketHandle = netIpSocket;
+        socketHandle = ip_socket;
         break;
     case NA_IPX:
     case NA_BROADCAST_IPX:
-        socketHandle = netIpxSocket;
+        socketHandle = ipx_socket;
         break;
     default:
         Com_Error(ERR_FATAL,
@@ -545,26 +545,26 @@ void Sys_SendPacket(int32_t length, const void *data, netadr_t address)
     int32_t sendLength = length;
     const struct sockaddr *destination = &socketAddress.generic;
 
-    if (netUsingSocks != qfalse && address.type == NA_IP) {
+    if (usingSocks != qfalse && address.type == NA_IP) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (length > NET_SOCKS_SEND_BUFFER_BYTES - NET_SOCKS_UDP_HEADER_BYTES) {
             Com_Printf("Sys_SendPacket: SOCKS packet length %i exceeds staging capacity\n", length);
             return;
         }
-        netSocksSendBuffer[0] = 0;
-        netSocksSendBuffer[1] = 0;
-        netSocksSendBuffer[2] = 0;
-        netSocksSendBuffer[3] = 1;
-        memcpy(&netSocksSendBuffer[4], address.ip, sizeof(address.ip));
-        memcpy(&netSocksSendBuffer[8], &address.port,
+        socksBuf[0] = 0;
+        socksBuf[1] = 0;
+        socksBuf[2] = 0;
+        socksBuf[3] = 1;
+        memcpy(&socksBuf[4], address.ip, sizeof(address.ip));
+        memcpy(&socksBuf[8], &address.port,
                sizeof(address.port));
-        memcpy(&netSocksSendBuffer[NET_SOCKS_UDP_HEADER_BYTES],
+        memcpy(&socksBuf[NET_SOCKS_UDP_HEADER_BYTES],
                data, (size_t)length);
 
-        sendData = netSocksSendBuffer;
+        sendData = socksBuf;
         sendLength += NET_SOCKS_UDP_HEADER_BYTES;
         destination =
-            (const struct sockaddr *)&netSocksRelayAddress;
+            (const struct sockaddr *)&socksRelayAddr;
     }
 
 #if defined(_WIN32)
@@ -650,10 +650,10 @@ qboolean Sys_IsLANAddress(netadr_t address)
     }
 
     for (int32_t index = 0;
-         index < sysLocalIpAddressCount; ++index) {
-        if (address.ip[0] == sysLocalIpAddresses[index][0] &&
-            address.ip[1] == sysLocalIpAddresses[index][1] &&
-            address.ip[2] == sysLocalIpAddresses[index][2]) {
+         index < numIP; ++index) {
+        if (address.ip[0] == localIP[index][0] &&
+            address.ip[1] == localIP[index][1] &&
+            address.ip[2] == localIP[index][2]) {
             return qtrue;
         }
     }
@@ -666,13 +666,13 @@ qboolean Sys_IsLANAddress(netadr_t address)
 void Sys_ShowIP(void)
 {
     for (int32_t index = 0;
-         index < sysLocalIpAddressCount; ++index) {
+         index < numIP; ++index) {
         Com_Printf(
             "IP: %i.%i.%i.%i\n",
-            sysLocalIpAddresses[index][0],
-            sysLocalIpAddresses[index][1],
-            sysLocalIpAddresses[index][2],
-            sysLocalIpAddresses[index][3]);
+            localIP[index][0],
+            localIP[index][1],
+            localIP[index][2],
+            localIP[index][3]);
     }
 }
 
@@ -828,11 +828,11 @@ static qboolean coduomp_net_socks_send_all(const uint8_t *data, size_t length)
 
     while (transferred < length) {
 #if defined(_WIN32)
-        const int32_t result = send(netSocksSocket,
+        const int32_t result = send(socks_socket,
                                     (const char *)&data[transferred],
                                     (int32_t)(length - transferred), 0);
 #else
-        const ssize_t result = send(netSocksSocket, &data[transferred],
+        const ssize_t result = send(socks_socket, &data[transferred],
                                     length - transferred, 0);
 #endif
         if (result < 0) {
@@ -855,11 +855,11 @@ static qboolean coduomp_net_socks_receive_exact(uint8_t *data, size_t length)
 
     while (transferred < length) {
 #if defined(_WIN32)
-        const int32_t result = recv(netSocksSocket,
+        const int32_t result = recv(socks_socket,
                                     (char *)&data[transferred],
                                     (int32_t)(length - transferred), 0);
 #else
-        const ssize_t result = recv(netSocksSocket, &data[transferred],
+        const ssize_t result = recv(socks_socket, &data[transferred],
                                     length - transferred, 0);
 #endif
         if (result < 0) {
@@ -885,14 +885,14 @@ static void NET_OpenSocks(int32_t port)
 {
     uint8_t message[NET_SOCKS_CONTROL_BUFFER_BYTES];
 
-    netUsingSocks = qfalse;
+    usingSocks = qfalse;
     Com_Printf("Opening connection to SOCKS server.\n");
 
-    netSocksSocket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    socks_socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 #if defined(_WIN32)
-    if (netSocksSocket == INVALID_SOCKET) {
+    if (socks_socket == INVALID_SOCKET) {
 #else
-    if (netSocksSocket == -1) {
+    if (socks_socket == -1) {
 #endif
         Com_Printf(
             "WARNING: NET_OpenSocks: socket: %s\n",
@@ -908,7 +908,7 @@ static void NET_OpenSocks(int32_t port)
      */
     const int32_t noSigPipe = NET_SOCKET_OPTION_ENABLED;
     if (setsockopt(
-            netSocksSocket, SOL_SOCKET, SO_NOSIGPIPE,
+            socks_socket, SOL_SOCKET, SO_NOSIGPIPE,
             &noSigPipe, sizeof(noSigPipe)) == -1) {
         Com_Printf(
             "WARNING: NET_OpenSocks: setsockopt SO_NOSIGPIPE: %s\n",
@@ -939,10 +939,10 @@ static void NET_OpenSocks(int32_t port)
     memcpy(&serverAddress.sin_addr, host->h_addr_list[0],
            sizeof(serverAddress.sin_addr));
     serverAddress.sin_port =
-        htons((uint16_t)netSocksPort->integer);
+        htons((uint16_t)net_socksPort->integer);
 
     if (connect(
-            netSocksSocket,
+            socks_socket,
             (const struct sockaddr *)&serverAddress,
             sizeof(serverAddress)) != 0) {
         Com_Printf(
@@ -952,8 +952,8 @@ static void NET_OpenSocks(int32_t port)
     }
 
     const qboolean useAuthentication =
-        netSocksUsername->string[0] != '\0' ||
-        netSocksPassword->string[0] != '\0';
+        net_socksUsername->string[0] != '\0' ||
+        net_socksPassword->string[0] != '\0';
     message[0] = NET_SOCKS_VERSION;
     int32_t greetingLength;
     if (useAuthentication != qfalse) {
@@ -986,9 +986,9 @@ static void NET_OpenSocks(int32_t port)
 
     if (message[1] == NET_SOCKS_METHOD_USERNAME_PASSWORD) {
         const size_t usernameLength =
-            strlen(netSocksUsername->string);
+            strlen(net_socksUsername->string);
         const size_t passwordLength =
-            strlen(netSocksPassword->string);
+            strlen(net_socksPassword->string);
         const size_t credentialCapacity =
             sizeof(message) - NET_SOCKS_AUTH_FIXED_BYTES;
 
@@ -1002,12 +1002,12 @@ static void NET_OpenSocks(int32_t port)
 
         message[0] = NET_SOCKS_AUTH_VERSION;
         message[1] = (uint8_t)usernameLength;
-        memcpy(&message[2], netSocksUsername->string,
+        memcpy(&message[2], net_socksUsername->string,
                usernameLength);
         message[2 + usernameLength] =
             (uint8_t)passwordLength;
         memcpy(&message[3 + usernameLength],
-               netSocksPassword->string, passwordLength);
+               net_socksPassword->string, passwordLength);
 
         const size_t authRequestLength =
             usernameLength + passwordLength +
@@ -1068,14 +1068,14 @@ static void NET_OpenSocks(int32_t port)
             NET_SOCKS_IPV4_REPLY_BYTES - NET_SOCKS_REPLY_HEADER_BYTES) == qfalse)
         goto failed;
 
-    memset(&netSocksRelayAddress, 0,
-           sizeof(netSocksRelayAddress));
-    netSocksRelayAddress.sin_family = AF_INET;
-    memcpy(&netSocksRelayAddress.sin_addr,
-           &message[4], sizeof(netSocksRelayAddress.sin_addr));
-    memcpy(&netSocksRelayAddress.sin_port,
-           &message[8], sizeof(netSocksRelayAddress.sin_port));
-    netUsingSocks = qtrue;
+    memset(&socksRelayAddr, 0,
+           sizeof(socksRelayAddr));
+    socksRelayAddr.sin_family = AF_INET;
+    memcpy(&socksRelayAddr.sin_addr,
+           &message[4], sizeof(socksRelayAddr.sin_addr));
+    memcpy(&socksRelayAddr.sin_port,
+           &message[8], sizeof(socksRelayAddr.sin_port));
+    usingSocks = qtrue;
     return;
 
 failed:
@@ -1083,11 +1083,11 @@ failed:
      * leaving the SOCKS control socket open; this cleanup releases it and
      * marks the handle closed so later state checks see a coherent value. */
 #if defined(_WIN32)
-    closesocket(netSocksSocket);
+    closesocket(socks_socket);
 #else
-    close(netSocksSocket);
+    close(socks_socket);
 #endif
-    netSocksSocket = NET_CLOSED_SOCKET_HANDLE;
+    socks_socket = NET_CLOSED_SOCKET_HANDLE;
 }
 
 /* Source: CoDUOMP.exe 0x0046d990..0x0046dae1.
@@ -1115,14 +1115,14 @@ static void Sys_GetLocalIP(void)
     if (host->h_addrtype != AF_INET)
         return;
 
-    sysLocalIpAddressCount = 0;
-    while (sysLocalIpAddressCount <
+    numIP = 0;
+    while (numIP <
                NET_LOCAL_IP_ADDRESS_COUNT &&
-           host->h_addr_list[sysLocalIpAddressCount] != NULL) {
+           host->h_addr_list[numIP] != NULL) {
         const uint8_t *address = (const uint8_t *)
-            host->h_addr_list[sysLocalIpAddressCount];
+            host->h_addr_list[numIP];
         memcpy(
-            sysLocalIpAddresses[sysLocalIpAddressCount],
+            localIP[numIP],
             address, NET_IPV4_ADDRESS_BYTES);
 
         uint32_t networkAddress;
@@ -1138,7 +1138,7 @@ static void Sys_GetLocalIP(void)
                       NET_IPV4_OCTET_MASK),
             (int32_t)(hostAddress & NET_IPV4_OCTET_MASK));
 
-        ++sysLocalIpAddressCount;
+        ++numIP;
     }
 }
 
@@ -1160,8 +1160,8 @@ static void NET_OpenIP(void)
     for (int32_t portOffset = 0;
          portOffset < NET_PORT_RETRY_COUNT; ++portOffset) {
         const int32_t port = basePort + portOffset;
-        netIpSocket = Sys_OpenIPSocket(netIp->string, port);
-        if (netIpSocket == NET_CLOSED_SOCKET_HANDLE)
+        ip_socket = Sys_OpenIPSocket(netIp->string, port);
+        if (ip_socket == NET_CLOSED_SOCKET_HANDLE)
             continue;
 
         Cvar_SetValue("net_port", (float)port);
@@ -1272,7 +1272,7 @@ static void NET_OpenIPX(void)
 {
     cvar_t *const netPort = Cvar_Get(
         "net_port", va("%i", NET_DEFAULT_PORT), CVAR_LATCH);
-    netIpxSocket = Sys_OpenIPXSocket(netPort->integer);
+    ipx_socket = Sys_OpenIPXSocket(netPort->integer);
 }
 
 /* Source: CoDUOMP.exe 0x0046dd20..0x0046de68.
@@ -1309,25 +1309,25 @@ static qboolean NET_GetCvars(void)
     netSocksServer = Cvar_Get(
         "net_socksServer", "", CVAR_ARCHIVE | CVAR_LATCH);
 
-    if (netSocksPort != NULL &&
-        netSocksPort->modified != qfalse) {
+    if (net_socksPort != NULL &&
+        net_socksPort->modified != qfalse) {
         modified = qtrue;
     }
-    netSocksPort = Cvar_Get(
+    net_socksPort = Cvar_Get(
         "net_socksPort", "1080", CVAR_ARCHIVE | CVAR_LATCH);
 
-    if (netSocksUsername != NULL &&
-        netSocksUsername->modified != qfalse) {
+    if (net_socksUsername != NULL &&
+        net_socksUsername->modified != qfalse) {
         modified = qtrue;
     }
-    netSocksUsername = Cvar_Get(
+    net_socksUsername = Cvar_Get(
         "net_socksUsername", "", CVAR_ARCHIVE | CVAR_LATCH);
 
-    if (netSocksPassword != NULL &&
-        netSocksPassword->modified != qfalse) {
+    if (net_socksPassword != NULL &&
+        net_socksPassword->modified != qfalse) {
         modified = qtrue;
     }
-    netSocksPassword = Cvar_Get(
+    net_socksPassword = Cvar_Get(
         "net_socksPassword", "", CVAR_ARCHIVE | CVAR_LATCH);
 
     return modified;
@@ -1363,33 +1363,33 @@ void NET_Config(qboolean enableNetworking)
 
     if (closeSockets != qfalse) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        netUsingSocks = qfalse;
-        if (netIpSocket != NET_CLOSED_SOCKET_HANDLE &&
-            netIpSocket != NET_INVALID_SOCKET_HANDLE) {
+        usingSocks = qfalse;
+        if (ip_socket != NET_CLOSED_SOCKET_HANDLE &&
+            ip_socket != NET_INVALID_SOCKET_HANDLE) {
 #if defined(_WIN32)
-            closesocket(netIpSocket);
+            closesocket(ip_socket);
 #else
-            close(netIpSocket);
+            close(ip_socket);
 #endif
-            netIpSocket = NET_CLOSED_SOCKET_HANDLE;
+            ip_socket = NET_CLOSED_SOCKET_HANDLE;
         }
-        if (netSocksSocket != NET_CLOSED_SOCKET_HANDLE &&
-            netSocksSocket != NET_INVALID_SOCKET_HANDLE) {
+        if (socks_socket != NET_CLOSED_SOCKET_HANDLE &&
+            socks_socket != NET_INVALID_SOCKET_HANDLE) {
 #if defined(_WIN32)
-            closesocket(netSocksSocket);
+            closesocket(socks_socket);
 #else
-            close(netSocksSocket);
+            close(socks_socket);
 #endif
-            netSocksSocket = NET_CLOSED_SOCKET_HANDLE;
+            socks_socket = NET_CLOSED_SOCKET_HANDLE;
         }
-        if (netIpxSocket != NET_CLOSED_SOCKET_HANDLE &&
-            netIpxSocket != NET_INVALID_SOCKET_HANDLE) {
+        if (ipx_socket != NET_CLOSED_SOCKET_HANDLE &&
+            ipx_socket != NET_INVALID_SOCKET_HANDLE) {
 #if defined(_WIN32)
-            closesocket(netIpxSocket);
+            closesocket(ipx_socket);
 #else
-            close(netIpxSocket);
+            close(ipx_socket);
 #endif
-            netIpxSocket = NET_CLOSED_SOCKET_HANDLE;
+            ipx_socket = NET_CLOSED_SOCKET_HANDLE;
         }
     }
 

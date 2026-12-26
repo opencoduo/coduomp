@@ -9,7 +9,7 @@
 // (eFlags |= EF_NODRAW) and append an EV_ITEM_PICKUP predictable event carrying
 // the item's modelindex to cg.predictedPlayerState, so the local player sees the
 // pickup a frame before the server snapshot confirms it. This is the textbook
-// Quake3/CoD CG_TouchItem: cg_predictItems_vmCvar.integer gate + BG_PlayerTouchesItem +
+// Quake3/CoD CG_TouchItem: cg_predictItems.integer gate + BG_PlayerTouchesItem +
 // miscTime dedup + BG_CanItemBeGrabbed + BG_AddPredictableEventToPlayerstate.
 //
 // Naming: the .mcode header carries the SIZE-GUESS name "AxisCopy" (matched only
@@ -57,8 +57,8 @@ _Static_assert(offsetof(centity_t, miscTime) == 0x1fc,
 
 void CG_TouchItem(centity_t *cent)
 {
-    // 30035680..30035687: if (!cg_predictItems_vmCvar.integer) return;
-    if (!cg_predictItems_vmCvar.integer) {
+    // 30035680..30035687: if (!cg_predictItems.integer) return;
+    if (!cg_predictItems.integer) {
         return;
     }
 

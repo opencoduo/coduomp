@@ -22,29 +22,29 @@ xanim_notify_fraction_t XAnimGetNotifyFracLeaf(float notifyTime)
 {
     int32_t frameDelta;
 
-    if (xanim_evalWindowTime == 1.0f) {
+    if (xanim_notifyEndTime == 1.0f) {
         return 1.0f;
     }
 
-    if (xanim_evalCurrentTime < xanim_evalWindowTime) {
+    if (xanim_evalCurrentTime < xanim_notifyEndTime) {
         if (notifyTime < xanim_evalCurrentTime) {
-            frameDelta = (int32_t)xanim_evalWindowFrame -
-                         (int32_t)xanim_evalStartFrame + 1;
-        } else if (xanim_evalWindowTime <= notifyTime) {
-            frameDelta = (int32_t)xanim_evalWindowFrame -
-                         (int32_t)xanim_evalStartFrame;
+            frameDelta = (int32_t)xanim_serverLastFrame -
+                         (int32_t)xanim_evalFromFrame + 1;
+        } else if (xanim_notifyEndTime <= notifyTime) {
+            frameDelta = (int32_t)xanim_serverLastFrame -
+                         (int32_t)xanim_evalFromFrame;
         } else {
             return 1.0f;
         }
     } else {
         if ((xanim_evalCurrentTime <= notifyTime &&
              xanim_evalCurrentTime != 1.0f) ||
-            notifyTime < xanim_evalWindowTime) {
+            notifyTime < xanim_notifyEndTime) {
             return 1.0f;
         }
 
-        frameDelta = (int32_t)xanim_evalWindowFrame -
-                     (int32_t)xanim_evalStartFrame;
+        frameDelta = (int32_t)xanim_serverLastFrame -
+                     (int32_t)xanim_evalFromFrame;
     }
 
 #if   (defined(__i386__) || defined(__x86_64__)) && \
@@ -63,14 +63,14 @@ xanim_notify_fraction_t XAnimGetNotifyFracLeaf(float notifyTime)
                          : [fraction] "=m"(fraction)
                          : [frameDelta] "m"(frameDelta),
                            [notifyTime] "m"(notifyTime),
-                           [startTime] "m"(xanim_evalStartTime),
+                           [startTime] "m"(xanim_evalBaseTime),
                            [timeStep] "m"(xanim_evalTimeStep)
                          : "st", "st(1)", "memory");
     return fraction;
 #else
     /* Non-x87 targets retain the source operation graph using native C
      * arithmetic and its explicit binary64 boundary. */
-    double fraction = (double)notifyTime - (double)xanim_evalStartTime;
+    double fraction = (double)notifyTime - (double)xanim_evalBaseTime;
     fraction = (double)frameDelta + fraction;
     fraction /= (double)xanim_evalTimeStep;
     return fraction;
@@ -86,7 +86,7 @@ xanim_notify_fraction_t XAnimGetNotifyFracLeaf(float notifyTime)
 xanim_notify_fraction_t XAnimGetNotifyFracServer(XAnimInfo *node,
                                                   XAnimEntry *entry)
 {
-    if (xanim_evalRootHandle == 0 || node->notifyName == 0) {
+    if (xanim_evalRootName == 0 || node->notifyName == 0) {
         return 1.0f;
     }
 
@@ -94,7 +94,7 @@ xanim_notify_fraction_t XAnimGetNotifyFracServer(XAnimInfo *node,
         if (node->notifyChildIndex == 0) {
             return XAnimGetNotifyFracLeaf(1.0f);
         }
-        entry = &xanim_currentTree->sourceTree
+        entry = &xanim_curTree->sourceTree
                      ->entries[node->notifyChildIndex];
     }
 

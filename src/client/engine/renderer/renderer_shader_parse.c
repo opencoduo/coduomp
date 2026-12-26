@@ -42,17 +42,17 @@ enum {
 /* Original shader-parser scratch storage at 0x038802d0 and 0x03880478. A
  * parsed or cloned shader redirects its live stage pointers into this
  * eight-stage bank before GeneratePermanentShader consumes it. */
-shader_t rendererParsedShader; /* 0x038802d0 */
+shader_t shader; /* 0x038802d0 */
 uint8_t
-    rendererShaderRequirements[SHADER_REQUIREMENT_COUNT]; /* 0x03880468 */
+    rendererPrerequisites[SHADER_REQUIREMENT_COUNT]; /* 0x03880468 */
 shaderStage_t
-    rendererParsedShaderStages[R_MAX_SHADER_STAGES]; /* 0x03880478 */
-static texModInfo_t rendererParsedShaderTexMods
+    stages[R_MAX_SHADER_STAGES]; /* 0x03880478 */
+static texModInfo_t texMods
     [R_MAX_SHADER_STAGES]
     [R_MAX_TEXTURE_UNITS]
     [R_MAX_TEXTURE_MODIFIERS]; /* 0x0387bed0 */
 static shader_t
-    *rendererShaderHashTable[R_SHADER_HASH_SIZE]; /* 0x038838b8 */
+    *hashTable[R_SHADER_HASH_SIZE]; /* 0x038838b8 */
 
 typedef struct shader_text_hash_node_s {
     char *definitionText;
@@ -73,13 +73,13 @@ _Static_assert(sizeof(shader_text_hash_node_t) == 0x08,
 /* Original combined shader-text pointer at 0x038878b8 and 4096-bucket
  * definition index at 0x0397a6c0. The buckets point into the combined text;
  * their collision nodes are recovered with the index builder at 0x00503f30. */
-static char *rendererShaderText;
+static char *s_shaderText;
 /* Original collision-node bank 0x038b71c0..0x0397a6c0. The 0xc3500-byte
  * i386 range contains exactly 100000 two-pointer records. */
 static shader_text_hash_node_t
-    rendererShaderTextHashNodes[R_MAX_SHADER_STRING_POINTERS];
+    shaderStringPointerList[R_MAX_SHADER_STRING_POINTERS];
 static shader_text_hash_node_t
-    rendererShaderTextHashTable[R_SHADER_HASH_SIZE]; /* 0x0397a6c0 */
+    shaderChecksumLookup[R_SHADER_HASH_SIZE]; /* 0x0397a6c0 */
 
 typedef struct shader_multitexture_collapse_rule_s {
     uint32_t firstBlendBits;
@@ -190,12 +190,12 @@ void BuildShaderChecksumLookup(void)
     size_t collisionNodeCount = 0;
     qboolean excessiveBraceDepth = qfalse;
 
-    memset(rendererShaderTextHashTable, 0,
-           sizeof(rendererShaderTextHashTable));
-    if (rendererShaderText == NULL)
+    memset(shaderChecksumLookup, 0,
+           sizeof(shaderChecksumLookup));
+    if (s_shaderText == NULL)
         return;
 
-    parseCursor = rendererShaderText;
+    parseCursor = s_shaderText;
     for (;;) {
         char *definitionText;
         char *token;
@@ -226,7 +226,7 @@ void BuildShaderChecksumLookup(void)
             excessiveBraceDepth = qfalse;
         }
 
-        bucket = &rendererShaderTextHashTable[
+        bucket = &shaderChecksumLookup[
             R_GenerateShaderHashValue(token)];
         if (bucket->definitionText == NULL) {
             bucket->definitionText = definitionText;
@@ -241,7 +241,7 @@ void BuildShaderChecksumLookup(void)
                     "too many shaders");
             }
 
-            node = &rendererShaderTextHashNodes[
+            node = &shaderStringPointerList[
                 collisionNodeCount++];
             node->definitionText = definitionText;
             node->next = bucket->next;
@@ -313,13 +313,13 @@ void ScanAndLoadShaderFiles(void)
         }
     }
 
-    rendererShaderText = ri.Hunk_Alloc(
+    s_shaderText = ri.Hunk_Alloc(
         (size_t)(shaderTextLength + fileCount * 2));
     for (int32_t fileIndex = 0;
          fileIndex < fileCount;
          ++fileIndex) {
-        strcat(rendererShaderText, "\n");
-        strcat(rendererShaderText, fileBuffers[fileIndex]);
+        strcat(s_shaderText, "\n");
+        strcat(s_shaderText, fileBuffers[fileIndex]);
     }
 
     for (int32_t fileIndex = fileCount - 1;
@@ -339,21 +339,21 @@ void ScanAndLoadShaderFiles(void)
  * CreateDefaultShader. */
 void CreateDefaultShader(void)
 {
-    shaderStage_t *const stage = &rendererParsedShaderStages[0];
+    shaderStage_t *const stage = &stages[0];
     textureBundle_t *const bundle = &stage->bundle[0];
 
-    memset(&rendererParsedShader, 0,
-           sizeof(rendererParsedShader));
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
-    strncpy(rendererParsedShader.name, "<default>",
-            sizeof(rendererParsedShader.name) - 1);
-    rendererParsedShader.name[
-        sizeof(rendererParsedShader.name) - 1] = '\0';
+    memset(&shader, 0,
+           sizeof(shader));
+    memset(stages, 0,
+           sizeof(stages));
+    strncpy(shader.name, "<default>",
+            sizeof(shader.name) - 1);
+    shader.name[
+        sizeof(shader.name) - 1] = '\0';
 
-    rendererParsedShader.lightmapIndex = LIGHTMAP_NONE;
-    rendererParsedShader.flags = SHADER_FLAG_DEFAULTED;
-    rendererParsedShader.surfaceFlags = SURF_NOIMPACT;
+    shader.lightmapIndex = LIGHTMAP_NONE;
+    shader.flags = SHADER_FLAG_DEFAULTED;
+    shader.surfaceFlags = SURF_NOIMPACT;
     stage->flags = SHADER_STAGE_ACTIVE;
     bundle->image[0] = tr.defaultImage;
     bundle->texCoordComponentCount =
@@ -370,17 +370,17 @@ void CreateDefaultShader(void)
  * CreateShadowShader. */
 void CreateShadowShader(void)
 {
-    memset(&rendererParsedShader, 0,
-           sizeof(rendererParsedShader));
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
-    strncpy(rendererParsedShader.name, "<stencil shadow>",
-            sizeof(rendererParsedShader.name) - 1);
-    rendererParsedShader.name[
-        sizeof(rendererParsedShader.name) - 1] = '\0';
+    memset(&shader, 0,
+           sizeof(shader));
+    memset(stages, 0,
+           sizeof(stages));
+    strncpy(shader.name, "<stencil shadow>",
+            sizeof(shader.name) - 1);
+    shader.name[
+        sizeof(shader.name) - 1] = '\0';
 
-    rendererParsedShader.lightmapIndex = LIGHTMAP_NONE;
-    rendererParsedShader.sort = SHADER_SORT_STENCIL_SHADOW;
+    shader.lightmapIndex = LIGHTMAP_NONE;
+    shader.sort = SHADER_SORT_STENCIL_SHADOW;
     tr.stencilShadowShader = FinishShader();
 }
 
@@ -391,24 +391,24 @@ void CreateShadowShader(void)
  * renderer path: yellow when optimization is enabled, white otherwise. */
 void CreateShowTrisShader(void)
 {
-    shaderStage_t *const stage = &rendererParsedShaderStages[0];
+    shaderStage_t *const stage = &stages[0];
     textureBundle_t *const bundle = &stage->bundle[0];
     const uint8_t identityLight =
         (uint8_t)tr.identityLightByte;
 
-    memset(&rendererParsedShader, 0,
-           sizeof(rendererParsedShader));
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
-    strncpy(rendererParsedShader.name, "<showtris>",
-            sizeof(rendererParsedShader.name) - 1);
-    rendererParsedShader.name[
-        sizeof(rendererParsedShader.name) - 1] = '\0';
+    memset(&shader, 0,
+           sizeof(shader));
+    memset(stages, 0,
+           sizeof(stages));
+    strncpy(shader.name, "<showtris>",
+            sizeof(shader.name) - 1);
+    shader.name[
+        sizeof(shader.name) - 1] = '\0';
 
-    rendererParsedShader.lightmapIndex = LIGHTMAP_NONE;
-    rendererParsedShader.flags = SHADER_FLAG_NO_FOG;
-    rendererParsedShader.surfaceFlags = SURF_NOIMPACT;
-    rendererParsedShader.cullType = CT_TWO_SIDED;
+    shader.lightmapIndex = LIGHTMAP_NONE;
+    shader.flags = SHADER_FLAG_NO_FOG;
+    shader.surfaceFlags = SURF_NOIMPACT;
+    shader.cullType = CT_TWO_SIDED;
 
     stage->flags = SHADER_STAGE_ACTIVE;
     bundle->image[0] = tr.whiteImage;
@@ -433,24 +433,24 @@ void CreateShowTrisShader(void)
  * CreateShowImagesShader. */
 void CreateShowImagesShader(void)
 {
-    shaderStage_t *const stage = &rendererParsedShaderStages[0];
+    shaderStage_t *const stage = &stages[0];
     textureBundle_t *const bundle = &stage->bundle[0];
     const uint8_t identityLight =
         (uint8_t)tr.identityLightByte;
 
-    memset(&rendererParsedShader, 0,
-           sizeof(rendererParsedShader));
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
-    strncpy(rendererParsedShader.name, "<showimages>",
-            sizeof(rendererParsedShader.name) - 1);
-    rendererParsedShader.name[
-        sizeof(rendererParsedShader.name) - 1] = '\0';
+    memset(&shader, 0,
+           sizeof(shader));
+    memset(stages, 0,
+           sizeof(stages));
+    strncpy(shader.name, "<showimages>",
+            sizeof(shader.name) - 1);
+    shader.name[
+        sizeof(shader.name) - 1] = '\0';
 
-    rendererParsedShader.lightmapIndex = LIGHTMAP_NONE;
-    rendererParsedShader.flags = SHADER_FLAG_NO_FOG;
-    rendererParsedShader.surfaceFlags = SURF_NOIMPACT;
-    rendererParsedShader.cullType = CT_TWO_SIDED;
+    shader.lightmapIndex = LIGHTMAP_NONE;
+    shader.flags = SHADER_FLAG_NO_FOG;
+    shader.surfaceFlags = SURF_NOIMPACT;
+    shader.cullType = CT_TWO_SIDED;
 
     stage->flags = SHADER_STAGE_ACTIVE;
     bundle->image[0] = tr.whiteImage;
@@ -472,24 +472,24 @@ void CreateShowImagesShader(void)
  * CreateScreenShader. */
 void CreateScreenShader(void)
 {
-    shaderStage_t *const stage = &rendererParsedShaderStages[0];
+    shaderStage_t *const stage = &stages[0];
     textureBundle_t *const bundle = &stage->bundle[0];
 
-    memset(&rendererParsedShader, 0,
-           sizeof(rendererParsedShader));
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
-    strncpy(rendererParsedShader.name, "<screen>",
-            sizeof(rendererParsedShader.name) - 1);
-    rendererParsedShader.name[
-        sizeof(rendererParsedShader.name) - 1] = '\0';
+    memset(&shader, 0,
+           sizeof(shader));
+    memset(stages, 0,
+           sizeof(stages));
+    strncpy(shader.name, "<screen>",
+            sizeof(shader.name) - 1);
+    shader.name[
+        sizeof(shader.name) - 1] = '\0';
 
-    rendererParsedShader.lightmapIndex = LIGHTMAP_2D;
-    rendererParsedShader.flags = SHADER_FLAG_NO_FOG;
-    rendererParsedShader.surfaceFlags =
+    shader.lightmapIndex = LIGHTMAP_2D;
+    shader.flags = SHADER_FLAG_NO_FOG;
+    shader.surfaceFlags =
         SHADER_SURFACE_BASE_TEXCOORDS |
         SHADER_SURFACE_VERTEX_COLORS;
-    rendererParsedShader.cullType = CT_TWO_SIDED;
+    shader.cullType = CT_TWO_SIDED;
 
     stage->flags = SHADER_STAGE_ACTIVE;
     bundle->image[0] = tr.screenImage;
@@ -544,10 +544,10 @@ void CreateExternalShaders(void)
  * same-module Mac symbols prove the original source-level factoring. */
 void R_InitShaders(void)
 {
-    rendererCurrentFogIndex = 0;
+    glfogNum = 0;
     ri.Printf(R_PRINT_ALL, "Initializing Shaders\n");
-    memset(rendererShaderHashTable, 0,
-           sizeof(rendererShaderHashTable));
+    memset(hashTable, 0,
+           sizeof(hashTable));
 
     CreateInternalShaders();
     ScanAndLoadShaderFiles();
@@ -566,10 +566,10 @@ char *FindShaderInShaderText(const char *shaderName)
 {
     shader_text_hash_node_t *node;
 
-    if (rendererShaderText == NULL)
+    if (s_shaderText == NULL)
         return NULL;
 
-    node = &rendererShaderTextHashTable[
+    node = &shaderChecksumLookup[
         R_GenerateShaderHashValue(shaderName)];
     while (node != NULL && node->definitionText != NULL) {
         char *parseCursor = node->definitionText;
@@ -609,7 +609,7 @@ shader_t *R_FindShaderByName(const char *name)
     }
     strippedName[strippedLength] = '\0';
 
-    shader = rendererShaderHashTable[
+    shader = hashTable[
         R_GenerateShaderHashValue(strippedName)];
     while (shader != NULL) {
         if (Q_stricmpn(shader->name, strippedName,
@@ -668,7 +668,7 @@ shader_t *R_LoadShaderType(const char *shaderTypeName,
     }
 
     ri.FS_FreeFile(fileBuffer);
-    strcpy(rendererParsedShader.name, shaderTypeName);
+    strcpy(shader.name, shaderTypeName);
     return FinishShader();
 }
 
@@ -741,12 +741,12 @@ shader_t *ShaderFromShaderType(const char *name, int32_t lightmapIndex,
             return NULL;
     }
 
-    rendererParsedShader = *shaderType;
+    shader = *shaderType;
     for (int32_t stageIndex = 0;
          stageIndex < shaderType->numUnfoggedPasses;
          ++stageIndex) {
         shaderStage_t *const stage =
-            &rendererParsedShaderStages[stageIndex];
+            &stages[stageIndex];
         *stage = *shaderType->stages[stageIndex];
 
         for (int32_t bundleIndex = 0;
@@ -817,8 +817,8 @@ shader_t *ShaderFromShaderType(const char *name, int32_t lightmapIndex,
         }
     }
 
-    strcpy(rendererParsedShader.name, name);
-    rendererParsedShader.lightmapIndex = lightmapIndex;
+    strcpy(shader.name, name);
+    shader.lightmapIndex = lightmapIndex;
     return GeneratePermanentShader();
 }
 
@@ -838,16 +838,16 @@ void R_BuildShaderFromImage(int32_t lightmapIndex, image_t *image)
         R_FALLBACK_TEXCOORD_COMPONENTS = 2
     };
     shaderStage_t *const firstStage =
-        &rendererParsedShaderStages[0];
+        &stages[0];
     shaderStage_t *const secondStage =
-        &rendererParsedShaderStages[1];
+        &stages[1];
     textureBundle_t *const firstBundle =
         &firstStage->bundle[0];
     textureBundle_t *const secondBundle =
         &secondStage->bundle[0];
 
     if (lightmapIndex == LIGHTMAP_NONE) {
-        rendererParsedShader.surfaceFlags =
+        shader.surfaceFlags =
             R_FALLBACK_SURFACE_MODEL;
         firstBundle->image[0] = image;
         firstBundle->texCoordComponentCount =
@@ -858,7 +858,7 @@ void R_BuildShaderFromImage(int32_t lightmapIndex, image_t *image)
         firstStage->stateBits =
             GLS_LIGHTING | GLS_DEPTHMASK_TRUE;
     } else if (lightmapIndex == LIGHTMAP_BY_VERTEX) {
-        rendererParsedShader.surfaceFlags =
+        shader.surfaceFlags =
             R_FALLBACK_SURFACE_VERTEX_OR_2D;
         firstBundle->image[0] = image;
         firstBundle->texCoordComponentCount =
@@ -868,7 +868,7 @@ void R_BuildShaderFromImage(int32_t lightmapIndex, image_t *image)
         firstStage->alphaGen = AGEN_IDENTITY;
         firstStage->stateBits = GLS_DEPTHMASK_TRUE;
     } else if (lightmapIndex == LIGHTMAP_2D) {
-        rendererParsedShader.surfaceFlags =
+        shader.surfaceFlags =
             R_FALLBACK_SURFACE_VERTEX_OR_2D;
         firstBundle->image[0] = image;
         firstBundle->texCoordComponentCount =
@@ -880,11 +880,11 @@ void R_BuildShaderFromImage(int32_t lightmapIndex, image_t *image)
             GLS_DEPTHTEST_DISABLE |
             GLS_SRCBLEND_SRC_ALPHA |
             GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
-        rendererParsedShader.cullType = CT_TWO_SIDED;
+        shader.cullType = CT_TWO_SIDED;
     } else {
         secondBundle->textureEnvMode = GL_MODULATE;
         secondBundle->image[0] = image;
-        rendererParsedShader.surfaceFlags =
+        shader.surfaceFlags =
             R_FALLBACK_SURFACE_WORLD;
 
         if (lightmapIndex == LIGHTMAP_WHITEIMAGE) {
@@ -914,7 +914,7 @@ void R_BuildShaderFromImage(int32_t lightmapIndex, image_t *image)
         firstStage->stateBits = GLS_DEPTHMASK_TRUE;
     }
 
-    rendererParsedShader.flags = 0;
+    shader.flags = 0;
     firstBundle->textureEnvMode = GL_MODULATE;
 }
 
@@ -930,7 +930,7 @@ shader_t *R_FindShader(const char *name, int32_t lightmapIndex,
 {
     char strippedName[MAX_QPATH];
     char imageName[MAX_QPATH];
-    shader_t *shader;
+    shader_t *sh;
     char *definitionText;
 
     if (name[0] == '\0')
@@ -942,31 +942,31 @@ shader_t *R_FindShader(const char *name, int32_t lightmapIndex,
     }
 
     Com_StripExtension(name, strippedName);
-    shader = rendererShaderHashTable[
+    sh = hashTable[
         R_GenerateShaderHashValue(strippedName)];
-    while (shader != NULL) {
-        if ((shader->lightmapIndex == lightmapIndex ||
-             (shader->lightmapIndex == LIGHTMAP_NONE &&
+    while (sh != NULL) {
+        if ((sh->lightmapIndex == lightmapIndex ||
+             (sh->lightmapIndex == LIGHTMAP_NONE &&
               lightmapIndex >= 0 &&
               shaderUsage == R_IMAGE_TRACK_FX)) &&
-            Q_stricmpn(shader->name, strippedName,
+            Q_stricmpn(sh->name, strippedName,
                        R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-            UpdateDelayLoadImagesForShader(shader, qfalse);
-            return shader;
+            UpdateDelayLoadImagesForShader(sh, qfalse);
+            return sh;
         }
-        shader = shader->next;
+        sh = sh->next;
     }
 
     R_SyncRenderThread();
-    memset(&rendererParsedShader, 0,
-           sizeof(rendererParsedShader));
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
-    Q_strncpyz(rendererParsedShader.name, strippedName,
-               sizeof(rendererParsedShader.name));
-    rendererParsedShader.lightmapIndex = lightmapIndex;
+    memset(&shader, 0,
+           sizeof(shader));
+    memset(stages, 0,
+           sizeof(stages));
+    Q_strncpyz(shader.name, strippedName,
+               sizeof(shader.name));
+    shader.lightmapIndex = lightmapIndex;
     if (lightmapIndex == LIGHTMAP_NONE)
-        rendererParsedShader.flags = SHADER_FLAG_USE_PICMIP2;
+        shader.flags = SHADER_FLAG_USE_PICMIP2;
 
     for (int32_t stageIndex = 0;
          stageIndex < R_MAX_SHADER_STAGES;
@@ -974,18 +974,18 @@ shader_t *R_FindShader(const char *name, int32_t lightmapIndex,
         for (int32_t bundleIndex = 0;
              bundleIndex < R_MAX_TEXTURE_UNITS;
              ++bundleIndex) {
-            rendererParsedShaderStages[stageIndex]
+            stages[stageIndex]
                 .bundle[bundleIndex].texMods =
-                rendererParsedShaderTexMods[stageIndex]
+                texMods[stageIndex]
                                             [bundleIndex];
         }
     }
 
     if (strrchr(strippedName, '@') != NULL) {
-        shader = ShaderFromShaderType(
+        sh = ShaderFromShaderType(
             strippedName, lightmapIndex,
             (renderer_image_track_t)shaderUsage);
-        return shader != NULL ? shader : tr.defaultShader;
+        return sh != NULL ? sh : tr.defaultShader;
     }
 
     definitionText = FindShaderInShaderText(strippedName);
@@ -996,10 +996,10 @@ shader_t *R_FindShader(const char *name, int32_t lightmapIndex,
         if (ParseShader(&definitionText, qfalse,
                         (renderer_image_track_t)shaderUsage) ==
             qfalse) {
-            rendererParsedShader.flags =
+            shader.flags =
                 SHADER_FLAG_DEFAULTED |
                 SHADER_FLAG_EXPLICITLY_DEFINED;
-            rendererParsedShader.surfaceFlags = SURF_NOIMPACT;
+            shader.surfaceFlags = SURF_NOIMPACT;
         }
         return FinishShader();
     }
@@ -1035,7 +1035,7 @@ shader_t *R_FindShader(const char *name, int32_t lightmapIndex,
     } else {
         ri.Printf(R_PRINT_DEVELOPER,
                   "Couldn't find image for shader %s\n", name);
-        rendererParsedShader.flags |= SHADER_FLAG_DEFAULTED;
+        shader.flags |= SHADER_FLAG_DEFAULTED;
     }
     return FinishShader();
 }
@@ -1052,28 +1052,28 @@ int32_t R_RegisterShaderFromImage(const char *name,
                                   int32_t lightmapIndex,
                                   image_t *image)
 {
-    shader_t *shader = rendererShaderHashTable[
+    shader_t *sh = hashTable[
         R_GenerateShaderHashValue(name)];
 
-    while (shader != NULL) {
-        if ((shader->lightmapIndex == lightmapIndex ||
-             (shader->flags & SHADER_FLAG_DEFAULTED) != 0) &&
-            Q_stricmpn(shader->name, name,
+    while (sh != NULL) {
+        if ((sh->lightmapIndex == lightmapIndex ||
+             (sh->flags & SHADER_FLAG_DEFAULTED) != 0) &&
+            Q_stricmpn(sh->name, name,
                        R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-            UpdateDelayLoadImagesForShader(shader, qfalse);
-            return shader->index;
+            UpdateDelayLoadImagesForShader(sh, qfalse);
+            return sh->index;
         }
-        shader = shader->next;
+        sh = sh->next;
     }
 
     R_SyncRenderThread();
-    memset(&rendererParsedShader, 0,
-           sizeof(rendererParsedShader));
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
-    Q_strncpyz(rendererParsedShader.name, name,
-               sizeof(rendererParsedShader.name));
-    rendererParsedShader.lightmapIndex = lightmapIndex;
+    memset(&shader, 0,
+           sizeof(shader));
+    memset(stages, 0,
+           sizeof(stages));
+    Q_strncpyz(shader.name, name,
+               sizeof(shader.name));
+    shader.lightmapIndex = lightmapIndex;
 
     for (int32_t stageIndex = 0;
          stageIndex < R_MAX_SHADER_STAGES;
@@ -1081,9 +1081,9 @@ int32_t R_RegisterShaderFromImage(const char *name,
         for (int32_t bundleIndex = 0;
              bundleIndex < R_MAX_TEXTURE_UNITS;
              ++bundleIndex) {
-            rendererParsedShaderStages[stageIndex]
+            stages[stageIndex]
                 .bundle[bundleIndex].texMods =
-                rendererParsedShaderTexMods[stageIndex]
+                texMods[stageIndex]
                                             [bundleIndex];
         }
     }
@@ -1181,8 +1181,8 @@ void R_MergeShaderList(shader_t **shaders, int32_t shaderCount,
         targetShader = shaders[0];
     } else {
         CloneShader(shaders[0]);
-        Com_sprintf(rendererParsedShader.name,
-                    sizeof(rendererParsedShader.name),
+        Com_sprintf(shader.name,
+                    sizeof(shader.name),
                     "*sheet%03i", mergeIndex);
         targetShader = GeneratePermanentShader();
         if (targetShader == tr.defaultShader) {
@@ -1851,7 +1851,7 @@ qboolean MatchShaderToken(char **text, const char *expected,
     ri.Printf(
         R_PRINT_WARNING,
         "WARNING: %s missing '%s', found '%s' instead in shader '%s'\n",
-        functionName, expected, token, rendererParsedShader.name);
+        functionName, expected, token, shader.name);
     return qfalse;
 }
 
@@ -1869,7 +1869,7 @@ qboolean MatchShaderTokenOnLine(char **text, const char *expected,
     ri.Printf(
         R_PRINT_WARNING,
         "WARNING: %s missing '%s', found '%s' instead in shader '%s'\n",
-        functionName, expected, token, rendererParsedShader.name);
+        functionName, expected, token, shader.name);
     return qfalse;
 }
 
@@ -1884,7 +1884,7 @@ qboolean ParseVector(char **text, int32_t componentCount, float *values)
     if (strcmp(token, "(") != 0) {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: missing parenthesis in shader '%s'\n",
-                  rendererParsedShader.name);
+                  shader.name);
         return qfalse;
     }
 
@@ -1895,7 +1895,7 @@ qboolean ParseVector(char **text, int32_t componentCount, float *values)
         if (token[0] == '\0') {
             ri.Printf(R_PRINT_WARNING,
                       "WARNING: missing vector element in shader '%s'\n",
-                      rendererParsedShader.name);
+                      shader.name);
             return qfalse;
         }
         values[component] = (float)coduo_compat_atof(token);
@@ -1905,7 +1905,7 @@ qboolean ParseVector(char **text, int32_t componentCount, float *values)
     if (strcmp(token, ")") != 0) {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: missing parenthesis in shader '%s'\n",
-                  rendererParsedShader.name);
+                  shader.name);
         return qfalse;
     }
 
@@ -1926,7 +1926,7 @@ uint32_t NameToAFunc(const char *name)
 
     ri.Printf(R_PRINT_WARNING,
               "WARNING: invalid alphaFunc name '%s' in shader '%s'\n",
-              name, rendererParsedShader.name);
+              name, shader.name);
     return 0;
 }
 
@@ -1958,7 +1958,7 @@ uint32_t NameToSrcBlendMode(const char *name)
         R_PRINT_WARNING,
         "WARNING: unknown blend mode '%s' in shader '%s', "
         "substituting GL_ONE\n",
-        name, rendererParsedShader.name);
+        name, shader.name);
     return GLS_SRCBLEND_ONE;
 }
 
@@ -1988,7 +1988,7 @@ uint32_t NameToDstBlendMode(const char *name)
         R_PRINT_WARNING,
         "WARNING: unknown blend mode '%s' in shader '%s', "
         "substituting GL_ONE\n",
-        name, rendererParsedShader.name);
+        name, shader.name);
     return GLS_DSTBLEND_ONE;
 }
 
@@ -2012,7 +2012,7 @@ shader_wave_func_t NameToGenFunc(const char *name)
 
     ri.Printf(R_PRINT_WARNING,
               "WARNING: invalid genfunc name '%s' in shader '%s'\n",
-              name, rendererParsedShader.name);
+              name, shader.name);
     return SHADER_WAVE_SIN;
 }
 
@@ -2050,7 +2050,7 @@ void ParseWaveForm(char **text, waveForm_t *waveform)
 missing_parameter:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing waveform parm in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
 }
 
 /* Source: CoDUOMP.exe 0x004f8070..0x004f8099.
@@ -2084,19 +2084,19 @@ void ParseDeform(char **text)
     if (token[0] == '\0') {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: missing deform parm in shader '%s'\n",
-                  rendererParsedShader.name);
+                  shader.name);
         return;
     }
 
-    if (rendererParsedShader.numDeforms == R_MAX_SHADER_DEFORMS) {
+    if (shader.numDeforms == R_MAX_SHADER_DEFORMS) {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: MAX_SHADER_DEFORMS in '%s'\n",
-                  rendererParsedShader.name);
+                  shader.name);
         return;
     }
 
     deform =
-        &rendererParsedShader.deforms[rendererParsedShader.numDeforms];
+        &shader.deforms[shader.numDeforms];
 
     if (Q_stricmpn(token, "projectionShadow",
                    R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
@@ -2115,7 +2115,7 @@ void ParseDeform(char **text)
         deform->deformation =
             (shader_deform_type_t)(DEFORM_TEXT0 + textIndex);
     } else if (Q_stricmp(token, "bulge") == 0) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT |
             SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
             SHADER_SURFACE_BASE_TEXCOORDS;
@@ -2135,11 +2135,11 @@ void ParseDeform(char **text)
             goto missing_bulge_parameter;
         deform->bulgeSpeed = (float)coduo_compat_atof(token);
 
-        rendererParsedShader.boundsExpansion +=
+        shader.boundsExpansion +=
             fabsf(deform->bulgeHeight);
         deform->deformation = DEFORM_BULGE;
     } else if (Q_stricmp(token, "wave") == 0) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT |
             SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
 
@@ -2154,15 +2154,15 @@ void ParseDeform(char **text)
                 R_PRINT_WARNING,
                 "WARNING: illegal div value of 0 in deformVertexes command "
                 "for shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
         }
 
         ParseWaveForm(text, &deform->deformationWave);
-        rendererParsedShader.boundsExpansion +=
+        shader.boundsExpansion +=
             MaxWaveFormDeformation(&deform->deformationWave);
         deform->deformation = DEFORM_WAVE;
     } else if (Q_stricmp(token, "flap") == 0) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT |
             SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
             SHADER_SURFACE_BASE_TEXCOORDS;
@@ -2171,7 +2171,7 @@ void ParseDeform(char **text)
         if (token[0] == '\0') {
             ri.Printf(R_PRINT_WARNING,
                       "WARNING: missing flap axis in shader '%s'\n",
-                      rendererParsedShader.name);
+                      shader.name);
             return;
         }
 
@@ -2186,7 +2186,7 @@ void ParseDeform(char **text)
                 R_PRINT_WARNING,
                 "WARNING: flap axis must be one of (s, t, x, y) "
                 "in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return;
         }
 
@@ -2201,14 +2201,14 @@ void ParseDeform(char **text)
                 R_PRINT_WARNING,
                 "WARNING: illegal div value of 0 in deformVertexes command "
                 "for shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
         }
 
         ParseWaveForm(text, &deform->deformationWave);
-        rendererParsedShader.boundsExpansion +=
+        shader.boundsExpansion +=
             MaxWaveFormDeformation(&deform->deformationWave);
     } else if (Q_stricmp(token, "normal") == 0) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT |
             SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
 
@@ -2223,36 +2223,36 @@ void ParseDeform(char **text)
         deform->deformationWave.frequency = (float)coduo_compat_atof(token);
         deform->deformation = DEFORM_NORMALS;
     } else if (Q_stricmp(token, "syncnormal") == 0) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT |
             SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
 
-        if (rendererParsedShader.numDeforms == 0 ||
-            rendererParsedShader
-                    .deforms[rendererParsedShader.numDeforms - 1]
+        if (shader.numDeforms == 0 ||
+            shader
+                    .deforms[shader.numDeforms - 1]
                     .deformation != DEFORM_WAVE) {
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: deformVertexes syncNormal must follow "
                 "deformVertexes wave in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return;
         }
 
         *deform =
-            rendererParsedShader
-                .deforms[rendererParsedShader.numDeforms - 1];
+            shader
+                .deforms[shader.numDeforms - 1];
         token = Com_ParseOnLine(text);
         if (token[0] == '\0') {
             ri.Printf(R_PRINT_WARNING,
                       "WARNING: missing scale to syncNormal in shader '%s'\n",
-                      rendererParsedShader.name);
+                      shader.name);
             return;
         }
         deform->deformationWave.amplitude *= (float)coduo_compat_atof(token);
         deform->deformation = DEFORM_SYNC_NORMALS;
     } else if (Q_stricmp(token, "move") == 0) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT;
 
         for (int32_t component = 0; component < 3; ++component) {
@@ -2277,32 +2277,32 @@ void ParseDeform(char **text)
         /* 0x00500a68 stores the vector length to a float spill while the
          * bounds expansion multiplies the retained square root. */
         (void)moveLength;
-        rendererParsedShader.boundsExpansion = (float)(
+        shader.boundsExpansion = (float)(
             (WIDE_FLOAT)maximumDeformation * moveLengthRaw +
-            (WIDE_FLOAT)rendererParsedShader.boundsExpansion);
+            (WIDE_FLOAT)shader.boundsExpansion);
         deform->deformation = DEFORM_MOVE;
     } else {
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: unknown deformVertexes subtype '%s' found "
             "in shader '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return;
     }
 
-    ++rendererParsedShader.numDeforms;
+    ++shader.numDeforms;
     return;
 
 missing_bulge_parameter:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing deformVertexes bulge parm in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
     return;
 
 missing_deform_parameter:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing deformVertexes parm in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
 }
 
 /* Original pointer table at 0x005ce9e4. Its order is the image-slot order in
@@ -2338,12 +2338,12 @@ void ParseSkyParms(char **text, renderer_image_track_t imageTrack)
             Com_sprintf(
                 imageName, sizeof(imageName), "%s_%s.tga",
                 token, rendererSkyImageSuffixes[side]);
-            rendererParsedShader.skyOuterBox[side] =
+            shader.skyOuterBox[side] =
                 R_FindImageFile(
                     imageName, GL_TEXTURE_2D, imageFlags, imageTrack,
                     NULL, 1.0f);
-            if (rendererParsedShader.skyOuterBox[side] == NULL)
-                rendererParsedShader.skyOuterBox[side] =
+            if (shader.skyOuterBox[side] == NULL)
+                shader.skyOuterBox[side] =
                     tr.defaultImage;
         }
     }
@@ -2352,10 +2352,10 @@ void ParseSkyParms(char **text, renderer_image_track_t imageTrack)
     if (token[0] == '\0')
         goto missing_parameter;
 
-    rendererParsedShader.skyCloudHeight = (float)coduo_compat_atof(token);
-    if (rendererParsedShader.skyCloudHeight == 0.0f)
-        rendererParsedShader.skyCloudHeight = 512.0f;
-    R_InitSkyTexCoords(rendererParsedShader.skyCloudHeight);
+    shader.skyCloudHeight = (float)coduo_compat_atof(token);
+    if (shader.skyCloudHeight == 0.0f)
+        shader.skyCloudHeight = 512.0f;
+    R_InitSkyTexCoords(shader.skyCloudHeight);
 
     token = Com_ParseOnLine(text);
     if (token[0] == '\0')
@@ -2366,23 +2366,23 @@ void ParseSkyParms(char **text, renderer_image_track_t imageTrack)
             Com_sprintf(
                 imageName, sizeof(imageName), "%s_%s.tga",
                 token, rendererSkyImageSuffixes[side]);
-            rendererParsedShader.skyInnerBox[side] =
+            shader.skyInnerBox[side] =
                 R_FindImageFile(
                     imageName, GL_TEXTURE_2D, imageFlags, imageTrack,
                     NULL, 1.0f);
-            if (rendererParsedShader.skyInnerBox[side] == NULL)
-                rendererParsedShader.skyInnerBox[side] =
+            if (shader.skyInnerBox[side] == NULL)
+                shader.skyInnerBox[side] =
                     tr.defaultImage;
         }
     }
 
-    rendererParsedShader.flags |= SHADER_FLAG_SKY;
+    shader.flags |= SHADER_FLAG_SKY;
     return;
 
 missing_parameter:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: 'skyParms' missing parameter in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
 }
 
 /* Source: CoDUOMP.exe 0x00500d20..0x00501051.
@@ -2399,55 +2399,55 @@ qboolean ParseSort(char **text)
     if (token[0] == '\0') {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: missing sort parameter in shader '%s'\n",
-                  rendererParsedShader.name);
+                  shader.name);
         return qfalse;
     }
 
     if (Q_stricmpn(token, "portal",
                    R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-        rendererParsedShader.sort = SHADER_SORT_PORTAL;
+        shader.sort = SHADER_SORT_PORTAL;
     } else if (Q_stricmpn(token, "sky",
                           R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-        rendererParsedShader.sort = SHADER_SORT_SKY;
+        shader.sort = SHADER_SORT_SKY;
     } else if (Q_stricmpn(token, "ocean",
                           R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-        rendererParsedShader.sort = SHADER_SORT_OCEAN;
+        shader.sort = SHADER_SORT_OCEAN;
     } else if (Q_stricmpn(token, "boathull",
                           R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-        rendererParsedShader.sort = SHADER_SORT_BOAT_HULL;
+        shader.sort = SHADER_SORT_BOAT_HULL;
     } else if (Q_stricmp(token, "opaque") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_OPAQUE;
+        shader.sort = SHADER_SORT_OPAQUE;
     } else if (Q_stricmp(token, "decal") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_DECAL;
+        shader.sort = SHADER_SORT_DECAL;
     } else if (Q_stricmp(token, "seeThrough") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_SEE_THROUGH;
+        shader.sort = SHADER_SORT_SEE_THROUGH;
     } else if (Q_stricmp(token, "banner") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_BANNER;
+        shader.sort = SHADER_SORT_BANNER;
     } else if (Q_stricmp(token, "underwater") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_UNDERWATER;
+        shader.sort = SHADER_SORT_UNDERWATER;
     } else if (Q_stricmp(token, "water") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_WATER;
+        shader.sort = SHADER_SORT_WATER;
     } else if (Q_stricmp(token, "corona") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_CORONA;
+        shader.sort = SHADER_SORT_CORONA;
     } else if (Q_stricmp(token, "innerBlend") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_INNER_BLEND;
+        shader.sort = SHADER_SORT_INNER_BLEND;
     } else if (Q_stricmp(token, "outerBlend") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_OUTER_BLEND;
+        shader.sort = SHADER_SORT_OUTER_BLEND;
     } else if (Q_stricmp(token, "blend") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_BLEND;
+        shader.sort = SHADER_SORT_BLEND;
     } else if (Q_stricmp(token, "blend2") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_BLEND_2;
+        shader.sort = SHADER_SORT_BLEND_2;
     } else if (Q_stricmp(token, "blend3") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_BLEND_3;
+        shader.sort = SHADER_SORT_BLEND_3;
     } else if (Q_stricmp(token, "blend4") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_BLEND_4;
+        shader.sort = SHADER_SORT_BLEND_4;
     } else if (Q_stricmp(token, "additive") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_ADDITIVE;
+        shader.sort = SHADER_SORT_ADDITIVE;
     } else if (Q_stricmp(token, "nearest") == 0) {
-        rendererParsedShader.sort = SHADER_SORT_NEAREST;
+        shader.sort = SHADER_SORT_NEAREST;
     } else {
-        rendererParsedShader.sort = (float)coduo_compat_atof(token);
-        if (rendererParsedShader.sort == 0.0f &&
+        shader.sort = (float)coduo_compat_atof(token);
+        if (shader.sort == 0.0f &&
             token[0] != '0') {
             ri.Printf(R_PRINT_WARNING,
                       "WARNING: bad shader sort '%s'\n", token);
@@ -2475,7 +2475,7 @@ void ParseSurfaceParm(char **text)
          parm->name != NULL; ++parm) {
         if (Q_stricmpn(token, parm->name,
                        R_SHADER_TOKEN_COMPARE_LIMIT) == 0) {
-            rendererParsedShader.surfaceParmFlags |= parm->surfaceFlags;
+            shader.surfaceParmFlags |= parm->surfaceFlags;
             return;
         }
     }
@@ -2500,7 +2500,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
     if (bundle->numTexMods == R_MAX_TEXTURE_MODIFIERS) {
         ri.Error(ERR_DROP,
                  "\x15" "ERROR: too many tcMod stages in shader '%s'\n",
-                 rendererParsedShader.name);
+                 shader.name);
     }
 
     texMod = &bundle->texMods[bundle->numTexMods];
@@ -2509,7 +2509,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
     if (bundle->image[0] == NULL) {
         ri.Error(ERR_DROP,
                  "\x15" "ERROR: tcMod stage before texture in shader '%s'\n",
-                 rendererParsedShader.name);
+                 shader.name);
     }
 
     if (bundle->image[0]->target == GL_TEXTURE_CUBE_MAP_ARB) {
@@ -2523,7 +2523,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
         }
         if (Q_stricmp(token, "bumpmapFrame") == 0) {
             texMod->type = TMOD_CUBEMAP_BUMPMAP_FRAME;
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
             ++bundle->numTexMods;
             return;
@@ -2546,7 +2546,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
              * later parameters share the turb message (0x004f8218). */
             ri.Printf(R_PRINT_WARNING,
                       "WARNING: missing tcMod turb parms in shader '%s'\n",
-                      rendererParsedShader.name);
+                      shader.name);
             return;
         }
         texMod->wave.base = (float)coduo_compat_atof(token);
@@ -2567,7 +2567,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
         texMod->wave.frequency = (float)coduo_compat_atof(token);
 
         texMod->type = TMOD_TURBULENT;
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT;
         ++bundle->numTexMods;
         return;
@@ -2601,7 +2601,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
         texMod->scroll[1] = (float)coduo_compat_atof(token);
 
         texMod->type = TMOD_SCROLL;
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT;
         ++bundle->numTexMods;
         return;
@@ -2634,7 +2634,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
         texMod->wave.frequency = (float)coduo_compat_atof(token);
 
         texMod->type = TMOD_STRETCH;
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT;
         ++bundle->numTexMods;
         return;
@@ -2683,7 +2683,7 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
         texMod->rotateSpeed = (float)coduo_compat_atof(token);
 
         texMod->type = TMOD_ROTATE;
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             SHADER_SURFACE_TIME_DEPENDENT;
         ++bundle->numTexMods;
         return;
@@ -2698,44 +2698,44 @@ void ParseTexMod(shaderStage_t *stage, int32_t bundleIndex, char **text)
 unknown_texmod:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: unknown or invalid tcMod '%s' in shader '%s'\n",
-              token, rendererParsedShader.name);
+              token, shader.name);
     ++bundle->numTexMods;
     return;
 
 missing_turb_parameters:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing tcMod turb in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
     return;
 
 missing_scale_parameters:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing scale parms in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
     return;
 
 missing_scroll_parameters:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing scale scroll parms in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
     return;
 
 missing_stretch_parameters:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing stretch parms in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
     return;
 
 missing_transform_parameters:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing transform parms in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
     return;
 
 missing_rotate_parameters:
     ri.Printf(R_PRINT_WARNING,
               "WARNING: missing tcMod rotate parms in shader '%s'\n",
-              rendererParsedShader.name);
+              shader.name);
 }
 
 /* Source: CoDUOMP.exe 0x004f8600..0x004f8b91.
@@ -2765,7 +2765,7 @@ qboolean ParseTexEnvCombineFunction(
             R_PRINT_WARNING,
             "WARNING: missing equation name in texEnvCombine function "
             "in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -2791,13 +2791,13 @@ qboolean ParseTexEnvCombineFunction(
         arguments->operation = GL_INTERPOLATE_EXT;
         argumentCount = 3;
     } else if (Q_stricmp(token, "DOT3_RGB_ARB") == 0) {
-        if (rendererShaderRequirements[
+        if (rendererPrerequisites[
                 SHADER_REQUIREMENT_TEXTURE_ENV_DOT3_ARB] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: shader '%s' uses DOT3_RGB_ARB without "
                 "'requires GL_ARB_texture_env_dot3'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
         if (alphaChannel != qfalse) {
@@ -2808,13 +2808,13 @@ qboolean ParseTexEnvCombineFunction(
         arguments->operation = GL_DOT3_RGB_ARB;
         argumentCount = 2;
     } else if (Q_stricmp(token, "DOT3_RGBA_ARB") == 0) {
-        if (rendererShaderRequirements[
+        if (rendererPrerequisites[
                 SHADER_REQUIREMENT_TEXTURE_ENV_DOT3_ARB] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: shader '%s' uses DOT3_RGBA_ARB without "
                 "'requires GL_ARB_texture_env_dot3'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
         if (alphaChannel != qfalse) {
@@ -2829,7 +2829,7 @@ qboolean ParseTexEnvCombineFunction(
             R_PRINT_WARNING,
             "WARNING: unknown equation name '%s' in texEnvCombine "
             "in shader '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return qfalse;
     }
 
@@ -2849,7 +2849,7 @@ qboolean ParseTexEnvCombineFunction(
                 R_PRINT_WARNING,
                 "WARNING: missing argument in texEnvCombine function "
                 "in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
@@ -2866,7 +2866,7 @@ qboolean ParseTexEnvCombineFunction(
                     R_PRINT_WARNING,
                     "WARNING: the third argument cannot be 1 - source "
                     "for texEnvCombine function in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -2876,7 +2876,7 @@ qboolean ParseTexEnvCombineFunction(
                     R_PRINT_WARNING,
                     "WARNING: missing source for 1 - source in "
                     "texEnvCombine function in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             oneMinusSource = qtrue;
@@ -2891,7 +2891,7 @@ qboolean ParseTexEnvCombineFunction(
                     R_PRINT_WARNING,
                     "WARNING: '%s' is not a valid source for "
                     "texEnvCombine alpha function in shader '%s'\n",
-                    token, rendererParsedShader.name);
+                    token, shader.name);
                 return qfalse;
             }
             if (argumentIndex == 2) {
@@ -2899,7 +2899,7 @@ qboolean ParseTexEnvCombineFunction(
                     R_PRINT_WARNING,
                     "WARNING: the third argument must be an alpha for "
                     "texEnvCombine function in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             arguments->operands[argumentIndex] =
@@ -2945,7 +2945,7 @@ invalid_source:
             R_PRINT_WARNING,
             "WARNING: '%s' is not a valid source for texEnvCombine "
             "function in shader '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return qfalse;
     }
 
@@ -2959,7 +2959,7 @@ invalid_source:
             R_PRINT_WARNING,
             "WARNING: unknown token '%s' following texEnvCombine "
             "function in shader '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return qfalse;
     }
 
@@ -2969,7 +2969,7 @@ invalid_source:
             R_PRINT_WARNING,
             "WARNING: missing scale for texEnvCombine function "
             "in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -2984,7 +2984,7 @@ invalid_source:
         R_PRINT_WARNING,
         "WARNING: bad scale '%s' for texEnvCombine function "
         "in shader '%s'\n",
-        token, rendererParsedShader.name);
+        token, shader.name);
     return qfalse;
 }
 
@@ -3053,7 +3053,7 @@ qboolean ParseTextureEnvCombine(
                 R_PRINT_WARNING,
                 "WARNING: missing color in texEnvCombine const "
                 "in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
         combine->environmentColor[0] = (float)coduo_compat_atof(token);
@@ -3078,7 +3078,7 @@ qboolean ParseTextureEnvCombine(
                 R_PRINT_WARNING,
                 "WARNING: missing ')' in texEnvCombine const "
                 "in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
@@ -3092,7 +3092,7 @@ qboolean ParseTextureEnvCombine(
                     R_PRINT_WARNING,
                     "WARNING: expected 'identityLighting' in "
                     "texEnvCombine const in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             combine->environmentColor[0] *= tr.identityLight;
@@ -3104,7 +3104,7 @@ qboolean ParseTextureEnvCombine(
                 R_PRINT_WARNING,
                 "WARNING: unexpected '%s' in texEnvCombine const "
                 "in shader '%s'\n",
-                token, rendererParsedShader.name);
+                token, shader.name);
             return qfalse;
         }
     }
@@ -3128,7 +3128,7 @@ qboolean ParseTextureEnvCombine(
                 R_PRINT_WARNING,
                 "WARNING: alpha not allowed in texEnvCombine if rgb "
                 "is DOT3_RGBA_ARB in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
@@ -3148,7 +3148,7 @@ qboolean ParseTextureEnvCombine(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: missing '}' in texEnvCombine in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
     return qtrue;
@@ -3158,7 +3158,7 @@ truncated_constant_color:
         R_PRINT_WARNING,
         "WARNING: truncated color in texEnvCombine const "
         "in shader '%s'\n",
-        rendererParsedShader.name);
+        shader.name);
     return qfalse;
 
 missing_rgb_equation:
@@ -3166,7 +3166,7 @@ missing_rgb_equation:
         R_PRINT_WARNING,
         "WARNING: missing 'rgb' equation in texEnvCombine "
         "in shader '%s'\n",
-        rendererParsedShader.name);
+        shader.name);
     return qfalse;
 }
 
@@ -3191,19 +3191,19 @@ qboolean ParseImage(
 
     *outImage = NULL;
 
-    if ((rendererParsedShader.flags &
+    if ((shader.flags &
          SHADER_FLAG_USE_PICMIP2) != 0) {
         imageFlags |= IMAGE_FLAG_USE_PICMIP2;
     }
-    if ((rendererParsedShader.flags &
+    if ((shader.flags &
          SHADER_FLAG_NO_PICMIP) == 0) {
         imageFlags |= IMAGE_FLAG_ALLOW_PICMIP;
     }
-    if ((rendererParsedShader.flags &
+    if ((shader.flags &
          SHADER_FLAG_NO_MIPMAPS) == 0) {
         imageFlags |= IMAGE_FLAG_MIPMAP;
     }
-    if ((rendererParsedShader.flags &
+    if ((shader.flags &
          SHADER_FLAG_NO_IMAGE_OVERBRIGHT) != 0) {
         imageFlags |= IMAGE_FLAG_NO_OVERBRIGHT;
     }
@@ -3214,7 +3214,7 @@ qboolean ParseImage(
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: missing image name in shader %s\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
@@ -3290,17 +3290,17 @@ qboolean ParseImage(
                 R_PRINT_WARNING,
                 "WARNING: shader '%s' tried to use multiplyImage "
                 "with image '%s'\n",
-                rendererParsedShader.name, imageName);
+                shader.name, imageName);
             return qfalse;
         }
 
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             R_PARSE_IMAGE_LIGHTMAP_SOURCE_FLAG;
-        if (rendererParsedShader.lightmapIndex < 0) {
+        if (shader.lightmapIndex < 0) {
             *outImage = tr.identityLightImage;
         } else {
             *outImage =
-                tr.lightmaps[rendererParsedShader.lightmapIndex];
+                tr.lightmaps[shader.lightmapIndex];
         }
         return qtrue;
     }
@@ -3314,10 +3314,10 @@ qboolean ParseImage(
                 R_PRINT_WARNING,
                 "WARNING: shader '%s' tried to use multiplyImage "
                 "with image '%s'\n",
-                rendererParsedShader.name, imageName);
+                shader.name, imageName);
             return qfalse;
         }
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             R_PARSE_IMAGE_COLOR_SOURCE_FLAG;
         *outImage = tr.whiteImage;
         return qtrue;
@@ -3330,7 +3330,7 @@ qboolean ParseImage(
                 R_PRINT_WARNING,
                 "WARNING: shader '%s' tried to use multiplyImage "
                 "with image '%s'\n",
-                rendererParsedShader.name, imageName);
+                shader.name, imageName);
             return qfalse;
         }
         *outImage = tr.dlightImage;
@@ -3343,7 +3343,7 @@ qboolean ParseImage(
                 R_PRINT_WARNING,
                 "WARNING: shader '%s' tried to use multiplyImage "
                 "with image '%s'\n",
-                rendererParsedShader.name, imageName);
+                shader.name, imageName);
             return qfalse;
         }
         *outImage = tr.screenImage;
@@ -3352,22 +3352,22 @@ qboolean ParseImage(
 
     if ((imageFlags & IMAGE_FLAG_HEIGHT_TO_NORMAL) == 0 &&
         r_graymap->integer != 0 &&
-        rendererParsedShader.lightmapIndex !=
+        shader.lightmapIndex !=
             R_PARSE_IMAGE_GRAYMAP_EXCLUDED_MODE_A &&
-        rendererParsedShader.lightmapIndex !=
+        shader.lightmapIndex !=
             R_PARSE_IMAGE_GRAYMAP_EXCLUDED_MODE_B) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             R_PARSE_IMAGE_COLOR_SOURCE_FLAG;
         *outImage = tr.grayImage;
     } else if (Q_stricmp(imageName, "$texturename") == 0) {
-        rendererParsedShader.surfaceFlags |=
+        shader.surfaceFlags |=
             R_PARSE_IMAGE_COLOR_SOURCE_FLAG;
         if (allowTextureName == qfalse) {
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: $texturename used in shader '%s', "
                 "which is not a shader type file\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
@@ -3389,7 +3389,7 @@ qboolean ParseImage(
                 R_PRINT_WARNING,
                 "WARNING: only16bit and only32bit are mutually "
                 "exclusive in shader %s\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
         if (glConfig.colorBits >
@@ -3404,7 +3404,7 @@ qboolean ParseImage(
 
     if (loadImage != qfalse && *outImage == NULL) {
         if (tr.delayedImageGroup != 0 &&
-            rendererParsedShader.lightmapIndex ==
+            shader.lightmapIndex ==
                 R_PARSE_IMAGE_NO_LIGHTMAP_MODE) {
             imageFlags &= ~IMAGE_FLAG_DELAYED_UPLOAD;
         }
@@ -3417,7 +3417,7 @@ qboolean ParseImage(
              * Quake III rail-trail debug material, but no stock CoD or UO PK3
              * supplies its image. Suppress only that known orphan; preserve
              * the parse failure and every other missing-image warning. */
-            if (Q_stricmp(rendererParsedShader.name, "railCore") == 0 &&
+            if (Q_stricmp(shader.name, "railCore") == 0 &&
                 Q_stricmp(imageName,
                           "gfx/misc/railcorethin_mono.tga") == 0) {
                 return qfalse;
@@ -3426,7 +3426,7 @@ qboolean ParseImage(
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: Couldn't load image '%s' in shader %s\n",
-                imageName, rendererParsedShader.name);
+                imageName, shader.name);
             return qfalse;
         }
     }
@@ -3447,7 +3447,7 @@ float ParseWaterMapPositiveFloat(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: waterMap missing %s in shader %s\n",
-            parameterName, rendererParsedShader.name);
+            parameterName, shader.name);
         return 0.0f;
     }
 
@@ -3456,7 +3456,7 @@ float ParseWaterMapPositiveFloat(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: %s must be > 0 in waterMap in shader %s\n",
-            parameterName, rendererParsedShader.name);
+            parameterName, shader.name);
         return 0.0f;
     }
 
@@ -3475,7 +3475,7 @@ float ParseWaterMapFloat(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: waterMap missing %s in shader %s\n",
-            parameterName, rendererParsedShader.name);
+            parameterName, shader.name);
         return 0.0f;
     }
 
@@ -3495,7 +3495,7 @@ qboolean ParseWaterMapInt(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: waterMap missing %s in shader %s\n",
-            parameterName, rendererParsedShader.name);
+            parameterName, shader.name);
         return qfalse;
     }
 
@@ -3506,7 +3506,7 @@ qboolean ParseWaterMapInt(
             "WARNING: %s must be >= %i and <= %i in waterMap "
             "in shader %s\n",
             parameterName, minimum, maximum,
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -3515,7 +3515,7 @@ qboolean ParseWaterMapInt(
             R_PRINT_WARNING,
             "WARNING: %s must be a power of 2 in waterMap "
             "in shader %s\n",
-            parameterName, rendererParsedShader.name);
+            parameterName, shader.name);
         return qfalse;
     }
 
@@ -3567,7 +3567,7 @@ qboolean ParseWaterMap(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: wind direction is 0 0 in waterMap in shader %s\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -3615,7 +3615,7 @@ qboolean ParseNVCullParm(
         R_PRINT_WARNING,
         "WARNING: shader '%s' - cull argument must be "
         "'LESS_THAN_ZERO' or 'GEQUAL_TO_ZERO'\n",
-        rendererParsedShader.name);
+        shader.name);
     return qfalse;
 }
 
@@ -3631,7 +3631,7 @@ qboolean ParseNVFloatParm(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: shader '%s' - missing value in 'nvTexShader'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -3658,7 +3658,7 @@ qboolean ParseNVTextureInput(
             R_PRINT_WARNING,
             "WARNING: texture op in 'nvTexShader' invalid for "
             "first bundle in shader %s\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -3686,7 +3686,7 @@ qboolean ParseNVTextureInput(
                 "WARNING: bundle %i (from 0) must use "
                 "'nvTexShader dot3' or "
                 "'nvTexShader dot3_diffuse_cubemap' in shader %s\n",
-                bundleIndex - 1, rendererParsedShader.name);
+                bundleIndex - 1, shader.name);
             return qfalse;
 
         default:
@@ -3694,7 +3694,7 @@ qboolean ParseNVTextureInput(
                 R_PRINT_WARNING,
                 "WARNING: bundle %i (from 0) must use "
                 "'nvTexShader dot3' in shader %s\n",
-                bundleIndex - 1, rendererParsedShader.name);
+                bundleIndex - 1, shader.name);
             return qfalse;
         }
     }
@@ -3713,7 +3713,7 @@ qboolean ParseNVTextureInput(
                 R_PRINT_WARNING,
                 "WARNING: bundle %i (from 0) must use "
                 "'nvTexShader dot3' in shader %s\n",
-                bundleIndex - 2, rendererParsedShader.name);
+                bundleIndex - 2, shader.name);
             return qfalse;
         }
     }
@@ -3741,7 +3741,7 @@ qboolean ParseNVTextureInput(
         R_PRINT_WARNING,
         "WARNING: input source to texture op in 'nvTexShader' "
         "in shader %s must be tex0%s\n",
-        rendererParsedShader.name,
+        shader.name,
         bundleIndex != 0 ? va(" to tex%i", bundleIndex) : "");
     return qfalse;
 }
@@ -3823,13 +3823,13 @@ qboolean ParseNVTexShader(
     shader_texture_shader_t *textureShader;
     const char *operationName;
 
-    if (rendererShaderRequirements[
+    if (rendererPrerequisites[
             SHADER_REQUIREMENT_TEXTURE_SHADER_NV] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: used nvTexShader without "
             "'requires GL_NV_texture_shader' in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -3842,7 +3842,7 @@ qboolean ParseNVTexShader(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: missing arguments to nvTexShader in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -3920,7 +3920,7 @@ qboolean ParseNVTexShader(
     ri.Printf(
         R_PRINT_WARNING,
         "WARNING: unknown nvTexShader function '%s' in shader '%s'\n",
-        operationName, rendererParsedShader.name);
+        operationName, shader.name);
     return qfalse;
 }
 
@@ -3977,7 +3977,7 @@ qboolean ParseNVRC_ConstColor(
                 R_PRINT_WARNING,
                 "WARNING: unexpected token '%s' in nvRegCombiners "
                 "const in shader '%s'\n",
-                token, rendererParsedShader.name);
+                token, shader.name);
             return qfalse;
         }
 
@@ -4007,13 +4007,13 @@ qboolean ParseNVRC_ConstColors(
     while (ParseNVRC_ConstColor(
                text, constantColors, &finished) != qfalse) {
         if (perStageConstants != qfalse &&
-            rendererShaderRequirements[
+            rendererPrerequisites[
                 SHADER_REQUIREMENT_REGISTER_COMBINERS2_NV] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: bundle uses per-combiner constants without "
                 "'requires GL_NV_register_combiners2' in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
     }
@@ -4111,27 +4111,27 @@ qboolean ParseNVRC_ReadWriteRegister(
     }
 
     if (*registerName == GL_TEXTURE0_ARB + 2 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_3] == 0 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_4] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: register combiner uses tex2 without suitable "
             "'requires GL_MAX_TEXTURE_UNITS_ARB' in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         *valid = qfalse;
         return qfalse;
     }
 
     if (*registerName == GL_TEXTURE0_ARB + 3 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_4] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: register combiner uses tex3 without suitable "
             "'requires GL_MAX_TEXTURE_UNITS_ARB' in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         *valid = qfalse;
         return qfalse;
     }
@@ -4176,7 +4176,7 @@ qboolean ParseNVRC_GeneralOutputRegister(
         "WARNING: output type must be %s in general combiner function "
         "in shader '%s'\n",
         requiredComponentUsage == GL_RGB ? "rgb" : "alpha",
-        rendererParsedShader.name);
+        shader.name);
     return qfalse;
 }
 
@@ -4240,7 +4240,7 @@ qboolean ParseNVRC_ReadRegister(
     ri.Printf(
         R_PRINT_WARNING,
         "WARNING: missing register in nvRegCombiners in shader '%s'\n",
-        rendererParsedShader.name);
+        shader.name);
     Com_UngetToken();
     return qfalse;
 }
@@ -4306,7 +4306,7 @@ qboolean ParseNVRC_GeneralMappedRegister(
                 R_PRINT_WARNING,
                 "'-' not valid with 'unsigned' in nvRegCombiners "
                 "in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
         input->mapping = GL_UNSIGNED_IDENTITY_NV;
@@ -4317,7 +4317,7 @@ qboolean ParseNVRC_GeneralMappedRegister(
                 R_PRINT_WARNING,
                 "'-' not valid with 'unsigned_invert' in "
                 "nvRegCombiners in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
         input->mapping = GL_UNSIGNED_INVERT_NV;
@@ -4349,7 +4349,7 @@ qboolean ParseNVRC_GeneralMappedRegister(
             R_PRINT_WARNING,
             "WARNING: tried to use non-existent fog.a in "
             "nvRegCombiners in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -4435,7 +4435,7 @@ qboolean ParseNVRC_FinalMappedRegister(
             R_PRINT_WARNING,
             "WARNING: alpha component of final combiner can only "
             "access alpha and blue in nvRegCombiners in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -4501,7 +4501,7 @@ qboolean ParseNVRC_SingleGeneralFunction(
             R_PRINT_WARNING,
             "WARNING: expected '.' or '*' operator in general "
             "combiner function in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -4544,7 +4544,7 @@ qboolean ParseNVRC_GeneralFunction(
                 R_PRINT_WARNING,
                 "WARNING: general combiner doesn't specify any "
                 "function in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
         }
         return qfalse;
     }
@@ -4581,7 +4581,7 @@ qboolean ParseNVRC_GeneralFunction(
             R_PRINT_WARNING,
             "WARNING: final function must be mux or sum in "
             "nvRegCombiners in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -4711,7 +4711,7 @@ qboolean ParseNVRC_General(
                 R_PRINT_WARNING,
                 "WARNING: general combiner doesn't specify alpha "
                 "or rgb in shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
         }
         return qfalse;
     }
@@ -4746,7 +4746,7 @@ qboolean ParseNVRC_FinalMulSum(
                     R_PRINT_WARNING,
                     "WARNING: duplicate final_product in "
                     "nvRegCombiners in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             finalProductSeen = qtrue;
@@ -4774,7 +4774,7 @@ qboolean ParseNVRC_FinalMulSum(
                     R_PRINT_WARNING,
                     "WARNING: final_product can only multiply rgb "
                     "in nvRegCombiners in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -4793,7 +4793,7 @@ qboolean ParseNVRC_FinalMulSum(
                     R_PRINT_WARNING,
                     "WARNING: duplicate clamp_color_sum in "
                     "nvRegCombiners in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             clampColorSumSeen = qtrue;
@@ -4847,7 +4847,7 @@ qboolean ParseNVRC_FinalLerp(
             R_PRINT_WARNING,
             "Cannot use final_product as first argument to lerp in "
             "nvRegCombiners in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -4942,7 +4942,7 @@ qboolean ParseNVRC_FinalRgbFunc(
                         R_PRINT_WARNING,
                         "cannot multiply final_product by itself in "
                         "nvRegcombiners in shader '%s'\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     return qfalse;
                 }
                 combiner->inputs[0] = third;
@@ -4978,7 +4978,7 @@ qboolean ParseNVRC_FinalRgbFunc(
                     R_PRINT_WARNING,
                     "cannot multiply final_product by itself in "
                     "nvRegcombiners in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             combiner->inputs[0] = second;
@@ -5018,7 +5018,7 @@ unexpected_token:
         R_PRINT_WARNING,
         "unexpected token '%s' in final rgb function in "
         "nvRegCombiners in shader '%s'\n",
-        token, rendererParsedShader.name);
+        token, shader.name);
     return qfalse;
 }
 
@@ -5043,7 +5043,7 @@ qboolean ParseNVRC_FinalRgbAlpha(
                     R_PRINT_WARNING,
                     "WARNING: duplicate rgb in final stage in "
                     "nvRegCombiners in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             rgbSeen = qtrue;
@@ -5064,7 +5064,7 @@ qboolean ParseNVRC_FinalRgbAlpha(
                     R_PRINT_WARNING,
                     "WARNING: duplicate alpha in final stage "
                     "nvRegCombiners in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             alphaSeen = qtrue;
@@ -5091,7 +5091,7 @@ qboolean ParseNVRC_FinalRgbAlpha(
             R_PRINT_WARNING,
             "WARNING: unexpected '%s' in final stage in "
             "nvRegCombiners in shader '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return qfalse;
     }
 }
@@ -5145,15 +5145,15 @@ qboolean ParseNVRegCombiners(shaderStage_t *stage, char **text)
 {
     renderer_register_combiners_t combiners;
 
-    if (rendererShaderRequirements[
+    if (rendererPrerequisites[
             SHADER_REQUIREMENT_REGISTER_COMBINERS_NV] == 0 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_REGISTER_COMBINERS2_NV] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: stage uses nvRegCombiners without "
             "'requires GL_NV_register_combiners(2)' in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -5211,14 +5211,14 @@ qboolean ParseNVRegCombiners(shaderStage_t *stage, char **text)
 
         if (combiners.generalCombinerCount ==
                 R_NV_REGISTER_COMBINERS1_GENERAL_LIMIT &&
-            rendererShaderRequirements[
+            rendererPrerequisites[
                 SHADER_REQUIREMENT_REGISTER_COMBINERS2_NV] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: stage uses more that 2 general combiners "
                 "without 'requires GL_NV_register_combiners2' in "
                 "shader '%s'\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
@@ -5229,7 +5229,7 @@ qboolean ParseNVRegCombiners(shaderStage_t *stage, char **text)
                 "WARNING: stage uses more that %i general combiners "
                 "in shader '%s'\n",
                 R_NV_GENERAL_COMBINER_LIMIT,
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
@@ -5361,7 +5361,7 @@ qboolean ParseATIFS_ConstDefs(
                 R_PRINT_WARNING,
                 "WARNING: expected a number from 0 to 1, found '%s' "
                 "instead in atiFragmentShader constant in shader %s\n",
-                token, rendererParsedShader.name);
+                token, shader.name);
             return qfalse;
         }
 
@@ -5453,7 +5453,7 @@ qboolean ParseATIFS_TexReads(
                 R_PRINT_WARNING,
                 "WARNING: already encountered a routing instruction "
                 "for r%i in atiFragmentShader in shader '%s'\n",
-                destinationIndex, rendererParsedShader.name);
+                destinationIndex, shader.name);
             return qfalse;
         }
 
@@ -5473,7 +5473,7 @@ qboolean ParseATIFS_TexReads(
                     "WARNING: expected r# or tc# instead of '%s' in "
                     "routing instruction of atiFragmentShader in "
                     "shader '%s'\n",
-                    unexpected, rendererParsedShader.name);
+                    unexpected, shader.name);
                 return qfalse;
             }
 
@@ -5485,7 +5485,7 @@ qboolean ParseATIFS_TexReads(
                     "WARNING: cannot use _stq forms with r# in "
                     "routing instruction of atiFragmentShader in "
                     "shader '%s'\n",
-                    operation, rendererParsedShader.name);
+                    operation, shader.name);
                 return qfalse;
             }
             if (allowTemporaryRegisterSource == qfalse) {
@@ -5495,7 +5495,7 @@ qboolean ParseATIFS_TexReads(
                     "WARNING: cannot use r# in routing instruction "
                     "of first phase of atiFragmentShader in shader "
                     "'%s'\n",
-                    operation, rendererParsedShader.name);
+                    operation, shader.name);
                 return qfalse;
             }
         }
@@ -5536,7 +5536,7 @@ qboolean ParseATIFS_TexReads(
                     "in atiFragmentShader in shader '%s'\n",
                     (int)('0' +
                           (read->source - GL_TEXTURE0_ARB)),
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
         }
@@ -5698,7 +5698,7 @@ qboolean ParseATIFS_ArgReg(
             "WARNING: expected .r, .g, .b or .a instead of '.%s' "
             "in function argument in atiFragmentShader in shader "
             "'%s'\n",
-            &token[prefixLength + 1], rendererParsedShader.name);
+            &token[prefixLength + 1], shader.name);
         return qfalse;
     }
 
@@ -5707,7 +5707,7 @@ invalid_argument:
         R_PRINT_WARNING,
         "WARNING: expected r#, const#, col0 or col1 instead of '%s' "
         "in function argument in atiFragmentShader in shader '%s'\n",
-        token, rendererParsedShader.name);
+        token, shader.name);
     return qfalse;
 }
 
@@ -5767,7 +5767,7 @@ qboolean ParseATIFS_FunctionArgs(
                             "WARNING: expected 2 instead of '%s' in "
                             "function argument in atiFragmentShader in "
                             "shader '%s'\n",
-                            token, rendererParsedShader.name);
+                            token, shader.name);
                         return qfalse;
                     }
                     argument->modifier =
@@ -5800,7 +5800,7 @@ qboolean ParseATIFS_FunctionArgs(
                             "WARNING: expected N to be 1 or 2 instead "
                             "of '%s' in 2 * arg - N in "
                             "atiFragmentShader in shader '%s'\n",
-                            token, rendererParsedShader.name);
+                            token, shader.name);
                         return qfalse;
                     }
                 } else {
@@ -5918,7 +5918,7 @@ qboolean ParseATIFS_FunctionArgs(
                         "WARNING: expected N to be 1 or .5 instead of "
                         "'%s' in arg - N in atiFragmentShader in "
                         "shader '%s'\n",
-                        token, rendererParsedShader.name);
+                        token, shader.name);
                     return qfalse;
                 }
             } else if (strcmp(token, "*") == 0) {
@@ -5946,7 +5946,7 @@ qboolean ParseATIFS_FunctionArgs(
                             "WARNING: expected N to be 1 or 2 instead "
                             "of '%s' in arg * 2 - N in "
                             "atiFragmentShader in shader '%s'\n",
-                            token, rendererParsedShader.name);
+                            token, shader.name);
                         return qfalse;
                     }
                 } else {
@@ -6070,7 +6070,7 @@ qboolean ParseATIFS_FragOps(
                     R_PRINT_WARNING,
                     "WARNING: dot3 cannot write only alpha in "
                     "atiTexShader in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             operation = GL_DOT3_ATI;
@@ -6081,7 +6081,7 @@ qboolean ParseATIFS_FragOps(
                     R_PRINT_WARNING,
                     "WARNING: dot4 cannot write only alpha in "
                     "atiTexShader in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             operation = GL_DOT4_ATI;
@@ -6104,7 +6104,7 @@ qboolean ParseATIFS_FragOps(
                     R_PRINT_WARNING,
                     "WARNING: dot2_add cannot write only alpha in "
                     "atiTexShader in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             operation = GL_DOT2_ADD_ATI;
@@ -6120,7 +6120,7 @@ qboolean ParseATIFS_FragOps(
                 R_PRINT_WARNING,
                 "WARNING: unknown function '%s' in "
                 "atiFragmentShader in shader '%s'\n",
-                token, rendererParsedShader.name);
+                token, shader.name);
             return qfalse;
         }
 
@@ -6134,7 +6134,7 @@ qboolean ParseATIFS_FragOps(
                     "WARNING: more than %i merged operations in "
                     "atiFragmentShader in shader '%s'\n",
                     R_ATIFS_OPERATION_PAIR_COUNT,
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
         }
@@ -6169,7 +6169,7 @@ qboolean ParseATIFS_FragOps(
                         R_PRINT_WARNING,
                         "WARNING: bad scale '%s' in "
                         "atiFragmentShader in shader '%s'\n",
-                        token, rendererParsedShader.name);
+                        token, shader.name);
                     return qfalse;
                 }
 
@@ -6345,13 +6345,13 @@ qboolean ParseATIFragmentShader(
     qboolean usesPrimaryOrSecondaryColor = qfalse;
     int32_t phaseCount;
 
-    if (rendererShaderRequirements[
+    if (rendererPrerequisites[
             SHADER_REQUIREMENT_FRAGMENT_SHADER_ATI] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: shader '%s' uses atiFragmentShader without "
             "'requires GL_ATI_fragment_shader'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qfalse;
     }
 
@@ -6378,7 +6378,7 @@ qboolean ParseATIFragmentShader(
                 "WARNING: missing '}' at end of atiFragmentShader... "
                 "might be because 'col0' or 'col1' was referenced in "
                 "first phase in shader %s\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
         phaseCount = 1;
@@ -6466,7 +6466,7 @@ qboolean ParseATIFragmentShader(
             R_PRINT_WARNING,
             "WARNING: glGetError() returned 0x%04X when compiling "
             "atiFragmentShader in shader %s\n",
-            error, rendererParsedShader.name);
+            error, shader.name);
         return qfalse;
     }
 
@@ -6488,7 +6488,7 @@ qboolean ParseVertexProgram(
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: couldn't load vertex program '%s' in shader '%s'\n",
-            name, rendererParsedShader.name);
+            name, shader.name);
         return qfalse;
     }
 
@@ -6722,7 +6722,7 @@ void UpdateRequiresCondition(
         }
 
         if (recordDependency != qfalse) {
-            rendererShaderRequirements[
+            rendererPrerequisites[
                 dependencyOperand->dependency] = 1;
         }
         return;
@@ -6739,7 +6739,7 @@ void UpdateRequiresCondition(
         return;
 
     if (integerValue >= 3 && integerValue <= R_MAX_TEXTURE_UNITS) {
-        rendererShaderRequirements[integerValue - 3] = 1;
+        rendererPrerequisites[integerValue - 3] = 1;
     }
 }
 
@@ -6765,7 +6765,7 @@ qboolean ParseStageRequirements(
             ERR_DROP,
             "\x15^1bad or missing arguments to 'requires' "
             "in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qtrue;
     }
 
@@ -6778,7 +6778,7 @@ qboolean ParseStageRequirements(
             ERR_DROP,
             "\x15^1bad operator '%s' in 'requires' "
             "in shader '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return qtrue;
     }
     strcpy(operatorText, token);
@@ -6788,7 +6788,7 @@ qboolean ParseStageRequirements(
             ERR_DROP,
             "\x15^1bad or missing second operand to 'requires' "
             "in shader '%s'\n",
-            rendererParsedShader.name);
+            shader.name);
         return qtrue;
     }
 
@@ -6797,7 +6797,7 @@ qboolean ParseStageRequirements(
             R_PRINT_WARNING,
             "WARNING: operands to 'requires' in shader '%s' "
             "have different types, comparing as strings\n",
-            rendererParsedShader.name);
+            shader.name);
     }
 
     if (strcmp(operatorText, "==") == 0) {
@@ -6823,7 +6823,7 @@ qboolean ParseStageRequirements(
             ERR_DROP,
             "\x15^1unknown operator '%s' in 'requires' "
             "for shader '%s'\n",
-            operatorText, rendererParsedShader.name);
+            operatorText, shader.name);
         return qtrue;
     }
 
@@ -6852,7 +6852,7 @@ evaluate_single_operand:
         first.dependency !=
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_4 &&
         (first.leadingNotCount & 1) == 0) {
-        rendererShaderRequirements[first.dependency] = 1;
+        rendererPrerequisites[first.dependency] = 1;
     }
     return result;
 }
@@ -6890,8 +6890,8 @@ qboolean ParseStage(
     stage->flags |= SHADER_STAGE_ACTIVE;
     stage->bundle[0].texCoordComponentCount = 2;
     stage->bundle[0].textureEnvMode = GL_MODULATE;
-    memset(rendererShaderRequirements, 0,
-           sizeof(rendererShaderRequirements));
+    memset(rendererPrerequisites, 0,
+           sizeof(rendererPrerequisites));
 
     for (;;) {
         textureBundle_t *bundle =
@@ -6910,7 +6910,7 @@ qboolean ParseStage(
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: shader '%s' has bundle with no map\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -6984,7 +6984,7 @@ qboolean ParseStage(
              * animation frames as its image array. */
             if (bundle->numImageAnimations >= (int32_t)(sizeof(bundle->image) / sizeof(bundle->image[0]))) {
                 ri.Printf(R_PRINT_WARNING, "WARNING: too many 'map' specifications in shader '%s'\n",
-                          rendererParsedShader.name);
+                          shader.name);
                 return qfalse;
             }
             image_t **outImage =
@@ -6999,10 +6999,10 @@ qboolean ParseStage(
 
             if (*outImage != NULL) {
                 image_t *image = *outImage;
-                if ((rendererParsedShader.lightmapIndex >= 0 &&
+                if ((shader.lightmapIndex >= 0 &&
                      image ==
                          tr.lightmaps[
-                             rendererParsedShader.lightmapIndex]) ||
+                             shader.lightmapIndex]) ||
                     image == tr.identityLightImage ||
                     image == tr.dlightImage) {
                     bundle->isLightmap = 1;
@@ -7015,7 +7015,7 @@ qboolean ParseStage(
                         R_PRINT_WARNING,
                         "WARNING: multiple 'map' specifications "
                         "without preceding 'animmap' in shader'%s'\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     return qfalse;
                 }
             }
@@ -7029,7 +7029,7 @@ qboolean ParseStage(
                     ? qtrue
                     : qfalse;
             token = Com_ParseOnLine(text);
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_BASE_TEXCOORDS;
 
             if (token[0] == '\0') {
@@ -7037,7 +7037,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parameter for 'animMmap' "
                     "keyword in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -7050,7 +7050,7 @@ qboolean ParseStage(
         }
 
         if (Q_stricmp(token, "videoMap") == 0) {
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_TIME_DEPENDENT |
                 SHADER_SURFACE_BASE_TEXCOORDS;
             token = Com_ParseOnLine(text);
@@ -7059,7 +7059,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parameter for 'videoMap' "
                     "keyword in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             if (multiplyImage != qfalse) {
@@ -7067,7 +7067,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: tried to use multiplyImage with "
                     "videoMap in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -7092,26 +7092,26 @@ qboolean ParseStage(
             image_t *image = NULL;
             char *imageName;
 
-            if ((rendererParsedShader.flags &
+            if ((shader.flags &
                  SHADER_FLAG_USE_PICMIP2) != 0) {
                 imageFlags |= IMAGE_FLAG_USE_PICMIP2;
             }
-            if ((rendererParsedShader.flags &
+            if ((shader.flags &
                  SHADER_FLAG_NO_MIPMAPS) != 0) {
                 imageFlags &= ~IMAGE_FLAG_MIPMAP;
             }
-            if ((rendererParsedShader.flags &
+            if ((shader.flags &
                  SHADER_FLAG_NO_PICMIP) != 0) {
                 imageFlags &= ~IMAGE_FLAG_ALLOW_PICMIP;
             }
 
-            if (rendererShaderRequirements[
+            if (rendererPrerequisites[
                     SHADER_REQUIREMENT_TEXTURE_CUBE_MAP_ARB] == 0) {
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: shader '%s' uses cubeMap without "
                     "'requires GL_ARB_texture_cube_map'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -7121,7 +7121,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parameter for 'cubeMap' "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -7131,7 +7131,7 @@ qboolean ParseStage(
                         R_PRINT_WARNING,
                         "WARNING: $texturename used in shader '%s', "
                         "which is not a shader type file\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     return qfalse;
                 }
                 imageName = Com_ParseOnLine(text);
@@ -7156,7 +7156,7 @@ qboolean ParseStage(
                         R_PRINT_WARNING,
                         "WARNING: R_FindImageFile could not find "
                         "'%s' in shader '%s'\n",
-                        imageName, rendererParsedShader.name);
+                        imageName, shader.name);
                     return qfalse;
                 }
 
@@ -7164,7 +7164,7 @@ qboolean ParseStage(
                  * animation frames as its image array. */
                 if (bundle->numImageAnimations >= (int32_t)(sizeof(bundle->image) / sizeof(bundle->image[0]))) {
                     ri.Printf(R_PRINT_WARNING, "WARNING: too many 'cubeMap' specifications in shader '%s'\n",
-                              rendererParsedShader.name);
+                              shader.name);
                     return qfalse;
                 }
                 bundle->image[bundle->numImageAnimations] =
@@ -7178,7 +7178,7 @@ qboolean ParseStage(
                         R_PRINT_WARNING,
                         "WARNING: multiple 'cubemap' specifications "
                         "without preceding 'animmap' in shader'%s'\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     return qfalse;
                 }
             }
@@ -7192,7 +7192,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: multiple 'waterMap' must be only map "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             if (ParseWaterMap(stage, text, bundleIndex) == qfalse)
@@ -7246,7 +7246,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'alphaFunc' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             token = Com_ParseOnLine(text);
@@ -7255,7 +7255,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parameter for 'alphaFunc' "
                     "keyword in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             alphaTestBits = NameToAFunc(token);
@@ -7268,7 +7268,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'depthFunc' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             token = Com_ParseOnLine(text);
@@ -7277,7 +7277,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parameter for 'depthfunc' "
                     "keyword in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             if (Q_stricmp(token, "lequal") == 0) {
@@ -7290,7 +7290,7 @@ qboolean ParseStage(
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: unknown depthfunc '%s' in shader '%s'\n",
-                    token, rendererParsedShader.name);
+                    token, shader.name);
             }
             continue;
         }
@@ -7301,7 +7301,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'detail' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             stage->flags |= SHADER_STAGE_DETAIL;
@@ -7314,7 +7314,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'perLight' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             stage->flags |= SHADER_STAGE_PER_LIGHT;
@@ -7327,7 +7327,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'fog' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             token = Com_ParseOnLine(text);
@@ -7335,7 +7335,7 @@ qboolean ParseStage(
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: missing parm for fog in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
             } else if (Q_stricmp(token, "on") == 0) {
                 stage->flags |= SHADER_STAGE_FOG;
             } else {
@@ -7354,7 +7354,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parm for blendFunc in "
                     "shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 continue;
             }
 
@@ -7376,7 +7376,7 @@ qboolean ParseStage(
                         R_PRINT_WARNING,
                         "WARNING: missing parm for localFunc in "
                         "shader '%s'\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     continue;
                 }
                 parsedDstBlend = NameToDstBlendMode(token);
@@ -7385,7 +7385,7 @@ qboolean ParseStage(
             if (bundleIndex != 0) {
                 if (parsedSrcBlend == GLS_SRCBLEND_ONE &&
                     parsedDstBlend == GLS_DSTBLEND_ONE) {
-                    if (rendererShaderRequirements[
+                    if (rendererPrerequisites[
                             SHADER_REQUIREMENT_TEXTURE_ENV_ADD_ARB] ==
                         0) {
                         ri.Printf(
@@ -7393,7 +7393,7 @@ qboolean ParseStage(
                             "WARNING: shader '%s' uses optional "
                             "GL_ARB_texture_env_add without suitable "
                             "'requires' statement\n",
-                            rendererParsedShader.name);
+                            shader.name);
                         return qfalse;
                     }
                     bundle->textureEnvMode = GL_ADD;
@@ -7413,7 +7413,7 @@ qboolean ParseStage(
                         R_PRINT_WARNING,
                         "WARNING: bad blendFunc for nextbundle %i "
                         "in shader '%s'\n",
-                        bundleIndex, rendererParsedShader.name);
+                        bundleIndex, shader.name);
                     return qfalse;
                 }
 
@@ -7438,7 +7438,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'rgbGen' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             token = Com_ParseOnLine(text);
@@ -7447,13 +7447,13 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parameters for rgbGen in "
                     "shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 continue;
             }
 
             lightingBits = 0;
             if (Q_stricmp(token, "wave") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_TIME_DEPENDENT;
                 ParseWaveForm(text, &stage->rgbWave);
                 stage->rgbGen = CGEN_WAVEFORM;
@@ -7491,13 +7491,13 @@ qboolean ParseStage(
             } else if (Q_stricmp(token, "oneMinusEntity") == 0) {
                 stage->rgbGen = CGEN_ONE_MINUS_ENTITY;
             } else if (Q_stricmp(token, "vertex") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_VERTEX_COLORS;
                 stage->rgbGen = CGEN_VERTEX;
                 if (stage->alphaGen == AGEN_UNSPECIFIED)
                     stage->alphaGen = AGEN_VERTEX;
             } else if (Q_stricmp(token, "exactVertex") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_VERTEX_COLORS;
                 stage->rgbGen = CGEN_EXACT_VERTEX;
                 if (stage->alphaGen == AGEN_UNSPECIFIED)
@@ -7509,7 +7509,7 @@ qboolean ParseStage(
                 lightingBits = GLS_LIGHTING;
                 stage->rgbGen = CGEN_LIGHTING_DIFFUSE;
             } else if (Q_stricmp(token, "oneMinusVertex") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_VERTEX_COLORS;
                 stage->rgbGen = CGEN_ONE_MINUS_VERTEX;
             } else if (Q_stricmp(token, "lightingPrecalc") == 0) {
@@ -7519,7 +7519,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: unknown rgbGen parameter '%s' "
                     "in shader '%s'\n",
-                    token, rendererParsedShader.name);
+                    token, shader.name);
                 Com_SkipRestOfLine(text);
             }
             continue;
@@ -7531,7 +7531,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'alphaGen' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             token = Com_ParseOnLine(text);
@@ -7540,12 +7540,12 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing parameters for alphaGen in "
                     "shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 continue;
             }
 
             if (Q_stricmp(token, "wave") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_TIME_DEPENDENT;
                 ParseWaveForm(text, &stage->alphaWave);
                 stage->alphaGen = AGEN_WAVEFORM;
@@ -7570,44 +7570,44 @@ qboolean ParseStage(
             } else if (Q_stricmp(token, "oneMinusEntity") == 0) {
                 stage->alphaGen = AGEN_ONE_MINUS_ENTITY;
             } else if (Q_stricmp(token, "vertex") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_VERTEX_COLORS;
                 stage->alphaGen = AGEN_VERTEX;
             } else if (Q_stricmp(token, "lightingSpecular") == 0) {
                 stage->alphaGen = AGEN_LIGHTING_SPECULAR;
             } else if (Q_stricmp(token, "oneMinusVertex") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_VERTEX_COLORS;
                 stage->alphaGen = AGEN_ONE_MINUS_VERTEX;
             } else if (Q_stricmp(token, "portal") == 0) {
                 stage->alphaGen = AGEN_PORTAL;
                 token = Com_ParseOnLine(text);
                 if (token[0] == '\0') {
-                    rendererParsedShader.portalRange = 256.0f;
+                    shader.portalRange = 256.0f;
                     ri.Printf(
                         R_PRINT_WARNING,
                         "WARNING: missing range parameter for "
                         "alphaGen portal in shader '%s', "
                         "defaulting to 256\n",
-                        rendererParsedShader.name);
+                        shader.name);
                 } else {
-                    rendererParsedShader.portalRange =
+                    shader.portalRange =
                         (float)coduo_compat_atof(token);
                 }
             } else if (Q_stricmp(token, "dot") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
                 stage->alphaGen = AGEN_DOT;
             } else if (Q_stricmp(token, "oneMinusDot") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
                 stage->alphaGen = AGEN_ONE_MINUS_DOT;
             } else if (Q_stricmp(token, "onePlusDot") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
                 stage->alphaGen = AGEN_ONE_PLUS_DOT;
             } else if (Q_stricmp(token, "negativeDot") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
                 stage->alphaGen = AGEN_NEGATIVE_DOT;
             } else {
@@ -7615,7 +7615,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: unknown alphaGen parameter '%s' "
                     "in shader '%s'\n",
-                    token, rendererParsedShader.name);
+                    token, shader.name);
             }
             continue;
         }
@@ -7630,7 +7630,7 @@ qboolean ParseStage(
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: texgen before image in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -7639,39 +7639,39 @@ qboolean ParseStage(
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: missing texgen parm in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 continue;
             }
 
             if (Q_stricmp(token, "normal") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
                 bundle->tcGen = TCGEN_NORMAL;
                 bundle->texCoordComponentCount = 3;
             } else if (Q_stricmp(token, "tangent") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_TANGENT;
                 bundle->tcGen = TCGEN_TANGENT;
                 bundle->texCoordComponentCount = 3;
             } else if (Q_stricmp(token, "binormal") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_BITANGENT;
                 bundle->tcGen = TCGEN_BITANGENT;
                 bundle->texCoordComponentCount = 3;
             } else if (Q_stricmp(token, "tbn_x") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                     SHADER_SURFACE_TANGENT_SPACE_INPUT_MASK;
                 bundle->tcGen = TCGEN_TBN_S;
                 bundle->texCoordComponentCount = 3;
             } else if (Q_stricmp(token, "tbn_y") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                     SHADER_SURFACE_TANGENT_SPACE_INPUT_MASK;
                 bundle->tcGen = TCGEN_TBN_T;
                 bundle->texCoordComponentCount = 3;
             } else if (Q_stricmp(token, "tbn_z") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                     SHADER_SURFACE_TANGENT_SPACE_INPUT_MASK;
                 bundle->tcGen = TCGEN_TBN_R;
@@ -7685,7 +7685,7 @@ qboolean ParseStage(
                     TCGEN_CUBEMAP_VERTEX_TO_EYE;
                 bundle->texCoordComponentCount = 3;
             } else if (Q_stricmp(token, "reflection") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
                 bundle->tcGen =
                     TCGEN_CUBEMAP_REFLECTION;
@@ -7707,7 +7707,7 @@ qboolean ParseStage(
                     token,
                     "nv_dot_product_reflect_cube_map_eye_from_qs_1of3") ==
                 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                     SHADER_SURFACE_TANGENT_SPACE_INPUT_MASK;
                 bundle->tcGen =
@@ -7718,7 +7718,7 @@ qboolean ParseStage(
                     token,
                     "nv_dot_product_reflect_cube_map_eye_from_qs_2of3") ==
                 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                     SHADER_SURFACE_TANGENT_SPACE_INPUT_MASK;
                 bundle->tcGen =
@@ -7729,24 +7729,24 @@ qboolean ParseStage(
                     token,
                     "nv_dot_product_reflect_cube_map_eye_from_qs_3of3") ==
                 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                     SHADER_SURFACE_TANGENT_SPACE_INPUT_MASK;
                 bundle->tcGen =
                     TCGEN_CUBEMAP_DOT3_REFLECT_R;
                 bundle->texCoordComponentCount = 4;
             } else if (Q_stricmp(token, "environment") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
                 bundle->tcGen =
                     TCGEN_ENVIRONMENT_MAPPED;
             } else if (Q_stricmp(token, "lightmap") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_LIGHTMAP_TEXCOORDS;
                 bundle->tcGen = TCGEN_LIGHTMAP;
             } else if (Q_stricmp(token, "texture") == 0 ||
                        Q_stricmp(token, "base") == 0) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_BASE_TEXCOORDS;
                 bundle->tcGen = TCGEN_TEXTURE;
             } else if (Q_stricmp(token, "vector") == 0) {
@@ -7760,7 +7760,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: unknown or invalid texgen parm '%s' "
                     "in shader '%s'\n",
-                    token, rendererParsedShader.name);
+                    token, shader.name);
             }
             continue;
         }
@@ -7784,7 +7784,7 @@ qboolean ParseStage(
                     ri.Printf(
                         R_PRINT_WARNING,
                         "WARNING: tcMod line is too long in shader '%s'\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     return qfalse;
                 }
 
@@ -7807,7 +7807,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'depthwrite' not allowed in "
                     "nextbundle in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             depthMaskBits = GLS_DEPTHMASK_TRUE;
@@ -7823,7 +7823,7 @@ qboolean ParseStage(
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: shader '%s' has bundle with no map\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -7832,7 +7832,7 @@ qboolean ParseStage(
                 for (int32_t requiredUnits = bundleIndex + 1;
                      requiredUnits <= R_MAX_TEXTURE_UNITS;
                      ++requiredUnits) {
-                    if (rendererShaderRequirements[
+                    if (rendererPrerequisites[
                             requiredUnits - 3] != 0) {
                         hasSuitableRequirement = qtrue;
                         break;
@@ -7844,7 +7844,7 @@ qboolean ParseStage(
                         "WARNING: shader '%s' has %i or more "
                         "bundles without suitable 'requires "
                         "GL_MAX_TEXTURE_UNITS_ARB\n",
-                        rendererParsedShader.name,
+                        shader.name,
                         bundleIndex + 1);
                     return qfalse;
                 }
@@ -7867,7 +7867,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'requires' not allowed in nextbundle "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             if (bundle->image[0] != NULL) {
@@ -7875,7 +7875,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'requires' should be before textures "
                     "are specified in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             stageActive &=
@@ -7885,14 +7885,14 @@ qboolean ParseStage(
 
         if (Q_stricmp(token, "texEnvCombine") == 0) {
             qboolean parsed;
-            if (rendererShaderRequirements[
+            if (rendererPrerequisites[
                     SHADER_REQUIREMENT_TEXTURE_ENV_COMBINE_ARB] ==
                 0) {
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: shader '%s' uses texEnvCombine "
                     "without 'requires GL_ARB_texture_env_combine'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             Com_SetSpaceDelimited(qfalse);
@@ -7909,22 +7909,22 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: 'vertexProgram' not allowed in "
                     "nextbundle in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
-            if (rendererShaderRequirements[
+            if (rendererPrerequisites[
                     SHADER_REQUIREMENT_VERTEX_PROGRAM_ARB] == 0) {
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: shader '%s' uses vertexProgram "
                     "without 'requires GL_ARB_vertex_program'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             vertexProgramBits = GLS_VERTEX_PROGRAM_ARB;
             if (ParseVertexProgram(stage, text) == qfalse)
                 return qfalse;
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                 SHADER_SURFACE_REQUIRES_NORMAL_ARRAY;
             stage->flags |= SHADER_STAGE_NORMAL_ARRAY;
@@ -7939,7 +7939,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: shader '%s' uses 'multiplyImage' "
                     "after the images are defined\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
 
@@ -7959,7 +7959,7 @@ qboolean ParseStage(
                         "WARNING: argument '%s' to multiplyImage "
                         "in shader '%s' should be "
                         "'identityLighting' or a number >= 0\n",
-                        token, rendererParsedShader.name);
+                        token, shader.name);
                     return qfalse;
                 } else {
                     imageColorScale[argumentCount] =
@@ -7973,7 +7973,7 @@ qboolean ParseStage(
                     R_PRINT_WARNING,
                     "WARNING: missing arguments to 'multiplyImage' "
                     "in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 return qfalse;
             }
             if (argumentCount == 2) {
@@ -7991,7 +7991,7 @@ qboolean ParseStage(
 
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: unknown parameter '%s' in shader '%s'\n",
-                  token, rendererParsedShader.name);
+                  token, shader.name);
         return qfalse;
     }
 }
@@ -8016,7 +8016,7 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: expecting '{', found '%s' instead in shader '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return qfalse;
     }
 
@@ -8026,17 +8026,17 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: no concluding '}' in shader %s\n",
-                rendererParsedShader.name);
+                shader.name);
             return qfalse;
         }
 
         if (token[0] == '}') {
             if (activeStageCount == 0 &&
-                (rendererParsedShader.flags & SHADER_FLAG_SKY) == 0) {
+                (shader.flags & SHADER_FLAG_SKY) == 0) {
                 return qfalse;
             }
 
-            rendererParsedShader.flags |=
+            shader.flags |=
                 SHADER_FLAG_EXPLICITLY_DEFINED;
             return qtrue;
         }
@@ -8047,7 +8047,7 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
                 [R_MAX_TEXTURE_UNITS][R_MAX_TEXTURE_MODIFIERS];
             qboolean stageActive;
             const uint32_t incomingShaderFlags =
-                rendererParsedShader.flags;
+                shader.flags;
 
             memset(&temporaryStage, 0, sizeof(temporaryStage));
             for (int32_t bundleIndex = 0;
@@ -8066,29 +8066,29 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
                  * R_MAX_SHADER_STAGES active stages. */
                 if (activeStageCount >= R_MAX_SHADER_STAGES) {
                     ri.Printf(R_PRINT_WARNING, "WARNING: too many stages in shader '%s'\n",
-                              rendererParsedShader.name);
+                              shader.name);
                     return qfalse;
                 }
                 shaderStage_t *const stage =
-                    &rendererParsedShaderStages[activeStageCount];
-                texModInfo_t (*const texMods)
+                    &stages[activeStageCount];
+                texModInfo_t (*const stageTexMods)
                     [R_MAX_TEXTURE_MODIFIERS] =
-                    rendererParsedShaderTexMods[activeStageCount];
+                    texMods[activeStageCount];
 
                 /* The original copies all four slots for all eight bundle;
                  * only entries below each bundle's numTexMods are live. */
-                memcpy(texMods, temporaryTexMods,
+                memcpy(stageTexMods, temporaryTexMods,
                        sizeof(temporaryTexMods));
                 memcpy(stage, &temporaryStage, sizeof(*stage));
                 for (int32_t bundleIndex = 0;
                      bundleIndex < R_MAX_TEXTURE_UNITS; ++bundleIndex) {
                     stage->bundle[bundleIndex].texMods =
-                        texMods[bundleIndex];
+                        stageTexMods[bundleIndex];
                 }
                 stage->flags |= SHADER_STAGE_ACTIVE;
                 ++activeStageCount;
             } else {
-                rendererParsedShader.flags = incomingShaderFlags;
+                shader.flags = incomingShaderFlags;
             }
             continue;
         }
@@ -8151,7 +8151,7 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
         if (Q_stricmp(token, "clampTime") == 0) {
             token = Com_ParseOnLine(text);
             if (token[0] != '\0')
-                rendererParsedShader.clampTime = (float)coduo_compat_atof(token);
+                shader.clampTime = (float)coduo_compat_atof(token);
             continue;
         }
 
@@ -8166,59 +8166,59 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
         }
 
         if (Q_stricmp(token, "nomipmaps") == 0) {
-            rendererParsedShader.flags |= SHADER_FLAG_NO_MIPMAPS;
+            shader.flags |= SHADER_FLAG_NO_MIPMAPS;
             continue;
         }
 
         if (Q_stricmp(token, "nolightscale") == 0) {
-            rendererParsedShader.flags |=
+            shader.flags |=
                 SHADER_FLAG_NO_IMAGE_OVERBRIGHT;
             continue;
         }
 
         if (Q_stricmp(token, "nopicmip") == 0) {
-            rendererParsedShader.flags |= SHADER_FLAG_NO_PICMIP;
+            shader.flags |= SHADER_FLAG_NO_PICMIP;
             continue;
         }
 
         if (Q_stricmp(token, "picmip2") == 0) {
-            rendererParsedShader.flags |= SHADER_FLAG_USE_PICMIP2;
+            shader.flags |= SHADER_FLAG_USE_PICMIP2;
             continue;
         }
 
         if (Q_stricmp(token, "polygonOffset") == 0) {
-            rendererParsedShader.flags =
-                (rendererParsedShader.flags &
+            shader.flags =
+                (shader.flags &
                  ~SHADER_FLAG_POLYGON_OFFSET_MASK) |
                 SHADER_FLAG_POLYGON_OFFSET;
             continue;
         }
 
         if (Q_stricmp(token, "polygonOffset2") == 0) {
-            rendererParsedShader.flags =
-                (rendererParsedShader.flags &
+            shader.flags =
+                (shader.flags &
                  ~SHADER_FLAG_POLYGON_OFFSET_MASK) |
                 SHADER_FLAG_POLYGON_OFFSET_DOUBLE;
             continue;
         }
 
         if (Q_stricmp(token, "polygonOffsetConst") == 0) {
-            rendererParsedShader.flags =
-                (rendererParsedShader.flags &
+            shader.flags =
+                (shader.flags &
                  ~SHADER_FLAG_POLYGON_OFFSET_MASK) |
                 SHADER_FLAG_POLYGON_OFFSET_CONSTANT;
             continue;
         }
 
         if (Q_stricmp(token, "entityMergable") == 0) {
-            rendererParsedShader.flags |=
+            shader.flags |=
                 SHADER_FLAG_ENTITY_MERGABLE;
             continue;
         }
 
         if (Q_stricmp(token, "fogParms") == 0) {
             if (ParseVector(text, 3,
-                            rendererParsedShader.fogColor) == qfalse) {
+                            shader.fogColor) == qfalse) {
                 return qfalse;
             }
 
@@ -8228,20 +8228,20 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
                     R_PRINT_WARNING,
                     "WARNING: missing parm for 'fogParms' "
                     "keyword in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 continue;
             }
 
-            rendererParsedShader.fogDepthForOpaque =
+            shader.fogDepthForOpaque =
                 (float)coduo_compat_atof(token);
             Com_SkipRestOfLine(text);
             continue;
         }
 
         if (Q_stricmp(token, "portal") == 0) {
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_REQUIRES_VERTEX_BASIS;
-            rendererParsedShader.sort = SHADER_SORT_PORTAL;
+            shader.sort = SHADER_SORT_PORTAL;
             continue;
         }
 
@@ -8287,7 +8287,7 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
         }
 
         if (Q_stricmp(token, "nofog") == 0) {
-            rendererParsedShader.flags |= SHADER_FLAG_NO_FOG;
+            shader.flags |= SHADER_FLAG_NO_FOG;
             continue;
         }
 
@@ -8302,24 +8302,24 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: missing cull parms in shader '%s'\n",
-                    rendererParsedShader.name);
+                    shader.name);
                 continue;
             }
 
             if (Q_stricmp(token, "none") == 0 ||
                 Q_stricmp(token, "twosided") == 0 ||
                 Q_stricmp(token, "disable") == 0) {
-                rendererParsedShader.cullType = CT_TWO_SIDED;
+                shader.cullType = CT_TWO_SIDED;
             } else if (Q_stricmp(token, "back") == 0 ||
                        Q_stricmp(token, "backside") == 0 ||
                        Q_stricmp(token, "backsided") == 0) {
-                rendererParsedShader.cullType = CT_BACK_SIDED;
+                shader.cullType = CT_BACK_SIDED;
             } else {
                 ri.Printf(
                     R_PRINT_WARNING,
                     "WARNING: invalid cull parm '%s' "
                     "in shader '%s'\n",
-                    token, rendererParsedShader.name);
+                    token, shader.name);
             }
             continue;
         }
@@ -8333,7 +8333,7 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
         ri.Printf(
             R_PRINT_WARNING,
             "WARNING: unknown general shader parameter '%s' in '%s'\n",
-            token, rendererParsedShader.name);
+            token, shader.name);
         return qfalse;
     }
 }
@@ -8344,9 +8344,9 @@ qboolean ParseShader(char **text, qboolean allowTextureName,
  * ComputeStageIteratorFunc. */
 void ComputeStageIteratorFunc(void)
 {
-    rendererParsedShader.optimalStageIteratorFunc = tr.stageIteratorFunc;
-    if ((rendererParsedShader.flags & SHADER_FLAG_SKY) != 0)
-        rendererParsedShader.optimalStageIteratorFunc = RB_StageIteratorSky;
+    shader.optimalStageIteratorFunc = tr.stageIteratorFunc;
+    if ((shader.flags & SHADER_FLAG_SKY) != 0)
+        shader.optimalStageIteratorFunc = RB_StageIteratorSky;
 }
 
 /* Source: CoDUOMP.exe 0x005018c0..0x00501b35.
@@ -8362,12 +8362,12 @@ void ComputeStageIteratorFunc(void)
  * corresponding scan. */
 void ComputeHardwareNeeds(void)
 {
-    rendererParsedShader.lightingFlags = 0;
+    shader.lightingFlags = 0;
 
     for (int32_t stageIndex = 0;
          stageIndex < R_MAX_SHADER_STAGES; ++stageIndex) {
         shaderStage_t *const stage =
-            &rendererParsedShaderStages[stageIndex];
+            &stages[stageIndex];
 
         if ((stage->flags & SHADER_STAGE_ACTIVE) == 0)
             break;
@@ -8377,7 +8377,7 @@ void ComputeHardwareNeeds(void)
         case CGEN_IDENTITY_LIGHTING:
         case CGEN_LIGHTING_PRECALC:
         case CGEN_CONSTANT:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_COLOR_INPUT;
             break;
 
@@ -8387,13 +8387,13 @@ void ComputeHardwareNeeds(void)
         case CGEN_EXACT_VERTEX:
         case CGEN_VERTEX:
         case CGEN_ONE_MINUS_VERTEX:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_COLOR_INPUT;
             stage->flags |= SHADER_STAGE_COLOR_ARRAY;
             break;
 
         case CGEN_LIGHTING_AMBIENT:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                 SHADER_SURFACE_REQUIRES_NORMAL_ARRAY;
             stage->flags |=
@@ -8402,7 +8402,7 @@ void ComputeHardwareNeeds(void)
             break;
 
         case CGEN_LIGHTING_DIFFUSE:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_REQUIRES_VERTEX_BASIS |
                 SHADER_SURFACE_REQUIRES_NORMAL_ARRAY;
             stage->flags |=
@@ -8411,7 +8411,7 @@ void ComputeHardwareNeeds(void)
             break;
 
         default:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_COLOR_INPUT |
                 SHADER_SURFACE_DYNAMIC_COLORS;
             stage->flags |= SHADER_STAGE_COLOR_ARRAY;
@@ -8424,19 +8424,19 @@ void ComputeHardwareNeeds(void)
             break;
 
         case AGEN_CONSTANT:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_COLOR_INPUT;
             break;
 
         case AGEN_VERTEX:
         case AGEN_ONE_MINUS_VERTEX:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_COLOR_INPUT;
             stage->flags |= SHADER_STAGE_COLOR_ARRAY;
             break;
 
         default:
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_COLOR_INPUT |
                 SHADER_SURFACE_DYNAMIC_COLORS;
             stage->flags |= SHADER_STAGE_COLOR_ARRAY;
@@ -8466,7 +8466,7 @@ void ComputeHardwareNeeds(void)
         int32_t bundleCount = 0;
         while (bundleCount < R_MAX_TEXTURE_UNITS &&
                stage->bundle[bundleCount].textureEnvMode != 0) {
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_TEXTURE_UNIT0 <<
                 (uint32_t)bundleCount;
             stage->flags |=
@@ -8484,7 +8484,7 @@ void ComputeHardwareNeeds(void)
                 (uint32_t)bundleIndex;
 
             if (bundle->numImageAnimations > 1) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     SHADER_SURFACE_TIME_DEPENDENT |
                     SHADER_SURFACE_ANIMATED_TEXTURES;
             } else {
@@ -8493,7 +8493,7 @@ void ComputeHardwareNeeds(void)
 
             if (bundle->tcGen <= TCGEN_BAD ||
                 bundle->tcGen > TCGEN_TEXTURE) {
-                rendererParsedShader.surfaceFlags |=
+                shader.surfaceFlags |=
                     generatedTexcoordFlag;
             }
 
@@ -8505,7 +8505,7 @@ void ComputeHardwareNeeds(void)
                 case TMOD_STRETCH:
                 case TMOD_ROTATE:
                 case TMOD_ENTITY_TRANSLATE:
-                    rendererParsedShader.surfaceFlags |=
+                    shader.surfaceFlags |=
                         generatedTexcoordFlag;
                     break;
 
@@ -8515,11 +8515,11 @@ void ComputeHardwareNeeds(void)
             }
         }
 
-        rendererParsedShader.lightingFlags |= stage->flags;
+        shader.lightingFlags |= stage->flags;
     }
 
     const uint32_t lightingGeneratorFlags =
-        rendererParsedShader.lightingFlags &
+        shader.lightingFlags &
         SHADER_LIGHTING_ENTITY_MASK;
     if (lightingGeneratorFlags != 0 &&
         (lightingGeneratorFlags &
@@ -8528,18 +8528,18 @@ void ComputeHardwareNeeds(void)
             R_PRINT_ALL,
             "WARNING: shader '%s' uses more than one of rgbGen "
             "lightingAmbient, lightingDiffuse, and lightingSpecular\n",
-            rendererParsedShader.name);
+            shader.name);
     }
 
     for (int32_t deformIndex = 0;
-         deformIndex < rendererParsedShader.numDeforms;
+         deformIndex < shader.numDeforms;
          ++deformIndex) {
-        if (rendererParsedShader.deforms[deformIndex].deformation ==
+        if (shader.deforms[deformIndex].deformation ==
             DEFORM_NORMALS) {
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_DEFORMED_NORMALS;
         } else {
-            rendererParsedShader.surfaceFlags |=
+            shader.surfaceFlags |=
                 SHADER_SURFACE_DEFORMED_POSITIONS;
         }
     }
@@ -8560,14 +8560,14 @@ void ComputeHardwareNeeds(void)
 void CreateDlightStage(void)
 {
     shaderStage_t *const sourceStage =
-        &rendererParsedShaderStages[0];
+        &stages[0];
     shaderStage_t *const dlightStage =
-        &rendererParsedShaderStages[1];
+        &stages[1];
     const uint32_t blendBits =
         sourceStage->stateBits &
         (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
 
-    if (rendererParsedShader.numUnfoggedPasses != 1)
+    if (shader.numUnfoggedPasses != 1)
         return;
     if (sourceStage->bundle[0].image[0] == NULL ||
         sourceStage->bundle[1].image[0] == NULL ||
@@ -8608,8 +8608,8 @@ void CreateDlightStage(void)
     }
 
     dlightStage->flags |= SHADER_STAGE_PER_LIGHT;
-    rendererParsedShader.lightingFlags |= dlightStage->flags;
-    rendererParsedShader.numUnfoggedPasses = 2;
+    shader.lightingFlags |= dlightStage->flags;
+    shader.numUnfoggedPasses = 2;
 }
 
 /* Source: CoDUOMP.exe 0x00501d00..0x00501f51.
@@ -8626,9 +8626,9 @@ void CreateDlightStage(void)
 qboolean CollapseMultitexture(void)
 {
     shaderStage_t *const firstStage =
-        &rendererParsedShaderStages[0];
+        &stages[0];
     shaderStage_t *const secondStage =
-        &rendererParsedShaderStages[1];
+        &stages[1];
     int32_t bundleCounts[2];
     const shader_multitexture_collapse_rule_t *rule = NULL;
     /* Stages collapse only when their state bits agree apart from the
@@ -8648,7 +8648,7 @@ qboolean CollapseMultitexture(void)
 
     for (int32_t stageIndex = 0; stageIndex < 2; ++stageIndex) {
         const shaderStage_t *const stage =
-            &rendererParsedShaderStages[stageIndex];
+            &stages[stageIndex];
         int32_t bundleCount = 0;
 
         while (bundleCount < R_MAX_TEXTURE_UNITS &&
@@ -8731,12 +8731,12 @@ qboolean CollapseMultitexture(void)
         ~(GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
     firstStage->stateBits |= rule->collapsedBlendBits;
 
-    memmove(&rendererParsedShaderStages[1],
-            &rendererParsedShaderStages[2],
-            sizeof(rendererParsedShaderStages[0]) *
+    memmove(&stages[1],
+            &stages[2],
+            sizeof(stages[0]) *
                 (R_MAX_SHADER_STAGES - 2));
-    memset(&rendererParsedShaderStages[R_MAX_SHADER_STAGES - 1],
-           0, sizeof(rendererParsedShaderStages[0]));
+    memset(&stages[R_MAX_SHADER_STAGES - 1],
+           0, sizeof(stages[0]));
     return qtrue;
 }
 
@@ -8824,35 +8824,35 @@ shader_t *GeneratePermanentShader(void)
             R_PRINT_WARNING,
             "WARNING: GeneratePermanentShader - MAX_SHADERS hit\n");
         UpdateDelayLoadImagesForShader(
-            &rendererParsedShader, qtrue);
+            &shader, qtrue);
         return tr.defaultShader;
     }
 
-    shader_t *const shader = ri.Hunk_Alloc(sizeof(*shader));
-    *shader = rendererParsedShader;
+    shader_t *const newShader = ri.Hunk_Alloc(sizeof(*newShader));
+    *newShader = shader;
 
-    tr.shaders[tr.numShaders] = shader;
-    shader->index = tr.numShaders;
-    tr.sortedShaders[tr.numShaders] = shader;
-    shader->sortedIndex = tr.numShaders;
+    tr.shaders[tr.numShaders] = newShader;
+    newShader->index = tr.numShaders;
+    tr.sortedShaders[tr.numShaders] = newShader;
+    newShader->sortedIndex = tr.numShaders;
     tr.numShaders =
         (int32_t)((uint32_t)tr.numShaders + 1u);
 
     for (int32_t stageIndex = 0;
-         stageIndex < shader->numUnfoggedPasses;
+         stageIndex < newShader->numUnfoggedPasses;
          ++stageIndex) {
         const shaderStage_t *const scratchStage =
-            &rendererParsedShaderStages[stageIndex];
+            &stages[stageIndex];
 
         if ((scratchStage->flags & SHADER_STAGE_ACTIVE) == 0) {
-            shader->stages[stageIndex] = NULL;
+            newShader->stages[stageIndex] = NULL;
             break;
         }
 
         shaderStage_t *const permanentStage =
             ri.Hunk_Alloc(sizeof(*permanentStage));
         *permanentStage = *scratchStage;
-        shader->stages[stageIndex] = permanentStage;
+        newShader->stages[stageIndex] = permanentStage;
 
         for (int32_t bundleIndex = 0;
              bundleIndex < R_MAX_TEXTURE_UNITS;
@@ -8878,14 +8878,14 @@ shader_t *GeneratePermanentShader(void)
     }
 
     UpdateDelayLoadImagesForShader(
-        shader, MergableShader(shader) == qfalse);
+        newShader, MergableShader(newShader) == qfalse);
     SortNewShader();
 
     const uint32_t hash =
-        R_GenerateShaderHashValue(shader->name);
-    shader->next = rendererShaderHashTable[hash];
-    rendererShaderHashTable[hash] = shader;
-    return shader;
+        R_GenerateShaderHashValue(newShader->name);
+    newShader->next = hashTable[hash];
+    hashTable[hash] = newShader;
+    return newShader;
 }
 
 /* Source: CoDUOMP.exe 0x00502400..0x005027ae.
@@ -8901,39 +8901,39 @@ shader_t *FinishShader(void)
     int32_t stageIndex = 0;
     qboolean hasLightmapStage = qfalse;
 
-    if ((rendererParsedShader.flags & SHADER_FLAG_SKY) != 0)
-        rendererParsedShader.sort = SHADER_SORT_SKY;
-    if ((rendererParsedShader.flags &
+    if ((shader.flags & SHADER_FLAG_SKY) != 0)
+        shader.sort = SHADER_SORT_SKY;
+    if ((shader.flags &
          SHADER_FLAG_POLYGON_OFFSET_MASK) != 0 &&
-        rendererParsedShader.sort == SHADER_SORT_BAD) {
-        rendererParsedShader.sort = SHADER_SORT_DECAL;
+        shader.sort == SHADER_SORT_BAD) {
+        shader.sort = SHADER_SORT_DECAL;
     }
 
     while (stageIndex < R_MAX_SHADER_STAGES) {
         shaderStage_t *stage =
-            &rendererParsedShaderStages[stageIndex];
+            &stages[stageIndex];
 
         if ((stage->flags & SHADER_STAGE_ACTIVE) == 0)
             break;
 
         if ((stage->flags & SHADER_STAGE_DETAIL) != 0 &&
-            r_detailtextures->integer == 0) {
+            r_detailTextures->integer == 0) {
             if (stageIndex < R_MAX_SHADER_STAGES - 1) {
                 memmove(
-                    &rendererParsedShaderStages[stageIndex],
-                    &rendererParsedShaderStages[stageIndex + 1],
-                    sizeof(rendererParsedShaderStages[0]) *
+                    &stages[stageIndex],
+                    &stages[stageIndex + 1],
+                    sizeof(stages[0]) *
                         (size_t)(R_MAX_SHADER_STAGES -
                                  stageIndex - 1));
 
                 for (int32_t lastStage =
                          R_MAX_SHADER_STAGES - 1;
                      lastStage > stageIndex; --lastStage) {
-                    if ((rendererParsedShaderStages[lastStage].flags &
+                    if ((stages[lastStage].flags &
                          SHADER_STAGE_ACTIVE) != 0) {
                         memset(
-                            &rendererParsedShaderStages[lastStage], 0,
-                            sizeof(rendererParsedShaderStages[0]));
+                            &stages[lastStage], 0,
+                            sizeof(stages[0]));
                         break;
                     }
                 }
@@ -8958,7 +8958,7 @@ shader_t *FinishShader(void)
                     ri.Printf(
                         R_PRINT_WARNING,
                         "Shader %s has a missing image\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     stage->flags &= ~SHADER_STAGE_ACTIVE;
                     goto next_stage;
                 }
@@ -8968,7 +8968,7 @@ shader_t *FinishShader(void)
                         R_PRINT_WARNING,
                         "Shader %s has non-uniform image types in an "
                         "animMap\n",
-                        rendererParsedShader.name);
+                        shader.name);
                     stage->flags &= ~SHADER_STAGE_ACTIVE;
                     goto next_stage;
                 }
@@ -8990,7 +8990,7 @@ shader_t *FinishShader(void)
             }
         }
 
-        if (rendererParsedShader.sort == SHADER_SORT_WATER) {
+        if (shader.sort == SHADER_SORT_WATER) {
             /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): retail water
              * shaders select either blended NVIDIA/ATI stages or an opaque
              * fixed-function fallback. Blending clears depth writes, but the
@@ -9001,18 +9001,18 @@ shader_t *FinishShader(void)
             stage->stateBits &= ~GLS_DEPTHMASK_TRUE;
         }
 
-        if ((rendererParsedShader.flags &
+        if ((shader.flags &
              SHADER_FLAG_POLYGON_OFFSET_DOUBLE) != 0) {
             stage->stateBits |= GLS_POLYGON_OFFSET_DOUBLE;
-        } else if ((rendererParsedShader.flags &
+        } else if ((shader.flags &
                     SHADER_FLAG_POLYGON_OFFSET) != 0) {
             stage->stateBits |= GLS_POLYGON_OFFSET;
-        } else if ((rendererParsedShader.flags &
+        } else if ((shader.flags &
                     SHADER_FLAG_POLYGON_OFFSET_CONSTANT) != 0) {
             stage->stateBits |= GLS_POLYGON_OFFSET_ZERO_FACTOR;
         }
 
-        if ((rendererParsedShader.flags & SHADER_FLAG_NO_FOG) == 0 ||
+        if ((shader.flags & SHADER_FLAG_NO_FOG) == 0 ||
             (stage->flags & SHADER_STAGE_FOG) != 0) {
             stage->stateBits |= GLS_FOG;
         }
@@ -9033,19 +9033,19 @@ shader_t *FinishShader(void)
 
         if ((stage->stateBits &
              (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) != 0 &&
-            (rendererParsedShaderStages[0].stateBits &
+            (stages[0].stateBits &
              (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) != 0 &&
-            rendererParsedShader.sort == SHADER_SORT_BAD) {
+            shader.sort == SHADER_SORT_BAD) {
             if ((stage->stateBits & GLS_DEPTHMASK_TRUE) != 0) {
-                rendererParsedShader.sort =
+                shader.sort =
                     SHADER_SORT_SEE_THROUGH;
-            } else if ((rendererParsedShaderStages[0].stateBits &
+            } else if ((stages[0].stateBits &
                         GLS_DSTBLEND_BITS) ==
                        GLS_DSTBLEND_ONE) {
-                rendererParsedShader.sort =
+                shader.sort =
                     SHADER_SORT_ADDITIVE;
             } else {
-                rendererParsedShader.sort = SHADER_SORT_BLEND;
+                shader.sort = SHADER_SORT_BLEND;
             }
         }
 
@@ -9053,28 +9053,28 @@ next_stage:
         ++stageIndex;
     }
 
-    if (rendererParsedShader.sort == SHADER_SORT_BAD)
-        rendererParsedShader.sort = SHADER_SORT_OPAQUE;
+    if (shader.sort == SHADER_SORT_BAD)
+        shader.sort = SHADER_SORT_OPAQUE;
 
     while (stageIndex > 1 &&
            CollapseMultitexture() != qfalse) {
         --stageIndex;
     }
 
-    if (rendererParsedShader.lightmapIndex >= 0 &&
+    if (shader.lightmapIndex >= 0 &&
         hasLightmapStage == qfalse) {
         ri.Printf(
             R_PRINT_DEVELOPER,
             "WARNING: shader '%s' has lightmap but no lightmap stage!\n",
-            rendererParsedShader.name);
-        rendererParsedShader.lightmapIndex = -1;
+            shader.name);
+        shader.lightmapIndex = -1;
     }
 
-    rendererParsedShader.numUnfoggedPasses = stageIndex;
+    shader.numUnfoggedPasses = stageIndex;
     if (stageIndex == 0)
-        rendererParsedShader.sort = SHADER_SORT_FOG;
+        shader.sort = SHADER_SORT_FOG;
 
-    if ((rendererParsedShader.lightingFlags &
+    if ((shader.lightingFlags &
          SHADER_LIGHTING_PER_ENTITY) == 0) {
         CreateDlightStage();
     }

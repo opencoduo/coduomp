@@ -30,7 +30,7 @@ void CG_CheckChangedPredictableEvents(playerState_t *ps)
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         CG_EntityEvent(&cg.predictedPlayerEntity,
                        event, qtrue, qtrue);
-        int32_t showMiss = cg_showmiss_vmCvar.integer;
+        int32_t showMiss = cg_showmiss.integer;
         cg.predictableEvents[predictedSlot] = event;
         if (showMiss != 0) {
             CG_Printf("WARNING: changed predicted event\n");

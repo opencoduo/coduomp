@@ -57,15 +57,15 @@ void coduomp_re_begin_frame_compat(stereoFrame_t stereoFrame)
 {
     int32_t preQueuedBytes = 0;
 
-    if (rendererBackendData != NULL)
-        preQueuedBytes = rendererBackendData->commandUsed;
+    if (backEndData != NULL)
+        preQueuedBytes = backEndData->commandUsed;
 
     RE_BeginFrame(stereoFrame);
 
-    if (preQueuedBytes <= 0 || rendererBackendData == NULL)
+    if (preQueuedBytes <= 0 || backEndData == NULL)
         return;
 
-    const int32_t totalBytes = rendererBackendData->commandUsed;
+    const int32_t totalBytes = backEndData->commandUsed;
     const int32_t beginBytes = totalBytes - preQueuedBytes;
     uint8_t beginCommands[64];
 
@@ -75,12 +75,12 @@ void coduomp_re_begin_frame_compat(stereoFrame_t stereoFrame)
         return;
 
     memcpy(beginCommands,
-           &rendererBackendData->commandBuffer[preQueuedBytes],
+           &backEndData->commandBuffer[preQueuedBytes],
            (size_t)beginBytes);
-    memmove(&rendererBackendData->commandBuffer[beginBytes],
-            &rendererBackendData->commandBuffer[0],
+    memmove(&backEndData->commandBuffer[beginBytes],
+            &backEndData->commandBuffer[0],
             (size_t)preQueuedBytes);
-    memcpy(&rendererBackendData->commandBuffer[0], beginCommands,
+    memcpy(&backEndData->commandBuffer[0], beginCommands,
            (size_t)beginBytes);
 }
 
@@ -131,7 +131,7 @@ void coduomp_queue_console_2d_presentation(qboolean enabled)
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: record a UI presentation transition in command
- * order. Unlike the legacy r_uifullscreen cvar, this cannot change meaning
+ * order. Unlike the legacy r_uiFullScreen cvar, this cannot change meaning
  * between a menu's submitted background and its later submitted items when a
  * tab script rebuilds the open-menu stack. */
 void coduomp_queue_ui_2d_presentation(qboolean enabled)

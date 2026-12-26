@@ -42,7 +42,7 @@ enum {
 /* Original 0x0389e790..0x0389ead0 and 0x0389f2d0. R_InitWater clears the
  * count; R_GetWaterTexture owns insertion into the sixteen-record cache. */
 static shader_water_map_t rendererWaterMaps[R_WATER_MAX_MAPS];
-static int32_t rendererWaterMapCount;
+static int32_t rendererNumWaterMaps;
 
 /* Original 0x0389ead0 and 0x0389f2d8. FFT_Init fills both tables once during
  * renderer initialization. */
@@ -56,7 +56,7 @@ static int32_t rendererWaterFftBitReverse[R_WATER_FFT_TABLE_SIZE];
  * 0x004c505d..0x004c5068. */
 void R_InitWater(void)
 {
-    rendererWaterMapCount = 0;
+    rendererNumWaterMaps = 0;
     FFT_Init();
 }
 
@@ -497,7 +497,7 @@ shader_water_map_t *R_GetWaterTexture(
 {
     int32_t mapIndex;
 
-    for (mapIndex = 0; mapIndex < rendererWaterMapCount; ++mapIndex) {
+    for (mapIndex = 0; mapIndex < rendererNumWaterMaps; ++mapIndex) {
         if (WatersEquivalent(&rendererWaterMaps[mapIndex], configuration))
             return &rendererWaterMaps[mapIndex];
     }
@@ -544,7 +544,7 @@ shader_water_map_t *R_GetWaterTexture(
     if (waterMap->image == NULL)
         return NULL;
 
-    ++rendererWaterMapCount;
+    ++rendererNumWaterMaps;
     return waterMap;
 }
 

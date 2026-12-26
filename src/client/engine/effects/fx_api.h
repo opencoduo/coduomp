@@ -163,7 +163,7 @@ extern "C" {
 extern fx_effect_slot_t fxEffectSlots[FX_EFFECT_SLOT_COUNT];
 extern fx_effect_slot_t *fxEffectFreeList;
 extern int32_t fxActiveEffectCount;
-extern int32_t fxDrawnEffectCount;       /* 0x00d8d54c */
+extern int32_t drawnFx;       /* 0x00d8d54c */
 extern int32_t fxReplacementSlotIndex;   /* 0x038b50a4 */
 
 fx_effect_slot_t *FX_GetNextEffectSlot(fx_effect_slot_t *slot);

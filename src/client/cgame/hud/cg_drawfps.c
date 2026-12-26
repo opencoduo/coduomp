@@ -23,7 +23,7 @@
 //   cg_statsFrameCount     (0x300a84bc) — running sample counter; <32 == warmup.
 //   cg_statsPrevTimeMs     (0x300a84c0) — previous trap_Milliseconds() snapshot.
 //   cg_rendererStats       (0x300a84c4) — renderer_frame_statistics_t, filled via CG_R_TRACK_STATISTICS.
-//   cg_drawFPS_vmCvar.integer      (0x3044f18c) — detail level; >1 enables the detailed lines.
+//   cg_drawFPS.integer      (0x3044f18c) — detail level; >1 enables the detailed lines.
 //
 // Callees / traps:
 //   cgame_syscall(CG_MILLISECONDS)            -> trap_Milliseconds() engine ms.
@@ -236,7 +236,7 @@ float CG_DrawFPS(float y)
                 (WIDE_FLOAT)visibleLength *
                     (WIDE_FLOAT)16.0f);
     CG_DrawBigString(x, drawY, text, 1.0f);               /* +2.0f = 0x3007bce4 */
-    int32_t detailLevel = cg_drawFPS_vmCvar.integer;
+    int32_t detailLevel = cg_drawFPS.integer;
     y = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)20.0f);     /* 0x3007be04 */
 
     /* Only the detailed renderer lines below are gated by the detail level. */

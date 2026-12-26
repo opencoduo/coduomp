@@ -25,7 +25,7 @@
 // by call graph (callee CG_GetViewFov, the FOV clamp helper) and behavior, not size.
 
 #include <math.h>
-#include "client/cgame/globals.h"          /* screen dims, cg.time, cg_fov_vmCvar.value, view globals */
+#include "client/cgame/globals.h"          /* screen dims, cg.time, cg_fov.value, view globals */
 #include "client/cgame/client_recovered.h" /* CG_GetViewFov, CG_PointContents */
 #include "compat/coduo_native_x87.h"
 
@@ -126,13 +126,13 @@ qboolean CG_CalcFov(void)
      * two FSTPs) writes termB first, then termA:
      *   [0x30487a88] = termB
      *   [0x30487a8c] = termA
-     *   [0x30489af0] = termB / cg_fov_vmCvar.value
+     *   [0x30489af0] = termB / cg_fov.value
      */
     cg.refdef.fov_x = (float)termB;               /* 0x30040343 FSTP [..a88] */
     cg.refdef.fov_y = (float)termA;               /* 0x3004034c FSTP [..a8c] */
     cg.zoomSensitivity = (float)(
         sensitivityFov /
-        (WIDE_FLOAT)cg_fov_vmCvar.value); /* COMPATIBILITY_PATCH */
+        (WIDE_FLOAT)cg_fov.value); /* COMPATIBILITY_PATCH */
 
     return drewFirst ? qtrue : qfalse;                        /* 0x30040349 MOV EAX,ESI */
 }

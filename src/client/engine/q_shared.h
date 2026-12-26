@@ -106,14 +106,14 @@ extern "C" {
 enum { SYS_PROCESS_LOCK_NAME_CAPACITY = MAX_OSPATH + 2 };
 
 extern qboolean sysMillisecondsInitialized; /* original 0x0389fddc */
-extern uint32_t sysMillisecondsBase;         /* original 0x0489bc3c */
+extern uint32_t sys_timeBase;         /* original 0x0489bc3c */
 extern qboolean sysSseSupported;             /* original 0x0489d460 */
 extern double sysCpuFrequencyMHz;             /* original 0x009cf1d8 */
 extern int32_t sysPhysicalMemoryMB;           /* original 0x009cf1e0 */
 extern int32_t sysVideoMemoryMB;               /* original 0x009cf1e4 */
 extern char sysProcessLockFile[SYS_PROCESS_LOCK_NAME_CAPACITY];
                                                 /* original 0x009cf1b0 */
-extern qboolean fs_fileAccessed;               /* original 0x04935300 */
+extern qboolean fs_fileAccess;               /* original 0x04935300 */
 extern int32_t fs_loadStack;                  /* original 0x0493542c */
 extern cvar_t *com_developer;                 /* original 0x04927ea4 */
 extern cvar_t *com_developerScript;           /* original 0x0492907c */
@@ -126,20 +126,20 @@ extern cvar_t *com_recommendedSet;            /* original 0x04929094 */
 extern cvar_t *com_introPlayed;               /* original 0x04929098 */
 extern cvar_t *com_animCheck;                 /* original 0x04929078 */
 extern cvar_t *com_version;                   /* original 0x04927f64 */
-extern cvar_t *com_shortVersion;              /* original 0x04929088 */
-extern int32_t com_timeGame;                  /* original 0x0492906c */
-extern int32_t com_timeFrontend;              /* original 0x04929070 */
-extern int32_t com_timeBackend;               /* original 0x04927ed0 */
-extern cvar_t *sv_running;                    /* original 0x04927ed4 */
+extern cvar_t *com_shortversion;              /* original 0x04929088 */
+extern int32_t time_game;                  /* original 0x0492906c */
+extern int32_t time_frontend;              /* original 0x04929070 */
+extern int32_t time_backend;               /* original 0x04927ed0 */
+extern cvar_t *com_sv_running;                    /* original 0x04927ed4 */
 extern cvar_t *sv_disableClientConsole;       /* original 0x0491cd10 */
-extern cvar_t *cl_running;                    /* original 0x04929080 */
+extern cvar_t *com_cl_running;                    /* original 0x04929080 */
 extern int32_t com_frameTime;                 /* original 0x04929090 */
 extern cvar_t *cl_language;                    /* original 0x04e19994 */
 extern qboolean com_errorEntered;              /* original 0x0492909c */
-extern errorParm_t com_errorCode;              /* original 0x0098067c */
+extern errorParm_t errorcode;              /* original 0x0098067c */
 extern char com_errorMessage[COM_ERROR_MESSAGE_CAPACITY];
                                                 /* original 0x04928060 */
-extern jmp_buf com_abortFrame;                  /* original 0x00980238 */
+extern jmp_buf abortframe;                  /* original 0x00980238 */
 extern qboolean scr_updateScreenRecursionGuard; /* original 0x0389fcf4 */
 extern int32_t fs_checksumFeed;                 /* original 0x049311e8 */
 extern cvar_t *cl_shownet;                    /* original 0x0389fce4 */
@@ -148,8 +148,8 @@ extern cvar_t *cl_languagesavailable;           /* original 0x04dc8830 */
 extern cvar_t *cl_languagewarnings;             /* original 0x04e1999c */
 extern cvar_t *cl_languagewarningsaserrors;     /* original 0x04958068 */
 extern qboolean rendererMultibyteTextEnabled;   /* original 0x009d5fac */
-extern statmon_entry_t statmonEntries[STATMON_ENTRY_CAPACITY];
-extern int32_t statmonEntryCount;
+extern statmon_entry_t stats[STATMON_ENTRY_CAPACITY];
+extern int32_t numStats;
 /* Engine command-token globals are also read directly by the Windows VBO
  * refresh command at 0x004c39e0. Cmd_Argv's bounds behavior is inlined there
  * as an empty-string fallback. */

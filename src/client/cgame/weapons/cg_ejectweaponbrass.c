@@ -21,13 +21,13 @@
  *   0x30047be0  MOV EAX,[cg_brass_vmCvar.integer]      master enable flag (0x3044f3cc)
  *   0x30047be8  TEST EAX; JZ end               skip everything if brass disabled
  *   0x30047bf0  CMP [self+0x4],0x10; JGE end   skip if self->eType >= 0x10
- *   0x30047bfa  MOV EAX,[self+0xcc]            weaponModel (index into cg_weaponInfos)
+ *   0x30047bfa  MOV EAX,[self+0xcc]            weaponModel (index into cg_weapons)
  *   0x30047c00  TEST EAX; JZ end               skip if no weapon
  *   0x30047c08  CMP EAX,[bg_numWeapons]; JLE ok
  *   0x30047c10  else CG_Error("CG_FireWeapon: ent->weapon > BG_GetNumWeapons()")
  *               and RET (the shared CG_FireWeapon range error; reuse anchors identity).
  *
- * Effect selection (0x30047c22..): record = &cg_weaponInfos[weaponModel]
+ * Effect selection (0x30047c22..): record = &cg_weapons[weaponModel]
  * (IMUL 0x1c4; ADD 0x30413580). If eventId == 0xa6 the eject handle is
  * record->lastShotEjectEffect (+0x170); otherwise record->shellEjectEffect
  * (+0x16c). A zero handle skips the play (JZ end in each leg).
@@ -88,7 +88,7 @@ void CG_EjectWeaponBrass(entityState_t *self, int eventId)
         return;
     }
 
-    record = &cg_weaponInfos[weaponIndex];
+    record = &cg_weapons[weaponIndex];
 
     /* 0x30047c30-43: lastShotEjectEffect (+0x170) is an OPTIONAL override, used only
      * when it is nonzero AND eventId==0xa6 -- `test edx,edx; je 0x30047ca1` and

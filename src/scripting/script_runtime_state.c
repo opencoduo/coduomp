@@ -7,7 +7,7 @@
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00488360_004883ff.mcode. */
 void ScriptRuntime_ResetValueRuntime(void)
 {
-    script_valueStackLimit =
+    script_stackTop =
         &script_valueStack[SCRIPT_VALUE_STACK_COUNT - 1];
     script_valueStackTop = &script_valueStack[0];
     script_callStackDepth = 0;
@@ -15,7 +15,7 @@ void ScriptRuntime_ResetValueRuntime(void)
     script_errorSource = NULL;
     script_errorParameterIndex = 0;
     script_forceErrorReport = qfalse;
-    script_parameterCount = 0;
+    script_vmParamNum = 0;
     script_valueStackDepth = 0;
 
     /* RECOVERY_CORRECTION: coduo_lnxded 0x080aa7c9 calls AllocValue at
@@ -26,9 +26,9 @@ void ScriptRuntime_ResetValueRuntime(void)
 
     script_timeArrayHandle = 0;
     script_pauseArrayHandle = 0;
-    script_levelHandle = 0;
-    script_animArrayHandle = 0;
-    script_gameHandle = 0;
+    script_levelObject = 0;
+    script_animObject = 0;
+    script_gameObject = 0;
     script_valueStack[0].type = SCRIPT_VAR_CODEPOS;
     script_loopWatchdogWarningFlag = 0;
 }
@@ -42,7 +42,7 @@ enum {
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00488170_00488279.mcode. */
 qboolean ScriptRuntime_PruneGameVariableArray(uint16_t handle)
 {
-    script_variable_node_t *array = &script_variableNodes[handle];
+    script_variable_node_t *array = &script_varNodes[handle];
 
     if ((array->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK) !=
         SCRIPT_VAR_ARRAY) {
@@ -58,7 +58,7 @@ qboolean ScriptRuntime_PruneGameVariableArray(uint16_t handle)
             }
 
             script_variable_node_t *childNode =
-                &script_variableNodes[child];
+                &script_varNodes[child];
             script_variable_type_t childType =
                 (script_variable_type_t)(
                     childNode->packedTypeIndex &
@@ -102,14 +102,14 @@ void ScriptRuntime_SetObjectFieldValue(int32_t classNum,
                                        int32_t fieldIndex,
                                        VariableValue *value)
 {
-    script_parameterCount = 1;
+    script_vmParamNum = 1;
     script_valueStackTop = value;
     Scr_SetObjectField(classNum, objectNum, fieldIndex);
 
-    while (script_parameterCount != 0) {
+    while (script_vmParamNum != 0) {
         RemoveRefToValue(script_valueStackTop);
         script_valueStackTop--;
-        script_parameterCount--;
+        script_vmParamNum--;
     }
 }
 
@@ -133,13 +133,13 @@ void Scr_FreeGameVariable(qboolean shutdown)
 {
     if (shutdown == qfalse) {
         ScriptRuntime_PruneGameVariableArray(
-            script_variableNodes[script_animArrayHandle]
+            script_varNodes[script_animObject]
                 .payload.halves.valueOrRefCount);
         return;
     }
 
-    FreeValue(script_animArrayHandle);
-    script_animArrayHandle = 0;
+    FreeValue(script_animObject);
+    script_animObject = 0;
 }
 
 /* Source: CoDUOMP.exe 0x00488400..0x0048844c and coduo_lnxded
@@ -152,15 +152,15 @@ void Scr_FreeGameVariable(qboolean shutdown)
 void Scr_Init(int32_t debugReport, int32_t developerScript,
               int32_t developer)
 {
-    script_runtimeDebugReportFlag = debugReport;
+    script_debugReportMode = debugReport;
     script_runtimeDeveloperScriptFlag = developerScript;
-    script_runtimeDeveloperFlag = developer;
+    script_developerEnabled = developer;
     Var_Init();
     ScriptRuntime_ResetValueRuntime();
-    script_loadScriptsActive = qfalse;
-    script_loadAnimTreesActive = qfalse;
-    script_loadScriptHandleRoot = 0;
-    script_loadScriptCodeRoot = 0;
+    script_scriptsLoading = qfalse;
+    script_loadingAnimTree = qfalse;
+    script_scriptHandles = 0;
+    script_codeObject = 0;
     script_animTreeRoot = 0;
     script_runtimeActive = qtrue;
 }
@@ -202,9 +202,9 @@ void Scr_SetLoading(int32_t enabled)
  * special `anim` array consumed by VM opcodes 0x0c and 0x0f. */
 void Scr_AllocGameVariable(void)
 {
-    if (script_animArrayHandle == 0) {
-        script_animArrayHandle = AllocValue();
-        SetEmptyArray(script_animArrayHandle);
+    if (script_animObject == 0) {
+        script_animObject = AllocValue();
+        SetEmptyArray(script_animObject);
     }
 }
 

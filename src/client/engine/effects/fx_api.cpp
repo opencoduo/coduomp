@@ -204,7 +204,7 @@ cvar_t *fx_debug;
 cvar_t *fx_freeze;
 
 /* 0x0389fe90: FX_Init's one-time slot-storage initialization guard. */
-static qboolean fxEffectSlotsInitialized;
+static qboolean fxInitialized;
 
 /* Source: CoDUOMP.exe 0x004aa5a0..0x004aa5ae.
  * Name and field ownership: same-module Mac symbol SFxHelper::SFxHelper.
@@ -407,7 +407,7 @@ void SFxHelper_CameraShake(const vec3_t origin, float amplitude,
     constexpr float cameraShakeScale = 0.05000000074505806f;
     float scaledAmplitude = amplitude * cameraShakeScale;
 
-    (void)VM_Call(coduo_cgameVm, CGVM_ADD_CAMERA_SHAKE,
+    (void)VM_Call(cgvm, CGVM_ADD_CAMERA_SHAKE,
                   reinterpret_cast<intptr_t>(&scaledAmplitude),
                   duration, reinterpret_cast<intptr_t>(origin), radius,
                   0, 0, 0, 0, 0, 0, 0, 0);
@@ -596,21 +596,21 @@ fx_effect_slot_t *FX_GetValidEffect(void)
     }
 
     if (com_statmon->integer != 0) {
-        statmonEntries[FX_STATMON_MAX_EFFECTS_ENTRY].expireTime =
+        stats[FX_STATMON_MAX_EFFECTS_ENTRY].expireTime =
             static_cast<int32_t>(
                 Sys_Milliseconds() +
                 static_cast<uint32_t>(FX_STATMON_WARNING_DURATION_MSEC));
 
-        if (statmonEntries[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle == 0 &&
+        if (stats[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle == 0 &&
             cls.rendererStarted != qfalse) {
-            statmonEntries[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle =
+            stats[FX_STATMON_MAX_EFFECTS_ENTRY].shaderHandle =
                 RE_RegisterShaderNoMip(
                 fxMaxEffectsWarningShaderName,
                 FX_STATMON_SHADER_LOAD_MODE);
         }
 
-        if (statmonEntryCount < FX_STATMON_MAX_EFFECTS_ENTRY_COUNT) {
-            statmonEntryCount = FX_STATMON_MAX_EFFECTS_ENTRY_COUNT;
+        if (numStats < FX_STATMON_MAX_EFFECTS_ENTRY_COUNT) {
+            numStats = FX_STATMON_MAX_EFFECTS_ENTRY_COUNT;
         }
     }
 
@@ -650,7 +650,7 @@ void FX_AddPrimitive(cfx_effect_t **effect, int32_t lifetime)
  * Name: same-module Mac symbol FX_Add. */
 void FX_Add(void)
 {
-    fxDrawnEffectCount = 0;
+    drawnFx = 0;
 
     for (int32_t slotIndex = 0;
          slotIndex < FX_EFFECT_SLOT_COUNT;
@@ -683,13 +683,13 @@ void FX_Add(void)
             continue;
         }
 
-        ++fxDrawnEffectCount;
+        ++drawnFx;
         slot->effect->Draw();
     }
 
     if (fx_debug->integer != 0) {
         SFxHelper_Print("Active    FX: %i\n", fxActiveEffectCount);
-        SFxHelper_Print("Drawn     FX: %i\n", fxDrawnEffectCount);
+        SFxHelper_Print("Drawn     FX: %i\n", drawnFx);
         SFxHelper_Print("Scheduled FX: %i\n",
                         fxScheduler.NumScheduledFx());
     }
@@ -775,8 +775,8 @@ void FX_Stop(void)
  * SFxHelper singleton resets its renderer accounting and wind state. */
 qboolean FX_Init(void)
 {
-    if (fxEffectSlotsInitialized == qfalse) {
-        fxEffectSlotsInitialized = qtrue;
+    if (fxInitialized == qfalse) {
+        fxInitialized = qtrue;
         for (int32_t slotIndex = 0;
              slotIndex < FX_EFFECT_SLOT_COUNT;
              ++slotIndex) {
@@ -1785,7 +1785,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
         const fx_template_resource_t resource =
             primitiveTemplate->resources.GetHandle();
         (void)VM_Call(
-            coduo_cgameVm, CGVM_IMPACT_MARK,
+            cgvm, CGVM_IMPACT_MARK,
             resource.handle, reinterpret_cast<intptr_t>(spawnOrigin),
             reinterpret_cast<intptr_t>(spawnAxis[0]),
             FX_FloatVmArgument(rotation), FX_FloatVmArgument(colorStart[0]),

@@ -11,7 +11,7 @@
  */
 void XAnimClearData(DObjAnimMat *part)
 {
-    const uint8_t *skipBytes = (const uint8_t *)xanim_evalSkipBits;
+    const uint8_t *skipBytes = (const uint8_t *)xanim_ignoreBits;
 
     for (int32_t partIndex = 0; partIndex < xanim_evalPartCount;
          ++partIndex, ++part) {

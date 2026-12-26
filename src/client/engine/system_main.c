@@ -31,7 +31,7 @@ enum {
 
 /* Original 0x009cedb0..0x009cf1af. Only WinMain and Com_Init consume this
  * retained copy of the process command line. */
-static char sysCommandLine[SYS_COMMAND_LINE_CAPACITY];
+static char sys_cmdline[SYS_COMMAND_LINE_CAPACITY];
 
 /* NOT_FROM_ORIGINAL_SOURCE: reserve CRT streams for archives and filesystem
  * restarts before opening game data. MSVCRT supports at most 2048 streams;
@@ -89,13 +89,13 @@ int WINAPI WinMain(HINSTANCE applicationInstance,
 
     /* The optimized retail helper receives the PE image base implicitly in
      * EDI. The maintained platform API makes that dependency explicit. */
-    sysExecutableChecksum =
+    sys_checksum =
         Sys_GetExecutableChecksum(applicationInstance);
     sysApplicationInstance = applicationInstance;
 
-    strncpy(sysCommandLine, commandLine,
-            sizeof(sysCommandLine) - 1);
-    sysCommandLine[sizeof(sysCommandLine) - 1] = '\0';
+    strncpy(sys_cmdline, commandLine,
+            sizeof(sys_cmdline) - 1);
+    sys_cmdline[sizeof(sys_cmdline) - 1] = '\0';
 
     Sys_CreateConsole();
     Sys_CreateSplashWindow();
@@ -106,7 +106,7 @@ int WINAPI WinMain(HINSTANCE applicationInstance,
      * Sys_Milliseconds and discards the first resulting timestamp. */
     (void)Sys_Milliseconds();
 
-    Com_Init(sysCommandLine);
+    Com_Init(sys_cmdline);
     (void)coduomp_crt_getcwd(
         workingDirectory, sizeof(workingDirectory));
     Com_Printf("Working directory: %s\n", workingDirectory);
@@ -253,7 +253,7 @@ int main(int argc, char **argv)
 
     (void)Sys_InitLocalization();
     Sys_InitHardwareInfo();
-    sysExecutableChecksum = Sys_GetExecutableChecksum(NULL);
+    sys_checksum = Sys_GetExecutableChecksum(NULL);
 
     if (CoduoSDL_Init() == qfalse) {
         fputs("CoDUOMP: SDL initialization failed\n", stderr);

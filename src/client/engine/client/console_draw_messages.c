@@ -40,12 +40,12 @@ void Con_DrawStringOnHUD(const uint16_t *encodedText,
     if (centered != qfalse) {
         fontHandle = CON_HUD_CENTERED_FONT;
         scale = 0.3333333432674408f;
-        x -= rendererExports.TextConsoleWidth(
+        x -= re.TextConsoleWidth(
                  encodedText, fontHandle, scale, 0.0f, encodedCount) /
              2;
     }
 
-    rendererExports.TextConsolePaint(
+    re.TextConsolePaint(
         (float)x, (float)(y + CON_HUD_TEXT_BASELINE_OFFSET),
         fontHandle, scale, color, encodedText, 0.0f, encodedCount,
         CON_HUD_TEXT_STYLE);
@@ -295,12 +295,12 @@ void Con_DrawSay(int32_t y)
         localizationKey = "EXE_SAY";
 
     prompt = va("%s:", SEH_SafeTranslateString(localizationKey));
-    rendererExports.TextPaint(
+    re.TextPaint(
         (float)promptX, (float)(y + CON_CHAT_PROMPT_Y_OFFSET),
         0, 0.3333333432674408f, color, prompt, 0.0f, 0,
         CON_CHAT_PROMPT_TEXT_STYLE);
 
-    promptWidth = rendererExports.TextWidth(
+    promptWidth = re.TextWidth(
         prompt, 0, 0.3333333432674408f, 0.0f, 0);
     Field_Draw(&chatField, promptWidth + promptX, y);
 }
@@ -333,13 +333,13 @@ void Con_DrawBoldMessages(int32_t x, int32_t y, float alpha,
 void Con_DrawMiniConsole(int32_t x, int32_t y, float alpha)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if (con_miniconLines->integer < CON_MINICON_MIN_LINES) {
+    if (con_miniconlines->integer < CON_MINICON_MIN_LINES) {
         Cvar_Set("con_miniconlines", "0");
-    } else if (con_miniconLines->integer > CON_MINICON_MAX_LINES) {
+    } else if (con_miniconlines->integer > CON_MINICON_MAX_LINES) {
         Cvar_Set("con_miniconlines", va("%d", CON_MINICON_MAX_LINES));
     }
 
-    con_miniConsoleWindow.lineCapacity = con_miniconLines->integer;
+    con_miniConsoleWindow.lineCapacity = con_miniconlines->integer;
     Con_DrawMessageWindow(
         &con_miniConsoleWindow, x, y, alpha,
         CON_DRAW_MESSAGE_DEFAULT_MODE);

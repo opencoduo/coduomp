@@ -7,7 +7,7 @@
  * yet been identified. */
 void ScriptVariable_Release(uint16_t object)
 {
-    script_variable_node_t *node = &script_variableNodes[object];
+    script_variable_node_t *node = &script_varNodes[object];
 
     if (node->payload.halves.valueOrRefCount != 0) {
         --node->payload.halves.valueOrRefCount;

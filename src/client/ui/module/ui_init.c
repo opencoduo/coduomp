@@ -26,7 +26,7 @@ void UI_Init(void)
     UI_RegisterCvars();
     UI_InitMemory();
     trap_Cvar_Set("ui_menuFiles", "ui_mp/menus.txt");
-    trap_GetGlconfig(&ui_displayContextStorage.context.glConfig);
+    trap_GetGlconfig(&uiInfo.context.glConfig);
 
     /* Machine code multiplies by the pre-rounded float reciprocals
      * 1/480 (0x40035a48) and 1/640 (0x40035a44), not a runtime divide;
@@ -35,85 +35,85 @@ void UI_Init(void)
      * reused for bias) with no intermediate float store, so there is
      * no (float) cast on them: an explicit cast would round the operand the
      * DLL keeps exact in 80-bit (Class 4). */
-    ui_displayContextStorage.context.yscale =
-        ui_displayContextStorage.context.glConfig.vidHeight * (1.0f / 480.0f);
-    ui_displayContextStorage.context.xscale =
-        ui_displayContextStorage.context.glConfig.vidWidth * (1.0f / 640.0f);
-    if (ui_displayContextStorage.context.glConfig.vidWidth * 480 >
-        ui_displayContextStorage.context.glConfig.vidHeight * 640) {
+    uiInfo.context.yscale =
+        uiInfo.context.glConfig.vidHeight * (1.0f / 480.0f);
+    uiInfo.context.xscale =
+        uiInfo.context.glConfig.vidWidth * (1.0f / 640.0f);
+    if (uiInfo.context.glConfig.vidWidth * 480 >
+        uiInfo.context.glConfig.vidHeight * 640) {
         /* 0x4000f97a..0x4000f98a: the aspect product and difference stay on
          * the x87 stack until the bias store. */
-        ui_displayContextStorage.context.bias = (float)(
-            ((WIDE_FLOAT)ui_displayContextStorage.context.glConfig.vidWidth -
-             (WIDE_FLOAT)ui_displayContextStorage.context.glConfig.vidHeight *
+        uiInfo.context.bias = (float)(
+            ((WIDE_FLOAT)uiInfo.context.glConfig.vidWidth -
+             (WIDE_FLOAT)uiInfo.context.glConfig.vidHeight *
                  (4.0f / 3.0f)) * 0.5f);
     } else {
-        ui_displayContextStorage.context.bias = 0.0f;
+        uiInfo.context.bias = 0.0f;
     }
 
-    ui_displayContextStorage.context.registerShaderNoMip = trap_R_RegisterShaderNoMip;
-    ui_displayContextStorage.context.setColor = UI_SetColor;
-    ui_displayContextStorage.context.drawHandlePic = UI_DrawHandlePic;
-    ui_displayContextStorage.context.drawStretchPic = trap_R_DrawStretchPic;
-    ui_displayContextStorage.context.drawText = trap_R_Text_Paint;
-    ui_displayContextStorage.context.textWidth = trap_R_Text_Width;
-    ui_displayContextStorage.context.textHeight = trap_R_Text_Height;
-    ui_displayContextStorage.context.translateString = trap_SE_TranslateReference;
-    ui_displayContextStorage.context.getLocalizedString = UI_SafeTranslateString;
-    ui_displayContextStorage.context.localizeWithBinding = trap_SE_LocalizeMessage;
-    ui_displayContextStorage.context.setFont = Text_SetActiveFont;
-    ui_displayContextStorage.context.registerModel = trap_R_RegisterModel;
-    ui_displayContextStorage.context.modelBounds = trap_R_ModelBounds;
-    ui_displayContextStorage.context.fillRect = UI_FillRect;
-    ui_displayContextStorage.context.drawRect = UI_DrawRectWithSize;
-    ui_displayContextStorage.context.drawSides = UI_DrawSidesWithSize;
-    ui_displayContextStorage.context.drawTopBottom = UI_DrawTopBottomWithSize;
-    ui_displayContextStorage.context.clearScene = trap_R_ClearScene;
-    ui_displayContextStorage.context.addRefEntityToScene = trap_R_AddRefEntity;
-    ui_displayContextStorage.context.renderScene = trap_R_RenderScene;
-    ui_displayContextStorage.context.registerFont = trap_R_RegisterFont;
-    ui_displayContextStorage.context.ownerDrawItem = UI_OwnerDraw;
-    ui_displayContextStorage.context.ownerDrawValue = UI_GetValue;
-    ui_displayContextStorage.context.ownerDrawVisible = UI_OwnerDrawVisible;
-    ui_displayContextStorage.context.runScript = UI_RunMenuScript;
-    ui_displayContextStorage.context.getTeamColor = UI_GetTeamColor;
-    ui_displayContextStorage.context.getCVarString = trap_Cvar_VariableStringBuffer;
-    ui_displayContextStorage.context.getCVarValue =
+    uiInfo.context.registerShaderNoMip = trap_R_RegisterShaderNoMip;
+    uiInfo.context.setColor = UI_SetColor;
+    uiInfo.context.drawHandlePic = UI_DrawHandlePic;
+    uiInfo.context.drawStretchPic = trap_R_DrawStretchPic;
+    uiInfo.context.drawText = trap_R_Text_Paint;
+    uiInfo.context.textWidth = trap_R_Text_Width;
+    uiInfo.context.textHeight = trap_R_Text_Height;
+    uiInfo.context.translateString = trap_SE_TranslateReference;
+    uiInfo.context.getLocalizedString = UI_SafeTranslateString;
+    uiInfo.context.localizeWithBinding = trap_SE_LocalizeMessage;
+    uiInfo.context.setFont = Text_SetActiveFont;
+    uiInfo.context.registerModel = trap_R_RegisterModel;
+    uiInfo.context.modelBounds = trap_R_ModelBounds;
+    uiInfo.context.fillRect = UI_FillRect;
+    uiInfo.context.drawRect = UI_DrawRectWithSize;
+    uiInfo.context.drawSides = UI_DrawSidesWithSize;
+    uiInfo.context.drawTopBottom = UI_DrawTopBottomWithSize;
+    uiInfo.context.clearScene = trap_R_ClearScene;
+    uiInfo.context.addRefEntityToScene = trap_R_AddRefEntity;
+    uiInfo.context.renderScene = trap_R_RenderScene;
+    uiInfo.context.registerFont = trap_R_RegisterFont;
+    uiInfo.context.ownerDrawItem = UI_OwnerDraw;
+    uiInfo.context.ownerDrawValue = UI_GetValue;
+    uiInfo.context.ownerDrawVisible = UI_OwnerDrawVisible;
+    uiInfo.context.runScript = UI_RunMenuScript;
+    uiInfo.context.getTeamColor = UI_GetTeamColor;
+    uiInfo.context.getCVarString = trap_Cvar_VariableStringBuffer;
+    uiInfo.context.getCVarValue =
         ui_compat_display_cvar_value;
-    ui_displayContextStorage.context.setCVar = trap_Cvar_Set;
-    ui_displayContextStorage.context.getConfigString = UI_ConfigString;
-    ui_displayContextStorage.context.drawTextWithCursor =
+    uiInfo.context.setCVar = trap_Cvar_Set;
+    uiInfo.context.getConfigString = UI_ConfigString;
+    uiInfo.context.drawTextWithCursor =
         trap_R_Text_PaintWithCursor;
-    ui_displayContextStorage.context.setOverstrikeMode = trap_Key_SetOverstrikeMode;
-    ui_displayContextStorage.context.getOverstrikeMode = trap_Key_GetOverstrikeMode;
-    ui_displayContextStorage.context.startLocalSound = trap_MSS_PlayLocalSoundAlias;
-    ui_displayContextStorage.context.ownerDrawHandleKey = UI_OwnerDrawHandleKey;
-    ui_displayContextStorage.context.feederCount = UI_FeederCount;
-    ui_displayContextStorage.context.feederItemText = UI_FeederItemText;
-    ui_displayContextStorage.context.resolveTextToken = UI_FileText;
-    ui_displayContextStorage.context.feederItemImage = UI_FeederItemImage;
-    ui_displayContextStorage.context.feederSelection = UI_FeederSelection;
-    ui_displayContextStorage.context.feederAddItem = UI_FeederAddItem;
-    ui_displayContextStorage.context.getAutoUpdate = trap_GetAutoUpdate;
-    ui_displayContextStorage.context.runningGame = trap_RunningGame;
-    ui_displayContextStorage.context.setBinding = trap_Key_SetBinding;
-    ui_displayContextStorage.context.getBindingBuf = trap_Key_GetBindingBuf;
-    ui_displayContextStorage.context.keynumToStringBuf =
+    uiInfo.context.setOverstrikeMode = trap_Key_SetOverstrikeMode;
+    uiInfo.context.getOverstrikeMode = trap_Key_GetOverstrikeMode;
+    uiInfo.context.startLocalSound = trap_MSS_PlayLocalSoundAlias;
+    uiInfo.context.ownerDrawHandleKey = UI_OwnerDrawHandleKey;
+    uiInfo.context.feederCount = UI_FeederCount;
+    uiInfo.context.feederItemText = UI_FeederItemText;
+    uiInfo.context.resolveTextToken = UI_FileText;
+    uiInfo.context.feederItemImage = UI_FeederItemImage;
+    uiInfo.context.feederSelection = UI_FeederSelection;
+    uiInfo.context.feederAddItem = UI_FeederAddItem;
+    uiInfo.context.getAutoUpdate = trap_GetAutoUpdate;
+    uiInfo.context.runningGame = trap_RunningGame;
+    uiInfo.context.setBinding = trap_Key_SetBinding;
+    uiInfo.context.getBindingBuf = trap_Key_GetBindingBuf;
+    uiInfo.context.keynumToStringBuf =
         trap_Key_KeynumToStringBuf;
-    ui_displayContextStorage.context.executeText = ui_compat_execute_text_callback;
-    ui_displayContextStorage.context.error = Com_Error;
-    ui_displayContextStorage.context.print = Com_Printf;
-    ui_displayContextStorage.context.pause = UI_Pause;
-    ui_displayContextStorage.context.ownerDrawWidth = UI_OwnerDrawWidth;
-    ui_displayContextStorage.context.registerAsset = trap_S_RegisterSound;
-    ui_displayContextStorage.context.playCinematic = UI_PlayCinematic;
-    ui_displayContextStorage.context.stopCinematic = UI_StopCinematic;
-    ui_displayContextStorage.context.drawCinematic = UI_DrawCinematic;
-    ui_displayContextStorage.context.runCinematicFrame = UI_RunCinematicFrame;
+    uiInfo.context.executeText = ui_compat_execute_text_callback;
+    uiInfo.context.error = Com_Error;
+    uiInfo.context.print = Com_Printf;
+    uiInfo.context.pause = UI_Pause;
+    uiInfo.context.ownerDrawWidth = UI_OwnerDrawWidth;
+    uiInfo.context.registerAsset = trap_S_RegisterSound;
+    uiInfo.context.playCinematic = UI_PlayCinematic;
+    uiInfo.context.stopCinematic = UI_StopCinematic;
+    uiInfo.context.drawCinematic = UI_DrawCinematic;
+    uiInfo.context.runCinematicFrame = UI_RunCinematicFrame;
 
-    Init_Display(&ui_displayContextStorage.context);
+    Init_Display(&uiInfo.context);
     String_Init();
-    ui_displayContextStorage.context.whiteShader =
+    uiInfo.context.whiteShader =
         trap_R_RegisterShaderNoMip("white", R_IMAGE_TRACK_UI);
     UI_AssetCache();
     (void)trap_Milliseconds();

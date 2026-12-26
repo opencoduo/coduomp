@@ -29,7 +29,7 @@ typedef struct renderer_video_mode_s {
 /* Original CoDUOMP.exe table 0x005ce838..0x005ce907 and count at 0x005ce908.
  * All thirteen Windows records use square pixels.
  * PE_RELOCATION_VALUES_VERIFIED: all thirteen description pointers match. */
-static const renderer_video_mode_t rendererVideoModes[R_VIDEO_MODE_COUNT] = {
+static const renderer_video_mode_t r_vidModes[R_VIDEO_MODE_COUNT] = {
     { "Mode  0: 320x240",          320,  240, 1.0f },
     { "Mode  1: 400x300",          400,  300, 1.0f },
     { "Mode  2: 512x384",          512,  384, 1.0f },
@@ -236,7 +236,7 @@ qboolean R_GetModeInfo(int32_t *width, int32_t *height,
     }
 
     if (mode < R_VIDEO_MODE_COUNT) {
-        videoMode = &rendererVideoModes[mode];
+        videoMode = &r_vidModes[mode];
     } else {
         /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): preserve all stock
          * indices while accepting appended modern display modes. */
@@ -287,7 +287,7 @@ void R_ModeList_f(void)
     ri.Printf(R_PRINT_ALL, "Maximum display, automatic (r_mode %d)\n",
               R_CURRENT_DISPLAY_VIDEO_MODE);
     for (mode = 0; mode < R_VIDEO_MODE_COUNT; ++mode)
-        ri.Printf(R_PRINT_ALL, "%s\n", rendererVideoModes[mode].description);
+        ri.Printf(R_PRINT_ALL, "%s\n", r_vidModes[mode].description);
     for (mode = 0;
          mode < (int32_t)(sizeof(coduompModernVideoModes) /
                           sizeof(coduompModernVideoModes[0]));

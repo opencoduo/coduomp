@@ -40,8 +40,8 @@
 /*
  * Exact constants read by this function:
  *   float @0x3007bff8 = -1000.0f  (ms/sec sign-flipped scale in the endTime formula)
- *   float @0x304506e8 = cg_tracerlengthlmg_vmCvar.value  (mode-A tracer length; .data)
- *   float @0x30530668 = cg_tracerlength_vmCvar.value  (mode-B tracer length; .data)
+ *   float @0x304506e8 = cg_tracerLengthLMG.value  (mode-A tracer length; .data)
+ *   float @0x30530668 = cg_tracerLength.value  (mode-B tracer length; .data)
  *   float @0x304556c8 = cg_tracerSpeed        (tracer travel speed, units/s; .data)
  *   int32 @0x304831ac = cg.frametime  (current client frame duration, ms)
  *   int32 @0x304831b0 = cg.time       (current client time base, ms)
@@ -79,9 +79,9 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
         (weaponInfo->ammoType == WEAPON_AMMO_TYPE_LMG ||
          weaponInfo->ammoType == WEAPON_AMMO_TYPE_HMG ||
          weaponInfo->ammoType == WEAPON_AMMO_TYPE_UMG)) {
-        tracerLength = cg_tracerlengthlmg_vmCvar.value; /* 0x304506e8 */
+        tracerLength = cg_tracerLengthLMG.value; /* 0x304506e8 */
     } else {
-        tracerLength = cg_tracerlength_vmCvar.value; /* 0x30530668 */
+        tracerLength = cg_tracerLength.value; /* 0x30530668 */
     }
 
     /* 300482ff..30048308: FCOMP dist,tracerLength / TEST AH,0x5 / JNP -> exit. Proceed only
@@ -149,7 +149,7 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
     int32_t startTime = coduo_wrap_sub_i32(cg.time, startDither); /* 0x304831b0 */
     int32_t travelMs = coduo_fp_to_i32_extended(
         (WIDE_FLOAT)span * (WIDE_FLOAT)-1000.0f /
-        (WIDE_FLOAT)cg_tracerSpeed_vmCvar.value); /* 0x3007bff8 / 0x304556c8, trunc 0x3006be3c */
+        (WIDE_FLOAT)cg_tracerSpeed.value); /* 0x3007bff8 / 0x304556c8, trunc 0x3006be3c */
     le->endTime = coduo_int32_from_bits(
         (uint32_t)startTime - (uint32_t)travelMs);
 
@@ -162,7 +162,7 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
 
     /* 30048422..30048446: trDelta = cg_tracerSpeed * dir — the linear velocity vector that
      * moves trBase to newEnd over (endTime - trTime) ms. */
-    le->pos.trDelta[0] = cg_tracerSpeed_vmCvar.value * dir[0]; /* +0x30 */
-    le->pos.trDelta[1] = cg_tracerSpeed_vmCvar.value * dir[1]; /* +0x34 */
-    le->pos.trDelta[2] = cg_tracerSpeed_vmCvar.value * dir[2]; /* +0x38 */
+    le->pos.trDelta[0] = cg_tracerSpeed.value * dir[0]; /* +0x30 */
+    le->pos.trDelta[1] = cg_tracerSpeed.value * dir[1]; /* +0x34 */
+    le->pos.trDelta[2] = cg_tracerSpeed.value * dir[2]; /* +0x38 */
 }

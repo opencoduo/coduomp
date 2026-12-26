@@ -113,7 +113,7 @@ void CG_DrawPlayerStance(const rectDef_t *iconRect, /* arg0 (EDI) */
         }
 
         /* 0x3002f02d: one unstored x87 chain, rounded only into slideX. */
-        slideX = (float)((((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) *
+        slideX = (float)((((WIDE_FLOAT)cg_hudCompassSize.value - 1.0L) *
                           112.0L) + (WIDE_FLOAT)iconRect->x);
 
         /* 0x3002f040: stash colorVec[0..2] into the reused draw-color buffer. */

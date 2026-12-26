@@ -23,7 +23,7 @@
  * __security_cookie [0x30081650] and checked by __security_check_cookie (0x30061639)
  * before RET).
  *
- * Gating global cg_shadows_vmCvar.integer (0x3044fdec) is the shadow-mode flag
+ * Gating global cg_shadows.integer (0x3044fdec) is the shadow-mode flag
  * (idTech cg_shadows): the whole effect is skipped when it is zero. (Its label
  * "g_isvehicleusable" is a size-match guess, not its real name — same global gates
  * CG_PlayerShadow.)
@@ -87,7 +87,7 @@ void CG_PlayerSplash(centity_t *cent)
     int32_t    contentsBelow;
     int32_t    contentsAbove;
 
-    if (cg_shadows_vmCvar.integer == 0)
+    if (cg_shadows.integer == 0)
         return;
 
     /* Probe just below the entity origin: require water there. */

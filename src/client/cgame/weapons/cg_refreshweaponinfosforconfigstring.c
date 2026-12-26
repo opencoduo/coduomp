@@ -34,7 +34,7 @@
  *   mov  eax,[bg_numWeapons]              ; count
  *   mov  edi,1                               ; i = 1  (1-based weapon index)
  *   cmp  eax,edi ; jl exit                   ; if count < 1, do nothing (signed)
- *   mov  ebp,0x304137a8                      ; ptr = &cg_weaponInfos[1].name
+ *   mov  ebp,0x304137a8                      ; ptr = &cg_weapons[1].name
  *                                            ;   (0x30413580 + 1*0x1c4 + 0x64)
  * loop (0x30044a26):
  *   mov  esi,ebx                             ; ESI = walking copy of configString
@@ -54,7 +54,7 @@
  * The compares are signed (JL/JLE); count is bg_numWeapons (int32). The
  * strcmp is the standard SBB/SBB(-1) idiom yielding -1/0/+1, but only equality
  * gates the call, so the sign is behaviourally irrelevant. EBP is a byte-stride
- * walk over cg_weaponInfos[i].name that is exactly array[i].name (stride 0x1c4,
+ * walk over cg_weapons[i].name that is exactly array[i].name (stride 0x1c4,
  * name at +0x64), so it is expressed as the array access, not pointer math.
  */
 void CG_UpdateHandViewmodels(const char *configString)
@@ -62,7 +62,7 @@ void CG_UpdateHandViewmodels(const char *configString)
     int32_t i;
 
     for (i = 1; i <= bg_numWeapons; i++) {
-        if (strcmp(cg_weaponInfos[i].name, configString) != 0) {
+        if (strcmp(cg_weapons[i].name, configString) != 0) {
             CG_ChangeViewmodelDobj(i, configString);
         }
     }

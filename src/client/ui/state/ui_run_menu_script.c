@@ -144,7 +144,7 @@ stricmp_chain:
         return;
     }
     if (Q_stricmp(command, "RunSPDemo") == 0) {
-        if (ui_displayContextStorage.demoAvailable) {
+        if (uiInfo.demoAvailable) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (ui_currentMap < 0 || ui_currentMap >= ui_mapCount ||
                 ui_gameType < 0 || ui_gameType >= ui_gameTypeCount) {

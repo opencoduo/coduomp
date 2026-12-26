@@ -17,14 +17,14 @@ void Con_RunConsole(void)
      * (0x0040b370..0x0040b38a, 0x0040b3c3..0x0040b3de). */
     if (con.finalFrac < con.displayFrac) {
         const WIDE_FLOAT animationStep =
-            (WIDE_FLOAT)cls.realFrametime * scr_conspeed->value *
+            (WIDE_FLOAT)cls.realFrametime * con_conspeed->value *
             CON_MSEC_TO_SECONDS;
         con.displayFrac = (float)(con.displayFrac - animationStep);
         if (con.displayFrac < con.finalFrac)
             con.displayFrac = con.finalFrac;
     } else if (con.finalFrac > con.displayFrac) {
         const WIDE_FLOAT animationStep =
-            (WIDE_FLOAT)cls.realFrametime * scr_conspeed->value *
+            (WIDE_FLOAT)cls.realFrametime * con_conspeed->value *
             CON_MSEC_TO_SECONDS;
         con.displayFrac = (float)(con.displayFrac + animationStep);
         if (con.displayFrac > con.finalFrac)

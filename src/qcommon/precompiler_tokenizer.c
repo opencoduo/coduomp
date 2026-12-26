@@ -19,7 +19,7 @@ void *GetMemory(size_t size);
  * contiguous original initializer. PE_RELOCATION_VALUES_VERIFIED: all 52
  * punctuation-string pointers match the original targets; every initial
  * next-pointer and the sentinel are null. */
-static punctuation_t pc_defaultPunctuations[] = {
+static punctuation_t default_punctuations[] = {
     {">>=", PC_PUNCTUATION_SHIFT_RIGHT_ASSIGN, NULL},
     {"<<=", PC_PUNCTUATION_SHIFT_LEFT_ASSIGN, NULL},
     {"...", PC_PUNCTUATION_ELLIPSIS, NULL},
@@ -186,8 +186,8 @@ void PS_CreatePunctuationTable(script_t *script,
         return;
     }
 
-    SetScriptPunctuations(script, pc_defaultPunctuations);
-    script->punctuations = pc_defaultPunctuations;
+    SetScriptPunctuations(script, default_punctuations);
+    script->punctuations = default_punctuations;
 }
 
 /* Source: CoDUOMP.exe 0x00447360..0x0044741e.

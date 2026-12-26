@@ -23,7 +23,7 @@
  * Gate, proven instruction-by-instruction (0x3001b070..0x3001b089):
  *   EAX = con_minicon_vmCvar.integer
  *   if ((int)EAX < 0)            return;   ; JL  -> ret
- *   if (developer_vmCvar.integer == 0)            ; JNZ skips the second test
+ *   if (cg_developer.integer == 0)            ; JNZ skips the second test
  *       if (EAX == 0)           return;    ; JZ  -> ret
  * i.e. draw only when the gate is > 0, or when it is exactly 0 and developer
  * mode is on; never when the gate is negative.
@@ -67,7 +67,7 @@ void CG_DrawMiniConsole(void)
     if (gate < 0) {
         return;
     }
-    if (developer_vmCvar.integer == 0 && gate == 0) {
+    if (cg_developer.integer == 0 && gate == 0) {
         return;
     }
 

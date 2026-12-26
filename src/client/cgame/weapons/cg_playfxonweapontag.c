@@ -7,7 +7,7 @@
 // Rejected .mcode name guess `script_func_randomintrange`: that name was a pure
 // size match (win size 0x81 == corpus size 0x81) and is contradicted by the
 // machine code, which issues the cgame render/effect syscalls CG_RESOLVE_TAG
-// (0xe3) and CG_PLAY_EFFECT_ON_TAG (0xe9) against a cg_weaponInfos[] DObj handle
+// (0xe3) and CG_PLAY_EFFECT_ON_TAG (0xe9) against a cg_weapons[] DObj handle
 // and then tail-calls a cgame draw helper. It is a cgame weapon/effect routine,
 // not a script builtin.
 //
@@ -48,10 +48,10 @@ void CG_WeaponFlash(qboolean selectViewDObj, int32_t weaponIndex,
     /* 0x30045c13..0x30045c3f: select the view or world muzzle effect. */
     effect = 0;
     if (selectViewDObj) {
-        effect = cg_weaponInfos[weaponIndex].viewFlashEffect; /* +0xc8 */
+        effect = cg_weapons[weaponIndex].viewFlashEffect; /* +0xc8 */
     }
     if (effect == 0) {
-        effect = cg_weaponInfos[weaponIndex].worldFlashEffect; /* +0xcc */
+        effect = cg_weapons[weaponIndex].worldFlashEffect; /* +0xcc */
         if (effect == 0) {
             return; /* JZ 0x30045c8b: no registered effect for this weapon */
         }

@@ -45,7 +45,7 @@
 // g_textScratchBuffer still holds its string for both the category comparisons and
 // the CG_VoiceChatLocal call.
 //
-// Category filter (0x3003a50e..0x3003a581): if cg_noTaunt_vmCvar.integer
+// Category filter (0x3003a50e..0x3003a581): if cg_noTaunt.integer
 // (0x30421c0c) is nonzero, the argv[4] string in g_textScratchBuffer is compared (via
 // REP CMPSB, i.e. memcmp over each category name's full stored length including its
 // trailing NUL, ECX = 12/6/13/14/7) against "kill_insult", "taunt", "death_insult",
@@ -108,7 +108,7 @@ void CG_VoiceChat(int32_t mode)
 
     /* 0x3003a50e..0x3003a581: if the category filter is enabled, suppress the
      * insult/taunt/praise/gauntlet categories. */
-    if (cg_noTaunt_vmCvar.integer != 0) {
+    if (cg_noTaunt.integer != 0) {
         if (memcmp(g_textScratchBuffer, cg_voiceChatKillInsultCommandName,
                    sizeof(cg_voiceChatKillInsultCommandName)) == 0) {
             return;

@@ -314,8 +314,8 @@ void XAnimCalcData(fileData_t *entry,
         memcpy(&sourcePartBits,
                &partRemap->partBits[(size_t)word * sizeof(sourcePartBits)],
                sizeof(sourcePartBits));
-        xanim_evalPartBits[word] |=
-            sourcePartBits & ~xanim_evalSkipBits[word];
+        xanim_usedBits[word] |=
+            sourcePartBits & ~xanim_ignoreBits[word];
     }
 
     XAnimParts *record = entry->data.xanimParts;
@@ -352,7 +352,7 @@ static void xanim_eval_accumulate_interpolated_parts(
     qboolean useShortKeys)
 {
     const float packedShortScale = XANIM_PACKED_SHORT_SCALE;
-    const uint8_t *skipBits = (const uint8_t *)xanim_evalSkipBits;
+    const uint8_t *skipBits = (const uint8_t *)xanim_ignoreBits;
     int32_t frameCount = record->frameCountMinusOne;
     float scaledWeight = xanim_eval_mul_store(weight, packedShortScale);
     /* Windows 0x00497026/0x00497416 retain the scaled-time product for the
@@ -524,7 +524,7 @@ void XAnimCalcNonLoopEnd(XAnimParts *record,
                          float weight, DObjAnimMat *parts)
 {
     const float packedShortScale = XANIM_PACKED_SHORT_SCALE;
-    const uint8_t *skipBits = (const uint8_t *)xanim_evalSkipBits;
+    const uint8_t *skipBits = (const uint8_t *)xanim_ignoreBits;
     float scaledWeight = xanim_eval_mul_store(weight, packedShortScale);
     int32_t partCount = (int16_t)record->partNameHandles[0];
 
@@ -615,7 +615,7 @@ void XAnimCalcNonLoopEnd(XAnimParts *record,
  * normalization loop in XAnimCalc. */
 static void xanim_eval_normalize_eval_parts(DObjAnimMat *parts)
 {
-    const uint8_t *skipBits = (const uint8_t *)xanim_evalSkipBits;
+    const uint8_t *skipBits = (const uint8_t *)xanim_ignoreBits;
 
     for (int32_t partIndex = 0; partIndex < xanim_evalPartCount;
          ++partIndex) {
@@ -643,7 +643,7 @@ static void xanim_eval_normalize_eval_parts(DObjAnimMat *parts)
 static void xanim_eval_merge_normalized_eval_parts(
     DObjAnimMat *dest, DObjAnimMat *child, float weight)
 {
-    const uint8_t *skipBits = (const uint8_t *)xanim_evalSkipBits;
+    const uint8_t *skipBits = (const uint8_t *)xanim_ignoreBits;
 
     for (int32_t partIndex = 0; partIndex < xanim_evalPartCount;
          ++partIndex) {
@@ -690,7 +690,7 @@ static void xanim_eval_merge_normalized_eval_parts(
 static void xanim_eval_scale_normalized_eval_parts(
     DObjAnimMat *parts, float weight)
 {
-    const uint8_t *skipBits = (const uint8_t *)xanim_evalSkipBits;
+    const uint8_t *skipBits = (const uint8_t *)xanim_ignoreBits;
 
     for (int32_t partIndex = 0; partIndex < xanim_evalPartCount;
          ++partIndex) {
@@ -737,14 +737,14 @@ void XAnimCalc(uint32_t animIndex, float weight,
                qboolean normalize)
 {
     XAnimEntry *entry =
-        &xanim_currentTree->sourceTree->entries[animIndex];
+        &xanim_curTree->sourceTree->entries[animIndex];
 
     if (entry->childCount == 0) {
         if (clear != qfalse) {
             XAnimClearData(parts);
         }
 
-        size_t nodeCount = xanim_currentTree->sourceTree->nodeCount;
+        size_t nodeCount = xanim_curTree->sourceTree->nodeCount;
         uint8_t *remapTable = xanim_currentEvalState->partRemapTable;
         uint8_t *remapGeneration =
             coduo_xanim_part_remap_generation_bytes(remapTable, nodeCount);
@@ -754,7 +754,7 @@ void XAnimCalc(uint32_t animIndex, float weight,
         if (remapHandle == 0) {
             remapGeneration[animIndex + 1] = remapGeneration[0];
             remapHandle = XAnimSetModel(
-                entry, xanim_evalChildRefs, xanim_evalChildCount);
+                entry, xanim_animChildRefs, xanim_evalChildCount);
             coduo_xanim_part_remap_handle_store(
                 remapTable, (size_t)animIndex, remapHandle);
         } else if (remapGeneration[animIndex + 1] !=
@@ -767,16 +767,16 @@ void XAnimCalc(uint32_t animIndex, float weight,
                 (uint32_t)(int16_t)record->partNameHandles[0] +
                     DOBJ_PART_REMAP_PREFIX_SIZE);
             remapHandle = XAnimSetModel(
-                entry, xanim_evalChildRefs, xanim_evalChildCount);
+                entry, xanim_animChildRefs, xanim_evalChildCount);
             coduo_xanim_part_remap_handle_store(
                 remapTable, (size_t)animIndex, remapHandle);
         }
 
         XAnimToXModel *partRemap =
             (XAnimToXModel *)(void *)SL_ConvertToString(remapHandle);
-        uint16_t handle = xanim_currentTree->poolNodeHandles[animIndex];
-        float time = xanim_pool[handle]
-                         .states[xanim_activePoolPayloadSlot]
+        uint16_t handle = xanim_curTree->poolNodeHandles[animIndex];
+        float time = xanim_infoPoolNodes[handle]
+                         .states[xanim_poolPayloadSlot]
                          .time;
         XAnimCalcData(entry->payload.leafAsset, partRemap,
                       weight, parts, time);
@@ -787,11 +787,11 @@ void XAnimCalc(uint32_t animIndex, float weight,
     float firstWeight = 0.0f;
     for (int32_t child = 0; child < entry->childCount; ++child) {
         int32_t childIndex = entry->payload.parent.firstChildIndex + child;
-        uint16_t handle = xanim_currentTree->poolNodeHandles[childIndex];
+        uint16_t handle = xanim_curTree->poolNodeHandles[childIndex];
         if (handle != 0) {
             float childWeight =
-                xanim_pool[handle]
-                    .states[xanim_activePoolPayloadSlot]
+                xanim_infoPoolNodes[handle]
+                    .states[xanim_poolPayloadSlot]
                     .currentWeight;
             if (childWeight != 0.0f) {
                 firstActiveChild = child;
@@ -813,11 +813,11 @@ void XAnimCalc(uint32_t animIndex, float weight,
     for (int32_t child = firstActiveChild + 1;
          child < entry->childCount; ++child) {
         int32_t childIndex = entry->payload.parent.firstChildIndex + child;
-        uint16_t handle = xanim_currentTree->poolNodeHandles[childIndex];
+        uint16_t handle = xanim_curTree->poolNodeHandles[childIndex];
         if (handle != 0) {
             float childWeight =
-                xanim_pool[handle]
-                    .states[xanim_activePoolPayloadSlot]
+                xanim_infoPoolNodes[handle]
+                    .states[xanim_poolPayloadSlot]
                     .currentWeight;
             if (childWeight != 0.0f) {
                 secondActiveChild = child;
@@ -835,7 +835,7 @@ void XAnimCalc(uint32_t animIndex, float weight,
 
     DObjAnimMat *blendParts = parts;
     if (clear == qfalse) {
-        blendParts = CODUO_ALLOCA(xanim_evalPartBytes);
+        blendParts = CODUO_ALLOCA(xanim_bytes);
     }
     XAnimCalc(entry->payload.parent.firstChildIndex + firstActiveChild,
               firstWeight, blendParts, qtrue, qtrue);
@@ -845,11 +845,11 @@ void XAnimCalc(uint32_t animIndex, float weight,
     for (int32_t child = secondActiveChild + 1;
          child < entry->childCount; ++child) {
         int32_t childIndex = entry->payload.parent.firstChildIndex + child;
-        uint16_t handle = xanim_currentTree->poolNodeHandles[childIndex];
+        uint16_t handle = xanim_curTree->poolNodeHandles[childIndex];
         if (handle != 0) {
             float childWeight =
-                xanim_pool[handle]
-                    .states[xanim_activePoolPayloadSlot]
+                xanim_infoPoolNodes[handle]
+                    .states[xanim_poolPayloadSlot]
                     .currentWeight;
             if (childWeight != 0.0f) {
                 XAnimCalc(childIndex, childWeight, blendParts,
@@ -884,9 +884,9 @@ void DObjCalcAnim(DObj *obj, const uint32_t *partBits)
     qboolean allEvaluated = qtrue;
 
     for (int32_t word = 0; word < DOBJ_PART_BITSET_WORD_COUNT; ++word) {
-        xanim_evalPartBits[word] =
+        xanim_usedBits[word] =
             ~partBits[word] | storage->evaluatedPartBits[word];
-        if (xanim_evalPartBits[word] != UINT32_MAX) {
+        if (xanim_usedBits[word] != UINT32_MAX) {
             allEvaluated = qfalse;
         }
     }
@@ -896,29 +896,29 @@ void DObjCalcAnim(DObj *obj, const uint32_t *partBits)
 
     for (int32_t word = 0; word < DOBJ_PART_BITSET_WORD_COUNT; ++word) {
         storage->evaluatedPartBits[word] |= partBits[word];
-        xanim_evalSkipBits[word] = xanim_evalPartBits[word];
+        xanim_ignoreBits[word] = xanim_usedBits[word];
     }
 
     xanim_currentEvalState = obj;
-    xanim_currentTree = obj->runtimeTree;
+    xanim_curTree = obj->runtimeTree;
     xanim_evalChildCount = obj->modelCount;
-    xanim_evalChildRefs = obj->models;
+    xanim_animChildRefs = obj->models;
     xanim_evalPartCount = obj->boneCount;
 
     DObjAnimMat *output = (DObjAnimMat *)((unsigned char *)storage + sizeof(*storage)
                                        + (size_t)obj->boneCount * sizeof(DObjSkelMat));
-    if (xanim_currentTree != NULL) {
-        xanim_evalPartBytes =
+    if (xanim_curTree != NULL) {
+        xanim_bytes =
             (size_t)obj->boneCount * sizeof(DObjAnimMat);
-        (void)xanim_evalPartBytes;
-        ((uint8_t *)xanim_evalSkipBits)
-            [sizeof(xanim_evalSkipBits) - 1U] |=
+        (void)xanim_bytes;
+        ((uint8_t *)xanim_ignoreBits)
+            [sizeof(xanim_ignoreBits) - 1U] |=
                 XANIM_EVAL_SKIP_LAST_PART_BIT;
         XAnimCalc(XANIM_EVAL_TREE_ROOT_NODE, 1.0f,
                   output, qtrue, qfalse);
     }
 
-    const uint8_t *evaluatedBytes = (const uint8_t *)xanim_evalPartBits;
+    const uint8_t *evaluatedBytes = (const uint8_t *)xanim_usedBits;
     int32_t globalPart = 0;
     for (int32_t modelIndex = 0; modelIndex < obj->modelCount;
          ++modelIndex) {
@@ -1138,8 +1138,8 @@ static void xanim_eval_calc_leaf_delta(
     }
 
     XAnimState *payload =
-        &xanim_pool[handle].states[xanim_activePoolPayloadSlot];
-    if (xanim_evalLeafOutputMode != qfalse) {
+        &xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot];
+    if (xanim_leafOutputMode != qfalse) {
         XAnimCalcAbsDeltaParts(record, weight, delta,
                                payload->time);
     } else {
@@ -1169,7 +1169,7 @@ void XAnimCalcDeltaTree(XAnimTree *tree, uint32_t animIndex,
         uint16_t handle = tree->poolNodeHandles[childIndex];
         if (handle != 0) {
             float childWeight = xanim_eval_selected_delta_weight(
-                &xanim_pool[handle].states[xanim_activePoolPayloadSlot]);
+                &xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot]);
             if (childWeight != 0.0f) {
                 firstActiveChild = child;
                 firstWeight = childWeight;
@@ -1193,7 +1193,7 @@ void XAnimCalcDeltaTree(XAnimTree *tree, uint32_t animIndex,
         uint16_t handle = tree->poolNodeHandles[childIndex];
         if (handle != 0) {
             float childWeight = xanim_eval_selected_delta_weight(
-                &xanim_pool[handle].states[xanim_activePoolPayloadSlot]);
+                &xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot]);
             if (childWeight != 0.0f) {
                 secondActiveChild = child;
                 secondWeight = childWeight;
@@ -1224,7 +1224,7 @@ void XAnimCalcDeltaTree(XAnimTree *tree, uint32_t animIndex,
         uint16_t handle = tree->poolNodeHandles[childIndex];
         if (handle != 0) {
             float childWeight = xanim_eval_selected_delta_weight(
-                &xanim_pool[handle].states[xanim_activePoolPayloadSlot]);
+                &xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot]);
             if (childWeight != 0.0f) {
                 XAnimCalcDeltaTree(tree, childIndex, childWeight,
                                    blendDelta,
@@ -1251,7 +1251,7 @@ void XAnimCalcDelta(XAnimTree *tree, uint32_t animIndex,
 {
     xanim_delta_t delta;
 
-    xanim_evalLeafOutputMode = qfalse;
+    xanim_leafOutputMode = qfalse;
     xanim_evalPoolWeightSelector = weightSelector;
     XAnimCalcDeltaTree(
         tree, animIndex, 1.0f, delta, qtrue, qfalse);
@@ -1266,7 +1266,7 @@ void XAnimCalcAbsDelta(XAnimTree *tree, uint32_t animIndex,
 {
     xanim_delta_t delta;
 
-    xanim_evalLeafOutputMode = qtrue;
+    xanim_leafOutputMode = qtrue;
     xanim_evalPoolWeightSelector = 1;
     XAnimCalcDeltaTree(
         tree, animIndex, 1.0f, delta, qtrue, qfalse);

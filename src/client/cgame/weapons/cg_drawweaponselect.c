@@ -79,10 +79,10 @@ void CG_DrawWeaponSelect(void)
     cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
 
     /* 0x30046c34..0x30046c4f: which slot holds the selected weapon.
-     * ESI = [0x3044034c] = cg_weaponSelect_vmCvar.integer, loop-invariant (the
+     * ESI = [0x3044034c] = cg_weaponSelect.integer, loop-invariant (the
      * reloads at 0x30046cf7/0x30047329/0x30047031 are register refills after
      * calls; nothing in the loop writes it). */
-    selectedWeapon = cg_weaponSelect_vmCvar.integer;
+    selectedWeapon = cg_weaponSelect.integer;
     currentSlot = BG_IsPlayerWeaponInSlot(&cg.predictedPlayerState, selectedWeapon, 1);
 
     /* 0x30046c47..0x30046c64 + 0x30047345..0x3004735d: EBX=7 down to 1, EBP
@@ -105,7 +105,7 @@ void CG_DrawWeaponSelect(void)
         }
 
         weaponInfo_t *weaponInfo = bg_weaponInfos[weapon];          /* 0x30046ca5 */
-        cgWeaponInfo_t *cgWeaponInfo = &cg_weaponInfos[weapon];  /* 0x30046ca8 */
+        cgWeaponInfo_t *cgWeaponInfo = &cg_weapons[weapon];  /* 0x30046ca8 */
 
         /* 0x30046cb3..0x30046d00: no hud icon registered — draw the shared
          * "no weapon" icon at a fixed 32x32, collapse the slot's expansion,
@@ -280,7 +280,7 @@ void CG_DrawWeaponSelect(void)
                 for (int32_t w = chainHead; w != 0 && w != selectedWeapon;
                      w = bg_weaponInfos[w]->altWeapon) {
                     weaponInfo_t *altInfo = bg_weaponInfos[w];          /* 0x30047048 */
-                    cgWeaponInfo_t *altCgInfo = &cg_weaponInfos[w];  /* 0x30047051 */
+                    cgWeaponInfo_t *altCgInfo = &cg_weapons[w];  /* 0x30047051 */
                     WIDE_FLOAT drawWidthRaw =
                         altInfo->wideListIcon ? 64.0L : 32.0L;
                     float drawHeight = 32.0f; /* 0x30047066: [ESP+0x14]=0x42000000 */

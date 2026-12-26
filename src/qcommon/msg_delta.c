@@ -71,7 +71,7 @@ enum {
 
 /* Source: CoDUOMP.exe 0x005c5698 (.data). Indexed by the keyed message
  * readers with a proven 0..32 bit count. */
-static const uint32_t msg_bitmaskTable[MSG_BITMASK_TABLE_COUNT] = {
+static const uint32_t kbitmask[MSG_BITMASK_TABLE_COUNT] = {
     UINT32_C(0x00000000), UINT32_C(0x00000001),
     UINT32_C(0x00000003), UINT32_C(0x00000007),
     UINT32_C(0x0000000f), UINT32_C(0x0000001f),
@@ -592,7 +592,7 @@ int32_t MSG_ReadDeltaKey(msg_t *message, uint32_t key, int32_t oldValue,
     if (MSG_ReadBit(message) == 0)
         return oldValue;
     return MSG_ReadBits(message, bitCount) ^
-           (int32_t)(msg_bitmaskTable[bitCount] & key);
+           (int32_t)(kbitmask[bitCount] & key);
 }
 
 /* Source: CoDUOMP.exe 0x00449f50..0x00449f5a.
@@ -612,7 +612,7 @@ void MSG_WriteKey(msg_t *message, uint32_t key, int32_t value,
 int32_t MSG_ReadKey(msg_t *message, uint32_t key, int32_t bitCount)
 {
     return MSG_ReadBits(message, bitCount) ^
-           (int32_t)(msg_bitmaskTable[bitCount] & key);
+           (int32_t)(kbitmask[bitCount] & key);
 }
 
 /* Source: CoDUOMP.exe 0x00449f80..0x00449fd9.

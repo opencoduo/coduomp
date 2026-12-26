@@ -14,12 +14,12 @@
  * individual address-to-name ordering is not behaviorally distinguishable. */
 void R_DoneFreeType(void)
 {
-    rendererRegisteredFontCount = 0;
-    rendererAsianFontLoaded = qfalse;
+    registeredFontCount = 0;
+    asianFontLoaded = qfalse;
 }
 
 void R_InitFreeType(void)
 {
-    rendererRegisteredFontCount = 0;
-    rendererAsianFontLoaded = qfalse;
+    registeredFontCount = 0;
+    asianFontLoaded = qfalse;
 }

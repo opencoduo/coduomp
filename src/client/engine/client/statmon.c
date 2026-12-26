@@ -10,8 +10,8 @@ enum {
     STATMON_SHADER_LOAD_MODE = 1
 };
 
-statmon_entry_t statmonEntries[STATMON_ENTRY_CAPACITY]; /* 0x009cd328 */
-int32_t statmonEntryCount;                              /* 0x009cd528 */
+statmon_entry_t stats[STATMON_ENTRY_CAPACITY]; /* 0x009cd328 */
+int32_t numStats;                              /* 0x009cd528 */
 
 /* Source: CoDUOMP.exe 0x00457300..0x0045739f.
  * Name and source structure: exact same-module Mac symbol StatMon_Warning.
@@ -29,7 +29,7 @@ void StatMon_Warning(int32_t entryIndex, int32_t durationMsec,
                   entryIndex);
     }
 
-    statmon_entry_t *const entry = &statmonEntries[entryIndex];
+    statmon_entry_t *const entry = &stats[entryIndex];
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     entry->expireTime = (int32_t)(
         Sys_Milliseconds() + (uint32_t)durationMsec);
@@ -38,8 +38,8 @@ void StatMon_Warning(int32_t entryIndex, int32_t durationMsec,
             shaderName, STATMON_SHADER_LOAD_MODE);
     }
 
-    if (entryIndex >= statmonEntryCount)
-        statmonEntryCount = entryIndex + 1;
+    if (entryIndex >= numStats)
+        numStats = entryIndex + 1;
 }
 
 /* Source: CoDUOMP.exe 0x004573a0..0x004573af, recovered from the executable
@@ -47,8 +47,8 @@ void StatMon_Warning(int32_t entryIndex, int32_t durationMsec,
  * symbol StatMon_GetStatsArray. */
 void StatMon_GetStatsArray(statmon_entry_t **entries, int32_t *entryCount)
 {
-    *entries = statmonEntries;
-    *entryCount = statmonEntryCount;
+    *entries = stats;
+    *entryCount = numStats;
 }
 
 /* Source: CoDUOMP.exe 0x004573b0..0x004573c6, recovered from the same broken
@@ -56,6 +56,6 @@ void StatMon_GetStatsArray(statmon_entry_t **entries, int32_t *entryCount)
  * StatMon_Reset. */
 void StatMon_Reset(void)
 {
-    memset(statmonEntries, 0, sizeof(statmonEntries));
-    statmonEntryCount = 0;
+    memset(stats, 0, sizeof(stats));
+    numStats = 0;
 }

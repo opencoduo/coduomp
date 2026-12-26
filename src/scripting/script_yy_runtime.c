@@ -108,9 +108,9 @@ static const int32_t script_yyTokenByAction[] = {
 /* NOT_FROM_ORIGINAL_SOURCE: shared spelling for generated scanner position updates. */
 static void coduo_script_compat_note_token_source(void)
 {
-    script_yylval.source.sourcePos = script_yyCurrentSourcePos;
-    script_yyPreviousSourcePos = script_yyCurrentSourcePos;
-    script_yyCurrentSourcePos += (uint32_t)script_yyLength;
+    yylval.source.sourcePos = g_out_pos;
+    g_last_out_pos = g_out_pos;
+    g_out_pos += (uint32_t)yyleng;
 }
 
 int32_t yylex(void)
@@ -122,35 +122,35 @@ int32_t yylex(void)
 
     if (script_yyInit != qfalse) {
         script_yyInit = qfalse;
-        if (script_yyStart == 0) {
-            script_yyStart = 1;
+        if (yy_start == 0) {
+            yy_start = 1;
         }
-        if (script_yyInputFile == NULL) {
-            script_yyInputFile = stdin;
+        if (yyin == NULL) {
+            yyin = stdin;
         }
         if (script_yyOutputFile == NULL) {
             script_yyOutputFile = stdout;
         }
-        if (script_yyCurrentBuffer == NULL) {
-            script_yyCurrentBuffer =
-                yy_create_buffer(script_yyInputFile,
+        if (yy_current_buffer == NULL) {
+            yy_current_buffer =
+                yy_create_buffer(yyin,
                                      SCRIPT_YY_CREATE_BUFFER_SIZE);
         }
         yy_load_buffer_state();
     }
 
 restart_scan:
-    yyCp = script_yyCBufferPosition;
-    *yyCp = (char)script_yyHoldChar;
+    yyCp = yy_c_buf_p;
+    *yyCp = (char)yy_hold_char;
     yyBp = yyCp;
-    state = script_yyStart;
+    state = yy_start;
 
 scan_state:
     do {
         uint8_t yyChar = (uint8_t)script_yyEc[(uint8_t)*yyCp];
         if (script_yyAccept[state] != 0) {
-            script_yyLastAcceptingState = state;
-            script_yyLastAcceptingCpos = yyCp;
+            yy_last_accepting_state = state;
+            yy_last_accepting_cpos = yyCp;
         }
 
         while (script_yyChk[script_yyBase[state] + yyChar] != state) {
@@ -167,15 +167,15 @@ scan_state:
 accept_action:
     action = script_yyAccept[state];
     if (action == 0) {
-        yyCp = script_yyLastAcceptingCpos;
-        action = script_yyAccept[script_yyLastAcceptingState];
+        yyCp = yy_last_accepting_cpos;
+        action = script_yyAccept[yy_last_accepting_state];
     }
 
-    script_yyText = yyBp;
-    script_yyLength = (int32_t)(yyCp - yyBp);
-    script_yyHoldChar = (uint8_t)*yyCp;
+    yytext = yyBp;
+    yyleng = (int32_t)(yyCp - yyBp);
+    yy_hold_char = (uint8_t)*yyCp;
     *yyCp = '\0';
-    script_yyCBufferPosition = yyCp;
+    yy_c_buf_p = yyCp;
 
 dispatch_action:
     if (action >= 1 && action <= 0x5d) {
@@ -184,15 +184,15 @@ dispatch_action:
 
     switch (action) {
         case 0:
-            *yyCp = (char)script_yyHoldChar;
-            yyCp = script_yyLastAcceptingCpos;
-            state = script_yyLastAcceptingState;
+            *yyCp = (char)yy_hold_char;
+            yyCp = yy_last_accepting_cpos;
+            state = yy_last_accepting_state;
             action = script_yyAccept[state];
-            script_yyText = yyBp;
-            script_yyLength = (int32_t)(yyCp - yyBp);
-            script_yyHoldChar = (uint8_t)*yyCp;
+            yytext = yyBp;
+            yyleng = (int32_t)(yyCp - yyBp);
+            yy_hold_char = (uint8_t)*yyCp;
             *yyCp = '\0';
-            script_yyCBufferPosition = yyCp;
+            yy_c_buf_p = yyCp;
             goto dispatch_action;
 
         case 1:
@@ -202,100 +202,100 @@ dispatch_action:
             goto restart_scan;
 
         case 2:
-            script_yyStart = 3;
+            yy_start = 3;
             goto restart_scan;
 
         case 6:
-            script_yyStart = 5;
+            yy_start = 5;
             goto restart_scan;
 
         case 7:
-            StringValue(script_yyText + 1, script_yyLength - 2);
+            StringValue(yytext + 1, yyleng - 2);
             return SCRIPT_YY_ESCAPED_STRING_TOKEN;
 
         case 8:
-            StringValue(script_yyText + 2, script_yyLength - 3);
+            StringValue(yytext + 2, yyleng - 3);
             return SCRIPT_YY_HASH_STRING_TOKEN;
 
         case 0x23:
-            IntegerValue(script_yyText);
+            IntegerValue(yytext);
             return SCRIPT_YY_INT_TOKEN;
 
         case 0x24:
-            FloatValue(script_yyText);
+            FloatValue(yytext);
             return SCRIPT_YY_FLOAT_TOKEN;
 
         case 0x5a:
-            TextValue(script_yyText, script_yyLength);
+            TextValue(yytext, yyleng);
             return SCRIPT_YY_IDENTIFIER_TOKEN;
 
         case 0x5b:
-            TextValue(script_yyText, script_yyLength);
+            TextValue(yytext, yyleng);
             return SCRIPT_YY_ANIMTREE_IDENTIFIER_TOKEN;
 
         case 0x5c:
-            CompileError(script_yyPreviousSourcePos, "bad token '%s'",
-                                  script_yyText);
+            CompileError(g_last_out_pos, "bad token '%s'",
+                                  yytext);
             return SCRIPT_YY_BAD_SYNTAX_TOKEN;
 
         case 0x5d:
-            fwrite(script_yyText, (size_t)script_yyLength, 1,
+            fwrite(yytext, (size_t)yyleng, 1,
                    script_yyOutputFile);
             goto restart_scan;
 
         case 0x5e: {
-            int32_t numberToMove = (int32_t)(yyCp - script_yyText) - 1;
+            int32_t numberToMove = (int32_t)(yyCp - yytext) - 1;
 
-            *yyCp = (char)script_yyHoldChar;
-            if (script_yyCurrentBuffer->bufferStatus == SCRIPT_YY_BUFFER_NEW) {
-                script_yyNChars = script_yyCurrentBuffer->nChars;
-                script_yyCurrentBuffer->inputFile = script_yyInputFile;
-                script_yyCurrentBuffer->bufferStatus = SCRIPT_YY_BUFFER_NORMAL;
+            *yyCp = (char)yy_hold_char;
+            if (yy_current_buffer->bufferStatus == SCRIPT_YY_BUFFER_NEW) {
+                yy_n_chars = yy_current_buffer->nChars;
+                yy_current_buffer->inputFile = yyin;
+                yy_current_buffer->bufferStatus = SCRIPT_YY_BUFFER_NORMAL;
             }
 
-            if (script_yyCBufferPosition <=
-                script_yyCurrentBuffer->chBuf + script_yyNChars) {
-                script_yyCBufferPosition = script_yyText + numberToMove;
+            if (yy_c_buf_p <=
+                yy_current_buffer->chBuf + yy_n_chars) {
+                yy_c_buf_p = yytext + numberToMove;
                 state = yy_get_previous_state();
                 int32_t nextState = yy_try_NUL_trans(state);
-                yyBp = script_yyText;
+                yyBp = yytext;
                 if (nextState == 0) {
-                    yyCp = script_yyCBufferPosition;
+                    yyCp = yy_c_buf_p;
                     goto accept_action;
                 }
-                script_yyCBufferPosition++;
-                yyCp = script_yyCBufferPosition;
+                yy_c_buf_p++;
+                yyCp = yy_c_buf_p;
                 state = nextState;
                 goto scan_state;
             }
 
             switch (yy_get_next_buffer()) {
             case SCRIPT_YY_EOB_ACT_END_OF_FILE:
-                script_yyDidBufferSwitchOnEof = qfalse;
+                yy_did_buffer_switch_on_eof = qfalse;
                 if (yywrap() != 0) {
-                    script_yyCBufferPosition = script_yyText;
-                    action = ((script_yyStart - 1) / 2) + 0x5f;
+                    yy_c_buf_p = yytext;
+                    action = ((yy_start - 1) / 2) + 0x5f;
                     goto dispatch_action;
                 }
-                if (script_yyDidBufferSwitchOnEof == qfalse) {
-                    yyrestart(script_yyInputFile);
+                if (yy_did_buffer_switch_on_eof == qfalse) {
+                    yyrestart(yyin);
                 }
                 goto restart_scan;
 
             case SCRIPT_YY_EOB_ACT_CONTINUE_SCAN:
-                script_yyCBufferPosition = script_yyText + numberToMove;
+                yy_c_buf_p = yytext + numberToMove;
                 state = yy_get_previous_state();
-                yyCp = script_yyCBufferPosition;
-                yyBp = script_yyText;
+                yyCp = yy_c_buf_p;
+                yyBp = yytext;
                 goto scan_state;
 
             case SCRIPT_YY_EOB_ACT_LAST_MATCH:
-                script_yyCBufferPosition =
-                    script_yyCurrentBuffer->chBuf +
-                    script_yyNChars;
+                yy_c_buf_p =
+                    yy_current_buffer->chBuf +
+                    yy_n_chars;
                 state = yy_get_previous_state();
-                yyCp = script_yyCBufferPosition;
-                yyBp = script_yyText;
+                yyCp = yy_c_buf_p;
+                yyBp = yytext;
                 goto accept_action;
 
             default:
@@ -323,36 +323,36 @@ dispatch_action:
 
 int32_t yy_get_next_buffer(void)
 {
-    script_yy_buffer_t *buffer = script_yyCurrentBuffer;
+    script_yy_buffer_t *buffer = yy_current_buffer;
     char *dest = buffer->chBuf;
-    char *source = script_yyText;
+    char *source = yytext;
 
-    if (script_yyNChars + buffer->chBuf + 1 <
-        script_yyCBufferPosition) {
+    if (yy_n_chars + buffer->chBuf + 1 <
+        yy_c_buf_p) {
         yy_fatal_error(
             "fatal flex scanner internal error--end of buffer missed");
     }
 
     if (buffer->fillBuffer == qfalse) {
-        return script_yyCBufferPosition - script_yyText == 1
+        return yy_c_buf_p - yytext == 1
                    ? SCRIPT_YY_EOB_ACT_END_OF_FILE
                    : SCRIPT_YY_EOB_ACT_LAST_MATCH;
     }
 
     int32_t numberToMove =
-        (int32_t)(script_yyCBufferPosition - script_yyText) - 1;
+        (int32_t)(yy_c_buf_p - yytext) - 1;
     for (int32_t index = 0; index < numberToMove; ++index) {
         dest[index] = source[index];
     }
 
     if (buffer->bufferStatus == SCRIPT_YY_BUFFER_EOF_PENDING) {
-        script_yyNChars = 0;
+        yy_n_chars = 0;
         buffer->nChars = 0;
     } else {
         int32_t available = buffer->bufSize - numberToMove;
         while (--available < 1) {
             ptrdiff_t cbufOffset =
-                script_yyCBufferPosition - buffer->chBuf;
+                yy_c_buf_p - buffer->chBuf;
 
             if (buffer->isOurBuffer == qfalse) {
                 buffer->chBuf = NULL;
@@ -375,7 +375,7 @@ int32_t yy_get_next_buffer(void)
                     "fatal error - scanner input buffer overflow");
             }
 
-            script_yyCBufferPosition = buffer->chBuf + cbufOffset;
+            yy_c_buf_p = buffer->chBuf + cbufOffset;
             available = buffer->bufSize - numberToMove;
         }
 
@@ -386,7 +386,7 @@ int32_t yy_get_next_buffer(void)
         char lastChar = '*';
         int32_t readCount;
         for (readCount = 0; readCount < available; ++readCount) {
-            lastChar = *script_yyInputCursor++;
+            lastChar = *in_ptr++;
             if (lastChar == '\0' || lastChar == '\n') {
                 break;
             }
@@ -397,18 +397,18 @@ int32_t yy_get_next_buffer(void)
             buffer->chBuf[numberToMove + readCount] = '\n';
             ++readCount;
         } else if (lastChar == '\0') {
-            --script_yyInputCursor;
+            --in_ptr;
         }
 
-        script_yyNChars = readCount;
+        yy_n_chars = readCount;
         buffer->nChars = readCount;
     }
 
     int32_t eobAction;
-    if (script_yyNChars == 0) {
+    if (yy_n_chars == 0) {
         if (numberToMove == 0) {
             eobAction = SCRIPT_YY_EOB_ACT_END_OF_FILE;
-            yyrestart(script_yyInputFile);
+            yyrestart(yyin);
         } else {
             eobAction = SCRIPT_YY_EOB_ACT_LAST_MATCH;
             buffer->bufferStatus = SCRIPT_YY_BUFFER_EOF_PENDING;
@@ -417,27 +417,27 @@ int32_t yy_get_next_buffer(void)
         eobAction = SCRIPT_YY_EOB_ACT_CONTINUE_SCAN;
     }
 
-    script_yyNChars += numberToMove;
-    buffer->chBuf[script_yyNChars] = '\0';
-    buffer->chBuf[script_yyNChars + 1] = '\0';
-    script_yyText = buffer->chBuf;
+    yy_n_chars += numberToMove;
+    buffer->chBuf[yy_n_chars] = '\0';
+    buffer->chBuf[yy_n_chars + 1] = '\0';
+    yytext = buffer->chBuf;
 
     return eobAction;
 }
 
 int32_t yy_get_previous_state(void)
 {
-    int32_t state = script_yyStart;
+    int32_t state = yy_start;
 
-    for (char *cursor = script_yyText; cursor < script_yyCBufferPosition;
+    for (char *cursor = yytext; cursor < yy_c_buf_p;
          ++cursor) {
         uint8_t yyChar = *cursor == '\0'
                              ? SCRIPT_YY_NUL_TRANSITION_CHAR
                              : (uint8_t)script_yyEc[(uint8_t)*cursor];
 
         if (script_yyAccept[state] != 0) {
-            script_yyLastAcceptingState = state;
-            script_yyLastAcceptingCpos = cursor;
+            yy_last_accepting_state = state;
+            yy_last_accepting_cpos = cursor;
         }
 
         while (script_yyChk[script_yyBase[state] + yyChar] != state) {
@@ -458,8 +458,8 @@ int32_t yy_try_NUL_trans(int32_t state)
     uint8_t yyChar = SCRIPT_YY_NUL_TRANSITION_CHAR;
 
     if (script_yyAccept[state] != 0) {
-        script_yyLastAcceptingState = state;
-        script_yyLastAcceptingCpos = script_yyCBufferPosition;
+        yy_last_accepting_state = state;
+        yy_last_accepting_cpos = yy_c_buf_p;
     }
 
     while (script_yyChk[script_yyBase[state] + yyChar] != state) {
@@ -475,13 +475,13 @@ int32_t yy_try_NUL_trans(int32_t state)
 
 void yyrestart(FILE *inputFile)
 {
-    if (script_yyCurrentBuffer == NULL) {
-        script_yyCurrentBuffer =
-            yy_create_buffer(script_yyInputFile,
+    if (yy_current_buffer == NULL) {
+        yy_current_buffer =
+            yy_create_buffer(yyin,
                                  SCRIPT_YY_CREATE_BUFFER_SIZE);
     }
 
-    yy_init_buffer(script_yyCurrentBuffer, inputFile);
+    yy_init_buffer(yy_current_buffer, inputFile);
     yy_load_buffer_state();
 }
 
@@ -489,30 +489,30 @@ void yyrestart(FILE *inputFile)
  * Name: generated Flex function yy_switch_to_buffer. */
 void yy_switch_to_buffer(script_yy_buffer_t *buffer)
 {
-    if (script_yyCurrentBuffer == buffer) {
+    if (yy_current_buffer == buffer) {
         return;
     }
 
-    if (script_yyCurrentBuffer != NULL) {
-        *script_yyCBufferPosition = (char)script_yyHoldChar;
-        script_yyCurrentBuffer->bufPos = script_yyCBufferPosition;
-        script_yyCurrentBuffer->nChars = script_yyNChars;
+    if (yy_current_buffer != NULL) {
+        *yy_c_buf_p = (char)yy_hold_char;
+        yy_current_buffer->bufPos = yy_c_buf_p;
+        yy_current_buffer->nChars = yy_n_chars;
     }
 
-    script_yyCurrentBuffer = buffer;
+    yy_current_buffer = buffer;
     yy_load_buffer_state();
-    script_yyDidBufferSwitchOnEof = qtrue;
+    yy_did_buffer_switch_on_eof = qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00493430..0x0049345d.
  * Name: generated Flex function yy_load_buffer_state. */
 void yy_load_buffer_state(void)
 {
-    script_yyNChars = script_yyCurrentBuffer->nChars;
-    script_yyCBufferPosition = script_yyCurrentBuffer->bufPos;
-    script_yyText = script_yyCBufferPosition;
-    script_yyInputFile = script_yyCurrentBuffer->inputFile;
-    script_yyHoldChar = (uint8_t)*script_yyCBufferPosition;
+    yy_n_chars = yy_current_buffer->nChars;
+    yy_c_buf_p = yy_current_buffer->bufPos;
+    yytext = yy_c_buf_p;
+    yyin = yy_current_buffer->inputFile;
+    yy_hold_char = (uint8_t)*yy_c_buf_p;
 }
 
 script_yy_buffer_t *yy_create_buffer(FILE *inputFile, int32_t size)
@@ -544,8 +544,8 @@ void yy_delete_buffer(script_yy_buffer_t *buffer)
         return;
     }
 
-    if (buffer == script_yyCurrentBuffer) {
-        script_yyCurrentBuffer = NULL;
+    if (buffer == yy_current_buffer) {
+        yy_current_buffer = NULL;
     }
 
     if (buffer->isOurBuffer != qfalse) {
@@ -580,7 +580,7 @@ void yy_flush_buffer(script_yy_buffer_t *buffer)
     buffer->atBol = qtrue;
     buffer->bufferStatus = SCRIPT_YY_BUFFER_NEW;
 
-    if (buffer == script_yyCurrentBuffer) {
+    if (buffer == yy_current_buffer) {
         yy_load_buffer_state();
     }
 }
@@ -690,11 +690,11 @@ void yy_flex_free(void *ptr)
  * Name: generated parser callback yyerror. */
 int32_t yyerror(void)
 {
-    if (script_yychar == SCRIPT_YY_EOF_TOKEN) {
-        CompileError(script_yyPreviousSourcePos,
+    if (yychar == SCRIPT_YY_EOF_TOKEN) {
+        CompileError(g_last_out_pos,
                      "unexpected end of file found");
-    } else if (script_yychar != SCRIPT_YY_BAD_SYNTAX_TOKEN) {
-        CompileError(script_yyPreviousSourcePos, "bad syntax");
+    } else if (yychar != SCRIPT_YY_BAD_SYNTAX_TOKEN) {
+        CompileError(g_last_out_pos, "bad syntax");
     }
 
     return 0;

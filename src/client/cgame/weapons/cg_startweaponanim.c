@@ -6,7 +6,7 @@
 // Emit CG_XANIM_SET_GOAL_WEIGHT once for each of 21 weapon XAnim nodes,
 // activating `activeAnimIndex` and resetting all the others.
 //
-// The record is cg_weaponInfos[weaponIndex] (0x30413580, stride 0x1c4 = 452 bytes;
+// The record is cg_weapons[weaponIndex] (0x30413580, stride 0x1c4 = 452 bytes;
 // IMUL EAX,EAX,0x1c4 / ADD EAX,0x30413580). The walked field block is the 21
 // consecutive dwords at record offsets +0x8..+0x58 (LEA EDI,[EAX+0x8]; the loop
 // advances EDI by 4 and decrements a 0x15=21 counter). Each dword is the node's
@@ -34,13 +34,13 @@
 
 #include <stdint.h>
 
-#include "client/cgame/globals.h"          /* cg_weaponInfos, cgWeaponInfo_t, cgame_syscall */
+#include "client/cgame/globals.h"          /* cg_weapons, cgWeaponInfo_t, cgame_syscall */
 #include "client/cgame/client_recovered.h" /* CG_XANIM_SET_GOAL_WEIGHT */
 
 void CG_StartWeaponAnim(int32_t weaponIndex, intptr_t animTree,
                         int32_t activeAnimIndex)
 {
-    cgWeaponInfo_t *info = &cg_weaponInfos[weaponIndex];
+    cgWeaponInfo_t *info = &cg_weapons[weaponIndex];
 
     /* The 21 per-node dwords are cgWeaponInfo_t.animRates[1..21] at record
      * +0x8..+0x58 (LEA EDI,[EAX+0x8]). */

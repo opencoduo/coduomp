@@ -20,7 +20,7 @@ int32_t FS_FOpenFileReadStream(const char *qpath, int32_t *handle,
 int32_t FS_FOpenFileRead(const char *qpath, int32_t *handle,
                          qboolean uniqueFile)
 {
-    fs_fileAccessed = qtrue;
+    fs_fileAccess = qtrue;
     return FS_FOpenFileRead_Internal(qpath, handle, uniqueFile, qfalse);
 }
 

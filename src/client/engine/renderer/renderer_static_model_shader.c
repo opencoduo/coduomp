@@ -69,20 +69,20 @@ qboolean R_CanOptimizeStaticModelStage(
  * Name and source-level copy boundary: exact same-module Mac symbol
  * CloneShader. Windows proves the complete 0x198-byte shader copy, clearing
  * all eight 0x688-byte scratch stages, and copying only the live stages. */
-void CloneShader(const shader_t *shader)
+void CloneShader(const shader_t *source)
 {
     int32_t stageIndex;
 
-    rendererParsedShader = *shader;
-    memset(rendererParsedShaderStages, 0,
-           sizeof(rendererParsedShaderStages));
+    shader = *source;
+    memset(stages, 0,
+           sizeof(stages));
 
     for (stageIndex = 0;
-         stageIndex < shader->numUnfoggedPasses;
+         stageIndex < source->numUnfoggedPasses;
          ++stageIndex) {
-        rendererParsedShader.stages[stageIndex] =
-            &rendererParsedShaderStages[stageIndex];
-        rendererParsedShaderStages[stageIndex] = *shader->stages[stageIndex];
+        shader.stages[stageIndex] =
+            &stages[stageIndex];
+        stages[stageIndex] = *source->stages[stageIndex];
     }
 }
 
@@ -93,7 +93,7 @@ void CloneShader(const shader_t *shader)
  * with deforms, the high lighting bit, incompatible surface flags, no stages,
  * or an incompatible stage returns NULL. A compatible shader is cached under
  * its '?' prefixed name after removing entity-lighting behavior. */
-shader_t *R_CacheableStaticModelShader(const shader_t *shader)
+shader_t *R_CacheableStaticModelShader(const shader_t *source)
 {
     enum {
         SHADER_SURFACE_CACHE_MASK_A = 0x3ff5fd00,
@@ -105,56 +105,56 @@ shader_t *R_CacheableStaticModelShader(const shader_t *shader)
     shader_t *cachedShader;
     int32_t stageIndex;
 
-    if (shader->numDeforms != 0)
+    if (source->numDeforms != 0)
         return NULL;
-    if ((shader->lightingFlags & SHADER_LIGHTING_PER_ENTITY) != 0)
+    if ((source->lightingFlags & SHADER_LIGHTING_PER_ENTITY) != 0)
         return NULL;
-    if ((shader->surfaceFlags & SHADER_SURFACE_CACHE_MASK_A) != 0 &&
-        (shader->surfaceFlags & SHADER_SURFACE_CACHE_MASK_B) != 0) {
+    if ((source->surfaceFlags & SHADER_SURFACE_CACHE_MASK_A) != 0 &&
+        (source->surfaceFlags & SHADER_SURFACE_CACHE_MASK_B) != 0) {
         return NULL;
     }
-    if (shader->numUnfoggedPasses == 0)
+    if (source->numUnfoggedPasses == 0)
         return NULL;
 
-    if (R_CanOptimizeStaticModelStage(shader->stages[0], NULL) == qfalse)
+    if (R_CanOptimizeStaticModelStage(source->stages[0], NULL) == qfalse)
         return NULL;
 
     for (stageIndex = 1;
-         stageIndex < shader->numUnfoggedPasses;
+         stageIndex < source->numUnfoggedPasses;
          ++stageIndex) {
         if (R_CanOptimizeStaticModelStage(
-                shader->stages[stageIndex], shader->stages[0]) == qfalse) {
+                source->stages[stageIndex], source->stages[0]) == qfalse) {
             return NULL;
         }
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    sourceNameEnd = memchr(shader->name, '\0', sizeof(shader->name));
+    sourceNameEnd = memchr(source->name, '\0', sizeof(source->name));
     if (sourceNameEnd == NULL)
         return NULL;
-    sourceNameLength = (size_t)(sourceNameEnd - shader->name);
+    sourceNameLength = (size_t)(sourceNameEnd - source->name);
     if (sourceNameLength >= sizeof(cachedName) - 1u)
         return NULL;
 
     cachedName[0] = '?';
-    memcpy(&cachedName[1], shader->name, sourceNameLength + 1u);
+    memcpy(&cachedName[1], source->name, sourceNameLength + 1u);
     cachedShader = R_FindShaderByName(cachedName);
     if (cachedShader != tr.defaultShader)
         return cachedShader;
 
-    CloneShader(shader);
+    CloneShader(source);
     /* The preflight above proves prefix + name + NUL fits this field. */
-    memcpy(rendererParsedShader.name, cachedName, sourceNameLength + 2u);
-    rendererParsedShader.flags |= SHADER_FLAG_ENTITY_MERGABLE;
-    rendererParsedShader.lightingFlags &=
+    memcpy(shader.name, cachedName, sourceNameLength + 2u);
+    shader.flags |= SHADER_FLAG_ENTITY_MERGABLE;
+    shader.lightingFlags &=
         ~SHADER_LIGHTING_ENTITY_MASK;
-    rendererParsedShader.optimizedBackend =
+    shader.optimizedBackend =
         (shader_optimized_backend_t)tr.cachedStaticModelSurfaceType;
 
     for (stageIndex = 0;
-         stageIndex < rendererParsedShader.numUnfoggedPasses;
+         stageIndex < shader.numUnfoggedPasses;
          ++stageIndex) {
-        shaderStage_t *stage = rendererParsedShader.stages[stageIndex];
+        shaderStage_t *stage = shader.stages[stageIndex];
 
         stage->flags &= ~SHADER_LIGHTING_ENTITY_MASK;
         stage->stateBits &= ~SHADER_STAGE_STATIC_MODEL_CACHE_STATE;

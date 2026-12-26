@@ -42,17 +42,17 @@ void CG_AddMovingTracer(localEntity_t *le)
     /*
      * 0x3002ab06-0x3002ab2d: select the (width, length) pair from leFlags.
      *   CMP dword [le+0xc],0x20 ; JNZ  -> exact leFlags == LEF_TRACER_MODE_A test.
-     * On == : width = cg_tracerwidthlmg_vmCvar.value (0x304407c8), length = cg_tracerlengthlmg_vmCvar.value (0x304506e8).
-     * On != : width = cg_tracerwidth_vmCvar.value (0x3048c268), length = cg_tracerlength_vmCvar.value (0x30530668).
+     * On == : width = cg_tracerwidthLmg.value (0x304407c8), length = cg_tracerLengthLMG.value (0x304506e8).
+     * On != : width = cg_tracerWidth.value (0x3048c268), length = cg_tracerLength.value (0x30530668).
      * `length` is the float held live in ST0 (FLD); `width` is stored to a stack
      * slot as raw dword (MOV) and reloaded as a float below.
      */
     if (le->leFlags == LEF_TRACER_MODE_A) {
-        width  = cg_tracerwidthlmg_vmCvar.value;
-        length = cg_tracerlengthlmg_vmCvar.value;
+        width  = cg_tracerwidthLmg.value;
+        length = cg_tracerLengthLMG.value;
     } else {
-        width  = cg_tracerwidth_vmCvar.value;
-        length = cg_tracerlength_vmCvar.value;
+        width  = cg_tracerWidth.value;
+        length = cg_tracerLength.value;
     }
 
     /*

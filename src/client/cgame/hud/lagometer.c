@@ -255,8 +255,8 @@ void CG_DrawLagometer(void)
         }
 
         trap_R_SetColor(NULL);
-        if (cg_nopredict_vmCvar.integer != qfalse ||
-            g_synchronousClients_vmCvar.integer != qfalse) {
+        if (cg_nopredict.integer != qfalse ||
+            cg_synchronousClients.integer != qfalse) {
             /* 0x30018ffc converts ay first while staging the reverse-order
              * call arguments, then converts ax at 0x3001901e. */
             float labelY = (float)coduo_fp_to_i32_extended((WIDE_FLOAT)ay);

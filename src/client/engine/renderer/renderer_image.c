@@ -34,7 +34,7 @@ enum {
     /* A registered cvar starts at modification count 1; a change raises it. */
     R_DLIGHT_CVAR_INITIAL_MODIFICATION_COUNT = 1,
     /* Original storage 0x038878c0..0x038879bf: 32 eight-byte i386 allocation
-     * records. The following 0x100 bytes belong to rendererGammaTable; the
+     * records. The following 0x100 bytes belong to s_gammatable; the
      * active allocation count is discontiguous at 0x0389fec0. */
     R_MAX_IMAGE_ALLOCATIONS = 32
 };
@@ -80,10 +80,10 @@ _Static_assert(sizeof(renderer_image_allocation_t) == 8,
 
 /* The original caches this scan by tr.frameCount in four file-static words:
  * 0x03887ac4, 0x0388bdc8, 0x03887ac0, and 0x0388bed4. */
-static int32_t rendererUsedImageFrame;
-static int32_t rendererUsedImageMemory;
-static int32_t rendererUsedLightmapMemory;
-static int32_t rendererUsedTextureMemory;
+static int32_t s_usedFrame;
+static int32_t image_usedImageMemory;
+static int32_t lightmapUsage;
+static int32_t usedTextureBytes;
 
 /* Source: CoDUOMP.exe 0x005049c0..0x00504b19.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_005049c0_00504b1a.mcode.
@@ -93,14 +93,14 @@ static int32_t rendererUsedTextureMemory;
 void R_SumOfUsedImages(int32_t *imageMemory, int32_t *lightmapMemory,
                        int32_t *textureMemory)
 {
-    if (rendererUsedImageFrame != tr.frameCount) {
+    if (s_usedFrame != tr.frameCount) {
         const int32_t previousFrame = (int32_t)(
             (uint32_t)tr.frameCount - 1u);
 
-        rendererUsedImageFrame = tr.frameCount;
-        rendererUsedImageMemory = 0;
-        rendererUsedLightmapMemory = 0;
-        rendererUsedTextureMemory = 0;
+        s_usedFrame = tr.frameCount;
+        image_usedImageMemory = 0;
+        lightmapUsage = 0;
+        usedTextureBytes = 0;
 
         for (int32_t imageIndex = 0;
              imageIndex < tr.imageCount;
@@ -111,21 +111,21 @@ void R_SumOfUsedImages(int32_t *imageMemory, int32_t *lightmapMemory,
                 continue;
             }
 
-            rendererUsedImageMemory = (int32_t)(
-                (uint32_t)rendererUsedImageMemory +
+            image_usedImageMemory = (int32_t)(
+                (uint32_t)image_usedImageMemory +
                 (uint32_t)image->cardMemory);
             if (image->imageTrack == R_IMAGE_TRACK_LIGHTMAP) {
-                rendererUsedLightmapMemory = (int32_t)(
-                    (uint32_t)rendererUsedLightmapMemory +
+                lightmapUsage = (int32_t)(
+                    (uint32_t)lightmapUsage +
                     (uint32_t)image->cardMemory);
             }
-            rendererUsedTextureMemory = (int32_t)(
-                (uint32_t)rendererUsedTextureMemory +
+            usedTextureBytes = (int32_t)(
+                (uint32_t)usedTextureBytes +
                 (uint32_t)image->textureMemory);
         }
 
         if (com_statmon->integer != 0 &&
-            rendererUsedTextureMemory > R_USED_IMAGE_WARNING_BYTES) {
+            usedTextureBytes > R_USED_IMAGE_WARNING_BYTES) {
             StatMon_Warning(
                 R_USED_IMAGE_WARNING_STATMON_ENTRY,
                 R_USED_IMAGE_WARNING_DURATION_MSEC,
@@ -134,11 +134,11 @@ void R_SumOfUsedImages(int32_t *imageMemory, int32_t *lightmapMemory,
     }
 
     if (imageMemory != NULL)
-        *imageMemory = rendererUsedImageMemory;
+        *imageMemory = image_usedImageMemory;
     if (lightmapMemory != NULL)
-        *lightmapMemory = rendererUsedLightmapMemory;
+        *lightmapMemory = lightmapUsage;
     if (textureMemory != NULL)
-        *textureMemory = rendererUsedTextureMemory;
+        *textureMemory = usedTextureBytes;
 }
 
 /* One GL_TextureMode lookup-table row: name is the accepted cvar spelling,
@@ -890,7 +890,7 @@ static const uint8_t mipBlendColors[16][4] = {
  * 0x0389fec0. Native pointers intentionally widen with the host; this tracker
  * never crosses a serialized or module ABI. */
 static renderer_image_allocation_t
-    rendererImageAllocations[R_MAX_IMAGE_ALLOCATIONS];
+    s_imageAllocs[R_MAX_IMAGE_ALLOCATIONS];
 static int32_t rendererImageAllocationCount;
 
 /* Source: CoDUOMP.exe 0x00504780..0x00504799, repaired from the executable
@@ -913,8 +913,8 @@ void R_RememberImageAllocation(void *memory,
         return;
     }
 
-    rendererImageAllocations[rendererImageAllocationCount].kind = kind;
-    rendererImageAllocations[rendererImageAllocationCount].memory = memory;
+    s_imageAllocs[rendererImageAllocationCount].kind = kind;
+    s_imageAllocs[rendererImageAllocationCount].memory = memory;
     ++rendererImageAllocationCount;
 }
 
@@ -933,7 +933,7 @@ void R_FreeImageAllocations(void)
 {
     while (rendererImageAllocationCount > 0) {
         renderer_image_allocation_t *allocation =
-            &rendererImageAllocations[--rendererImageAllocationCount];
+            &s_imageAllocs[--rendererImageAllocationCount];
 
         if (allocation->kind == R_IMAGE_ALLOCATION_FILE)
             ri.FS_FreeFile(allocation->memory);
@@ -1214,14 +1214,14 @@ void R_LightScaleTexture(uint8_t *pixels, int32_t width, int32_t height,
     if (format != GL_RGBA)
         return;
     if (!onlyGamma)
-        firstTable = rendererIntensityTable;
+        firstTable = s_intensitytable;
 
     if (coduomp_gamma_output_available() != qfalse) {
         if (noOverbright)
-            secondTable = rendererInverseOverbrightTable;
+            secondTable = s_inverseoverbrighttable;
     } else if (coduomp_gamma_texture_fallback_enabled_compat() != qfalse) {
         secondTable = noOverbright
-            ? rendererGammaTable : rendererGammaOverbrightTable;
+            ? s_gammatable : s_gammaOverbrightTable;
     }
 
     if (firstTable == NULL && secondTable == NULL)

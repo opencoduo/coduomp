@@ -37,9 +37,9 @@ void CG_AddViewWeapon(void)
     }
 
     qboolean drawViewWeapon = qtrue;
-    if (cg_drawGun_vmCvar.integer != CG_DRAW_GUN_ALWAYS) {
+    if (cg_drawGun.integer != CG_DRAW_GUN_ALWAYS) {
         float overlayFrac;
-        if (cg_drawGun_vmCvar.integer == CG_DRAW_GUN_HIDDEN ||
+        if (cg_drawGun.integer == CG_DRAW_GUN_HIDDEN ||
             CG_GetWeapReticleZoom(&overlayFrac)) {
             drawViewWeapon = qfalse;
         }
@@ -48,7 +48,7 @@ void CG_AddViewWeapon(void)
     if ((ps->entityStateFlags & EF_RESTRICTED_MASK) != 0 &&
         !BG_AllowPlayerWeaponAtVehiclePos(ps->vehicleType, ps->vehiclePosition)) {
         if (ps->currentWeapon > 0) {
-            cgWeaponInfo_t *wi = &cg_weaponInfos[ps->currentWeapon];
+            cgWeaponInfo_t *wi = &cg_weapons[ps->currentWeapon];
             CG_WeaponRunXModelAnims((playerState_t *)ps, wi);
         }
         return;
@@ -62,7 +62,7 @@ void CG_AddViewWeapon(void)
     }
 
     CG_RegisterWeapon(ps->currentWeapon);
-    cgWeaponInfo_t *wi = &cg_weaponInfos[ps->currentWeapon];
+    cgWeaponInfo_t *wi = &cg_weapons[ps->currentWeapon];
     CG_CalculateWeaponPosition_Sway();
     CG_CalculateWeaponPostion_PositionToADS();
 
@@ -179,13 +179,13 @@ void CG_AddViewWeapon(void)
                 (WIDE_FLOAT)cg.refdef.viewaxis[0][2] +
             (WIDE_FLOAT)positionOffset[2]);
         float xy0 = (float)(
-            base0 + (WIDE_FLOAT)cg_gunY_vmCvar.value *
+            base0 + (WIDE_FLOAT)cg_gun_y.value *
                         (WIDE_FLOAT)cg.refdef.viewaxis[1][0]);
         float xy1 = (float)(
-            base1 + (WIDE_FLOAT)cg_gunY_vmCvar.value *
+            base1 + (WIDE_FLOAT)cg_gun_y.value *
                         (WIDE_FLOAT)cg.refdef.viewaxis[1][1]);
         WIDE_FLOAT yzWide =
-            (WIDE_FLOAT)base2 + (WIDE_FLOAT)cg_gunY_vmCvar.value *
+            (WIDE_FLOAT)base2 + (WIDE_FLOAT)cg_gun_y.value *
                         (WIDE_FLOAT)cg.refdef.viewaxis[1][2];
 
         /* Components 0/1 are FSTP'd after the gun-Y term. Component 2 first
@@ -193,13 +193,13 @@ void CG_AddViewWeapon(void)
          * value stays live across the gun-Y and gun-Z additions until its
          * final origin store. */
         hand.origin[0] = (float)(
-            (WIDE_FLOAT)xy0 + (WIDE_FLOAT)cg_gunZ_vmCvar.value *
+            (WIDE_FLOAT)xy0 + (WIDE_FLOAT)cg_gun_z.value *
                                    (WIDE_FLOAT)cg.refdef.viewaxis[2][0]);
         hand.origin[1] = (float)(
-            (WIDE_FLOAT)xy1 + (WIDE_FLOAT)cg_gunZ_vmCvar.value *
+            (WIDE_FLOAT)xy1 + (WIDE_FLOAT)cg_gun_z.value *
                                    (WIDE_FLOAT)cg.refdef.viewaxis[2][1]);
         hand.origin[2] = (float)(
-            yzWide + (WIDE_FLOAT)cg_gunZ_vmCvar.value *
+            yzWide + (WIDE_FLOAT)cg_gun_z.value *
                          (WIDE_FLOAT)cg.refdef.viewaxis[2][2]);
     }
 

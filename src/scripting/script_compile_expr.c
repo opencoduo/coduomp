@@ -185,7 +185,7 @@ scr_ast_list_item_t *GetSingleParameter(scr_ast_list_head_t *list)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047b5b0_0047b5db.mcode. */
 void AddExpressionListOpcodePos(scr_ast_list_head_t *list)
 {
-    if (script_runtimeDebugReportFlag == qfalse) {
+    if (script_debugReportMode == qfalse) {
         return;
     }
 
@@ -202,19 +202,19 @@ uint16_t AddFilePrecache(uint16_t filename, uint32_t sourcePos)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: never write past the pending-load records
      * reserved by ScriptCompile. */
-    if (script_pendingScriptLoadCursor == NULL ||
-        script_pendingScriptLoadCursor >= scr_compat_pendingScriptLoadEnd) {
+    if (script_precacheScriptList == NULL ||
+        script_precacheScriptList >= scr_compat_pendingScriptLoadEnd) {
         CompileError(sourcePos, "too many cross-script references");
         return 0;
     }
 
     SL_AddRefToString(filename);
-    script_pendingScriptLoadCursor->filenameHandle = filename;
-    script_pendingScriptLoadCursor->sourcePos = sourcePos;
-    ++script_pendingScriptLoadCursor;
+    script_precacheScriptList->filenameHandle = filename;
+    script_precacheScriptList->sourcePos = sourcePos;
+    ++script_precacheScriptList;
 
     const uint16_t scriptSlot = GetVariable(
-        script_loadScriptHandleRoot, filename);
+        script_scriptHandles, filename);
     return GetObject(scriptSlot);
 }
 
@@ -224,14 +224,14 @@ uint16_t AddFilePrecache(uint16_t filename, uint32_t sourcePos)
  * an AST function-reference node and its source position. */
 void EmitFunction(scr_ast_node_t *node, uint32_t sourcePos)
 {
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
         CompileRemoveRefToString(
             SCR_AST_STRING_HANDLE(node->payload.functionRef.nameHandle));
         if (node->kind == SCR_AST_KIND_SCRIPT_FUNCTION_REF) {
             CompileRemoveRefToString(
                 SCR_AST_STRING_HANDLE(
                     node->payload.scriptFunctionRef.nameHandle));
-            --script_pendingScriptLoadCount;
+            --script_pendingLoadCount;
         }
         return;
     }
@@ -261,7 +261,7 @@ void EmitFunction(scr_ast_node_t *node, uint32_t sourcePos)
 
         CompileRemoveRefToString(scriptFilename);
         const uint16_t loadedScript = FindVariable(
-            script_loadScriptCodeRoot, canonicalFilename);
+            script_codeObject, canonicalFilename);
         const uint16_t scriptRoot =
             AddFilePrecache(canonicalFilename, sourcePos);
         CompileRemoveRefToString(canonicalFilename);
@@ -290,7 +290,7 @@ void EmitFunction(scr_ast_node_t *node, uint32_t sourcePos)
             return;
         }
         if (functionValue.type == SCRIPT_VAR_INT) {
-            if (script_codegenMode !=
+            if (script_codegenState !=
                 SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS) {
                 CompileError(
                     sourcePos,
@@ -303,7 +303,7 @@ void EmitFunction(scr_ast_node_t *node, uint32_t sourcePos)
     }
 
     coduomp_script_emit_value_payload(0);
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS)
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS)
         return;
 
     const uint16_t countSlot = GetVariable(
@@ -319,13 +319,13 @@ void EmitFunction(scr_ast_node_t *node, uint32_t sourcePos)
         functionObject,
         (uint32_t)countValue.payload + SCRIPT_FUNCTION_REFERENCE_FIRST_CHILD);
     VariableValue referenceValue = {
-        .payload = (uintptr_t)script_codeEmitCursor,
+        .payload = (uintptr_t)script_codeEmitPos,
         .type = SCRIPT_VAR_CODEPOS
     };
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS) {
         referenceValue.type = SCRIPT_VAR_INT;
         referenceValue.payload += (uintptr_t)(
-            script_codeRelocationEnd - script_codeRelocationStart);
+            script_codeTransferEnd - script_codeTransferBase);
     }
     SetNewVariableValue(referenceSlot, &referenceValue);
 
@@ -530,7 +530,7 @@ void EmitCall(scr_ast_node_t *call, scr_ast_list_head_t *arguments,
         uint8_t *savedTempPos = TempMalloc(0);
 
         if (developerCommand != 0) {
-            if (script_codegenMode != 0) {
+            if (script_codegenState != 0) {
                 developerCommand = 0;
             } else {
                 if (isStatement == qfalse) {
@@ -541,7 +541,7 @@ void EmitCall(scr_ast_node_t *call, scr_ast_list_head_t *arguments,
                 }
 
                 if (script_runtimeDeveloperScriptFlag == qfalse) {
-                    script_codegenMode = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
+                    script_codegenState = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
                 } else {
                     if (script_codeNeedsDeferredCheck == qfalse) {
                         EmitOpcode(
@@ -551,9 +551,9 @@ void EmitCall(scr_ast_node_t *call, scr_ast_list_head_t *arguments,
                          * 0x0047f0a5..0x0047f0ae both snapshot the code-emission
                          * cursor here, matching Linux. The former client source
                          * bound this store to the developer-buffer base. */
-                        script_codeRelocationStart = script_codeEmitCursor;
+                        script_codeTransferBase = script_codeEmitPos;
                     }
-                    script_codegenMode =
+                    script_codegenState =
                         SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS;
                 }
             }
@@ -588,7 +588,7 @@ void EmitCall(scr_ast_node_t *call, scr_ast_list_head_t *arguments,
         }
 
         if (developerCommand != 0) {
-            script_codegenMode = 0;
+            script_codegenState = 0;
             if (script_runtimeDeveloperScriptFlag != qfalse) {
                 script_codeNeedsDeferredCheck = qtrue;
                 script_codeChecksum = savedChecksum;
@@ -628,7 +628,7 @@ void EmitMethod(scr_ast_node_t *object, scr_ast_node_t *call,
         uint8_t *savedTempPos = TempMalloc(0);
 
         if (developerCommand != 0) {
-            if (script_codegenMode != 0) {
+            if (script_codegenState != 0) {
                 developerCommand = 0;
             } else {
                 if (isStatement == qfalse) {
@@ -639,16 +639,16 @@ void EmitMethod(scr_ast_node_t *object, scr_ast_node_t *call,
                 }
 
                 if (script_runtimeDeveloperScriptFlag == qfalse) {
-                    script_codegenMode = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
+                    script_codegenState = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
                 } else {
                     if (script_codeNeedsDeferredCheck == qfalse) {
                         EmitOpcode(
                             SCRIPT_OPCODE_DEVELOPER_COMMAND, 0, 0);
                         /* Same relocation-start snapshot as the builtin
                          * function path above. */
-                        script_codeRelocationStart = script_codeEmitCursor;
+                        script_codeTransferBase = script_codeEmitPos;
                     }
-                    script_codegenMode =
+                    script_codegenState =
                         SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS;
                 }
             }
@@ -685,7 +685,7 @@ void EmitMethod(scr_ast_node_t *object, scr_ast_node_t *call,
         }
 
         if (developerCommand != 0) {
-            script_codegenMode = 0;
+            script_codegenState = 0;
             if (script_runtimeDeveloperScriptFlag != qfalse) {
                 script_codeNeedsDeferredCheck = qtrue;
                 script_codeChecksum = savedChecksum;
@@ -854,8 +854,8 @@ void SetDeveloperThreadPosition(uint16_t functionObject,
         functionObject, SCRIPT_FUNCTION_DEFINITION_CHILD);
     GetVariableValueAddress(definitionSlot)->payload =
         (uintptr_t)(TempMalloc(0) +
-                    (script_codeRelocationEnd -
-                     script_codeRelocationStart));
+                    (script_codeTransferEnd -
+                     script_codeTransferBase));
 }
 
 /* Source: CoDUOMP.exe 0x0047a7c0..0x0047a846.
@@ -1087,7 +1087,7 @@ void EmitBoolOrExpression(scr_ast_node_t *leftNode,
     AddOpcodePos(leftSourcePos);
     EmitInteger(0);
 
-    char *patch = (char *)script_codeEmitCursor;
+    char *patch = (char *)script_codeEmitPos;
     EmitExpression(rightNode);
     EmitCastBool(rightSourcePos);
 
@@ -1109,7 +1109,7 @@ void EmitBoolAndExpression(scr_ast_node_t *leftNode,
     AddOpcodePos(leftSourcePos);
     EmitInteger(0);
 
-    char *patch = (char *)script_codeEmitCursor;
+    char *patch = (char *)script_codeEmitPos;
     EmitExpression(rightNode);
     EmitCastBool(rightSourcePos);
 
@@ -1138,9 +1138,9 @@ void EmitBinaryEqualsOperatorExpression(scr_ast_node_t *refNode,
                                         uint8_t opcode,
                                         uint32_t sourcePos)
 {
-    script_codeOwnsStrings = qtrue;
+    script_codeAddStringRefs = qtrue;
     EmitVariableExpression(refNode);
-    script_codeOwnsStrings = qfalse;
+    script_codeAddStringRefs = qfalse;
     EmitExpression(valueNode);
     EmitOpcode(opcode, -1, 0);
     AddOpcodePos(sourcePos);

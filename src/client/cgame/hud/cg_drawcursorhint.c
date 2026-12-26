@@ -248,7 +248,7 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
     char pickupTextBuf[MAX_STRING_CHARS]; // original [ESP+0x30..0x42f]
     char rawHintTextBuf[MAX_STRING_CHARS]; // original [ESP+0x430..0x82f]
     const char *drawText = 0;        // the localized/spliced text to draw
-    cgWeaponInfo_t *cgWeap = 0;      // cg_weaponInfos[] entry (weapon-icon draw), or NULL
+    cgWeaponInfo_t *cgWeap = 0;      // cg_weapons[] entry (weapon-icon draw), or NULL
     vec_t iconWidthScale = 1.0f;     // [ESP+0x28]
     vec_t iconWideBias = 0.0f;       // [ESP+0x24]
     char *activateKey = 0;
@@ -260,7 +260,7 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
         // i.e. -0x28 bytes == -10 pointer entries).
         weaponInfo_t *weap = bg_weaponInfos[kind - HINT_KIND_WEAPON_BIAS];
         int32_t weaponIndex = kind - HINT_KIND_WEAPON_BIAS;   // ADD ESI,-0xa
-        cgWeap = &cg_weaponInfos[weaponIndex];                // [ESP+0x10]
+        cgWeap = &cg_weapons[weaponIndex];                // [ESP+0x10]
 
         // 0x3003051e: wide-list-icon weapons -> doubled icon width, -0.5*WIDTH bias
         // (0x30030528 FLD dword [EBX+0x8] = rect.width).
@@ -292,7 +292,7 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
                     CG_SafeTranslateString_Internal("cgame", "CGAME_SWAPWEAPONS");     // 0x3007986c
                 const char *pickName = cgWeap->displayName;                    // [+0x10]+0xb0
                 const char *curName =
-                    cg_weaponInfos[curWeaponIndex].displayName; // +0xb0
+                    cg_weapons[curWeaponIndex].displayName; // +0xb0
                 // 0x300305ce: va(swapFmt, activateKey, curName, forStr, pickName);
                 // then ADD ESP,0x8 pops only fmt+activateKey, so the second va
                 // (0x300305dc, fmt 0x30079860 = "%s %s %s %s") re-reads the three
@@ -330,7 +330,7 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
                     return;
                 }
                 const char *occName =
-                    cg_weaponInfos[occSlotWeapon].displayName;
+                    cg_weapons[occSlotWeapon].displayName;
                 // 0x30030644: va(swapFmt, activateKey, occName, forStr, pickName);
                 // 0x30030649 ADD ESP,0x8 leaves occName/forStr/pickName in the
                 // vararg area for the second va (0x30030652), same partial-cleanup
@@ -386,7 +386,7 @@ void CG_DrawCursorhint(rectDef_t *hintRect,
     if (kind >= HINT_KIND_PICKUP2_LO && kind <= HINT_KIND_PICKUP2_HI) {
         // ---- weapon-pickup range #2 (0x8b..0x10a): "pick up ammo" ----
         int32_t weaponIndex = kind - HINT_KIND_PICKUP2_BIAS;   // ADD ESI,0xffffff76 == -0x8a
-        cgWeap = &cg_weaponInfos[weaponIndex];                 // [ESP+0x10]
+        cgWeap = &cg_weapons[weaponIndex];                 // [ESP+0x10]
         const char *tmpl = CG_SafeTranslateString_Internal("cgame", "CGAME_PICKUPAMMO"); // 0x3007982c
         const char *marker = strstr(tmpl, "[%s]");     // 0x300307cc PUSH 0x30079840
         if (marker != 0 && *marker != '\0') {

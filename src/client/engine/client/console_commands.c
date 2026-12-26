@@ -10,26 +10,26 @@
 /* Original Win32 console field and its source defaults are at 0x04e199c0 and
  * 0x005c3d58..0x005c3d63. CL_InitRenderer later changes the pixel width to
  * the active video width minus 32 while retaining the 8x16 glyph metrics. */
-console_input_field_t con_inputField;
+console_input_field_t g_consoleField;
 /* Original Win32 command-history fields occupy 0x04e1a840..0x04e1cbbf. */
-console_input_field_t con_historyFields[CON_HISTORY_FIELD_COUNT];
+console_input_field_t historyEditLines[CON_HISTORY_FIELD_COUNT];
 /* Original Win32 history-selection counters at 0x04e199a8 and 0x04e199b0.
- * con_historyLine is the currently displayed entry; con_nextHistoryLine is
+ * historyLine is the currently displayed entry; nextHistoryLine is
  * the insertion sequence number for the next submitted console command. */
-int32_t con_historyLine;
-int32_t con_nextHistoryLine;
+int32_t historyLine;
+int32_t nextHistoryLine;
 int32_t con_fieldWidthPixels = 620;
 float con_fieldCharWidth = 8.0f;
 float con_fieldCharHeight = 16.0f;
 
 /* key_overstrikeMode selects insert versus overwrite. Modifier state lives
- * in the owning keyStates[] table. */
+ * in the owning keys[] table. */
 qboolean key_overstrikeMode;
 
 /* Registered by Con_Init as con_restricted; original pointer 0x04e1cc04. */
 cvar_t *con_restricted;
 cvar_t *con_debug;
-cvar_t *scr_conspeed;
+cvar_t *con_conspeed;
 /* Registered as "cl_noprint"; original Win32 pointer is 0x04e1995c. */
 cvar_t *cl_noprint;
 
@@ -118,25 +118,25 @@ void Con_JumpToDemoEnd_f(void)
  * Name and signature: exact same-module Mac symbol Con_Init. */
 void Con_Init(void)
 {
-    scr_conspeed = Cvar_Get("scr_conspeed", "3", 0);
+    con_conspeed = Cvar_Get("scr_conspeed", "3", 0);
     con_debug = Cvar_Get("con_debug", "0", CVAR_ARCHIVE);
     con_restricted = Cvar_Get("con_restricted", "0", CVAR_INIT);
 
-    memset(&con_inputField, 0, sizeof(con_inputField));
-    con_inputField.widthInChars = CON_INPUT_BUFFER_SIZE;
-    con_inputField.widthInPixels = con_fieldWidthPixels;
-    con_inputField.charWidth = con_fieldCharWidth;
-    con_inputField.charHeight = con_fieldCharHeight;
-    con_inputField.fixedSize = qtrue;
+    memset(&g_consoleField, 0, sizeof(g_consoleField));
+    g_consoleField.widthInChars = CON_INPUT_BUFFER_SIZE;
+    g_consoleField.widthInPixels = con_fieldWidthPixels;
+    g_consoleField.charWidth = con_fieldCharWidth;
+    g_consoleField.charHeight = con_fieldCharHeight;
+    g_consoleField.fixedSize = qtrue;
 
     for (int32_t history = 0; history < CON_HISTORY_FIELD_COUNT; ++history) {
-        memset(&con_historyFields[history], 0,
-               sizeof(con_historyFields[history]));
-        con_historyFields[history].widthInChars = CON_INPUT_BUFFER_SIZE;
-        con_historyFields[history].widthInPixels = con_fieldWidthPixels;
-        con_historyFields[history].charWidth = con_fieldCharWidth;
-        con_historyFields[history].charHeight = con_fieldCharHeight;
-        con_historyFields[history].fixedSize = qtrue;
+        memset(&historyEditLines[history], 0,
+               sizeof(historyEditLines[history]));
+        historyEditLines[history].widthInChars = CON_INPUT_BUFFER_SIZE;
+        historyEditLines[history].widthInPixels = con_fieldWidthPixels;
+        historyEditLines[history].charWidth = con_fieldCharWidth;
+        historyEditLines[history].charHeight = con_fieldCharHeight;
+        historyEditLines[history].fixedSize = qtrue;
     }
 
     Cmd_AddCommand("toggleconsole", Con_ToggleConsole_f);
@@ -164,17 +164,17 @@ void Con_ToggleConsole_f(void)
     }
 
     if (con_restricted->integer != 0 &&
-        keyStates[K_SHIFT].down == qfalse &&
+        keys[K_SHIFT].down == qfalse &&
         (cls.keyCatchers & KEYCATCH_CONSOLE) == 0) {
         return;
     }
 
-    memset(&con_inputField, 0, sizeof(con_inputField));
-    con_inputField.widthInChars = CON_INPUT_BUFFER_SIZE;
-    con_inputField.widthInPixels = con_fieldWidthPixels;
-    con_inputField.charWidth = con_fieldCharWidth;
-    con_inputField.charHeight = con_fieldCharHeight;
-    con_inputField.fixedSize = qtrue;
+    memset(&g_consoleField, 0, sizeof(g_consoleField));
+    g_consoleField.widthInChars = CON_INPUT_BUFFER_SIZE;
+    g_consoleField.widthInPixels = con_fieldWidthPixels;
+    g_consoleField.charWidth = con_fieldCharWidth;
+    g_consoleField.charHeight = con_fieldCharHeight;
+    g_consoleField.fixedSize = qtrue;
     if (openingConsole != qfalse &&
         coduomp_console_manually_scrolled == qfalse) {
         con.displayLine = con.currentLine;
@@ -207,7 +207,7 @@ void Con_MessageMode2_f(void)
 void Con_MessageMode3_f(void)
 {
     chat_playerNum = (int32_t)VM_Call(
-        coduo_cgameVm, CGVM_CROSSHAIR_PLAYER,
+        cgvm, CGVM_CROSSHAIR_PLAYER,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (chat_playerNum < 0 || chat_playerNum >= MAX_CLIENTS) {
         chat_playerNum = -1;
@@ -315,33 +315,33 @@ void Console_Key(int32_t key)
      * Treat whitespace and underscores as delimiters, deleting delimiters
      * immediately before the cursor and then the preceding word while
      * retaining any command text after the cursor. */
-    if (key == 'w' && keyStates[K_CTRL].down != qfalse) {
-        int32_t deleteStart = con_inputField.cursor;
+    if (key == 'w' && keys[K_CTRL].down != qfalse) {
+        int32_t deleteStart = g_consoleField.cursor;
 
         while (deleteStart > 0 &&
-               (con_inputField.buffer[deleteStart - 1] == '_' ||
+               (g_consoleField.buffer[deleteStart - 1] == '_' ||
                 coduo_crt_isspace((int32_t)(signed char)
-                    con_inputField.buffer[deleteStart - 1]))) {
+                    g_consoleField.buffer[deleteStart - 1]))) {
             --deleteStart;
         }
         while (deleteStart > 0 &&
-               con_inputField.buffer[deleteStart - 1] != '_' &&
+               g_consoleField.buffer[deleteStart - 1] != '_' &&
                !coduo_crt_isspace((int32_t)(signed char)
-                   con_inputField.buffer[deleteStart - 1])) {
+                   g_consoleField.buffer[deleteStart - 1])) {
             --deleteStart;
         }
 
-        if (deleteStart != con_inputField.cursor) {
-            memmove(&con_inputField.buffer[deleteStart],
-                    &con_inputField.buffer[con_inputField.cursor],
-                    strlen(&con_inputField.buffer[con_inputField.cursor]) + 1);
-            con_inputField.cursor = deleteStart;
-            Field_AdjustScroll(&con_inputField);
+        if (deleteStart != g_consoleField.cursor) {
+            memmove(&g_consoleField.buffer[deleteStart],
+                    &g_consoleField.buffer[g_consoleField.cursor],
+                    strlen(&g_consoleField.buffer[g_consoleField.cursor]) + 1);
+            g_consoleField.cursor = deleteStart;
+            Field_AdjustScroll(&g_consoleField);
         }
         return;
     }
 
-    if (key == 'l' && keyStates[K_CTRL].down != qfalse) {
+    if (key == 'l' && keys[K_CTRL].down != qfalse) {
         Cbuf_AddText("clear\n");
         return;
     }
@@ -350,42 +350,42 @@ void Console_Key(int32_t key)
         char command[CON_MESSAGE_COMMAND_SIZE];
 
         if ((cl_autocmd->integer != 0 || cls.state != CA_ACTIVE) &&
-            con_inputField.buffer[0] != '\\' &&
-            con_inputField.buffer[0] != '/') {
-            strncpy(command, con_inputField.buffer, sizeof(command) - 1);
+            g_consoleField.buffer[0] != '\\' &&
+            g_consoleField.buffer[0] != '/') {
+            strncpy(command, g_consoleField.buffer, sizeof(command) - 1);
             command[sizeof(command) - 1] = '\0';
-            Com_sprintf(con_inputField.buffer, CON_INPUT_BUFFER_SIZE,
+            Com_sprintf(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
                         "\\%s", command);
-            ++con_inputField.cursor;
+            ++g_consoleField.cursor;
         }
 
-        Com_Printf("]%s\n", con_inputField.buffer);
+        Com_Printf("]%s\n", g_consoleField.buffer);
 
-        if (con_inputField.buffer[0] != '\\' &&
-            con_inputField.buffer[0] != '/') {
-            if (con_inputField.buffer[0] == '\0')
+        if (g_consoleField.buffer[0] != '\\' &&
+            g_consoleField.buffer[0] != '/') {
+            if (g_consoleField.buffer[0] == '\0')
                 return;
 
             Cbuf_AddText("cmd say ");
-            Cbuf_AddText(con_inputField.buffer);
+            Cbuf_AddText(g_consoleField.buffer);
         } else {
-            Cbuf_AddText(&con_inputField.buffer[1]);
+            Cbuf_AddText(&g_consoleField.buffer[1]);
         }
         Cbuf_AddText("\n");
 
-        con_historyFields[
-            con_nextHistoryLine % CON_HISTORY_FIELD_COUNT] = con_inputField;
-        ++con_nextHistoryLine;
-        con_historyLine = con_nextHistoryLine;
+        historyEditLines[
+            nextHistoryLine % CON_HISTORY_FIELD_COUNT] = g_consoleField;
+        ++nextHistoryLine;
+        historyLine = nextHistoryLine;
 
-        memset(con_inputField.buffer, 0, sizeof(con_inputField.buffer));
-        con_inputField.cursor = 0;
-        con_inputField.scroll = 0;
-        con_inputField.widthInChars = CON_INPUT_BUFFER_SIZE;
-        con_inputField.widthInPixels = con_fieldWidthPixels;
-        con_inputField.charWidth = con_fieldCharWidth;
-        con_inputField.charHeight = con_fieldCharHeight;
-        con_inputField.fixedSize = qtrue;
+        memset(g_consoleField.buffer, 0, sizeof(g_consoleField.buffer));
+        g_consoleField.cursor = 0;
+        g_consoleField.scroll = 0;
+        g_consoleField.widthInChars = CON_INPUT_BUFFER_SIZE;
+        g_consoleField.widthInPixels = con_fieldWidthPixels;
+        g_consoleField.charWidth = con_fieldCharWidth;
+        g_consoleField.charHeight = con_fieldCharHeight;
+        g_consoleField.fixedSize = qtrue;
 
         if (cls.state == CA_DISCONNECTED)
             SCR_UpdateScreen();
@@ -397,32 +397,32 @@ void Console_Key(int32_t key)
         return;
     }
 
-    if ((key == K_MWHEELUP && keyStates[K_SHIFT].down != qfalse) ||
+    if ((key == K_MWHEELUP && keys[K_SHIFT].down != qfalse) ||
         key == K_UPARROW || key == K_KP_UPARROW ||
         (coduo_crt_tolower(key) == 'p' &&
-         keyStates[K_CTRL].down != qfalse)) {
-        if (con_nextHistoryLine - con_historyLine <
+         keys[K_CTRL].down != qfalse)) {
+        if (nextHistoryLine - historyLine <
                 CON_HISTORY_FIELD_COUNT &&
-            con_historyLine > 0) {
-            --con_historyLine;
+            historyLine > 0) {
+            --historyLine;
         }
-        con_inputField =
-            con_historyFields[con_historyLine % CON_HISTORY_FIELD_COUNT];
-        Field_AdjustScroll(&con_inputField);
+        g_consoleField =
+            historyEditLines[historyLine % CON_HISTORY_FIELD_COUNT];
+        Field_AdjustScroll(&g_consoleField);
         return;
     }
 
-    if ((key == K_MWHEELDOWN && keyStates[K_SHIFT].down != qfalse) ||
+    if ((key == K_MWHEELDOWN && keys[K_SHIFT].down != qfalse) ||
         key == K_DOWNARROW || key == K_KP_DOWNARROW ||
         (coduo_crt_tolower(key) == 'n' &&
-         keyStates[K_CTRL].down != qfalse)) {
-        if (con_historyLine == con_nextHistoryLine)
+         keys[K_CTRL].down != qfalse)) {
+        if (historyLine == nextHistoryLine)
             return;
 
-        ++con_historyLine;
-        con_inputField =
-            con_historyFields[con_historyLine % CON_HISTORY_FIELD_COUNT];
-        Field_AdjustScroll(&con_inputField);
+        ++historyLine;
+        g_consoleField =
+            historyEditLines[historyLine % CON_HISTORY_FIELD_COUNT];
+        Field_AdjustScroll(&g_consoleField);
         return;
     }
 
@@ -436,7 +436,7 @@ void Console_Key(int32_t key)
     }
     if (key == K_MWHEELUP) {
         for (int32_t page = 0;
-             page < (keyStates[K_CTRL].down != qfalse
+             page < (keys[K_CTRL].down != qfalse
                          ? CON_WHEEL_SCROLL_PAGES
                          : 1);
              ++page) {
@@ -446,7 +446,7 @@ void Console_Key(int32_t key)
     }
     if (key == K_MWHEELDOWN) {
         for (int32_t page = 0;
-             page < (keyStates[K_CTRL].down != qfalse
+             page < (keys[K_CTRL].down != qfalse
                          ? CON_WHEEL_SCROLL_PAGES
                          : 1);
              ++page) {
@@ -454,16 +454,16 @@ void Console_Key(int32_t key)
         }
         return;
     }
-    if (key == K_HOME && keyStates[K_CTRL].down != qfalse) {
+    if (key == K_HOME && keys[K_CTRL].down != qfalse) {
         Con_Top();
         return;
     }
-    if (key == K_END && keyStates[K_CTRL].down != qfalse) {
+    if (key == K_END && keys[K_CTRL].down != qfalse) {
         Con_Bottom();
         return;
     }
 
-    Field_KeyDownEvent(&con_inputField, key);
+    Field_KeyDownEvent(&g_consoleField, key);
 }
 
 /* Source: CoDUOMP.exe 0x0040e720..0x0040e835.

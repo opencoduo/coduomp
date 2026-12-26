@@ -31,7 +31,7 @@ static const float script_floatEqualityEpsilon =
 VariableValue *coduomp_script_value_next_stack_slot(
     VariableValue *stackTop)
 {
-    if (stackTop >= script_valueStackLimit) {
+    if (stackTop >= script_stackTop) {
         Com_Error(ERR_DROP, "Internal script stack overflow");
     }
 
@@ -68,7 +68,7 @@ void GetSizeValue(VariableValue *value)
         value->type = SCRIPT_VAR_INT;
         value->payload =
             GetVarType(object) == SCRIPT_VAR_ARRAY
-                ? script_variableNodes[object]
+                ? script_varNodes[object]
                       .payload.halves.parentHandle
                 : 1;
         RemoveRefToObject(object);
@@ -228,7 +228,7 @@ void EvalArray(VariableValue *index,
  * carrier; values[0] remains the requested array index. */
 uint16_t FindArrayVariableByValue(uint16_t handle, VariableValue values[2])
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     script_variable_type_t type = GetVarType(handle);
     uintptr_t payload = node->payload.valuePayload;
 
@@ -788,7 +788,7 @@ qboolean CastPointer(VariableValue *value)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0048fb50_0048fbf3.mcode. */
 qboolean Scr_GetBool(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (value->type == SCRIPT_VAR_INT) {
             return value->payload != 0 ? qtrue : qfalse;
@@ -809,7 +809,7 @@ qboolean Scr_GetBool(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0048fc00_0048fc8f.mcode. */
 int32_t Scr_GetInt(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (CastInt(value) != qfalse) {
             return (int32_t)(uint32_t)value->payload;
@@ -827,7 +827,7 @@ int32_t Scr_GetInt(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0048ff00_0048ff93.mcode. */
 float Scr_GetFloat(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (CastFloat(value) != qfalse) {
             float result;
@@ -850,15 +850,15 @@ float Scr_GetFloat(uint32_t index)
  * RemoveRefToValue. */
 void IncInParam(void)
 {
-    while (script_parameterCount != 0) {
+    while (script_vmParamNum != 0) {
         RemoveRefToValue(script_valueStackTop);
         --script_valueStackTop;
-        --script_parameterCount;
+        --script_vmParamNum;
     }
 
     ++script_valueStackTop;
     ++script_valueStackDepth;
-    if (script_valueStackTop > script_valueStackLimit) {
+    if (script_valueStackTop > script_stackTop) {
         Com_Error(ERR_DROP,
                   "\x15Internal script stack overflow");
     }
@@ -1001,7 +1001,7 @@ void Scr_AddArray(void)
     uint16_t array = (uint16_t)script_valueStackTop->payload;
     uint16_t child = GetArrayVariable(
         array,
-        script_variableNodes[array].payload.halves.parentHandle);
+        script_varNodes[array].payload.halves.parentHandle);
     SetNewVariableValue(child, &script_valueStackTop[1]);
 }
 
@@ -1030,7 +1030,7 @@ const char *Scr_GetString(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0048ffa0_00490031.mcode. */
 uint16_t Scr_GetConstString(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (CastString(value) != qfalse) {
             return (uint16_t)value->payload;
@@ -1055,7 +1055,7 @@ static XAnim *scr_compat_anim_ref_tree(scr_anim_t animRef)
         return NULL;
     }
 
-    XAnim *tree = script_animTrees[xanim_activePoolPayloadSlot][animRef.treeIndex];
+    XAnim *tree = script_animTrees[xanim_poolPayloadSlot][animRef.treeIndex];
     if (tree == NULL || animRef.animIndex >= tree->nodeCount) {
         return NULL;
     }
@@ -1067,7 +1067,7 @@ static XAnim *scr_compat_anim_ref_tree(scr_anim_t animRef)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00490070_004901b8.mcode. */
 const char *Scr_GetDebugString(uint32_t index)
 {
-    if (index >= script_parameterCount) {
+    if (index >= script_vmParamNum) {
         Scr_Error(va("parameter %d does not exist", index + 1));
         return NULL;
     }
@@ -1122,7 +1122,7 @@ scr_anim_t Scr_GetAnim(uint32_t index, XAnimTree *runtimeTree)
 {
     scr_anim_t animRef = {0, 0};
 
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (value->type == SCRIPT_VAR_ANIMATION) {
             memcpy(&animRef, &value->payload, sizeof(animRef));
@@ -1136,7 +1136,7 @@ scr_anim_t Scr_GetAnim(uint32_t index, XAnimTree *runtimeTree)
                 }
 
                 XAnim *animTree =
-                    script_animTrees[xanim_activePoolPayloadSlot]
+                    script_animTrees[xanim_poolPayloadSlot]
                                     [animRef.treeIndex];
                 if (animTree == runtimeTree->sourceTree) {
                     return animRef;
@@ -1168,9 +1168,9 @@ scr_anim_t Scr_GetAnim(uint32_t index, XAnimTree *runtimeTree)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0048fdd0_0048feff.mcode. */
 XAnim *Scr_GetAnimTree(uint32_t index)
 {
-    int32_t slot = xanim_activePoolPayloadSlot;
+    int32_t slot = xanim_poolPayloadSlot;
 
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (value->type == SCRIPT_VAR_INT) {
             uint32_t treeIndex = (uint32_t)value->payload;
@@ -1199,7 +1199,7 @@ XAnim *Scr_GetAnimTree(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00479010_00479039.mcode. */
 uint32_t CODUO_SCRIPT_CDECL Scr_GetAnimsIndex(XAnim *tree)
 {
-    int32_t slot = xanim_activePoolPayloadSlot;
+    int32_t slot = xanim_poolPayloadSlot;
 
     for (int32_t index = script_animTreeCounts[slot]; index != 0; --index) {
         if (script_animTrees[slot][index] == tree) {
@@ -1221,7 +1221,7 @@ XAnim *Scr_GetAnims(uint32_t treeIndex)
         return NULL;
     }
 
-    return script_animTrees[xanim_activePoolPayloadSlot][treeIndex];
+    return script_animTrees[xanim_poolPayloadSlot][treeIndex];
 }
 
 /* Source: CoDUOMP.exe 0x00490d60..0x00490e4a.
@@ -1268,7 +1268,7 @@ const char *Scr_GetIString(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004901c0_0049026e.mcode. */
 uint16_t Scr_GetConstIString(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (CastIString(value) != qfalse) {
             return (uint16_t)value->payload;
@@ -1286,7 +1286,7 @@ uint16_t Scr_GetConstIString(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00490530_00490595.mcode. */
 script_variable_type_t Scr_GetType(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         return script_valueStackTop[-(int32_t)index].type;
     }
 
@@ -1298,7 +1298,7 @@ script_variable_type_t Scr_GetType(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004905a0_00490636.mcode. */
 script_variable_type_t Scr_GetPointerType(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (value->type == SCRIPT_VAR_OBJECT) {
             return GetVarType((uint16_t)value->payload);
@@ -1315,7 +1315,7 @@ script_variable_type_t Scr_GetPointerType(uint32_t index)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004902a0_00490362.mcode. */
 void Scr_GetVector(uint32_t index, vec3_t vector)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (CastVector(value) != qfalse) {
             const float *source = (const float *)value->payload;
@@ -1337,7 +1337,7 @@ void Scr_GetVector(uint32_t index, vec3_t vector)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00490370_004903fe.mcode. */
 uint32_t Scr_GetFunc(uint32_t index)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (value->type == SCRIPT_VAR_FUNCTION) {
             const uint8_t *codePos = (const uint8_t *)value->payload;
@@ -1364,11 +1364,11 @@ uint32_t Scr_GetFunc(uint32_t index)
 uint16_t
 Scr_GetEntityNum(uint32_t index, int32_t *classNum)
 {
-    if (index < script_parameterCount) {
+    if (index < script_vmParamNum) {
         VariableValue *value = &script_valueStackTop[-(int32_t)index];
         if (CastPointer(value) != qfalse) {
             uint16_t object = (uint16_t)value->payload;
-            script_variable_node_t *node = &script_variableNodes[object];
+            script_variable_node_t *node = &script_varNodes[object];
             script_variable_type_t objectType =
                 (script_variable_type_t)(node->packedTypeIndex &
                                          SCRIPT_VARIABLE_TYPE_MASK);
@@ -1443,7 +1443,7 @@ qboolean Scr_IsSystemActive(qboolean unused)
 
 uint32_t Scr_GetNumParam(void)
 {
-    return script_parameterCount;
+    return script_vmParamNum;
 }
 
 void Scr_RunCurrentThreads(void)

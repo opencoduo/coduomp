@@ -81,8 +81,8 @@
 /* The three transition flags (same values CG_EntityEvent uses, 0x30022810). Any one
  * nonzero forces the local player-state transition path even without the first-person
  * view bit set. */
-#define cg_fireGateTurretA cg_nopredict_vmCvar.integer      /* 0x3045860c */
-#define cg_fireGateTurretB g_synchronousClients_vmCvar.integer      /* 0x30458bac */
+#define cg_fireGateTurretA cg_nopredict.integer      /* 0x3045860c */
+#define cg_fireGateTurretB cg_synchronousClients.integer      /* 0x30458bac */
 
 /* cg_entities[] view over the .data base at 0x3048c6e0 (stride 0x288 ==
  * sizeof(centity_t)); the established access used across the corpus. */

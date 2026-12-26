@@ -14,33 +14,33 @@ fontInfo_t *Text_GetFont(int32_t font, float scale)
 {
     WIDE_FLOAT scaledSize;
 
-    if (font == UI_FONT_BIG) return &ui_displayContextStorage.context.bigFont;
-    if (font == UI_FONT_SMALL) return &ui_displayContextStorage.context.smallFont;
-    if (font == UI_FONT_CONSOLE) return &ui_displayContextStorage.context.consoleFont;
+    if (font == UI_FONT_BIG) return &uiInfo.context.bigFont;
+    if (font == UI_FONT_SMALL) return &uiInfo.context.smallFont;
+    if (font == UI_FONT_CONSOLE) return &uiInfo.context.consoleFont;
 
     /* The scaled size is never stored to a float slot: every threshold compare
      * reads the unrounded x87 product (0x4000894b..0x400089a2). */
-    scaledSize = (WIDE_FLOAT)ui_displayContextStorage.context.yscale * scale;
+    scaledSize = (WIDE_FLOAT)uiInfo.context.yscale * scale;
     if (font == UI_FONT_BOLD) {
         if (scaledSize <= ui_smallFontThreshold) {
-            return &ui_displayContextStorage.context.smallFont;
+            return &uiInfo.context.smallFont;
         }
         if (!(scaledSize >= ui_bigFontThreshold)) {
-            return &ui_displayContextStorage.context.textFont;
+            return &uiInfo.context.textFont;
         }
-        return &ui_displayContextStorage.context.boldFont;
+        return &uiInfo.context.boldFont;
     }
 
     if (scaledSize <= ui_smallFontThreshold) {
-        return &ui_displayContextStorage.context.smallFont;
+        return &uiInfo.context.smallFont;
     }
     if (scaledSize >= ui_extraBigFontThreshold) {
-        return &ui_displayContextStorage.context.extraBigFont;
+        return &uiInfo.context.extraBigFont;
     }
     if (scaledSize >= ui_bigFontThreshold) {
-        return &ui_displayContextStorage.context.bigFont;
+        return &uiInfo.context.bigFont;
     }
-    return &ui_displayContextStorage.context.textFont;
+    return &uiInfo.context.textFont;
 }
 
 // Source: uo_ui_mp_x86.dll 0x400089c0..0x400089ca
@@ -48,5 +48,5 @@ fontInfo_t *Text_GetFont(int32_t font, float scale)
 // Exact same-module PPC symbol: Text_SetActiveFont.
 void Text_SetActiveFont(int32_t font)
 {
-    ui_activeFont = font;
+    activeFontIdx = font;
 }

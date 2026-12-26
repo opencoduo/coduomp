@@ -65,7 +65,7 @@ void CL_MakeMonkeyDoLaundry(void)
  * the original once-per-256-frames gate. */
 void CL_ChangeReliableCommand(void)
 {
-    if (sysCheckCrashOrRerun == qfalse ||
+    if (sys_checkCrashOrRerun == qfalse ||
         ((uint32_t)cls.frameCount &
          (uint32_t)CL_MONKEY_FRAME_MASK) != 0u) {
         return;

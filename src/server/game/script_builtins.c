@@ -403,8 +403,8 @@ void ExitLevel(void);
 void G_DObjUpdate(gentity_t *ent);
 int G_SpawnFloat(const char *key, const char *defaultValue, float *out);
 int G_SpawnVector(const char *key, const char *defaultValue, float *out);
-static const char *script_spawn_field_key;
-static const char *script_spawn_field_value;
+static const char *spawn_field_key;
+static const char *spawn_field_value;
 
 static ipFilter_t ipFilters[MAX_IP_FILTERS];
 static int numIPFilters;
@@ -1407,7 +1407,7 @@ void Scr_SetEntityFieldError(gentity_t *ent, const char *message)
         /* NOT_FROM_ORIGINAL_SOURCE: keep spawn fields and the completed
          * diagnostic as data through a single formatting pass. */
         Com_Error(ERR_DROP, SCRIPT_SPAWN_FIELD_ERROR_FORMAT, classname,
-                  script_spawn_field_key, script_spawn_field_value, message);
+                  spawn_field_key, spawn_field_value, message);
     }
 
     Scr_ObjectError(message);
@@ -1459,8 +1459,8 @@ void G_ParseEntityField(const char *key, const char *value, gentity_t *ent)
     const script_spawn_field_t *field;
     uint8_t *base;
 
-    script_spawn_field_key = key;
-    script_spawn_field_value = value;
+    spawn_field_key = key;
+    spawn_field_value = value;
 
     field = game_compat_script_spawn_find_field(key);
     if (field == 0) {

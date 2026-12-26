@@ -22,8 +22,8 @@ void Com_Printf(const char *format, ...);
 void Sys_OutOfMemory(void);
 uint32_t Sys_Milliseconds(void);
 
-extern cvar_t *cl_running;
-extern cvar_t *sv_running;
+extern cvar_t *com_cl_running;
+extern cvar_t *com_sv_running;
 
 /*
  * Complete shared network-profiling core:
@@ -65,8 +65,8 @@ void NetProf_PrepProfiling(netProfileInfo_t **profile)
 {
     if (net_profile->integer != 0) {
         if (net_profileActiveMode == NET_PROFILE_OFF) {
-            if (sv_running->integer == 0 ||
-                (cl_running->integer != 0 &&
+            if (com_sv_running->integer == 0 ||
+                (com_cl_running->integer != 0 &&
                  net_profile->integer == NET_PROFILE_SERVER)) {
                 net_profileActiveMode = NET_PROFILE_CLIENT;
             } else {

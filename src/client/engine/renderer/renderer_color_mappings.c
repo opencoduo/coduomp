@@ -77,15 +77,15 @@ void R_SetColorMappings(void)
             gammaValue = 0;
         else if (gammaValue > 255)
             gammaValue = 255;
-        rendererGammaTable[input] = coduomp_contrast_channel(gammaValue);
+        s_gammatable[input] = coduomp_contrast_channel(gammaValue);
 
         int32_t overbrightValue = input << tr.overbrightBits;
         if (overbrightValue < 0)
             overbrightValue = 0;
         else if (overbrightValue > 255)
             overbrightValue = 255;
-        rendererOverbrightTable[input] = (uint8_t)overbrightValue;
-        rendererInverseOverbrightTable[input] =
+        s_overbrighttable[input] = (uint8_t)overbrightValue;
+        s_inverseoverbrighttable[input] =
             (uint8_t)(input >> tr.overbrightBits);
 
         int32_t gammaOverbrightValue =
@@ -94,7 +94,7 @@ void R_SetColorMappings(void)
             gammaOverbrightValue = 0;
         else if (gammaOverbrightValue > 255)
             gammaOverbrightValue = 255;
-        rendererGammaOverbrightTable[input] =
+        s_gammaOverbrightTable[input] =
             coduomp_contrast_channel(gammaOverbrightValue);
     }
 
@@ -106,22 +106,22 @@ void R_SetColorMappings(void)
 
         if (intensityValue > 255)
             intensityValue = 255;
-        rendererIntensityTable[input] = (uint8_t)intensityValue;
+        s_intensitytable[input] = (uint8_t)intensityValue;
     }
 
     const qboolean nativeGammaBeforeSet =
         glConfig.deviceSupportsGamma;
     if (nativeGammaBeforeSet != qfalse) {
-        GLimp_SetGamma(rendererGammaOverbrightTable,
-                       rendererGammaOverbrightTable,
-                       rendererGammaOverbrightTable);
+        GLimp_SetGamma(s_gammaOverbrightTable,
+                       s_gammaOverbrightTable,
+                       s_gammaOverbrightTable);
     }
 
     if (coduomp_output_gamma_software_active_compat() != qfalse) {
         coduomp_output_gamma_set_lut_compat(
-            rendererGammaOverbrightTable,
-            rendererGammaOverbrightTable,
-            rendererGammaOverbrightTable);
+            s_gammaOverbrightTable,
+            s_gammaOverbrightTable,
+            s_gammaOverbrightTable);
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: if every native and final-output path failed

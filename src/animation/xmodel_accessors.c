@@ -16,9 +16,9 @@ const char xmodel_defaultName[] = "DEFAULT";
  * CoDUOMP.exe uses RVA 0x78d500 for the distance override, RVA 0x78d504 for
  * the enable byte and RVA 0x78d508 for 20-byte LOD records. coduo_lnxded uses
  * RVA 0x40e9c0, RVA 0x40e9bc and RVA 0x40e980, respectively. */
-static qboolean xmodel_testLodsEnabled;
-static float xmodel_testLodDistanceOverride;
-static XModelLodInfo xmodel_testLodRecords[XMODEL_LOD_COUNT];
+static qboolean xmodel_testLodsEnable;
+static float xmodel_testLodDist;
+static XModelLodInfo xmodel_testLodTable[XMODEL_LOD_COUNT];
 
 /*
  * Complete common XModel/XSurface accessor cluster.
@@ -256,28 +256,28 @@ int16_t XModelGetModelFileCount(const XModel *model)
 void XModelSetTestLods(int32_t lodIndex, float distance)
 {
     if (lodIndex == 0) {
-        xmodel_testLodsEnabled = distance >= 0.0f ? qtrue : qfalse;
+        xmodel_testLodsEnable = distance >= 0.0f ? qtrue : qfalse;
     }
     if (distance < 0.0f) {
         distance = 0.0f;
     }
-    xmodel_testLodRecords[lodIndex].distance = distance;
+    xmodel_testLodTable[lodIndex].distance = distance;
 }
 
 void XModelSetTestLodDist(float distance)
 {
-    xmodel_testLodDistanceOverride = distance > 0.0f ? distance : 0.0f;
+    xmodel_testLodDist = distance > 0.0f ? distance : 0.0f;
 }
 
 int32_t XModelGetLodForDist(const XModel *model, float distance)
 {
     const XModelInfo *info = model->info;
-    const XModelLodInfo *lodRecords = xmodel_testLodsEnabled
-        ? xmodel_testLodRecords
+    const XModelLodInfo *lodRecords = xmodel_testLodsEnable
+        ? xmodel_testLodTable
         : info->lodRecords;
 
-    if (xmodel_testLodDistanceOverride != 0.0f) {
-        distance = xmodel_testLodDistanceOverride;
+    if (xmodel_testLodDist != 0.0f) {
+        distance = xmodel_testLodDist;
     }
 
     for (int32_t lodIndex = 0; lodIndex < info->lodCount; ++lodIndex) {

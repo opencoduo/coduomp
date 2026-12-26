@@ -256,8 +256,8 @@ uint32_t R_GetCachedVisibility(
         ++rendererLightVisHistoryCount;
     }
 
-    rendererLightVisRuntimeFillCount = (int32_t)(
-        (uint32_t)rendererLightVisRuntimeFillCount + 1u);
+    rendererLightVisRuntimeCount = (int32_t)(
+        (uint32_t)rendererLightVisRuntimeCount + 1u);
     if (remainingEntries == 0) {
         memmove(&bucket[1], &bucket[0],
                 (R_LIGHT_VIS_ENTRIES_PER_BUCKET - 1) * sizeof(bucket[0]));
@@ -268,9 +268,9 @@ uint32_t R_GetCachedVisibility(
         const int32_t probeDepth =
             (R_LIGHT_VIS_ENTRIES_PER_BUCKET + 1) - remainingEntries;
 
-        ++rendererLightVisUsedEntryCount;
-        if (rendererLightVisMaxAssociativity < probeDepth)
-            rendererLightVisMaxAssociativity = probeDepth;
+        ++rendererLightVisFilledEntryCount;
+        if (rendererLightVisMaxAssoc < probeDepth)
+            rendererLightVisMaxAssoc = probeDepth;
     }
 
     {
@@ -642,16 +642,16 @@ void R_VC_Stats_f(void)
 {
     ri.Printf(R_PRINT_ALL, "light visibility cache performance:\n");
     ri.Printf(R_PRINT_ALL, "%i entries used (%.1f%%)\n",
-              rendererLightVisUsedEntryCount,
-              (double)rendererLightVisUsedEntryCount *
+              rendererLightVisFilledEntryCount,
+              (double)rendererLightVisFilledEntryCount *
                   (double)LIGHT_VIS_CACHE_PERCENT_PER_ENTRY);
     ri.Printf(R_PRINT_ALL, "%i max associativity\n",
-              rendererLightVisMaxAssociativity);
+              rendererLightVisMaxAssoc);
     ri.Printf(R_PRINT_ALL, "%i entries flushed\n",
               rendererLightVisFlushedEntryCount);
     ri.Printf(R_PRINT_ALL,
               "%i entries filled in at runtime instead of read from disk\n",
-              rendererLightVisRuntimeFillCount);
+              rendererLightVisRuntimeCount);
 }
 
 /* Source: CoDUOMP.exe 0x004c7c60..0x004c7cd5.
@@ -1158,10 +1158,10 @@ qboolean R_InitLightVisCacheFromBuffer(
         return qtrue;
     }
 
-    rendererLightVisUsedEntryCount = 0;
-    rendererLightVisMaxAssociativity = 0;
+    rendererLightVisFilledEntryCount = 0;
+    rendererLightVisMaxAssoc = 0;
     rendererLightVisFlushedEntryCount = 0;
-    rendererLightVisRuntimeFillCount = 0;
+    rendererLightVisRuntimeCount = 0;
 
     for (int32_t bucketIndex = 0;
          bucketIndex < R_LIGHT_VIS_BUCKET_COUNT;
@@ -1183,9 +1183,9 @@ qboolean R_InitLightVisCacheFromBuffer(
             destination->visibleLightBits = source->visibleLightBits;
 
             if (destination->sampleState != R_LIGHT_VIS_SAMPLE_EMPTY) {
-                ++rendererLightVisUsedEntryCount;
-                if (rendererLightVisMaxAssociativity < associativity + 1)
-                    rendererLightVisMaxAssociativity = associativity + 1;
+                ++rendererLightVisFilledEntryCount;
+                if (rendererLightVisMaxAssoc < associativity + 1)
+                    rendererLightVisMaxAssoc = associativity + 1;
             }
         }
     }

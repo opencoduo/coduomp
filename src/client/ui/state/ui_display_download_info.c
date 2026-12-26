@@ -102,7 +102,7 @@ void UI_DisplayDownloadInfo(int32_t font, const char *downloadName,
 
     if (downloadCount >= UI_DOWNLOAD_MINIMUM_RATE_COUNT && downloadTime != 0) {
         int32_t elapsedSeconds =
-            (ui_displayContextStorage.context.realTime - downloadTime) /
+            (uiInfo.context.realTime - downloadTime) /
             UI_MILLISECONDS_PER_SECOND;
         int32_t transferBytesPerSecond = 0;
 

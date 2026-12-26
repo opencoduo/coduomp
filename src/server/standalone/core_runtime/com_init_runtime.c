@@ -160,9 +160,9 @@ void Com_Init(char *commandLine)
         Cvar_Get("sv_paused", COM_INIT_ZERO, COM_INIT_PAUSED_FLAGS);
     cl_paused =
         Cvar_Get("cl_paused", COM_INIT_ZERO, COM_INIT_PAUSED_FLAGS);
-    sv_running =
+    com_sv_running =
         Cvar_Get("sv_running", COM_INIT_ZERO, COM_INIT_PAUSED_FLAGS);
-    cl_running =
+    com_cl_running =
         Cvar_Get("cl_running", COM_INIT_ZERO, COM_INIT_PAUSED_FLAGS);
     host_cvar_com_introplayed_pointer_slot =
         Cvar_Get("com_introplayed", COM_INIT_ZERO, COM_INIT_ARCHIVE_FLAGS);

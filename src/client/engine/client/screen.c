@@ -59,18 +59,18 @@ _Static_assert(sizeof(scr_debug_graph_sample_t) == 0x08,
                "original debug-graph sample extent");
 #endif
 
-cvar_t *scr_timegraph;   /* original 0x04957f34 */
-cvar_t *scr_debuggraph;  /* original 0x04957f28 */
-cvar_t *scr_graphheight; /* original 0x04957f38 */
-cvar_t *scr_graphscale;  /* original 0x04957f2c */
-cvar_t *scr_graphshift;  /* original 0x04957f30 */
+cvar_t *cl_timegraph;   /* original 0x04957f34 */
+cvar_t *cl_debuggraph;  /* original 0x04957f28 */
+cvar_t *cl_graphheight; /* original 0x04957f38 */
+cvar_t *cl_graphscale;  /* original 0x04957f2c */
+cvar_t *cl_graphshift;  /* original 0x04957f30 */
 static qboolean scr_initialized; /* original 0x04957f3c */
 /* Original graph ring at 0x008ce9a0 and its cursor at 0x008d09a0. The
  * adjacent dword is the sample color accepted by SCR_DebugGraph; the Win32
  * graph renderer itself only reads the value lane. */
 static scr_debug_graph_sample_t
     scr_debugGraphSamples[SCR_DEBUG_GRAPH_SAMPLE_COUNT];
-static uint32_t scr_debugGraphCursor;
+static uint32_t current;
 /* Source: CoDUOMP.exe 0x005c49a0..0x005c49b8. The pointer order is consumed
  * with public cubemap face values 1..6.
  * PE_RELOCATION_VALUES_VERIFIED: verify_relocated_initializers.py follows all
@@ -80,7 +80,7 @@ static const char *const
         "_up", "_dn", "_lf", "_rt", "_ft", "_bk"
     };
 /* SCR_UpdateScreen's recursion guard. Com_Error clears it immediately before
- * leaving the current frame through com_abortFrame. */
+ * leaving the current frame through abortframe. */
 qboolean scr_updateScreenRecursionGuard; /* original 0x0389fcf4 */
 
 /* NOT_FROM_ORIGINAL_SOURCE: true when the widescreen backdrop below has
@@ -108,13 +108,13 @@ static void coduomp_scr_queue_widescreen_backdrop_compat(void)
             cls.rendererConfig.vidHeight * SCR_WIDESCREEN_REFERENCE_WIDTH) {
         vec4_t black;
         CL_LookupColor('0', black);
-        rendererExports.SetColor(black);
-        rendererExports.StretchPic(
+        re.SetColor(black);
+        re.StretchPic(
             0.0f, 0.0f,
             (float)cls.rendererConfig.vidWidth,
             (float)cls.rendererConfig.vidHeight,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
-        rendererExports.SetColor(NULL);
+        re.SetColor(NULL);
     }
 }
 
@@ -134,8 +134,8 @@ void SCR_DebugGraph(float value, int32_t color)
 {
     scr_debug_graph_sample_t *const sample =
         &scr_debugGraphSamples[
-            scr_debugGraphCursor & SCR_DEBUG_GRAPH_SAMPLE_MASK];
-    ++scr_debugGraphCursor;
+            current & SCR_DEBUG_GRAPH_SAMPLE_MASK];
+    ++current;
     sample->value = value;
     sample->color = color;
 }
@@ -149,30 +149,30 @@ void SCR_DrawDebugGraph(void)
     vec4_t color;
     const int32_t width = cls.rendererConfig.vidWidth;
     const int32_t screenHeight = cls.rendererConfig.vidHeight;
-    const int32_t graphHeight = scr_graphheight->integer;
+    const int32_t graphHeight = cl_graphheight->integer;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (graphHeight == 0)
         return;
 
     CL_LookupColor('0', color);
-    rendererExports.SetColor(color);
-    rendererExports.StretchPic(
+    re.SetColor(color);
+    re.StretchPic(
         0.0f, (float)(screenHeight - graphHeight),
         (float)width, (float)graphHeight,
         0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
-    rendererExports.SetColor(NULL);
+    re.SetColor(NULL);
 
     for (int32_t x = 0; x < width; ++x) {
         const uint32_t sampleIndex =
-            (scr_debugGraphCursor - (uint32_t)x - 1u) &
+            (current - (uint32_t)x - 1u) &
             SCR_DEBUG_GRAPH_SAMPLE_MASK;
         /* The scaled sample stays on the x87 stack through the wrap and the
          * bar-height truncation (0x00419c2b..0x00419c7d). */
         WIDE_FLOAT value =
             (WIDE_FLOAT)scr_debugGraphSamples[sampleIndex].value *
-                scr_graphscale->integer +
-            scr_graphshift->integer;
+                cl_graphscale->integer +
+            cl_graphshift->integer;
 
         /* Both conversions keep the low dword of _ftol2's signed-qword
          * result (0x00419c66, 0x00419c7d). */
@@ -185,7 +185,7 @@ void SCR_DrawDebugGraph(void)
         const int32_t barHeight =
             coduo_fp_to_i32_extended(value) % graphHeight;
         /* Newest sample on the right: column x draws at width - 1 - x. */
-        rendererExports.StretchPic(
+        re.StretchPic(
             (float)(width - 1 - x), (float)(screenHeight - barHeight),
             1.0f, (float)barHeight,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
@@ -199,7 +199,7 @@ void SCR_DrawDebugGraph(void)
  * SCR_DrawScreenField. */
 void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 {
-    rendererExports.BeginFrame(stereoFrame);
+    re.BeginFrame(stereoFrame);
 
     /* NOT_FROM_ORIGINAL_SOURCE: the widescreen backdrop is normally already
      * pre-queued at the head of this frame's command buffer (see
@@ -210,13 +210,13 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         coduomp_scr_queue_widescreen_backdrop_compat();
     scr_widescreenBackdropQueued = qfalse;
 
-    if (coduo_uiVm == NULL) {
+    if (uivm == NULL) {
         Com_DPrintf("draw screen without UI loaded\n");
         return;
     }
 
     const qboolean uiFullscreen = (qboolean)VM_Call(
-        coduo_uiVm, UIVM_IS_FULLSCREEN,
+        uivm, UIVM_IS_FULLSCREEN,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     /* NOT_FROM_ORIGINAL_SOURCE: the connecting, challenging, and connected
      * screens and every key-capturing UI menu are complete 640x480
@@ -244,7 +244,7 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         case CA_DISCONNECTED:
             MSS_StopSounds(0);
             (void)VM_Call(
-                coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                uivm, UIVM_SET_ACTIVE_MENU,
                 UI_MENU_MAIN,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             break;
@@ -254,10 +254,10 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         case CA_CONNECTED:
             coduomp_queue_ui_2d_presentation(qtrue);
             (void)VM_Call(
-                coduo_uiVm, UIVM_REFRESH, cls.realtime,
+                uivm, UIVM_REFRESH, cls.realtime,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             (void)VM_Call(
-                coduo_uiVm, UIVM_DRAW_CONNECT_SCREEN, qfalse,
+                uivm, UIVM_DRAW_CONNECT_SCREEN, qfalse,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             coduomp_queue_ui_2d_presentation(qfalse);
             break;
@@ -267,12 +267,12 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
             CL_CGameRendering(stereoFrame, qtrue);
             coduomp_queue_ui_2d_presentation(qtrue);
             (void)VM_Call(
-                coduo_uiVm, UIVM_REFRESH, cls.realtime,
+                uivm, UIVM_REFRESH, cls.realtime,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             /* 0x00419eca pushes the overlay flag 1 after rendering the
              * loading/primed cgame frame. */
             (void)VM_Call(
-                coduo_uiVm, UIVM_DRAW_CONNECT_SCREEN, qtrue,
+                uivm, UIVM_DRAW_CONNECT_SCREEN, qtrue,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             coduomp_queue_ui_2d_presentation(qfalse);
             break;
@@ -327,17 +327,17 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 
     /* The UI handle is tested again before the trailing refresh
      * (0x00419f21..0x00419f28). */
-    if ((cls.keyCatchers & KEYCATCH_UI) != 0 && coduo_uiVm != NULL) {
+    if ((cls.keyCatchers & KEYCATCH_UI) != 0 && uivm != NULL) {
         coduomp_queue_ui_2d_presentation(qtrue);
         (void)VM_Call(
-            coduo_uiVm, UIVM_REFRESH, cls.realtime,
+            uivm, UIVM_REFRESH, cls.realtime,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         coduomp_queue_ui_2d_presentation(qfalse);
     }
 
     Con_DrawConsole();
-    if (scr_debuggraph->integer != 0 ||
-        scr_timegraph->integer != 0 ||
+    if (cl_debuggraph->integer != 0 ||
+        cl_timegraph->integer != 0 ||
         cl_debugMove->integer != 0) {
         SCR_DrawDebugGraph();
     }
@@ -374,10 +374,10 @@ void SCR_UpdateScreen(void)
     coduomp_cgame_hud_stretch_active = qfalse;
     coduomp_console_rendering_compat_active = qfalse;
     if (cls.state == CA_ACTIVE) {
-        dobj_skelCacheKey =
-            (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-        if (dobj_skelCacheKey == 0)
-            dobj_skelCacheKey = 1;
+        com_skelTimeStamp =
+            (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+        if (com_skelTimeStamp == 0)
+            com_skelTimeStamp = 1;
         cl_frameRunning = qtrue;
     }
 
@@ -389,10 +389,10 @@ void SCR_UpdateScreen(void)
     }
 
     if (com_speeds->integer != 0) {
-        rendererExports.EndFrame(
-            &com_timeFrontend, &com_timeBackend);
+        re.EndFrame(
+            &time_frontend, &time_backend);
     } else {
-        rendererExports.EndFrame(NULL, NULL);
+        re.EndFrame(NULL, NULL);
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: EndFrame issued and reset the command buffer;
@@ -468,7 +468,7 @@ void CL_CubemapShot_f(void)
         Com_Printf("Must have cheats enabled to use this command\n");
         return;
     }
-    if (coduo_cgameVm == NULL) {
+    if (cgvm == NULL) {
         Com_Printf("must be in a map to use this command\n");
         return;
     }
@@ -514,7 +514,7 @@ void CL_CubemapShot_f(void)
              faceIndex <= CUBEMAP_FACE_BACK; ++faceIndex) {
             const cubemap_face_t face =
                 (cubemap_face_t)faceIndex;
-            rendererExports.CubemapWaterShot(
+            re.CubemapWaterShot(
                 va("env/%s%s.tga", baseFilename,
                    cl_cubemapFaceSuffixes[
                        faceIndex - CUBEMAP_FACE_UP]),
@@ -542,10 +542,10 @@ void CL_CubemapShot_f(void)
         return;
     }
 
-    dobj_skelCacheKey =
-        (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0)
-        dobj_skelCacheKey = 1;
+    com_skelTimeStamp =
+        (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0)
+        com_skelTimeStamp = 1;
     cl_frameRunning = qtrue;
 
     for (int32_t faceIndex = CUBEMAP_FACE_UP;
@@ -553,14 +553,14 @@ void CL_CubemapShot_f(void)
         const cubemap_face_t face =
             (cubemap_face_t)faceIndex;
 
-        rendererExports.BeginFrame(STEREO_CENTER);
+        re.BeginFrame(STEREO_CENTER);
         (void)VM_Call(
-            coduo_cgameVm, CGVM_DRAW_ACTIVE_FRAME,
+            cgvm, CGVM_DRAW_ACTIVE_FRAME,
             cl.serverTime, STEREO_CENTER, clc.demoPlayback,
             face, faceSize, qtrue,
             0, 0, 0, 0, 0, 0);
-        rendererExports.EndFrame(NULL, NULL);
-        rendererExports.CubemapShot(
+        re.EndFrame(NULL, NULL);
+        re.CubemapShot(
             va("env/%s%s.tga", baseFilename,
                cl_cubemapFaceSuffixes[
                    faceIndex - CUBEMAP_FACE_UP]),
@@ -576,11 +576,11 @@ void CL_CubemapShot_f(void)
  * Name and no-argument signature: exact same-module Mac symbol SCR_Init. */
 void SCR_Init(void)
 {
-    scr_timegraph = Cvar_Get("timegraph", "0", CVAR_CHEAT);
-    scr_debuggraph = Cvar_Get("debuggraph", "0", CVAR_CHEAT);
-    scr_graphheight = Cvar_Get("graphheight", "32", CVAR_CHEAT);
-    scr_graphscale = Cvar_Get("graphscale", "1", CVAR_CHEAT);
-    scr_graphshift = Cvar_Get("graphshift", "0", CVAR_CHEAT);
+    cl_timegraph = Cvar_Get("timegraph", "0", CVAR_CHEAT);
+    cl_debuggraph = Cvar_Get("debuggraph", "0", CVAR_CHEAT);
+    cl_graphheight = Cvar_Get("graphheight", "32", CVAR_CHEAT);
+    cl_graphscale = Cvar_Get("graphscale", "1", CVAR_CHEAT);
+    cl_graphshift = Cvar_Get("graphshift", "0", CVAR_CHEAT);
     scr_initialized = qtrue;
 }
 
@@ -637,11 +637,11 @@ void SCR_FillRect(float x, float y, float width, float height,
     const WIDE_FLOAT yScale =
         (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
 
-    rendererExports.SetColor(color);
-    rendererExports.StretchPic(
+    re.SetColor(color);
+    re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
-    rendererExports.SetColor(NULL);
+    re.SetColor(NULL);
 }
 
 /* Source: CoDUOMP.exe 0x00419810..0x00419866.
@@ -657,7 +657,7 @@ void SCR_DrawPic(float x, float y, float width, float height,
     const WIDE_FLOAT yScale =
         (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
 
-    rendererExports.StretchPic(
+    re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 1.0f, 1.0f, shaderHandle);
 }
@@ -677,9 +677,9 @@ void SCR_DrawNamedPic(float x, float y, float width, float height,
     const WIDE_FLOAT yScale =
         (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
     const int32_t shaderHandle =
-        rendererExports.RegisterShader(name, shaderUsage);
+        re.RegisterShader(name, shaderUsage);
 
-    rendererExports.StretchPic(
+    re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 1.0f, 1.0f, shaderHandle);
 }
@@ -698,7 +698,7 @@ void SCR_DrawSmallChar(int32_t x, int32_t y, int32_t character)
     const WIDE_FLOAT inverseYScale =
         (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
-    rendererExports.TextPaint(
+    re.TextPaint(
         (float)x * inverseXScale,
         (float)(y + SCR_SMALL_TEXT_BASELINE_OFFSET) * inverseYScale,
         SCR_SMALL_TEXT_FONT, inverseYScale * SCR_SMALL_TEXT_SCALE,
@@ -721,7 +721,7 @@ void SCR_DrawSmallStringExt(int32_t x, int32_t y, const char *text,
     const WIDE_FLOAT inverseYScale =
         (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
-    rendererExports.TextPaint(
+    re.TextPaint(
         (float)x * inverseXScale,
         (float)(y + SCR_SMALL_TEXT_BASELINE_OFFSET) * inverseYScale,
         SCR_SMALL_TEXT_FONT, inverseYScale * SCR_SMALL_TEXT_SCALE,
@@ -744,7 +744,7 @@ void SCR_DrawConsoleString(int32_t x, int32_t y,
     const WIDE_FLOAT inverseYScale =
         (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
-    rendererExports.TextConsolePaint(
+    re.TextConsolePaint(
         (float)x * inverseXScale,
         (float)(y + SCR_SMALL_TEXT_BASELINE_OFFSET) * inverseYScale,
         SCR_SMALL_TEXT_FONT, inverseYScale * SCR_SMALL_TEXT_SCALE,

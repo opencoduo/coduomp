@@ -129,7 +129,7 @@ extern cvar_t *sv_minPing;
 extern cvar_t *sv_maxPing;
 extern cvar_t *sv_allowAnonymous;
 extern cvar_t *sv_punkbuster;
-extern cvar_t *rconPassword;
+extern cvar_t *sv_rconPassword;
 extern cvar_t *sv_packet_info;
 extern qboolean sv_frameRunning;
 
@@ -456,8 +456,8 @@ void SVC_RemoteCommand(netadr_t from)
     sv_lastRemoteCommandTime = now;
 
     qboolean validPassword = qfalse;
-    if (rconPassword->string[0] != '\0' &&
-        strcmp(Cmd_Argv(1), rconPassword->string) == 0) {
+    if (sv_rconPassword->string[0] != '\0' &&
+        strcmp(Cmd_Argv(1), sv_rconPassword->string) == 0) {
         validPassword = qtrue;
         Com_Printf("Rcon from %s:\n%s\n", NET_AdrToString(from),
                    Cmd_Argv(2));
@@ -470,7 +470,7 @@ void SVC_RemoteCommand(netadr_t from)
     Com_BeginRedirect(redirectBuffer, SERVER_RCON_REDIRECT_BUFFER_SIZE,
                       SV_FlushRedirect);
 
-    if (rconPassword->string[0] == '\0') {
+    if (sv_rconPassword->string[0] == '\0') {
         Com_Printf("No rconpassword set on the server.\n");
     } else if (validPassword == qfalse) {
         Com_Printf("Bad rconpassword.\n");
@@ -594,10 +594,10 @@ void SV_PacketEvent(netadr_t from, msg_t *message)
         }
     }
 
-    dobj_skelCacheKey = (int32_t)(
-        (uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0)
-        ++dobj_skelCacheKey;
+    com_skelTimeStamp = (int32_t)(
+        (uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0)
+        ++com_skelTimeStamp;
 
     sv_frameRunning = qtrue;
     message->readcount = 0;

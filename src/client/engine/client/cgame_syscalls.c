@@ -158,7 +158,7 @@ static qboolean CL_CgameIsMenuOpen(const char *menuName)
     int32_t menu;
 
     if (cls.state != CA_ACTIVE || clc.demoPlayback != qfalse ||
-        VM_Call(coduo_uiVm, CG_UI_GET_ACTIVE_MENU,
+        VM_Call(uivm, CG_UI_GET_ACTIVE_MENU,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) !=
             CG_UI_ACTIVE_MENU_NONE) {
         return qfalse;
@@ -179,13 +179,13 @@ static qboolean CL_CgameIsMenuOpen(const char *menuName)
                 ? CG_UI_ACTIVE_MENU_SCRIPT_POPUP_NO_MOUSE
                 : CG_UI_ACTIVE_MENU_SCRIPT_POPUP;
         return (qboolean)VM_Call(
-            coduo_uiVm, CG_UI_SET_ACTIVE_MENU, menu,
+            uivm, CG_UI_SET_ACTIVE_MENU, menu,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     } else {
         return qtrue;
     }
 
-    (void)VM_Call(coduo_uiVm, CG_UI_SET_ACTIVE_MENU, menu,
+    (void)VM_Call(uivm, CG_UI_SET_ACTIVE_MENU, menu,
                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     return qtrue;
 }
@@ -194,21 +194,21 @@ static qboolean CL_CgameIsMenuOpen(const char *menuName)
  * helper inlined into the Win32 dispatcher at 0x00403b42..0x00403bab. */
 static void CL_CgameClosePopup(const char *menuName)
 {
-    if (VM_Call(coduo_uiVm, CG_UI_GET_ACTIVE_MENU,
+    if (VM_Call(uivm, CG_UI_GET_ACTIVE_MENU,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) !=
         CG_UI_ACTIVE_MENU_NONE) {
         return;
     }
 
     if ((Q_stricmp(menuName, "UIMENU_SCRIPT_POPUP_NO_MOUSE") == 0 &&
-         VM_Call(coduo_uiVm, CG_UI_GET_MENU_SCREEN,
+         VM_Call(uivm, CG_UI_GET_MENU_SCREEN,
                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) ==
              CG_UI_ACTIVE_MENU_SCRIPT_POPUP) ||
         (Q_stricmp(menuName, "UIMENU_SCRIPT_POPUP") == 0 &&
-         VM_Call(coduo_uiVm, CG_UI_GET_MENU_SCREEN,
+         VM_Call(uivm, CG_UI_GET_MENU_SCREEN,
                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) ==
              CG_UI_ACTIVE_MENU_SCRIPT_POPUP)) {
-        (void)VM_Call(coduo_uiVm, CG_UI_KEY_EVENT,
+        (void)VM_Call(uivm, CG_UI_KEY_EVENT,
                       CG_UI_ESCAPE_KEY, qtrue,
                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
@@ -218,14 +218,14 @@ static void CL_CgameClosePopup(const char *menuName)
  * inlined into the Win32 dispatcher at 0x00403bad..0x00403c11. */
 static void CL_CgameResetUi(void)
 {
-    if (VM_Call(coduo_uiVm, CG_UI_GET_ACTIVE_MENU,
+    if (VM_Call(uivm, CG_UI_GET_ACTIVE_MENU,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) !=
         CG_UI_ACTIVE_MENU_NONE) {
         return;
     }
 
     for (int32_t press = 0; press < 3; ++press) {
-        (void)VM_Call(coduo_uiVm, CG_UI_KEY_EVENT,
+        (void)VM_Call(uivm, CG_UI_KEY_EVENT,
                       CG_UI_ESCAPE_KEY, qtrue,
                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
@@ -436,7 +436,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CG_CONST_PTR(float, 8), CG_CONST_PTR(float, 9), qtrue);
         return 0;
     case CG_CM_MARKFRAGMENTS:
-        return rendererExports.MarkFragments(
+        return re.MarkFragments(
             CG_INT(1), CG_CONST_PTR(vec3_t, 2),
             CG_CONST_PTR(float, 3), CG_CONST_PTR(vec3_t, 4),
             CL_CgameSyscallFloatArgument(CG_ARG(5)),
@@ -446,33 +446,33 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         /* 0x00402e31..0x00402e3d passes a literal NULL checksum output after
          * arguments[1].  The cgame wrapper at 0x3003d910 likewise supplies
          * only the map-name payload; arguments[2] is not part of this trap. */
-        rendererExports.LoadWorldMap(CG_STRING(1), NULL);
+        re.LoadWorldMap(CG_STRING(1), NULL);
         return 0;
     case CG_R_REGISTER_MODEL:
-        return rendererExports.RegisterModel(CG_STRING(1),
+        return re.RegisterModel(CG_STRING(1),
                                               CG_INT(2));
     case CG_R_FINISH_LOADING_MODELS:
-        rendererExports.FinishLoadingModels();
+        re.FinishLoadingModels();
         return 0;
     case CG_R_SET_IGNORE_PRECACHE_ERRORS:
-        rendererExports.SetIgnorePrecacheErrors((qboolean)CG_ARG(1));
+        re.SetIgnorePrecacheErrors((qboolean)CG_ARG(1));
         return 0;
     case CG_REGISTER_MATERIAL:
-        return rendererExports.RegisterShader(CG_STRING(1), CG_INT(2));
+        return re.RegisterShader(CG_STRING(1), CG_INT(2));
     case CG_R_GET_SHADER_FROM_MODEL:
-        return rendererExports.GetShaderFromModel(CG_INT(1), CG_INT(2));
+        return re.GetShaderFromModel(CG_INT(1), CG_INT(2));
     case CG_DOBJ_WRAP_MODEL:
-        return (intptr_t)rendererExports.GetXModelByHandle(CG_INT(1));
+        return (intptr_t)re.GetXModelByHandle(CG_INT(1));
     case CG_R_REGISTER_FONT:
         /* Stock's case body (0x402f1e) falls through into the
          * CG_R_REGISTERSHADER body at 0x402f37 with no jump between them:
          * after RegisterFont it also registers a no-mip shader under the
          * same name/loadMode pair and returns that handle (which the cgame
          * wrapper discards). */
-        rendererExports.RegisterFont(CG_STRING(1), CG_INT(2),
+        re.RegisterFont(CG_STRING(1), CG_INT(2),
                                      CG_PTR(fontInfo_t, 3),
                                      CG_INT(4));
-        return rendererExports.RegisterShaderNoMip(CG_STRING(1),
+        return re.RegisterShaderNoMip(CG_STRING(1),
                                                     CG_INT(2));
     case CG_R_TEXT_WIDTH: {
         /* NOT_FROM_ORIGINAL_SOURCE: mode 4 measurements during menu loading
@@ -482,7 +482,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         /* 0x00402f5b..0x00402f73 passes the cgame's four payload words as
          * (text, font, scale, 0.0f, limit); fixedAdvance is inserted here and
          * is not a fifth cgame argument. */
-        const int32_t width = rendererExports.TextWidth(
+        const int32_t width = re.TextWidth(
             CG_STRING(1), CG_INT(2),
             CL_CgameSyscallFloatArgument(CG_ARG(3)),
             0.0f, CG_INT(4));
@@ -490,14 +490,14 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         return width;
     }
     case CG_R_TEXT_HEIGHT:
-        return rendererExports.TextHeight(
+        return re.TextHeight(
             CG_INT(1), CL_CgameSyscallFloatArgument(CG_ARG(2)));
     case CG_R_TEXT_PAINT: {
         /* NOT_FROM_ORIGINAL_SOURCE: mode 4 loading-pump text uses the same
          * proportional glyph transform as frame-scoped text. */
         const qboolean pumpScope = coduomp_cgame_hud_text_width_scale_requested() != 1.0f
             ? CL_CgamePump2dScopeBegin() : qfalse;
-        rendererExports.TextPaint(
+        re.TextPaint(
             CL_CgameSyscallFloatArgument(CG_ARG(1)),
             CL_CgameSyscallFloatArgument(CG_ARG(2)), CG_INT(3),
             CL_CgameSyscallFloatArgument(CG_ARG(4)),
@@ -515,7 +515,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         /* 0x00402fef..0x00403021 consumes ten cgame payload words and
          * explicitly PUSHes 0 for the renderer's fixedAdvance parameter
          * between cursorCharacter and limit. */
-        rendererExports.TextPaintWithCursor(
+        re.TextPaintWithCursor(
             CL_CgameSyscallFloatArgument(CG_ARG(1)),
             CL_CgameSyscallFloatArgument(CG_ARG(2)), CG_INT(3),
             CL_CgameSyscallFloatArgument(CG_ARG(4)),
@@ -536,27 +536,27 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         return SEH_ReadCharFromString(
             CG_PTR(const char *, 1), CG_PTR(qboolean, 2));
     case CG_R_CLEAR_SCENE:
-        rendererExports.ClearScene();
+        re.ClearScene();
         return 0;
     case CG_R_ADD_REF_ENTITY_TO_SCENE:
-        rendererExports.AddRefEntityToScene(
+        re.AddRefEntityToScene(
             CG_CONST_PTR(refEntity_t, 1), NULL);
         return 0;
     case CG_R_GET_ENTITY_TOKEN:
-        return rendererExports.GetEntityToken(CG_PTR(char, 1), CG_INT(2));
+        return re.GetEntityToken(CG_PTR(char, 1), CG_INT(2));
     case CG_HUNK_USED:
         return hunk_used;
     case CG_R_ADDPOLYTOSCENE:
-        rendererExports.AddPolyToScene(
+        re.AddPolyToScene(
             CG_INT(1), CG_INT(2), CG_CONST_PTR(polyVert_t, 3));
         return 0;
     case CG_R_ADD_POLYS_TO_SCENE:
-        rendererExports.AddPolysToScene(
+        re.AddPolysToScene(
             CG_INT(1), CG_INT(2), CG_CONST_PTR(polyVert_t, 3),
             CG_INT(4));
         return 0;
     case CG_R_ADD_LIGHT_TO_SCENE:
-        rendererExports.AddLightToScene(
+        re.AddLightToScene(
             CG_CONST_PTR(float, 1),
             CL_CgameSyscallFloatArgument(CG_ARG(2)),
             CL_CgameSyscallFloatArgument(CG_ARG(3)),
@@ -564,7 +564,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CL_CgameSyscallFloatArgument(CG_ARG(5)));
         return 0;
     case CG_R_ADD_CORONA_TO_SCENE:
-        rendererExports.AddCoronaToScene(
+        re.AddCoronaToScene(
             CG_CONST_PTR(float, 1),
             CL_CgameSyscallFloatArgument(CG_ARG(2)),
             CL_CgameSyscallFloatArgument(CG_ARG(3)),
@@ -572,7 +572,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CL_CgameSyscallFloatArgument(CG_ARG(5)), CG_INT(6), CG_INT(7));
         return 0;
     case CG_R_SET_FOG:
-        rendererExports.SetFog(
+        re.SetFog(
             CG_INT(1), CG_INT(2), CG_INT(3),
             CL_CgameSyscallFloatArgument(CG_ARG(4)),
             CL_CgameSyscallFloatArgument(CG_ARG(5)),
@@ -580,20 +580,20 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CL_CgameSyscallFloatArgument(CG_ARG(7)));
         return 0;
     case CG_R_RENDER_SCENE:
-        rendererExports.RenderScene(CG_CONST_PTR(refdef_t, 1));
+        re.RenderScene(CG_CONST_PTR(refdef_t, 1));
         return 0;
     case CG_R_SAVE_SCREEN:
-        rendererExports.SaveScreen();
+        re.SaveScreen();
         return 0;
     case CG_R_BLEND_SAVED_SCREEN:
-        rendererExports.BlendSavedScreen(CG_INT(1));
+        re.BlendSavedScreen(CG_INT(1));
         return 0;
     case CG_R_SETCOLOR:
-        rendererExports.SetColor(CG_CONST_PTR(float, 1));
+        re.SetColor(CG_CONST_PTR(float, 1));
         return 0;
     case CG_R_DRAWSTRETCHPIC: {
         const qboolean pumpScope = CL_CgamePump2dScopeBegin();
-        rendererExports.StretchPic(
+        re.StretchPic(
             CL_CgameSyscallFloatArgument(CG_ARG(1)),
             CL_CgameSyscallFloatArgument(CG_ARG(2)),
             CL_CgameSyscallFloatArgument(CG_ARG(3)),
@@ -607,7 +607,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     }
     case CG_R_DRAW_STRETCH_PIC_ROTATE: {
         const qboolean pumpScope = CL_CgamePump2dScopeBegin();
-        rendererExports.StretchPicGradient(
+        re.StretchPicGradient(
             CL_CgameSyscallFloatArgument(CG_ARG(1)),
             CL_CgameSyscallFloatArgument(CG_ARG(2)),
             CL_CgameSyscallFloatArgument(CG_ARG(3)),
@@ -622,7 +622,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     }
     case CG_R_DRAW_QUAD_PIC: {
         const qboolean pumpScope = CL_CgamePump2dScopeBegin();
-        rendererExports.StretchPicRotate(
+        re.StretchPicRotate(
             CL_CgameSyscallFloatArgument(CG_ARG(1)),
             CL_CgameSyscallFloatArgument(CG_ARG(2)),
             CL_CgameSyscallFloatArgument(CG_ARG(3)),
@@ -637,14 +637,14 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     }
     case CG_R_DRAW_ROTATED_QUAD: {
         const qboolean pumpScope = CL_CgamePump2dScopeBegin();
-        rendererExports.DrawQuadPic(
+        re.DrawQuadPic(
             CG_CONST_PTR(vec2_t, 1), CG_CONST_PTR(vec2_t, 2),
             CG_INT(3));
         CL_CgamePump2dScopeEnd(pumpScope);
         return 0;
     }
     case CG_R_MODEL_BOUNDS:
-        rendererExports.ModelBounds(CG_INT(1), CG_PTR(float, 2),
+        re.ModelBounds(CG_INT(1), CG_PTR(float, 2),
                                     CG_PTR(float, 3));
         return 0;
     case CG_GET_GLCONFIG:
@@ -680,7 +680,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         CL_SetUserCmdFlameDamage(CG_INT(1));
         return 0;
     case CG_R_REGISTERSHADER:
-        return rendererExports.RegisterShaderNoMip(CG_STRING(1),
+        return re.RegisterShaderNoMip(CG_STRING(1),
                                                     CG_INT(2));
     case CG_MEMORY_REMAINING:
         return Hunk_MemoryRemaining();
@@ -731,11 +731,11 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
                        CG_INT(5));
         return 0;
     case CG_R_TRACK_STATISTICS:
-        rendererExports.TrackStatistics(
+        re.TrackStatistics(
             CG_PTR(renderer_frame_statistics_t, 1));
         return 0;
     case CG_GET_VIEW_INFO:
-        return rendererExports.PickShader(
+        return re.PickShader(
             CG_CONST_PTR(float, 1), CG_CONST_PTR(float, 2),
             CG_PTR(char, 3), CG_PTR(char, 4), CG_PTR(char, 5),
             CG_INT(6));
@@ -780,7 +780,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_R_REGISTERMENU:
         return VM_Call(
-            coduo_uiVm, CG_UI_REGISTER_MENU, CG_ARG(1),
+            uivm, CG_UI_REGISTER_MENU, CG_ARG(1),
             CG_RENDERER_LOAD_MODE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     case CG_UI_IS_MENU_OPEN:
         return CL_CgameIsMenuOpen(CG_STRING(1));
@@ -792,11 +792,11 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         return 0;
     case CG_UI_GET_MAP_DISPLAY_NAME:
         return VM_Call(
-            coduo_uiVm, CG_UI_GET_MAP_DISPLAY_NAME_COMMAND, CG_ARG(1),
+            uivm, CG_UI_GET_MAP_DISPLAY_NAME_COMMAND, CG_ARG(1),
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     case CG_UI_GET_GAMETYPE_DISPLAY_NAME:
         return VM_Call(
-            coduo_uiVm, CG_UI_GET_GAMETYPE_DISPLAY_NAME_COMMAND,
+            uivm, CG_UI_GET_GAMETYPE_DISPLAY_NAME_COMMAND,
             CG_ARG(1),
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     case CG_CL_GET_SERVER_IP_ADDRESS:
@@ -1260,7 +1260,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_FX_ADJUST_CAMERA:
         FX_AdjustCamera(
             CG_PTR(refdef_t, 1),
-            rendererExports.GetFarPlaneDist());
+            re.GetFarPlaneDist());
         return 0;
     case CG_FX_REWIND_TIME:
         FX_RewindTime(CG_INT(1));

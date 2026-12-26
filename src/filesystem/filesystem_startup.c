@@ -110,7 +110,7 @@ void FS_Startup(const char *gameName)
     /* The misspelled cvar name is stock behavior: CoDUOMP.exe RVA 0x308ee
      * registers the string at RVA 0x194644. Preserve the spelling for
      * compatibility with existing commands and configurations. */
-    fs_ignoreLocalized = Cvar_Get(
+    fs_skipLocalized = Cvar_Get(
         "fs_ignoreLozalized", "0",
         CVAR_LATCH | CVAR_CHEAT);
 
@@ -190,11 +190,11 @@ void FS_InitFilesystem(void)
             "default_mp.cfg");
     }
 
-    Q_strncpyz(fs_savedBasePath, fs_basepath->string,
-               sizeof(fs_savedBasePath));
-    Q_strncpyz(fs_savedGame, fs_game->string,
-               sizeof(fs_savedGame));
-    memset(fs_gameDirVar, 0, sizeof(fs_gameDirVar));
+    Q_strncpyz(lastValidBase, fs_basepath->string,
+               sizeof(lastValidBase));
+    Q_strncpyz(lastValidGame, fs_game->string,
+               sizeof(lastValidGame));
+    memset(fs_levelgamedir, 0, sizeof(fs_levelgamedir));
 }
 
 /* Source: CoDUOMP.exe 0x00430cf0..0x00430e40.
@@ -234,14 +234,14 @@ static void coduomp_FS_RestartInternal(int32_t checksumFeed,
     FS_CheckRestrictedDemoPaks();
 
     if (FS_ReadFile("default_mp.cfg", NULL) <= 0) {
-        if (fs_savedBasePath[0] != '\0') {
+        if (lastValidBase[0] != '\0') {
             FS_PureServerSetLoadedPaks("", "");
             (void)Cvar_Set2(
-                "fs_basepath", fs_savedBasePath, qtrue);
+                "fs_basepath", lastValidBase, qtrue);
             (void)Cvar_Set2(
-                "fs_gamedirvar", fs_savedGame, qtrue);
-            fs_savedBasePath[0] = '\0';
-            fs_savedGame[0] = '\0';
+                "fs_gamedirvar", lastValidGame, qtrue);
+            lastValidBase[0] = '\0';
+            lastValidGame[0] = '\0';
             (void)Cvar_Set2("fs_restrict", "0", qtrue);
             coduomp_FS_RestartInternal(checksumFeed, preservedHandle);
             Com_Error(ERR_DROP, "Invalid game folder\n");
@@ -254,16 +254,16 @@ static void coduomp_FS_RestartInternal(int32_t checksumFeed,
             "default_mp.cfg");
     }
 
-    if (Q_stricmp(fs_game->string, fs_savedGame) != 0 &&
+    if (Q_stricmp(fs_game->string, lastValidGame) != 0 &&
         Com_SafeMode() == qfalse) {
         Cbuf_AddText(va("exec %s\n", "uoconfig_mp.cfg"));
         filesystem_compat_queue_saved_aspect_mode(savedAspectMode);
     }
 
-    Q_strncpyz(fs_savedBasePath, fs_basepath->string,
-               sizeof(fs_savedBasePath));
-    Q_strncpyz(fs_savedGame, fs_game->string,
-               sizeof(fs_savedGame));
+    Q_strncpyz(lastValidBase, fs_basepath->string,
+               sizeof(lastValidBase));
+    Q_strncpyz(lastValidGame, fs_game->string,
+               sizeof(lastValidGame));
 }
 
 
@@ -281,7 +281,7 @@ qboolean FS_ConditionalRestart(int32_t checksumFeed)
 qboolean coduomp_FS_ConditionalRestartPreservingFile(
     int32_t checksumFeed, int32_t preservedHandle)
 {
-    if (sv_running->integer != 0)
+    if (com_sv_running->integer != 0)
         return qfalse;
 
     if (fs_game->modified == qfalse &&

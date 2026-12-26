@@ -27,7 +27,7 @@ void UI_BuildFindPlayerList(qboolean force)
             return;
         }
         if (ui_findPlayerNextRefresh >
-            ui_displayContextStorage.context.realTime) {
+            uiInfo.context.realTime) {
             return;
         }
     } else {
@@ -133,7 +133,7 @@ void UI_BuildFindPlayerList(qboolean force)
 
         if (pending->active &&
             pending->startTime >= (int32_t)(
-                (uint32_t)ui_displayContextStorage.context.realTime -
+                (uint32_t)uiInfo.context.realTime -
                 (uint32_t)ui_serverStatusTimeOut.integer)) {
             continue;
         }
@@ -156,7 +156,7 @@ void UI_BuildFindPlayerList(qboolean force)
             continue;
         }
 
-        pending->startTime = ui_displayContextStorage.context.realTime;
+        pending->startTime = uiInfo.context.realTime;
         trap_LAN_GetServerAddressString(
             (int32_t)ui_netSource,
             ui_displayServers[ui_findPlayerServerIndex], pending->address,
@@ -185,7 +185,7 @@ void UI_BuildFindPlayerList(qboolean force)
          slotIndex < UI_MAX_FOUND_PLAYER_SERVERS; ++slotIndex) {
         if (ui_pendingServerStatus[slotIndex].active) {
             ui_findPlayerNextRefresh = (int32_t)(
-                (uint32_t)ui_displayContextStorage.context.realTime +
+                (uint32_t)uiInfo.context.realTime +
                 (uint32_t)UI_FIND_PLAYER_RETRY_MILLISECONDS);
             return;
         }

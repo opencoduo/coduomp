@@ -19,7 +19,7 @@ enum {
     COM_PUSH_EVENT_QUEUE_MASK = SYS_EVENT_QUEUE_COUNT - 1
 };
 
-static sysEvent_t com_pushEvents[SYS_EVENT_QUEUE_COUNT];
+static sysEvent_t com_pushedEvents[SYS_EVENT_QUEUE_COUNT];
 static int32_t com_pushEventHead;
 static int32_t com_pushEventTail;
 static qboolean com_pushEventOverflowed;
@@ -133,7 +133,7 @@ sysEvent_t Com_GetRealEvent(void)
  */
 void Com_ClearPushEventsForStartup(void)
 {
-    memset(com_pushEvents, 0, sizeof(com_pushEvents));
+    memset(com_pushedEvents, 0, sizeof(com_pushedEvents));
     com_pushEventHead = 0;
     com_pushEventTail = 0;
 }
@@ -142,7 +142,7 @@ void Com_ClearPushEventsForStartup(void)
 void Com_PushEvent(const sysEvent_t *event)
 {
     sysEvent_t *const slot =
-        &com_pushEvents[com_pushEventHead & COM_PUSH_EVENT_QUEUE_MASK];
+        &com_pushedEvents[com_pushEventHead & COM_PUSH_EVENT_QUEUE_MASK];
 
     if (com_pushEventHead - com_pushEventTail >= SYS_EVENT_QUEUE_COUNT) {
         if (com_pushEventOverflowed == qfalse) {
@@ -170,7 +170,7 @@ void Com_InitPushEvent(void)
 {
     while (com_pushEventTail < com_pushEventHead) {
         const sysEvent_t event =
-            com_pushEvents[com_pushEventTail & COM_PUSH_EVENT_QUEUE_MASK];
+            com_pushedEvents[com_pushEventTail & COM_PUSH_EVENT_QUEUE_MASK];
 
         ++com_pushEventTail;
         if (event.payload != NULL) {
@@ -186,7 +186,7 @@ sysEvent_t Com_GetEvent(void)
         const int32_t eventIndex = com_pushEventTail;
 
         ++com_pushEventTail;
-        return com_pushEvents[eventIndex & COM_PUSH_EVENT_QUEUE_MASK];
+        return com_pushedEvents[eventIndex & COM_PUSH_EVENT_QUEUE_MASK];
     }
 
     return Com_GetRealEvent();

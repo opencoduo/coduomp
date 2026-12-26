@@ -60,7 +60,7 @@ void CLUI_GetCDKey(char *key, int32_t keySize,
     const cvar_t *const fsGame =
         Cvar_Get("fs_game", "", CVAR_SYSTEMINFO | CVAR_INIT);
     const qboolean useUniqueModKey =
-        coduo_uiVm != NULL &&
+        uivm != NULL &&
         UI_usesUniqueCDKey() != 0 &&
         fsGame != NULL &&
         fsGame->string[0] != '\0';
@@ -99,7 +99,7 @@ void CLUI_SetCDKey(const char *key, const char *checksum)
     const cvar_t *const fsGame =
         Cvar_Get("fs_game", "", CVAR_SYSTEMINFO | CVAR_INIT);
     const qboolean useUniqueModKey =
-        coduo_uiVm != NULL &&
+        uivm != NULL &&
         UI_usesUniqueCDKey() != 0 &&
         fsGame != NULL &&
         fsGame->string[0] != '\0';

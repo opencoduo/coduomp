@@ -60,7 +60,7 @@ uint32_t GetAnimTreeParseProperties(void)
 {
     uint32_t flags = 0;
     for (;;) {
-        const char *token = Com_ParseOnLine(&script_animParseState);
+        const char *token = Com_ParseOnLine(&script_animParsePos);
         if (token[0] == '\0')
             return flags;
 
@@ -106,8 +106,8 @@ qboolean AnimTreeParseInternal(uint16_t parentHandle,
     qboolean hitEndOfFile = qtrue;
 
     for (;;) {
-        const char *token = Com_Parse(&script_animParseState);
-        if (script_animParseState == NULL)
+        const char *token = Com_Parse(&script_animParsePos);
+        if (script_animParsePos == NULL)
             break;
 
         if (Scr_IsIdentifier(token) != qfalse) {
@@ -130,7 +130,7 @@ qboolean AnimTreeParseInternal(uint16_t parentHandle,
             }
 
             propertyFlags = 0;
-            token = Com_ParseOnLine(&script_animParseState);
+            token = Com_ParseOnLine(&script_animParsePos);
             if (token[0] == '\0')
                 continue;
 
@@ -140,7 +140,7 @@ qboolean AnimTreeParseInternal(uint16_t parentHandle,
                 AnimTreeCompileError("bad token");
 
             propertyFlags = GetAnimTreeParseProperties();
-            token = Com_Parse(&script_animParseState);
+            token = Com_Parse(&script_animParsePos);
             if (token[0] != '{' || token[1] != '\0') {
                 AnimTreeCompileError(
                     "properties cannot be applied to primitive animations");
@@ -151,7 +151,7 @@ qboolean AnimTreeParseInternal(uint16_t parentHandle,
             if (token[1] != '\0')
                 AnimTreeCompileError("bad token");
 
-            token = Com_ParseOnLine(&script_animParseState);
+            token = Com_ParseOnLine(&script_animParsePos);
             if (token[0] != '\0')
                 AnimTreeCompileError("token not allowed after '{'");
             if (animNodeHandle == 0) {
@@ -192,7 +192,7 @@ qboolean AnimTreeParseInternal(uint16_t parentHandle,
         if (token[0] == '}') {
             if (token[1] != '\0')
                 AnimTreeCompileError("bad token");
-            token = Com_ParseOnLine(&script_animParseState);
+            token = Com_ParseOnLine(&script_animParsePos);
             if (token[0] != '\0')
                 AnimTreeCompileError("token not allowed after '}'");
             hitEndOfFile = qfalse;
@@ -224,7 +224,7 @@ void Scr_AnimTreeParse(char *source, uint16_t parentHandle,
                        uint16_t treeHandle)
 {
     Com_BeginParseSession("Scr_AnimTreeParse");
-    script_animParseState = source;
+    script_animParsePos = source;
     script_animParseStart = source;
     if (AnimTreeParseInternal(parentHandle, treeHandle,
                               qtrue, qfalse, qfalse) == qfalse) {
@@ -509,7 +509,7 @@ void Scr_EmitAnimationInternal(char *animRef, uint16_t animHandle,
 {
     /* 0x004785e0: the test reads the compiler's developer-block codegen mode
      * (0x009d65d8), the same object the Emit* routines read. */
-    if (script_codegenMode != 0) {
+    if (script_codegenState != 0) {
         CompileError(
             sourcePos,
             "cannot reference animation from /# ... #/ comment");
@@ -562,14 +562,14 @@ void Scr_EmitAnimation(char *animRef, uint16_t animHandle,
 {
     /* 0x00478681 and the inlined copy at 0x0047b00b both load the currently
      * selected #using_animtree object at 0x009d67a0, not the registry root. */
-    if (script_animCurrentUsingTree == 0) {
+    if (script_currentTreeIndex == 0) {
         CompileError(
             sourcePos, "#using_animtree was not specified");
         return;
     }
 
     Scr_EmitAnimationInternal(
-        animRef, animHandle, script_animCurrentUsingTree, sourcePos);
+        animRef, animHandle, script_currentTreeIndex, sourcePos);
 }
 
 /* Source: CoDUOMP.exe 0x004794b0..0x0047961e.
@@ -581,7 +581,7 @@ uint16_t Scr_UsingTreeInternal(const char *filename, int32_t *treeIndex)
     uint16_t filenameHandle = Scr_CreateCanonicalFilename(filename);
     uint16_t treeSlot = FindVariable(
         script_animTreeRoot, filenameHandle);
-    int32_t slot = xanim_activePoolPayloadSlot;
+    int32_t slot = xanim_poolPayloadSlot;
     uint16_t tree;
 
     if (treeSlot == 0) {
@@ -637,7 +637,7 @@ void Scr_UsingTree(const char *animTreeName, uint32_t sourcePos)
         return;
     }
 
-    script_animCurrentUsingTree =
+    script_currentTreeIndex =
         Scr_UsingTreeInternal(
             animTreeName, &script_activeAnimTreeHandle);
 }
@@ -684,7 +684,7 @@ qboolean Scr_LoadAnimTreeInternal(const char *animTreeName,
 void Scr_LoadAnimTreeAtIndex(int32_t treeIndex,
                              script_anim_tree_alloc_t alloc)
 {
-    const int32_t slot = xanim_activePoolPayloadSlot;
+    const int32_t slot = xanim_poolPayloadSlot;
     const uint16_t treeRecord = script_animTreeHandles[slot][treeIndex];
     const uint16_t treeName =
         (uint16_t)GetVariableName(treeRecord);

@@ -71,8 +71,8 @@ CGAME_EXPORT intptr_t CGAME_ABI_CDECL vmMain(
          * destination write; the high word is loaded/stored first. */
         int32_t cursorY = cgs.cursorY;
         int32_t cursorX = cgs.cursorX;
-        g_uiDCInstance.cursory = cursorY;
-        g_uiDCInstance.cursorx = cursorX;
+        cgDC.cursory = cursorY;
+        cgDC.cursorx = cursorX;
         break;
     }
 

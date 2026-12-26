@@ -19,10 +19,10 @@
 enum { SV_FINAL_MESSAGE_PASSES = 2 };
 
 extern serverStatic_t svs;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 extern cvar_t *g_gametype;
-extern cvar_t *scr_allow_jeeps;
-extern cvar_t *scr_allow_tanks;
+extern cvar_t *sv_allow_jeeps;
+extern cvar_t *sv_allow_tanks;
 extern cvar_t *sv_mapname;
 extern cvar_t *sv_privateClients;
 extern cvar_t *sv_hostname;
@@ -37,7 +37,7 @@ extern cvar_t *sv_showCommands;
 extern cvar_t *sv_disableClientConsole;
 extern cvar_t *sv_serverid;
 extern cvar_t *sv_pure;
-extern cvar_t *rconPassword;
+extern cvar_t *sv_rconPassword;
 extern cvar_t *sv_privatePassword;
 extern cvar_t *sv_fps;
 extern cvar_t *sv_timeout;
@@ -82,9 +82,9 @@ void SV_Init(void)
 
     g_gametype = Cvar_Get("g_gametype", "dm",
                           CVAR_LATCH | CVAR_SERVERINFO);
-    scr_allow_jeeps = Cvar_Get("scr_allow_jeeps", "1",
+    sv_allow_jeeps = Cvar_Get("scr_allow_jeeps", "1",
                                CVAR_LATCH | CVAR_SERVERINFO);
-    scr_allow_tanks = Cvar_Get("scr_allow_tanks", "1",
+    sv_allow_tanks = Cvar_Get("scr_allow_tanks", "1",
                                CVAR_LATCH | CVAR_SERVERINFO);
     (void)Cvar_Get("sv_keywords", "", CVAR_SERVERINFO);
 
@@ -121,7 +121,7 @@ void SV_Init(void)
     (void)Cvar_Get("sv_referencedPakNames", "",
                    CVAR_ROM | CVAR_SYSTEMINFO);
 
-    rconPassword = Cvar_Get("rconPassword", "", CVAR_TEMP);
+    sv_rconPassword = Cvar_Get("rconPassword", "", CVAR_TEMP);
     sv_privatePassword = Cvar_Get("sv_privatePassword", "", CVAR_TEMP);
     sv_fps = Cvar_Get("sv_fps", "20", CVAR_TEMP);
     sv_timeout = Cvar_Get("sv_timeout", "240", CVAR_TEMP);
@@ -169,7 +169,7 @@ void SV_FinalMessage(const char *message)
 
 void SV_Shutdown(const char *finalMessage)
 {
-    if (sv_running == NULL || sv_running->integer == 0) {
+    if (com_sv_running == NULL || com_sv_running->integer == 0) {
         return;
     }
 

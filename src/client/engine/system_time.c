@@ -16,7 +16,7 @@
 #endif
 
 qboolean sysMillisecondsInitialized; /* original 0x0389fddc */
-uint32_t sysMillisecondsBase;         /* original 0x0489bc3c */
+uint32_t sys_timeBase;         /* original 0x0489bc3c */
 static char sysDateTimeStamp[16];     /* original 0x009d0504..0x009d0513 */
 
 enum {
@@ -47,11 +47,11 @@ static uint32_t Sys_RawMilliseconds(void)
 uint32_t Sys_Milliseconds(void)
 {
     if (sysMillisecondsInitialized == qfalse) {
-        sysMillisecondsBase = Sys_RawMilliseconds();
+        sys_timeBase = Sys_RawMilliseconds();
         sysMillisecondsInitialized = qtrue;
     }
 
-    return Sys_RawMilliseconds() - sysMillisecondsBase;
+    return Sys_RawMilliseconds() - sys_timeBase;
 }
 
 /* Source: CoDUOMP.exe 0x0046e020..0x0046e05b.

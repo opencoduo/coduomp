@@ -7,7 +7,7 @@
 #include "qcommon/q_string.h"
 #include "server/engine/server_configstrings.h"
 
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 extern cvar_t *com_logfile;
 
 void Com_Error(errorParm_t code, const char *format, ...);

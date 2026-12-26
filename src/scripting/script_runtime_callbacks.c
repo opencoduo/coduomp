@@ -121,7 +121,7 @@ static void *coduo_script_callback_mt_alloc(size_t size, int32_t unusedType)
 #endif
 
 #define SCRIPT_IMPORT_ASSIGN(importId, member, callback) \
-    script_importCallbacks[(importId)].member = (callback)
+    script_gameImportRoutines[(importId)].member = (callback)
 
 /* Source: CoDUOMP.exe 0x0047f950..0x0047f95b and coduo_lnxded
  * 0x080a1aee..0x080a1b00.
@@ -478,7 +478,7 @@ script_vm_callback_slot_t *Scr_NearHook(
                          void_from_voidp_size,
                          MT_Free);
 
-    return script_importCallbacks;
+    return script_gameImportRoutines;
 }
 
 #if UINTPTR_MAX == UINT32_MAX

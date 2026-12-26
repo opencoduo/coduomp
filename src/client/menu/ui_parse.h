@@ -35,8 +35,8 @@ void PC_SourceError(int32_t sourceHandle, const char *format, ...);
 
 extern keywordHash_t itemParseKeywords[];
 extern menuKeywordHash_t menuParseKeywords[];
-extern keywordHash_t *itemKeywordHashTable[KEYWORDHASH_SIZE];
-extern menuKeywordHash_t *menuKeywordHashTable[KEYWORDHASH_SIZE];
+extern keywordHash_t *itemParseKeywordHash[KEYWORDHASH_SIZE];
+extern menuKeywordHash_t *menuParseKeywordHash[KEYWORDHASH_SIZE];
 
 void Item_SetupKeywordHash(void);
 void Menu_SetupKeywordHash(void);

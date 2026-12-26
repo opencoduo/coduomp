@@ -154,7 +154,7 @@ extern int32_t rendererWin32DesktopHeight;
 extern renderer_win32_window_proc_t rendererWin32WindowProcedure;
 /* Original 0x0389f6e0..0x0389fce0, captured by GLimp_InitGamma and restored
  * by GLimp_Shutdown. */
-extern uint16_t rendererOriginalGammaRamp[3][256];
+extern uint16_t s_oldHardwareGamma[3][256];
 
 void GLW_BuildPFD(renderer_pixel_format_descriptor_t *descriptor,
                   int32_t colorBits, int32_t depthBits,

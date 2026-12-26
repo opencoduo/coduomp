@@ -267,10 +267,10 @@ float RE_GetFarPlaneDist(void)
     float farPlaneDistance = r_zfar->value;
 
     if (farPlaneDistance == 0.0f &&
-        rendererCurrentFogIndex > 0 &&
-        rendererFogs[R_FOG_WORLD_VIEW].registered != qfalse &&
-        rendererFogs[R_FOG_WORLD_VIEW].mode == GL_LINEAR) {
-        farPlaneDistance = rendererFogs[R_FOG_WORLD_VIEW].end;
+        glfogNum > 0 &&
+        glfogsettings[R_FOG_WORLD_VIEW].registered != qfalse &&
+        glfogsettings[R_FOG_WORLD_VIEW].mode == GL_LINEAR) {
+        farPlaneDistance = glfogsettings[R_FOG_WORLD_VIEW].end;
     }
 
     if (farPlaneDistance < rendererCullDistance)
@@ -1804,7 +1804,7 @@ void R_AddAABBTreeSurfaces_r(renderer_aabb_tree_t *tree,
  * arrays below; native-width source builds deliberately let pointer-bearing
  * entries widen. Valid camera cells use portal recursion unless r_singlecell
  * requests only the current cell. A camera outside the BSP instead selects
- * the two proved outsideMapEnts traversal modes. */
+ * the two proved r_outsideMapEnts traversal modes. */
 void R_AddWorldSurfacesDPVS(void)
 {
     renderer_occluder_t
@@ -1878,7 +1878,7 @@ void R_AddWorldSurfacesDPVS(void)
                                   R_FRUSTUM_PLANE_COUNT,
                                   dlightBits);
         }
-    } else if (outsideMapEnts->integer != 0) {
+    } else if (r_outsideMapEnts->integer != 0) {
         for (int32_t cellIndex = 0;
              cellIndex < tr.world->cellCount;
              ++cellIndex) {

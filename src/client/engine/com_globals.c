@@ -26,8 +26,8 @@ cvar_t *com_recommendedSet; /* original 0x04929094 */
 cvar_t *com_introPlayed;  /* original 0x04929098 */
 cvar_t *com_animCheck;    /* original 0x04929078 */
 cvar_t *com_version;      /* original 0x04927f64, registered as "version" */
-cvar_t *com_shortVersion; /* original 0x04929088, registered as "shortversion" */
+cvar_t *com_shortversion; /* original 0x04929088, registered as "shortversion" */
 qboolean com_configAutowriteEnabled; /* original 0x049290ac */
-int32_t com_timeGame;
-int32_t com_timeFrontend;
-int32_t com_timeBackend;
+int32_t time_game;
+int32_t time_frontend;
+int32_t time_backend;

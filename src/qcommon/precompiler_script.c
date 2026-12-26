@@ -27,8 +27,8 @@ script_t *LoadScriptFile(const char *filename)
     }
 
     char path[MAX_QPATH];
-    if (strlen(pc_baseFolder) != 0) {
-        Com_sprintf(path, sizeof(path), "%s/%s", pc_baseFolder, filename);
+    if (strlen(basefolder) != 0) {
+        Com_sprintf(path, sizeof(path), "%s/%s", basefolder, filename);
     } else {
         Com_sprintf(path, sizeof(path), "%s", filename);
     }
@@ -116,5 +116,5 @@ void PS_SetBaseFolder(const char *path)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: keep the supplied path as data through the
      * single formatting pass. */
-    Com_sprintf(pc_baseFolder, sizeof(pc_baseFolder), "%s", path);
+    Com_sprintf(basefolder, sizeof(basefolder), "%s", path);
 }

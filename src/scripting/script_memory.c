@@ -42,7 +42,7 @@ static uint8_t coduomp_script_memory_read_width(int32_t index)
  * gap. Name and result: exact same-module Mac symbol Scr_GetStringUsage. */
 int32_t Scr_GetStringUsage(void)
 {
-    return script_memoryAllocatedBucketCount;
+    return script_memoryNumBuckets;
 }
 
 /* Source: CoDUOMP.exe 0x00480760..0x004807c5.
@@ -62,7 +62,7 @@ void MT_InitBits(void)
         while ((((1U << trailingZeros) - 1U) & value) != 0) {
             --trailingZeros;
         }
-        script_memoryTrailingZeroBits[value] = trailingZeros;
+        script_memoryLogBits[value] = trailingZeros;
 
         uint8_t bitWidth = 0;
         for (uint32_t bits = value; bits != 0; bits >>= 1) {
@@ -93,7 +93,7 @@ void MT_DumpTree(void)
     Com_Printf("********************************\n");
     for (int32_t bucket = 0; bucket <= SCRIPT_MEMORY_MAX_BUCKET; ++bucket) {
         int32_t freeCount =
-            MT_GetSubTreeSize(script_memoryFreeRoots[bucket]);
+            MT_GetSubTreeSize(script_memoryHead[bucket]);
         int32_t bucketSize = 1 << bucket;
 
         Com_Printf("%d subtree has %d * %d = %d free buckets\n",
@@ -103,10 +103,10 @@ void MT_DumpTree(void)
     Com_Printf("********************************\n");
     Com_Printf("********************************\n");
     Com_Printf("total memory alloc buckets: %d (%d instances)\n",
-               script_memoryAllocatedBucketCount,
-               script_memoryAllocatedInstanceCount);
+               script_memoryNumBuckets,
+               script_memoryAllocatedCount);
     Com_Printf("total memory free buckets: %d\n",
-               65535 - script_memoryAllocatedBucketCount);
+               65535 - script_memoryNumBuckets);
     Com_Printf("********************************\n");
 }
 
@@ -117,10 +117,10 @@ int32_t MT_GetScore(uint16_t blockIndex)
     uint32_t distance = 65536U - blockIndex;
     uint32_t lowByte = distance & 255U;
     uint32_t highByte = (distance >> 8) & 255U;
-    uint8_t trailingZeros = script_memoryTrailingZeroBits[lowByte];
+    uint8_t trailingZeros = script_memoryLogBits[lowByte];
 
     if (lowByte == 0) {
-        trailingZeros += script_memoryTrailingZeroBits[highByte];
+        trailingZeros += script_memoryLogBits[highByte];
     }
 
     return (1 << trailingZeros) +
@@ -132,7 +132,7 @@ int32_t MT_GetScore(uint16_t blockIndex)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00480820_00480954.mcode. */
 void MT_AddMemoryNode(uint16_t blockIndex, int32_t bucket)
 {
-    uint16_t *link = &script_memoryFreeRoots[bucket];
+    uint16_t *link = &script_memoryHead[bucket];
     uint16_t current = *link;
 
     if (current != 0) {
@@ -189,7 +189,7 @@ qboolean MT_RemoveMemoryNode(uint16_t blockIndex, int32_t bucket)
 {
     int32_t center = 0;
     int32_t span = 65536;
-    uint16_t *link = &script_memoryFreeRoots[bucket];
+    uint16_t *link = &script_memoryHead[bucket];
 
     for (;;) {
         uint16_t current = *link;
@@ -250,7 +250,7 @@ qboolean MT_RemoveMemoryNode(uint16_t blockIndex, int32_t bucket)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00480af0_00480c56.mcode. */
 void MT_RemoveHeadMemoryNode(int32_t bucket)
 {
-    uint16_t *link = &script_memoryFreeRoots[bucket];
+    uint16_t *link = &script_memoryHead[bucket];
     script_memory_block_t replacement = script_memoryBlocks[*link];
 
     for (;;) {
@@ -294,7 +294,7 @@ void MT_Init(void)
     script_stringPoolBase = (unsigned char *)&script_memoryBlocks;
     MT_InitBits();
     for (int32_t bucket = 0; bucket <= SCRIPT_MEMORY_MAX_BUCKET; ++bucket) {
-        script_memoryFreeRoots[bucket] = 0;
+        script_memoryHead[bucket] = 0;
     }
 
     script_memoryBlocks[0].freeNode.left = 0;
@@ -302,14 +302,14 @@ void MT_Init(void)
     script_memoryArenaEnd =
         (uint8_t *)&script_memoryBlocks[SCRIPT_MEMORY_BLOCK_COUNT];
     script_vectorLocalPoolBase = script_memoryArenaEnd;
-    script_vectorLocalPoolByteCount = 0;
+    script_vectorPoolByteCount = 0;
 
     for (int32_t bucket = 0; bucket < SCRIPT_MEMORY_MAX_BUCKET; ++bucket) {
         MT_AddMemoryNode((uint16_t)(1U << bucket), bucket);
     }
 
-    script_memoryAllocatedInstanceCount = 0;
-    script_memoryAllocatedBucketCount = 0;
+    script_memoryAllocatedCount = 0;
+    script_memoryNumBuckets = 0;
 }
 
 /* Source: CoDUOMP.exe 0x00480fd0..0x00481074.
@@ -370,7 +370,7 @@ uint16_t MT_AllocIndex(size_t size)
     int32_t bucket = requestedBucket;
 
     while (bucket <= SCRIPT_MEMORY_MAX_BUCKET) {
-        uint16_t blockIndex = script_memoryFreeRoots[bucket];
+        uint16_t blockIndex = script_memoryHead[bucket];
         if (blockIndex != 0) {
             MT_RemoveHeadMemoryNode(bucket);
             while (bucket != requestedBucket) {
@@ -379,12 +379,12 @@ uint16_t MT_AllocIndex(size_t size)
                     (uint16_t)(blockIndex + (1U << bucket)), bucket);
             }
 
-            script_memoryAllocatedInstanceCount =
+            script_memoryAllocatedCount =
                 coduomp_script_memory_int32_from_bits(
-                    (uint32_t)script_memoryAllocatedInstanceCount + 1u);
-            script_memoryAllocatedBucketCount =
+                    (uint32_t)script_memoryAllocatedCount + 1u);
+            script_memoryNumBuckets =
                 coduomp_script_memory_int32_from_bits(
-                    (uint32_t)script_memoryAllocatedBucketCount +
+                    (uint32_t)script_memoryNumBuckets +
                     (1u << ((uint32_t)requestedBucket &
                             SCRIPT_MEMORY_TARGET_SHIFT_MASK)));
             return blockIndex;
@@ -403,12 +403,12 @@ void MT_FreeIndex(uint16_t blockIndex, size_t size)
     int32_t bucket =
         MT_GetSize(coduomp_script_memory_int32_from_size(size));
 
-    script_memoryAllocatedInstanceCount =
+    script_memoryAllocatedCount =
         coduomp_script_memory_int32_from_bits(
-            (uint32_t)script_memoryAllocatedInstanceCount - 1u);
-    script_memoryAllocatedBucketCount =
+            (uint32_t)script_memoryAllocatedCount - 1u);
+    script_memoryNumBuckets =
         coduomp_script_memory_int32_from_bits(
-            (uint32_t)script_memoryAllocatedBucketCount -
+            (uint32_t)script_memoryNumBuckets -
             (1u << ((uint32_t)bucket &
                     SCRIPT_MEMORY_TARGET_SHIFT_MASK)));
 

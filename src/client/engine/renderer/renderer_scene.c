@@ -41,7 +41,7 @@ int32_t rendererVisibleModelWarningView;
 /* Original 0x04884da8. RE_RenderScene derives this persistent frame marker
  * from refdef bit 0x10; the backend clear path consumes it together with a
  * skybox-portal view. */
-qboolean rendererSkyboxPortalActive;
+qboolean drawskyboxportal;
 
 /* Source: CoDUOMP.exe 0x004e5c70..0x004e5cb0.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e5c70_004e5cb1.mcode.
@@ -49,7 +49,7 @@ qboolean rendererSkyboxPortalActive;
  * resets the command cursor and all ten scene-frame counters. */
 void R_ToggleSmpFrame(void)
 {
-    rendererBackendData->commandUsed = 0;
+    backEndData->commandUsed = 0;
     memset(&rendererSceneFrameState, 0, sizeof(rendererSceneFrameState));
 }
 
@@ -88,20 +88,20 @@ void RE_AddPolyToScene(int32_t shaderHandle, int32_t vertexCount,
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if (vertexCount < 0 || rendererSceneFrameState.polyVertexCount < 0 ||
-        rendererMaxPolyVerts < rendererSceneFrameState.polyVertexCount ||
-        vertexCount > rendererMaxPolyVerts -
+        max_polyverts < rendererSceneFrameState.polyVertexCount ||
+        vertexCount > max_polyverts -
                           rendererSceneFrameState.polyVertexCount ||
-        rendererSceneFrameState.polyCount >= rendererMaxPolys) {
+        rendererSceneFrameState.polyCount >= max_polys) {
         return;
     }
     nextVertexCount = rendererSceneFrameState.polyVertexCount + vertexCount;
 
-    poly = &rendererBackendData->polys[rendererSceneFrameState.polyCount];
+    poly = &backEndData->polys[rendererSceneFrameState.polyCount];
     poly->surfaceType = R_SURFACE_POLY;
     poly->hShader = shaderHandle;
     poly->numVerts = vertexCount;
     poly->verts =
-        &rendererBackendData
+        &backEndData
              ->polyVertices[rendererSceneFrameState.polyVertexCount];
     memcpy(poly->verts, vertices,
            (size_t)vertexCount * sizeof(*vertices));
@@ -135,22 +135,22 @@ void RE_AddPolysToScene(int32_t shaderHandle, int32_t vertexCount,
 
         if (vertexCount < 0 ||
             rendererSceneFrameState.polyVertexCount < 0 ||
-            rendererMaxPolyVerts < rendererSceneFrameState.polyVertexCount ||
-            vertexCount > rendererMaxPolyVerts -
+            max_polyverts < rendererSceneFrameState.polyVertexCount ||
+            vertexCount > max_polyverts -
                               rendererSceneFrameState.polyVertexCount ||
-            rendererSceneFrameState.polyCount >= rendererMaxPolys) {
+            rendererSceneFrameState.polyCount >= max_polys) {
             break;
         }
         nextVertexCount =
             rendererSceneFrameState.polyVertexCount + vertexCount;
 
         poly =
-            &rendererBackendData->polys[rendererSceneFrameState.polyCount];
+            &backEndData->polys[rendererSceneFrameState.polyCount];
         poly->surfaceType = R_SURFACE_POLY;
         poly->hShader = shaderHandle;
         poly->numVerts = vertexCount;
         poly->verts =
-            &rendererBackendData
+            &backEndData
                  ->polyVertices[rendererSceneFrameState.polyVertexCount];
         memcpy(poly->verts, vertices,
                (size_t)vertexCount * sizeof(*vertices));
@@ -179,7 +179,7 @@ void RE_AddLightToScene(const vec3_t origin, float radius,
     }
 
     light =
-        &rendererBackendData->dlights[rendererSceneFrameState.dlightCount++];
+        &backEndData->dlights[rendererSceneFrameState.dlightCount++];
     intensity =
         (WIDE_FLOAT)radius * radius * rendererDynamicLightIntensityScale;
 
@@ -240,7 +240,7 @@ void RE_AddCoronaToScene(const vec3_t origin, float red, float green,
     }
 
     corona =
-        &rendererBackendData->coronas[rendererSceneFrameState.coronaCount++];
+        &backEndData->coronas[rendererSceneFrameState.coronaCount++];
     corona->origin[0] = origin[0];
     corona->origin[1] = origin[1];
     corona->origin[2] = origin[2];
@@ -291,8 +291,8 @@ void RE_RenderScene(const refdef_t *refdef)
 
     memcpy(&tr.refdef, refdef, sizeof(*refdef));
     if ((refdef->rdflags & RDF_SKYBOX_PORTAL) != 0)
-        rendererFogCount = 1;
-    rendererSkyboxPortalActive =
+        skyboxportal = 1;
+    drawskyboxportal =
         (refdef->rdflags & RDF_SKYBOX_PORTAL_ACTIVE) != 0;
 
     tr.refdef.floatTime =
@@ -302,7 +302,7 @@ void RE_RenderScene(const refdef_t *refdef)
         rendererSceneFrameState.entityCount -
         rendererSceneFrameState.firstEntity;
     tr.refdef.entities =
-        &rendererBackendData
+        &backEndData
              ->sceneEntities[rendererSceneFrameState.firstEntity];
 
     sceneDlightCount =
@@ -311,24 +311,24 @@ void RE_RenderScene(const refdef_t *refdef)
     tr.refdef.num_dlights = sceneDlightCount;
     tr.refdef.entityDlightCount = sceneDlightCount;
     tr.refdef.dlights =
-        &rendererBackendData->dlights[rendererSceneFrameState.firstDlight];
+        &backEndData->dlights[rendererSceneFrameState.firstDlight];
 
     tr.refdef.coronaCount =
         rendererSceneFrameState.coronaCount -
         rendererSceneFrameState.firstCorona;
     tr.refdef.coronas =
-        &rendererBackendData->coronas[rendererSceneFrameState.firstCorona];
+        &backEndData->coronas[rendererSceneFrameState.firstCorona];
 
     tr.refdef.numPolys =
         rendererSceneFrameState.polyCount -
         rendererSceneFrameState.firstPoly;
     tr.refdef.polys =
-        &rendererBackendData->polys[rendererSceneFrameState.firstPoly];
+        &backEndData->polys[rendererSceneFrameState.firstPoly];
 
     tr.refdef.numDrawSurfs = rendererSceneFrameState.drawSurfCount;
-    tr.refdef.drawSurfs = rendererBackendData->drawSurfs;
+    tr.refdef.drawSurfs = backEndData->drawSurfs;
     tr.refdef.entitySurfaceCount = 0;
-    tr.refdef.entitySurfaces = rendererBackendData->entitySurfaces;
+    tr.refdef.entitySurfaces = backEndData->entitySurfaces;
 
     if (r_dynamiclight->integer == 0)
         tr.refdef.entityDlightCount = 0;
@@ -407,7 +407,7 @@ int32_t R_FurthestReplaceableRefEntity(void)
          entityIndex < rendererSceneFrameState.entityCount;
          ++entityIndex) {
         const trRefEntity_t *sceneEntity =
-            &rendererBackendData->sceneEntities[entityIndex];
+            &backEndData->sceneEntities[entityIndex];
         vec3_t difference;
         float distance;
 
@@ -445,7 +445,7 @@ void R_SetSceneRefEntity(
     renderer_static_model_t *staticLighting)
 {
     trRefEntity_t *sceneEntity =
-        &rendererBackendData->sceneEntities[entityIndex];
+        &backEndData->sceneEntities[entityIndex];
 
     memcpy(&sceneEntity->e, entity, sizeof(sceneEntity->e));
     sceneEntity->lightingCalculated = 0;

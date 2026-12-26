@@ -17,15 +17,15 @@
 // the body is a developer gate around a vsprintf + print. Size is not evidence.
 // The name Com_DPrintf is proven by the call graph: it is the developer-gated
 // twin of the print backend CG_Printf (0x3002b2b0), differing from the
-// unconditional Com_Printf (0x3002b420) only by the developer_vmCvar.integer gate.
+// unconditional Com_Printf (0x3002b420) only by the cg_developer.integer gate.
 //
 // Structure (proven instruction-by-instruction):
 //
 //   0x3002b470 SUB ESP,0x404               reserve 0x400-byte buffer + canary slot
 //   0x3002b476 MOV EAX,[0x30081650]        \  MSVC /GS prologue: snapshot the
 //   0x3002b47b MOV [ESP+0x400],EAX         /  __security_cookie into the canary slot
-//   0x3002b482 MOV EAX,[0x3052f8ec]        load developer_vmCvar.integer
-//   0x3002b487 TEST EAX,EAX                \  gate: if developer_vmCvar.integer == 0,
+//   0x3002b482 MOV EAX,[0x3052f8ec]        load cg_developer.integer
+//   0x3002b487 TEST EAX,EAX                \  gate: if cg_developer.integer == 0,
 //   0x3002b489 JZ  0x3002b4b7              /  skip the whole format+print block
 //   0x3002b48b MOV ECX,[ESP+0x408]         ECX = format   (1st stack arg)
 //   0x3002b492 LEA EAX,[ESP+0x40c]         EAX = &args    (va_start: 1st vararg)
@@ -59,7 +59,7 @@ void Com_DPrintf(const char *format, ...)
     // 0x3002b482..0x3002b489: developer gate. When the developer cvar's integer is
     // zero, Com_DPrintf produces no output at all (JZ jumps past the entire
     // format+print block straight to the /GS epilogue).
-    if (developer_vmCvar.integer == 0) {
+    if (cg_developer.integer == 0) {
         return;
     }
 

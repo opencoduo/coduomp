@@ -38,97 +38,97 @@ qboolean CG_Asset_Parse(int32_t sourceHandle, int32_t loadMode)
                 !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            g_uiDCInstance.registerFont(name, pointSize, &g_uiDCInstance.textFont, loadMode);
+            cgDC.registerFont(name, pointSize, &cgDC.textFont, loadMode);
         } else if (ASSET_TOKEN_IS("smallFont")) {
             if (!PC_String_Parse(sourceHandle, &name) ||
                 !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            g_uiDCInstance.registerFont(name, pointSize, &g_uiDCInstance.smallFont, loadMode);
+            cgDC.registerFont(name, pointSize, &cgDC.smallFont, loadMode);
         } else if (ASSET_TOKEN_IS("bigfont")) {
             if (!PC_String_Parse(sourceHandle, &name) ||
                 !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            g_uiDCInstance.registerFont(name, pointSize, &g_uiDCInstance.bigFont, loadMode);
+            cgDC.registerFont(name, pointSize, &cgDC.bigFont, loadMode);
         } else if (ASSET_TOKEN_IS("extrabigfont")) {
             if (!PC_String_Parse(sourceHandle, &name) ||
                 !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            g_uiDCInstance.registerFont(name, pointSize, &g_uiDCInstance.extraBigFont, loadMode);
+            cgDC.registerFont(name, pointSize, &cgDC.extraBigFont, loadMode);
         } else if (ASSET_TOKEN_IS("boldFont")) {
             if (!PC_String_Parse(sourceHandle, &name) ||
                 !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            g_uiDCInstance.registerFont(name, pointSize, &g_uiDCInstance.boldFont, loadMode);
+            cgDC.registerFont(name, pointSize, &cgDC.boldFont, loadMode);
         } else if (ASSET_TOKEN_IS("consoleFont")) {
             if (!PC_String_Parse(sourceHandle, &name) ||
                 !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            g_uiDCInstance.registerFont(name, pointSize, &g_uiDCInstance.consoleFont, loadMode);
+            cgDC.registerFont(name, pointSize, &cgDC.consoleFont, loadMode);
         } else if (ASSET_TOKEN_IS("gradientbar")) {
             if (!PC_String_Parse(sourceHandle, &name)) {
                 return qfalse;
             }
-            g_uiDCInstance.gradientBar = trap_R_RegisterShaderNoMip(name, loadMode);
+            cgDC.gradientBar = trap_R_RegisterShaderNoMip(name, loadMode);
         } else if (ASSET_TOKEN_IS("menuEnterSound")) {
             if (!PC_String_Parse(sourceHandle, &name)) {
                 return qfalse;
             }
-            g_uiDCInstance.menuEnterSound = trap_Com_SoundAliasString(name);
+            cgDC.menuEnterSound = trap_Com_SoundAliasString(name);
         } else if (ASSET_TOKEN_IS("menuExitSound")) {
             if (!PC_String_Parse(sourceHandle, &name)) {
                 return qfalse;
             }
-            g_uiDCInstance.menuExitSound = trap_Com_SoundAliasString(name);
+            cgDC.menuExitSound = trap_Com_SoundAliasString(name);
         } else if (ASSET_TOKEN_IS("itemFocusSound")) {
             if (!PC_String_Parse(sourceHandle, &name)) {
                 return qfalse;
             }
-            g_uiDCInstance.itemFocusSound = trap_Com_SoundAliasString(name);
+            cgDC.itemFocusSound = trap_Com_SoundAliasString(name);
         } else if (ASSET_TOKEN_IS("menuBuzzSound")) {
             if (!PC_String_Parse(sourceHandle, &name)) {
                 return qfalse;
             }
-            g_uiDCInstance.menuBuzzSound = trap_Com_SoundAliasString(name);
+            cgDC.menuBuzzSound = trap_Com_SoundAliasString(name);
         } else if (ASSET_TOKEN_IS("cursor")) {
-            if (!PC_String_Parse(sourceHandle, &g_uiDCInstance.cursorName)) {
+            if (!PC_String_Parse(sourceHandle, &cgDC.cursorName)) {
                 return qfalse;
             }
-            g_uiDCInstance.cursor =
-                trap_R_RegisterShaderNoMip(g_uiDCInstance.cursorName, loadMode);
+            cgDC.cursor =
+                trap_R_RegisterShaderNoMip(cgDC.cursorName, loadMode);
         } else if (ASSET_TOKEN_IS("fadeClamp")) {
-            if (!PC_Float_Parse(sourceHandle, &g_uiDCInstance.menuFadeClamp)) {
+            if (!PC_Float_Parse(sourceHandle, &cgDC.menuFadeClamp)) {
                 return qfalse;
             }
         } else if (ASSET_TOKEN_IS("fadeCycle")) {
-            if (!PC_Int_Parse(sourceHandle, &g_uiDCInstance.menuFadeCycle)) {
+            if (!PC_Int_Parse(sourceHandle, &cgDC.menuFadeCycle)) {
                 return qfalse;
             }
         } else if (ASSET_TOKEN_IS("fadeAmount")) {
-            if (!PC_Float_Parse(sourceHandle, &g_uiDCInstance.menuFadeAmountOut)) {
+            if (!PC_Float_Parse(sourceHandle, &cgDC.menuFadeAmountOut)) {
                 return qfalse;
             }
         } else if (ASSET_TOKEN_IS("fadeInAmount")) {
-            if (!PC_Float_Parse(sourceHandle, &g_uiDCInstance.menuFadeAmountIn)) {
+            if (!PC_Float_Parse(sourceHandle, &cgDC.menuFadeAmountIn)) {
                 return qfalse;
             }
         } else if (ASSET_TOKEN_IS("shadowX")) {
-            if (!PC_Float_Parse(sourceHandle, &g_uiDCInstance.shadowX)) {
+            if (!PC_Float_Parse(sourceHandle, &cgDC.shadowX)) {
                 return qfalse;
             }
         } else if (ASSET_TOKEN_IS("shadowY")) {
-            if (!PC_Float_Parse(sourceHandle, &g_uiDCInstance.shadowY)) {
+            if (!PC_Float_Parse(sourceHandle, &cgDC.shadowY)) {
                 return qfalse;
             }
         } else if (ASSET_TOKEN_IS("shadowColor")) {
-            if (!PC_Color_Parse(sourceHandle, g_uiDCInstance.shadowColor)) {
+            if (!PC_Color_Parse(sourceHandle, cgDC.shadowColor)) {
                 return qfalse;
             }
-            g_uiDCInstance.shadowFadeClamp = g_uiDCInstance.shadowColor[3];
+            cgDC.shadowFadeClamp = cgDC.shadowColor[3];
         }
     }
 

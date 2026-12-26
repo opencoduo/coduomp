@@ -12,7 +12,7 @@ void *GetMemory(size_t size);
 void FreeMemory(void *memory);
 
 /* Original Windows live copied-token count at 0x04927e84. */
-int32_t pc_tokenNodeCount;
+int32_t numtokens;
 
 /* Source: CoDUOMP.exe 0x00442870..0x004428d2.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00442870_004428d3.mcode.
@@ -129,7 +129,7 @@ token_t *PC_CopyToken(const token_t *token)
 
     memcpy(copy, token, sizeof(*copy));
     copy->next = NULL;
-    ++pc_tokenNodeCount;
+    ++numtokens;
     return copy;
 }
 
@@ -140,7 +140,7 @@ token_t *PC_CopyToken(const token_t *token)
 void PC_FreeToken(token_t *token)
 {
     FreeMemory(token);
-    --pc_tokenNodeCount;
+    --numtokens;
 }
 
 /* Source: CoDUOMP.exe 0x00442b30..0x00442c91.

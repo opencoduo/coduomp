@@ -21,7 +21,7 @@ enum {
  * exact 0x00c00000 upper bound checked by the wrapper, which equals
  * R_MAX_TESS_INDEXES * 32. The absolute-triangle mode's security gate below
  * derives its safe cvar maximum from this capacity. */
-static uint16_t rendererDrawProfileIndexes[R_DRAW_PROFILE_INDEX_CAPACITY];
+static uint16_t rendererProfileIndexes[R_DRAW_PROFILE_INDEX_CAPACITY];
 
 /* Original 0x0389fea4 and 0x0389fea8. */
 static int32_t rendererDrawProfileFrame;
@@ -74,7 +74,7 @@ static void RENDERER_GL_API_CALL QGL_ProfileDrawElements(
 
     if (profileMode <= R_DRAW_PROFILE_REPEAT_MODE_MAX) {
         int32_t repeatIndex;
-        uint16_t *destination = rendererDrawProfileIndexes;
+        uint16_t *destination = rendererProfileIndexes;
 
         for (repeatIndex = 0; repeatIndex < profileMode; ++repeatIndex) {
             memcpy(destination, sourceIndexes,
@@ -83,7 +83,7 @@ static void RENDERER_GL_API_CALL QGL_ProfileDrawElements(
         }
         submittedCount = profileMode * count;
         rendererGlDrawElementsDriver(mode, submittedCount, type,
-                                     rendererDrawProfileIndexes);
+                                     rendererProfileIndexes);
         backEnd.pc.drawnIndexCount = (int32_t)(
             (uint32_t)backEnd.pc.drawnIndexCount +
             ((uint32_t)r_profileDrawElements->integer - 1u) *
@@ -93,19 +93,19 @@ static void RENDERER_GL_API_CALL QGL_ProfileDrawElements(
         int32_t destinationIndex = 0;
 
         while (count <= remainingCount) {
-            memcpy(&rendererDrawProfileIndexes[destinationIndex],
+            memcpy(&rendererProfileIndexes[destinationIndex],
                    sourceIndexes, (size_t)count * sizeof(*sourceIndexes));
             remainingCount -= count;
             destinationIndex += count;
         }
         if (remainingCount != 0) {
-            memcpy(&rendererDrawProfileIndexes[destinationIndex],
+            memcpy(&rendererProfileIndexes[destinationIndex],
                    sourceIndexes,
                    (size_t)remainingCount * sizeof(*sourceIndexes));
         }
         submittedCount = profileMode * R_TRIANGLE_INDEX_COUNT;
         rendererGlDrawElementsDriver(mode, submittedCount, type,
-                                     rendererDrawProfileIndexes);
+                                     rendererProfileIndexes);
         backEnd.pc.drawnIndexCount = (int32_t)(
             (uint32_t)backEnd.pc.drawnIndexCount +
             (uint32_t)r_profileDrawElements->integer *

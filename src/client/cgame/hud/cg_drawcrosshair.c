@@ -129,7 +129,7 @@ void CG_DrawCrosshair(void)
     zoomScopeView =
         (entityStateFlags & EF_ZOOM_FOV_MASK) != 0;
     // 0x30019d43/0x30019d49: color[3] starts as the raw cvar value.
-    color[3] = cg_crosshairAlpha_vmCvar.value;
+    color[3] = cg_crosshairAlpha.value;
 
     // 0x30019d40 TEST AH,0x60 — entityStateFlags & 0x6000 (zoom/scope pair).
     if (zoomScopeView) {
@@ -202,22 +202,22 @@ void CG_DrawCrosshair(void)
     // even on the early-out paths below (FST keeps it for the compare).
     WIDE_FLOAT alphaRaw =
         CG_DrawWeapReticle() *
-        (WIDE_FLOAT)cg_crosshairAlpha_vmCvar.value;
+        (WIDE_FLOAT)cg_crosshairAlpha.value;
     color[3] = (float)alphaRaw;
     // 0x30019e94..0x30019e9f: FCOMP vs 0.01f (0x3007bdb4), JNP on less.
     if (alphaRaw < (WIDE_FLOAT)0.01f) {
         return;
     }
-    if (cg_drawCrosshair_vmCvar.integer == 0) {  // 0x30019ea5
+    if (cg_drawCrosshair.integer == 0) {  // 0x30019ea5
         return;
     }
-    if (cl_paused_vmCvar.integer != 0) {  // 0x30019eb2
+    if (cg_paused.integer != 0) {  // 0x30019eb2
         return;
     }
 
     // 0x30019ebf..0x30019ed9: at full ADS (adsFraction == 1.0) the crosshair
     // is suppressed entirely unless the gun model is hidden (cg_drawGun 0).
-    if (adsFraction == 1.0f && cg_drawGun_vmCvar.integer != 0) {
+    if (adsFraction == 1.0f && cg_drawGun.integer != 0) {
         return;
     }
 
@@ -269,20 +269,20 @@ void CG_DrawCrosshair(void)
         // 0x30019fcf..0x30019fd8: with the gun model drawn, skip the overlay
         // AND the full-ADS suppression below (the ordinary reticle keeps
         // drawing, shrunk by sizeScale).
-        if (cg_drawGun_vmCvar.integer == 0) {
+        if (cg_drawGun.integer == 0) {
             // 0x30019fde..0x30019fed: overlay only while actually shrunk.
             if (sizeScale < 1.0f) {
                 // 0x30019ff3..0x3001a001: registered center-reticle shader.
-                int32_t hShader = (int32_t)cg_weaponInfos[weaponIndex].reticleCenterShader;
+                int32_t hShader = (int32_t)cg_weapons[weaponIndex].reticleCenterShader;
 
                 if (hShader == 0) {
                     // 0x3001a005..0x3001a01c: register the fallback material on
                     // the fly from the cg_crosshairNoGun cvar string (0x3048c030
-                    // = cg_crosshairNoGun_vmCvar.string, engine-filled; default
+                    // = cg_crosshairNoGun.string, engine-filled; default
                     // "gfx/reticle/hud@center_ads.tga"); skip the draw if that
                     // fails too.
                     hShader = (int32_t)trap_R_RegisterShader(
-                        cg_crosshairNoGun_vmCvar.string, R_IMAGE_TRACK_HUD);
+                        cg_crosshairNoGun.string, R_IMAGE_TRACK_HUD);
                     /* 0x3001a011 reloads the pointer even when registration
                      * returns zero. */
                     weapon = cg.currentWeaponInfo;
@@ -400,14 +400,14 @@ void CG_DrawCrosshair(void)
         WIDE_FLOAT centerYRaw =
             (WIDE_FLOAT)cg.refdef.height - (WIDE_FLOAT)centerSizeForY;
         int32_t hCenterShader =
-            (int32_t)cg_weaponInfos[weaponIndex].reticleCenterShader;
+            (int32_t)cg_weapons[weaponIndex].reticleCenterShader;
         y = (float)(centerYRaw * 0.5f +
                     (WIDE_FLOAT)cg.refdef.y + (WIDE_FLOAT)projY);
         x = (float)(((WIDE_FLOAT)cg.refdef.width -
                      (WIDE_FLOAT)centerSizeForX) * 0.5f +
                     (WIDE_FLOAT)cg.refdef.x + (WIDE_FLOAT)projX);
 
-        // 0x3001a1f9 CALL 0x3003e0f0 with cg_weaponInfos[i].reticleCenterShader.
+        // 0x3001a1f9 CALL 0x3003e0f0 with cg_weapons[i].reticleCenterShader.
         DRAW_CROSSHAIR_STRETCH_PIC(
             x, y, centerSizeForX, centerSizeForY,
             0.0f, 0.0f, 1.0f, 1.0f, hCenterShader);
@@ -437,11 +437,11 @@ void CG_DrawCrosshair(void)
         aimFracRaw = (WIDE_FLOAT)cg.predictedPlayerState.aimSpreadScale *
                      (WIDE_FLOAT)(1.0f / 255.0f);
         alphaRaw = reticleFade * (1.0L - aimFracRaw) *
-                   (WIDE_FLOAT)cg_crosshairAlpha_vmCvar.value;
+                   (WIDE_FLOAT)cg_crosshairAlpha.value;
         color[3] = (float)alphaRaw;  // FST at 0x3001a235
         // 0x3001a239..0x3001a24c: clamped up to the cvar minimum.
-        if (alphaRaw < (WIDE_FLOAT)cg_crosshairAlphaMin_vmCvar.value) {
-            color[3] = cg_crosshairAlphaMin_vmCvar.value;
+        if (alphaRaw < (WIDE_FLOAT)cg_crosshairAlphaMin.value) {
+            color[3] = cg_crosshairAlphaMin.value;
         }
         // 0x3001a250..0x3001a257.
         cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
@@ -487,7 +487,7 @@ void CG_DrawCrosshair(void)
         }
 
         // 0x3001a2eb/0x3001a2f1: side shader fetched once, before the arrays.
-        hSideShader = (int32_t)cg_weaponInfos[weaponIndex].reticleSideShader;
+        hSideShader = (int32_t)cg_weapons[weaponIndex].reticleSideShader;
 
         // Per-piece rect anchor offsets in units of the piece size.
         // Built at 0x3001a2f9..0x3001a329.

@@ -15,7 +15,7 @@
 //
 // Behavior:
 //   1. Transform `rect` from virtual-640 layout coordinates into scaled screen space
-//      using cg_hudCompassSize_vmCvar.value (0x3048c4a8, the HUD slide/scale factor) and fixed
+//      using cg_hudCompassSize.value (0x3048c4a8, the HUD slide/scale factor) and fixed
 //      anchor constants (-25, 25, 345, 160). The x/y anchors keep the element pinned
 //      while w/h scale directly.
 //   2. Advance and read the rotating element's spin angle (cg.hudSpinAngle,
@@ -50,24 +50,24 @@ void CG_DrawPlayerCompass(const rectDef_t *rect, qhandle_t hShader,
     // 0x3002f913..0x3002f927  FLD [EAX]; FSUB -25; FMUL scale; FSUB 25; FSTP [ESP+0xc]
     float x = (float)((((WIDE_FLOAT)rect->x -
                         (WIDE_FLOAT)HUD_SPIN_X_PRE) *
-                       (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value) -
+                       (WIDE_FLOAT)cg_hudCompassSize.value) -
                       (WIDE_FLOAT)HUD_SPIN_X_POST);
 
     // 0x3002f92b..0x3002f954  ((rect.y-345)*scale + 345) - (scale-1)*160
     WIDE_FLOAT yAnchor = (((WIDE_FLOAT)rect->y -
                             (WIDE_FLOAT)HUD_SPIN_Y_ANCHOR) *
-                           (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value) +
+                           (WIDE_FLOAT)cg_hudCompassSize.value) +
                           (WIDE_FLOAT)HUD_SPIN_Y_ANCHOR;
-    WIDE_FLOAT ySlide = ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value -
+    WIDE_FLOAT ySlide = ((WIDE_FLOAT)cg_hudCompassSize.value -
                           (WIDE_FLOAT)HUD_SCALE_ONE) *
                          (WIDE_FLOAT)HUD_SPIN_Y_SLIDE;
     float y = (float)(yAnchor - ySlide);
 
     // 0x3002f958..0x3002f961  FLD scale; FMUL [EAX+8]; FSTP [ESP+4]
-    float w = cg_hudCompassSize_vmCvar.value * rect->w;
+    float w = cg_hudCompassSize.value * rect->w;
 
     // 0x3002f965..0x3002f96e  FLD scale; FMUL [EAX+0xc]; FSTP [ESP]
-    float h = cg_hudCompassSize_vmCvar.value * rect->h;
+    float h = cg_hudCompassSize.value * rect->h;
 
     // 0x3002f971  CALL 0x3001d3a0 — advance the spinning HUD element's angle from
     // cg.time toward its target. The four scaled floats (h, w, y, x) sit in the

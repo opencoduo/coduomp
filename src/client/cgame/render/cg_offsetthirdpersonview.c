@@ -88,14 +88,14 @@ void CG_OffsetThirdPersonView(void)
     camera[2] = cg.refdef.vieworg[2] + CG_THIRD_PERSON_CAMERA_RAISE;
 
     cg.refdefViewAngles[0] *= 0.5f;
-    cg.refdefViewAngles[1] -= cg_thirdPersonAngle_vmCvar.value;
+    cg.refdefViewAngles[1] -= cg_thirdPersonAngle.value;
     AngleVectors(cg.refdefViewAngles, forward, right, up);
 
     /* 0x3003f7a9..0x3003f804: the negated range is stored as a float, then
      * each range*forward product stays wide into its FADD; only the camera
      * lane is rounded. */
     {
-        const float negativeRange = -cg_thirdPersonRange_vmCvar.value;
+        const float negativeRange = -cg_thirdPersonRange.value;
 
         camera[0] = (float)((WIDE_FLOAT)negativeRange * forward[0] + camera[0]);
         camera[1] = (float)((WIDE_FLOAT)negativeRange * forward[1] + camera[1]);

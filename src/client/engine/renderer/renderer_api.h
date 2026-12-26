@@ -147,7 +147,7 @@ typedef struct refexport_s {
                                 int32_t textStyle);                    /* 58 */
 } refexport_t;
 
-extern refexport_t rendererExports;
+extern refexport_t re;
 
 /* Packed renderer copies selected by ^8 and ^9 after CL_UpdateColor updates
  * the client-side float colors. */

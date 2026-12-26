@@ -260,7 +260,7 @@ typedef struct coduomp_demo_list_s {
 
 /* Original temporary base-name storage at 0x008ce960. It is only used while
  * CL_Record_f chooses and opens a demo, then copied into clc.demoName. */
-static char cl_demoBaseName[CL_DEMO_BASE_NAME_CAPACITY];
+static char demoName[CL_DEMO_BASE_NAME_CAPACITY];
 
 /* NOT_FROM_ORIGINAL_SOURCE: register the improved demo-player speed control
  * without changing the process-wide timescale setting. */
@@ -368,7 +368,7 @@ static qboolean coduomp_demo_controls_available(void)
 {
     return clc.demoPlayback != qfalse && clc.demoFile != 0 &&
            cls.state == CA_ACTIVE && cl.snap.valid != qfalse &&
-           coduo_cgameVm != NULL
+           cgvm != NULL
                ? qtrue : qfalse;
 }
 
@@ -622,7 +622,7 @@ static qboolean coduomp_demo_replay_to_time(int32_t targetTime)
 {
     if (coduomp_demoPlaybackState.timelineKnown == qfalse ||
         coduomp_demoPlaybackState.timelineEntryCount == 0 ||
-        coduo_cgameVm == NULL) {
+        cgvm == NULL) {
         return qfalse;
     }
 
@@ -641,7 +641,7 @@ static qboolean coduomp_demo_replay_to_time(int32_t targetTime)
     clc.timeDemoPreviousFrameTime = 0;
 
     (void)VM_Call(
-        coduo_cgameVm, CGVM_DEMO_REWIND,
+        cgvm, CGVM_DEMO_REWIND,
         (int32_t)((uint32_t)entry->messageNum - 1u),
         coduomp_demoPlaybackState.initialServerCommandSequence,
         clc.clientNum,
@@ -1224,11 +1224,11 @@ void SCR_DrawDemoPlaybackControls(void)
         (double)coduomp_demo_playback_speed());
 
     const float fixedAdvance = 6.0f;
-    const float textWidth = (float)rendererExports.TextWidth(
+    const float textWidth = (float)re.TextWidth(
         statusText, CODUOMP_DEMO_CONTROL_FONT, textScale, fixedAdvance, 0);
     const float textX = (640.0f - textWidth) * 0.5f;
     SCR_FillRect(24.0f, 426.0f, 592.0f, 52.0f, backgroundColor);
-    rendererExports.TextPaint(
+    re.TextPaint(
         textX, 441.0f, CODUOMP_DEMO_CONTROL_FONT, textScale,
         paused != qfalse ? pausedColor : playingColor, statusText,
         fixedAdvance, 0, CODUOMP_DEMO_CONTROL_TEXT_STYLE);
@@ -1281,9 +1281,9 @@ void SCR_DrawDemoPlaybackControls(void)
     (void)coduo_crt_snprintf(
         timeText, sizeof(timeText), "%s / %s",
         currentText, durationText);
-    const float timeWidth = (float)rendererExports.TextWidth(
+    const float timeWidth = (float)re.TextWidth(
         timeText, CODUOMP_DEMO_CONTROL_FONT, textScale, fixedAdvance, 0);
-    rendererExports.TextPaint(
+    re.TextPaint(
         (640.0f - timeWidth) * 0.5f, 473.0f,
         CODUOMP_DEMO_CONTROL_FONT, textScale, playingColor, timeText,
         fixedAdvance, 0, CODUOMP_DEMO_CONTROL_TEXT_STYLE);
@@ -1321,7 +1321,7 @@ void SCR_DrawDemoRecording(void)
     }
 
     CL_LookupColor('7', color);
-    rendererExports.TextPaint(
+    re.TextPaint(
         5.0f, 479.0f, SCR_DEMO_FONT, textScale, color, text,
         8.0f, 0, SCR_DEMO_TEXT_STYLE);
 }
@@ -1411,16 +1411,16 @@ void CL_Record_f(void)
     }
 
     if (Cmd_Argc() == 2) {
-        Q_strncpyz(cl_demoBaseName, Cmd_Argv(1),
-                   sizeof(cl_demoBaseName));
+        Q_strncpyz(demoName, Cmd_Argv(1),
+                   sizeof(demoName));
         Com_sprintf(path, sizeof(path), "demos/%s.dm_%d",
-                    cl_demoBaseName, CL_DEMO_PROTOCOL_VERSION);
+                    demoName, CL_DEMO_PROTOCOL_VERSION);
     } else {
         int32_t number = 0;
         do {
-            CL_DemoFilename(number, cl_demoBaseName);
+            CL_DemoFilename(number, demoName);
             Com_sprintf(path, sizeof(path), "demos/%s.dm_%d",
-                        cl_demoBaseName, CL_DEMO_PROTOCOL_VERSION);
+                        demoName, CL_DEMO_PROTOCOL_VERSION);
             if (FS_FileExists(path) == qfalse)
                 break;
             ++number;
@@ -1435,7 +1435,7 @@ void CL_Record_f(void)
     }
 
     clc.demoRecording = qtrue;
-    Q_strncpyz(clc.demoName, cl_demoBaseName, sizeof(clc.demoName));
+    Q_strncpyz(clc.demoName, demoName, sizeof(clc.demoName));
     clc.demoWaiting = qtrue;
 
     MSG_Init(&message, messageData, sizeof(messageData));
@@ -2097,7 +2097,7 @@ void CL_PlayDemo_f(void)
         return;
     }
 
-    if (sv_running->integer != 0) {
+    if (com_sv_running->integer != 0) {
         Com_Printf("listen server cannot play a demo.\n");
         return;
     }

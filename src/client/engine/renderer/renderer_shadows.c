@@ -35,12 +35,12 @@ _Static_assert(sizeof(renderer_shadow_edge_t) == 0x08,
  * 0x038137d8. Only the first half of the tessellation vertices may be used by
  * a shadow volume because its extruded copy occupies the second half. */
 static qboolean
-    rendererShadowTriangleFacing[R_MAX_SHADOW_TRIANGLES]; /* 0x027937d8 */
+    facing[R_MAX_SHADOW_TRIANGLES]; /* 0x027937d8 */
 static renderer_shadow_edge_t
     rendererShadowEdges[R_MAX_TESS_VERTICES]
                        [R_MAX_SHADOW_EDGES_PER_VERTEX]; /* 0x028137d8 */
 static int32_t
-    rendererShadowEdgeCounts[R_MAX_TESS_VERTICES]; /* 0x038137d8 */
+    numEdgeDefs[R_MAX_TESS_VERTICES]; /* 0x038137d8 */
 
 /* Source: CoDUOMP.exe 0x004e8710..0x004e8842.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e8710_004e8843.mcode.
@@ -128,7 +128,7 @@ void RB_ProjectionShadowDeform(void)
 void R_AddEdgeDef(int32_t firstVertex, int32_t secondVertex,
                   qboolean facing)
 {
-    const int32_t edgeCount = rendererShadowEdgeCounts[firstVertex];
+    const int32_t edgeCount = numEdgeDefs[firstVertex];
     renderer_shadow_edge_t *edge;
 
     if (edgeCount == R_MAX_SHADOW_EDGES_PER_VERTEX)
@@ -137,7 +137,7 @@ void R_AddEdgeDef(int32_t firstVertex, int32_t secondVertex,
     edge = &rendererShadowEdges[firstVertex][edgeCount];
     edge->secondVertex = secondVertex;
     edge->facing = facing;
-    rendererShadowEdgeCounts[firstVertex] = edgeCount + 1;
+    numEdgeDefs[firstVertex] = edgeCount + 1;
 }
 
 /* Source: CoDUOMP.exe 0x004e7e50..0x004e81d1.
@@ -153,7 +153,7 @@ void R_RenderShadowEdges(void)
          firstVertex < tess.vertexCount;
          ++firstVertex) {
         const int32_t edgeCount =
-            rendererShadowEdgeCounts[firstVertex];
+            numEdgeDefs[firstVertex];
 
         for (int32_t edgeIndex = 0;
              edgeIndex < edgeCount;
@@ -167,7 +167,7 @@ void R_RenderShadowEdges(void)
 
             for (int32_t reverseIndex = 0;
                  reverseIndex <
-                     rendererShadowEdgeCounts[edge->secondVertex];
+                     numEdgeDefs[edge->secondVertex];
                  ++reverseIndex) {
                 const renderer_shadow_edge_t *reverseEdge =
                     &rendererShadowEdges[edge->secondVertex][reverseIndex];
@@ -241,8 +241,8 @@ void RB_ShadowTessEnd(void)
         back[2] = front[2] - extrusion[2];
     }
 
-    memset(rendererShadowEdgeCounts, 0,
-           (size_t)tess.vertexCount * sizeof(rendererShadowEdgeCounts[0]));
+    memset(numEdgeDefs, 0,
+           (size_t)tess.vertexCount * sizeof(numEdgeDefs[0]));
 
     for (int32_t triangleIndex = 0;
          triangleIndex < tess.indexCount / 3;
@@ -264,7 +264,7 @@ void RB_ShadowTessEnd(void)
         vec3_t firstToThird;
         vec3_t normal;
         float facingDot;
-        qboolean facing;
+        qboolean triangleFacing;
 
         firstToSecond[0] = second[0] - first[0];
         firstToSecond[1] = second[1] - first[1];
@@ -286,15 +286,15 @@ void RB_ShadowTessEnd(void)
         facingDot = (WIDE_FLOAT)normal[2] * lightDirection[2] +
                     (WIDE_FLOAT)normal[1] * lightDirection[1] +
                     (WIDE_FLOAT)normal[0] * lightDirection[0];
-        facing = facingDot > 0.0f ? qtrue : qfalse;
-        rendererShadowTriangleFacing[triangleIndex] = facing;
+        triangleFacing = facingDot > 0.0f ? qtrue : qfalse;
+        facing[triangleIndex] = triangleFacing;
 
         R_AddEdgeDef(firstIndex, secondIndex,
-                     rendererShadowTriangleFacing[triangleIndex]);
+                     facing[triangleIndex]);
         R_AddEdgeDef(secondIndex, thirdIndex,
-                     rendererShadowTriangleFacing[triangleIndex]);
+                     facing[triangleIndex]);
         R_AddEdgeDef(thirdIndex, firstIndex,
-                     rendererShadowTriangleFacing[triangleIndex]);
+                     facing[triangleIndex]);
     }
 
     GL_Bind(tr.whiteImage);

@@ -85,7 +85,7 @@ qboolean rendererWin32FullscreenModeSet;
 static int32_t coduompRendererDisplayIndex;
 #if defined(_WIN32)
 static renderer_pixel_format_descriptor_t rendererWin32PixelFormat;
-static qboolean rendererWin32WindowClassRegistered;
+static qboolean s_classRegistered;
 static int32_t coduompRendererDisplayX;
 static int32_t coduompRendererDisplayY;
 /* NOT_FROM_ORIGINAL_SOURCE: retain the exact device and desktop mode across
@@ -561,7 +561,7 @@ qboolean GLW_CreateWindow(const char *driverName, int32_t width,
         "CoD:United Offensive Multiplayer";
     (void)driverName;
 
-    if (rendererWin32WindowClassRegistered == qfalse) {
+    if (s_classRegistered == qfalse) {
         WNDCLASSA windowClass = {0};
         windowClass.lpfnWndProc =
             rendererWin32WindowProcedure;
@@ -576,7 +576,7 @@ qboolean GLW_CreateWindow(const char *driverName, int32_t width,
             ri.Error(ERR_FATAL,
                      "EXE_ERR_COULDNT_REGISTER_WINDOW");
         }
-        rendererWin32WindowClassRegistered = qtrue;
+        s_classRegistered = qtrue;
         ri.Printf(R_PRINT_ALL, "...registered window class\n");
     }
 

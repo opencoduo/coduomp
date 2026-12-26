@@ -1,7 +1,7 @@
 /* Mutable cgame objects whose retail initial state is supplied by mapping a
  * fresh uo_cgame_mp_x86.dll image rather than by CG_Init's six REP-STOS clears.
  * Included only by cgame_compat_reset_module_load_state. */
-CG_ZERO_LOAD_OBJECT(cg_trapStringBufferA);
+CG_ZERO_LOAD_OBJECT(cg_trapStringBuffer1);
 CG_ZERO_LOAD_OBJECT(cg_trapStringBufferB);
 CG_ZERO_LOAD_OBJECT(com_parseSessions);
 CG_ZERO_LOAD_OBJECT(com_numParseSessions);
@@ -99,13 +99,13 @@ CG_ZERO_LOAD_OBJECT(memoryPool);
 CG_ZERO_LOAD_OBJECT(strPool);
 CG_ZERO_LOAD_OBJECT(allocPoint);
 CG_ZERO_LOAD_OBJECT(outOfMemory);
-CG_ZERO_LOAD_OBJECT(ui_scrollInfo);
+CG_ZERO_LOAD_OBJECT(scrollInfo);
 CG_ZERO_LOAD_OBJECT(pc_sourceErrorMessage);
 CG_ZERO_LOAD_OBJECT(captureFunc);
 CG_ZERO_LOAD_OBJECT(captureData);
 CG_ZERO_LOAD_OBJECT(captureItem);
 CG_ZERO_LOAD_OBJECT(DC);
-CG_ZERO_LOAD_OBJECT(g_uiDCInstance);
+CG_ZERO_LOAD_OBJECT(cgDC);
 CG_ZERO_LOAD_OBJECT(g_waitingForKey);
 CG_ZERO_LOAD_OBJECT(g_editingField);
 CG_ZERO_LOAD_OBJECT(g_bindItem);
@@ -117,9 +117,9 @@ CG_ZERO_LOAD_OBJECT(lastListBoxClickTime);
 CG_ZERO_LOAD_OBJECT(strPoolIndex);
 CG_ZERO_LOAD_OBJECT(strHandleCount);
 CG_ZERO_LOAD_OBJECT(inHandleKey);
-CG_ZERO_LOAD_OBJECT(itemKeywordHashTable);
+CG_ZERO_LOAD_OBJECT(itemParseKeywordHash);
 CG_ZERO_LOAD_OBJECT(Menus);
-CG_ZERO_LOAD_OBJECT(menuKeywordHashTable);
+CG_ZERO_LOAD_OBJECT(menuParseKeywordHash);
 CG_ZERO_LOAD_OBJECT(menuStack);
 CG_ZERO_LOAD_OBJECT(cg_brassEffectOrigin);
 CG_ZERO_LOAD_OBJECT(ui_unreferencedAggregateStorage);
@@ -130,7 +130,7 @@ CG_ZERO_LOAD_OBJECT(cg_freeMarkPolys);
 CG_ZERO_LOAD_OBJECT(cg_markPolys);
 CG_ZERO_LOAD_OBJECT(cg_activeMarkPolys);
 CG_ZERO_LOAD_OBJECT(cg_entities);
-CG_ZERO_LOAD_OBJECT(cg_weaponInfos);
+CG_ZERO_LOAD_OBJECT(cg_weapons);
 CG_ZERO_LOAD_OBJECT(cg_items);
 CG_ZERO_LOAD_OBJECT(bgs);
 

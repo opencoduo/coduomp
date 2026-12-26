@@ -32,7 +32,7 @@
 //   cg.predictedPlayerState.clips[clipIndex]  (0x304834f8) — in-clip ammo
 //   cg.predictedPlayerState.ammo[ammoIndex]   (0x304832f8) — reserve ammo
 //   bg_weaponInfos[weapon] (0x30134cd8) — weaponInfo_t*, for clipIndex/ammoIndex
-//   cg_weaponSelect_vmCvar.integer (0x3044034c) — the currently-selected weapon index
+//   cg_weaponSelect.integer (0x3044034c) — the currently-selected weapon index
 qboolean CG_SelectFirstWeaponInSlot(int32_t forward, int32_t requireAmmo)
 {
     /* 0x30047820..0x30047837: pick the sweep direction and starting slot.
@@ -76,11 +76,11 @@ qboolean CG_SelectFirstWeaponInSlot(int32_t forward, int32_t requireAmmo)
             if (qualifies) {
                 /* 0x3004787e MOVSX EAX,byte[ECX + cg.predictedPlayerState.weaponSlots]:
                  * re-read the slot's weapon index (sign-extended).
-                 * 0x30047885 MOV ECX,cg_weaponSelect_vmCvar.integer.
+                 * 0x30047885 MOV ECX,cg_weaponSelect.integer.
                  * 0x3004788b CALL CG_FinishWeaponChange(weapon, currentWeapon).
                  * 0x30047891 MOV EAX,1: return qtrue. */
                 CG_FinishWeaponChange((int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slot],
-                                     cg_weaponSelect_vmCvar.integer);
+                                     cg_weaponSelect.integer);
                 return qtrue;
             }
         }

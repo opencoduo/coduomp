@@ -203,10 +203,10 @@ extern cvar_t *fs_debug;
 extern fs_dir_file_list_t *fs_dirFileLists;
 extern int32_t fs_fakeChkSum;
 extern cvar_t *fs_game;
-extern char fs_gameDirVar[FS_PACK_NAME_SIZE];
-extern char fs_currentGameDir[FS_PACK_NAME_SIZE];
+extern char fs_levelgamedir[FS_PACK_NAME_SIZE];
+extern char fs_gamedir[FS_PACK_NAME_SIZE];
 extern cvar_t *fs_homepath;
-extern cvar_t *fs_ignoreLocalized;
+extern cvar_t *fs_skipLocalized;
 extern int fs_languageNameBufferIndex;
 extern char fs_languageNameBuffers[FS_LANGUAGE_NAME_BUFFER_COUNT]
                                    [FS_LANGUAGE_NAME_BUFFER_SIZE];
@@ -219,12 +219,12 @@ extern char *fs_serverPakNames[FS_MAX_SERVER_PAKS];
 extern char *fs_serverReferencedPakNames[FS_MAX_SERVER_PAKS];
 extern int32_t fs_serverPaks[FS_MAX_SERVER_PAKS];
 extern int32_t fs_serverReferencedPaks[FS_MAX_SERVER_PAKS];
-extern char fs_savedBasePath[FS_PACK_NAME_SIZE];
-extern char fs_savedGame[FS_PACK_NAME_SIZE];
+extern char lastValidBase[FS_PACK_NAME_SIZE];
+extern char lastValidGame[FS_PACK_NAME_SIZE];
 extern searchpath_t *fs_searchpaths;
 extern fileHandleData_t fs_handleFiles[FS_HANDLE_COUNT];
 extern int32_t hunk_logFile;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 
 void FS_CheckFileSystemStarted(void);
 void FS_BuildOSPath(const char *base, const char *game, const char *qpath,

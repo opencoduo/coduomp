@@ -12,8 +12,8 @@ console_message_window_t con_miniConsoleWindow;
 /* Original Win32 record is at 0x04e3cdb4. */
 console_message_window_t con_subtitleWindow;
 /* Registered by the client common initialization; original pointer
- * 0x04929080 and cvar name "cl_running" are both directly referenced. */
-cvar_t *cl_running;
+ * 0x04929080 and cvar name "com_cl_running" are both directly referenced. */
+cvar_t *com_cl_running;
 
 /* NOT_FROM_ORIGINAL_SOURCE: the separately emitted Con_ClearMessageWindow
  * multiplies lineCapacity by four before its memset-shaped clear. Its inlined
@@ -106,13 +106,13 @@ void Con_ClearSubtitles(void)
  * Name and signature: exact same-module Mac symbol Con_Close. */
 void Con_Close(void)
 {
-    if (cl_running->integer == 0)
+    if (com_cl_running->integer == 0)
         return;
 
-    memset(con_inputField.buffer, 0, sizeof(con_inputField.buffer));
-    con_inputField.cursor = 0;
-    con_inputField.scroll = 0;
-    con_inputField.widthInChars = CON_INPUT_BUFFER_SIZE;
+    memset(g_consoleField.buffer, 0, sizeof(g_consoleField.buffer));
+    g_consoleField.cursor = 0;
+    g_consoleField.scroll = 0;
+    g_consoleField.widthInChars = CON_INPUT_BUFFER_SIZE;
 
     Con_ClearNotify();
     /* The shared mini-console clear applies the original-bug capacity guard. */

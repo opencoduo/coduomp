@@ -81,7 +81,7 @@ void Field_Draw(console_input_field_t *field, int32_t x, int32_t y)
     if (field->widthInChars == 0)
         field->widthInChars = FIELD_DEFAULT_VISIBLE_CHARS;
 
-    rendererExports.TextPaintWithCursor(
+    re.TextPaintWithCursor(
         drawX, drawY, fontHandle, scale, color, visibleText,
         field->cursor - field->scroll, cursorCharacter, fixedAdvance,
         field->widthInChars, textStyle);
@@ -113,7 +113,7 @@ void Field_KeyDownEvent(console_input_field_t *field, int32_t key)
     const int32_t length = (int32_t)strlen(field->buffer);
 
     if ((key == K_INS || key == K_KP_INS) &&
-        keyStates[K_SHIFT].down != qfalse) {
+        keys[K_SHIFT].down != qfalse) {
         Field_Paste(field);
     } else if (key == K_DEL) {
         if (field->cursor < length) {
@@ -125,7 +125,7 @@ void Field_KeyDownEvent(console_input_field_t *field, int32_t key)
         if (field->cursor < length)
             ++field->cursor;
 
-        if (keyStates[K_CTRL].down != qfalse) {
+        if (keys[K_CTRL].down != qfalse) {
             while (field->cursor < length && coduo_crt_isalnum(
                        (int32_t)(signed char)field->buffer[field->cursor])) {
                 ++field->cursor;
@@ -139,7 +139,7 @@ void Field_KeyDownEvent(console_input_field_t *field, int32_t key)
         if (field->cursor > 0)
             --field->cursor;
 
-        if (keyStates[K_CTRL].down != qfalse) {
+        if (keys[K_CTRL].down != qfalse) {
             while (field->cursor > 0 && coduo_crt_isalnum(
                        (int32_t)(signed char)field->buffer[field->cursor - 1])) {
                 --field->cursor;
@@ -150,17 +150,17 @@ void Field_KeyDownEvent(console_input_field_t *field, int32_t key)
             field->scroll = field->cursor;
     } else if (key == K_HOME ||
                (coduo_crt_tolower(key) == 'a' &&
-                keyStates[K_CTRL].down != qfalse)) {
+                keys[K_CTRL].down != qfalse)) {
         field->cursor = 0;
     } else if (key == K_END ||
                (coduo_crt_tolower(key) == 'e' &&
-                keyStates[K_CTRL].down != qfalse)) {
+                keys[K_CTRL].down != qfalse)) {
         field->cursor = length;
     } else if (key == K_INS) {
         key_overstrikeMode = key_overstrikeMode == qfalse ? qtrue : qfalse;
     }
 
-    if (coduo_uiVm != NULL)
+    if (uivm != NULL)
         Field_AdjustScroll(field);
 }
 
@@ -186,7 +186,7 @@ void Field_AdjustScroll(console_input_field_t *field)
         fontHandle = 5;
     }
 
-    if ((float)rendererExports.TextWidth(field->buffer, fontHandle, scale,
+    if ((float)re.TextWidth(field->buffer, fontHandle, scale,
                                           fixedAdvance, 0) < availableWidth) {
         field->scroll = 0;
         field->widthInChars = SEH_PrintStrlen(field->buffer);
@@ -195,7 +195,7 @@ void Field_AdjustScroll(console_input_field_t *field)
 
     if (availableWidth > 0.0f) {
         while (field->scroll > 0 &&
-               (float)rendererExports.TextWidth(
+               (float)re.TextWidth(
                    &field->buffer[field->scroll - 1], fontHandle, scale,
                    fixedAdvance, 0) < availableWidth) {
             --field->scroll;
@@ -204,9 +204,9 @@ void Field_AdjustScroll(console_input_field_t *field)
 
     for (;;) {
         int32_t visibleWidth =
-            rendererExports.TextWidth(&field->buffer[field->scroll],
+            re.TextWidth(&field->buffer[field->scroll],
                                       fontHandle, scale, fixedAdvance, 0) -
-            rendererExports.TextWidth(&field->buffer[field->cursor],
+            re.TextWidth(&field->buffer[field->cursor],
                                       fontHandle, scale, fixedAdvance, 0);
 
         if (visibleWidth < 0) {
@@ -228,7 +228,7 @@ void Field_AdjustScroll(console_input_field_t *field)
 
         if (availableWidth > 0.0f) {
             while (field->widthInChars < remainingLength &&
-                   (float)rendererExports.TextWidth(
+                   (float)re.TextWidth(
                        &field->buffer[field->scroll], fontHandle, scale,
                        fixedAdvance, field->widthInChars + 1) <
                        availableWidth) {

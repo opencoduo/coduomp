@@ -25,8 +25,8 @@ static void coduomp_script_notify_mark_dead_thread(uint16_t thread)
     /* The original clears only the low nibble (AND ~0xf at 0x00483ca4 /
      * 0x00483dfb) before setting DEAD_THREAD, not the full 0x1f type mask;
      * identical final state but match the instruction. */
-    script_variableNodes[thread].packedTypeIndex &= 0xfffffff0u;
-    script_variableNodes[thread].packedTypeIndex |=
+    script_varNodes[thread].packedTypeIndex &= 0xfffffff0u;
+    script_varNodes[thread].packedTypeIndex |=
         SCRIPT_VAR_DEAD_THREAD;
 }
 
@@ -300,7 +300,7 @@ void VM_ArchiveStack(int32_t valueCount, script_codepos_t codePos,
     uint16_t stackSlot =
         script_variableIndirections[stackIndirection].valueIndex;
     script_variable_node_t *stackNode =
-        &script_variableNodes[stackSlot];
+        &script_varNodes[stackSlot];
     stackNode->payload.valuePayload = (uintptr_t)frame;
     stackNode->packedTypeIndex |= SCRIPT_VAR_STACK;
 }
@@ -314,8 +314,8 @@ void Scr_InitSystem(uint32_t unused, uint32_t time)
 
     script_timeArrayHandle = AllocObject();
     script_pauseArrayHandle = Scr_AllocArray();
-    script_levelHandle = AllocObject();
-    script_gameHandle = AllocObject();
+    script_levelObject = AllocObject();
+    script_gameObject = AllocObject();
     script_currentTimeKey = time & SCRIPT_NOTIFY_TIME_KEY_MASK;
 }
 
@@ -346,13 +346,13 @@ void Scr_ShutdownSystem(uint8_t unused)
         RemoveRefToObject(objectHandle);
     }
 
-    ClearObject(script_levelHandle);
-    RemoveRefToObject(script_levelHandle);
-    script_levelHandle = 0;
+    ClearObject(script_levelObject);
+    RemoveRefToObject(script_levelObject);
+    script_levelObject = 0;
 
-    ClearObject(script_gameHandle);
-    RemoveRefToObject(script_gameHandle);
-    script_gameHandle = 0;
+    ClearObject(script_gameObject);
+    RemoveRefToObject(script_gameObject);
+    script_gameObject = 0;
 
     ClearObject(script_timeArrayHandle);
     RemoveRefToObject(script_timeArrayHandle);
@@ -418,7 +418,7 @@ void VM_TerminateStack(uint16_t objectHandle)
 
     if (stackSlot != 0) {
         VariableStackBuffer *frame = (VariableStackBuffer *)
-            script_variableNodes[stackSlot].payload.valuePayload;
+            script_varNodes[stackSlot].payload.valuePayload;
         VM_TerminateStackInternal(objectHandle, frame);
         return;
     }
@@ -434,7 +434,7 @@ void VM_TerminateStack(uint16_t objectHandle)
 void VM_CancelNotify(uint16_t objectHandle, uint16_t waitThread)
 {
     uint16_t notifyName = (uint16_t)(
-        script_variableNodes[waitThread].packedTypeIndex >> 8);
+        script_varNodes[waitThread].packedTypeIndex >> 8);
 
     ClearThreadNotifyName(waitThread);
 
@@ -443,14 +443,14 @@ void VM_CancelNotify(uint16_t objectHandle, uint16_t waitThread)
     uint16_t waitSlot =
         script_variableIndirections[waitIndirection].valueIndex;
     uint16_t waitRoot = (uint16_t)
-        script_variableNodes[waitSlot].payload.valuePayload;
+        script_varNodes[waitSlot].payload.valuePayload;
 
     uint16_t notifyIndirection =
         FindVariableIndexInternal(waitRoot, notifyName);
     uint16_t notifySlot =
         script_variableIndirections[notifyIndirection].valueIndex;
     uint16_t notifyBucket = (uint16_t)
-        script_variableNodes[notifySlot].payload.valuePayload;
+        script_varNodes[notifySlot].payload.valuePayload;
 
     RemoveObjectVariable(notifyBucket, waitThread);
     if (GetArraySize(notifyBucket) == 0) {
@@ -477,8 +477,8 @@ void VM_Terminate(uint16_t objectHandle)
     }
 
     VariableStackBuffer *frame = (VariableStackBuffer *)
-        script_variableNodes[stackSlot].payload.valuePayload;
-    uint16_t ownerHandle = script_variableNodes[objectHandle]
+        script_varNodes[stackSlot].payload.valuePayload;
+    uint16_t ownerHandle = script_varNodes[objectHandle]
                                .payload.halves.parentHandle;
 
     uint16_t pauseOwnerIndirection = FindVariableIndexInternal(
@@ -488,7 +488,7 @@ void VM_Terminate(uint16_t objectHandle)
         script_variableIndirections[pauseOwnerIndirection].valueIndex;
     if (pauseOwnerSlot != 0) {
         uint16_t pauseOwnerBucket = (uint16_t)
-            script_variableNodes[pauseOwnerSlot].payload.valuePayload;
+            script_varNodes[pauseOwnerSlot].payload.valuePayload;
         uint16_t pauseThreadIndirection = FindVariableIndexInternal(
             pauseOwnerBucket,
             SCRIPT_NOTIFY_OBJECT_NAME_BASE + objectHandle);
@@ -497,7 +497,7 @@ void VM_Terminate(uint16_t objectHandle)
 
         if (pauseThreadSlot != 0) {
             uint16_t waitObject = (uint16_t)
-                script_variableNodes[pauseThreadSlot]
+                script_varNodes[pauseThreadSlot]
                     .payload.valuePayload;
 
             VM_CancelNotify(waitObject, objectHandle);
@@ -519,7 +519,7 @@ void VM_Terminate(uint16_t objectHandle)
     uint16_t timeSlot =
         script_variableIndirections[timeIndirection].valueIndex;
     uint16_t timeBucket = (uint16_t)
-        script_variableNodes[timeSlot].payload.valuePayload;
+        script_varNodes[timeSlot].payload.valuePayload;
 
     AddRefToObject(objectHandle);
     RemoveObjectVariable(timeBucket, objectHandle);
@@ -544,7 +544,7 @@ void VM_Notify(uint16_t objectHandle, uint16_t notifyName,
         return;
     }
     uint16_t waitRoot = (uint16_t)
-        script_variableNodes[waitSlot].payload.valuePayload;
+        script_varNodes[waitSlot].payload.valuePayload;
 
     uint16_t notifyIndirection =
         FindVariableIndexInternal(waitRoot, notifyName);
@@ -554,14 +554,14 @@ void VM_Notify(uint16_t objectHandle, uint16_t notifyName,
         return;
     }
     uint16_t notifyBucket = (uint16_t)
-        script_variableNodes[notifySlot].payload.valuePayload;
+        script_varNodes[notifySlot].payload.valuePayload;
     AddRefToObject(notifyBucket);
 
     uint16_t child = FindNextSibling(notifyBucket);
     while (child != 0) {
         uint16_t waitThread = (uint16_t)(
-            script_variableNodes[child].packedTypeIndex >> 8);
-        uint16_t parentHandle = script_variableNodes[waitThread]
+            script_varNodes[child].packedTypeIndex >> 8);
+        uint16_t parentHandle = script_varNodes[waitThread]
                                     .payload.halves.parentHandle;
 
         uint16_t pauseSlot = FindObjectVariable(
@@ -588,7 +588,7 @@ void VM_Notify(uint16_t objectHandle, uint16_t notifyName,
         }
 
         script_variable_node_t *stackNode =
-            &script_variableNodes[stackSlot];
+            &script_varNodes[stackSlot];
         VariableStackBuffer *frame = (VariableStackBuffer *)
             stackNode->payload.valuePayload;
         qboolean appendArgs;
@@ -643,14 +643,14 @@ void ScriptNotify_StopAllWaiters(uint16_t objectHandle)
         }
 
         uint16_t waitRoot = (uint16_t)
-            script_variableNodes[waitSlot].payload.valuePayload;
+            script_varNodes[waitSlot].payload.valuePayload;
         uint16_t notifySlot = FindNextSibling(waitRoot);
         if (notifySlot == 0) {
             return;
         }
 
         uint16_t notifyBucket = (uint16_t)
-            script_variableNodes[notifySlot].payload.valuePayload;
+            script_varNodes[notifySlot].payload.valuePayload;
         uint16_t waiterSlot =
             FindNextSibling(notifyBucket);
         if (waiterSlot == 0) {
@@ -668,7 +668,7 @@ void ScriptNotify_StopAllWaiters(uint16_t objectHandle)
         if (stackSlot != 0) {
             VariableStackBuffer *frame =
                 (VariableStackBuffer *)
-                    script_variableNodes[stackSlot]
+                    script_varNodes[stackSlot]
                         .payload.valuePayload;
             VM_TerminateStackInternal(waitingThread, frame);
         } else {
@@ -702,7 +702,7 @@ void VM_TerminateTime(uint16_t threadList)
         if (stackSlot != 0) {
             VariableStackBuffer *frame =
                 (VariableStackBuffer *)
-                    script_variableNodes[stackSlot]
+                    script_varNodes[stackSlot]
                         .payload.valuePayload;
             VM_TerminateStackInternal(thread, frame);
         } else {
@@ -737,7 +737,7 @@ void VM_Resume(uint16_t threadList)
             script_variableIndirections[stackIndirection].valueIndex;
         VariableStackBuffer *frame =
             (VariableStackBuffer *)
-                script_variableNodes[stackSlot].payload.valuePayload;
+                script_varNodes[stackSlot].payload.valuePayload;
 
         RemoveVariable(objectHandle,
                                    SCRIPT_NOTIFY_STACK_KEY);
@@ -756,13 +756,13 @@ void VM_Resume(uint16_t threadList)
             ++frameValue;
 
             if (stackTop->type == SCRIPT_VAR_CODEPOS) {
-                script_callStackCodepos[script_callStackDepth] =
+                script_returnStack[script_callStackDepth] =
                     (uint8_t *)stackTop->payload;
                 ++script_callStackDepth;
             }
         }
 
-        script_callStackCodepos[script_callStackDepth] = codePos;
+        script_returnStack[script_callStackDepth] = codePos;
         ++script_callStackDepth;
 
         MT_Free(frame,

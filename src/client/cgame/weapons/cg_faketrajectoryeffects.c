@@ -46,13 +46,13 @@ void CG_FakeTrajectoryEffects(int32_t entityNum, int32_t weaponIndex,
     centity_t *cent = &cg_entities[entityNum];
     struct DObj_s *dobjHandle = trap_GetDObj(entityNum);
     weaponInfo_t *weapon = bg_weaponInfos[weaponIndex];
-    float tracerChance = cg_tracerchance_vmCvar.value;
+    float tracerChance = cg_tracerChance.value;
 
     if (weapon != NULL &&
         (weapon->ammoType == WEAPON_AMMO_TYPE_LMG ||
          weapon->ammoType == WEAPON_AMMO_TYPE_HMG ||
          weapon->ammoType == WEAPON_AMMO_TYPE_UMG)) {
-        tracerChance = cg_tracerchancelmg_vmCvar.value;
+        tracerChance = cg_tracerChanceLMG.value;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */

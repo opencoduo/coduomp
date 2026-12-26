@@ -142,7 +142,7 @@ static void coduomp_console_draw_glyph_compat(float x, float y,
 {
     char text[2] = {(char)character, '\0'};
 
-    rendererExports.TextPaint(
+    re.TextPaint(
         x, y + (float)CODUOMP_CONSOLE_GLYPH_HEIGHT,
         CODUOMP_CONSOLE_TEXT_FONT, CODUOMP_CONSOLE_TEXT_SCALE,
         color, text, (float)CODUOMP_CONSOLE_GLYPH_WIDTH,
@@ -166,18 +166,18 @@ static void coduomp_console_draw_input_compat(float visibleHeight)
         return;
     }
 
-    if (con_inputField.cursor > maximumVisible)
-        firstCharacter = con_inputField.cursor - maximumVisible;
+    if (g_consoleField.cursor > maximumVisible)
+        firstCharacter = g_consoleField.cursor - maximumVisible;
 
-    rendererExports.SetColor(con_miniconColor);
+    re.SetColor(con_miniconColor);
     coduomp_console_draw_glyph_compat(
         (float)CODUOMP_CONSOLE_GLYPH_WIDTH, y, ']', color);
-    rendererExports.TextPaintWithCursor(
+    re.TextPaintWithCursor(
         (float)(CODUOMP_CONSOLE_GLYPH_WIDTH * 2),
         y + (float)CODUOMP_CONSOLE_GLYPH_HEIGHT,
         CODUOMP_CONSOLE_TEXT_FONT, CODUOMP_CONSOLE_TEXT_SCALE,
-        color, &con_inputField.buffer[firstCharacter],
-        con_inputField.cursor - firstCharacter,
+        color, &g_consoleField.buffer[firstCharacter],
+        g_consoleField.cursor - firstCharacter,
         key_overstrikeMode != qfalse
             ? CODUOMP_CONSOLE_FIXED_OVERSTRIKE_CURSOR
             : CODUOMP_CONSOLE_FIXED_INSERT_CURSOR,
@@ -243,7 +243,7 @@ static void coduomp_console_draw_solid_compat(float fraction)
         const int32_t versionLength = (int32_t)strlen(version);
 
         CL_LookupColor('7', color);
-        rendererExports.TextPaint(
+        re.TextPaint(
             virtualWidth -
                 (float)(versionLength * CODUOMP_CONSOLE_GLYPH_WIDTH),
             visibleHeight - 2.0f,
@@ -259,7 +259,7 @@ static void coduomp_console_draw_solid_compat(float fraction)
 
     if (con.displayLine != con.currentLine) {
         CL_LookupColor('7', color);
-        rendererExports.SetColor(color);
+        re.SetColor(color);
         for (int32_t column = 0; column < con.lineWidth;
              column += CODUOMP_CONSOLE_BACKSCROLL_STEP) {
             coduomp_console_draw_glyph_compat(
@@ -288,7 +288,7 @@ static void coduomp_console_draw_solid_compat(float fraction)
 
             textRow = displayLine % con.totalLines;
             text = &con.text[textRow * con.lineWidth];
-            rendererExports.TextConsolePaint(
+            re.TextConsolePaint(
                 (float)CODUOMP_CONSOLE_GLYPH_WIDTH,
                 (float)(y + CODUOMP_CONSOLE_GLYPH_HEIGHT),
                 CODUOMP_CONSOLE_TEXT_FONT, CODUOMP_CONSOLE_TEXT_SCALE,
@@ -298,7 +298,7 @@ static void coduomp_console_draw_solid_compat(float fraction)
     }
 
     coduomp_console_draw_input_compat(visibleHeight);
-    rendererExports.SetColor(NULL);
+    re.SetColor(NULL);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: default-build replacement for Con_DrawConsole.

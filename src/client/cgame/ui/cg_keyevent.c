@@ -16,7 +16,7 @@
 //   300327b8  down keys -> CALL CG_ScrollScoreboardDown, then return qtrue.
 //   300327c3  up keys   -> inline scroll-up:
 //                 MOV EAX,[cg.scoreboardScrollPos]; TEST EAX,EAX; JLE done  (signed <= 0)
-//                 SUB EAX,[cg_scoreboardScrollStep_vmCvar.integer]; store;
+//                 SUB EAX,[cg_scoreboardScrollStep.integer]; store;
 //                 JNS done  (signed: keep when result >= 0)
 //                 else store 0; done -> return qtrue.
 //   The rejected size-matched header guess "Com_ParseOnLine" (char *(void*)) does
@@ -55,7 +55,7 @@ qboolean CG_KeyInterceptEvent(int32_t key, qboolean down)
              * modulo-2^32 arithmetic even when the signed result wraps. */
             cg.scoreboardScrollPos = coduo_int32_from_bits(
                 (uint32_t)cg.scoreboardScrollPos -
-                (uint32_t)cg_scoreboardScrollStep_vmCvar.integer);
+                (uint32_t)cg_scoreboardScrollStep.integer);
             /* 0x300327d7: JNS -> clamp a negative result up to the top line. */
             if (cg.scoreboardScrollPos < 0) {
                 cg.scoreboardScrollPos = 0;

@@ -159,10 +159,10 @@ void BG_ParseConditionBits(char **text_pp, bg_indexed_string_t *stringTable,
  * `reference` and return a pointer to the static result buffer cg_translatedString
  * (0x300d9888). It asks the engine via cgame_syscall(CG_SE_TRANSLATE_REFERENCE / 0x38,
  * reference); a nonzero return is the engine-owned translated string and is
- * returned directly. On a miss the behavior is gated by cl_languagewarnings_vmCvar.integer:
+ * returned directly. On a miss the behavior is gated by cg_languagewarnings.integer:
  *   - flag == 0: silently return a plain copy of `reference` in cg_translatedString.
  *   - flag != 0: emit a diagnostic (fatal BG_AnimParseError(7,...) when
- *     cl_languagewarningsaserrors_vmCvar.integer is set, else a Com_Printf "^3WARNING: Could not
+ *     cg_languagewarningsaserrors.integer is set, else a Com_Printf "^3WARNING: Could not
  *     translate %s string \"%s\"\n" — %s = domain, %s = reference) and return an
  *     "^1UNLOCALIZED(^7" + reference + "^1)^7" placeholder built in cg_translatedString.
  * `domain` is used only as the first %s of the diagnostics (every call site passes
@@ -178,7 +178,7 @@ void BG_ParseConditionBits(char **text_pp, bg_indexed_string_t *stringTable,
  * voice-chat string reference. Tries cgame_syscall(CG_SE_TRANSLATE_REFERENCE, string); on a hit
  * returns the engine string, on a miss returns either a plain copy of the input or
  * an "^1UNLOCALIZED(^7...^1)^7" placeholder (in cg_translatedVoiceChatString),
- * gated by cl_languagewarnings_vmCvar.integer / cl_languagewarningsaserrors_vmCvar.integer. Reconstructed
+ * gated by cg_languagewarnings.integer / cg_languagewarningsaserrors.integer. Reconstructed
  * from its .mcode; name from the same-module PPC bank and the "voice chat string"
  * .rdata diagnostics. Input string arrives in EAX at the call site.
  */
@@ -224,7 +224,7 @@ WIDE_FLOAT CG_Cvar_Get(const char *name);
  * when the config slot is empty), then tries cgame_syscall(CG_SE_TRANSLATE_REFERENCE, raw); on a
  * hit returns the engine string, on a miss returns either a plain copy of the raw
  * string or an "^1UNLOCALIZED(^7...^1)^7" placeholder in cg_translatedLocationString,
- * gated by cl_languagewarnings_vmCvar.integer / cl_languagewarningsaserrors_vmCvar.integer. Reconstructed
+ * gated by cg_languagewarnings.integer / cg_languagewarningsaserrors.integer. Reconstructed
  * from its .mcode; name from the same-module PPC bank and the "map location string"
  * .rdata diagnostics. Location index arrives in EAX at the call site; the mechanical
  * size-guess "Menus_RemoveFromStack" is rejected. */
@@ -280,7 +280,7 @@ void CG_Fade(int32_t startTime, int32_t durationMs, int32_t numerator255);
 void CG_DrawFlashFade(void);
 /*
  * CG_GetViewFov (0x3003ffc0) — compute the current view field of view (degrees),
- * returned as a float. Clamps the base FOV (cg_fov_vmCvar.value) to [80, 160] degrees,
+ * returned as a float. Clamps the base FOV (cg_fov.value) to [80, 160] degrees,
  * forces 90 degrees in game mode 5 (cg.predictedPlayerState.pmType), and — when the local player's
  * entityStateFlags bit EF_IN_VEHICLE is set (a vehicle/turret view) —
  * blends the FOV toward the current weapon's adsZoomFov by the predicted ADS
@@ -533,7 +533,7 @@ void CG_PlayADSAnim(int32_t activeAnimIndex, intptr_t animTree);
  * running. The anim-state value 0 (idle) instead scans all 21 XModel anims via
  * CG_XANIM_HAS_FINISHED and defers (lastRunAnim=-1) until they have all finished. Unknown
  * states log via Com_Printf. Register ABI proven from the sole caller
- * (BG_PlayerStateToEntityState path, 0x30046641): ps in EDI, &cg_weaponInfos[weapon]
+ * (BG_PlayerStateToEntityState path, 0x30046641): ps in EDI, &cg_weapons[weapon]
  * the single cdecl stack arg (plain RET, caller-cleaned). The mechanical size-guess
  * "CG_ResetEntity" is rejected: the format string at 0x3007abc4 is
  * "CG_WeaponRunXModelAnims: Unknown weapon animation %i\n", naming the function.
@@ -607,8 +607,8 @@ void CG_ParseServerinfo(void);
  * CG_RegisterCvars (0x3002b1a0) — register every cgame cvar and initialize the
  * config-values guard. Walks the 184-entry cg_cvarTable (0x300851f0) calling
  * trap_Cvar_Register(entry.vmCvar, entry.cvarName, entry.defaultString,
- * entry.cvarFlags) for each; then reads the "sv_running" cvar string into a local
- * buffer, stores Q_atoi(sv_running) into cgs.localServer (used elsewhere
+ * entry.cvarFlags) for each; then reads the "com_sv_running" cvar string into a local
+ * buffer, stores Q_atoi(com_sv_running) into cgs.localServer (used elsewhere
  * as the once-guard, e.g. CG_ParseServerinfo forces g_gametype only on first init),
  * and forces cl_stance="0", cl_run="1", cg_objectiveText="" via trap_Cvar_Set.
  * Broad-corpus cgame name; the .mcode size-guess CG_PlaySoundAliasByName is rejected
@@ -762,7 +762,7 @@ void CG_RegisterWeapon(int weapon);
  * CG_ChangeViewmodelDobj (0x30044890) — RECONSTRUCTED
  * (src/client/cgame/weapons/cg_refreshweapondobjmodelset.c). Rebuild the first-person
  * view-weapon DObj model set for one already-registered weapon whose config-string
- * name changed, then re-cache that name into cg_weaponInfos[weaponIndex].name.
+ * name changed, then re-cache that name into cg_weapons[weaponIndex].name.
  * The mechanical "AxisToAngles" size-guess is REJECTED (no angle math; this formats
  * "xmodel/<gun/handModel>", registers/wraps XModels and issues the DObj model-set
  * traps 0x32/0xa7/0xa5). ABI proven from the sole caller
@@ -1223,7 +1223,7 @@ void CG_DrawInformation(qboolean force);
  * CG_AssetCache (0x3002dcf0) — precache the ui_shared.c cachedAssets_t
  * scrollbar/slider/gradient-bar shaders. Registers a fixed list of the
  * ui/assets .tga shaders via cgame_syscall(CG_R_REGISTERSHADER, name, 2), storing each
- * qhandle_t into the cached-asset fields of g_uiDCInstance. Calls
+ * qhandle_t into the cached-asset fields of cgDC. Calls
  * CG_DrawInformation(0) once before each registration as a loading pump. No
  * args, no return (bare RET). The .mcode size-guess "PlayerCmd_takeWeapon" is
  * rejected — the body does asset registration, not weapon/inventory work. */
@@ -1367,7 +1367,7 @@ float CG_DrawSnapshot(float y);
 
 /*
  * CG_DrawFPS — the cgame frame-timing + renderer performance overlay (fps line
- * plus, when cg_drawFPS_vmCvar.integer > 1, the tris/verts/prims/ents/mb/dc lines). Real
+ * plus, when cg_drawFPS.integer > 1, the tris/verts/prims/ents/mb/dc lines). Real
  * out-of-line DLL function at 0x30018090 (see
  * src/client/cgame/hud/cg_drawfps.c). Takes the current vertical text
  * position `y` (sole stack arg) and returns the updated `y` (in ST0).
@@ -1390,7 +1390,7 @@ void trap_Cvar_Set(const char *name, const char *value);
  * the module-side vmCvar handle `cvar` to the string `value`. Unlike trap_Cvar_Set
  * (id 9), which addresses the cvar by NAME, this variant addresses it by the
  * already-registered vmCvar mirror. Evidence: CG_CalcVrect (0x3003f510) clamps
- * cg_viewSizeCvar.integer and re-sets it via trap(10, &cg_viewSizeCvar, "30"/"100").
+ * cg_viewsize.integer and re-sets it via trap(10, &cg_viewsize, "30"/"100").
  * Defined inline so it lowers to the raw trap call.
  */
 static inline void trap_Cvar_SetVar(vmCvar_t *cvar, const char *value)
@@ -1416,7 +1416,7 @@ static inline void trap_Cvar_Register(vmCvar_t *vmCvar, const char *name,
 /*
  * trap_Cvar_VariableStringBuffer — cgame syscall wrapper (id 0xb) that copies the
  * current string value of cvar `name` into `buffer` (<= size bytes). Evidence:
- * CG_RegisterCvars (0x3002b1a0) reads "sv_running" into a 0x400 buffer. The matching
+ * CG_RegisterCvars (0x3002b1a0) reads "com_sv_running" into a 0x400 buffer. The matching
  * server proto is trap_Cvar_VariableStringBuffer(const char *, char *, int).
  */
 static inline void trap_Cvar_VariableStringBuffer(const char *name, char *buffer,
@@ -1487,7 +1487,7 @@ static inline int32_t trap_Argc(void)
  * localEntity_t.leFlags value distinguishing the two moving-tracer parameter sets.
  * CG_AddMovingTracer (0x3002ab00) does `CMP dword [le+0xc], 0x20` (an exact
  * full-dword compare of leFlags against 32); == selects the mode-A width/length
- * pair (cg_tracerwidthlmg_vmCvar.value/cg_tracerlengthlmg_vmCvar.value), != selects the mode-B pair.
+ * pair (cg_tracerwidthLmg.value/cg_tracerLengthLMG.value), != selects the mode-B pair.
  * Exact original LEF_* symbol unresolved; named by proven role. */
 #define LEF_TRACER_MODE_A  ((uint32_t)0x20)
 
@@ -1831,7 +1831,7 @@ void CG_WhizbySound(const vec3_t impactOrigin, const vec3_t muzzle);
 /*
  * CG_BulletTrajectoryEffects (0x30048d60) — reconstructed in
  * src/client/cgame/weapons/cg_spawntracer.c. Probabilistically spawns a bullet
- * tracer for one shot: gated on cg_tracerchance_vmCvar.value > 0, computes the muzzle point of the
+ * tracer for one shot: gated on cg_tracerChance.value > 0, computes the muzzle point of the
  * shot (CG_CalcMuzzlePoint on the "tag_flash"-family tagName), suppresses the tracer for
  * the local first-person view, rolls rand()/32768 against the ammo-type-selected
  * chance, and on success spawns either a moving tracer (surface type 7) or a
@@ -1920,10 +1920,10 @@ void CG_InitLocalEntities(void);
  * fading local entity and initialize it. Called repeatedly by the rail-trail
  * builder at 0x30043190+ (a CG_RailTrail-family routine that marches segments
  * along the rail curve). Behavior proven from the machine code:
- *   - early-out when cg_railTrailTime_vmCvar.integer (0x3045146c) <= 0 (no segment spawned);
+ *   - early-out when cg_railTrailTime.integer (0x3045146c) <= 0 (no segment spawned);
  *   - le = CG_AllocLocalEntity() (zeroed);
- *   - le->leType = LE_FADE_RGB (0); le->endTime = cg.time + cg_railTrailTime_vmCvar.integer;
- *     le->lifeRate = 1.0f / cg_railTrailTime_vmCvar.integer;
+ *   - le->leType = LE_FADE_RGB (0); le->endTime = cg.time + cg_railTrailTime.integer;
+ *     le->lifeRate = 1.0f / cg_railTrailTime.integer;
  *   - le->refEntity.reType = RT_RAIL_CORE; identity axis (axis[i][i]=1);
  *     refEntity.origin = start; refEntity.oldorigin = end;
  *     refEntity.spriteShaderHandle = cgs.media.railCoreShader;
@@ -2018,7 +2018,7 @@ typedef struct cgVoiceChatMessage_s {
  * indexes the 0x4d0-stride clientInfo[] table (0x305e1f34) for that client;
  * early-outs if that slot's infoValid is 0; picks the sound alias + head-icon
  * for the token via CG_GetVoiceChat (0x30039f10) on the axis (team==1) or allies
- * voice-chat table; suppresses non-team (mode!=1) messages when the cg_teamChatsOnly_vmCvar.integer
+ * voice-chat table; suppresses non-team (mode!=1) messages when the cg_teamChatsOnly.integer
  * gate (0x3052edac) is set; assembles a cgVoiceChatMsg_t (clientNum, the two picked
  * sound handles, voiceOnly, the Q_strncpyz'd token, and the origin), formats one of
  * three team/quick-chat display strings ("[%s]%s[%s]: %c%c%s" / "(%s)%s(%s): %c%c%s" /
@@ -2098,7 +2098,7 @@ void CG_DObjUpdateInfo(struct DObj_s *obj);
  * equipped weapon (cg.predictedPlayerState.currentWeapon), scan the currently-bound
  * animation's notetrack list and play any per-weapon "noteTrackSound{A..D}" sound
  * whose track fired this frame. No-ops when cg.predictedPlayerState.currentWeapon == 0.
- * Otherwise it resolves cg_weaponInfos[currentWeapon] (IMUL idx,0x1c4; ADD base
+ * Otherwise it resolves cg_weapons[currentWeapon] (IMUL idx,0x1c4; ADD base
  * 0x30413580), calls trap_DObjGetClientNotifyList(&list) (id 0x99) for the count, and
  * for each notetrack name Q_stricmp-matches it against "noteTrackSoundA/B/C/D"
  * (first match wins, A..D order). On a match it loads the corresponding handle
@@ -2266,7 +2266,7 @@ void CG_ParseFog(void);
 /*
  * CG_BoldGameMessage (0x3002b370) — thin __fastcall wrapper for cgame trap id 3 (CG_BOLD_GAME_MESSAGE).
  * It forwards its single ECX register argument plus the fixed module global at
- * 0x3048c14c (cg_gameBoldMessageWidth_vmCvar.integer) to cgame_syscall(CG_BOLD_GAME_MESSAGE, arg,
+ * 0x3048c14c (cg_gameBoldMessageWidth.integer) to cgame_syscall(CG_BOLD_GAME_MESSAGE, arg,
  * global) and returns the syscall's int32 result. Proven from the wrapper body:
  * MOV EAX,
  * [0x3048c14c]; PUSH EAX; PUSH ECX; PUSH 3; CALL [0x30085e9c]; ADD ESP,0xc; RET —
@@ -2397,7 +2397,7 @@ void CG_Draw1stPlace(rectDef_t *obj,
 /*
  * CG_DrawSelectedPlayerHealth (0x30030f10) — iterator-driven CG_R_TEXT_PAINT HUD emit family
  * member that draws ONE per-client HUD element into a rect. It advances/clamps the
- * shared HUD emit cursor (cg_currentSelectedPlayer_vmCvar.integer), maps it through cg_hudEmitClientTable[]
+ * shared HUD emit cursor (cg_currentSelectedPlayer.integer), maps it through cg_hudEmitClientTable[]
  * to a per-client bgs.clientinfo[] slot, early-outs if state->infoValid==0,
  * then renders either an icon (hIcon!=0: trap_R_SetColor(color); CG_DrawPic of the
  * icon shader stretched to the whole rect; trap_R_SetColor(NULL)) or the client's
@@ -2510,7 +2510,7 @@ void CG_DrawPlayerLocation(rectDef_t *obj,
 void CG_DrawTeamColor(rectDef_t *rect, const vec4_t color);
 /*
  * CG_DrawSelectedPlayerName (0x30031020) — iterator-driven member of the CG_R_TEXT_PAINT
- * HUD emit family. Advances/clamps the shared HUD emit cursor (cg_currentSelectedPlayer_vmCvar.integer) to
+ * HUD emit family. Advances/clamps the shared HUD emit cursor (cg_currentSelectedPlayer.integer) to
  * [0, cg_hudEmitCount), maps it through cg_hudEmitClientTable[] to a per-client
  * bgs.clientinfo[] index, early-outs if that state's infoValid == 0, then
  * emits cgame_syscall(CG_R_TEXT_PAINT, bits(obj->x), <bits of obj->h + obj->y>, arg0, arg1, arg2,
@@ -2527,7 +2527,7 @@ void CG_DrawSelectedPlayerName(rectDef_t *obj,
 /*
  * CG_DrawSelectedPlayerLocation (0x300311f0) — exact sibling of CG_DrawSelectedPlayerName
  * (0x30031020): shares the HUD emit cursor/table preamble
- * (state = &bgs.clientinfo[cg_hudEmitClientTable[clamp(cg_currentSelectedPlayer_vmCvar.integer)]], early-out
+ * (state = &bgs.clientinfo[cg_hudEmitClientTable[clamp(cg_currentSelectedPlayer.integer)]], early-out
  * when state->infoValid == 0), but DIVERGES in the emitted vector — it forwards
  * bits(obj->x) and resolves the string slot through
  * CG_GetTranslatedLocationString(state->location) instead of pushing state->name.
@@ -3067,7 +3067,7 @@ void CG_DrawFlashDamage(void);
  * ring, the directional companion of CG_DrawFlashDamage's red flash. No-ops unless a
  * snapshot is installed (cg.snap != NULL). It first anchors the ring on screen: if the
  * ADS/scope overlay is active (CG_GetWeapReticleZoom != 0) it requires the ADS anchor
- * gate cg_hudDamageIconInScope_vmCvar.integer and projects the aim point to screen
+ * gate cg_hudDamageIconInScope.integer and projects the aim point to screen
  * (CG_CalcCrosshairPosition), offsetting by the (320,240) screen center; otherwise
  * it anchors at plain screen center (320,240) in virtual 640x480 space. It then walks
  * cg.damageDirIndicators[8]; for each slot still within its lifetime
@@ -3111,7 +3111,7 @@ void CG_CalcCrosshairPosition(float *outX, float *outY);
  * stores the view origin/angles to 0x30487a90.. and runs the world/scene passes),
  * bails early on two render-suppress flags (cg.levelShot and
  * cg.lockedViewFace) and on the module-ready gate cg.screenReadyState,
- * requires cg_draw2D_vmCvar.integer to be set, then dispatches on the local
+ * requires cg_draw2D.integer to be set, then dispatches on the local
  * player's movement state cg.snap->ps.pmType (pmType_t): PM_TYPE_INTERMISSION draws
  * the intermission scoreboard, PM_TYPE_SPECTATOR and the alive/playing states draw
  * their own overlays, and dead states share the common tail. The .mcode header's
@@ -3571,7 +3571,7 @@ void BG_SetupWeaponInfo(void);
  * `predictedPlayerState` is typed as playerState_t because offsets
  * +0x134/+0x334/+0x534 prove the layout. */
 
-/* cgWeaponInfo_t and its array cg_weaponInfos (0x30413580) are defined in
+/* cgWeaponInfo_t and its array cg_weapons (0x30413580) are defined in
  * globals.h (included above), next to bg_numWeapons / bg_weaponInfos. */
 
 /*
@@ -3581,7 +3581,7 @@ void BG_SetupWeaponInfo(void);
  * in ECX (1-based) and the config string is pushed on the stack (caller does
  * `ADD ESP,4` after the call: one 32-bit stack slot, __fastcall-style single
  * register + one stack arg). It re-registers/formats weapon `index` from
- * `configString` into cg_weaponInfos[index] (and consults bg_weaponInfos[index]).
+ * `configString` into cg_weapons[index] (and consults bg_weaponInfos[index]).
  * MUST be superseded by the callee's own .mcode reconstruction — do not treat
  * this signature as authoritative. */
 void CG_RegisterWeaponInfo(int index, const char *configString);
@@ -3593,7 +3593,7 @@ void CG_RegisterWeaponInfo(int index, const char *configString);
  * cvar. Reconstructed in functions/FUN_30047390_300473f6.c.
  *
  * Non-default register ABI (proven from all five call sites, e.g. 0x30047820
- * sets EAX=weaponIndex, ECX=cg_weaponSelect_vmCvar.integer before the plain CALL): the
+ * sets EAX=weaponIndex, ECX=cg_weaponSelect.integer before the plain CALL): the
  * requested weapon index arrives in EAX and the current weapon index in ECX,
  * with no stack arguments. Expressed as (weapon, currentWeapon) to match the
  * reconstructed definition. */
@@ -3626,7 +3626,7 @@ qboolean CG_SelectFirstWeaponNotInSlot(int32_t forward, int32_t requireAmmo);
  * and then the held loose-weapon list; when the current weapon is not slotted, it
  * scans held loose weapons first and then slots. Selections are committed through
  * CG_FinishWeaponChange; the final reconcile path re-stamps cg_weaponSelect when
- * cg_weaponSelect_vmCvar.integer is no longer held.
+ * cg_weaponSelect.integer is no longer held.
  *
  * ABI: two caller-cleaned stack arguments, no register args:
  *   forward      nonzero -> next/forward scan, zero -> previous/backward scan
@@ -3649,7 +3649,7 @@ void CG_OutOfAmmoChange(void);
  * Reconstructed in functions/FUN_30022660_300226b9.c. Latches the requested
  * weapon index (cg.lastRequestedWeapon) and cg.time snapshots, then, only when
  * bg_itemlist[weaponIndex].type == IT_WEAPON and no weapon is yet
- * selected (cg_weaponSelect_vmCvar.integer == 0), sets trap_Cvar_Set("cg_weaponSelect",
+ * selected (cg_weaponSelect.integer == 0), sets trap_Cvar_Set("cg_weaponSelect",
  * va("%i", bg_itemlist[weaponIndex].weapon)). Distinct from CG_FinishWeaponChange
  * (0x30047390), which commits unconditionally and also asserts cl_run.
  *
@@ -3694,7 +3694,7 @@ void Script_FadeIn(itemDef_t *item, char **args);
  * emits it verbatim through CG_Printf("%s", buffer) (0x3002b2b0 ->
  * cgame_syscall(CG_PRINT, buffer), trap id 0). The adjacent 0x3002b470 is the
  * developer-gated sibling (Com_DPrintf: identical body but guarded on
- * developer_vmCvar.integer [0x3052f8ec] before formatting) and is NOT this symbol.
+ * cg_developer.integer [0x3052f8ec] before formatting) and is NOT this symbol.
  * ABI discriminant vs the error sibling Com_Error (0x3002b3d0): this
  * reads the format from arg0 ([ESP+0x408]) and va_starts from [ESP+0x40c], so it
  * has NO leading level argument, whereas Com_Error reads the format one
@@ -3706,7 +3706,7 @@ void Com_Printf(const char *format, ...);
 /*
  * Com_DPrintf (0x3002b470) — developer-gated variadic printer. Reconstructed from
  * its machine code (see functions/FUN_3002b470_3002b4ca.c): snapshots the /GS
- * cookie, reads developer_vmCvar.integer (global 0x3052f8ec) and returns immediately
+ * cookie, reads cg_developer.integer (global 0x3052f8ec) and returns immediately
  * (skipping all formatting and printing) when it is zero; otherwise formats
  * (format, ...) into a 0x400 stack buffer via vsprintf (0x3005b538) and
  * emits it through CG_Printf("%s", buffer) (0x3002b2b0), then runs the
@@ -3919,7 +3919,7 @@ void CG_SoundBlend(centity_t *self);
  * (0x30134cd4) it reuses CG_FireWeapon's out-of-range error
  * ("CG_FireWeapon: ent->weapon > BG_GetNumWeapons()").
  *
- * The eject effect handle is chosen from cg_weaponInfos[weaponModel]: field +0x170
+ * The eject effect handle is chosen from cg_weapons[weaponModel]: field +0x170
  * when eventId == 0xa6 (the alt-brass event), otherwise field +0x16c; a zero
  * handle skips. The tag is resolved on the firing object id via CG_RESOLVE_TAG
  * (trap 0xe3) -- for the local player's own first-person view (cg.snap
@@ -4353,7 +4353,7 @@ int CG_SaveShellShockCvars(const char *name);
 
 /*
  * CG_LoadHudMenu (0x3002da90) — install every function-pointer/asset slot
- * of the static ui_shared display context (g_uiDCInstance, 0x30421f60) from its
+ * of the static ui_shared display context (cgDC, 0x30421f60) from its
  * fixed cgame service addresses, publish it as the global DC (0x30134d2c), reset
  * the registered-menu count, then load the HUD menu list named by cg_hudFiles
  * (default "ui_mp/hud.txt"). The .mcode size-guess name PM_Weapon_CheckForDeployBreakdown
@@ -4747,7 +4747,7 @@ qboolean CG_DObjGetViewModelTagMatrix(struct DObj_s *self,
  * 0x90 for the torso, legs and turning bones — and resets the legs/torso/lean swing
  * fields (memset each 0x30-byte block, then seed the yaw/lean angles from viewYaw /
  * viewPitch). When NODRAW is set the whole block is skipped. Finally, if
- * cg_debugposition_vmCvar.integer is nonzero, it prints a "ResetPlayerEntity yaw=" trace.
+ * cg_debugPosition.integer is nonzero, it prints a "ResetPlayerEntity yaw=" trace.
  *
  * The .mcode size-guess name "CG_InterpolateEntityPosition" is REJECTED: there is no
  * snapshot/nextSnapshot interpolation, no BG_EvaluateTrajectory, and no
@@ -5736,8 +5736,8 @@ void CG_DrawScrollbar(const vec_t *color, float topY,
 
 /*
  * CG_DrawScoreboard (0x30037d90) — top-level multiplayer scoreboard draw. Returns
- * qfalse (and draws nothing) when the draw-inhibit gate cl_paused_vmCvar.integer is
- * set or the scoreboard-enable gate timescale_vmCvar.integer is clear. When
+ * qfalse (and draws nothing) when the draw-inhibit gate cg_paused.integer is
+ * set or the scoreboard-enable gate cg_timescale.integer is clear. When
  * the scoreboard is showing (cg.showScores) it draws at full alpha; when it
  * is hiding it fades via CG_FadeColor(cg.scoreFadeTime, 100) and returns
  * qfalse once the fade has fully expired (emptying cg.killerName). It also
@@ -5770,7 +5770,7 @@ void CG_GetEntityOrientation(int32_t effectIndex, vec3_t outOrigin, axis_t outAx
  * CG_ScrollScoreboardDown (0x30037e60) — scroll the scoreboard list down by one
  * step. Reads only globals: if the scoreboard-active companion flag
  * (cg.scoreboardOverflowed, 0x3048a564) is nonzero it computes
- * cg.scoreboardScrollPos + cg_scoreboardScrollStep_vmCvar.integer, clamps that to
+ * cg.scoreboardScrollPos + cg_scoreboardScrollStep.integer, clamps that to
  * (cg.numScores - 1), and stores it back. Takes no arguments
  * and returns void (`RET`, no stack cleanup). Name adopted by proven behavior
  * from the cgame_mp bank (CG_ScrollScoreboardDown); the sibling
@@ -6306,7 +6306,7 @@ void CG_UpdateCompassOrientation(void);
  * handler that draws one HUD-scaled 2D pic (`rect` = {x,y,w,h}, shader `hShader`)
  * rotated by a time-animated spin angle, modulated by `color`. Called by the
  * cgame HUD-command dispatcher (0x300320e0, sole call site 0x3003249f). Scales
- * the rect into virtual-screen space with cg_hudCompassSize_vmCvar.value (0x3048c4a8) and
+ * the rect into virtual-screen space with cg_hudCompassSize.value (0x3048c4a8) and
  * fixed anchor constants, advances/reads the spin angle via CG_UpdateCompassOrientation
  * / cg.hudSpinAngle, and draws it via trap_R_SetColor(color) / CG_DrawRotatedPic
  * / trap_R_SetColor(NULL). ABI (proven from the call site): EAX = pointer to the
@@ -7335,7 +7335,7 @@ qboolean BG_PlayerTouchesItem(const centity_t *entity,
 
 /*
  * CG_TouchItem (0x30035680) - client-side predicted item pickup. When item
- * prediction is enabled (cg_predictItems_vmCvar.integer), and the predicted player origin is
+ * prediction is enabled (cg_predictItems.integer), and the predicted player origin is
  * within the pickup box of an item entity, and the item has not already been
  * touched this frame, and BG_CanItemBeGrabbed allows it, hide the item locally
  * (eFlags |= EF_NODRAW) and append an EV_ITEM_PICKUP predictable event (carrying the

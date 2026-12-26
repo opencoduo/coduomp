@@ -1087,7 +1087,7 @@ void CoduoSDL_PumpEvents(void)
              * focus. Win32 stops delivering the original window mouse
              * messages in that state. Preserve that boundary so inactive
              * motion cannot reach UI hover handling or gameplay input. */
-            if (sysInputAppActive == qfalse)
+            if (in_appactive == qfalse)
                 break;
             if (event.motion.xrel != 0 || event.motion.yrel != 0) {
                 Sys_QueEvent(
@@ -1099,7 +1099,7 @@ void CoduoSDL_PumpEvents(void)
 
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP: {
-            if (sysInputAppActive == qfalse)
+            if (in_appactive == qfalse)
                 break;
 #if defined(__APPLE__)
             if (coduoSdlWindow == NULL ||
@@ -1124,7 +1124,7 @@ void CoduoSDL_PumpEvents(void)
         }
 
         case SDL_MOUSEWHEEL: {
-            if (sysInputAppActive == qfalse)
+            if (in_appactive == qfalse)
                 break;
             int32_t wheelY = event.wheel.y;
 #if defined(__APPLE__)
@@ -1157,7 +1157,7 @@ void CoduoSDL_PumpEvents(void)
     }
 
 #if defined(__APPLE__)
-    if (sysInputAppActive != qfalse)
+    if (in_appactive != qfalse)
         coduomp_sdl_reconcile_mouse_buttons_compat();
 #endif
 }

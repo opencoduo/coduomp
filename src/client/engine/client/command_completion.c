@@ -7,9 +7,9 @@
 /* Original command-completion scratch state at CoDUOMP.exe 0x008ce4d8,
  * 0x008ce0c8, and 0x008ce0d8. CompleteCommand selects the prefix and clears
  * the count before enumerating command and cvar names through FindMatches. */
-const char *completionString;
-int32_t completionMatchCount;
-char completionShortestMatch[CON_COMPLETION_MATCH_SIZE];
+static const char *completionString;
+static int32_t matchCount;
+static char shortestMatch[CON_COMPLETION_MATCH_SIZE];
 
 /* Source: CoDUOMP.exe 0x0040de90..0x0040e057.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0040de90_0040e058.mcode.
@@ -25,14 +25,14 @@ void keyConcatArgs(void)
         const qboolean quoteArgument =
             strchr(argument, ' ') != NULL ? qtrue : qfalse;
 
-        Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer), " ");
+        Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer), " ");
         if (quoteArgument != qfalse)
-            Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+            Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
                      "\"");
-        Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+        Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
                  argument);
         if (quoteArgument != qfalse)
-            Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+            Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
                      "\"");
     }
 }
@@ -49,7 +49,7 @@ void ConcatRemaining(const char *source, const char *separator)
         return;
     }
 
-    Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+    Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
              remaining + strlen(separator));
 }
 
@@ -58,7 +58,7 @@ void ConcatRemaining(const char *source, const char *separator)
  * Name and signature: exact same-module Mac symbol CompleteCommand. */
 void CompleteCommand(void)
 {
-    char *command = con_inputField.buffer;
+    char *command = g_consoleField.buffer;
     if (*command == '/' || *command == '\\')
         ++command;
 
@@ -75,48 +75,48 @@ void CompleteCommand(void)
                                     CON_INPUT_BUFFER_SIZE - 1);
         }
 
-        Com_sprintf(con_inputField.buffer, CON_INPUT_BUFFER_SIZE,
+        Com_sprintf(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
                     "\\%s", punkBusterCommand);
-        con_inputField.cursor = (int32_t)strlen(con_inputField.buffer);
-        Field_AdjustScroll(&con_inputField);
+        g_consoleField.cursor = (int32_t)strlen(g_consoleField.buffer);
+        Field_AdjustScroll(&g_consoleField);
         return;
     }
 
-    Cmd_TokenizeString(con_inputField.buffer);
+    Cmd_TokenizeString(g_consoleField.buffer);
     completionString = Cmd_Argv(0);
     if (*completionString == '/' || *completionString == '\\')
         ++completionString;
 
-    completionMatchCount = 0;
-    completionShortestMatch[0] = '\0';
+    matchCount = 0;
+    shortestMatch[0] = '\0';
     if (*completionString == '\0')
         return;
 
     Cmd_CommandCompletion(FindMatches);
     Cvar_CommandCompletion(FindMatches);
-    if (completionMatchCount == 0)
+    if (matchCount == 0)
         return;
 
-    const console_input_field_t originalField = con_inputField;
-    Com_sprintf(con_inputField.buffer, CON_INPUT_BUFFER_SIZE,
-                "\\%s", completionShortestMatch);
+    const console_input_field_t originalField = g_consoleField;
+    Com_sprintf(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
+                "\\%s", shortestMatch);
 
-    if (completionMatchCount == 1) {
+    if (matchCount == 1) {
         if (Cmd_Argc() == 1) {
-            Q_strcat(con_inputField.buffer, CON_INPUT_BUFFER_SIZE, " ");
+            Q_strcat(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE, " ");
         } else {
             ConcatRemaining(originalField.buffer, completionString);
         }
-        con_inputField.cursor = (int32_t)strlen(con_inputField.buffer);
-        Field_AdjustScroll(&con_inputField);
+        g_consoleField.cursor = (int32_t)strlen(g_consoleField.buffer);
+        Field_AdjustScroll(&g_consoleField);
         return;
     }
 
-    con_inputField.cursor = (int32_t)strlen(con_inputField.buffer);
+    g_consoleField.cursor = (int32_t)strlen(g_consoleField.buffer);
     ConcatRemaining(originalField.buffer, completionString);
-    Field_AdjustScroll(&con_inputField);
+    Field_AdjustScroll(&g_consoleField);
 
-    Com_Printf("]%s\n", con_inputField.buffer);
+    Com_Printf("]%s\n", g_consoleField.buffer);
     Cmd_CommandCompletion(PrintMatches);
     Cvar_CommandCompletion(PrintCvarMatches);
 }
@@ -131,23 +131,23 @@ void FindMatches(const char *candidate)
     if (Q_stricmpn(completionString, candidate, prefixLength) != 0)
         return;
 
-    ++completionMatchCount;
-    if (completionMatchCount == 1) {
-        strncpy(completionShortestMatch, candidate,
+    ++matchCount;
+    if (matchCount == 1) {
+        strncpy(shortestMatch, candidate,
                 CON_COMPLETION_MATCH_SIZE - 1);
-        completionShortestMatch[CON_COMPLETION_MATCH_SIZE - 1] = '\0';
+        shortestMatch[CON_COMPLETION_MATCH_SIZE - 1] = '\0';
         return;
     }
 
     int32_t commonLength = 0;
     while (candidate[commonLength] != '\0' &&
            coduo_crt_tolower(
-               (int32_t)(signed char)completionShortestMatch[commonLength]) ==
+               (int32_t)(signed char)shortestMatch[commonLength]) ==
                coduo_crt_tolower(
                    (int32_t)(signed char)candidate[commonLength])) {
         ++commonLength;
     }
-    completionShortestMatch[commonLength] = '\0';
+    shortestMatch[commonLength] = '\0';
 }
 
 /* Source: CoDUOMP.exe 0x0040ddf0..0x0040de25.
@@ -157,9 +157,9 @@ void FindMatches(const char *candidate)
 void PrintMatches(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(completionShortestMatch);
+        (int32_t)strlen(shortestMatch);
 
-    if (Q_stricmpn(completionShortestMatch, candidate, prefixLength) == 0)
+    if (Q_stricmpn(shortestMatch, candidate, prefixLength) == 0)
         Com_Printf("    %s\n", candidate);
 }
 
@@ -170,9 +170,9 @@ void PrintMatches(const char *candidate)
 void PrintCvarMatches(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(completionShortestMatch);
+        (int32_t)strlen(shortestMatch);
 
-    if (Q_stricmpn(completionShortestMatch, candidate, prefixLength) == 0) {
+    if (Q_stricmpn(shortestMatch, candidate, prefixLength) == 0) {
         cvar_t *cvar = Cvar_FindVar(candidate);
         Com_Printf("    ^7%s = ^5%s^0\n", candidate,
                    cvar != NULL ? cvar->string : "");

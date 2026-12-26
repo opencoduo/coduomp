@@ -88,7 +88,7 @@ typedef struct cinematic_s {
     int32_t displayHeight;              /* original +0x1cc */
 } cinematic_t;
 
-extern cinematic_t cinematics[MAX_VIDEO_HANDLES];
+extern cinematic_t cinTable[MAX_VIDEO_HANDLES];
 
 int32_t CIN_HandleForVideo(void);
 int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,

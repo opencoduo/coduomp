@@ -18,7 +18,7 @@
 // same five named direct callees, resolving the source name as well as the role.
 //
 // Machine-code trace (0x3001a610..0x3001a7b6):
-//   MOV EAX,[0x3044fa8c]; TEST; JL exit        ; cg_drawCrosshair_vmCvar.integer < 0 -> off
+//   MOV EAX,[0x3044fa8c]; TEST; JL exit        ; cg_drawCrosshair.integer < 0 -> off
 //   MOV EAX,[0x3045788c]; TEST; JZ exit        ; cg_drawCrosshairNames_vmCvar.integer == 0 -> off
 //   MOV EAX,[0x304831c0]; TEST; JNZ exit        ; view-state flag set -> off
 //   CALL 0x3001a4d0                             ; CG_ScanForCrosshairEntity()
@@ -41,10 +41,10 @@
 
 void CG_DrawCrosshairNames(void)
 {
-    // 0x3001a610..0x3001a634: three enable gates. cg_drawCrosshair_vmCvar.integer is treated as a
+    // 0x3001a610..0x3001a634: three enable gates. cg_drawCrosshair.integer is treated as a
     // signed flag here (JL): a negative value disables. The cvar toggle and the
     // view-state flag are plain nonzero/zero tests.
-    if (cg_drawCrosshair_vmCvar.integer < 0) {
+    if (cg_drawCrosshair.integer < 0) {
         return;
     }
     if (cg_drawCrosshairNames_vmCvar.integer == 0) {

@@ -20,9 +20,9 @@ enum {
  * separately addressable copy. */
 void SV_ProfDraw(const char *text, int32_t y)
 {
-    if (coduo_cgameVm != NULL) {
+    if (cgvm != NULL) {
         (void)VM_Call(
-            coduo_cgameVm, CGVM_DRAW_SCALED,
+            cgvm, CGVM_DRAW_SCALED,
             SV_PROFILE_DRAW_X, y, (intptr_t)text, SV_PROFILE_DRAW_MODE,
             SV_PROFILE_DRAW_CHAR_WIDTH, SV_PROFILE_DRAW_CHAR_HEIGHT,
             SV_PROFILE_DRAW_STYLE, 0, 0, 0, 0, 0);

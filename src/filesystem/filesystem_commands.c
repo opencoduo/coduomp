@@ -23,7 +23,7 @@ void FS_DisplayPath(qboolean localizedFilter)
 
     Com_Printf("Current language: %s\n",
                filesystem_compat_language_name(currentLanguage));
-    if (fs_ignoreLocalized->integer != 0) {
+    if (fs_skipLocalized->integer != 0) {
         Com_Printf(
             "    localized assets are being ignored\n");
     }
@@ -38,7 +38,7 @@ void FS_DisplayPath(qboolean localizedFilter)
         }
         if (localizedFilter != qfalse &&
             search->localized != qfalse &&
-            (fs_ignoreLocalized->integer != 0 ||
+            (fs_skipLocalized->integer != 0 ||
              search->language != cl_language->integer)) {
             continue;
         }

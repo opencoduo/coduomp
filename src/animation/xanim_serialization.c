@@ -130,7 +130,7 @@ void XAnimSaveAnimTree(XAnimTree *tree)
     for (uint32_t animIndex = 0; animIndex < nodeCount; ++animIndex) {
         uint16_t handle = tree->poolNodeHandles[animIndex];
         if (handle != 0) {
-            XAnimSaveAnimInfo(&xanim_pool[handle]);
+            XAnimSaveAnimInfo(&xanim_infoPoolNodes[handle]);
         }
     }
 }
@@ -155,10 +155,10 @@ void XAnimCloneAnimTree(XAnimTree *sourceTree, XAnimTree *destTree)
         if (destHandle == 0) {
             destNode = XAnimAllocInfo(destTree, (uint32_t)animIndex);
         } else {
-            destNode = &xanim_pool[destHandle];
+            destNode = &xanim_infoPoolNodes[destHandle];
             XAnimClearServerInfo(destNode);
         }
 
-        XAnimCloneAnimInfo(&xanim_pool[sourceHandle], destNode);
+        XAnimCloneAnimInfo(&xanim_infoPoolNodes[sourceHandle], destNode);
     }
 }

@@ -63,7 +63,7 @@ renderer_vertex_program_t *R_LoadVertexProgram(const char *name)
             ri.Printf(
                 R_PRINT_WARNING,
                 "WARNING: shader '%s': error in vertex program '%s' at char %i: %s\n",
-                rendererParsedShader.name, path, errorPosition,
+                shader.name, path, errorPosition,
                 qglGetString(GL_PROGRAM_ERROR_STRING_ARB));
             qglDeleteProgramsARB(1, &program->glProgramName);
             ri.FS_FreeFile(fileBuffer);

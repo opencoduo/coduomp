@@ -27,7 +27,7 @@ enum {
 #define SERVER_CONSOLE_CHAT_PREFIX "console: "
 
 extern serverStatic_t svs;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 extern cvar_t *sv_mapname;
 extern cvar_t *sv_maxclients;
 extern cvar_t *dedicated;
@@ -58,7 +58,7 @@ static qboolean svOperatorCommandsInitialized;
 
 void SV_Status_f(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
     }
@@ -121,7 +121,7 @@ void SV_Status_f(void)
 
 void SV_ConSay_f(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
     }
@@ -150,7 +150,7 @@ void SV_ConSay_f(void)
 
 void SV_ConTell_f(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
     }
@@ -206,7 +206,7 @@ void SV_Systeminfo_f(void)
 
 void SV_DumpUser_f(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
     }

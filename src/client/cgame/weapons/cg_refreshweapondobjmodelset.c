@@ -19,7 +19,7 @@
 // ABI (proven from the sole caller CG_RefreshWeaponInfosForConfigString,
 // 0x30044a10): register-argument client ABI.
 //   ECX          = weaponIndex  -- 1..bg_numWeapons; used to index bg_weaponInfos[]
-//                                  and cg_weaponInfos[] (stride 0x1c4).
+//                                  and cg_weapons[] (stride 0x1c4).
 //   arg0 (stack) = configName   -- the incoming weapon config-string name; the
 //                                  caller pushes it (PUSH EBX) and cleans one dword
 //                                  (ADD ESP,4) => cdecl one-stack-arg.
@@ -55,8 +55,8 @@ void CG_ChangeViewmodelDobj(int weaponIndex, const char *configName)
      * weaponInfo_t (gunModel/handModel names live here). */
     weaponInfo_t *weapon = bg_weaponInfos[weaponIndex];
 
-    /* 0x300448ba..0x300448c2: &cg_weaponInfos[weaponIndex] (0x1c4-byte stride). */
-    cgWeaponInfo_t *info = &cg_weaponInfos[weaponIndex];
+    /* 0x300448ba..0x300448c2: &cg_weapons[weaponIndex] (0x1c4-byte stride). */
+    cgWeaponInfo_t *info = &cg_weapons[weaponIndex];
 
     /* 0x300448c8..0x300448cc: only refresh a weapon that already has a live view
      * DObj self handle; an unregistered slot (viewDObjSelf == 0) is skipped. */

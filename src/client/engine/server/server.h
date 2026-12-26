@@ -556,9 +556,9 @@ extern cvar_t *sv_maxclients;       /* original 0x0491ccd0 */
 extern cvar_t *g_gametype;          /* original 0x0491ccf4 */
 extern cvar_t *sv_mapname;          /* original 0x0491ccf8 */
 extern cvar_t *sv_mapRotationCurrent; /* original 0x0491cd0c */
-extern cvar_t *scr_allow_tanks;     /* original 0x0491cd14 */
+extern cvar_t *sv_allow_tanks;     /* original 0x0491cd14 */
 extern cvar_t *sv_mapRotation;      /* original 0x0491cd44 */
-extern cvar_t *scr_allow_jeeps;     /* original 0x0491cd4c */
+extern cvar_t *sv_allow_jeeps;     /* original 0x0491cd4c */
 extern cvar_t *dedicated;           /* original 0x049290a4 */
 extern cvar_t *sv_onlyVisibleClients; /* original 0x0491cd24 */
 extern cvar_t *sv_kickBanTime;        /* original 0x0491cce4 */
@@ -579,7 +579,7 @@ extern cvar_t *sv_hostname;            /* original 0x0491ccd4 */
 extern cvar_t *sv_punkbuster;          /* original 0x0491cd48 */
 extern cvar_t *sv_allowAnonymous;      /* original 0x0491ccdc */
 extern cvar_t *sv_serverid;            /* original 0x0491cd40 */
-extern cvar_t *rconPassword;           /* original 0x04907bb0 */
+extern cvar_t *sv_rconPassword;           /* original 0x04907bb0 */
 extern cvar_t *sv_fps;                 /* original 0x0491cd3c */
 extern cvar_t *sv_timeout;             /* original 0x0491cd30 */
 extern cvar_t *sv_zombietime;          /* original 0x0491cd1c */

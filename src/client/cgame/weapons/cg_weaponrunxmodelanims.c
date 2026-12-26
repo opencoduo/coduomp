@@ -6,7 +6,7 @@
 // Drive one weapon's first-person XModel overlay animation state for a single
 // frame. Called once per frame (from the BG_PlayerStateToEntityState path at
 // 0x30046641) with the local predicted player state `ps` and the weapon's
-// cgWeaponInfo record `wi = &cg_weaponInfos[ps->currentWeapon]`.
+// cgWeaponInfo record `wi = &cg_weapons[ps->currentWeapon]`.
 //
 // NAME: the mechanical `# name CG_ResetEntity` is a SIZE-MATCH guess (win size
 // 0x236) with zero behavioral basis and is REJECTED. The correct name is proven
@@ -17,7 +17,7 @@
 //
 // ABI: __usercall — `ps` arrives in EDI (register), `wi` is the single cdecl
 // stack arg (MOV EBX,[ESP+8]); plain RET, caller-cleaned. Proven from the caller
-// at 0x30046633..0x30046646: it computes EAX = &cg_weaponInfos[currentWeapon]
+// at 0x30046633..0x30046646: it computes EAX = &cg_weapons[currentWeapon]
 // (IMUL currentWeapon,0x1c4; ADD 0x30413580), sets EDI = EBX (= ps), PUSHes EAX,
 // CALLs, then ADD ESP,4.
 //

@@ -30,20 +30,20 @@ void InitVariables(void)
 
     for (uint32_t index = 1; index < SCRIPT_VARIABLE_NODE_COUNT;
          ++index) {
-        script_variable_node_t *node = &script_variableNodes[index];
+        script_variable_node_t *node = &script_varNodes[index];
 
         node->packedTypeIndex = 0;
-        script_variableNodes[previous].hashOrFreeNext = (uint16_t)index;
+        script_varNodes[previous].hashOrFreeNext = (uint16_t)index;
         node->payload.halves.valueOrRefCount = previous;
         script_variableIndirections[index].valueIndex =
             (uint16_t)index;
         previous = (uint16_t)index;
     }
 
-    script_variableNodes[0].packedTypeIndex = 0;
-    script_variableNodes[previous].hashOrFreeNext = 0;
+    script_varNodes[0].packedTypeIndex = 0;
+    script_varNodes[previous].hashOrFreeNext = 0;
     script_variableIndirections[0].valueIndex = 0;
-    script_variableNodes[0].payload.halves.valueOrRefCount = previous;
+    script_varNodes[0].payload.halves.valueOrRefCount = previous;
 }
 
 /* Source: CoDUOMP.exe 0x004833d0..0x00483437.
@@ -61,7 +61,7 @@ void Var_Init(void)
  * Name and argument: exact same-module Mac symbol GetVariableKeyObject. */
 uint32_t GetVariableKeyObject(uint16_t handle)
 {
-    return (script_variableNodes[handle].packedTypeIndex >>
+    return (script_varNodes[handle].packedTypeIndex >>
             SCRIPT_VARIABLE_NAME_SHIFT) -
            SCRIPT_VARIABLE_OBJECT_KEY_BASE;
 }
@@ -70,7 +70,7 @@ uint32_t GetVariableKeyObject(uint16_t handle)
  * Name and argument: exact same-module Mac symbol GetEntityType. */
 uint32_t GetEntityType(uint16_t handle)
 {
-    return script_variableNodes[handle].packedTypeIndex >>
+    return script_varNodes[handle].packedTypeIndex >>
            SCRIPT_VARIABLE_NAME_SHIFT;
 }
 
@@ -87,7 +87,7 @@ uint16_t FindVariableIndexInternal(uint16_t parent,
     Variable *bucketSlot =
         &script_variableIndirections[bucket];
     uint16_t nodeIndex = bucketSlot->valueIndex;
-    script_variable_node_t *node = &script_variableNodes[nodeIndex];
+    script_variable_node_t *node = &script_varNodes[nodeIndex];
 
     if ((node->packedTypeIndex & SCRIPT_VARIABLE_OCCUPIED_MASK) !=
         SCRIPT_VARIABLE_PRIMARY_BUCKET_BITS) {
@@ -105,7 +105,7 @@ uint16_t FindVariableIndexInternal(uint16_t parent,
         if (GetVariableName(nodeIndex) == name) {
             return chainLink;
         }
-        chainLink = script_variableNodes[nodeIndex].hashOrFreeNext;
+        chainLink = script_varNodes[nodeIndex].hashOrFreeNext;
         chainSlot = &script_variableIndirections[chainLink];
         nodeIndex = chainSlot->valueIndex;
     }
@@ -123,7 +123,7 @@ uint16_t GetVariableIndexInternal(uint16_t parent,
     Variable *bucketSlot =
         &script_variableIndirections[bucket];
     uint16_t nodeIndex = bucketSlot->valueIndex;
-    script_variable_node_t *node = &script_variableNodes[nodeIndex];
+    script_variable_node_t *node = &script_varNodes[nodeIndex];
     uint32_t occupancyBits =
         node->packedTypeIndex & SCRIPT_VARIABLE_OCCUPIED_MASK;
     uint16_t childIndirection = bucket;
@@ -143,7 +143,7 @@ uint16_t GetVariableIndexInternal(uint16_t parent,
                 return childIndirection;
             }
             childIndirection =
-                script_variableNodes[chainNodeIndex].hashOrFreeNext;
+                script_varNodes[chainNodeIndex].hashOrFreeNext;
             chainSlot =
                 &script_variableIndirections[childIndirection];
             chainNodeIndex = chainSlot->valueIndex;
@@ -153,8 +153,8 @@ uint16_t GetVariableIndexInternal(uint16_t parent,
         childIndirection = node->hashOrFreeNext;
         node->packedTypeIndex = SCRIPT_VARIABLE_COLLISION_NODE_BITS;
         node->hashOrFreeNext =
-            script_variableNodes[bucketSlot->valueIndex].hashOrFreeNext;
-        script_variableNodes[bucketSlot->valueIndex].hashOrFreeNext =
+            script_varNodes[bucketSlot->valueIndex].hashOrFreeNext;
+        script_varNodes[bucketSlot->valueIndex].hashOrFreeNext =
             childIndirection;
         bucketSlot = &script_variableIndirections[childIndirection];
         makePrimaryBucketNode = qfalse;
@@ -163,24 +163,24 @@ uint16_t GetVariableIndexInternal(uint16_t parent,
             node->payload.halves.valueOrRefCount;
         uint16_t nextFree = node->hashOrFreeNext;
 
-        script_variableNodes[
+        script_varNodes[
             script_variableIndirections[previousFree].valueIndex]
             .hashOrFreeNext = nextFree;
-        script_variableNodes[
+        script_varNodes[
             script_variableIndirections[nextFree].valueIndex]
             .payload.halves.valueOrRefCount = previousFree;
     } else {
         script_variable_node_t *newNode =
             AllocVariable();
         uint16_t newNodeIndex =
-            (uint16_t)(newNode - script_variableNodes);
+            (uint16_t)(newNode - script_varNodes);
         uint16_t newIndirection = newNode->hashOrFreeNext;
         script_variable_node_t *oldNode = node;
         uint16_t oldNodeIndex = nodeIndex;
         uint16_t oldPrevious = bucketSlot->previousSibling;
         uint16_t oldNext = oldNode->nextSibling;
 
-        script_variableNodes[
+        script_varNodes[
             script_variableIndirections[oldPrevious].valueIndex]
             .nextSibling = newIndirection;
         script_variableIndirections[oldNext].previousSibling = newIndirection;
@@ -189,15 +189,15 @@ uint16_t GetVariableIndexInternal(uint16_t parent,
             uint16_t previousCollisionNode =
                 script_variableIndirections[oldNode->hashOrFreeNext]
                     .valueIndex;
-            while (script_variableNodes[previousCollisionNode]
+            while (script_varNodes[previousCollisionNode]
                        .hashOrFreeNext != bucket) {
                 previousCollisionNode =
                     script_variableIndirections[
-                        script_variableNodes[previousCollisionNode]
+                        script_varNodes[previousCollisionNode]
                             .hashOrFreeNext]
                         .valueIndex;
             }
-            script_variableNodes[previousCollisionNode].hashOrFreeNext =
+            script_varNodes[previousCollisionNode].hashOrFreeNext =
                 newIndirection;
         } else {
             oldNode->hashOrFreeNext = newIndirection;
@@ -217,7 +217,7 @@ uint16_t GetVariableIndexInternal(uint16_t parent,
     }
 
     script_variable_node_t *parentNode =
-        &script_variableNodes[parent];
+        &script_varNodes[parent];
     uint16_t oldFirstChild = parentNode->nextSibling;
     node->nextSibling = oldFirstChild;
     script_variableIndirections[oldFirstChild].previousSibling =
@@ -364,7 +364,7 @@ uint16_t GetVariableField(uint16_t parent, uint16_t name)
     }
 
     script_variable_node_t *parentNode =
-        &script_variableNodes[parent];
+        &script_varNodes[parent];
     script_variable_type_t parentType = GetVarType(parent);
     if (parentType >= SCRIPT_VAR_DEAD_THREAD) {
         ClearVariableValue(script_tempValueHandle);
@@ -384,7 +384,7 @@ uint16_t GetVariableField(uint16_t parent, uint16_t name)
     }
 
     script_variable_node_t *tempNode =
-        &script_variableNodes[script_tempValueHandle];
+        &script_varNodes[script_tempValueHandle];
     ClearVariableValue(script_tempValueHandle);
     /* The original masks with 0xffffff08 (AND EDX,0xffffff08 at 0x0048446e) —
      * clearing the low byte except bit 3 — then ORs 0x8 (0x00484485). Match the
@@ -396,7 +396,7 @@ uint16_t GetVariableField(uint16_t parent, uint16_t name)
     tempNode->payload.halves.valueOrRefCount =
         parentNode->payload.halves.parentHandle;
     tempNode->payload.halves.parentHandle =
-        script_variableNodes[builtinField].payload.halves.parentHandle;
+        script_varNodes[builtinField].payload.halves.parentHandle;
     return script_tempValueHandle;
 }
 
@@ -432,7 +432,7 @@ void MakeVariableExternal(
     uint16_t indirection =
         (uint16_t)(slot - script_variableIndirections);
     uint16_t nodeIndex = slot->valueIndex;
-    script_variable_node_t *node = &script_variableNodes[nodeIndex];
+    script_variable_node_t *node = &script_varNodes[nodeIndex];
 
     if ((parentNode->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK) ==
         SCRIPT_VAR_ARRAY) {
@@ -456,7 +456,7 @@ void MakeVariableExternal(
             uint16_t replacementNodeIndex =
                 replacementSlot->valueIndex;
             script_variable_node_t *replacementNode =
-                &script_variableNodes[replacementNodeIndex];
+                &script_varNodes[replacementNodeIndex];
             uint16_t removedPrevious = slot->previousSibling;
             uint16_t removedNext = node->nextSibling;
             uint16_t replacementPrevious = replacementSlot->previousSibling;
@@ -472,13 +472,13 @@ void MakeVariableExternal(
 
             script_variableIndirections[replacementNode->nextSibling]
                 .previousSibling = indirection;
-            script_variableNodes[
+            script_varNodes[
                 script_variableIndirections[replacementPrevious]
                     .valueIndex]
                 .nextSibling = indirection;
             script_variableIndirections[removedNext].previousSibling =
                 replacementIndirection;
-            script_variableNodes[
+            script_varNodes[
                 script_variableIndirections[removedPrevious].valueIndex]
                 .nextSibling = replacementIndirection;
 
@@ -494,12 +494,12 @@ void MakeVariableExternal(
         do {
             previousSlot = chainSlot;
             chainSlot = &script_variableIndirections[node->hashOrFreeNext];
-            node = &script_variableNodes[chainSlot->valueIndex];
+            node = &script_varNodes[chainSlot->valueIndex];
         } while (chainSlot != slot);
 
-        script_variableNodes[previousSlot->valueIndex].hashOrFreeNext =
+        script_varNodes[previousSlot->valueIndex].hashOrFreeNext =
             node->hashOrFreeNext;
-        node = &script_variableNodes[nodeIndex];
+        node = &script_varNodes[nodeIndex];
     }
 
     /* The original is a bare OR 0x60 (0x0048395f) with no preceding clear;
@@ -514,7 +514,7 @@ void MakeVariableExternal(
 void ClearObjectInternal(uint16_t object)
 {
     script_variable_node_t *objectNode =
-        &script_variableNodes[object];
+        &script_varNodes[object];
     Variable *slot =
         &script_variableIndirections[objectNode->nextSibling];
     uint16_t child = slot->valueIndex;
@@ -522,16 +522,16 @@ void ClearObjectInternal(uint16_t object)
     while (child != object) {
         MakeVariableExternal(slot, objectNode);
         slot = &script_variableIndirections[
-            script_variableNodes[child].nextSibling];
+            script_varNodes[child].nextSibling];
         child = slot->valueIndex;
     }
 
     child = script_variableIndirections[objectNode->nextSibling].valueIndex;
     while (child != object) {
         uint16_t next = script_variableIndirections[
-            script_variableNodes[child].nextSibling]
+            script_varNodes[child].nextSibling]
                             .valueIndex;
-        FreeValueInternal(&script_variableNodes[child]);
+        FreeValueInternal(&script_varNodes[child]);
         child = next;
     }
 }
@@ -559,7 +559,7 @@ uint16_t GetThreadNotifyName(uint16_t thread)
 void SetThreadNotifyName(uint16_t thread, uint16_t name)
 {
     SL_AddRefToString(name);
-    script_variableNodes[thread].packedTypeIndex |=
+    script_varNodes[thread].packedTypeIndex |=
         (uint32_t)name << SCRIPT_VARIABLE_NAME_SHIFT;
 }
 
@@ -574,8 +574,8 @@ void RemoveVariable(uint16_t parent, uint32_t name)
 
     MakeVariableExternal(
         &script_variableIndirections[indirection],
-        &script_variableNodes[parent]);
-    FreeValueInternal(&script_variableNodes[child]);
+        &script_varNodes[parent]);
+    FreeValueInternal(&script_varNodes[child]);
 }
 
 /* Source: CoDUOMP.exe 0x00484620..0x0048466b.
@@ -605,8 +605,8 @@ void SafeRemoveArrayVariable(uint16_t parent,
         script_variableIndirections[indirection].valueIndex;
     MakeVariableExternal(
         &script_variableIndirections[indirection],
-        &script_variableNodes[parent]);
-    FreeValueInternal(&script_variableNodes[child]);
+        &script_varNodes[parent]);
+    FreeValueInternal(&script_varNodes[child]);
 }
 
 /* Source: CoDUOMP.exe 0x004846d0..0x0048471d.
@@ -635,15 +635,15 @@ void SafeRemoveVariable(uint16_t parent,
         script_variableIndirections[indirection].valueIndex;
     MakeVariableExternal(
         &script_variableIndirections[indirection],
-        &script_variableNodes[parent]);
-    FreeValueInternal(&script_variableNodes[child]);
+        &script_varNodes[parent]);
+    FreeValueInternal(&script_varNodes[child]);
 }
 
 /* Source: CoDUOMP.exe 0x00483e50..0x00483eb8.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00483e50_00483eb9.mcode. */
 script_variable_node_t *AllocVariable(void)
 {
-    uint16_t freeIndirection = script_variableNodes[0].hashOrFreeNext;
+    uint16_t freeIndirection = script_varNodes[0].hashOrFreeNext;
 
     if (freeIndirection == 0) {
         Scr_TerminalError("exceeded maximum number of script variables");
@@ -651,13 +651,13 @@ script_variable_node_t *AllocVariable(void)
 
     uint16_t nodeIndex =
         script_variableIndirections[freeIndirection].valueIndex;
-    script_variable_node_t *node = &script_variableNodes[nodeIndex];
+    script_variable_node_t *node = &script_varNodes[nodeIndex];
     uint16_t nextIndirection = node->hashOrFreeNext;
 
-    script_variableNodes[0].hashOrFreeNext = nextIndirection;
+    script_varNodes[0].hashOrFreeNext = nextIndirection;
     uint16_t nextNode =
         script_variableIndirections[nextIndirection].valueIndex;
-    script_variableNodes[nextNode].payload.halves.valueOrRefCount = 0;
+    script_varNodes[nextNode].payload.halves.valueOrRefCount = 0;
 
     node->hashOrFreeNext = freeIndirection;
     node->nextSibling = freeIndirection;
@@ -670,7 +670,7 @@ script_variable_node_t *AllocVariable(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00483ec0_00483f3f.mcode. */
 void FreeVariable(uint16_t handle)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     uint16_t selfIndirection = node->hashOrFreeNext;
     uint16_t nextSibling = node->nextSibling;
     uint16_t previousSibling =
@@ -680,19 +680,19 @@ void FreeVariable(uint16_t handle)
         previousSibling;
     uint16_t previousNode =
         script_variableIndirections[previousSibling].valueIndex;
-    script_variableNodes[previousNode].nextSibling = nextSibling;
+    script_varNodes[previousNode].nextSibling = nextSibling;
 
     node->packedTypeIndex &=
         ~(uint32_t)SCRIPT_VARIABLE_OCCUPIED_MASK;
-    uint16_t freeHead = script_variableNodes[0].hashOrFreeNext;
+    uint16_t freeHead = script_varNodes[0].hashOrFreeNext;
     node->hashOrFreeNext = freeHead;
     node->payload.halves.valueOrRefCount = 0;
 
     uint16_t freeHeadNode =
         script_variableIndirections[freeHead].valueIndex;
-    script_variableNodes[freeHeadNode].payload.halves.valueOrRefCount =
+    script_varNodes[freeHeadNode].payload.halves.valueOrRefCount =
         selfIndirection;
-    script_variableNodes[0].hashOrFreeNext = selfIndirection;
+    script_varNodes[0].hashOrFreeNext = selfIndirection;
 }
 
 /* Source: CoDUOMP.exe 0x00483f40..0x00483f63.
@@ -703,7 +703,7 @@ uint16_t AllocValue(void)
     script_variable_node_t *node = AllocVariable();
 
     node->packedTypeIndex = SCRIPT_VARIABLE_OCCUPIED_MASK;
-    return (uint16_t)(node - script_variableNodes);
+    return (uint16_t)(node - script_varNodes);
 }
 
 /* Source: CoDUOMP.exe 0x00483f70..0x00483f98.
@@ -716,7 +716,7 @@ uint16_t AllocObject(void)
     node->packedTypeIndex =
         SCRIPT_VARIABLE_OCCUPIED_MASK | SCRIPT_VAR_STRUCT;
     node->payload.halves.valueOrRefCount = 0;
-    return (uint16_t)(node - script_variableNodes);
+    return (uint16_t)(node - script_varNodes);
 }
 
 /* Source: CoDUOMP.exe 0x00483fa0..0x00483fd7.
@@ -731,7 +731,7 @@ uint16_t AllocEntity(int32_t classNum, uint16_t entityNum)
     node->packedTypeIndex =
         ((uint32_t)classNum << SCRIPT_VARIABLE_NAME_SHIFT) |
         SCRIPT_VARIABLE_OCCUPIED_MASK | SCRIPT_VAR_ENTITY;
-    return (uint16_t)(node - script_variableNodes);
+    return (uint16_t)(node - script_varNodes);
 }
 
 /* Source: CoDUOMP.exe 0x00483fe0..0x0048400e.
@@ -744,7 +744,7 @@ uint16_t Scr_AllocArray(void)
         SCRIPT_VARIABLE_OCCUPIED_MASK | SCRIPT_VAR_ARRAY;
     node->payload.halves.valueOrRefCount = 0;
     node->payload.halves.parentHandle = 0;
-    return (uint16_t)(node - script_variableNodes);
+    return (uint16_t)(node - script_varNodes);
 }
 
 /* Source: CoDUOMP.exe 0x00484010..0x00484041.
@@ -758,7 +758,7 @@ uint16_t AllocThread(uint16_t parent)
     node->packedTypeIndex =
         SCRIPT_VARIABLE_OCCUPIED_MASK | SCRIPT_VAR_THREAD;
     node->payload.halves.valueOrRefCount = 0;
-    return (uint16_t)(node - script_variableNodes);
+    return (uint16_t)(node - script_varNodes);
 }
 
 /* Source: CoDUOMP.exe 0x00484050..0x0048405e.
@@ -766,7 +766,7 @@ uint16_t AllocThread(uint16_t parent)
  * function inside executable_gaps.mcode as UNDEFINED_BYTES. */
 uint16_t GetSelf(uint16_t object)
 {
-    return script_variableNodes[object].payload.halves.parentHandle;
+    return script_varNodes[object].payload.halves.parentHandle;
 }
 
 /* Source: CoDUOMP.exe 0x00484060..0x004840ac.
@@ -795,14 +795,14 @@ void FreeValueInternal(script_variable_node_t *node)
         break;
     }
     FreeVariable(
-        (uint16_t)(node - script_variableNodes));
+        (uint16_t)(node - script_varNodes));
 }
 
 /* Source: CoDUOMP.exe 0x004840d0..0x004840e1.
  * Name and argument: exact same-module Mac symbol FreeValue(uint16_t). */
 void FreeValue(uint16_t handle)
 {
-    FreeValueInternal(&script_variableNodes[handle]);
+    FreeValueInternal(&script_varNodes[handle]);
 }
 
 /* Source: CoDUOMP.exe 0x004840f0..0x004840fe.
@@ -811,7 +811,7 @@ void FreeValue(uint16_t handle)
 void AddRefToObject(uint16_t object)
 {
     uint16_t *const referenceCount =
-        &script_variableNodes[object].payload.halves.valueOrRefCount;
+        &script_varNodes[object].payload.halves.valueOrRefCount;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (*referenceCount == SCRIPT_REFERENCE_COUNT_MAX) {
@@ -824,7 +824,7 @@ void AddRefToObject(uint16_t object)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00484100_00484143.mcode. */
 void RemoveRefToObject(uint16_t object)
 {
-    script_variable_node_t *node = &script_variableNodes[object];
+    script_variable_node_t *node = &script_varNodes[object];
 
     if (node->payload.halves.valueOrRefCount != 0) {
         --node->payload.halves.valueOrRefCount;
@@ -841,7 +841,7 @@ void RemoveRefToObject(uint16_t object)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00483af0_00483b51.mcode. */
 void ClearThreadNotifyName(uint16_t thread)
 {
-    script_variable_node_t *node = &script_variableNodes[thread];
+    script_variable_node_t *node = &script_varNodes[thread];
     uint16_t waitName =
         (uint16_t)(node->packedTypeIndex >> SCRIPT_VARIABLE_NAME_SHIFT);
 
@@ -853,7 +853,7 @@ void ClearThreadNotifyName(uint16_t thread)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00484d80_00484d9a.mcode. */
 qboolean Scr_IsThreadAlive(uint16_t handle)
 {
-    return (script_variableNodes[handle].packedTypeIndex &
+    return (script_varNodes[handle].packedTypeIndex &
             SCRIPT_VARIABLE_TYPE_MASK) == SCRIPT_VAR_THREAD
                ? qtrue
                : qfalse;
@@ -864,7 +864,7 @@ qboolean Scr_IsThreadAlive(uint16_t handle)
 script_variable_type_t GetVarType(uint16_t handle)
 {
     return (script_variable_type_t)(
-        script_variableNodes[handle].packedTypeIndex &
+        script_varNodes[handle].packedTypeIndex &
         SCRIPT_VARIABLE_TYPE_MASK);
 }
 
@@ -883,8 +883,8 @@ void GetEmptyArray(VariableValue *value)
  * Name and signature: same-module Mac symbol SetEmptyArray(unsigned short). */
 void SetEmptyArray(uint16_t handle)
 {
-    script_variableNodes[handle].packedTypeIndex |= SCRIPT_VAR_OBJECT;
-    script_variableNodes[handle].payload.halves.valueOrRefCount =
+    script_varNodes[handle].packedTypeIndex |= SCRIPT_VAR_OBJECT;
+    script_varNodes[handle].payload.halves.valueOrRefCount =
         Scr_AllocArray();
 }
 
@@ -895,7 +895,7 @@ void SetEmptyArray(uint16_t handle)
  * GetSelf. */
 uint16_t GetEntnum(uint16_t handle)
 {
-    return script_variableNodes[handle].payload.halves.parentHandle;
+    return script_varNodes[handle].payload.halves.parentHandle;
 }
 
 /* Source: CoDUOMP.exe 0x004848a0..0x004848fb.
@@ -903,7 +903,7 @@ uint16_t GetEntnum(uint16_t handle)
 void SetVariableValue(uint16_t handle,
                       const VariableValue *value)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     VariableValue oldValue = {
         .payload = node->payload.valuePayload,
         .type = (script_variable_type_t)(
@@ -922,7 +922,7 @@ void SetVariableValue(uint16_t handle,
 void SetNewVariableValue(uint16_t handle,
                          const VariableValue *value)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
 
     node->packedTypeIndex |= (uint32_t)value->type;
     node->payload.valuePayload = value->payload;
@@ -935,7 +935,7 @@ VariableValue *GetVariableValueAddress(uint16_t handle)
 {
     /* VariableValue's alias-capable declaration makes this canonical prefix
      * view valid when native optimization performs type-based alias analysis. */
-    return (VariableValue *)&script_variableNodes[handle];
+    return (VariableValue *)&script_varNodes[handle];
 }
 
 /* Source: CoDUOMP.exe 0x00484c40..0x00484c4e.
@@ -943,17 +943,17 @@ VariableValue *GetVariableValueAddress(uint16_t handle)
  * function inside executable_gaps.mcode as UNDEFINED_BYTES. */
 uint16_t GetArraySize(uint16_t handle)
 {
-    return script_variableNodes[handle].payload.halves.parentHandle;
+    return script_varNodes[handle].payload.halves.parentHandle;
 }
 
 /* Source: CoDUOMP.exe 0x00484c50..0x00484c7d.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00484c50_00484c7e.mcode. */
 uint16_t FindNextSibling(uint16_t handle)
 {
-    uint16_t link = script_variableNodes[handle].nextSibling;
+    uint16_t link = script_varNodes[handle].nextSibling;
     uint16_t node = script_variableIndirections[link].valueIndex;
 
-    return (script_variableNodes[node].packedTypeIndex &
+    return (script_varNodes[node].packedTypeIndex &
             SCRIPT_VARIABLE_TYPE_MASK) < SCRIPT_VAR_THREAD
                ? node
                : 0;
@@ -964,7 +964,7 @@ uint16_t FindNextSibling(uint16_t handle)
  * function inside executable_gaps.mcode as UNDEFINED_BYTES. */
 uint32_t GetVariableName(uint16_t handle)
 {
-    return script_variableNodes[handle].packedTypeIndex >>
+    return script_varNodes[handle].packedTypeIndex >>
            SCRIPT_VARIABLE_NAME_SHIFT;
 }
 
@@ -973,7 +973,7 @@ uint32_t GetVariableName(uint16_t handle)
  * function inside executable_gaps.mcode as UNDEFINED_BYTES. */
 void GetVariableValue(uint16_t handle, VariableValue *value)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
 
     value->type = (script_variable_type_t)(
         node->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK);
@@ -985,7 +985,7 @@ void GetVariableValue(uint16_t handle, VariableValue *value)
 void GetVariableFieldValue(uint16_t handle,
                            VariableValue *value)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     script_variable_type_t type =
         (script_variable_type_t)(
             node->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK);
@@ -1017,7 +1017,7 @@ void GetVariableFieldValue(uint16_t handle,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00484ca0_00484cef.mcode. */
 uint16_t GetObject(uint16_t handle)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
 
     if ((node->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK) ==
         SCRIPT_VAR_UNDEFINED) {
@@ -1033,7 +1033,7 @@ uint16_t GetObject(uint16_t handle)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00484cf0_00484d45.mcode. */
 uint16_t GetArray(uint16_t handle)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
 
     if ((node->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK) ==
         SCRIPT_VAR_UNDEFINED) {
@@ -1050,7 +1050,7 @@ uint16_t GetArray(uint16_t handle)
  * function inside executable_gaps.mcode as UNDEFINED_BYTES. */
 uint16_t FindObject(uint16_t handle)
 {
-    return script_variableNodes[handle]
+    return script_varNodes[handle]
         .payload.halves.valueOrRefCount;
 }
 
@@ -1068,7 +1068,7 @@ qboolean IsFieldObject(uint16_t handle)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00484950_004849a8.mcode. */
 void ClearVariableValue(uint16_t handle)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     VariableValue oldValue = {
         .payload = node->payload.valuePayload,
         .type = (script_variable_type_t)(
@@ -1084,7 +1084,7 @@ void ClearVariableValue(uint16_t handle)
 void SetVariableFieldValue(uint16_t handle,
                            VariableValue *value)
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     script_variable_type_t type =
         (script_variable_type_t)(
             node->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK);
@@ -1118,10 +1118,10 @@ void Scr_FreeEntityNum(int32_t entityNum, int32_t classNum)
     }
 
     uint16_t entityObject =
-        script_variableNodes[entitySlot].payload.halves.valueOrRefCount;
-    script_variableNodes[entityObject].packedTypeIndex &=
+        script_varNodes[entitySlot].payload.halves.valueOrRefCount;
+    script_varNodes[entityObject].packedTypeIndex &=
         ~(uint32_t)SCRIPT_VARIABLE_TYPE_MASK;
-    script_variableNodes[entityObject].packedTypeIndex |=
+    script_varNodes[entityObject].packedTypeIndex |=
         SCRIPT_VAR_DEAD_ENTITY;
 
     AddRefToObject(entityObject);
@@ -1175,20 +1175,20 @@ void Scr_AddClassField(uint16_t classRoot, const char *name,
     if (tempHash != 0) {
         uint16_t field =
             GetArrayVariableUnsigned(classRoot, tempHash);
-        script_variableNodes[field].packedTypeIndex &=
+        script_varNodes[field].packedTypeIndex &=
             ~(uint32_t)SCRIPT_VARIABLE_TYPE_MASK;
-        script_variableNodes[field].packedTypeIndex |= SCRIPT_VAR_INT;
-        script_variableNodes[field].payload.halves.parentHandle = offset;
+        script_varNodes[field].packedTypeIndex |= SCRIPT_VAR_INT;
+        script_varNodes[field].payload.halves.parentHandle = offset;
     }
 
     uint16_t string =
         SL_GetString_(name, 0, SCRIPT_CLASS_FIELD_STRING_TYPE);
     uint16_t field = GetVariable(classRoot, string);
     SL_RemoveRefToString(string);
-    script_variableNodes[field].packedTypeIndex &=
+    script_varNodes[field].packedTypeIndex &=
         ~(uint32_t)SCRIPT_VARIABLE_TYPE_MASK;
-    script_variableNodes[field].packedTypeIndex |= SCRIPT_VAR_INT;
-    script_variableNodes[field].payload.halves.parentHandle = offset;
+    script_varNodes[field].packedTypeIndex |= SCRIPT_VAR_INT;
+    script_varNodes[field].payload.halves.parentHandle = offset;
 }
 
 /* Source: CoDUOMP.exe 0x00485250..0x0048529a.
@@ -1201,7 +1201,7 @@ uint32_t Scr_GetOffset(uint16_t classRoot, const char *name)
     if (field == 0) {
         return UINT32_MAX;
     }
-    return script_variableNodes[field].payload.halves.parentHandle;
+    return script_varNodes[field].payload.halves.parentHandle;
 }
 
 /* Source: CoDUOMP.exe 0x00485300..0x004853b3.
@@ -1214,7 +1214,7 @@ uint16_t Scr_GetEntityId(int32_t entityNum, int32_t classNum)
     uint16_t classMap = FindObject(classMapSlot);
     uint16_t entitySlot =
         GetArrayVariable(classMap, entityNum);
-    script_variable_node_t *slotNode = &script_variableNodes[entitySlot];
+    script_variable_node_t *slotNode = &script_varNodes[entitySlot];
 
     if ((slotNode->packedTypeIndex & SCRIPT_VARIABLE_TYPE_MASK) ==
         SCRIPT_VAR_UNDEFINED) {
@@ -1244,7 +1244,7 @@ uint16_t FindEntityId(int32_t entityNum, int32_t classNum)
         return 0;
     }
 
-    return script_variableNodes[entitySlot]
+    return script_varNodes[entitySlot]
         .payload.halves.valueOrRefCount;
 }
 
@@ -1256,7 +1256,7 @@ void CopyEntity(uint16_t source, uint16_t dest)
 
     while (child != 0) {
         script_variable_node_t *sourceNode =
-            &script_variableNodes[child];
+            &script_varNodes[child];
         uint32_t sourceName =
             sourceNode->packedTypeIndex >> SCRIPT_VARIABLE_NAME_SHIFT;
 
@@ -1264,7 +1264,7 @@ void CopyEntity(uint16_t source, uint16_t dest)
             uint16_t destIndirection =
                 GetVariableIndexInternal(dest, sourceName);
             script_variable_node_t *destNode =
-                &script_variableNodes[
+                &script_varNodes[
                     script_variableIndirections[destIndirection]
                         .valueIndex];
             uint32_t copiedPackedType =
@@ -1290,18 +1290,18 @@ void CopyArray(uint16_t source, uint16_t dest)
 {
     uint16_t child =
         script_variableIndirections[
-            script_variableNodes[source].nextSibling]
+            script_varNodes[source].nextSibling]
             .valueIndex;
 
     while (child != source) {
         script_variable_node_t *childNode =
-            &script_variableNodes[child];
+            &script_varNodes[child];
         script_variable_type_t childType =
             GetVarType(child);
         uint16_t destChild = GetVariable(
             dest, GetVariableName(child));
         script_variable_node_t *destNode =
-            &script_variableNodes[destChild];
+            &script_varNodes[destChild];
 
         destNode->packedTypeIndex |= (uint32_t)childType;
         if (childType == SCRIPT_VAR_OBJECT) {
@@ -1326,7 +1326,7 @@ void CopyArray(uint16_t source, uint16_t dest)
         }
 
         child = script_variableIndirections[
-                    script_variableNodes[child].nextSibling]
+                    script_varNodes[child].nextSibling]
                     .valueIndex;
     }
 }

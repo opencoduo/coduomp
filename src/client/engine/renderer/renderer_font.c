@@ -30,14 +30,14 @@ typedef struct coduomp_font_atlas_page_s {
 /* Original storage at 0x0387ba20..0x0387ba67. R_LoadAsianFont initializes the
  * page handles and the shared glyph record; R_GetCharacterGlyph rewrites only
  * the glyph's atlas coordinates and selected page handle. */
-static int32_t rendererAsianFontPageHandles[R_ASIAN_FONT_MAX_PAGES];
-static int32_t rendererAsianFontPageCount;
-glyphInfo_t rendererAsianGlyph;
+static int32_t asianPageShaders[R_ASIAN_FONT_MAX_PAGES];
+static int32_t asianPagesLoaded;
+glyphInfo_t asianGlyph;
 
 /* Original 0x0387be90 and 0x038537d8. The page dimension is 32 or 64 glyphs;
  * the last page uses half the ordinary row count for the proved encodings. */
-static int32_t rendererAsianFontPageDimension;
-static qboolean rendererAsianFontLastPageHalfHeight;
+static int32_t asianPageDimension;
+static qboolean asianLastPageHalf;
 
 /* Original 0x005ce95c is initialized to -1 in the PE and compared with the
  * active cl_language before an already-loaded atlas may be reused. No direct
@@ -45,8 +45,8 @@ static qboolean rendererAsianFontLastPageHalfHeight;
 static int32_t rendererAsianFontLoadedLanguage = -1;
 
 /* Original storage at 0x038537e0..0x0387b9ff. RE_RegisterFont owns this
- * eight-entry cache and rendererRegisteredFontCount. */
-static fontInfo_t rendererRegisteredFonts[R_FONT_CACHE_COUNT];
+ * eight-entry cache and registeredFontCount. */
+static fontInfo_t registeredFont[R_FONT_CACHE_COUNT];
 
 /* Source: CoDUOMP.exe 0x004e9460..0x004e946f.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e9460_004e9470.mcode.
@@ -68,66 +68,66 @@ void R_LoadAsianFont(int32_t loadMode)
     int32_t glyphCellSize;
 
     if (Language_IsAsian() == qfalse) {
-        rendererAsianFontLoaded = qfalse;
+        asianFontLoaded = qfalse;
         return;
     }
 
     currentLanguage = cl_language->integer;
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (rendererAsianFontLoaded != qfalse &&
+    if (asianFontLoaded != qfalse &&
         rendererAsianFontLoadedLanguage == currentLanguage) {
         return;
     }
 
     switch ((language_t)currentLanguage) {
     case LANGUAGE_KOREAN:
-        rendererAsianFontPageDimension = 32;
-        rendererAsianFontPageCount = 3;
+        asianPageDimension = 32;
+        asianPagesLoaded = 3;
         languagePrefix = "kor";
         break;
     case LANGUAGE_TAIWANESE:
-        rendererAsianFontPageDimension = 64;
-        rendererAsianFontPageCount = 4;
+        asianPageDimension = 64;
+        asianPagesLoaded = 4;
         languagePrefix = "tai";
         break;
     case LANGUAGE_JAPANESE:
-        rendererAsianFontPageDimension = 64;
-        rendererAsianFontPageCount = 3;
+        asianPageDimension = 64;
+        asianPagesLoaded = 3;
         languagePrefix = "jap";
         break;
     case LANGUAGE_CHINESE:
-        rendererAsianFontPageDimension = 64;
-        rendererAsianFontPageCount = 3;
+        asianPageDimension = 64;
+        asianPagesLoaded = 3;
         languagePrefix = "chi";
         break;
     default:
-        rendererAsianFontLoaded = qfalse;
+        asianFontLoaded = qfalse;
         return;
     }
 
     glyphCellSize =
-        R_ASIAN_FONT_ATLAS_SIZE / rendererAsianFontPageDimension;
+        R_ASIAN_FONT_ATLAS_SIZE / asianPageDimension;
     for (int32_t pageIndex = 0;
-         pageIndex < rendererAsianFontPageCount;
+         pageIndex < asianPagesLoaded;
          ++pageIndex) {
         char shaderName[MAX_QPATH];
 
         Com_sprintf(shaderName, sizeof(shaderName),
                     "font/%s_%d_1024_%d.tga",
                     languagePrefix, glyphCellSize, pageIndex);
-        rendererAsianFontPageHandles[pageIndex] =
+        asianPageShaders[pageIndex] =
             RE_RegisterShaderNoMip(shaderName, loadMode);
     }
 
-    rendererAsianFontLastPageHalfHeight = qtrue;
-    rendererAsianGlyph.height = glyphCellSize;
-    rendererAsianGlyph.width = glyphCellSize;
-    rendererAsianGlyph.top = (float)glyphCellSize;
-    rendererAsianGlyph.left = 0.0f;
-    rendererAsianGlyph.xSkip = (float)glyphCellSize;
-    rendererAsianGlyph.imageWidth = glyphCellSize;
-    rendererAsianGlyph.imageHeight = glyphCellSize;
-    rendererAsianFontLoaded = qtrue;
+    asianLastPageHalf = qtrue;
+    asianGlyph.height = glyphCellSize;
+    asianGlyph.width = glyphCellSize;
+    asianGlyph.top = (float)glyphCellSize;
+    asianGlyph.left = 0.0f;
+    asianGlyph.xSkip = (float)glyphCellSize;
+    asianGlyph.imageWidth = glyphCellSize;
+    asianGlyph.imageHeight = glyphCellSize;
+    asianFontLoaded = qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x004e89d0..0x004e8a08.
@@ -136,7 +136,7 @@ void R_LoadAsianFont(int32_t loadMode)
  * R_GetAsianCode and the four Collapse*Code routines. */
 int32_t R_GetAsianCode(int32_t character)
 {
-    if (rendererAsianFontLoaded == qfalse)
+    if (asianFontLoaded == qfalse)
         return 0;
 
     switch ((language_t)cl_language->integer) {
@@ -163,24 +163,24 @@ glyphInfo_t *R_GetCharacterGlyph(int32_t character,
 
     if (asianCode != 0) {
         const int32_t pageArea =
-            rendererAsianFontPageDimension *
-            rendererAsianFontPageDimension;
+            asianPageDimension *
+            asianPageDimension;
         int32_t pageIndex = asianCode / pageArea;
         int32_t pageOffset;
         int32_t column;
         int32_t row;
         int32_t pageRowCount;
 
-        if (pageIndex > rendererAsianFontPageCount)
+        if (pageIndex > asianPagesLoaded)
             pageIndex = 0;
 
         pageOffset = asianCode - pageIndex * pageArea;
-        row = pageOffset / rendererAsianFontPageDimension;
-        column = pageOffset % rendererAsianFontPageDimension;
-        pageRowCount = rendererAsianFontPageDimension;
-        if (pageIndex == rendererAsianFontPageCount - 1 &&
-            rendererAsianFontLastPageHalfHeight != qfalse) {
-            pageRowCount = rendererAsianFontPageDimension / 2;
+        row = pageOffset / asianPageDimension;
+        column = pageOffset % asianPageDimension;
+        pageRowCount = asianPageDimension;
+        if (pageIndex == asianPagesLoaded - 1 &&
+            asianLastPageHalf != qfalse) {
+            pageRowCount = asianPageDimension / 2;
         }
 
         /* Atlas s coordinates use the page dimension's cell size; t coordinates
@@ -188,47 +188,47 @@ glyphInfo_t *R_GetCharacterGlyph(int32_t character,
         if (cl_language->integer == LANGUAGE_TAIWANESE) {
             const int32_t cellPixels =
                 R_ASIAN_FONT_ATLAS_SIZE /
-                rendererAsianFontPageDimension;
+                asianPageDimension;
             const int32_t cellRowPixels = R_ASIAN_FONT_ATLAS_SIZE / pageRowCount;
 
-            rendererAsianGlyph.s =
+            asianGlyph.s =
                 (float)(cellPixels * column + 1) * 0.0009765625f;
-            rendererAsianGlyph.t =
+            asianGlyph.t =
                 (float)(cellRowPixels * row + 1) * 0.0009765625f;
-            rendererAsianGlyph.s2 =
+            asianGlyph.s2 =
                 (float)(cellPixels * (column + 1)) * 0.0009765625f;
-            rendererAsianGlyph.t2 =
+            asianGlyph.t2 =
                 (float)(cellRowPixels * (row + 1)) * 0.0009765625f;
         } else if (cl_language->integer == LANGUAGE_JAPANESE ||
                    cl_language->integer == LANGUAGE_CHINESE) {
             const int32_t cellPixels =
                 R_ASIAN_FONT_ATLAS_SIZE /
-                rendererAsianFontPageDimension;
+                asianPageDimension;
             const int32_t cellRowPixels = R_ASIAN_FONT_ATLAS_SIZE / pageRowCount;
 
-            rendererAsianGlyph.s =
+            asianGlyph.s =
                 (float)(cellPixels * column) * 0.0009765625f;
-            rendererAsianGlyph.t =
+            asianGlyph.t =
                 (float)(cellRowPixels * row) * 0.0009765625f;
-            rendererAsianGlyph.s2 =
+            asianGlyph.s2 =
                 (float)(cellPixels * (column + 1) - 1) * 0.0009765625f;
-            rendererAsianGlyph.t2 =
+            asianGlyph.t2 =
                 (float)(cellRowPixels * (row + 1) - 1) * 0.0009765625f;
         } else {
-            rendererAsianGlyph.s =
-                (float)column / (float)rendererAsianFontPageDimension;
-            rendererAsianGlyph.t =
+            asianGlyph.s =
+                (float)column / (float)asianPageDimension;
+            asianGlyph.t =
                 (float)row / (float)pageRowCount;
-            rendererAsianGlyph.s2 =
+            asianGlyph.s2 =
                 (float)(column + 1) /
-                (float)rendererAsianFontPageDimension;
-            rendererAsianGlyph.t2 =
+                (float)asianPageDimension;
+            asianGlyph.t2 =
                 (float)(row + 1) / (float)pageRowCount;
         }
 
-        rendererAsianGlyph.glyph =
-            rendererAsianFontPageHandles[pageIndex];
-        return &rendererAsianGlyph;
+        asianGlyph.glyph =
+            asianPageShaders[pageIndex];
+        return &asianGlyph;
     }
 
     return &font->glyphs[(uint8_t)character];
@@ -243,7 +243,7 @@ float R_GetGlyphHorizAdvance(fontInfo_t *font, int32_t character)
     glyphInfo_t *glyph;
 
     if (R_GetAsianCode(character) != 0)
-        return rendererAsianGlyph.xSkip;
+        return asianGlyph.xSkip;
 
     glyph = &font->glyphs[(uint8_t)character];
     if (glyph->xSkip != 0.0f)
@@ -262,7 +262,7 @@ float R_GetAsianScale(fontInfo_t *font, float scale)
     /* Each expression stays on the x87 stack until its float store
      * (0x004e8c61..0x004e8cc6). */
     float asianScale =
-        (WIDE_FLOAT)48.0f / font->glyphScale / rendererAsianGlyph.height;
+        (WIDE_FLOAT)48.0f / font->glyphScale / asianGlyph.height;
 
     if (scale > 0.25f) {
         asianScale *=
@@ -270,7 +270,7 @@ float R_GetAsianScale(fontInfo_t *font, float scale)
     }
 
     float adjustedHeight =
-        (WIDE_FLOAT)rendererAsianGlyph.imageHeight * asianScale * scale *
+        (WIDE_FLOAT)asianGlyph.imageHeight * asianScale * scale *
         font->glyphScale;
     ri.AdjustFrom640(NULL, NULL, NULL, &adjustedHeight);
     return asianScale;
@@ -281,7 +281,7 @@ float R_GetAsianScale(fontInfo_t *font, float scale)
  * Name: exact same-module Mac symbol R_GetAsianGlyphHeight. */
 float R_GetAsianGlyphHeight(void)
 {
-    return (float)rendererAsianGlyph.height;
+    return (float)asianGlyph.height;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: shared spelling of the two proved in-function
@@ -365,7 +365,7 @@ const char *RE_GetFontLanguageTGA(const char *shaderName)
 /* Original font-file read cursor at 0x0387be94, relative to the temporary
  * file-buffer base at 0x0387ba88. Maintained source keeps the equivalent
  * native pointer so it remains valid on 64-bit hosts. */
-static const uint8_t *rendererFontDataCursor;
+static const uint8_t *fdOffset;
 
 /* Source: CoDUOMP.exe 0x004e8cf0..0x004e8d29.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e8cf0_004e8d2a.mcode.
@@ -373,14 +373,14 @@ static const uint8_t *rendererFontDataCursor;
  * readInt. */
 static uint32_t readInt(void)
 {
-    const uint8_t *bytes = rendererFontDataCursor;
+    const uint8_t *bytes = fdOffset;
     const uint32_t value =
         (uint32_t)bytes[0] |
         ((uint32_t)bytes[1] << 8) |
         ((uint32_t)bytes[2] << 16) |
         ((uint32_t)bytes[3] << 24);
 
-    rendererFontDataCursor += sizeof(value);
+    fdOffset += sizeof(value);
     return value;
 }
 
@@ -413,9 +413,9 @@ static void R_ReadFontGlyph(glyphInfo_t *glyph)
     glyph->s2 = readFloat();
     glyph->t2 = readFloat();
     glyph->glyph = (int32_t)readInt();
-    memcpy(glyph->shaderName, rendererFontDataCursor,
+    memcpy(glyph->shaderName, fdOffset,
            sizeof(glyph->shaderName));
-    rendererFontDataCursor += sizeof(glyph->shaderName);
+    fdOffset += sizeof(glyph->shaderName);
 }
 
 /* OPTIMIZATION (NOT_FROM_ORIGINAL_SOURCE): copy one font page into a shared
@@ -611,7 +611,7 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
         R_IssueRenderCommands(qfalse);
     R_LoadAsianFont(loadMode);
 
-    if (rendererRegisteredFontCount >= R_FONT_CACHE_COUNT) {
+    if (registeredFontCount >= R_FONT_CACHE_COUNT) {
         ri.Printf(R_PRINT_ALL,
                   "RE_RegisterFont: Too many fonts registered already.\n");
         return;
@@ -620,11 +620,11 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
     Com_sprintf(fontDataName, sizeof(fontDataName),
                 "fonts/fontImage_%i.dat", pointSize);
     for (int32_t fontIndex = 0;
-         fontIndex < rendererRegisteredFontCount;
+         fontIndex < registeredFontCount;
          ++fontIndex) {
-        if (Q_stricmp(rendererRegisteredFonts[fontIndex].fontDataName,
+        if (Q_stricmp(registeredFont[fontIndex].fontDataName,
                       fontDataName) == 0) {
-            *font = rendererRegisteredFonts[fontIndex];
+            *font = registeredFont[fontIndex];
             return;
         }
     }
@@ -648,7 +648,7 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
                   fontDataName);
         return;
     }
-    rendererFontDataCursor = fileBuffer;
+    fdOffset = fileBuffer;
     for (int32_t glyphIndex = 0;
          glyphIndex < R_FONT_GLYPH_COUNT;
          ++glyphIndex) {
@@ -664,7 +664,7 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
     }
     font->glyphScale = readFloat();
     font->lineHeight = readFloat();
-    rendererFontDataCursor += sizeof(font->fontDataName);
+    fdOffset += sizeof(font->fontDataName);
     Q_strncpyz(font->fontDataName, fontDataName,
                sizeof(font->fontDataName));
 
@@ -678,6 +678,6 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
         }
     }
 
-    rendererRegisteredFonts[rendererRegisteredFontCount++] = *font;
+    registeredFont[registeredFontCount++] = *font;
     ri.FS_FreeFile(fileBuffer);
 }

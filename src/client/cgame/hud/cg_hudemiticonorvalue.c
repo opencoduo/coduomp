@@ -32,7 +32,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0xc, "rectDef_t.h +0xc");
  * HUD emit family that draws ONE per-client HUD element inside a caller-supplied
  * rect. Like its siblings (CG_DrawSelectedPlayerName 0x30031020,
  * CG_DrawSelectedPlayerLocation 0x300311f0) it advances/clamps the shared HUD emit
- * cursor (cg_currentSelectedPlayer_vmCvar.integer), maps it through cg_hudEmitClientTable[] to a
+ * cursor (cg_currentSelectedPlayer.integer), maps it through cg_hudEmitClientTable[] to a
  * per-client bgs.clientinfo[] index, and early-outs if that state is empty.
  * It then renders in one of two modes:
  *
@@ -46,15 +46,15 @@ _Static_assert(offsetof(rectDef_t, h) == 0xc, "rectDef_t.h +0xc");
  *     y = rect.h + rect.y (trap_R_Text_Paint).
  *
  * Cursor clamp (identical preamble to the family siblings that share these globals):
- *   idx = cg_currentSelectedPlayer_vmCvar.integer;                     // MOV EAX,[0x3044f60c]
+ *   idx = cg_currentSelectedPlayer.integer;                     // MOV EAX,[0x3044f60c]
  *   if (idx < 0 || idx >= cg_hudEmitCount)      // TEST/JL ; CMP [0x305385e0]/JL (signed)
- *       cg_currentSelectedPlayer_vmCvar.integer = idx = 0;             // XOR EAX,EAX ; MOV [0x3044f60c],EAX
+ *       cg_currentSelectedPlayer.integer = idx = 0;             // XOR EAX,EAX ; MOV [0x3044f60c],EAX
  *   state = &bgs.clientinfo[cg_hudEmitClientTable[idx]];
  *                                               // MOV EAX,[EAX*4 + 0x305384c0]
  *                                               // IMUL EAX,EAX,0x4d0 ; ADD EAX,0x305e1f34
  *   if (state->infoValid == 0) return;    // CMP [EAX],0 ; JZ epilogue
  * The out-of-range test is signed (JL after TEST EAX,EAX, then JL after
- * CMP EAX,[cg_hudEmitCount]); cg_currentSelectedPlayer_vmCvar.integer/Count and cg_hudEmitClientTable[]
+ * CMP EAX,[cg_hudEmitCount]); cg_currentSelectedPlayer.integer/Count and cg_hudEmitClientTable[]
  * are int32.
  *
  * Register-argument ABI (non-default; proven from the call site at 0x30032229):
@@ -98,13 +98,13 @@ void CG_DrawSelectedPlayerHealth(qhandle_t hIcon /*ECX*/,
                            const vec4_t drawColor /*stack arg2*/,
                            int32_t drawParamD /*stack arg3*/)
 {
-    int32_t idx = cg_currentSelectedPlayer_vmCvar.integer;
+    int32_t idx = cg_currentSelectedPlayer.integer;
 
     /* Out-of-range (idx < 0 OR idx >= count, signed) -> reset to slot 0 and store
      * back. */
     if (idx < 0 || idx >= cg_hudEmitCount) {
         idx = 0;
-        cg_currentSelectedPlayer_vmCvar.integer = 0;
+        cg_currentSelectedPlayer.integer = 0;
     }
 
     int32_t clientNum = cgame_compat_read_target_i32_index(

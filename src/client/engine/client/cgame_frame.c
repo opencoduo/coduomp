@@ -36,8 +36,8 @@ cvar_t *com_timescale;
 /* Original Win32 input-frame timestamps at 0x04e1cbd8 and 0x04e1cbe0.
  * CL_CreateNewCommands owns both updates; the key accumulators and mouse
  * scaling consume the current command-frame duration. */
-static uint32_t cl_previousCommandFrameTime;
-uint32_t cl_commandFrameMsec;
+static uint32_t old_com_frameTime;
+uint32_t frame_msec;
 
 /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): the retail packet scheduler
  * clamps cl_maxpackets to 100. Improved builds accept the modern default of
@@ -112,7 +112,7 @@ WIDE_FLOAT CL_KeyState(clKeyButton_t *button)
 
     /* The fraction stays live through the caller's angle or movement scale;
      * there is no binary32 return boundary before those operations. */
-    const WIDE_FLOAT fraction = (WIDE_FLOAT)elapsedMsec / cl_commandFrameMsec;
+    const WIDE_FLOAT fraction = (WIDE_FLOAT)elapsedMsec / frame_msec;
     if (fraction < 0.0f)
         return 0.0f;
     if (fraction > 1.0f)
@@ -466,15 +466,15 @@ void CL_MouseMove(usercmd_t *command)
      * after adding the base sensitivity. */
     const float mouseLength = (float)coduomp_crt_sqrtl(
         (WIDE_FLOAT)mouseX * mouseX + (WIDE_FLOAT)mouseY * mouseY);
-    const float mouseRate = mouseLength / (float)cl_commandFrameMsec;
+    const float mouseRate = mouseLength / (float)frame_msec;
     const float acceleratedSensitivity = (float)(
-        (WIDE_FLOAT)mouseRate * cl_mouseAccel->value + sensitivity->value);
+        (WIDE_FLOAT)mouseRate * cl_mouseAccel->value + cl_sensitivity->value);
     const float effectiveSensitivity =
         cl.inputState.userCmdSensitivityScale *
         acceleratedSensitivity;
 
     if (mouseRate != 0.0f &&
-        cl_showmouserate->integer != 0) {
+        cl_showMouseRate->integer != 0) {
         Com_Printf("%f : %f\n",
                    (double)mouseRate,
                    (double)effectiveSensitivity);
@@ -508,7 +508,7 @@ void CL_MouseMove(usercmd_t *command)
         if (cl.inputState.shellshockMouseMaxYawSpeed !=
             0.0f) {
             const float maximumYawDelta = (float)(
-                (WIDE_FLOAT)(float)cl_commandFrameMsec *
+                (WIDE_FLOAT)(float)frame_msec *
                 cl.inputState.shellshockMouseMaxYawSpeed *
                 cl_mouseMsecToSeconds);
             /* Apply the upper bound before the lower bound, including when
@@ -528,7 +528,7 @@ void CL_MouseMove(usercmd_t *command)
         if (cl.inputState.shellshockMouseMaxPitchSpeed !=
             0.0f) {
             const float maximumPitchDelta = (float)(
-                (WIDE_FLOAT)(float)cl_commandFrameMsec *
+                (WIDE_FLOAT)(float)frame_msec *
                 cl.inputState.shellshockMouseMaxPitchSpeed *
                 cl_mouseMsecToSeconds);
             /* Retain the same upper-then-lower order as the yaw limit. */
@@ -966,15 +966,15 @@ void CL_CreateNewCommands(void)
     if (cls.state < CA_PRIMED)
         return;
 
-    cl_commandFrameMsec =
+    frame_msec =
         (uint32_t)com_frameTime -
-        cl_previousCommandFrameTime;
-    if (cl_commandFrameMsec >
+        old_com_frameTime;
+    if (frame_msec >
         CL_COMMAND_FRAME_MAX_MSEC) {
-        cl_commandFrameMsec =
+        frame_msec =
             CL_COMMAND_FRAME_MAX_MSEC;
     }
-    cl_previousCommandFrameTime =
+    old_com_frameTime =
         (uint32_t)com_frameTime;
 
     cl.cmdNumber = (int32_t)(
@@ -1234,7 +1234,7 @@ void CL_SendCmd(void)
     if (cls.state < CA_CONNECTED)
         return;
 
-    if (sv_running->integer != 0 &&
+    if (com_sv_running->integer != 0 &&
         sv_paused->integer == 1 &&
         cl_paused->integer == 1) {
         return;
@@ -1255,7 +1255,7 @@ void CL_SendCmd(void)
  * its sole stack argument. */
 void CL_Frame(int32_t msec, int32_t realMsec)
 {
-    if (cl_running->integer == 0)
+    if (com_cl_running->integer == 0)
         return;
 
 #if defined(CODUOMP_RENDERER_GPU_PROFILE)
@@ -1276,15 +1276,15 @@ void CL_Frame(int32_t msec, int32_t realMsec)
     if (cls.cdDialogRequested != qfalse) {
         cls.cdDialogRequested = qfalse;
         (void)VM_Call(
-            coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+            uivm, UIVM_SET_ACTIVE_MENU,
             UI_MENU_NEED_CD,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     } else if (cls.state == CA_DISCONNECTED &&
                (cls.keyCatchers & KEYCATCH_UI) == 0 &&
-               sv_running->integer == 0) {
+               com_sv_running->integer == 0) {
         MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
         (void)VM_Call(
-            coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+            uivm, UIVM_SET_ACTIVE_MENU,
             UI_MENU_MAIN,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
@@ -1324,7 +1324,7 @@ void CL_Frame(int32_t msec, int32_t realMsec)
     cls.realFrametime = realMsec;
     cls.frameTime = msec;
 
-    if (scr_timegraph->integer != 0) {
+    if (cl_timegraph->integer != 0) {
         SCR_DebugGraph(
             (float)realMsec * CL_TIMEGRAPH_FRAME_SCALE, 0);
     }
@@ -1368,11 +1368,11 @@ int32_t CL_ScaledMilliseconds(void)
  * Name: exact same-module Mac symbol CL_GameCommand. */
 qboolean CL_GameCommand(void)
 {
-    if (coduo_cgameVm == NULL)
+    if (cgvm == NULL)
         return qfalse;
 
     return (qboolean)VM_Call(
-        coduo_cgameVm, CGVM_CONSOLE_COMMAND,
+        cgvm, CGVM_CONSOLE_COMMAND,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -1395,7 +1395,7 @@ void CL_CGameRendering(int32_t stereoView, qboolean drawFrame)
     coduomp_gpu_profile_cgame_begin();
 #endif
     (void)VM_Call(
-        coduo_cgameVm, CGVM_DRAW_ACTIVE_FRAME,
+        cgvm, CGVM_DRAW_ACTIVE_FRAME,
         cl.serverTime, stereoView, clc.demoPlayback,
         0, 0, drawFrame,
         0, 0, 0, 0, 0, 0);
@@ -1481,9 +1481,9 @@ void CL_DrawString(int32_t x, int32_t y, const char *text,
                    int32_t mode, int32_t charWidth,
                    int32_t charHeight, int32_t textStyle)
 {
-    if (coduo_cgameVm != NULL) {
+    if (cgvm != NULL) {
         (void)VM_Call(
-            coduo_cgameVm, CGVM_DRAW_SCALED,
+            cgvm, CGVM_DRAW_SCALED,
             x, y, (intptr_t)text, mode, charWidth, charHeight, textStyle,
             0, 0, 0, 0, 0);
     }
@@ -1496,9 +1496,9 @@ void CL_DrawString(int32_t x, int32_t y, const char *text,
 int32_t CL_SaveCgameState(int32_t bufferSize, uint8_t *buffer)
 {
     const int32_t fogStateBytes =
-        rendererExports.SaveFogState(buffer, (uint32_t)bufferSize);
+        re.SaveFogState(buffer, (uint32_t)bufferSize);
     const int32_t cgameStateBytes = (int32_t)VM_Call(
-        coduo_cgameVm, CGVM_SAVE_STATE,
+        cgvm, CGVM_SAVE_STATE,
         (intptr_t)(buffer + fogStateBytes),
         (int32_t)((uint32_t)bufferSize - (uint32_t)fogStateBytes),
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -1512,9 +1512,9 @@ int32_t CL_SaveCgameState(int32_t bufferSize, uint8_t *buffer)
 int32_t CL_RestoreCgameState(int32_t bufferSize, uint8_t *buffer)
 {
     const int32_t fogStateBytes =
-        rendererExports.RestoreFogState(buffer, (uint32_t)bufferSize);
+        re.RestoreFogState(buffer, (uint32_t)bufferSize);
     const int32_t cgameStateBytes = (int32_t)VM_Call(
-        coduo_cgameVm, CGVM_RESTORE_STATE,
+        cgvm, CGVM_RESTORE_STATE,
         (intptr_t)(buffer + fogStateBytes),
         (int32_t)((uint32_t)bufferSize - (uint32_t)fogStateBytes),
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -1708,7 +1708,7 @@ void CL_SetCGameTime(void)
     }
 
     if (sv_paused->integer != 0 && cl_paused->integer != 0 &&
-        sv_running->integer != 0) {
+        com_sv_running->integer != 0) {
         return;
     }
 

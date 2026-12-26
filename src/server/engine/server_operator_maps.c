@@ -25,14 +25,14 @@
 extern serverHeader_t sv;
 extern serverStatic_t svs;
 extern vm_t *sv_gameVM;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 extern cvar_t *sv_maxclients;
 extern cvar_t *g_gametype;
 extern cvar_t *sv_mapname;
 extern cvar_t *sv_mapRotationCurrent;
-extern cvar_t *scr_allow_tanks;
+extern cvar_t *sv_allow_tanks;
 extern cvar_t *sv_mapRotation;
-extern cvar_t *scr_allow_jeeps;
+extern cvar_t *sv_allow_jeeps;
 extern char sv_gametypeNormalizeBuffer[MAX_QPATH];
 extern int32_t com_frameTime;
 extern int32_t sv_serverId;
@@ -131,7 +131,7 @@ void SV_Map_f(void)
 
     const qboolean devmap =
         Q_stricmp(Cmd_Argv(0), "devmap") == 0 ? qtrue : qfalse;
-    if (sv_running->integer != 0 && com_timescale->value <= 0.0f) {
+    if (com_sv_running->integer != 0 && com_timescale->value <= 0.0f) {
         Cvar_SetValue("timescale", 1.0f);
     }
 
@@ -151,7 +151,7 @@ void SV_Map_f(void)
                          va("exec %s_%s.cfg\n", configMapName, gametype));
     }
 
-    if (sv_running->integer != 0 &&
+    if (com_sv_running->integer != 0 &&
         Q_stricmp(cleanMapName, sv_mapname->string) == 0) {
         SV_MapRestart_f();
     } else {
@@ -165,7 +165,7 @@ void SV_Map_f(void)
 
 void SV_MapRestart_f(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
     }
@@ -328,8 +328,8 @@ void SV_MapRotate_f(void)
                 return;
             }
             Com_Printf("Setting scr_allow_jeeps: %s.\n", token);
-            if (sv_running->integer != 0 &&
-                Q_stricmp(scr_allow_jeeps->string, token) != 0) {
+            if (com_sv_running->integer != 0 &&
+                Q_stricmp(sv_allow_jeeps->string, token) != 0) {
                 (void)VM_Call(sv_gameVM, GAME_SET_MATCH_STATE,
                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             }
@@ -344,8 +344,8 @@ void SV_MapRotate_f(void)
                 return;
             }
             Com_Printf("Setting scr_allow_tanks: %s.\n", token);
-            if (sv_running->integer != 0 &&
-                Q_stricmp(scr_allow_tanks->string, token) != 0) {
+            if (com_sv_running->integer != 0 &&
+                Q_stricmp(sv_allow_tanks->string, token) != 0) {
                 (void)VM_Call(sv_gameVM, GAME_SET_MATCH_STATE,
                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             }
@@ -360,7 +360,7 @@ void SV_MapRotate_f(void)
                 return;
             }
             Com_Printf("Setting g_gametype: %s.\n", token);
-            if (sv_running->integer != 0 &&
+            if (com_sv_running->integer != 0 &&
                 Q_stricmp(g_gametype->string, token) != 0) {
                 (void)VM_Call(sv_gameVM, GAME_SET_MATCH_STATE,
                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);

@@ -70,7 +70,7 @@ void G_GeneralLink(gentity_t *ent);
 #define VTOS_BUFFER_SIZE 32
 #define VTOSF_BUFFER_SIZE 64
 
-static XModel *s_modelIndexXModels[CS_MODELS_COUNT];
+static XModel *cached_models[CS_MODELS_COUNT];
 static int s_vtosIndex;
 static char s_vtosBuffers[VTOS_RING_COUNT][VTOS_BUFFER_SIZE];
 static int s_vtosfIndex;
@@ -148,7 +148,7 @@ int G_ModelIndex(const char *modelName)
         G_Error("G_ModelIndex: overflow");
     }
 
-    s_modelIndexXModels[index] = trap_XModelGet(modelName);
+    cached_models[index] = trap_XModelGet(modelName);
     trap_SetConfigstring(CS_MODELS + index, modelName);
     return index;
 }
@@ -157,7 +157,7 @@ int G_ModelIndex(const char *modelName)
 /* 0x77c2e G_GetModel: exact original identity supplied by the UO Mac symbol. */
 static XModel *G_GetModel(int modelIndex)
 {
-    return s_modelIndexXModels[modelIndex];
+    return cached_models[modelIndex];
 }
 
 /* VERIFIED_DECOMPILER(0x77c4a, 87c4a_G_ModelName.c, VERIFY-P1-DOBJLINK-2026-06-17): DATAFLOW_VERIFIED - model configstring base addition and returned configstring pointer checked against current decompiler output. */

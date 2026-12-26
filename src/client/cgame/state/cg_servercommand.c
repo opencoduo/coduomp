@@ -41,7 +41,7 @@ void CG_ServerCommand(void)
     case '\0':  /* 0x3003b367: silent return, no unknown-command print */
         return;
     case 'a':   /* 0x3003acd9 */
-        CG_FinishWeaponChange(coduo_crt_atoi(CG_Argv(1)), cg_weaponSelect_vmCvar.integer);
+        CG_FinishWeaponChange(coduo_crt_atoi(CG_Argv(1)), cg_weaponSelect.integer);
         return;
     case 'b':   /* 0x3003ad0c */
         CG_ParseScores();
@@ -61,7 +61,7 @@ void CG_ServerCommand(void)
         CG_BoldGameMessage(CG_TranslateMessage(CG_Argv(1), "bold game message"));
         return;
     case 'h':   /* 0x3003adc1 */
-        if (cg_teamChatsOnly_vmCvar.integer) return;
+        if (cg_teamChatsOnly.integer) return;
         /* 0x3003ade0: the raw localize syscall — NOT CG_TranslateMessage
          * (0x3002d850): chat lines get no "[{command}]" binding-marker
          * replacement. */

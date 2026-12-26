@@ -53,10 +53,10 @@
  *   0x3002ec54..ec72 params.origin[0..2] = origin[0..2]; params.alpha = fade[3];
  *
  *   // Select the weaponInfo_t record for the currently-selected weapon. Prefer
- *   // bg_weaponInfos[cg_weaponSelect_vmCvar.integer] when the index is in range AND the weapon's
+ *   // bg_weaponInfos[cg_weaponSelect.integer] when the index is in range AND the weapon's
  *   // held bit is set; otherwise fall back to cg.currentWeaponInfo.
  *   0x3002ec6b..ecab:
- *     int w = cg_weaponSelect_vmCvar.integer;
+ *     int w = cg_weaponSelect.integer;
  *     if (w >= 0 && w < bg_numWeapons &&
  *         (cg.predictedPlayerState.weaponBits[w >> 5] & (1u << (w & 31))))
  *         wi = bg_weaponInfos[w];
@@ -64,8 +64,8 @@
  *         wi = cg.currentWeaponInfo;
  *   0x3002ecab weaponIndex = wi->weaponIndex; if (weaponIndex == 0) return;
  *
- *   // cg_weaponInfos[weaponIndex] holds the display-name pointers.
- *   0x3002ecb8/ecc0 cgWeaponInfo_t *cwi = &cg_weaponInfos[weaponIndex];
+ *   // cg_weapons[weaponIndex] holds the display-name pointers.
+ *   0x3002ecb8/ecc0 cgWeaponInfo_t *cwi = &cg_weapons[weaponIndex];
  *   0x3002ecb5/ecbe/ecc5:
  *     if (wi->modeName != NULL && wi->modeName[0] != 0)
  *         text = va("%s / %s", cwi->displayName, cwi->modeName);
@@ -87,7 +87,7 @@
  *
  * The FSUB constant at .rdata 0x3007bdc8 is the single-precision float 0x41e00000
  * (= 28.0f). The va() format strings are "%s / %s" (0x30079998) and "%s"
- * (0x30076cd8). The two-name form pairs cg_weaponInfos[weaponIndex]->displayName
+ * (0x30076cd8). The two-name form pairs cg_weapons[weaponIndex]->displayName
  * with ->modeName (the "%s / %s" fixed order at 0x3002ecc9/eccf pushes
  * +0xb4 then +0xb0, so +0xb0 is the first "%s").
  */
@@ -144,10 +144,10 @@ void CG_DrawPlayerWeaponName(const vec3_t color, rectDef_t *obj,
 
     /*
      * 0x3002ec6b..ecab: choose the weaponInfo_t record for the selected weapon.
-     * bg_weaponInfos[cg_weaponSelect_vmCvar.integer] is used only when the index is in range and
+     * bg_weaponInfos[cg_weaponSelect.integer] is used only when the index is in range and
      * the weapon's held bit is set; otherwise the cached cg.currentWeaponInfo.
      */
-    w = cg_weaponSelect_vmCvar.integer;
+    w = cg_weaponSelect.integer;
     if (w >= 0 && w < bg_numWeapons &&
         (cg.predictedPlayerState.weaponBits[(uint32_t)w >> 5] & (1u << ((uint32_t)w & 31)))) {
         wi = bg_weaponInfos[w];
@@ -164,17 +164,17 @@ void CG_DrawPlayerWeaponName(const vec3_t color, rectDef_t *obj,
         /*
          * 0x3002ecb5..ece6: format the weapon display name. The bg_weaponInfos
          * record's modeName (+0x78) selects the paired "%s / %s" form
-         * (primary / secondary display names from cg_weaponInfos[weaponIndex])
+         * (primary / secondary display names from cg_weapons[weaponIndex])
          * when it is a non-empty string; otherwise the single "%s" primary name.
          */
         {
-            cgWeaponInfo_t *cwi = &cg_weaponInfos[weaponIndex];
+            cgWeaponInfo_t *cwi = &cg_weapons[weaponIndex];
             const char *modeReference = wi->modeName;
 
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (modeReference != NULL && modeReference[0] != '\0') {
                 /* 0x3002ecc9 loads the translated mode label from
-                 * cg_weaponInfos[weaponIndex] +0xb4. The weapon-file pointer at
+                 * cg_weapons[weaponIndex] +0xb4. The weapon-file pointer at
                  * wi +0x78 is only the non-empty gate above. */
                 text = va("%s / %s", cwi->displayName, cwi->modeName);
             } else {

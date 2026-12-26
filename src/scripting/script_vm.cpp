@@ -312,7 +312,7 @@ static void ScriptInterpreter_RaiseBinaryTypeError(VariableValue *left, Variable
 /* NOT_FROM_ORIGINAL_SOURCE: installs a nested script-call frame. */
 static void ScriptInterpreter_SaveCallCodepos(uint8_t *codePos)
 {
-    script_callStackCodepos[script_callStackDepth] = codePos;
+    script_returnStack[script_callStackDepth] = codePos;
     script_callStackDepth++;
 }
 
@@ -360,10 +360,10 @@ static VariableValue *ScriptInterpreter_RunThreadCall(
 /* NOT_FROM_ORIGINAL_SOURCE: helper for script VM stack cleanups. */
 static void ScriptInterpreter_ReleaseActiveParams(void)
 {
-    while (script_parameterCount != 0) {
+    while (script_vmParamNum != 0) {
         RemoveRefToValue(script_valueStackTop);
         --script_valueStackTop;
-        --script_parameterCount;
+        --script_vmParamNum;
     }
 }
 
@@ -497,7 +497,7 @@ static void ScriptInterpreter_CleanupAfterError(
     case SCRIPT_OP_BUILTIN_FUNCTION:
         if (script_errorParameterIndex > 0) {
             script_errorParameterIndex =
-                (script_parameterCount - script_errorParameterIndex) + 1;
+                (script_vmParamNum - script_errorParameterIndex) + 1;
         }
         *codePos += sizeof(script_function_callback_t);
         ScriptInterpreter_ReleaseActiveParams();
@@ -510,7 +510,7 @@ static void ScriptInterpreter_CleanupAfterError(
             script_errorParameterIndex = 1;
         } else if (script_errorParameterIndex > 0) {
             script_errorParameterIndex =
-                (script_parameterCount - script_errorParameterIndex) + 2;
+                (script_vmParamNum - script_errorParameterIndex) + 2;
         }
         *codePos += sizeof(script_method_callback_t);
         ScriptInterpreter_ReleaseActiveParams();
@@ -763,11 +763,11 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                 break;
 
             case SCRIPT_OP_GET_LEVEL_OBJECT:
-                fieldRef = script_levelHandle;
+                fieldRef = script_levelObject;
                 break;
 
             case SCRIPT_OP_GET_GAME_OBJECT:
-                fieldRef = script_gameHandle;
+                fieldRef = script_gameObject;
                 break;
 
             case SCRIPT_OP_GET_SELF: {
@@ -781,14 +781,14 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
             }
 
             case SCRIPT_OP_GET_LEVEL:
-                AddRefToObject(script_levelHandle);
+                AddRefToObject(script_levelObject);
                 stackTop = ScriptInterpreter_Push(
-                    stackTop, SCRIPT_VAR_OBJECT, script_levelHandle);
+                    stackTop, SCRIPT_VAR_OBJECT, script_levelObject);
                 break;
 
             case SCRIPT_OP_GET_ANIM: {
                 VariableValue value;
-                GetVariableValue(script_animArrayHandle, &value);
+                GetVariableValue(script_animObject, &value);
                 stackTop = coduomp_script_value_next_stack_slot(stackTop);
                 *stackTop = value;
                 AddRefToValue(stackTop);
@@ -796,10 +796,10 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
             }
 
             case SCRIPT_OP_GET_GAME:
-                AddRefToObject(script_gameHandle);
+                AddRefToObject(script_gameObject);
                 stackTop = ScriptInterpreter_Push(stackTop,
                                                   SCRIPT_VAR_OBJECT,
-                                                  script_gameHandle);
+                                                  script_gameObject);
                 break;
 
             case SCRIPT_OP_GET_ANIMATION:
@@ -810,7 +810,7 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                 break;
 
             case SCRIPT_OP_SET_ANIM_OBJECT:
-                fieldRef = script_animArrayHandle;
+                fieldRef = script_animObject;
                 break;
 
             case SCRIPT_OP_GET_FUNCTION:
@@ -927,7 +927,7 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                 break;
 
             case SCRIPT_OP_BUILTIN_FUNCTION: {
-                script_parameterCount = *codePos++;
+                script_vmParamNum = *codePos++;
                 script_valueStackTop = stackTop;
                 script_function_callback_t callback =
                     ScriptInterpreter_ReadBuiltinFunction(codePos);
@@ -946,7 +946,7 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
             }
 
             case SCRIPT_OP_BUILTIN_METHOD: {
-                script_parameterCount = *codePos++;
+                script_vmParamNum = *codePos++;
                 script_valueStackTop = stackTop - 1;
                 if (stackTop->type != SCRIPT_VAR_OBJECT) {
                     script_variable_type_t type =
@@ -1310,7 +1310,7 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                         script_loopWatchdogTick =
                             rdtsc();
                         codePos += offset;
-                    } else if (script_runtimeDeveloperFlag == 0) {
+                    } else if (script_developerEnabled == 0) {
                         Com_Printf(
                             "script runtime error: potential infinite loop in script - killing thread.\n");
                         Scr_PrintPrevCodePos(SCRIPT_INTERPRETER_WATCHDOG_PRINT_CHANNEL, codePos, SCRIPT_INTERPRETER_WATCHDOG_SOURCE_OFFSET);
@@ -1349,7 +1349,7 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                     Scr_PrintPrevCodePos(SCRIPT_INTERPRETER_WATCHDOG_PRINT_CHANNEL, codePos, SCRIPT_INTERPRETER_WATCHDOG_SOURCE_OFFSET);
                     script_loopWatchdogTick = rdtsc();
                     codePos += ScriptInterpreter_ReadI32(codePos);
-                } else if (script_runtimeDeveloperFlag == 0) {
+                } else if (script_developerEnabled == 0) {
                     Com_Printf(
                         "script runtime error: potential infinite loop in script - killing thread.\n");
                     Scr_PrintPrevCodePos(SCRIPT_INTERPRETER_WATCHDOG_PRINT_CHANNEL, codePos, SCRIPT_INTERPRETER_WATCHDOG_SOURCE_OFFSET);
@@ -1900,7 +1900,7 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
                 break;
 
             case SCRIPT_OP_DEVELOPER_COMMAND: {
-                script_frameBackupCodepos[script_callStackDepth] = codePos;
+                script_vmFrameBackup[script_callStackDepth] = codePos;
                 int32_t codeOffset = (int32_t)(codePos - script_codeBase) - 1;
                 uint8_t *developerCode = script_developerOpcodePatchTable[codeOffset];
                 /* Linux 0x080adaed..0x080adb37 agrees with Windows: load the
@@ -1913,9 +1913,9 @@ VM_Execute(VariableValue *stackTop, uint8_t *codePos,
             }
 
             case SCRIPT_OP_DEFERRED_DEVELOPER_CHECK:
-                codePos = script_frameBackupCodepos[script_callStackDepth];
+                codePos = script_vmFrameBackup[script_callStackDepth];
                 opcode = script_frameBackupOpcode[script_callStackDepth];
-                script_frameBackupCodepos[script_callStackDepth] = 0;
+                script_vmFrameBackup[script_callStackDepth] = 0;
                 developerDepth--;
                 opcodeAlreadyLoaded = qtrue;
                 break;

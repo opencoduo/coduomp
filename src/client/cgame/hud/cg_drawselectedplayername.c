@@ -26,7 +26,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
  * CG_DrawSelectedPlayerName (0x30031020) — an iterator-driven member of the
  * CG_R_TEXT_PAINT HUD emit family. Instead of using the local player's clientNum (as
  * CG_DrawPlayerLocation, 0x30031280, does), it advances/clamps the shared HUD
- * emit cursor (cg_currentSelectedPlayer_vmCvar.integer), maps it through cg_hudEmitClientTable[] to a
+ * emit cursor (cg_currentSelectedPlayer.integer), maps it through cg_hudEmitClientTable[] to a
  * per-client bgs.clientinfo[] index, early-outs if that state is empty, then
  * emits one cgame trap 54 whose "string" slot is a POINTER INTO that per-client
  * anim state (&state + 0xc) rather than a config string.
@@ -34,9 +34,9 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
  * Cursor clamp (identical preamble to the two family siblings that share these
  * globals — CG_HudEmitIconOrValue at 0x30030f10 and the
  * config-string emitter at 0x300311f0):
- *   idx = cg_currentSelectedPlayer_vmCvar.integer;                     // MOV EAX,[0x3044f60c]
+ *   idx = cg_currentSelectedPlayer.integer;                     // MOV EAX,[0x3044f60c]
  *   if (idx < 0 || idx >= cg_hudEmitCount)      // TEST/JL ; CMP [0x305385e0]/JL (signed)
- *       cg_currentSelectedPlayer_vmCvar.integer = idx = 0;             // XOR EAX,EAX ; MOV [0x3044f60c],EAX
+ *       cg_currentSelectedPlayer.integer = idx = 0;             // XOR EAX,EAX ; MOV [0x3044f60c],EAX
  *   state = &bgs.clientinfo[cg_hudEmitClientTable[idx]];
  *                                               // MOV EAX,[EAX*4 + 0x305384c0]
  *                                               // IMUL EAX,EAX,0x4d0 ; ADD EAX,0x305e1f34
@@ -45,7 +45,7 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
  * NOTE ON THE SIGNED-RANGE TEST: the first branch is `TEST EAX,EAX; JL reset`
  * (idx < 0) and the second is `CMP EAX,[cg_hudEmitCount]; JL keep` (idx <
  * count) — a signed compare, so out-of-range (idx < 0 OR idx >= count) collapses
- * to slot 0. cg_hudEmitClientTable[]/cg_currentSelectedPlayer_vmCvar.integer/cg_hudEmitCount are int32.
+ * to slot 0. cg_hudEmitClientTable[]/cg_currentSelectedPlayer.integer/cg_hudEmitCount are int32.
  *
  * Register-argument ABI (non-default, matches the family): the emit object arrives
  * in ECX (loaded here as `FLD [ECX+0xc]`, `FADD [ECX+4]`, `MOV ECX,[ECX]`), and
@@ -80,13 +80,13 @@ _Static_assert(offsetof(rectDef_t, h) == 0x0c, "obj->h +0x0c");
 void CG_DrawSelectedPlayerName(rectDef_t *obj, intptr_t arg0, intptr_t arg1,
                                intptr_t arg2, intptr_t arg3)
 {
-    int32_t idx = cg_currentSelectedPlayer_vmCvar.integer;
+    int32_t idx = cg_currentSelectedPlayer.integer;
 
     /* Out-of-range (idx < 0 OR idx >= count, signed) -> reset to slot 0 and store
      * back. */
     if (idx < 0 || idx >= cg_hudEmitCount) {
         idx = 0;
-        cg_currentSelectedPlayer_vmCvar.integer = 0;
+        cg_currentSelectedPlayer.integer = 0;
     }
 
     int32_t clientNum = cgame_compat_read_target_i32_index(

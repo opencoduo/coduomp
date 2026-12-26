@@ -15,7 +15,7 @@
 
 /* Renderer-owned cvar pointers populated by R_Register. Names follow the
  * original registration strings except where the source role is clearer than
- * the console spelling (r_cheats aliases the engine's "sv_cheats" cvar, and
+ * the console spelling (r_cheats aliases the engine's "cvar_cheats" cvar, and
  * the polygon-offset pointers register "r_offsetfactor"/"r_offsetunits"). */
 extern cvar_t *r_cheats;
 extern cvar_t *r_maxActiveTextures;
@@ -52,7 +52,7 @@ extern cvar_t *r_skip_auto_config;
 extern cvar_t *r_picmip;
 extern cvar_t *r_picmip2;
 extern cvar_t *r_colorMipLevels;
-extern cvar_t *r_detailtextures;
+extern cvar_t *r_detailTextures;
 extern cvar_t *r_texturebits;
 extern cvar_t *r_colorbits;
 extern cvar_t *r_stencilbits;
@@ -70,7 +70,7 @@ extern cvar_t *r_customheight;
 extern cvar_t *r_customaspect;
 extern cvar_t *r_simpleMipMaps;
 extern cvar_t *r_weightMipMaps;
-extern cvar_t *r_uifullscreen;
+extern cvar_t *r_uiFullScreen;
 extern cvar_t *r_displayRefresh;
 extern cvar_t *r_fullbright;
 extern cvar_t *r_intensity;
@@ -132,7 +132,7 @@ extern cvar_t *r_drawSModels;
 extern cvar_t *r_drawXModels;
 extern cvar_t *r_ignore;
 extern cvar_t *r_nocull;
-extern cvar_t *outsideMapEnts;
+extern cvar_t *r_outsideMapEnts;
 extern cvar_t *r_speeds;
 extern cvar_t *r_verbose;
 extern cvar_t *r_logFile;
@@ -145,8 +145,8 @@ extern cvar_t *r_showsurfcounts;
 extern cvar_t *r_showsky;
 extern cvar_t *r_shownormals;
 extern cvar_t *r_clear;
-extern cvar_t *r_polygonOffsetFactor;
-extern cvar_t *r_polygonOffsetUnits;
+extern cvar_t *r_offsetFactor;
+extern cvar_t *r_offsetUnits;
 extern cvar_t *r_drawBuffer;
 extern cvar_t *r_lockpvs;
 extern cvar_t *r_noportals;

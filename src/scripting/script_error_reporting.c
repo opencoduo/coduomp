@@ -76,7 +76,7 @@ void Scr_PrintPrevCodePos(int32_t channel, script_codepos_t codePos,
     const uintptr_t address = (uintptr_t)codePos;
     const uintptr_t codeBegin = (uintptr_t)script_codeBase;
 
-    if (script_runtimeDebugReportFlag == qfalse) {
+    if (script_debugReportMode == qfalse) {
         Com_PrintMessage(channel,
                          va("@ %d\n", (int32_t)(address - codeBegin)));
         return;
@@ -124,7 +124,7 @@ void CompileError(uint32_t sourcePos, const char *format, ...)
     va_end(args);
     message[sizeof(message) - 1] = '\0';
 
-    if (script_runtimeDebugReportFlag == qfalse) {
+    if (script_debugReportMode == qfalse) {
         Com_Printf("%s\n", message);
     } else {
         Com_Printf("%s: ", message);
@@ -181,7 +181,7 @@ void RuntimeErrorInternal(int32_t channel, script_codepos_t codePos,
          stackIndex >= 0; --stackIndex) {
         Com_PrintMessage(channel, "called from:\n");
         Scr_PrintPrevCodePos(channel,
-                             script_callStackCodepos[stackIndex], 0);
+                             script_returnStack[stackIndex], 0);
     }
     Com_PrintMessage(channel, "************************************\n");
 }
@@ -192,13 +192,13 @@ void RuntimeErrorInternal(int32_t channel, script_codepos_t codePos,
 void RuntimeError(script_codepos_t codePos, int32_t sourcePosOffset,
                   const char *message, const char *detail)
 {
-    if (script_runtimeDebugReportFlag == qfalse &&
+    if (script_debugReportMode == qfalse &&
         script_forceErrorReport == qfalse) {
         return;
     }
 
     qboolean fatal =
-        script_runtimeDeveloperFlag != 0 ||
+        script_developerEnabled != 0 ||
                 script_forceErrorReport != qfalse
             ? qtrue
             : qfalse;

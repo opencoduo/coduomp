@@ -300,7 +300,7 @@ extern uiMapInfo_t ui_maps[UI_MAX_MAPS];
 extern char ui_argvBuffer[MAX_STRING_CHARS];
 extern char ui_menuFilesBuffer[MAX_STRING_CHARS];
 extern qboolean ui_bypassMouseInput;
-extern int32_t ui_activeFont;
+extern int32_t activeFontIdx;
 
 /*
  * The UI DLL extends the common displayContextDef_t storage with six
@@ -328,7 +328,7 @@ _Static_assert(offsetof(uiDisplayContextStorage_t, soundHighScore) == 0x1e3f4,
                "original UI high-score sound flag offset is 123892 bytes");
 #endif
 
-extern uiDisplayContextStorage_t ui_displayContextStorage;
+extern uiDisplayContextStorage_t uiInfo;
 extern int32_t ui_frameSampleCount;
 extern int32_t ui_frameSamples[4];
 
@@ -502,7 +502,7 @@ extern vmCvar_t ui_dedicatedCvar;
 extern vmCvar_t ui_smallFontCvar;
 extern vmCvar_t ui_bigFontCvar;
 extern vmCvar_t ui_extraBigFontCvar;
-extern vmCvar_t cg_selectedPlayerCvar;
+extern vmCvar_t ui_selectedPlayer;
 extern vmCvar_t ui_netSourceCvar;
 extern vmCvar_t ui_gametypeCvar;
 extern vmCvar_t ui_joinGametypeCvar;

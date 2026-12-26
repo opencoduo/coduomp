@@ -3,7 +3,7 @@
 //
 // CG_WeaponUpdateLoopingSound (0x300490b0) — per-frame emitter for
 // a firing entity's muzzle-flash sound. For the weapon the effect entity currently
-// holds (cg_weaponInfos[cent->currentState.weapon]), it plays a positional "fire" sound at
+// holds (cg_weapons[cent->currentState.weapon]), it plays a positional "fire" sound at
 // the weapon's tag_flash bone. The remaining-lifetime timer (cent->flashSoundLifetime,
 // +0x204) selects which sound and counts the emission down:
 //   * while the timer is > 0 it decrements by cg.frametime and plays the looping
@@ -62,8 +62,8 @@
 
 void CG_WeaponUpdateLoopingSound(centity_t *cent)
 {
-    /* wi = &cg_weaponInfos[cent->currentState.weapon] (0x300490ba: IMUL idx,0x1c4; ADD base). */
-    cgWeaponInfo_t *wi = &cg_weaponInfos[cent->currentState.weapon];
+    /* wi = &cg_weapons[cent->currentState.weapon] (0x300490ba: IMUL idx,0x1c4; ADD base). */
+    cgWeaponInfo_t *wi = &cg_weapons[cent->currentState.weapon];
 
     /* 0x300490cc: no looping fire sound registered for this weapon -> nothing to do. */
     if (wi->loopFireSound == 0)

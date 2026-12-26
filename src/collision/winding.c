@@ -39,9 +39,9 @@ void PrintWinding(const winding_t *winding)
 /* CoDUOMP.exe 0x004217e0; coduo_lnxded 0x08051484. */
 winding_t *AllocWinding(int32_t pointCapacity)
 {
-    cm_windingActiveCount++;
-    if (cm_windingPeakActiveCount < cm_windingActiveCount) {
-        cm_windingPeakActiveCount = cm_windingActiveCount;
+    c_active_windings++;
+    if (c_peak_windings < c_active_windings) {
+        c_peak_windings = c_active_windings;
     }
 
     const size_t byteCount =
@@ -65,7 +65,7 @@ void FreeWinding(winding_t *winding)
     }
 
     winding->numpoints = CM_WINDING_FREED_SENTINEL;
-    cm_windingActiveCount--;
+    c_active_windings--;
     Z_FreeInternal(winding);
 }
 

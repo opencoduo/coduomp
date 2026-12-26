@@ -40,7 +40,7 @@
 //     the table base; the 3 outputs land in local ints. On qfalse (no matching alias)
 //     jump to the epilogue (0x3003a2c6..0x3003a2c8).
 //   * non-team gate (0x3003a2d5..0x3003a2e1): if mode != 1 (not a team message) AND
-//     cg_teamChatsOnly_vmCvar.integer (0x3052edac) != 0, skip display (jump to epilogue).
+//     cg_teamChatsOnly.integer (0x3052edac) != 0, skip display (jump to epilogue).
 //   * assemble the cgVoiceChatMsg_t (built on the stack, then relocated to the global
 //     scratch at 0x303b3420 == &cg_voiceChatTables[8] via the MOVSD.REP of 0x52 dwords):
 //       msg.soundName = sndA (0x3003a2e7/0x3003a2f6)  [dword; see type note below]
@@ -129,8 +129,8 @@ void CG_VoiceChatLocal(cgVoiceChatMessage_t *msg, int32_t mode, int32_t voiceOnl
     }
 
     /* 0x3003a2d5..0x3003a2e1: non-team (mode != 1) messages are suppressed when the
-     * cg_teamChatsOnly_vmCvar.integer gate is set. */
-    if (mode != 1 && cg_teamChatsOnly_vmCvar.integer != 0) {
+     * cg_teamChatsOnly.integer gate is set. */
+    if (mode != 1 && cg_teamChatsOnly.integer != 0) {
         return;
     }
 

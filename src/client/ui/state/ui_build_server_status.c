@@ -20,7 +20,7 @@ void UI_BuildServerStatus(qboolean force)
             return;
         }
         if (ui_serverStatusNextRefresh >
-            ui_displayContextStorage.context.realTime) {
+            uiInfo.context.realTime) {
             return;
         }
     } else {
@@ -50,6 +50,6 @@ void UI_BuildServerStatus(qboolean force)
         return;
     }
     ui_serverStatusNextRefresh = (int32_t)(
-        (uint32_t)ui_displayContextStorage.context.realTime +
+        (uint32_t)uiInfo.context.realTime +
         (uint32_t)UI_SERVER_STATUS_RETRY_MILLISECONDS);
 }

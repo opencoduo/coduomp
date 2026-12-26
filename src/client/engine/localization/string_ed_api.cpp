@@ -217,7 +217,7 @@ extern "C" qboolean SEH_StringEd_SetLanguageStrings(int32_t languageIndex)
 {
     SE_NewLanguage();
     if (SE_GetNumLanguages() == 0) {
-        if (fs_ignoreLocalized->integer == 0 &&
+        if (fs_skipLocalized->integer == 0 &&
             cl_languagewarnings->integer != 0) {
             const char *const languageName =
                 SEH_GetLanguageName(languageIndex);
@@ -242,7 +242,7 @@ extern "C" qboolean SEH_StringEd_SetLanguageStrings(int32_t languageIndex)
     if (error == nullptr)
         return qtrue;
 
-    if (fs_ignoreLocalized->integer == 0 &&
+    if (fs_skipLocalized->integer == 0 &&
         cl_languagewarnings->integer != 0) {
         if (cl_languagewarningsaserrors->integer != 0) {
             Com_Error(
@@ -769,7 +769,7 @@ const char *SE_GetFlagName(int32_t flagIndex)
 
 /* Original counter at 0x009d5fb0.  Both callers reset it before recursive
  * enumeration and SE_R_ListFiles increments it once per appended file. */
-static int32_t seRecursiveFileCount;
+static int32_t giFilesFound;
 
 /* Source: CoDUOMP.exe 0x004781a0..0x004781cf.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004781a0_004781d0.mcode.
@@ -847,7 +847,7 @@ void SE_R_ListFiles(const char *path, const char *extension,
                     files[fileIndex]);
         foundFiles.append(filePath);
         foundFiles += ';';
-        ++seRecursiveFileCount;
+        ++giFilesFound;
     }
 
     if (files != nullptr)
@@ -863,10 +863,10 @@ void SE_R_ListFiles(const char *path, const char *extension,
  * appended to the semicolon-delimited string. */
 int32_t SE_BuildFileList(const char *path, std::string &foundFiles)
 {
-    seRecursiveFileCount = 0;
+    giFilesFound = 0;
     foundFiles.clear();
     SE_R_ListFiles(path, ".str", foundFiles);
-    return seRecursiveFileCount;
+    return giFilesFound;
 }
 
 /* Source: CoDUOMP.exe 0x00472d10..0x00473198.

@@ -52,14 +52,14 @@ void UI_StartServerRefresh(qboolean full)
         trap_LAN_ResetPings(ui_netSource);
         ui_serverRefreshActive = qtrue;
         ui_serverRefreshTime =
-            ui_displayContextStorage.context.realTime +
+            uiInfo.context.realTime +
             UI_SERVER_REFRESH_SHORT_MILLISECONDS;
         return;
     }
 
     ui_serverRefreshActive = qtrue;
     ui_nextDisplayRefresh =
-        ui_displayContextStorage.context.realTime +
+        uiInfo.context.realTime +
         UI_SERVER_REFRESH_SHORT_MILLISECONDS;
     ui_displayServerCount = 0;
     ui_numPlayers = 0;
@@ -70,13 +70,13 @@ void UI_StartServerRefresh(qboolean full)
     if (ui_netSource == LAN_SERVER_SOURCE_LOCAL) {
         trap_Cmd_ExecuteText(EXEC_NOW, "localservers\n");
         ui_serverRefreshTime =
-            ui_displayContextStorage.context.realTime +
+            uiInfo.context.realTime +
             UI_SERVER_REFRESH_SHORT_MILLISECONDS;
         return;
     }
 
     ui_serverRefreshTime =
-        ui_displayContextStorage.context.realTime +
+        uiInfo.context.realTime +
         UI_SERVER_REFRESH_LONG_MILLISECONDS;
     if (ui_netSource != LAN_SERVER_SOURCE_GLOBAL) {
         return;

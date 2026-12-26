@@ -28,7 +28,7 @@ static void cgame_compat_repair_weapon_select(void)
     int32_t slot;
 
     CG_Printf(cg_invalidWeaponSelectWarning,
-                     cg_weaponSelect_vmCvar.integer, bg_numWeapons);
+                     cg_weaponSelect.integer, bg_numWeapons);
 
     /* 0x3004266f..0x300426b5: replay every nonzero inventory-slot byte
      * through cg_weaponSelect, then leave the cvar at the literal "0". */
@@ -96,9 +96,9 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     /* NOT_FROM_ORIGINAL_SOURCE: the selected weapon indexes the weapon table
      * during snapshot processing and in weapon commands run between frames,
      * so an out-of-range value is repaired as soon as it is refreshed. */
-    if (cg_weaponSelect_vmCvar.integer < 0 || cg_weaponSelect_vmCvar.integer > bg_numWeapons) {
+    if (cg_weaponSelect.integer < 0 || cg_weaponSelect.integer > bg_numWeapons) {
         cgame_compat_repair_weapon_select();
-        cgame_syscall(CG_CVAR_UPDATE, (intptr_t)&cg_weaponSelect_vmCvar);
+        cgame_syscall(CG_CVAR_UPDATE, (intptr_t)&cg_weaponSelect);
     }
 
     /* Asset-registration status text owns the frame until it is cleared. */
@@ -152,7 +152,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     if (cl_serverloadwaiting.integer != 0) {
         trap_Cvar_Set(cl_serverLoadWaitingCvarName, "0");
     }
-    if (cg_norender_vmCvar.integer != qfalse) {
+    if (cg_norender.integer != qfalse) {
         return;
     }
 
@@ -216,7 +216,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     trap_FX_AddScheduledEffects();
     cg.refdef.time = cg.time;
 
-    if (cg_weaponSelect_vmCvar.integer < 0 || cg_weaponSelect_vmCvar.integer > bg_numWeapons) {
+    if (cg_weaponSelect.integer < 0 || cg_weaponSelect.integer > bg_numWeapons) {
         cgame_compat_repair_weapon_select();
     }
 
@@ -237,7 +237,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
                                  (WIDE_FLOAT)cg.viewKickAngles[2]);
 
     trap_SetUserCmdAimValues(viewAngleOffset);
-    trap_SetUserCmdValue(cg_weaponSelect_vmCvar.integer, shellshockBlend);
+    trap_SetUserCmdValue(cg_weaponSelect.integer, shellshockBlend);
     trap_SetClientLerpOrigin(cg.refdef.vieworg[0], cg.refdef.vieworg[1], cg.refdef.vieworg[2]);
 
     CG_DrawActive(stereoView);
@@ -245,7 +245,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     trap_MSS_SetListener(cg.snap->ps.psClientNum, cg.refdef.vieworg, cg.refdef.viewaxis);
     trap_MSS_UpdateLoopingSounds();
 
-    if (cg_stats_vmCvar.integer != qfalse) {
+    if (cg_stats.integer != qfalse) {
         CG_Printf(cg_clientFrameDiagnostic, cg.clientFrame);
     }
 }

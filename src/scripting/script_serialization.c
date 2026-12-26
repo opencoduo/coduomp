@@ -280,7 +280,7 @@ uint16_t ReadId(void)
 {
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     uint16_t object =
-        script_objectIdToVariable[ReadShort()];
+        script_idMap[ReadShort()];
 
     AddRefToObject(object);
     return object;
@@ -419,7 +419,7 @@ void DoSaveEntry(const VariableValue *value, uint32_t name,
 void WriteGameEntry(void)
 {
     script_variable_node_t *node =
-        &script_variableNodes[script_animArrayHandle];
+        &script_varNodes[script_animObject];
 
     DoSaveEntryInternal(
         (script_variable_type_t)(
@@ -501,7 +501,7 @@ uint32_t DoLoadEntry(VariableValue *value)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00486f70_004871b3.mcode. */
 void DoSaveObjectInfo(uint16_t object)
 {
-    script_variable_node_t *objectNode = &script_variableNodes[object];
+    script_variable_node_t *objectNode = &script_varNodes[object];
     script_variable_type_t savedType =
         (script_variable_type_t)(
             objectNode->packedTypeIndex &
@@ -538,7 +538,7 @@ void DoSaveObjectInfo(uint16_t object)
     for (uint16_t child = FindNextSibling(object);
          child != 0; child = FindNextSibling(child)) {
         script_variable_node_t *childNode =
-            &script_variableNodes[child];
+            &script_varNodes[child];
         VariableValue value = {
             .payload = childNode->payload.valuePayload,
             .type = (script_variable_type_t)(
@@ -558,7 +558,7 @@ void DoSaveObjectInfo(uint16_t object)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004871c0_0048737b.mcode. */
 void DoLoadObjectInfo(uint16_t object)
 {
-    script_variable_node_t *objectNode = &script_variableNodes[object];
+    script_variable_node_t *objectNode = &script_varNodes[object];
     script_variable_type_t savedType =
         (script_variable_type_t)*script_serializationCursor++;
 
@@ -604,7 +604,7 @@ void DoLoadObjectInfo(uint16_t object)
         uint16_t child =
             script_variableIndirections[childIndirection].valueIndex;
         script_variable_node_t *childNode =
-            &script_variableNodes[child];
+            &script_varNodes[child];
 
         if (parentIsArray != qfalse) {
             if (name <= SCRIPT_SERIALIZATION_SHORT_NAME_LIMIT) {
@@ -630,9 +630,9 @@ void ReadGameEntry(void)
     /* CoDUOMP.exe 0x00487560 inlines AllocValue as AllocVariable plus the
      * occupied flags. coduo_lnxded 0x080a9e6e calls AllocValue at 0x080a69fa;
      * the old Linux reconstruction incorrectly allocated an array object. */
-    script_animArrayHandle = valueHandle;
+    script_animObject = valueHandle;
     DoLoadEntryInternal(&value);
-    SetNewVariableValue(script_animArrayHandle, &value);
+    SetNewVariableValue(script_animObject, &value);
 }
 
 /* Source: CoDUOMP.exe 0x00487380..0x00487527.
@@ -641,14 +641,14 @@ void Scr_SavePre(void)
 {
     script_variableToObjectId = Hunk_AllocateTempMemoryHighInternal(
         SCRIPT_SERIALIZATION_FULL_OBJECT_ID_MAP_BYTES);
-    script_objectIdToVariable = Hunk_AllocateTempMemoryHighInternal(
+    script_idMap = Hunk_AllocateTempMemoryHighInternal(
         SCRIPT_SERIALIZATION_FULL_OBJECT_ID_MAP_BYTES);
     Com_Memset(script_variableToObjectId, 0,
                SCRIPT_SERIALIZATION_FULL_OBJECT_ID_MAP_BYTES);
     script_savedObjectCount = 0;
 
-    AddSaveObject(script_levelHandle);
-    AddSaveObject(script_gameHandle);
+    AddSaveObject(script_levelObject);
+    AddSaveObject(script_gameObject);
     AddSaveObject(script_timeArrayHandle);
     AddSaveObject(script_pauseArrayHandle);
 
@@ -665,7 +665,7 @@ void Scr_SavePre(void)
     }
 
     script_variable_node_t *animNode =
-        &script_variableNodes[script_animArrayHandle];
+        &script_varNodes[script_animObject];
     VariableValue animValue = {
         .payload = animNode->payload.valuePayload,
         .type = (script_variable_type_t)animNode->packedTypeIndex
@@ -683,12 +683,12 @@ void Scr_SavePost(void)
     for (uint32_t objectId = 1;
          objectId <= script_savedObjectCount; ++objectId) {
         DoSaveObjectInfo(
-            script_objectIdToVariable[objectId]);
+            script_idMap[objectId]);
     }
 
     WriteGameEntry();
-    WriteId(script_levelHandle);
-    WriteId(script_gameHandle);
+    WriteId(script_levelObject);
+    WriteId(script_gameObject);
     WriteId(script_timeArrayHandle);
     WriteId(script_pauseArrayHandle);
 
@@ -723,27 +723,27 @@ void Scr_LoadPre(void)
     script_savedObjectCount = ReadShort();
     script_variableToObjectId = Hunk_AllocateTempMemoryInternal(
         SCRIPT_SERIALIZATION_FULL_OBJECT_ID_MAP_BYTES);
-    script_objectIdToVariable = Hunk_AllocateTempMemoryInternal(
+    script_idMap = Hunk_AllocateTempMemoryInternal(
         ((size_t)script_savedObjectCount + 1) *
-        sizeof(script_objectIdToVariable[0]));
+        sizeof(script_idMap[0]));
 
     for (uint32_t objectId = 1;
          objectId <= script_savedObjectCount; ++objectId) {
         uint16_t object = AllocObject();
 
-        script_objectIdToVariable[objectId] = object;
+        script_idMap[objectId] = object;
         script_variableToObjectId[object] = (uint16_t)objectId;
     }
 
     for (uint32_t objectId = 1;
          objectId <= script_savedObjectCount; ++objectId) {
         DoLoadObjectInfo(
-            script_objectIdToVariable[objectId]);
+            script_idMap[objectId]);
     }
 
     ReadGameEntry();
-    script_levelHandle = ReadId();
-    script_gameHandle = ReadId();
+    script_levelObject = ReadId();
+    script_gameObject = ReadId();
     script_timeArrayHandle = ReadId();
     script_pauseArrayHandle = ReadId();
 
@@ -770,9 +770,9 @@ void AddSaveObject(uint16_t object)
 
     script_savedObjectCount++;
     script_variableToObjectId[object] = script_savedObjectCount;
-    script_objectIdToVariable[script_savedObjectCount] = object;
+    script_idMap[script_savedObjectCount] = object;
 
-    script_variable_node_t *objectNode = &script_variableNodes[object];
+    script_variable_node_t *objectNode = &script_varNodes[object];
     uint32_t packedTypeIndex = objectNode->packedTypeIndex;
     qboolean parentIsArray =
         (packedTypeIndex & SCRIPT_SERIALIZATION_VALUE_TYPE_MASK) ==
@@ -783,7 +783,7 @@ void AddSaveObject(uint16_t object)
     for (uint16_t child = FindNextSibling(object);
          child != 0; child = FindNextSibling(child)) {
         script_variable_node_t *childNode =
-            &script_variableNodes[child];
+            &script_varNodes[child];
 
         if (parentIsArray != qfalse) {
             uint32_t name = childNode->packedTypeIndex >>
@@ -829,7 +829,7 @@ uint16_t Scr_ConvertThreadFromLoad(uint16_t objectId)
         return 0;
     }
 
-    uint16_t thread = script_objectIdToVariable[objectId];
+    uint16_t thread = script_idMap[objectId];
     AddRefToObject(thread);
     return thread;
 }
@@ -840,9 +840,9 @@ void Scr_LoadShutdown(void)
 {
     for (uint32_t objectId = 1;
          objectId <= script_savedObjectCount; ++objectId) {
-        RemoveRefToObject(script_objectIdToVariable[objectId]);
+        RemoveRefToObject(script_idMap[objectId]);
     }
 
-    Hunk_FreeTempMemory(script_objectIdToVariable);
+    Hunk_FreeTempMemory(script_idMap);
     Hunk_FreeTempMemory(script_variableToObjectId);
 }

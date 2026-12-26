@@ -65,18 +65,18 @@
 /* 0x30047d20: EAX = regArg (eventParm for the 0xa3-0xa6/0xad leg, 0 for 0xae/0xaf);
  * stack args (self, self, event, subFlag). */
 
-/* Mechanical globals referenced by role. cg_debugevents_vmCvar.integer gates the event trace;
+/* Mechanical globals referenced by role. cg_debugEvents.integer gates the event trace;
  * cg_footsteps gates the surface step sounds; cg.predictedPlayerState.psClientNum is the local client
  * number; cg_eventDemoGate gates the voice-cvar paths; cg_eventNames[event] is the
  * event-name string table used by the trace/unknown diagnostics. The three
  * fire-mode gates block the local-player low-ammo prediction. Identities resolved
  * by role; kept address-shaped where the exact CoD cvar name is unproven. */
-/* cg_debugevents_vmCvar.integer is now a resolved extern in globals.h (was the mechanical
+/* cg_debugEvents.integer is now a resolved extern in globals.h (was the mechanical
  * g_data_cmd_callvote_f_30456f8c); no local alias needed. */
 #define cg_footsteps       cg_footsteps_vmCvar.integer   /* nonzero: play step sounds */
 #define cg_eventDemoGate   cl_stanceTemp_vmCvar.integer   /* nonzero: suppress voice cvar */
-#define cg_fireGateTurretA cg_nopredict_vmCvar.integer
-#define cg_fireGateTurretB g_synchronousClients_vmCvar.integer
+#define cg_fireGateTurretA cg_nopredict.integer
+#define cg_fireGateTurretB cg_synchronousClients.integer
 
 /* Two runtime floats (0x30539468, 0x30539bc8) read as (hi - lo) in the body-hit
  * envelope. Identity unresolved (multi-consumer, mislabeled owner); the globals
@@ -165,7 +165,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
 
     /* --- ZERO EVENT trace ------------------------------------------------- */
     if (event == EV_NONE) {
-        if (cg_debugevents_vmCvar.integer) {
+        if (cg_debugEvents.integer) {
             CG_Printf("CG_EntityEvent:ZERO EVENT\n");
         }
         return;
@@ -182,13 +182,13 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     eventParm = coduo_int32_from_bits(self->currentState.eventParm); /* [ESP+0x10] = self->currentState.eventParm */
 
     /* --- debug event trace ------------------------------------------------ */
-    if (cg_debugevents_vmCvar.integer) {
+    if (cg_debugEvents.integer) {
         /* 0x3002285a..0x30022863: PUSH EDI(event); PUSH ECX(entityNum); PUSH fmt
          * — entityNum is the first vararg, event the second. */
         CG_Printf("ent:%3i  event:%3i ", self->currentState.number, event);
         /* 0x30022868 reloads the cvar after the first print. Preserve that
          * second gate in case the callback changes the cached value. */
-        if (cg_debugevents_vmCvar.integer) {
+        if (cg_debugEvents.integer) {
             const char *eventName = cg_eventNames[event];
             CG_Printf("CG_EntityEvent:%s\n", eventName);
         }
@@ -479,7 +479,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
      * 0xc8 entry at 0x300231e8 loads the 0x3044c264 shared handle); otherwise
      * fall back to reloadEmptySound when present. */
     case EV_RELOAD: {
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->reloadSound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->reloadSound);
             return;
@@ -493,7 +493,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     /* 0x9a (0x30022dea): play reloadEmptySound when set; otherwise (0x30022e14)
      * fall back to reloadSound when present. */
     case EV_RELOAD_FROM_EMPTY: {
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->reloadEmptySound != 0) {
                 CG_PlayEntitySoundAliasByName(self->currentState.number, w->reloadEmptySound);
                 return;
@@ -505,7 +505,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     }
 
     case EV_RELOAD_START: {  /* 0x9b, 0x30022e36 */
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->reloadStartSound != 0) {
                 CG_PlayEntitySoundAliasByName(self->currentState.number, w->reloadStartSound);
         }
@@ -513,7 +513,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     }
 
     case EV_RELOAD_END: {  /* 0x9c, 0x30022e64 */
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->reloadEndSound != 0) {
                 CG_PlayEntitySoundAliasByName(self->currentState.number, w->reloadEndSound);
         }
@@ -546,7 +546,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
                 CG_PlayEntitySoundAliasByName(self->currentState.number, cgs.media.soundOutOfAmmo);
             }
         } else {
-            cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+            cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
             if (w->putawaySound != 0) {
                 CG_PlayEntitySoundAliasByName(self->currentState.number, w->putawaySound);
             }
@@ -559,7 +559,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     }
 
     case EV_RAISE_WEAPON: {  /* 0x9d, 0x30022f06 */
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->raiseSound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->raiseSound);
         }
@@ -567,7 +567,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     }
 
     case EV_PUTAWAY_WEAPON: {  /* 0x9e, 0x30022f34 */
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->putawaySound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->putawaySound);
         }
@@ -575,7 +575,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     }
 
     case EV_WEAPON_ALT: {  /* 0x9f, 0x30022f62 */
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->altSwitchSound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->altSwitchSound);
         }
@@ -583,7 +583,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     }
 
     case EV_DEPLOY_WEAPON: {  /* 0xa0, 0x30022f90 */
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->deploySound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->deploySound);
         }
@@ -591,7 +591,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
     }
 
     case EV_BREAKDOWN_WEAPON: {  /* 0xa1, 0x30022fbe */
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->breakdownSound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->breakdownSound);
         }
@@ -600,7 +600,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
 
     /* 0xa2 (0x3002304a): play the weapon's +0xe0 sound. */
     case EV_PULLBACK_WEAPON: {
-        cgWeaponInfo_t *w = &cg_weaponInfos[self->currentState.weapon];
+        cgWeaponInfo_t *w = &cg_weapons[self->currentState.weapon];
         if (w->pullbackSound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->pullbackSound);
         }
@@ -645,7 +645,7 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
         if (predicted == 0) {
             return;
         }
-        w = &cg_weaponInfos[self->currentState.weapon];
+        w = &cg_weapons[self->currentState.weapon];
         if (w->rechamberSound != 0) {
             CG_PlayEntitySoundAliasByName(self->currentState.number, w->rechamberSound);
         }
@@ -938,12 +938,12 @@ void CG_EntityEvent(centity_t *self, int event, int predicted, qboolean presentW
         }
 
         /* per-weapon-model gate effect + impact name sound. */
-        w = &cg_weaponInfos[self->currentState.weapon];
+        w = &cg_weapons[self->currentState.weapon];
         if (w->projectileExplosionEffect != 0) {
             trap_FX_PlayEffectID(coduo_int32_from_bits(w->projectileExplosionEffect), self->lerpOrigin, evOrigin);
         }
         {
-            cgWeaponInfo_t *w2 = &cg_weaponInfos[self->currentState.weapon];
+            cgWeaponInfo_t *w2 = &cg_weapons[self->currentState.weapon];
             const char *nm =
                 w2->projectileExplosionSound;
             if (nm == NULL || nm[0] == '\0') {

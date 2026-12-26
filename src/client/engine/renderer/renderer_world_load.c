@@ -27,7 +27,7 @@ enum {
     R_ENTITY_VALUE_CHARS = 2048
 };
 
-/* NOT_FROM_ORIGINAL_SOURCE: extent of the BSP backing rendererWorldFileBase
+/* NOT_FROM_ORIGINAL_SOURCE: extent of the BSP backing fileBase
  * during the synchronous world load, for bounded partial light records. */
 static int32_t coduomp_rendererWorldFileLength;
 
@@ -44,7 +44,7 @@ static qboolean coduomp_renderer_span_is_valid(int32_t first, int32_t count, int
  * loaded; the shared load validator has already bounded every lump range. */
 static int32_t coduomp_renderer_world_lump_count(bspLumpIndex_t lumpIndex, size_t recordSize)
 {
-    const dheader_t *const header = (const dheader_t *)rendererWorldFileBase;
+    const dheader_t *const header = (const dheader_t *)fileBase;
     return (int32_t)((uint32_t)header->lumps[lumpIndex].filelen / recordSize);
 }
 
@@ -68,19 +68,19 @@ static qboolean coduomp_renderer_validate_triangle_soup_records(
     if ((uint32_t)surfaceLump->filelen % sizeof(dsurface_t) != 0U ||
         (uint32_t)vertexLump->filelen % sizeof(drawVert_t) != 0U ||
         (uint32_t)indexLump->filelen % sizeof(uint16_t) != 0U) {
-        ri.Error(ERR_DROP, "\x15" "LoadMap: funny triangle soup lump size in %s", rendererWorldData.name);
+        ri.Error(ERR_DROP, "\x15" "LoadMap: funny triangle soup lump size in %s", s_worldData.name);
         return qfalse;
     }
 
-    const dsurface_t *const surfaces = (const dsurface_t *)(rendererWorldFileBase + surfaceLump->fileofs);
-    const uint16_t *const indices = (const uint16_t *)(rendererWorldFileBase + indexLump->fileofs);
+    const dsurface_t *const surfaces = (const dsurface_t *)(fileBase + surfaceLump->fileofs);
+    const uint16_t *const indices = (const uint16_t *)(fileBase + indexLump->fileofs);
     const uint32_t surfaceCount = (uint32_t)surfaceLump->filelen / sizeof(dsurface_t);
     const uint32_t vertexCount = (uint32_t)vertexLump->filelen / sizeof(drawVert_t);
     const uint32_t indexCount = (uint32_t)indexLump->filelen / sizeof(uint16_t);
 
     for (uint32_t surfaceIndex = 0; surfaceIndex < surfaceCount; ++surfaceIndex) {
         const dsurface_t *const surface = &surfaces[surfaceIndex];
-        if (surface->shaderNum < 0 || surface->shaderNum >= rendererWorldData.numShaders ||
+        if (surface->shaderNum < 0 || surface->shaderNum >= s_worldData.numShaders ||
             surface->lightmapNum < -1 || surface->lightmapNum >= R_MAX_LIGHTMAPS ||
             surface->firstVert < 0 || (uint32_t)surface->firstVert > vertexCount ||
             (uint32_t)surface->numVerts > vertexCount - (uint32_t)surface->firstVert ||
@@ -350,40 +350,40 @@ void R_LoadSurfaces(
 {
     const dsurface_t *diskSurfaces =
         (const dsurface_t *)(
-            rendererWorldFileBase + surfaceLump->fileofs);
+            fileBase + surfaceLump->fileofs);
     if (((uint32_t)surfaceLump->filelen %
          sizeof(*diskSurfaces)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const drawVert_t *vertices =
         (const drawVert_t *)(
-            rendererWorldFileBase + vertexLump->fileofs);
+            fileBase + vertexLump->fileofs);
     if (((uint32_t)vertexLump->filelen % sizeof(*vertices)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const uint16_t *indices = (const uint16_t *)(
-        rendererWorldFileBase + indexLump->fileofs);
+        fileBase + indexLump->fileofs);
     if (((uint32_t)indexLump->filelen % sizeof(*indices)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t surfaceCount =
         (int32_t)((uint32_t)surfaceLump->filelen /
                   sizeof(*diskSurfaces));
-    rendererWorldData.numsurfaces = surfaceCount;
+    s_worldData.numsurfaces = surfaceCount;
     if (surfaceCount == 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: no surfaces in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.surfaces =
+    s_worldData.surfaces =
         ri.Hunk_Alloc((size_t)surfaceCount *
-                      sizeof(*rendererWorldData.surfaces));
+                      sizeof(*s_worldData.surfaces));
 
     int32_t *surfaceGroupMarkers =
         ri.Hunk_AllocateTempMemory(
@@ -394,7 +394,7 @@ void R_LoadSurfaces(
     int32_t groupMarker = 0;
     shader_t *skyShader = NULL;
     for (int32_t shaderIndex = 0;
-         shaderIndex < rendererWorldData.numShaders;
+         shaderIndex < s_worldData.numShaders;
          ++shaderIndex) {
         for (int32_t lightmapIndex = -1;
              lightmapIndex < tr.lightmapCount;
@@ -454,10 +454,10 @@ void R_LoadSurfaces(
                         shader->name, skyShader->name);
                 }
                 skyShader = shader;
-                rendererWorldData.skySurfaces =
+                s_worldData.skySurfaces =
                     ri.Hunk_Alloc(
                         (size_t)selectedSurfaceCount *
-                        sizeof(*rendererWorldData.skySurfaces));
+                        sizeof(*s_worldData.skySurfaces));
             }
 
             for (int32_t surfaceIndex = 0;
@@ -467,14 +467,14 @@ void R_LoadSurfaces(
                     continue;
 
                 msurface_t *worldSurface =
-                    &rendererWorldData.surfaces[surfaceIndex];
+                    &s_worldData.surfaces[surfaceIndex];
                 ParseTriangleSoup(
                     &diskSurfaces[surfaceIndex], &build,
                     lightmapPlacements, vertices, worldSurface, indices);
 
                 if (isSky != qfalse) {
-                    rendererWorldData.skySurfaces[
-                        rendererWorldData.skySurfaceCount++] = worldSurface;
+                    s_worldData.skySurfaces[
+                        s_worldData.skySurfaceCount++] = worldSurface;
                 }
             }
         }
@@ -494,11 +494,11 @@ void R_LoadSubmodels(const lump_t *submodelLump)
 {
     const dmodel_t *diskSubmodels =
         (const dmodel_t *)(
-            rendererWorldFileBase + submodelLump->fileofs);
+            fileBase + submodelLump->fileofs);
     if (((uint32_t)submodelLump->filelen %
          sizeof(*diskSubmodels)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t submodelCount =
@@ -508,21 +508,21 @@ void R_LoadSubmodels(const lump_t *submodelLump)
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if (submodelCount > R_MAX_MODELS - tr.modelCount) {
         ri.Error(ERR_DROP, "\x15" "LoadMap: too many submodels in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
         return;
     }
 
-    rendererWorldData.bmodels =
+    s_worldData.bmodels =
         ri.Hunk_Alloc((size_t)submodelCount *
-                      sizeof(*rendererWorldData.bmodels));
+                      sizeof(*s_worldData.bmodels));
 
     /* NOT_FROM_ORIGINAL_SOURCE: every submodel surface span must lie inside
      * the world surface table. */
     for (int32_t submodelIndex = 0; submodelIndex < submodelCount; ++submodelIndex) {
         if (coduomp_renderer_span_is_valid(diskSubmodels[submodelIndex].firstSurface,
                                            diskSubmodels[submodelIndex].numSurfaces,
-                                           rendererWorldData.numsurfaces) == qfalse) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid submodel %i in %s", submodelIndex, rendererWorldData.name);
+                                           s_worldData.numsurfaces) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid submodel %i in %s", submodelIndex, s_worldData.name);
             return;
         }
     }
@@ -531,7 +531,7 @@ void R_LoadSubmodels(const lump_t *submodelLump)
          submodelIndex < submodelCount;
          ++submodelIndex) {
         bmodel_t *bmodel =
-            &rendererWorldData.bmodels[submodelIndex];
+            &s_worldData.bmodels[submodelIndex];
         model_t *model = R_AllocModel();
         model->type = MODEL_BMODEL;
         model->bmodel = bmodel;
@@ -543,7 +543,7 @@ void R_LoadSubmodels(const lump_t *submodelLump)
         memcpy(bmodel->bounds[1], diskSubmodels[submodelIndex].maxs,
                sizeof(bmodel->bounds[1]));
         bmodel->firstSurface =
-            &rendererWorldData.surfaces[
+            &s_worldData.surfaces[
                 diskSubmodels[submodelIndex].firstSurface];
         bmodel->numSurfaces =
             diskSubmodels[submodelIndex].numSurfaces;
@@ -580,25 +580,25 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
 {
     const dnode_t *diskNodes =
         (const dnode_t *)(
-            rendererWorldFileBase + nodeLump->fileofs);
+            fileBase + nodeLump->fileofs);
     const dleaf_t *diskLeafs =
         (const dleaf_t *)(
-            rendererWorldFileBase + leafLump->fileofs);
+            fileBase + leafLump->fileofs);
     if (((uint32_t)nodeLump->filelen % sizeof(*diskNodes)) != 0 ||
         ((uint32_t)leafLump->filelen % sizeof(*diskLeafs)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t nodeCount =
         (int32_t)((uint32_t)nodeLump->filelen / sizeof(*diskNodes));
     const int32_t leafCount =
         (int32_t)((uint32_t)leafLump->filelen / sizeof(*diskLeafs));
-    rendererWorldData.numDecisionNodes = nodeCount;
-    rendererWorldData.numnodes = nodeCount + leafCount;
-    rendererWorldData.nodes =
-        ri.Hunk_Alloc((size_t)rendererWorldData.numnodes *
-                      sizeof(*rendererWorldData.nodes));
+    s_worldData.numDecisionNodes = nodeCount;
+    s_worldData.numnodes = nodeCount + leafCount;
+    s_worldData.nodes =
+        ri.Hunk_Alloc((size_t)s_worldData.numnodes *
+                      sizeof(*s_worldData.nodes));
 
     /* NOT_FROM_ORIGINAL_SOURCE: a node names a BSP plane, and each child is
      * an existing leaf or a node whose index exceeds the parent's (preorder
@@ -613,7 +613,7 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
             }
         }
         if (nodeIsValid == qfalse) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid node %i in %s", nodeIndex, rendererWorldData.name);
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid node %i in %s", nodeIndex, s_worldData.name);
             return;
         }
     }
@@ -622,14 +622,14 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
         const int32_t invalidNode = coduo_compat_bsp_invalid_node_tree_index(diskNodes, nodeCount, nodeDepths);
         ri.Hunk_FreeTempMemory(nodeDepths);
         if (invalidNode != CODUO_BSP_VALIDATION_VALID) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid node %i in %s", invalidNode, rendererWorldData.name);
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid node %i in %s", invalidNode, s_worldData.name);
             return;
         }
     }
 
     for (int32_t nodeIndex = 0; nodeIndex < nodeCount; ++nodeIndex) {
         mnode_t *node =
-            &rendererWorldData.nodes[nodeIndex];
+            &s_worldData.nodes[nodeIndex];
         node->contents = R_WORLD_NODE_NO_CELL;
         node->data.node.plane =
             ri.CM_PlaneForIndex(diskNodes[nodeIndex].planeNum);
@@ -639,15 +639,15 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
                 diskNodes[nodeIndex].children[childIndex];
             if (diskChild >= 0) {
                 node->data.node.children[childIndex] =
-                    &rendererWorldData.nodes[diskChild];
+                    &s_worldData.nodes[diskChild];
             } else {
                 node->data.node.children[childIndex] =
-                    &rendererWorldData.nodes[nodeCount - diskChild - 1];
+                    &s_worldData.nodes[nodeCount - diskChild - 1];
             }
         }
     }
 
-    mnode_t *leafs = &rendererWorldData.nodes[nodeCount];
+    mnode_t *leafs = &s_worldData.nodes[nodeCount];
     for (int32_t leafIndex = 0; leafIndex < leafCount; ++leafIndex) {
         mnode_t *leaf = &leafs[leafIndex];
         /* NOT_FROM_ORIGINAL_SOURCE: a leaf is outside every cell (-1) or names
@@ -656,17 +656,17 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
         const int32_t diskCellNum = diskLeafs[leafIndex].cellNum;
         const int32_t diskLightCount = diskLeafs[leafIndex].lightCount;
         if ((diskCellNum != R_WORLD_NODE_NO_CELL &&
-             (diskCellNum < 0 || diskCellNum >= rendererWorldData.cellCount)) ||
+             (diskCellNum < 0 || diskCellNum >= s_worldData.cellCount)) ||
             (diskLightCount != 0 &&
              coduomp_renderer_span_is_valid(diskLeafs[leafIndex].firstLightIndex, diskLightCount,
-                                            rendererWorldData.lightIndexCount) == qfalse)) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid leaf %i in %s", leafIndex, rendererWorldData.name);
+                                            s_worldData.lightIndexCount) == qfalse)) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid leaf %i in %s", leafIndex, s_worldData.name);
             return;
         }
         leaf->cellIndex = diskLeafs[leafIndex].cellNum;
         leaf->data.leaf.cluster = diskLeafs[leafIndex].cluster;
-        if (leaf->data.leaf.cluster >= rendererWorldData.numClusters) {
-            rendererWorldData.numClusters =
+        if (leaf->data.leaf.cluster >= s_worldData.numClusters) {
+            s_worldData.numClusters =
                 leaf->data.leaf.cluster + 1;
         }
 
@@ -675,7 +675,7 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
             diskLeafs[leafIndex].firstLightIndex;
         leaf->data.leaf.lightCount = diskLeafs[leafIndex].lightCount;
         if (leaf->data.leaf.lightCount != 0 &&
-            rendererWorldData.lightIndexes[
+            s_worldData.lightIndexes[
                 leaf->data.leaf.firstLightIndex] < 0) {
             leaf->data.leaf.hasSunLight = qtrue;
             ++leaf->data.leaf.firstLightIndex;
@@ -690,7 +690,7 @@ void R_LoadNodesAndLeafs(const lump_t *nodeLump,
         }
     }
 
-    R_SetParentAndCell(rendererWorldData.nodes, NULL);
+    R_SetParentAndCell(s_worldData.nodes, NULL);
 }
 
 /* Source: CoDUOMP.exe 0x0050c5a0..0x0050c61e.
@@ -703,21 +703,21 @@ void R_LoadShaders(const lump_t *shaderLump)
 {
     const dshader_t *diskShaders =
         (const dshader_t *)(
-            rendererWorldFileBase + shaderLump->fileofs);
+            fileBase + shaderLump->fileofs);
     if (((uint32_t)shaderLump->filelen %
          sizeof(*diskShaders)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.numShaders =
+    s_worldData.numShaders =
         (int32_t)((uint32_t)shaderLump->filelen /
                   sizeof(*diskShaders));
     const size_t shaderBytes =
-        (size_t)rendererWorldData.numShaders *
-        sizeof(*rendererWorldData.shaders);
-    rendererWorldData.shaders = ri.Hunk_Alloc(shaderBytes);
-    memcpy(rendererWorldData.shaders, diskShaders, shaderBytes);
+        (size_t)s_worldData.numShaders *
+        sizeof(*s_worldData.shaders);
+    s_worldData.shaders = ri.Hunk_Alloc(shaderBytes);
+    memcpy(s_worldData.shaders, diskShaders, shaderBytes);
 }
 
 /* Source: CoDUOMP.exe 0x0050c620..0x0050c95e.
@@ -735,7 +735,7 @@ void R_LoadLights(const lump_t *lightLump)
     const double radiansToDegrees = 57.29577791868205; /* 180 / pi */
     const renderer_disk_light_t *diskLights =
         (const renderer_disk_light_t *)(
-            rendererWorldFileBase + lightLump->fileofs);
+            fileBase + lightLump->fileofs);
     /* NOT_FROM_ORIGINAL_SOURCE: the load validator bounds the starting offset
      * and declared count; individual records may end beyond the loaded bytes. */
     const size_t availableLightBytes = lightLump->filelen != 0
@@ -743,18 +743,18 @@ void R_LoadLights(const lump_t *lightLump)
 
     if (((uint32_t)lightLump->filelen % sizeof(*diskLights)) != 0) {
         ri.Error(ERR_DROP, "\x15R_LoadLights: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.lightCount =
+    s_worldData.lightCount =
         (int32_t)((uint32_t)lightLump->filelen / sizeof(*diskLights));
-    rendererWorldData.lights =
-        ri.Hunk_Alloc((size_t)rendererWorldData.lightCount *
-                      sizeof(*rendererWorldData.lights));
-    rendererWorldData.sunLight = NULL;
+    s_worldData.lights =
+        ri.Hunk_Alloc((size_t)s_worldData.lightCount *
+                      sizeof(*s_worldData.lights));
+    s_worldData.sunLight = NULL;
 
     for (int32_t lightIndex = 0;
-         lightIndex < rendererWorldData.lightCount;
+         lightIndex < s_worldData.lightCount;
          ++lightIndex) {
         /* NOT_FROM_ORIGINAL_SOURCE: retain complete records and the available
          * prefix of a partial record, initializing only its unavailable tail.
@@ -770,7 +770,7 @@ void R_LoadLights(const lump_t *lightLump)
                 memcpy(&boundedLight, (const uint8_t *)diskLights + recordOffset, availableLightBytes - recordOffset);
             diskLight = &boundedLight;
         }
-        renderer_light_t *light = &rendererWorldData.lights[lightIndex];
+        renderer_light_t *light = &s_worldData.lights[lightIndex];
         vec3_t scaledColor;
 
         light->type = diskLight->type;
@@ -805,19 +805,19 @@ void R_LoadLights(const lump_t *lightLump)
 
         if (light->type == R_LIGHT_TYPE_SUN) {
             memset(light->ambient, 0, sizeof(light->ambient));
-            memcpy(light->diffuse, rendererWorldData.sunDiffuseColor,
+            memcpy(light->diffuse, s_worldData.sunDiffuseColor,
                    sizeof(light->diffuse));
             /* 0x0050c747..0x0050c76f: (blue + red) + green. */
             light->intensity =
                 (light->diffuse[2] * luminanceBlue +
                  light->diffuse[0] * luminanceRed) +
                 light->diffuse[1] * luminanceGreen;
-            rendererWorldData.sunLight = light;
+            s_worldData.sunLight = light;
             /* 0x0050c772..0x0050c79e: (blue + green) + red. */
-            rendererWorldData.entitySunLightIntensity =
-                (rendererWorldData.entityAmbientScale[2] * luminanceBlue +
-                 rendererWorldData.entityAmbientScale[1] * luminanceGreen) +
-                rendererWorldData.entityAmbientScale[0] * luminanceRed;
+            s_worldData.entitySunLightIntensity =
+                (s_worldData.entityAmbientScale[2] * luminanceBlue +
+                 s_worldData.entityAmbientScale[1] * luminanceGreen) +
+                s_worldData.entityAmbientScale[0] * luminanceRed;
         } else {
             /* The surviving scaled-color-0 register feeds both 0x0050c7a8
              * and 0x0050c7d3; components 1/2 reload their float spills. */
@@ -928,13 +928,13 @@ void R_LoadLights(const lump_t *lightLump)
  * name a loaded static light. */
 static void coduomp_renderer_validate_leaf_light_indexes(void)
 {
-    for (int32_t nodeIndex = rendererWorldData.numDecisionNodes; nodeIndex < rendererWorldData.numnodes; ++nodeIndex) {
-        const mnode_t *const leaf = &rendererWorldData.nodes[nodeIndex];
+    for (int32_t nodeIndex = s_worldData.numDecisionNodes; nodeIndex < s_worldData.numnodes; ++nodeIndex) {
+        const mnode_t *const leaf = &s_worldData.nodes[nodeIndex];
         for (int32_t lightIndex = 0; lightIndex < leaf->data.leaf.lightCount; ++lightIndex) {
-            const int32_t worldLightIndex = rendererWorldData.lightIndexes[leaf->data.leaf.firstLightIndex + lightIndex];
-            if (worldLightIndex < 0 || worldLightIndex >= rendererWorldData.lightCount) {
+            const int32_t worldLightIndex = s_worldData.lightIndexes[leaf->data.leaf.firstLightIndex + lightIndex];
+            if (worldLightIndex < 0 || worldLightIndex >= s_worldData.lightCount) {
                 ri.Error(ERR_DROP, "\x15" "LoadMap: invalid light index in leaf %i in %s",
-                         nodeIndex - rendererWorldData.numDecisionNodes, rendererWorldData.name);
+                         nodeIndex - s_worldData.numDecisionNodes, s_worldData.name);
                 return;
             }
         }
@@ -949,22 +949,22 @@ static void coduomp_renderer_validate_leaf_light_indexes(void)
 void R_LoadLightIndexes(const lump_t *lightIndexLump)
 {
     const int16_t *diskLightIndexes = (const int16_t *)(
-        rendererWorldFileBase + lightIndexLump->fileofs);
+        fileBase + lightIndexLump->fileofs);
     if (((uint32_t)lightIndexLump->filelen %
          sizeof(*diskLightIndexes)) != 0) {
         ri.Error(ERR_DROP,
                  "\x15R_LoadLightIndexes: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.lightIndexCount =
+    s_worldData.lightIndexCount =
         (int32_t)((uint32_t)lightIndexLump->filelen /
                   sizeof(*diskLightIndexes));
     const size_t lightIndexBytes =
-        (size_t)rendererWorldData.lightIndexCount *
-        sizeof(*rendererWorldData.lightIndexes);
-    rendererWorldData.lightIndexes = ri.Hunk_Alloc(lightIndexBytes);
-    memcpy(rendererWorldData.lightIndexes, diskLightIndexes,
+        (size_t)s_worldData.lightIndexCount *
+        sizeof(*s_worldData.lightIndexes);
+    s_worldData.lightIndexes = ri.Hunk_Alloc(lightIndexBytes);
+    memcpy(s_worldData.lightIndexes, diskLightIndexes,
            lightIndexBytes);
 }
 
@@ -977,7 +977,7 @@ void R_LoadLightVisCache(const lump_t *lightVisLump)
 {
     const renderer_light_vis_disk_entry_t *diskCache =
         (const renderer_light_vis_disk_entry_t *)(
-            rendererWorldFileBase + lightVisLump->fileofs);
+            fileBase + lightVisLump->fileofs);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (lightVisLump->filelen > 0 &&
@@ -985,7 +985,7 @@ void R_LoadLightVisCache(const lump_t *lightVisLump)
                                       lightVisLump->filelen) == qfalse) {
         ri.Error(ERR_DROP,
                  "\x15R_LoadLightVisCache: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 }
 
@@ -1108,14 +1108,14 @@ void R_LoadCorona(int32_t pairCount,
     const float defaultZCutoff = -0.15000000596046448f;
     const float defaultZFadeOut = -0.25f;
 
-    if (rendererWorldData.coronaCount >= R_MAX_MAP_CORONAS) {
+    if (s_worldData.coronaCount >= R_MAX_MAP_CORONAS) {
         ri.Error(
             ERR_DROP,
             va("\x15MAX_MAP_CORONAS(%i) exceeded", R_MAX_MAP_CORONAS));
     }
 
     renderer_world_corona_t *corona =
-        &rendererWorldData.coronas[rendererWorldData.coronaCount++];
+        &s_worldData.coronas[s_worldData.coronaCount++];
     corona->shader = R_FindShader("flareShader", -1, qtrue,
                                   R_CORONA_SHADER_USAGE);
 
@@ -1164,17 +1164,17 @@ void R_LoadEntities(const lump_t *entityLump)
     const float legacyAmbientScale =
         0.01568627543747425f; /* 4 / 255 */
     const char *diskEntityString = (const char *)(
-        rendererWorldFileBase + entityLump->fileofs);
+        fileBase + entityLump->fileofs);
 
-    rendererWorldData.entityString =
+    s_worldData.entityString =
         ri.Hunk_Alloc((size_t)entityLump->filelen + 1u);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    memcpy(rendererWorldData.entityString, diskEntityString,
+    memcpy(s_worldData.entityString, diskEntityString,
            (size_t)entityLump->filelen);
-    rendererWorldData.entityString[entityLump->filelen] = '\0';
-    rendererWorldData.entityParsePoint = rendererWorldData.entityString;
+    s_worldData.entityString[entityLump->filelen] = '\0';
+    s_worldData.entityParsePoint = s_worldData.entityString;
 
-    char *parse = rendererWorldData.entityParsePoint;
+    char *parse = s_worldData.entityParsePoint;
     char *token = Com_Parse(&parse);
     if (token[0] == '\0' || token[0] != '{')
         return;
@@ -1232,17 +1232,17 @@ void R_LoadEntities(const lump_t *entityLump)
         }
     }
 
-    rendererWorldData.entityAmbientBase[3] = 1.0f;
+    s_worldData.entityAmbientBase[3] = 1.0f;
     if (ambient != 0.0f &&
         ColorNormalize(entityAmbientColor, entityAmbientColor) != 0.0f) {
         const WIDE_FLOAT ambientScale =
             (WIDE_FLOAT)tr.identityLight * ambient;
         for (int32_t component = 0; component < 3; ++component) {
-            rendererWorldData.entityAmbientBase[component] = (float)(
+            s_worldData.entityAmbientBase[component] = (float)(
                 (WIDE_FLOAT)entityAmbientColor[component] * ambientScale);
         }
         qglLightModelfv(GL_LIGHT_MODEL_AMBIENT,
-                        rendererWorldData.entityAmbientBase);
+                        s_worldData.entityAmbientBase);
     }
 
     if (hasSunDiffuseColor == qfalse) {
@@ -1259,17 +1259,17 @@ void R_LoadEntities(const lump_t *entityLump)
     const WIDE_FLOAT diffuseScale =
         sunScale * (WIDE_FLOAT)diffuseFraction;
     for (int32_t component = 0; component < 3; ++component) {
-        rendererWorldData.sunDiffuseColor[component] = (float)(
+        s_worldData.sunDiffuseColor[component] = (float)(
             (WIDE_FLOAT)sunColor[component] * directScale);
-        rendererWorldData.entityAmbientScale[component] = (float)(
+        s_worldData.entityAmbientScale[component] = (float)(
             (WIDE_FLOAT)sunDiffuseColor[component] * diffuseScale);
     }
-    rendererWorldData.sunDiffuseColor[3] = 1.0f;
-    rendererWorldData.entityAmbientScale[3] = 1.0f;
+    s_worldData.sunDiffuseColor[3] = 1.0f;
+    s_worldData.entityAmbientScale[3] = 1.0f;
 
     renderer_world_corona_t temporaryCoronas[R_MAX_MAP_CORONAS];
-    rendererWorldData.coronas = temporaryCoronas;
-    rendererWorldData.coronaCount = 0;
+    s_worldData.coronas = temporaryCoronas;
+    s_worldData.coronaCount = 0;
 
     renderer_entity_pair_t pairs[R_MAX_ENTITY_PAIRS];
     for (;;) {
@@ -1315,15 +1315,15 @@ void R_LoadEntities(const lump_t *entityLump)
         }
     }
 
-    if (rendererWorldData.coronaCount != 0) {
+    if (s_worldData.coronaCount != 0) {
         const size_t coronaBytes =
-            (size_t)rendererWorldData.coronaCount *
-            sizeof(*rendererWorldData.coronas);
-        rendererWorldData.coronas = ri.Hunk_Alloc(coronaBytes);
-        Com_Memcpy(rendererWorldData.coronas, temporaryCoronas,
+            (size_t)s_worldData.coronaCount *
+            sizeof(*s_worldData.coronas);
+        s_worldData.coronas = ri.Hunk_Alloc(coronaBytes);
+        Com_Memcpy(s_worldData.coronas, temporaryCoronas,
                    coronaBytes);
     } else {
-        rendererWorldData.coronas = NULL;
+        s_worldData.coronas = NULL;
     }
 }
 
@@ -1334,13 +1334,13 @@ void R_LoadEntities(const lump_t *entityLump)
  * rewinds the parse cursor so the next caller starts at the worldspawn. */
 qboolean R_GetEntityToken(char *buffer, int32_t bufferSize)
 {
-    char *token = Com_Parse(&rendererWorldData.entityParsePoint);
+    char *token = Com_Parse(&s_worldData.entityParsePoint);
     Q_strncpyz(buffer, token, bufferSize);
 
-    if (rendererWorldData.entityParsePoint != NULL && token[0] != '\0')
+    if (s_worldData.entityParsePoint != NULL && token[0] != '\0')
         return qtrue;
 
-    rendererWorldData.entityParsePoint = rendererWorldData.entityString;
+    s_worldData.entityParsePoint = s_worldData.entityString;
     return qfalse;
 }
 
@@ -1378,8 +1378,8 @@ int32_t R_FinishLoadingAABBTrees_r(renderer_aabb_tree_t *tree,
     /* NOT_FROM_ORIGINAL_SOURCE: a tree's child span starts at the next
      * unclaimed record and must end inside the AABB-tree lump; child indexes
      * therefore always exceed their parent's. */
-    if (tree->childCount > rendererWorldData.aabbTreeCount - nextTreeIndex) {
-        ri.Error(ERR_DROP, "\x15" "LoadMap: invalid AABB tree children in %s", rendererWorldData.name);
+    if (tree->childCount > s_worldData.aabbTreeCount - nextTreeIndex) {
+        ri.Error(ERR_DROP, "\x15" "LoadMap: invalid AABB tree children in %s", s_worldData.name);
         return nextTreeIndex;
     }
 
@@ -1387,12 +1387,12 @@ int32_t R_FinishLoadingAABBTrees_r(renderer_aabb_tree_t *tree,
      * recurse once per tree level, so the nesting stays within the shared
      * BSP tree depth limit. */
     if (coduomp_aabbTreeLoadDepth >= CODUO_BSP_TREE_MAX_DEPTH) {
-        ri.Error(ERR_DROP, "\x15" "LoadMap: AABB tree too deep in %s", rendererWorldData.name);
+        ri.Error(ERR_DROP, "\x15" "LoadMap: AABB tree too deep in %s", s_worldData.name);
         return nextTreeIndex;
     }
     ++coduomp_aabbTreeLoadDepth;
 
-    tree->children = &rendererWorldData.aabbTrees[nextTreeIndex];
+    tree->children = &s_worldData.aabbTrees[nextTreeIndex];
     nextTreeIndex = (int32_t)(
         (uint32_t)nextTreeIndex + (uint32_t)tree->childCount);
     for (int32_t childIndex = 0;
@@ -1416,42 +1416,42 @@ void R_LoadAABBTrees(const lump_t *aabbTreeLump)
 {
     const renderer_disk_aabb_tree_t *diskTrees =
         (const renderer_disk_aabb_tree_t *)(
-            rendererWorldFileBase + aabbTreeLump->fileofs);
+            fileBase + aabbTreeLump->fileofs);
     if (((uint32_t)aabbTreeLump->filelen % sizeof(*diskTrees)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.aabbTreeCount =
+    s_worldData.aabbTreeCount =
         (int32_t)((uint32_t)aabbTreeLump->filelen /
                   sizeof(*diskTrees));
-    rendererWorldData.aabbTrees =
-        ri.Hunk_Alloc((size_t)rendererWorldData.aabbTreeCount *
-                      sizeof(*rendererWorldData.aabbTrees));
+    s_worldData.aabbTrees =
+        ri.Hunk_Alloc((size_t)s_worldData.aabbTreeCount *
+                      sizeof(*s_worldData.aabbTrees));
 
     for (int32_t treeIndex = 0;
-         treeIndex < rendererWorldData.aabbTreeCount; ++treeIndex) {
+         treeIndex < s_worldData.aabbTreeCount; ++treeIndex) {
         renderer_aabb_tree_t *tree =
-            &rendererWorldData.aabbTrees[treeIndex];
+            &s_worldData.aabbTrees[treeIndex];
         /* NOT_FROM_ORIGINAL_SOURCE: a tree's surface span lies inside the
          * world surface table and its child count is nonnegative. */
         if (coduomp_renderer_span_is_valid(diskTrees[treeIndex].firstSurface, diskTrees[treeIndex].surfaceCount,
-                                           rendererWorldData.numsurfaces) == qfalse ||
+                                           s_worldData.numsurfaces) == qfalse ||
             diskTrees[treeIndex].childCount < 0) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid AABB tree %i in %s", treeIndex, rendererWorldData.name);
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid AABB tree %i in %s", treeIndex, s_worldData.name);
             return;
         }
         tree->surfaces =
-            &rendererWorldData.surfaces[diskTrees[treeIndex].firstSurface];
+            &s_worldData.surfaces[diskTrees[treeIndex].firstSurface];
         tree->surfaceCount = diskTrees[treeIndex].surfaceCount;
         tree->childCount = diskTrees[treeIndex].childCount;
     }
 
     int32_t treeIndex = 0;
     coduomp_aabbTreeLoadDepth = 0;
-    while (treeIndex < rendererWorldData.aabbTreeCount) {
+    while (treeIndex < s_worldData.aabbTreeCount) {
         treeIndex = R_FinishLoadingAABBTrees_r(
-            &rendererWorldData.aabbTrees[treeIndex], treeIndex + 1);
+            &s_worldData.aabbTrees[treeIndex], treeIndex + 1);
     }
 }
 
@@ -1465,46 +1465,46 @@ void R_LoadCells(const lump_t *cellLump)
 {
     const renderer_disk_cell_t *diskCells =
         (const renderer_disk_cell_t *)(
-            rendererWorldFileBase + cellLump->fileofs);
+            fileBase + cellLump->fileofs);
     if (((uint32_t)cellLump->filelen % sizeof(*diskCells)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.cellCount =
+    s_worldData.cellCount =
         (int32_t)((uint32_t)cellLump->filelen / sizeof(*diskCells));
-    rendererWorldData.cells =
-        ri.Hunk_Alloc((size_t)rendererWorldData.cellCount *
-                      sizeof(*rendererWorldData.cells));
+    s_worldData.cells =
+        ri.Hunk_Alloc((size_t)s_worldData.cellCount *
+                      sizeof(*s_worldData.cells));
 
     for (int32_t cellIndex = 0;
-         cellIndex < rendererWorldData.cellCount; ++cellIndex) {
+         cellIndex < s_worldData.cellCount; ++cellIndex) {
         const renderer_disk_cell_t *diskCell = &diskCells[cellIndex];
-        renderer_world_cell_t *cell = &rendererWorldData.cells[cellIndex];
+        renderer_world_cell_t *cell = &s_worldData.cells[cellIndex];
 
         /* NOT_FROM_ORIGINAL_SOURCE: a cell names a loaded AABB tree and its
          * cull-group and occluder spans lie inside their index lumps. The
          * portal span is checked once the portal table exists. */
-        if (diskCell->aabbTreeIndex < 0 || diskCell->aabbTreeIndex >= rendererWorldData.aabbTreeCount ||
+        if (diskCell->aabbTreeIndex < 0 || diskCell->aabbTreeIndex >= s_worldData.aabbTreeCount ||
             coduomp_renderer_span_is_valid(diskCell->firstCullGroup, diskCell->cullGroupCount,
-                                           rendererWorldData.cullGroupIndexCount) == qfalse ||
+                                           s_worldData.cullGroupIndexCount) == qfalse ||
             coduomp_renderer_span_is_valid(diskCell->firstOccluder, diskCell->occluderCount,
-                                           rendererWorldData.occluderIndexCount) == qfalse) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cell %i in %s", cellIndex, rendererWorldData.name);
+                                           s_worldData.occluderIndexCount) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cell %i in %s", cellIndex, s_worldData.name);
             return;
         }
 
         memcpy(cell->mins, diskCell->mins, sizeof(cell->mins));
         memcpy(cell->maxs, diskCell->maxs, sizeof(cell->maxs));
         cell->aabbTree =
-            &rendererWorldData.aabbTrees[diskCell->aabbTreeIndex];
+            &s_worldData.aabbTrees[diskCell->aabbTreeIndex];
         cell->portalReference.firstPortal = diskCell->firstPortal;
         cell->portalCount = diskCell->portalCount;
         cell->cullGroups =
-            &rendererWorldData.cullGroupIndexes[diskCell->firstCullGroup];
+            &s_worldData.cullGroupIndexes[diskCell->firstCullGroup];
         cell->cullGroupCount = diskCell->cullGroupCount;
         cell->occluders =
-            &rendererWorldData.occluderIndexes[diskCell->firstOccluder];
+            &s_worldData.occluderIndexes[diskCell->firstOccluder];
         cell->occluderCount = diskCell->occluderCount;
     }
 }
@@ -1516,12 +1516,12 @@ void R_LoadCells(const lump_t *cellLump)
 void R_LoadPortalVerts(const lump_t *portalVertexLump)
 {
     const vec3_t *diskVertices =
-        (const vec3_t *)(rendererWorldFileBase +
+        (const vec3_t *)(fileBase +
                          portalVertexLump->fileofs);
     if (((uint32_t)portalVertexLump->filelen %
          sizeof(*diskVertices)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t vertexCount =
@@ -1529,12 +1529,12 @@ void R_LoadPortalVerts(const lump_t *portalVertexLump)
                   sizeof(*diskVertices));
     const uint32_t portalVertexBytes =
         (uint32_t)vertexCount *
-        (uint32_t)sizeof(*rendererWorldData.portalVerts);
-    rendererWorldData.portalVerts =
+        (uint32_t)sizeof(*s_worldData.portalVerts);
+    s_worldData.portalVerts =
         ri.Hunk_Alloc((size_t)portalVertexBytes);
 
     for (int32_t vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex) {
-        memcpy(rendererWorldData.portalVerts[vertexIndex],
+        memcpy(s_worldData.portalVerts[vertexIndex],
                diskVertices[vertexIndex], sizeof(vec3_t));
     }
 }
@@ -1549,25 +1549,25 @@ void R_LoadPortals(const lump_t *portalLump)
 {
     const renderer_disk_portal_t *diskPortals =
         (const renderer_disk_portal_t *)(
-            rendererWorldFileBase + portalLump->fileofs);
+            fileBase + portalLump->fileofs);
     if (((uint32_t)portalLump->filelen % sizeof(*diskPortals)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.portalCount =
+    s_worldData.portalCount =
         (int32_t)((uint32_t)portalLump->filelen /
                   sizeof(*diskPortals));
-    rendererWorldData.portals =
-        ri.Hunk_Alloc((size_t)rendererWorldData.portalCount *
-                      sizeof(*rendererWorldData.portals));
+    s_worldData.portals =
+        ri.Hunk_Alloc((size_t)s_worldData.portalCount *
+                      sizeof(*s_worldData.portals));
 
     for (int32_t portalIndex = 0;
-         portalIndex < rendererWorldData.portalCount; ++portalIndex) {
+         portalIndex < s_worldData.portalCount; ++portalIndex) {
         const renderer_disk_portal_t *diskPortal =
             &diskPortals[portalIndex];
         renderer_portal_t *portal =
-            &rendererWorldData.portals[portalIndex];
+            &s_worldData.portals[portalIndex];
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
         if (diskPortal->vertexCount < 0 ||
@@ -1580,11 +1580,11 @@ void R_LoadPortals(const lump_t *portalLump)
         /* NOT_FROM_ORIGINAL_SOURCE: a portal names a BSP plane and a loaded
          * cell, and its vertex span lies inside the portal-vertex lump. */
         if (coduomp_renderer_plane_index_is_valid(diskPortal->planeIndex) == qfalse ||
-            diskPortal->cellIndex < 0 || diskPortal->cellIndex >= rendererWorldData.cellCount ||
+            diskPortal->cellIndex < 0 || diskPortal->cellIndex >= s_worldData.cellCount ||
             coduomp_renderer_span_is_valid(diskPortal->firstVertex, diskPortal->vertexCount,
                                            coduomp_renderer_world_lump_count(BSP_LUMP_PORTAL_VERTICES,
                                                                              sizeof(vec3_t))) == qfalse) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid portal %i in %s", portalIndex, rendererWorldData.name);
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid portal %i in %s", portalIndex, s_worldData.name);
             return;
         }
 
@@ -1593,26 +1593,26 @@ void R_LoadPortals(const lump_t *portalLump)
 
         memcpy(&portal->plane, collisionPlane, sizeof(plane_t));
         R_SetPlaneSidesDPVS(&portal->plane);
-        portal->cell = &rendererWorldData.cells[diskPortal->cellIndex];
+        portal->cell = &s_worldData.cells[diskPortal->cellIndex];
         portal->vertices =
-            &rendererWorldData.portalVerts[diskPortal->firstVertex];
+            &s_worldData.portalVerts[diskPortal->firstVertex];
         portal->vertexCount = diskPortal->vertexCount;
         portal->recursionActive = qfalse;
     }
 
     for (int32_t cellIndex = 0;
-         cellIndex < rendererWorldData.cellCount; ++cellIndex) {
-        renderer_world_cell_t *cell = &rendererWorldData.cells[cellIndex];
+         cellIndex < s_worldData.cellCount; ++cellIndex) {
+        renderer_world_cell_t *cell = &s_worldData.cells[cellIndex];
         const ptrdiff_t firstPortal = cell->portalReference.firstPortal;
         /* NOT_FROM_ORIGINAL_SOURCE: a cell's portal span lies inside the
          * portal table. */
         if (coduomp_renderer_span_is_valid((int32_t)firstPortal, cell->portalCount,
-                                           rendererWorldData.portalCount) == qfalse) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cell %i in %s", cellIndex, rendererWorldData.name);
+                                           s_worldData.portalCount) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cell %i in %s", cellIndex, s_worldData.name);
             return;
         }
         cell->portalReference.portals =
-            &rendererWorldData.portals[firstPortal];
+            &s_worldData.portals[firstPortal];
     }
 }
 
@@ -1623,38 +1623,38 @@ void R_LoadCullGroups(const lump_t *cullGroupLump)
 {
     const renderer_disk_cull_group_t *diskGroups =
         (const renderer_disk_cull_group_t *)(
-            rendererWorldFileBase + cullGroupLump->fileofs);
+            fileBase + cullGroupLump->fileofs);
     if (((uint32_t)cullGroupLump->filelen % sizeof(*diskGroups)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.cullGroupCount =
+    s_worldData.cullGroupCount =
         (int32_t)((uint32_t)cullGroupLump->filelen /
                   sizeof(*diskGroups));
-    rendererWorldData.cullGroups =
-        ri.Hunk_Alloc((size_t)rendererWorldData.cullGroupCount *
-                      sizeof(*rendererWorldData.cullGroups));
+    s_worldData.cullGroups =
+        ri.Hunk_Alloc((size_t)s_worldData.cullGroupCount *
+                      sizeof(*s_worldData.cullGroups));
 
     for (int32_t groupIndex = 0;
-         groupIndex < rendererWorldData.cullGroupCount; ++groupIndex) {
+         groupIndex < s_worldData.cullGroupCount; ++groupIndex) {
         const renderer_disk_cull_group_t *diskGroup =
             &diskGroups[groupIndex];
         renderer_cull_group_t *group =
-            &rendererWorldData.cullGroups[groupIndex];
+            &s_worldData.cullGroups[groupIndex];
 
         /* NOT_FROM_ORIGINAL_SOURCE: a cull group's surface span lies inside
          * the world surface table. */
         if (coduomp_renderer_span_is_valid(diskGroup->firstSurface, diskGroup->surfaceCount,
-                                           rendererWorldData.numsurfaces) == qfalse) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cull group %i in %s", groupIndex, rendererWorldData.name);
+                                           s_worldData.numsurfaces) == qfalse) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cull group %i in %s", groupIndex, s_worldData.name);
             return;
         }
 
         memcpy(group->bounds[0], diskGroup->mins, sizeof(group->bounds[0]));
         memcpy(group->bounds[1], diskGroup->maxs, sizeof(group->bounds[1]));
         group->surfaces =
-            &rendererWorldData.surfaces[diskGroup->firstSurface];
+            &s_worldData.surfaces[diskGroup->firstSurface];
         group->surfaceCount = diskGroup->surfaceCount;
     }
 }
@@ -1666,29 +1666,29 @@ void R_LoadCullGroups(const lump_t *cullGroupLump)
 void R_LoadCullGroupIndexes(const lump_t *indexLump)
 {
     const int32_t *diskIndexes =
-        (const int32_t *)(rendererWorldFileBase + indexLump->fileofs);
+        (const int32_t *)(fileBase + indexLump->fileofs);
     if (((uint32_t)indexLump->filelen % sizeof(*diskIndexes)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.cullGroupIndexCount =
+    s_worldData.cullGroupIndexCount =
         (int32_t)((uint32_t)indexLump->filelen /
                   sizeof(*diskIndexes));
-    rendererWorldData.cullGroupIndexes =
-        ri.Hunk_Alloc((size_t)rendererWorldData.cullGroupIndexCount *
-                      sizeof(*rendererWorldData.cullGroupIndexes));
+    s_worldData.cullGroupIndexes =
+        ri.Hunk_Alloc((size_t)s_worldData.cullGroupIndexCount *
+                      sizeof(*s_worldData.cullGroupIndexes));
 
     for (int32_t index = 0;
-         index < rendererWorldData.cullGroupIndexCount; ++index) {
+         index < s_worldData.cullGroupIndexCount; ++index) {
         /* NOT_FROM_ORIGINAL_SOURCE: every cull-group index names a loaded
          * cull group. */
-        if (diskIndexes[index] < 0 || diskIndexes[index] >= rendererWorldData.cullGroupCount) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cull group index %i in %s", index, rendererWorldData.name);
+        if (diskIndexes[index] < 0 || diskIndexes[index] >= s_worldData.cullGroupCount) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid cull group index %i in %s", index, s_worldData.name);
             return;
         }
-        rendererWorldData.cullGroupIndexes[index] =
-            &rendererWorldData.cullGroups[diskIndexes[index]];
+        s_worldData.cullGroupIndexes[index] =
+            &s_worldData.cullGroups[diskIndexes[index]];
     }
 }
 
@@ -1703,18 +1703,18 @@ void R_LoadOccluders(const lump_t *occluderLump,
 {
     const renderer_disk_occluder_t *diskOccluders =
         (const renderer_disk_occluder_t *)(
-            rendererWorldFileBase + occluderLump->fileofs);
+            fileBase + occluderLump->fileofs);
     const int32_t *diskPlaneIndexes =
-        (const int32_t *)(rendererWorldFileBase +
+        (const int32_t *)(fileBase +
                           planeIndexLump->fileofs);
     const renderer_disk_occluder_edge_t *diskEdges =
         (const renderer_disk_occluder_edge_t *)(
-            rendererWorldFileBase + edgeLump->fileofs);
+            fileBase + edgeLump->fileofs);
 
     if (((uint32_t)occluderLump->filelen %
          sizeof(*diskOccluders)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t occluderCount =
@@ -1726,7 +1726,7 @@ void R_LoadOccluders(const lump_t *occluderLump,
     if (((uint32_t)planeIndexLump->filelen %
          sizeof(*diskPlaneIndexes)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t planeCount =
@@ -1737,7 +1737,7 @@ void R_LoadOccluders(const lump_t *occluderLump,
 
     if (((uint32_t)edgeLump->filelen % sizeof(*diskEdges)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t edgeCount =
@@ -1745,8 +1745,8 @@ void R_LoadOccluders(const lump_t *occluderLump,
     renderer_occluder_edge_t *edges =
         ri.Hunk_Alloc((size_t)edgeCount * sizeof(*edges));
 
-    rendererWorldData.occluderCount = occluderCount;
-    rendererWorldData.occluders = occluders;
+    s_worldData.occluderCount = occluderCount;
+    s_worldData.occluders = occluders;
 
     for (int32_t occluderIndex = 0;
          occluderIndex < occluderCount; ++occluderIndex) {
@@ -1778,7 +1778,7 @@ void R_LoadOccluders(const lump_t *occluderLump,
             }
         }
         if (occluderIsValid == qfalse) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid occluder %i in %s", occluderIndex, rendererWorldData.name);
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid occluder %i in %s", occluderIndex, s_worldData.name);
             return;
         }
 
@@ -1798,7 +1798,7 @@ void R_LoadOccluders(const lump_t *occluderLump,
         occluder->edges = &edges[diskOccluder->firstEdge];
         occluder->vertexCount = diskOccluder->vertexCount;
         occluder->vertices =
-            &rendererWorldData.portalVerts[diskOccluder->firstVertex];
+            &s_worldData.portalVerts[diskOccluder->firstVertex];
 
         for (int32_t edgeIndex = 0;
              edgeIndex < occluder->edgeCount; ++edgeIndex) {
@@ -1835,29 +1835,29 @@ void R_LoadOccluders(const lump_t *occluderLump,
 void R_LoadOccluderIndexes(const lump_t *indexLump)
 {
     const int16_t *diskIndexes =
-        (const int16_t *)(rendererWorldFileBase + indexLump->fileofs);
+        (const int16_t *)(fileBase + indexLump->fileofs);
     if (((uint32_t)indexLump->filelen % sizeof(*diskIndexes)) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
-    rendererWorldData.occluderIndexCount =
+    s_worldData.occluderIndexCount =
         (int32_t)((uint32_t)indexLump->filelen /
                   sizeof(*diskIndexes));
-    rendererWorldData.occluderIndexes =
-        ri.Hunk_Alloc((size_t)rendererWorldData.occluderIndexCount *
-                      sizeof(*rendererWorldData.occluderIndexes));
+    s_worldData.occluderIndexes =
+        ri.Hunk_Alloc((size_t)s_worldData.occluderIndexCount *
+                      sizeof(*s_worldData.occluderIndexes));
 
     for (int32_t index = 0;
-         index < rendererWorldData.occluderIndexCount; ++index) {
+         index < s_worldData.occluderIndexCount; ++index) {
         /* NOT_FROM_ORIGINAL_SOURCE: every occluder index names a loaded
          * occluder. */
-        if (diskIndexes[index] < 0 || diskIndexes[index] >= rendererWorldData.occluderCount) {
-            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid occluder index %i in %s", index, rendererWorldData.name);
+        if (diskIndexes[index] < 0 || diskIndexes[index] >= s_worldData.occluderCount) {
+            ri.Error(ERR_DROP, "\x15" "LoadMap: invalid occluder index %i in %s", index, s_worldData.name);
             return;
         }
-        rendererWorldData.occluderIndexes[index] =
-            &rendererWorldData.occluders[diskIndexes[index]];
+        s_worldData.occluderIndexes[index] =
+            &s_worldData.occluders[diskIndexes[index]];
     }
 }
 
@@ -1874,7 +1874,7 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     renderer_lightmap_placement_t
         lightmapPlacements[R_MAX_LIGHTMAPS];
 
-    rendererFogCount = 0;
+    skyboxportal = 0;
     if (tr.worldMapLoaded != qfalse) {
         ri.Error(ERR_DROP,
                  "\x15" "ERROR: attempted to redundantly load world map\n");
@@ -1886,12 +1886,12 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     tr.sunDirection[2] = 0.89999997615814209f; /* 0x3f666666 */
     R_FlushSun();
     tr.sunName[0] = '\0';
-    rendererFogs[R_FOG_SKYBOX_VIEW].registered = qfalse;
-    rendererFogs[R_FOG_PORTAL_VIEW].registered = qfalse;
-    rendererFogs[R_FOG_RESET_SLOT].registered = qfalse;
-    rendererFogs[R_FOG_WORLD_VIEW].registered = qfalse;
-    rendererFogs[R_FOG_TRANSITION_TO].registered = qfalse;
-    rendererFogs[R_FOG_CONFIG_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_SKYBOX_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_PORTAL_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_RESET_SLOT].registered = qfalse;
+    glfogsettings[R_FOG_WORLD_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_TRANSITION_TO].registered = qfalse;
+    glfogsettings[R_FOG_CONFIG_VIEW].registered = qfalse;
     (void)VectorNormalize(tr.sunDirection);
 
     tr.worldMapLoaded = qtrue;
@@ -1906,16 +1906,16 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     }
 
     tr.world = NULL;
-    memset(&rendererWorldData, 0, sizeof(rendererWorldData));
-    Q_strncpyz(rendererWorldData.name, name,
-               (int32_t)sizeof(rendererWorldData.name));
-    Q_strncpyz(rendererWorldData.baseName,
-               Com_SkipPath(rendererWorldData.name),
-               (int32_t)sizeof(rendererWorldData.baseName));
-    Com_StripExtension(rendererWorldData.baseName,
-                       rendererWorldData.baseName);
+    memset(&s_worldData, 0, sizeof(s_worldData));
+    Q_strncpyz(s_worldData.name, name,
+               (int32_t)sizeof(s_worldData.name));
+    Q_strncpyz(s_worldData.baseName,
+               Com_SkipPath(s_worldData.name),
+               (int32_t)sizeof(s_worldData.baseName));
+    Com_StripExtension(s_worldData.baseName,
+                       s_worldData.baseName);
 
-    R_SetSkyBox(&rendererWorldData.skyVertexStorage);
+    R_SetSkyBox(&s_worldData.skyVertexStorage);
     uint8_t *const hunkStart = (uint8_t *)ri.Hunk_Alloc(0);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     const int32_t invalidLump =
@@ -1930,7 +1930,7 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     }
 
     const dheader_t *header = (const dheader_t *)fileBuffer;
-    rendererWorldFileBase = (uint8_t *)fileBuffer;
+    fileBase = (uint8_t *)fileBuffer;
     coduomp_rendererWorldFileLength = fileLength;
 
     /* All maintained targets are little-endian. The original Windows
@@ -2022,9 +2022,9 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     R_LoadLightVisCache(&header->lumps[BSP_LUMP_LIGHT_VIS_CACHE]);
 
     ri.Cmd_ExecuteText(EXEC_NOW, "updatescreen\n");
-    rendererWorldData.dataSize = (int32_t)(
+    s_worldData.dataSize = (int32_t)(
         (uint8_t *)ri.Hunk_Alloc(0) - hunkStart);
-    tr.world = &rendererWorldData;
+    tr.world = &s_worldData;
 
     if (r_vc_compile->integer != 0)
         R_PrecalcLightVisCache(checksum);

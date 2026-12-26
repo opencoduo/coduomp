@@ -13,7 +13,7 @@ extern "C" {
 
 extern cvar_t *net_lanauthorize;
 extern cvar_t *net_profile;
-extern cvar_t *net_qport;
+extern cvar_t *qport;
 extern cvar_t *net_showprofile;
 extern cvar_t *showdrop;
 extern cvar_t *showpackets;
@@ -31,7 +31,7 @@ void NetProf_NewRecievePacket(netchan_t *channel, int32_t bytes,
 void NetProf_UpdateStatistics(netProfileStream_t *stream);
 void Net_DumpProfile_f(void);
 
-void Netchan_Init(int32_t qport);
+void Netchan_Init(int32_t port);
 void Netchan_Setup(netsrc_t source, netchan_t *channel,
                    netadr_t address, int32_t qport);
 void Netchan_TransmitNextFragment(netchan_t *channel);

@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-extern script_codepos_t script_callStackCodepos[SCRIPT_CALL_STACK_COUNT];
+extern script_codepos_t script_returnStack[SCRIPT_CALL_STACK_COUNT];
 extern int32_t script_callStackDepth;
 
 void PrintSourcePos(int32_t channel, const char *filename,

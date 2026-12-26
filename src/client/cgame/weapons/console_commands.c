@@ -22,7 +22,7 @@ void CG_AltWeapon_f(void) /* 0x30047400 */
         !(cg.predictedPlayerState.vehicleType == 1 &&
           cg.predictedPlayerState.vehiclePosition == 3)) return;
 
-    int32_t current = cg_weaponSelect_vmCvar.integer;
+    int32_t current = cg_weaponSelect.integer;
     int32_t alternate = bg_weaponInfos[current]->altWeapon;
     if (alternate == 0) {
         const char *message = (const char *)(intptr_t)cgame_syscall(
@@ -41,7 +41,7 @@ void CG_NextWeapon_f(void) /* 0x300474c0 */
         if (cg.scoreboardScrollPos > 0) {
             cg.scoreboardScrollPos = coduo_int32_from_bits(
                 (uint32_t)cg.scoreboardScrollPos -
-                (uint32_t)cg_scoreboardScrollStep_vmCvar.integer);
+                (uint32_t)cg_scoreboardScrollStep.integer);
             if (cg.scoreboardScrollPos < 0) cg.scoreboardScrollPos = 0;
         }
         return;
@@ -79,7 +79,7 @@ void CG_PrevWeapon_f(void) /* 0x30047550 */
         if (cg.scoreboardOverflowed) {
             cg.scoreboardScrollPos = coduo_int32_from_bits(
                 (uint32_t)cg.scoreboardScrollPos +
-                (uint32_t)cg_scoreboardScrollStep_vmCvar.integer);
+                (uint32_t)cg_scoreboardScrollStep.integer);
             const int32_t limit = coduo_int32_from_bits(
                 (uint32_t)cg.numScores - 1u);
             if (cg.scoreboardScrollPos > limit)
@@ -124,5 +124,5 @@ void CG_WeaponSlot_f(void) /* 0x30047750 */
 
     int32_t weapon = (int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slot];
     if (weapon != 0 && CG_WeaponSelectable(weapon))
-        CG_FinishWeaponChange(weapon, cg_weaponSelect_vmCvar.integer);
+        CG_FinishWeaponChange(weapon, cg_weaponSelect.integer);
 }

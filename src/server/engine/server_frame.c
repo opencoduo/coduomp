@@ -56,12 +56,12 @@ static const float sv_botForwardThreshold = 0.33000001311302185f;
 extern serverStatic_t svs;
 extern vm_t *sv_gameVM;
 extern cvar_t *sv_maxclients;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 extern cvar_t *sv_fps;
 extern cvar_t *sv_killserver;
 extern cvar_t *sv_mapname;
 extern cvar_t *com_speeds;
-extern int32_t com_timeGame;
+extern int32_t time_game;
 
 /* CoDUOMP.exe 0x0389fdc4 and coduo_lnxded 0x084f6fb0. Server packet,
  * game-frame, and bot-frame entry paths share this re-entrancy/error-cleanup
@@ -94,9 +94,9 @@ void SV_RunFrame(void)
     (void)VM_Call(sv_gameVM, GAME_UPDATE_CVARS,
                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    dobj_skelCacheKey = (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0) {
-        ++dobj_skelCacheKey;
+    com_skelTimeStamp = (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0) {
+        ++com_skelTimeStamp;
     }
 
     sv_frameRunning = qtrue;
@@ -138,9 +138,9 @@ void SV_BotUserMove(client_t *client)
 
 void SV_RunBotFrame(void)
 {
-    dobj_skelCacheKey = (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0) {
-        ++dobj_skelCacheKey;
+    com_skelTimeStamp = (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0) {
+        ++com_skelTimeStamp;
     }
 
     sv_frameRunning = qtrue;
@@ -165,7 +165,7 @@ void SV_Frame(int32_t msec)
         return;
     }
 
-    if (sv_running->integer == 0 || SV_CheckPaused() != qfalse) {
+    if (com_sv_running->integer == 0 || SV_CheckPaused() != qfalse) {
         return;
     }
 
@@ -265,7 +265,7 @@ void SV_Frame(int32_t msec)
     }
 
     if (com_speeds->integer != 0) {
-        com_timeGame = SERVER_FRAME_MILLISECONDS() - frameStartTime;
+        time_game = SERVER_FRAME_MILLISECONDS() - frameStartTime;
     }
 
     SV_CheckTimeouts();

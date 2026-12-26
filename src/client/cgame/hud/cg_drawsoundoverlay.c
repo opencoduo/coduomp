@@ -10,7 +10,7 @@
 /*
  * CG_DrawSoundOverlay (0x3001acc0) — the developer sound-system debug overlay
  * (info overlay "A", entered by the per-frame dispatcher CG_DrawInfoScreens at
- * 0x3001b360 when its enable flag cg_drawSoundOverlay_vmCvar.integer is set).
+ * 0x3001b360 when its enable flag cg_drawSoundOverlay.integer is set).
  * It queries the Miles Sound System via cgame trap 222, then draws one header
  * line plus one line per active sound channel as 2D text.
  *
@@ -30,7 +30,7 @@
  * reserves 64 * 0x14 bytes for this array. The syscall fills per-channel info
  * records and a scalar CPU-usage value, returning the number of channels.
  * `flag` is the same dword the dispatcher tested to reach this overlay
- * (cg_drawSoundOverlay_vmCvar.integer); it is forwarded verbatim as the query
+ * (cg_drawSoundOverlay.integer); it is forwarded verbatim as the query
  * selector. When the count is <= 0 the routine draws nothing (JLE past the whole
  * body) and returns.
  *
@@ -89,7 +89,7 @@ void CG_DrawSoundOverlay(void)
 
     /* Query the sound system: fills `channels` + `cpuValue`, returns active count.
      * The query selector is the overlay's own enable dword (forwarded verbatim). */
-    int32_t overlayType = cg_drawSoundOverlay_vmCvar.integer;
+    int32_t overlayType = cg_drawSoundOverlay.integer;
     int32_t count = (int32_t)trap_MSS_GetSoundOverlay(overlayType, channels, CG_SNDINFO_MAX_CHANNELS, &cpuValue);
     if (count <= 0) {
         return;

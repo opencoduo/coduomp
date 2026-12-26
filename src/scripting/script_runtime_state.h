@@ -11,13 +11,13 @@ extern "C" {
 #endif
 
 extern uint8_t script_runtimeActive;
-extern int32_t script_runtimeDebugReportFlag;
+extern int32_t script_debugReportMode;
 extern qboolean script_runtimeDeveloperScriptFlag;
-extern int32_t script_runtimeDeveloperFlag;
-extern uint8_t script_loadScriptsActive;
-extern uint8_t script_loadAnimTreesActive;
-extern uint16_t script_loadScriptHandleRoot;
-extern uint16_t script_loadScriptCodeRoot;
+extern int32_t script_developerEnabled;
+extern uint8_t script_scriptsLoading;
+extern uint8_t script_loadingAnimTree;
+extern uint16_t script_scriptHandles;
+extern uint16_t script_codeObject;
 extern uint16_t script_animTreeRoot;
 extern int32_t script_loopWatchdogWarningFlag;
 

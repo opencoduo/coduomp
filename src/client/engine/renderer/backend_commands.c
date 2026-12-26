@@ -136,7 +136,7 @@ const void *RB_DrawBuffer(const drawBufferCommand_t *command)
 
     if ((r_aspectMode == NULL || r_aspectMode->integer != CODUOMP_ASPECT_MODE_FIT_SCREEN) &&
         ((r_aspectMode != NULL && r_aspectMode->integer == CODUOMP_ASPECT_MODE_LETTERBOX) ||
-         (r_uifullscreen != NULL && r_uifullscreen->integer != 0))) {
+         (r_uiFullScreen != NULL && r_uiFullScreen->integer != 0))) {
         /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): erase the complete
          * drawable before classic 4:3 presentation or fullscreen 2D menus
          * restrict their viewport. Native gameplay leaves its full-width 3D

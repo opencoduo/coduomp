@@ -5,12 +5,12 @@
 
 #include <stdint.h>
 
-int32_t dobj_skelCacheKey;
-int32_t dobjLastAllocatedIndex;
-uint16_t serverDObjHandleByEntity[DOBJ_SERVER_HANDLE_COUNT];
-uint8_t dobjAllocState[DOBJ_ALLOC_STATE_BYTES];
-DObj dobjPool[DOBJ_POOL_COUNT];
-uint16_t clientDObjHandleByEntity[DOBJ_CLIENT_HANDLE_COUNT];
+int32_t com_skelTimeStamp;
+int32_t objHint;
+uint16_t serverObjMap[DOBJ_SERVER_HANDLE_COUNT];
+uint8_t objAlloced[DOBJ_ALLOC_STATE_BYTES];
+DObj objBuf[DOBJ_POOL_COUNT];
+uint16_t clientObjMap[DOBJ_CLIENT_HANDLE_COUNT];
 qboolean comDObjInitialized;
 
 enum {
@@ -41,7 +41,7 @@ static uint8_t coduomp_dobj_ownership_mask(int32_t slot,
 /* NOT_FROM_ORIGINAL_SOURCE: typed factoring of the repeated packed-bit test. */
 static qboolean coduomp_dobj_slot_is_owned(int32_t slot)
 {
-    return (dobjAllocState[slot >> 2] &
+    return (objAlloced[slot >> 2] &
             coduomp_dobj_ownership_mask(slot, DOBJ_ANY_OWNERSHIP)) != 0
                ? qtrue
                : qfalse;
@@ -51,8 +51,8 @@ static qboolean coduomp_dobj_slot_is_owned(int32_t slot)
 static void coduomp_dobj_set_ownership(int32_t slot,
                                       uint8_t ownership)
 {
-    dobjAllocState[slot >> 2] = (uint8_t)(
-        dobjAllocState[slot >> 2] |
+    objAlloced[slot >> 2] = (uint8_t)(
+        objAlloced[slot >> 2] |
         coduomp_dobj_ownership_mask(slot, ownership));
 }
 
@@ -60,19 +60,19 @@ static void coduomp_dobj_set_ownership(int32_t slot,
 static void coduomp_dobj_clear_ownership(int32_t slot,
                                         uint8_t ownership)
 {
-    dobjAllocState[slot >> 2] = (uint8_t)(
-        dobjAllocState[slot >> 2] &
+    objAlloced[slot >> 2] = (uint8_t)(
+        objAlloced[slot >> 2] &
         (uint8_t)~coduomp_dobj_ownership_mask(slot, ownership));
 }
 
 void Com_InitDObj(void)
 {
-    Com_Memset(dobjAllocState, 0, sizeof(dobjAllocState));
-    Com_Memset(clientDObjHandleByEntity, 0,
-               sizeof(clientDObjHandleByEntity));
-    Com_Memset(serverDObjHandleByEntity, 0,
-               sizeof(serverDObjHandleByEntity));
-    dobjLastAllocatedIndex = 1;
+    Com_Memset(objAlloced, 0, sizeof(objAlloced));
+    Com_Memset(clientObjMap, 0,
+               sizeof(clientObjMap));
+    Com_Memset(serverObjMap, 0,
+               sizeof(serverObjMap));
+    objHint = 1;
     comDObjInitialized = qtrue;
 }
 
@@ -87,17 +87,17 @@ int32_t Com_GetFreeDObjIndex(void)
 {
     int32_t slot;
 
-    for (slot = dobjLastAllocatedIndex + 1;
+    for (slot = objHint + 1;
          slot < DOBJ_POOL_COUNT; ++slot) {
         if (coduomp_dobj_slot_is_owned(slot) == qfalse) {
-            dobjLastAllocatedIndex = slot;
+            objHint = slot;
             return slot;
         }
     }
 
-    for (slot = 1; slot <= dobjLastAllocatedIndex; ++slot) {
+    for (slot = 1; slot <= objHint; ++slot) {
         if (coduomp_dobj_slot_is_owned(slot) == qfalse) {
-            dobjLastAllocatedIndex = slot;
+            objHint = slot;
             return slot;
         }
     }
@@ -118,8 +118,8 @@ void Com_ClientDObjCreate(const DObjModel *models, uint16_t modelCount,
     const int32_t slot = Com_GetFreeDObjIndex();
 
     coduomp_dobj_set_ownership(slot, DOBJ_CLIENT_OWNERSHIP);
-    clientDObjHandleByEntity[entityNum] = (uint16_t)slot;
-    DObjCreate(models, modelCount, runtimeTree, &dobjPool[slot], gameId);
+    clientObjMap[entityNum] = (uint16_t)slot;
+    DObjCreate(models, modelCount, runtimeTree, &objBuf[slot], gameId);
 }
 
 void Com_ServerDObjCreate(const DObjModel *models, uint16_t modelCount,
@@ -134,8 +134,8 @@ void Com_ServerDObjCreate(const DObjModel *models, uint16_t modelCount,
     const int32_t slot = Com_GetFreeDObjIndex();
 
     coduomp_dobj_set_ownership(slot, DOBJ_SERVER_OWNERSHIP);
-    serverDObjHandleByEntity[entityNum] = (uint16_t)slot;
-    DObjCreate(models, modelCount, runtimeTree, &dobjPool[slot], gameId);
+    serverObjMap[entityNum] = (uint16_t)slot;
+    DObjCreate(models, modelCount, runtimeTree, &objBuf[slot], gameId);
 }
 
 void Com_SafeClientDObjFree(int32_t entityNum,
@@ -146,16 +146,16 @@ void Com_SafeClientDObjFree(int32_t entityNum,
     }
 
     const int32_t slot =
-        (int16_t)clientDObjHandleByEntity[entityNum];
+        (int16_t)clientObjMap[entityNum];
 
     if (slot == 0) {
         return;
     }
 
-    clientDObjHandleByEntity[entityNum] = 0;
+    clientObjMap[entityNum] = 0;
     coduomp_dobj_clear_ownership(slot, DOBJ_CLIENT_OWNERSHIP);
     if (coduomp_dobj_slot_is_owned(slot) == qfalse) {
-        DObjFree(&dobjPool[slot], releaseRuntimeTree);
+        DObjFree(&objBuf[slot], releaseRuntimeTree);
     }
 }
 
@@ -167,16 +167,16 @@ void Com_SafeServerDObjFree(int32_t entityNum,
     }
 
     const int32_t slot =
-        (int16_t)serverDObjHandleByEntity[entityNum];
+        (int16_t)serverObjMap[entityNum];
 
     if (slot == 0) {
         return;
     }
 
-    serverDObjHandleByEntity[entityNum] = 0;
+    serverObjMap[entityNum] = 0;
     coduomp_dobj_clear_ownership(slot, DOBJ_SERVER_OWNERSHIP);
     if (coduomp_dobj_slot_is_owned(slot) == qfalse) {
-        DObjFree(&dobjPool[slot], releaseRuntimeTree);
+        DObjFree(&objBuf[slot], releaseRuntimeTree);
     }
 }
 
@@ -187,8 +187,8 @@ void Com_MirrorServerDObjsToClient(void)
         Com_SafeClientDObjFree(entityNum, qfalse);
 
         const int32_t slot =
-            (int16_t)serverDObjHandleByEntity[entityNum];
-        clientDObjHandleByEntity[entityNum] = (uint16_t)slot;
+            (int16_t)serverObjMap[entityNum];
+        clientObjMap[entityNum] = (uint16_t)slot;
         if (slot != 0) {
             coduomp_dobj_set_ownership(slot, DOBJ_CLIENT_OWNERSHIP);
         }
@@ -202,8 +202,8 @@ DObj *Com_GetClientDObj(int32_t entityNum)
     }
 
     const int16_t handle =
-        (int16_t)clientDObjHandleByEntity[entityNum];
-    return handle != 0 ? &dobjPool[handle] : NULL;
+        (int16_t)clientObjMap[entityNum];
+    return handle != 0 ? &objBuf[handle] : NULL;
 }
 
 DObj *Com_GetServerDObj(int32_t entityNum)
@@ -213,15 +213,15 @@ DObj *Com_GetServerDObj(int32_t entityNum)
     }
 
     const int16_t handle =
-        (int16_t)serverDObjHandleByEntity[entityNum];
-    return handle != 0 ? &dobjPool[handle] : NULL;
+        (int16_t)serverObjMap[entityNum];
+    return handle != 0 ? &objBuf[handle] : NULL;
 }
 
 #if UINTPTR_MAX == UINT32_MAX
-_Static_assert(sizeof(serverDObjHandleByEntity) == 0x800,
+_Static_assert(sizeof(serverObjMap) == 0x800,
                "server DObj handle table size changed");
-_Static_assert(sizeof(dobjAllocState) == 0x100,
+_Static_assert(sizeof(objAlloced) == 0x100,
                "packed DObj allocation-state size changed");
-_Static_assert(sizeof(clientDObjHandleByEntity) == 0x900,
+_Static_assert(sizeof(clientObjMap) == 0x900,
                "client DObj handle table size changed");
 #endif

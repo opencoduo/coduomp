@@ -17,7 +17,7 @@ extern uint16_t script_classMapRoot;
 extern script_class_map_entry_t *script_entityTypeUsageRecords;
 extern uint32_t script_entityTypeUsageCount;
 extern script_variable_node_t
-    script_variableNodes[SCRIPT_VARIABLE_NODE_COUNT];
+    script_varNodes[SCRIPT_VARIABLE_NODE_COUNT];
 extern Variable script_variableIndirections[SCRIPT_VARIABLE_NODE_COUNT];
 extern const char *script_variableTypeNames[SCRIPT_VAR_COUNT];
 

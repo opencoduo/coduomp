@@ -16,7 +16,7 @@
 // Machine-code notes:
 //  - 0x30042c41  MOV EAX,[cg.predictedPlayerState.currentWeapon] (0x3048329c); JZ ret
 //                when 0 (no weapon equipped). EDI (playedHandle) pre-zeroed.
-//  - 0x30042c51  IMUL EAX,EAX,0x1c4 ; ADD EAX,0x30413580  ->  &cg_weaponInfos[w].
+//  - 0x30042c51  IMUL EAX,EAX,0x1c4 ; ADD EAX,0x30413580  ->  &cg_weapons[w].
 //  - 0x30042c5f  push &list ; push 0x99 ; call [0x30085e9c] ; add esp,8
 //                == trap_DObjGetClientNotifyList(&list) -> count (EAX). JLE ret.
 //  - per notetrack (ESI steps by 0xc): read name = *(char**)(list + ESI) (+0x00),
@@ -42,7 +42,7 @@ void CG_ProcessWeaponNoteTracks(void)
     }
 
     /* 0x30042c51..0x30042c5d: select this weapon's cgame registration record. */
-    const cgWeaponInfo_t *weapon = &cg_weaponInfos[weaponIndex];
+    const cgWeaponInfo_t *weapon = &cg_weapons[weaponIndex];
 
     /* 0x30042c5f..0x30042c6f: fetch the notetrack list of the currently bound
      * animation. trap id 0x99; returns the record count (signed). */

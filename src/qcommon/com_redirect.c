@@ -19,9 +19,9 @@
  * returned to the requesting address.  Console output and Com_Printf remain
  * target-owned consumers of this common state.
  */
-char *com_redirectBuffer;
-int32_t com_redirectBufferSize;
-com_redirect_flush_t com_redirectFlush;
+char *rd_buffer;
+int32_t rd_buffersize;
+com_redirect_flush_t rd_flush;
 
 void Com_BeginRedirect(char *buffer, int32_t bufferSize,
                        com_redirect_flush_t flush)
@@ -30,19 +30,19 @@ void Com_BeginRedirect(char *buffer, int32_t bufferSize,
         return;
     }
 
-    com_redirectBuffer = buffer;
-    com_redirectBufferSize = bufferSize;
-    com_redirectFlush = flush;
-    com_redirectBuffer[0] = '\0';
+    rd_buffer = buffer;
+    rd_buffersize = bufferSize;
+    rd_flush = flush;
+    rd_buffer[0] = '\0';
 }
 
 void Com_EndRedirect(void)
 {
-    if (com_redirectFlush != NULL) {
-        com_redirectFlush(com_redirectBuffer);
+    if (rd_flush != NULL) {
+        rd_flush(rd_buffer);
     }
 
-    com_redirectBuffer = NULL;
-    com_redirectBufferSize = 0;
-    com_redirectFlush = NULL;
+    rd_buffer = NULL;
+    rd_buffersize = 0;
+    rd_flush = NULL;
 }

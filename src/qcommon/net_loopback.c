@@ -17,7 +17,7 @@ void Com_Printf(const char *format, ...);
 qboolean NET_GetLoopPacket(netsrc_t source, netadr_t *address,
                            msg_t *message)
 {
-    loopback_t *loop = &net_loopbacks[source];
+    loopback_t *loop = &loopbacks[source];
     loopmsg_t *loopMessage;
 
     if (loop->send - loop->get > NET_LOOPBACK_MESSAGE_COUNT) {
@@ -60,7 +60,7 @@ void NET_SendLoopPacket(netsrc_t source, int32_t length,
     }
 
     loopback_t *loop =
-        &net_loopbacks[source ^ NET_LOOPBACK_SOCKET_PAIR_MASK];
+        &loopbacks[source ^ NET_LOOPBACK_SOCKET_PAIR_MASK];
     loopmsg_t *message =
         &loop->msgs[loop->send & (NET_LOOPBACK_MESSAGE_COUNT - 1)];
 

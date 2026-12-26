@@ -85,7 +85,7 @@ void EmitWaitStatement(scr_ast_node_t *timeNode,
                        uint32_t timeSourcePos,
                        uint32_t opcodeSourcePos)
 {
-    if (script_codegenMode != 0) {
+    if (script_codegenState != 0) {
         CompileError(opcodeSourcePos,
                               "wait not allowed in /# ... #/ comment");
     }
@@ -105,7 +105,7 @@ void EmitIfStatement(scr_ast_node_t *conditionNode,
     EmitOpcode(SCRIPT_OPCODE_JUMP_ON_FALSE, -1, 0);
     AddOpcodePos(sourcePos);
     EmitInteger(0);
-    char *falsePatch = (char *)script_codeEmitCursor;
+    char *falsePatch = (char *)script_codeEmitPos;
 
     EmitStatement(bodyNode);
     EmitNOP();
@@ -127,12 +127,12 @@ void EmitIfElseStatement(scr_ast_node_t *conditionNode,
     EmitOpcode(SCRIPT_OPCODE_JUMP_ON_FALSE, -1, 0);
     AddOpcodePos(sourcePos);
     EmitInteger(0);
-    char *falsePatch = (char *)script_codeEmitCursor;
+    char *falsePatch = (char *)script_codeEmitPos;
 
     EmitStatement(thenNode);
     EmitOpcode(SCRIPT_OPCODE_JUMP_FORWARD, 0, 0);
     EmitInteger(0);
-    char *endPatch = (char *)script_codeEmitCursor;
+    char *endPatch = (char *)script_codeEmitPos;
 
     char *current = (char *)TempMalloc(0);
     const int32_t falseOffset =
@@ -174,13 +174,13 @@ void EmitWhileStatement(scr_ast_node_t *conditionNode,
     EmitOpcode(SCRIPT_OPCODE_JUMP_ON_FALSE, -1, 0);
     AddOpcodePos(conditionSourcePos);
     EmitInteger(0);
-    char *falsePatch = (char *)script_codeEmitCursor;
+    char *falsePatch = (char *)script_codeEmitPos;
 
     script_breakAllowed = qtrue;
-    script_breakAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_breakAllowedInDeveloperBlock = script_codegenState != 0;
     script_breakPatchList = NULL;
     script_continueAllowed = qtrue;
-    script_continueAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_continueAllowedInDeveloperBlock = script_codegenState != 0;
     script_continuePatchList = NULL;
     EmitStatement(bodyNode);
     script_breakAllowed = qfalse;
@@ -228,10 +228,10 @@ void EmitDoWhileStatement(scr_ast_node_t *bodyNode,
         script_continuePatchList
     };
     script_breakAllowed = qtrue;
-    script_breakAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_breakAllowedInDeveloperBlock = script_codegenState != 0;
     script_breakPatchList = NULL;
     script_continueAllowed = qtrue;
-    script_continueAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_continueAllowedInDeveloperBlock = script_codegenState != 0;
     script_continuePatchList = NULL;
 
     uint8_t *loopStart = TempMalloc(0);
@@ -291,14 +291,14 @@ void EmitForStatement(scr_ast_node_t *initNode,
         EmitOpcode(SCRIPT_OPCODE_JUMP_ON_FALSE, -1, 0);
         AddOpcodePos(conditionSourcePos);
         EmitInteger(0);
-        falsePatch = (char *)script_codeEmitCursor;
+        falsePatch = (char *)script_codeEmitPos;
     }
 
     script_breakAllowed = qtrue;
-    script_breakAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_breakAllowedInDeveloperBlock = script_codegenState != 0;
     script_breakPatchList = NULL;
     script_continueAllowed = qtrue;
-    script_continueAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_continueAllowedInDeveloperBlock = script_codegenState != 0;
     script_continuePatchList = NULL;
     EmitStatement(bodyNode);
     script_breakAllowed = qfalse;
@@ -394,7 +394,7 @@ void EmitWaittillStatement(scr_ast_node_t *objectNode,
                            uint32_t objectSourcePos,
                            uint32_t opcodeSourcePos)
 {
-    if (script_codegenMode != 0) {
+    if (script_codegenState != 0) {
         CompileError(opcodeSourcePos,
                               "waittill not allowed in developer script");
     }
@@ -417,7 +417,7 @@ void EmitWaittillmatchStatement(scr_ast_node_t *objectNode,
                                 uint32_t objectSourcePos,
                                 uint32_t opcodeSourcePos)
 {
-    if (script_codegenMode != 0) {
+    if (script_codegenState != 0) {
         CompileError(
             opcodeSourcePos,
             "waittillmatch not allowed in developer script");
@@ -528,7 +528,7 @@ int CompareCaseInfo(const void *left, const void *right)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047e8d0_0047e941.mcode. */
 void EmitCaseStatementInfo(uint32_t value, uint32_t sourcePos)
 {
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
         return;
     }
 
@@ -536,11 +536,11 @@ void EmitCaseStatementInfo(uint32_t value, uint32_t sourcePos)
         Hunk_AllocateTempMemoryHighInternal(sizeof(*record));
     record->value = value;
     record->codePos = TempMalloc(0);
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS) {
         record->codePos = (uint8_t *)(
             (uintptr_t)record->codePos +
-            ((uintptr_t)script_codeRelocationEnd -
-             (uintptr_t)script_codeRelocationStart));
+            ((uintptr_t)script_codeTransferEnd -
+             (uintptr_t)script_codeTransferBase));
     }
     record->sourcePos = sourcePos;
     record->next = script_caseRecordList;
@@ -585,7 +585,7 @@ void EmitCaseStatement(scr_ast_node_t *valueNode, uint32_t sourcePos)
     if (script_caseAllowed == qfalse) {
         CompileError(sourcePos, "illegal case statement");
     } else if (script_caseAllowedInDeveloperBlock == qfalse &&
-               script_codegenMode != 0) {
+               script_codegenState != 0) {
         CompileError(
             sourcePos,
             "cannot use /# ... #/ comments directly around a case statement");
@@ -616,13 +616,13 @@ void EmitSwitchStatement(scr_ast_node_t *valueNode,
     EmitExpression(valueNode);
     EmitOpcode(SCRIPT_OPCODE_SWITCH_JUMP, -1, 0);
     EmitInteger(0);
-    char *tablePatch = (char *)script_codeEmitCursor;
+    char *tablePatch = (char *)script_codeEmitPos;
 
     script_caseAllowed = qtrue;
-    script_caseAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_caseAllowedInDeveloperBlock = script_codegenState != 0;
     script_caseRecordList = NULL;
     script_breakAllowed = qtrue;
-    script_breakAllowedInDeveloperBlock = script_codegenMode != 0;
+    script_breakAllowedInDeveloperBlock = script_codegenState != 0;
     script_breakPatchList = NULL;
     EmitStatement(bodyNode);
     script_caseAllowed = qfalse;
@@ -719,7 +719,7 @@ void EmitBreakStatement(uint32_t sourcePos)
         return;
     }
     if (script_breakAllowedInDeveloperBlock == qfalse &&
-        script_codegenMode != 0) {
+        script_codegenState != 0) {
         CompileError(
             sourcePos,
             "cannot use /# ... #/ comments directly around a break statement");
@@ -731,7 +731,7 @@ void EmitBreakStatement(uint32_t sourcePos)
 
     script_code_offset_patch_t *patch =
         Hunk_AllocateTempMemoryHighInternal(sizeof(*patch));
-    patch->patch = (char *)script_codeEmitCursor;
+    patch->patch = (char *)script_codeEmitPos;
     patch->next = script_breakPatchList;
     script_breakPatchList = patch;
 }
@@ -745,7 +745,7 @@ void EmitContinueStatement(uint32_t sourcePos)
         return;
     }
     if (script_continueAllowedInDeveloperBlock == qfalse &&
-        script_codegenMode != 0) {
+        script_codegenState != 0) {
         CompileError(
             sourcePos,
             "cannot use /# ... #/ comments directly around a continue statement");
@@ -757,7 +757,7 @@ void EmitContinueStatement(uint32_t sourcePos)
 
     script_code_offset_patch_t *patch =
         Hunk_AllocateTempMemoryHighInternal(sizeof(*patch));
-    patch->patch = (char *)script_codeEmitCursor;
+    patch->patch = (char *)script_codeEmitPos;
     patch->next = script_continuePatchList;
     script_continuePatchList = patch;
 }

@@ -52,8 +52,8 @@ enum {
 };
 
 void *sysSplashWindow;               /* original 0x009d0918 */
-qboolean sysCheckCrashOrRerun;       /* original 0x009cf2e8 */
-uint32_t sysExecutableChecksum;       /* original 0x009ceda8 */
+qboolean sys_checkCrashOrRerun;       /* original 0x009cf2e8 */
+uint32_t sys_checksum;       /* original 0x009ceda8 */
 static char sysCurrentUser[SYS_USER_NAME_CAPACITY];
                                         /* original 0x009d0518..0x009d0917 */
 #if defined(_WIN32)
@@ -532,7 +532,7 @@ uint32_t Sys_FunctionChecksum(const uint8_t *function)
  * Windows compiler inlines the same global read in Com_Frame. */
 qboolean Sys_CheckCrashOrRerun(void)
 {
-    return sysCheckCrashOrRerun;
+    return sys_checkCrashOrRerun;
 }
 
 /* Source: CoDUOMP.exe 0x0046aed0..0x0046af40.
@@ -857,12 +857,12 @@ int32_t Sys_MonkeyShouldBeSpanked(void)
 #if UINTPTR_MAX == UINT32_MAX
         Com_sprintf(commandLine, sizeof(commandLine),
                     "%s monkey %d %d \"%s\"",
-                    tempExecutable, (int32_t)sysExecutableChecksum,
+                    tempExecutable, (int32_t)sys_checksum,
                     (int32_t)(intptr_t)originalProcess, modulePath);
 #else
         Com_sprintf(commandLine, sizeof(commandLine),
                     "%s monkey %d %" PRIdPTR " \"%s\"",
-                    tempExecutable, (int32_t)sysExecutableChecksum,
+                    tempExecutable, (int32_t)sys_checksum,
                     (intptr_t)originalProcess, modulePath);
 #endif
 
@@ -876,7 +876,7 @@ int32_t Sys_MonkeyShouldBeSpanked(void)
         exit(EXIT_SUCCESS);
     }
 
-    sysExecutableChecksum = (uint32_t)coduo_crt_atoi(arguments[2]);
+    sys_checksum = (uint32_t)coduo_crt_atoi(arguments[2]);
 #if UINTPTR_MAX == UINT32_MAX
     /* 0x0046b130..0x0046b141 calls the same 32-bit atoi entry for both
      * serialized dwords. Keep the native-width parser only for Win64, where
@@ -930,14 +930,14 @@ int32_t Sys_MonkeyShouldBeSpanked(void)
     if (markerOffset >= fileSize)
         return comparison;
 
-    image[markerOffset] = (uint8_t)(sysExecutableChecksum >> 24);
+    image[markerOffset] = (uint8_t)(sys_checksum >> 24);
     image[markerOffset + 1] =
-        (uint8_t)(sysExecutableChecksum >> 16);
+        (uint8_t)(sys_checksum >> 16);
     image[markerOffset + 2] =
-        (uint8_t)(sysExecutableChecksum >> 8);
-    image[markerOffset + 3] = (uint8_t)sysExecutableChecksum;
-    memset(&image[markerOffset + sizeof(sysExecutableChecksum)], 0,
-           sizeof(marker) - 1 - sizeof(sysExecutableChecksum));
+        (uint8_t)(sys_checksum >> 8);
+    image[markerOffset + 3] = (uint8_t)sys_checksum;
+    memset(&image[markerOffset + sizeof(sys_checksum)], 0,
+           sizeof(marker) - 1 - sizeof(sys_checksum));
 
     file = fopen(arguments[4], "wb");
     if (file == NULL)
@@ -1202,7 +1202,7 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
                 ? pureIdentityName
                 : dllName;
 
-        fs_fileAccessed = 1;
+        fs_fileAccess = 1;
         if (FS_FOpenFileRead(packagedModuleName,
                              &fileHandle, qfalse) >= 0) {
             pack_t *const pack = fs_handleFiles[fileHandle].zipArchive;

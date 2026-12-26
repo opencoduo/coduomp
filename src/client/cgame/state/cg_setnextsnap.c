@@ -55,7 +55,7 @@ void CG_SetNextSnap(snapshot_t *snap)
                 const char *renamed = CG_SafeTranslateString_Internal("cgame", "CGAME_PLAYERRENAMES");
                 const char *message = va("%s^7 %s %s", state->name,
                                          renamed, client->name);
-                trap_GameMessage(message, cg_gameMessageWidth_vmCvar.integer);
+                trap_GameMessage(message, cg_gameMessageWidth.integer);
             }
             Q_strncpyz(state->name, client->name,
                        sizeof(state->name));
@@ -144,7 +144,7 @@ void CG_SetNextSnap(snapshot_t *snap)
 
         CG_ResetWeaponAnimTrees(&cg.predictedPlayerState);
         if (currentWeapon > 0 && currentWeapon <= bg_numWeapons) {
-            cg_weaponInfos[currentWeapon].lastRunAnim = -1;
+            cg_weapons[currentWeapon].lastRunAnim = -1;
         }
     }
 

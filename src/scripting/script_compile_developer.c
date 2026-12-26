@@ -34,9 +34,9 @@ void Scr_TransferToDeveloperBuffer(void)
 {
     uint8_t *tempEnd = TempMalloc(0);
     int32_t byteCount = (int32_t)((uintptr_t)tempEnd -
-                                  (uintptr_t)script_codeRelocationStart);
+                                  (uintptr_t)script_codeTransferBase);
     int32_t usedBytes = (int32_t)(
-        (uintptr_t)script_codeRelocationEnd -
+        (uintptr_t)script_codeTransferEnd -
         (uintptr_t)script_developerOpBuffer);
 
     if (SCRIPT_DEVELOPER_OP_BUFFER_SIZE < usedBytes + byteCount) {
@@ -45,9 +45,9 @@ void Scr_TransferToDeveloperBuffer(void)
             "max developer script size exceeded - increase DEV_OP_BUF_SIZE");
     }
 
-    Com_Memcpy(script_codeRelocationEnd, script_codeRelocationStart,
+    Com_Memcpy(script_codeTransferEnd, script_codeTransferBase,
                (size_t)byteCount);
-    script_codeRelocationEnd += byteCount;
+    script_codeTransferEnd += byteCount;
 }
 
 /* CoDUOMP.exe 0x0047eee0..0x0047efcf and coduo_lnxded
@@ -61,7 +61,7 @@ void Scr_TransferStatementListToDeveloperBuffer(void)
 
     EmitOpcode(SCRIPT_OPCODE_DEFERRED_DEVELOPER_CHECK, 0, 0);
     int32_t codeOffset = (int32_t)(
-        (uintptr_t)script_codeRelocationStart - (uintptr_t)script_codeBase);
+        (uintptr_t)script_codeTransferBase - (uintptr_t)script_codeBase);
     script_codeChecksum = savedChecksum;
 
     if (script_developerOpcodePatchCapacity <= codeOffset) {
@@ -84,9 +84,9 @@ void Scr_TransferStatementListToDeveloperBuffer(void)
         script_developerOpcodePatchTable = newTable;
     }
 
-    script_developerOpcodePatchTable[codeOffset] = script_codeRelocationEnd;
+    script_developerOpcodePatchTable[codeOffset] = script_codeTransferEnd;
     Scr_TransferToDeveloperBuffer();
-    TempMemorySetPos(script_codeRelocationStart);
+    TempMemorySetPos(script_codeTransferBase);
 }
 
 /* CoDUOMP.exe 0x0047efd0..0x0047f0fd and coduo_lnxded
@@ -94,27 +94,27 @@ void Scr_TransferStatementListToDeveloperBuffer(void)
 void EmitDeveloperStatementList(scr_ast_list_t *block,
                                 uint32_t sourcePos)
 {
-    if (script_codegenMode != SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
+    if (script_codegenState != SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
         CompileError(sourcePos, "cannot recurse /#");
     }
 
     uint32_t savedChecksum = script_codeChecksum;
     if (script_runtimeDeveloperScriptFlag == qfalse) {
         uint8_t *tempMark = TempMalloc(0);
-        script_codegenMode = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
+        script_codegenState = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
         EmitStatementList(block);
         TempMemorySetPos(tempMark);
     } else {
         if (script_codeNeedsDeferredCheck == qfalse) {
             EmitOpcode(SCRIPT_OPCODE_DEVELOPER_COMMAND, 0, 0);
-            script_codeRelocationStart = script_codeEmitCursor;
+            script_codeTransferBase = script_codeEmitPos;
         }
-        script_codegenMode = SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS;
+        script_codegenState = SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS;
         EmitStatementList(block);
         script_codeNeedsDeferredCheck = qtrue;
     }
 
-    script_codegenMode = SCRIPT_CODEGEN_MODE_INTERN_STRINGS;
+    script_codegenState = SCRIPT_CODEGEN_MODE_INTERN_STRINGS;
     script_codeChecksum = savedChecksum;
 }
 
@@ -135,9 +135,9 @@ void Scr_InitDeveloperOpcodes(void)
     Com_Memset(script_developerOpcodePatchTable, 0,
                (size_t)script_developerOpcodePatchCapacity *
                    sizeof(script_developerOpcodePatchTable[0]));
-    script_codeRelocationEnd = script_developerOpBuffer;
-    Com_Memset(script_frameBackupCodepos, 0,
-               sizeof(script_frameBackupCodepos));
+    script_codeTransferEnd = script_developerOpBuffer;
+    Com_Memset(script_vmFrameBackup, 0,
+               sizeof(script_vmFrameBackup));
     script_codeStringFixups = NULL;
 }
 

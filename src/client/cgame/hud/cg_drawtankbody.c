@@ -54,7 +54,7 @@
 //   FSTP [ESP+0x10] spills the ST(0) result to scratch E-8.
 //
 // slidX float chain (0x30031db4..0x30031dcf), identical to the slide-tag sibling:
-//   FLD cg_hudCompassSize_vmCvar.value; FSUB 1.0f; FMUL 112.0f; FADD rect[0]; FSTP -> scratch(E-4)
+//   FLD cg_hudCompassSize.value; FSUB 1.0f; FMUL 112.0f; FADD rect[0]; FSTP -> scratch(E-4)
 //   0x3007bce0 = 1.0f, 0x3007c1e0 = 112.0f (verified from .rdata).
 //
 // trap_R_SetColor(color): after PUSH arg1(color); PUSH 0x48, CALL *cgame_syscall
@@ -112,7 +112,7 @@ void CG_DrawTankBody(const rectDef_t *rect, int32_t stateFilter,
      * The slid X (0x3007bce0 = 1.0f, 0x3007c1e0 = 112.0f) is evaluated before the
      * color call in the machine code but is only consumed by the draw below. */
     float slidX = (float)(
-        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) * 112.0L +
+        ((WIDE_FLOAT)cg_hudCompassSize.value - 1.0L) * 112.0L +
         (WIDE_FLOAT)rect->x);
     trap_R_SetColor(color);
 

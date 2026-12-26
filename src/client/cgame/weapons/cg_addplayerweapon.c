@@ -93,8 +93,8 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
     CG_RegisterWeapon(weaponIndex);
     /* 30045d72/30045d78: weapon = bg_weaponInfos[weaponIndex] (saved [ESP+0x5c]). */
     weapon = bg_weaponInfos[weaponIndex];
-    /* 30045d80: EBX = weaponIndex*0x1c4 into the cg_weaponInfos value array. */
-    registered = &cg_weaponInfos[weaponIndex];
+    /* 30045d80: EBX = weaponIndex*0x1c4 into the cg_weapons value array. */
+    registered = &cg_weapons[weaponIndex];
 
     /* 30045d86..30045d9b: world players update the looping flash sound. */
     if (ps == NULL) {
@@ -188,8 +188,8 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps,
              * coordinate stores preserve the rounding between axis terms. */
             for (i = 0; i < 3; ++i) {
                 weaponEntity.origin[i] = (float)((WIDE_FLOAT)forward * cg.refdef.viewaxis[0][i] + weaponEntity.origin[i]);
-                weaponEntity.origin[i] = (float)((WIDE_FLOAT)cg.refdef.viewaxis[1][i] * cg_gunY_vmCvar.value + weaponEntity.origin[i]);
-                weaponEntity.origin[i] = (float)((WIDE_FLOAT)cg.refdef.viewaxis[2][i] * cg_gunZ_vmCvar.value + weaponEntity.origin[i]);
+                weaponEntity.origin[i] = (float)((WIDE_FLOAT)cg.refdef.viewaxis[1][i] * cg_gun_y.value + weaponEntity.origin[i]);
+                weaponEntity.origin[i] = (float)((WIDE_FLOAT)cg.refdef.viewaxis[2][i] * cg_gun_z.value + weaponEntity.origin[i]);
             }
         }
 

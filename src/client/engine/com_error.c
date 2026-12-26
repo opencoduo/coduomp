@@ -22,12 +22,12 @@
 #include <stdio.h>
 #include <string.h>
 
-errorParm_t com_errorCode;
+errorParm_t errorcode;
 char com_errorMessage[COM_ERROR_MESSAGE_CAPACITY];
 /* NOT_FROM_ORIGINAL_SOURCE: native setjmp/longjmp carrier corresponding to
  * the executable's MSVC CRT jump buffer; its layout is intentionally supplied
  * by each target platform's CRT rather than copied from the Win32 object. */
-jmp_buf com_abortFrame;
+jmp_buf abortframe;
 static int32_t com_consecutiveErrorCount;
 static uint32_t com_lastErrorTime;
 
@@ -47,7 +47,7 @@ enum {
  * calls its platform-specific no-op directly. */
 void Com_ErrorCleanup(void)
 {
-    switch (com_errorCode) {
+    switch (errorcode) {
     case ERR_SERVER_DISCONNECT:
         /* Reconstruction transcription fix: CoDUOMP.exe 0x00439e1b pushes
          * 0x005989a4, the own-listen-server disconnect string. */
@@ -64,7 +64,7 @@ void Com_ErrorCleanup(void)
 
     case ERR_NEED_CD:
         Com_Shutdown("EXE_SERVERDIDNTHAVECD");
-        if (cl_running != NULL && cl_running->integer != 0) {
+        if (com_cl_running != NULL && com_cl_running->integer != 0) {
             com_errorEntered = qfalse;
             CL_CDDialog();
             Com_Restart();
@@ -78,13 +78,13 @@ void Com_ErrorCleanup(void)
         Com_Printf(
             "********************\nERROR: %s\n********************\n",
             com_errorMessage);
-        if (com_errorCode == ERR_DROP &&
+        if (errorcode == ERR_DROP &&
             (dedicated == NULL || dedicated->integer == 0)) {
             CL_ConsoleFixPosition();
         }
         Com_Shutdown(com_errorMessage);
         com_errorEntered = qfalse;
-        if (com_errorCode == ERR_DROP &&
+        if (errorcode == ERR_DROP &&
             Cvar_Get("r_vc_compile", "0", 0)->integer ==
                 COM_VC_COMPILE_QUIT_MODE) {
             Com_Quit_f();
@@ -174,8 +174,8 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
             }
         }
     } else {
-        if (coduo_uiVm != NULL) {
-            (void)VM_Call(coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+        if (uivm != NULL) {
+            (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
         Com_SetErrorMessage(com_errorMessage);
@@ -187,8 +187,8 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     MSS_ErrorCleanup();
     Com_CleanupSkeletons();
     Com_ResetParseSessions();
-    if (rendererExports.ResetImageAllocations != NULL)
-        rendererExports.ResetImageAllocations();
+    if (re.ResetImageAllocations != NULL)
+        re.ResetImageAllocations();
     FS_ResetFiles();
 
     if (errorCode == ERR_DROP)
@@ -217,8 +217,8 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     case ERR_NEED_CD:
     case ERR_END_GAME:
         scr_updateScreenRecursionGuard = qfalse;
-        com_errorCode = errorCode;
-        longjmp(com_abortFrame, -1);
+        errorcode = errorCode;
+        longjmp(abortframe, -1);
 
     default:
         break;

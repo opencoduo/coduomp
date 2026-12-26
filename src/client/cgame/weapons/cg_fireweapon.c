@@ -75,7 +75,7 @@ void CG_FireWeapon(uint32_t packedWeapon, centity_t *cent,
         return;
     }
 
-    weaponVisual = &cg_weaponInfos[weaponIndex];
+    weaponVisual = &cg_weapons[weaponIndex];
     weapon = bg_weaponInfos[weaponIndex];
 
     /* Gas weapons only stamp their fire time and skip every ordinary muzzle/

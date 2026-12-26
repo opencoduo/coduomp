@@ -23,8 +23,8 @@ enum {
 /* Original common-frame bookkeeping. These are private to Com_Frame in the
  * Windows executable; addresses are retained only as binary evidence. */
 static int32_t comPreviousEventTime;        /* original 0x00980230 */
-static int32_t comPreviousStatmonFrameTime; /* original 0x00981e80 */
-static int32_t comFrameNumber;              /* original 0x049290a0 */
+static int32_t prevFrameTime; /* original 0x00981e80 */
+static int32_t com_frameNumber;              /* original 0x049290a0 */
 
 /* Source: CoDUOMP.exe 0x0043c580..0x0043c9e5.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0043c580_0043c9e6.mcode.
@@ -42,18 +42,18 @@ void Com_Frame(void)
     int32_t minimumMsec = 1;
     int32_t msec;
 
-    if (setjmp(com_abortFrame) != 0) {
+    if (setjmp(abortframe) != 0) {
         Com_ErrorCleanup();
         return;
     }
 
     Com_WriteConfiguration();
 
-    if (com_statmon->integer != 0 && fs_fileAccessed != qfalse) {
+    if (com_statmon->integer != 0 && fs_fileAccess != qfalse) {
         StatMon_Warning(COM_STATMON_FILE_ENTRY,
                         COM_STATMON_WARNING_DURATION_MSEC,
                         "gfx/2d/warning@file.jpg");
-        fs_fileAccessed = qfalse;
+        fs_fileAccess = qfalse;
     }
 
     if (com_viewlog->modified != qfalse) {
@@ -143,10 +143,10 @@ void Com_Frame(void)
         if (com_statmon->integer != 0 ||
             com_speeds->integer != 0) {
             const int32_t previousFrameTime =
-                comPreviousStatmonFrameTime;
+                prevFrameTime;
             const int32_t currentFrameTime =
                 (int32_t)Sys_Milliseconds();
-            comPreviousStatmonFrameTime = currentFrameTime;
+            prevFrameTime = currentFrameTime;
 
             if (com_statmon->integer != 0 &&
                 currentFrameTime - previousFrameTime >
@@ -171,17 +171,17 @@ void Com_Frame(void)
         Com_Printf(
             "frame:%i all:%3i sv:%3i ev:%3i cl:%3i "
             "gm:%3i rf:%3i bk:%3i\n",
-            comFrameNumber,
+            com_frameNumber,
             frameEndTime - serverStartTime,
-            postServerTime - com_timeGame - serverStartTime,
+            postServerTime - time_game - serverStartTime,
             clientStartTime - postServerTime -
                 frameStartTime + serverStartTime,
-            frameEndTime - com_timeBackend -
-                com_timeFrontend - clientStartTime,
-            com_timeGame,
-            com_timeFrontend,
-            com_timeBackend);
+            frameEndTime - time_backend -
+                time_frontend - clientStartTime,
+            time_game,
+            time_frontend,
+            time_backend);
     }
 
-    ++comFrameNumber;
+    ++com_frameNumber;
 }

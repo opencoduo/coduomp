@@ -20,8 +20,8 @@ typedef struct key_name_s {
 } key_name_t;
 
 /* Original 0x04e19b00..0x04e1a6ff. Native bindings widen with the host. */
-key_state_t keyStates[MAX_KEYS];
-static int32_t keyDownCount; /* original 0x04e19adc */
+key_state_t keys[MAX_KEYS];
+static int32_t anykeydown; /* original 0x04e19adc */
 static char keyNameBuffer[5]; /* original 0x008ce0cc */
 #define CODUOMP_CONSOLE_BIND_CAPTURE_CVAR \
     "ui_coduomp_consoleBindCapture"
@@ -314,7 +314,7 @@ static void IN_KeyUp(clKeyButton_t *button)
     } else {
         button->accumulatedMsec =
             (int32_t)((uint32_t)button->accumulatedMsec +
-                      (cl_commandFrameMsec >> 1));
+                      (frame_msec >> 1));
     }
 }
 
@@ -825,7 +825,7 @@ void CL_MouseEvent(int32_t deltaX, int32_t deltaY)
     if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
         if (cl_bypassMouseInput->integer != 1) {
             (void)VM_Call(
-                coduo_uiVm, UIVM_MOUSE_EVENT,
+                uivm, UIVM_MOUSE_EVENT,
                 deltaX, deltaY,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
@@ -834,7 +834,7 @@ void CL_MouseEvent(int32_t deltaX, int32_t deltaY)
          * even when the cgame catcher is also set. */
     } else if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
         (void)VM_Call(
-            coduo_cgameVm, CGVM_MOUSE_EVENT,
+            cgvm, CGVM_MOUSE_EVENT,
             deltaX, deltaY,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         return;
@@ -941,7 +941,7 @@ qboolean Key_IsDown(int32_t key)
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if ((uint32_t)key >= (uint32_t)MAX_KEYS)
         return qfalse;
-    return keyStates[key].down;
+    return keys[key].down;
 }
 
 /* Source: CoDUOMP.exe 0x0040e840..0x0040e845.
@@ -989,7 +989,7 @@ void Key_GetBindingBuf(int32_t key, char *buffer, int32_t bufferSize)
         return;
     }
 
-    const char *binding = (uint32_t)key < (uint32_t)MAX_KEYS ? keyStates[key].binding : "";
+    const char *binding = (uint32_t)key < (uint32_t)MAX_KEYS ? keys[key].binding : "";
 
     if (binding == NULL) {
         buffer[0] = '\0';
@@ -1043,9 +1043,9 @@ void Key_SetBinding(int32_t key, const char *binding)
         return;
     }
 
-    if (keyStates[key].binding != NULL)
-        free(keyStates[key].binding);
-    keyStates[key].binding = CopyStringInternal(binding);
+    if (keys[key].binding != NULL)
+        free(keys[key].binding);
+    keys[key].binding = CopyStringInternal(binding);
     cvar_modifiedFlags |= CVAR_ARCHIVE;
 }
 
@@ -1075,7 +1075,7 @@ void Key_Unbind_f(void)
 void Key_Unbindall_f(void)
 {
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        if (keyStates[key].binding != NULL)
+        if (keys[key].binding != NULL)
             Key_SetBinding(key, "");
     }
 }
@@ -1103,7 +1103,7 @@ void Key_Bind_f(void)
         return;
     }
     if (argumentCount == 2) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL)
             Com_Printf("\"%s\" = \"%s\"\n", keyName, binding);
         else
@@ -1121,7 +1121,7 @@ void Key_Bind_f(void)
 void Key_Bindlist_f(void)
 {
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL && binding[0] != '\0') {
             Com_Printf("%s \"%s\"\n",
                        Key_KeynumToString(key, qfalse), binding);
@@ -1149,7 +1149,7 @@ const char *Key_GetBinding(int32_t key)
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if ((uint32_t)key >= (uint32_t)MAX_KEYS)
         return "";
-    return keyStates[key].binding;
+    return keys[key].binding;
 }
 
 /* Source: CoDUOMP.exe 0x0040eac0..0x0040eac5, recovered from an exporter
@@ -1170,8 +1170,8 @@ int32_t Key_GetKey(const char *binding)
         return -1;
 
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        if (keyStates[key].binding != NULL &&
-            Q_stricmpn(keyStates[key].binding, binding,
+        if (keys[key].binding != NULL &&
+            Q_stricmpn(keys[key].binding, binding,
                        KEY_BINDING_COMPARE_LIMIT) == 0) {
             return key;
         }
@@ -1214,7 +1214,7 @@ void CL_ClearKeys(void)
  * that is what the original executable dispatches. */
 void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
 {
-    key_state_t *const state = &keyStates[key];
+    key_state_t *const state = &keys[key];
     const char *const coduompBinding = state->binding;
     /* Keep the retail keys as an unconditional fallback.  Alternate
      * toggleconsole bindings get the conditional text-input behavior below. */
@@ -1262,7 +1262,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
     if (down != qfalse) {
         ++state->repeatCount;
         if (state->repeatCount == 1) {
-            ++keyDownCount;
+            ++anykeydown;
         } else if ((cls.keyCatchers &
                     (KEYCATCH_CONSOLE | KEYCATCH_MESSAGE)) == 0) {
             if ((cls.keyCatchers & KEYCATCH_UI) == 0)
@@ -1292,14 +1292,14 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
     } else {
         state->repeatCount = 0;
-        if (--keyDownCount < 0)
-            keyDownCount = 0;
+        if (--anykeydown < 0)
+            anykeydown = 0;
     }
 
     if (coduompSpecialConsoleKey != qfalse) {
         const qboolean consoleAllowed =
             (cls.keyCatchers & KEYCATCH_CONSOLE) != 0 ||
-            sv_running->integer != 0 ||
+            com_sv_running->integer != 0 ||
             sv_disableClientConsole->integer == 0;
         if (down != qfalse &&
             coduompConsoleWasOpen == qfalse &&
@@ -1335,13 +1335,13 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
             cls.keyCatchers &= ~KEYCATCH_CGAME;
             (void)VM_Call(
-                coduo_cgameVm, CGVM_EVENT_HANDLING,
+                cgvm, CGVM_EVENT_HANDLING,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
         }
         if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
             (void)VM_Call(
-                coduo_uiVm, UIVM_KEY_EVENT,
+                uivm, UIVM_KEY_EVENT,
                 K_ESCAPE, down, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
             return;
@@ -1352,13 +1352,13 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         case CA_CHALLENGING:
         case CA_CONNECTED:
             CL_Disconnect(qtrue);
-            if (sv_running->integer != 0)
+            if (com_sv_running->integer != 0)
                 (void)Cvar_Set2("sv_killserver", "1", qtrue);
             return;
 
         case CA_ACTIVE:
             (void)VM_Call(
-                coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                uivm, UIVM_SET_ACTIVE_MENU,
                 clc.demoPlayback != qfalse ||
                         cl_serverLoadWaiting->integer != 0
                     ? UI_MENU_MAIN
@@ -1371,7 +1371,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
             CL_Disconnect_f();
             MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
             (void)VM_Call(
-                coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                uivm, UIVM_SET_ACTIVE_MENU,
                 UI_MENU_MAIN,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
@@ -1379,9 +1379,9 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         case CA_DISCONNECTED:
         case CA_LOADING:
         case CA_PRIMED:
-            if (coduo_uiVm != NULL) {
+            if (uivm != NULL) {
                 (void)VM_Call(
-                    coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                    uivm, UIVM_SET_ACTIVE_MENU,
                     UI_MENU_MAIN,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             }
@@ -1389,15 +1389,15 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
     }
 
-    if (coduo_cgameVm != NULL &&
-        VM_Call(coduo_cgameVm, CGVM_KEY_EVENT,
+    if (cgvm != NULL &&
+        VM_Call(cgvm, CGVM_KEY_EVENT,
                 key, down, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0) != 0) {
         return;
     }
 
     if (down == qfalse) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL && binding[0] == '+') {
             char command[KEY_EVENT_COMMAND_SIZE];
             Com_sprintf(command, sizeof(command), "-%s %i %i\n",
@@ -1406,15 +1406,15 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
 
         if ((cls.keyCatchers & KEYCATCH_UI) != 0 &&
-            coduo_uiVm != NULL) {
+            uivm != NULL) {
             (void)VM_Call(
-                coduo_uiVm, UIVM_KEY_EVENT,
+                uivm, UIVM_KEY_EVENT,
                 key, qfalse, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
         } else if ((cls.keyCatchers & KEYCATCH_CGAME) != 0 &&
-                   coduo_cgameVm != NULL) {
+                   cgvm != NULL) {
             (void)VM_Call(
-                coduo_cgameVm, CGVM_LAST_ATTACKER,
+                cgvm, CGVM_LAST_ATTACKER,
                 key, qfalse, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
         }
@@ -1439,10 +1439,10 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
 
     if ((cls.keyCatchers & KEYCATCH_UI) != 0 &&
         bypassUi == qfalse) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL &&
             Q_stricmp(binding, "help") == 0 &&
-            VM_Call(coduo_uiVm, UIVM_GET_ACTIVE_MENU,
+            VM_Call(uivm, UIVM_GET_ACTIVE_MENU,
                     0, 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0, 0) ==
                 UI_MENU_HELP) {
@@ -1450,7 +1450,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
 
         (void)VM_Call(
-            coduo_uiVm, UIVM_KEY_EVENT,
+            uivm, UIVM_KEY_EVENT,
             key, down, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0);
         return;
@@ -1458,9 +1458,9 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
 
     if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
         /* Capture still consumes the key while the module is absent. */
-        if (coduo_cgameVm != NULL) {
+        if (cgvm != NULL) {
             (void)VM_Call(
-                coduo_cgameVm, CGVM_LAST_ATTACKER,
+                cgvm, CGVM_LAST_ATTACKER,
                 key, down, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
         }
@@ -1477,7 +1477,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         return;
     }
 
-    const char *const binding = keyStates[key].binding;
+    const char *const binding = keys[key].binding;
     if (binding == NULL) {
         if (key >= K_MOUSE1) {
             Com_Printf("%s is unbound, use controls menu to set.\n",
@@ -1507,7 +1507,7 @@ void Key_WriteBindings(int32_t fileHandle)
     FS_Printf(fileHandle, "unbindall\n");
 
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        const char *const binding = keyStates[key].binding;
+        const char *const binding = keys[key].binding;
         if (binding != NULL && binding[0] != '\0') {
             FS_Printf(fileHandle, "bind %s \"%s\"\n",
                       Key_KeynumToString(key, qfalse), binding);
@@ -1531,12 +1531,12 @@ void CL_CharEvent(int32_t character)
         return;
 
     if ((cls.keyCatchers & KEYCATCH_CONSOLE) != 0) {
-        Field_CharEvent(&con_inputField, character);
+        Field_CharEvent(&g_consoleField, character);
         return;
     }
 
     if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
-        (void)VM_Call(coduo_uiVm, UIVM_KEY_EVENT,
+        (void)VM_Call(uivm, UIVM_KEY_EVENT,
                       (intptr_t)(character | K_CHAR_FLAG), (intptr_t)qtrue,
                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         return;
@@ -1548,7 +1548,7 @@ void CL_CharEvent(int32_t character)
     }
 
     if (cls.state == CA_DISCONNECTED)
-        Field_CharEvent(&con_inputField, character);
+        Field_CharEvent(&g_consoleField, character);
 }
 
 /* Source: CoDUOMP.exe 0x0040f890..0x0040f8d0.
@@ -1560,12 +1560,12 @@ void Key_ClearStates(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: focus loss also clears queued wheel pulses. */
     coduomp_reset_spectator_wheel();
-    keyDownCount = 0;
+    anykeydown = 0;
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        if (keyStates[key].down != qfalse)
+        if (keys[key].down != qfalse)
             CL_KeyEvent(key, qfalse, 0);
-        keyStates[key].down = qfalse;
-        keyStates[key].repeatCount = 0;
+        keys[key].down = qfalse;
+        keys[key].repeatCount = 0;
     }
 }
 
@@ -1712,7 +1712,7 @@ void CL_ShutdownInput(void)
 void Key_Shutdown(void)
 {
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        free(keyStates[key].binding);
-        keyStates[key].binding = NULL;
+        free(keys[key].binding);
+        keys[key].binding = NULL;
     }
 }

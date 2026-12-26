@@ -45,12 +45,12 @@ qboolean CG_OwnerDrawVisible(int32_t flags) /* 0x300318d0 */
     };
 
     if (((uint32_t)flags & OWNER_VISIBLE_SELECTED_IS_END) != 0) {
-        const int32_t selected = cg_currentSelectedPlayer_vmCvar.integer;
+        const int32_t selected = cg_currentSelectedPlayer.integer;
         const int32_t count = cg_hudEmitCount;
         return selected == count;
     }
     if (((uint32_t)flags & OWNER_VISIBLE_SELECTED_NOT_END) != 0) {
-        const int32_t selected = cg_currentSelectedPlayer_vmCvar.integer;
+        const int32_t selected = cg_currentSelectedPlayer.integer;
         const int32_t count = cg_hudEmitCount;
         return selected != count;
     }

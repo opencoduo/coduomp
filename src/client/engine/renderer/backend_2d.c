@@ -236,7 +236,7 @@ void coduomp_apply_2d_presentation_viewport(void)
           coduomp_backend_ui_2d_stretch_active == qfalse) ||
          (coduomp_backend_cgame_2d_compat_active == qfalse &&
           coduomp_backend_ui_2d_stretch_active == qfalse &&
-          r_uifullscreen != NULL && r_uifullscreen->integer != 0))) {
+          r_uiFullScreen != NULL && r_uiFullScreen->integer != 0))) {
         int32_t viewportX;
         int32_t viewportY;
         int32_t viewportWidth;
@@ -816,7 +816,7 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
     if (rendererMultibyteTextEnabled != qfalse) {
         asianScale = R_GetAsianScale(font, scale);
         asianTopOffset =
-            ((float)rendererAsianGlyph.height * asianScale * scale -
+            ((float)asianGlyph.height * asianScale * scale -
              scale * font->lineHeight) * 0.125f;
     }
 

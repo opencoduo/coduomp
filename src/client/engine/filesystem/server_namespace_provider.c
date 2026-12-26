@@ -170,7 +170,7 @@ static qboolean coduomp_namespace_capture_snapshot(void)
     if (frontendConfigGame[0] == '\0')
         frontendConfigGame = fs_basegame->string;
     if (frontendConfigGame[0] == '\0')
-        frontendConfigGame = fs_currentGameDir;
+        frontendConfigGame = fs_gamedir;
     if (coduo_compat_path_is_safe_relative(frontendConfigGame) == qfalse) {
         coduomp_namespace_free_snapshot();
         return qfalse;

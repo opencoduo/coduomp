@@ -9,12 +9,12 @@ void *GetMemory(size_t size);
 void *GetClearedMemory(size_t size);
 void FreeMemory(void *memory);
 
-char pc_baseFolder[MAX_QPATH];
+char basefolder[MAX_QPATH];
 
 /* The original 64-entry parser-source table reserves handle zero; every
  * public handle operation accepts only indices 1..63.  The Windows table is
  * at 0x04927d80. */
-source_t *pc_sourceFiles[PC_SOURCE_HANDLE_COUNT];
+source_t *sourceFiles[PC_SOURCE_HANDLE_COUNT];
 
 /* Source: CoDUOMP.exe 0x00446c00..0x00446caa.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00446c00_00446caa.mcode.
@@ -120,7 +120,7 @@ int32_t PC_LoadSourceHandle(const char *filename)
 {
     int32_t handle;
     for (handle = 1; handle < PC_SOURCE_HANDLE_COUNT; ++handle) {
-        if (pc_sourceFiles[handle] == NULL)
+        if (sourceFiles[handle] == NULL)
             break;
     }
 
@@ -133,7 +133,7 @@ int32_t PC_LoadSourceHandle(const char *filename)
     if (source == NULL)
         return 0;
 
-    pc_sourceFiles[handle] = source;
+    sourceFiles[handle] = source;
     return handle;
 }
 
@@ -144,11 +144,11 @@ qboolean PC_FreeSourceHandle(int32_t handle)
 {
     if (handle < 1 || handle >= PC_SOURCE_HANDLE_COUNT)
         return qfalse;
-    if (pc_sourceFiles[handle] == NULL)
+    if (sourceFiles[handle] == NULL)
         return qfalse;
 
-    FreeSource(pc_sourceFiles[handle]);
-    pc_sourceFiles[handle] = NULL;
+    FreeSource(sourceFiles[handle]);
+    sourceFiles[handle] = NULL;
     return qtrue;
 }
 
@@ -160,7 +160,7 @@ qboolean PC_ReadTokenHandle(int32_t handle, pc_token_t *token)
     if (handle < 1 || handle >= PC_SOURCE_HANDLE_COUNT)
         return qfalse;
 
-    source_t *source = pc_sourceFiles[handle];
+    source_t *source = sourceFiles[handle];
     if (source == NULL)
         return qfalse;
 
@@ -195,7 +195,7 @@ qboolean PC_SourceFileAndLine(int32_t handle, char *filename,
     if (handle < 1 || handle >= PC_SOURCE_HANDLE_COUNT)
         return qfalse;
 
-    source_t *source = pc_sourceFiles[handle];
+    source_t *source = sourceFiles[handle];
     if (source == NULL)
         return qfalse;
 
@@ -226,7 +226,7 @@ void PC_SetBaseFolder(const char *path)
 void PC_CheckOpenSourceHandles(void)
 {
     for (int32_t handle = 1; handle < PC_SOURCE_HANDLE_COUNT; ++handle) {
-        source_t *source = pc_sourceFiles[handle];
+        source_t *source = sourceFiles[handle];
         if (source != NULL) {
             Com_Printf("^1Error: file %s still open in precompiler\n",
                        source->scriptStack->filename);

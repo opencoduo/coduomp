@@ -143,27 +143,27 @@ const char *client_ui_compat_binding_from_name(const char *command,
 {
     const int32_t index = ui_compat_binding_index_for_name(command);
     bind_t *binding;
-    char *bindingText;
+    char *g_nameBind1;
     char *secondBindingText;
 
     if (index >= 0) {
         binding = &ui_compat_bindings[index];
-        bindingText = ui_compat_bindingText[index];
+        g_nameBind1 = ui_compat_bindingText[index];
         secondBindingText = ui_compat_secondBindingText[index];
         if (binding->bind1 == UI_KEY_UNBOUND) {
             coduo_client_crt_strcpy(
-                bindingText,
+                g_nameBind1,
                 DC->getLocalizedString("KEY_UNBOUND"));
-            return bindingText;
+            return g_nameBind1;
         }
 
         DC->keynumToStringBuf(binding->bind1,
-                              bindingText,
+                              g_nameBind1,
                               UI_COMPAT_KEY_NAME_SIZE);
         coduo_client_crt_strcpy(
-            bindingText, DC->getLocalizedString(bindingText));
+            g_nameBind1, DC->getLocalizedString(g_nameBind1));
         if (binding->bind2 == UI_KEY_UNBOUND || firstKeyOnly != qfalse) {
-            return bindingText;
+            return g_nameBind1;
         }
 
         DC->keynumToStringBuf(binding->bind2,
@@ -172,10 +172,10 @@ const char *client_ui_compat_binding_from_name(const char *command,
         coduo_client_crt_strcpy(
             secondBindingText,
             DC->getLocalizedString(secondBindingText));
-        strcat(bindingText,
+        strcat(g_nameBind1,
                va(" %s ", DC->getLocalizedString("KEY_OR")));
-        strcat(bindingText, secondBindingText);
-        return bindingText;
+        strcat(g_nameBind1, secondBindingText);
+        return g_nameBind1;
     }
     return BindingFromName(command, firstKeyOnly);
 }

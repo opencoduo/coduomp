@@ -11,11 +11,11 @@
 extern "C" {
 #endif
 
-extern int32_t script_codegenMode;
-extern int32_t script_codeStackDepth;
+extern int32_t script_codegenState;
+extern int32_t script_codeDepth;
 extern int32_t script_codeMaxStackDepth;
 extern int32_t script_codeMaxLocalDepth;
-extern uint8_t *script_codeEmitCursor;
+extern uint8_t *script_codeEmitPos;
 /* Script compilation and animation-tree loading share this accumulator. */
 extern uint32_t script_codeChecksum;
 extern script_code_string_fixup_t *script_codeStringFixups;
@@ -27,7 +27,7 @@ extern script_code_string_fixup_t *script_codeStringFixups;
  * reconstruction transcription error.
  */
 extern uint8_t script_codeNeedsDeferredCheck;
-extern uint8_t script_codeOwnsStrings;
+extern uint8_t script_codeAddStringRefs;
 
 void CompileRemoveRefToString(uint16_t string);
 void CompileTransferRefToString(uint16_t string, uint8_t usage);
