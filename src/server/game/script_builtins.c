@@ -1690,30 +1690,29 @@ qboolean G_CallSpawnEntity(gentity_t *ent)
 uint16_t G_NewString(const char *value)
 {
     char converted[SCRIPT_NEW_STRING_MAX_LENGTH];
-    char *out = converted;
+    char *out;
     uint32_t copyLength = (uint32_t)strlen(value) + UINT32_C(1);
     int32_t signedCopyLength;
+    int32_t index;
 
     if (copyLength > SCRIPT_NEW_STRING_MAX_LENGTH) {
-        G_Error("G_NewString: len = %i > %i\n", (int)copyLength,
-                (int)SCRIPT_NEW_STRING_MAX_LENGTH);
+        G_Error("G_NewString: len = %i > %i\n", (int)copyLength, (int)SCRIPT_NEW_STRING_MAX_LENGTH);
     }
 
+    out = converted;
     /* 0x71c77 and 0x71cc6 consume the wrapped strlen-plus-one dword. */
     signedCopyLength = coduo_int32_from_bits(copyLength);
-    for (int32_t index = 0; index < signedCopyLength; index++) {
-        if (value[index] == '\\' &&
-            index < coduo_int32_from_bits(copyLength - UINT32_C(1))) {
+    for (index = 0; index < signedCopyLength; index++) {
+        if (value[index] == '\\' && index < coduo_int32_from_bits(copyLength - UINT32_C(1))) {
             index++;
             if (value[index] == 'n') {
-                *out = '\n';
+                *out++ = '\n';
             } else {
-                *out = '\\';
+                *out++ = '\\';
             }
         } else {
-            *out = value[index];
+            *out++ = value[index];
         }
-        out++;
     }
 
     return SL_GetString(converted, 0);
@@ -2119,12 +2118,9 @@ gentity_t *G_SpawnGEntityFromSpawnVars(void)
 /* VERIFIED_DECOMPILER(0x728cb, 828cb_G_AddSpawnVarToken.c, VERIFY-P1-SPAWN-PARSE-2026-06-17): DATAFLOW_VERIFIED - token length, text-pool capacity check, memcpy size, spawnTextLength update, and return pointer checked against current decompiler output. */
 char *G_AddSpawnVarToken(const char *token)
 {
-    level_locals_t *lvl = &level;
     uint32_t length = (uint32_t)strlen(token);
     uint32_t copyLength = length + UINT32_C(1);
-    int32_t requiredLength = coduo_int32_from_bits(
-        length + (uint32_t)lvl->spawnTextLength + UINT32_C(1));
-    char *text = lvl->spawnText;
+    int32_t requiredLength = coduo_int32_from_bits(length + (uint32_t)level.spawnTextLength + UINT32_C(1));
     char *dest;
 
     /* 0x728eb..0x72900 performs a wrapped dword sum and signed compare. */
@@ -2132,10 +2128,9 @@ char *G_AddSpawnVarToken(const char *token)
         G_Error("G_AddSpawnVarToken: MAX_SPAWN_VARS");
     }
 
-    dest = &text[lvl->spawnTextLength];
+    dest = &level.spawnText[level.spawnTextLength];
     memcpy(dest, token, (size_t)copyLength);
-    lvl->spawnTextLength = coduo_int32_from_bits(
-        (uint32_t)lvl->spawnTextLength + copyLength);
+    level.spawnTextLength = coduo_int32_from_bits((uint32_t)level.spawnTextLength + copyLength);
     return dest;
 }
 
@@ -2196,17 +2191,14 @@ void SP_worldspawn(void)
         G_Error("SP_worldspawn: The first entity isn't 'worldspawn'");
     }
 
-    trap_SetConfigstring(WORLDSPAWN_CONFIGSTRING_GAME,
-                         WORLDSPAWN_GAME_VALUE);
-    trap_SetConfigstring(WORLDSPAWN_CONFIGSTRING_START_TIME,
-                         va(WORLDSPAWN_START_TIME_FORMAT, lvl->startTime));
+    trap_SetConfigstring(WORLDSPAWN_CONFIGSTRING_GAME, WORLDSPAWN_GAME_VALUE);
+    trap_SetConfigstring(WORLDSPAWN_CONFIGSTRING_START_TIME, va(WORLDSPAWN_START_TIME_FORMAT, lvl->startTime));
 
     G_SpawnString("ambienttrack", SCRIPT_EMPTY_STRING, &value);
-    if (value[0] == '\0') {
-        trap_SetConfigstring(CS_AMBIENT, SCRIPT_EMPTY_STRING);
+    if (value[0] != '\0') {
+        trap_SetConfigstring(CS_AMBIENT, va(WORLDSPAWN_AMBIENT_FORMAT, value));
     } else {
-        trap_SetConfigstring(CS_AMBIENT,
-                             va(WORLDSPAWN_AMBIENT_FORMAT, value));
+        trap_SetConfigstring(CS_AMBIENT, SCRIPT_EMPTY_STRING);
     }
 
     G_SpawnString("message", SCRIPT_EMPTY_STRING, &value);
@@ -2218,16 +2210,15 @@ void SP_worldspawn(void)
     trap_Cvar_Set("g_gravity", value);
 
     G_SpawnString("northyaw", SCRIPT_EMPTY_STRING, &value);
-    if (value[0] == '\0') {
-        trap_SetConfigstring(WORLDSPAWN_CONFIGSTRING_NORTHYAW,
-                             WORLDSPAWN_DEFAULT_ZERO);
-    } else {
+    if (value[0] != '\0') {
         trap_SetConfigstring(WORLDSPAWN_CONFIGSTRING_NORTHYAW, value);
+    } else {
+        trap_SetConfigstring(WORLDSPAWN_CONFIGSTRING_NORTHYAW, WORLDSPAWN_DEFAULT_ZERO);
     }
 
     G_SpawnString("spawnflags", WORLDSPAWN_DEFAULT_ZERO, &value);
-    world->worldspawnSpawnflagsScratch = coduo_compat_atoi(value);
-    world->spawnflags = world->worldspawnSpawnflagsScratch;
+    world->spawnflags = coduo_compat_atoi(value);
+    world->worldspawnSpawnflagsScratch = world->spawnflags;
     world->s.number = ENTITYNUM_WORLD;
     Scr_SetString(game_compat_script_entity_string_slot(world, SPAWN_FIELD_CLASSNAME_OFFSET),
                   scr_const[SCR_CONST_WORLDSPAWN_INDEX]);
@@ -2258,17 +2249,22 @@ void G_SpawnEntitiesFromString(void)
 /* VERIFIED_DECOMPILER(0x72ddc, 82ddc_FUN_00082ddc.c, VERIFY-SCRIPT-BUILTINS-CONSOLE-IP-2026-06-17): DATAFLOW_VERIFIED - digit validation, octet parse loop, mask/compare byte stores, bad-address print, and return values checked against current decompiler output. */
 qboolean StringToFilter(const char *text, ipFilter_t *filter)
 {
-    uint8_t mask[IP_FILTER_OCTET_COUNT] = {0};
-    uint8_t compare[IP_FILTER_OCTET_COUNT] = {0};
+    uint8_t mask[IP_FILTER_OCTET_COUNT];
+    uint8_t compare[IP_FILTER_OCTET_COUNT];
     char octet[IP_FILTER_OCTET_BUFFER_SIZE];
+    int index;
+    int length;
 
-    for (int index = 0; index < IP_FILTER_OCTET_COUNT; index++) {
+    memset(mask, 0, sizeof(mask));
+    memset(compare, 0, sizeof(compare));
+
+    for (index = 0; index < IP_FILTER_OCTET_COUNT; index++) {
         if (text[0] < '0' || text[0] > '9') {
             G_Printf("Bad filter address: %s\n", text);
             return qfalse;
         }
 
-        int length = 0;
+        length = 0;
         while (text[0] >= '0' && text[0] <= '9') {
             /* NOT_FROM_ORIGINAL_SOURCE: require each numeric filter component
              * and its terminator to fit the fixed parser field. */
@@ -2302,19 +2298,21 @@ qboolean StringToFilter(const char *text, ipFilter_t *filter)
 void UpdateIPBans(void)
 {
     char cvarValue[MAX_STRING_CHARS];
+    int index;
+    uint32_t compare;
+    uint32_t used;
+    uint32_t remaining;
 
     cvarValue[0] = '\0';
-    for (int index = 0; index < numIPFilters; index++) {
+    for (index = 0; index < numIPFilters; index++) {
         if (ipFilters[index].compare == UINT32_MAX) {
             continue;
         }
 
-        uint32_t compare = ipFilters[index].compare;
-        uint32_t used = (uint32_t)strlen(cvarValue);
-        uint32_t remaining =
-            (uint32_t)MAX_STRING_CHARS - used;
-        Com_sprintf(&cvarValue[used], (size_t)remaining,
-                    "%i.%i.%i.%i ", compare & 0xff, (compare >> 8) & 0xff,
+        compare = ipFilters[index].compare;
+        used = (uint32_t)strlen(cvarValue);
+        remaining = (uint32_t)MAX_STRING_CHARS - used;
+        Com_sprintf(&cvarValue[used], (size_t)remaining, "%i.%i.%i.%i ", compare & 0xff, (compare >> 8) & 0xff,
                     (compare >> 16) & 0xff, compare >> 24);
     }
 
@@ -2324,12 +2322,14 @@ void UpdateIPBans(void)
 /* VERIFIED_DECOMPILER(0x73038, 83038_G_FilterPacket.c, VERIFY-SCRIPT-BUILTINS-CONSOLE-IP-2026-06-17): DATAFLOW_VERIFIED - source IP byte parse, dot/colon termination, filter mask compare, g_filterBan polarity, and return paths checked against current decompiler output. */
 qboolean G_FilterPacket(const char *from)
 {
-    uint32_t in = 0;
+    uint8_t octets[IP_FILTER_OCTET_COUNT];
+    uint32_t in;
+    int index;
 
-    for (int index = 0; from[0] != '\0' && index < IP_FILTER_OCTET_COUNT;
-         index++) {
-        uint8_t *octets = (uint8_t *)(void *)&in;
+    memset(octets, 0, sizeof(octets));
 
+    index = 0;
+    while (from[0] != '\0' && index < IP_FILTER_OCTET_COUNT) {
         octets[index] = 0;
         while (from[0] >= '0' && from[0] <= '9') {
             octets[index] = (uint8_t)(octets[index] * 10 + from[0] - '0');
@@ -2339,10 +2339,12 @@ qboolean G_FilterPacket(const char *from)
         if (from[0] == '\0' || from[0] == ':') {
             break;
         }
+        index++;
         from++;
     }
 
-    for (int index = 0; index < numIPFilters; index++) {
+    memcpy(&in, octets, sizeof(in));
+    for (index = 0; index < numIPFilters; index++) {
         if ((in & ipFilters[index].mask) == ipFilters[index].compare) {
             return g_filterBan.integer != 0;
         }
@@ -2389,8 +2391,8 @@ void G_ProcessIPBans(void)
     Q_strncpyz(banIPs, g_banIPs.string, sizeof(banIPs));
 
     cursor = g_banIPs.string;
+    token = cursor;
     while (cursor[0] != '\0') {
-        token = cursor;
         cursor = strchr(cursor, ' ');
         if (cursor == 0) {
             break;
@@ -2404,6 +2406,7 @@ void G_ProcessIPBans(void)
         if (token[0] != '\0') {
             AddIP(token);
         }
+        token = cursor;
     }
 }
 
@@ -2425,6 +2428,7 @@ void Svcmd_RemoveIP_f(void)
 {
     char ip[MAX_STRING_CHARS];
     ipFilter_t filter;
+    int index;
 
     if (trap_Argc() < 2) {
         G_Printf(IP_FILTER_REMOVE_USAGE);
@@ -2436,9 +2440,8 @@ void Svcmd_RemoveIP_f(void)
         return;
     }
 
-    for (int index = 0; index < numIPFilters; index++) {
-        if (ipFilters[index].mask == filter.mask &&
-            ipFilters[index].compare == filter.compare) {
+    for (index = 0; index < numIPFilters; index++) {
+        if (ipFilters[index].mask == filter.mask && ipFilters[index].compare == filter.compare) {
             ipFilters[index].compare = UINT32_MAX;
             G_Printf(IP_FILTER_REMOVED_MESSAGE);
             UpdateIPBans();

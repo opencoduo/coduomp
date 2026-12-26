@@ -349,23 +349,23 @@ void Sys_GetLocalIP(void)
 
 void NET_OpenIP(void)
 {
-    cvar_t *netIP = Cvar_Get("net_ip", "localhost", 0);
-    cvar_t *netPort =
-        Cvar_Get("net_port", va("%i", SYS_NET_DEFAULT_PORT), 0);
+    cvar_t *ip;
+    cvar_t *netPort;
+    int32_t port;
+    int32_t i;
+
+    ip = Cvar_Get("net_ip", "localhost", 0);
+    netPort = Cvar_Get("net_port", va("%i", SYS_NET_DEFAULT_PORT), 0);
 #if defined(__x86_64__)
-    int32_t basePort =
-        CODUO_X87_TRUNCATE_I32((WIDE_FLOAT)netPort->value);
+    port = CODUO_X87_TRUNCATE_I32((WIDE_FLOAT)netPort->value);
 #else
-    int32_t basePort = (int32_t)netPort->value;
+    port = (int32_t)netPort->value;
 #endif
 
-    for (int32_t portOffset = 0; portOffset < SYS_NET_PORT_RETRY_COUNT;
-         ++portOffset) {
-        int32_t port = basePort + portOffset;
-
-        sys_ipSocket = Sys_OpenIPSocket(netIP->string, port);
-        if (sys_ipSocket != 0) {
-            Cvar_SetValue("net_port", (float)port);
+    for (i = 0; i < SYS_NET_PORT_RETRY_COUNT; i++) {
+        sys_ipSocket = Sys_OpenIPSocket(ip->string, port + i);
+        if (sys_ipSocket) {
+            Cvar_SetValue("net_port", (float)(port + i));
             Sys_GetLocalIP();
             return;
         }
