@@ -173,12 +173,12 @@ qboolean CL_GetServerCommand(int32_t serverCommandNumber)
         clc.serverCommands[
             serverCommandNumber & CL_RELIABLE_COMMAND_MASK];
 
-process_command:
     if (cl_showServerCommands->integer != 0) {
         Com_DPrintf("serverCommand: %i : %s\n",
                     serverCommandNumber, command);
     }
 
+process_command:
     Cmd_TokenizeString(command);
     commandName = Cmd_Argc() > 0 ? Cmd_Argv(0) : "";
 
