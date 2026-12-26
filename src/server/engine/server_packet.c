@@ -164,29 +164,33 @@ void SVC_Status(netadr_t from)
     char line[SERVER_STATUS_LINE_BUFFER_SIZE];
     char restrictedKeywords[SERVER_STATUS_LINE_BUFFER_SIZE];
     char status[MAX_MSGLEN];
+    int32_t statusLength;
+    int32_t clientNum;
+    cvar_t *fsRestrict;
+    cvar_t *password;
+    qboolean reportsMod = qfalse;
+    cvar_t *fsGameCvar;
+    const char *fsGame;
 
     strcpy(info, Cvar_InfoString(SERVER_STATUS_INFO_CVAR_FLAGS));
     Info_SetValueForKey(info, "challenge", Cmd_Argv(1));
 
-    cvar_t *const fsRestrict = Cvar_FindVar("fs_restrict");
+    fsRestrict = Cvar_FindVar("fs_restrict");
     if (fsRestrict != NULL && fsRestrict->value != 0.0f) {
-        Com_sprintf(restrictedKeywords, sizeof(restrictedKeywords),
-                    "demo %s", Info_ValueForKey(info, "sv_keywords"));
+        Com_sprintf(restrictedKeywords, sizeof(restrictedKeywords), "demo %s", Info_ValueForKey(info, "sv_keywords"));
         Info_SetValueForKey(info, "sv_keywords", restrictedKeywords);
     }
 
     status[0] = '\0';
-    int32_t statusLength = 0;
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
+    statusLength = 0;
+    for (clientNum = 0; clientNum < sv_maxclients->integer; ++clientNum) {
         client_t *const client = &svs.clients[clientNum];
+        int32_t lineLength;
         if (client->state < CS_CONNECTED)
             continue;
 
-        Com_sprintf(line, sizeof(line), "%i %i \"%s\"\n",
-                    SV_GetClientScore(client), client->ping, client->name);
-        const int32_t lineLength = (int32_t)strlen(line);
+        Com_sprintf(line, sizeof(line), "%i %i \"%s\"\n", SV_GetClientScore(client), client->ping, client->name);
+        lineLength = (int32_t)strlen(line);
         if (statusLength + lineLength > SERVER_STATUS_TEXT_APPEND_LIMIT)
             break;
 
@@ -195,39 +199,29 @@ void SVC_Status(netadr_t from)
     }
 
     if (sv_disableClientConsole->integer != 0) {
-        Info_SetValueForKey(info, "con_disabled",
-                            va("%i", sv_disableClientConsole->integer));
+        Info_SetValueForKey(info, "con_disabled", va("%i", sv_disableClientConsole->integer));
     }
 
-    cvar_t *const password = Cvar_FindVar("g_password");
-    Info_SetValueForKey(
-        info, "pswrd",
-        password != NULL && password->string != NULL &&
-                password->string[0] != '\0'
-            ? "1"
-            : "0");
+    password = Cvar_FindVar("g_password");
+    if (password != NULL && password->string != NULL && password->string[0] != '\0')
+        Info_SetValueForKey(info, "pswrd", "1");
+    else
+        Info_SetValueForKey(info, "pswrd", "0");
 
-    qboolean reportsMod = qfalse;
-    cvar_t *const fsGameCvar = Cvar_FindVar("fs_game");
-    const char *const fsGame =
-        fsGameCvar != NULL ? fsGameCvar->string : NULL;
-    if (sv_pure->integer == 0 ||
-        (fsGame != NULL && fsGame[0] != '\0')) {
+    fsGameCvar = Cvar_FindVar("fs_game");
+    fsGame = fsGameCvar != NULL ? fsGameCvar->string : NULL;
+    if (sv_pure->integer == 0 || (fsGame != NULL && fsGame[0] != '\0')) {
         reportsMod = qtrue;
     } else {
-        cvar_t *const referencedPakNames =
-            Cvar_FindVar("sv_referencedPakNames");
-        if (referencedPakNames != NULL &&
-            referencedPakNames->string != NULL &&
-            referencedPakNames->string[0] != '\0') {
+        cvar_t *const referencedPakNames = Cvar_FindVar("sv_referencedPakNames");
+        if (referencedPakNames != NULL && referencedPakNames->string != NULL && referencedPakNames->string[0] != '\0') {
+            int32_t pakCount;
+            int32_t pakIndex;
+
             Cmd_TokenizeString(referencedPakNames->string);
-            const int32_t pakCount = Cmd_Argc();
-            for (int32_t pakIndex = 0;
-                 pakIndex < pakCount;
-                 ++pakIndex) {
-                if (FS_idPak(
-                        Cmd_Argv(pakIndex), "main",
-                        fs_basegame->string) == qfalse) {
+            pakCount = Cmd_Argc();
+            for (pakIndex = 0; pakIndex < pakCount; ++pakIndex) {
+                if (FS_idPak(Cmd_Argv(pakIndex), "main", fs_basegame->string) == qfalse) {
                     reportsMod = qtrue;
                     break;
                 }
@@ -236,8 +230,7 @@ void SVC_Status(netadr_t from)
     }
     Info_SetValueForKey(info, "mod", va("%i", reportsMod));
 
-    NET_OutOfBandPrint(NS_SERVER, from, "statusResponse\n%s\n%s",
-                       info, status);
+    NET_OutOfBandPrint(NS_SERVER, from, "statusResponse\n%s\n%s", info, status);
 }
 
 /* Source: CoDUOMP.exe 0x004614e0..0x004616e3.
@@ -290,72 +283,70 @@ void SVC_GameCompleteStatus(netadr_t from)
  * through the maintained cvar API. */
 void SVC_Info(netadr_t from)
 {
-    int32_t privateClientCount = 0;
-    int32_t clientNum = 0;
-    for (; clientNum < sv_privateClients->integer; ++clientNum) {
+    int32_t privateClientCount;
+    int32_t clientNum;
+    int32_t connectedClientCount;
+    char info[SERVER_STATUS_INFO_BUFFER_SIZE];
+    int32_t publicClientSlots;
+    cvar_t *cvar;
+    const char *fsGame;
+    const char *value;
+    int32_t hardware;
+    qboolean reportsMod;
+
+    reportsMod = qfalse;
+    privateClientCount = 0;
+    for (clientNum = 0; clientNum < sv_privateClients->integer; ++clientNum) {
         if (svs.clients[clientNum].state >= CS_CONNECTED)
             ++privateClientCount;
     }
 
-    int32_t connectedClientCount = privateClientCount;
+    connectedClientCount = privateClientCount;
     for (; clientNum < sv_maxclients->integer; ++clientNum) {
         if (svs.clients[clientNum].state >= CS_CONNECTED)
             ++connectedClientCount;
     }
 
-    char info[SERVER_STATUS_INFO_BUFFER_SIZE];
     info[0] = '\0';
     Info_SetValueForKey(info, "challenge", Cmd_Argv(1));
-    Info_SetValueForKey(info, "protocol",
-                        va("%i", SERVER_PROTOCOL_VERSION));
+    Info_SetValueForKey(info, "protocol", va("%i", SERVER_PROTOCOL_VERSION));
     Info_SetValueForKey(info, "hostname", sv_hostname->string);
     Info_SetValueForKey(info, "mapname", sv_mapname->string);
 
     if (connectedClientCount != 0) {
-        Info_SetValueForKey(info, "clients",
-                            va("%i", connectedClientCount));
+        Info_SetValueForKey(info, "clients", va("%i", connectedClientCount));
     }
 
-    const int32_t publicClientSlots =
-        sv_maxclients->integer - sv_privateClients->integer +
-        privateClientCount;
+    publicClientSlots = sv_maxclients->integer - sv_privateClients->integer + privateClientCount;
     if (publicClientSlots > 0) {
-        Info_SetValueForKey(info, "sv_maxclients",
-                            va("%i", publicClientSlots));
+        Info_SetValueForKey(info, "sv_maxclients", va("%i", publicClientSlots));
     }
 
     Info_SetValueForKey(info, "gametype", g_gametype->string);
     if (sv_pure->integer != 0)
         Info_SetValueForKey(info, "pure", va("%i", sv_pure->integer));
     if (sv_minPing->integer != 0) {
-        Info_SetValueForKey(info, "minPing",
-                            va("%i", sv_minPing->integer));
+        Info_SetValueForKey(info, "minPing", va("%i", sv_minPing->integer));
     }
     if (sv_maxPing->integer != 0) {
-        Info_SetValueForKey(info, "maxPing",
-                            va("%i", sv_maxPing->integer));
+        Info_SetValueForKey(info, "maxPing", va("%i", sv_maxPing->integer));
     }
 
-    cvar_t *cvar = Cvar_FindVar("fs_game");
-    const char *const fsGame =
-        cvar != NULL && cvar->string != NULL ? cvar->string : "";
+    cvar = Cvar_FindVar("fs_game");
+    fsGame = cvar != NULL && cvar->string != NULL ? cvar->string : "";
     if (fsGame[0] != '\0')
         Info_SetValueForKey(info, "game", fsGame);
 
     if (sv_allowAnonymous->integer != 0) {
-        Info_SetValueForKey(info, "sv_allowAnonymous",
-                            va("%i", sv_allowAnonymous->integer));
+        Info_SetValueForKey(info, "sv_allowAnonymous", va("%i", sv_allowAnonymous->integer));
     }
 
     cvar = Cvar_FindVar("g_password");
-    if (cvar != NULL && cvar->string != NULL &&
-        cvar->string[0] != '\0') {
+    if (cvar != NULL && cvar->string != NULL && cvar->string[0] != '\0')
         Info_SetValueForKey(info, "pswrd", "1");
-    }
 
     cvar = Cvar_FindVar("scr_friendlyfire");
-    const char *value =
-        cvar != NULL && cvar->string != NULL ? cvar->string : "";
+    value = cvar != NULL && cvar->string != NULL ? cvar->string : "";
     if (coduo_compat_atoi(value) != 0)
         Info_SetValueForKey(info, "ff", value);
 
@@ -379,32 +370,24 @@ void SVC_Info(netadr_t from)
     if (coduo_compat_atoi(value) != 0)
         Info_SetValueForKey(info, "tnk", value);
 
-    const int32_t hardware = server_compat_info_hardware();
+    hardware = server_compat_info_hardware();
     Info_SetValueForKey(info, "hw", va("%i", hardware));
     Info_SetValueForKey(info, "pb", va("%i", sv_punkbuster->integer));
 
-    qboolean reportsMod = qfalse;
     if (sv_pure->integer == 0 || fsGame[0] != '\0') {
         reportsMod = qtrue;
     } else {
-        cvar_t *const referencedPakNames =
-            Cvar_FindVar("sv_referencedPakNames");
-        if (referencedPakNames != NULL &&
-            referencedPakNames->string != NULL &&
-            referencedPakNames->string[0] != '\0') {
+        cvar_t *const referencedPakNames = Cvar_FindVar("sv_referencedPakNames");
+        if (referencedPakNames != NULL && referencedPakNames->string != NULL && referencedPakNames->string[0] != '\0') {
             cvar_t *const baseGameCvar = Cvar_FindVar("fs_basegame");
-            const char *const baseGame =
-                baseGameCvar != NULL && baseGameCvar->string != NULL
-                    ? baseGameCvar->string
-                    : "";
+            const char *const baseGame = baseGameCvar != NULL && baseGameCvar->string != NULL ? baseGameCvar->string : "";
+            int32_t pakCount;
+            int32_t pakIndex;
 
             Cmd_TokenizeString(referencedPakNames->string);
-            const int32_t pakCount = Cmd_Argc();
-            for (int32_t pakIndex = 0;
-                 pakIndex < pakCount;
-                 ++pakIndex) {
-                if (FS_idPak(
-                        Cmd_Argv(pakIndex), "main", baseGame) == qfalse) {
+            pakCount = Cmd_Argc();
+            for (pakIndex = 0; pakIndex < pakCount; ++pakIndex) {
+                if (FS_idPak(Cmd_Argv(pakIndex), "main", baseGame) == qfalse) {
                     reportsMod = qtrue;
                     break;
                 }
@@ -447,45 +430,35 @@ void SVC_RemoteCommand(netadr_t from)
     char commandBuffer[SERVER_RCON_COMMAND_BUFFER_SIZE];
 
     const uint32_t now = Com_Milliseconds();
-    const int32_t elapsed =
-        (int32_t)(now - sv_lastRemoteCommandTime);
-    if (sv_lastRemoteCommandTime != 0 &&
-        elapsed < SERVER_RCON_THROTTLE_MSEC) {
+    qboolean validPassword;
+    const int32_t elapsed = (int32_t)(now - sv_lastRemoteCommandTime);
+    if (sv_lastRemoteCommandTime != 0 && elapsed < SERVER_RCON_THROTTLE_MSEC) {
         return;
     }
     sv_lastRemoteCommandTime = now;
 
-    qboolean validPassword = qfalse;
-    if (sv_rconPassword->string[0] != '\0' &&
-        strcmp(Cmd_Argv(1), sv_rconPassword->string) == 0) {
-        validPassword = qtrue;
-        Com_Printf("Rcon from %s:\n%s\n", NET_AdrToString(from),
-                   Cmd_Argv(2));
+    if (!strlen(sv_rconPassword->string) || strcmp(Cmd_Argv(1), sv_rconPassword->string)) {
+        validPassword = qfalse;
+        Com_Printf("Bad rcon from %s:\n%s\n", NET_AdrToString(from), Cmd_Argv(2));
     } else {
-        Com_Printf("Bad rcon from %s:\n%s\n", NET_AdrToString(from),
-                   Cmd_Argv(2));
+        validPassword = qtrue;
+        Com_Printf("Rcon from %s:\n%s\n", NET_AdrToString(from), Cmd_Argv(2));
     }
 
     svs.redirectAddress = from;
-    Com_BeginRedirect(redirectBuffer, SERVER_RCON_REDIRECT_BUFFER_SIZE,
-                      SV_FlushRedirect);
+    Com_BeginRedirect(redirectBuffer, SERVER_RCON_REDIRECT_BUFFER_SIZE, SV_FlushRedirect);
 
-    if (sv_rconPassword->string[0] == '\0') {
+    if (!strlen(sv_rconPassword->string)) {
         Com_Printf("No rconpassword set on the server.\n");
     } else if (validPassword == qfalse) {
         Com_Printf("Bad rconpassword.\n");
     } else {
         int32_t commandLength = 0;
         const int32_t argumentCount = Cmd_Argc();
-        for (int32_t argument = 2;
-             argument < argumentCount;
-             ++argument) {
-            commandLength = Com_AddToString(
-                Cmd_Argv(argument), commandBuffer, commandLength,
-                SERVER_RCON_COMMAND_BUFFER_SIZE, qtrue);
-            commandLength = Com_AddToString(
-                " ", commandBuffer, commandLength,
-                SERVER_RCON_COMMAND_BUFFER_SIZE, qfalse);
+        int32_t argument;
+        for (argument = 2; argument < argumentCount; ++argument) {
+            commandLength = Com_AddToString(Cmd_Argv(argument), commandBuffer, commandLength, SERVER_RCON_COMMAND_BUFFER_SIZE, qtrue);
+            commandLength = Com_AddToString(" ", commandBuffer, commandLength, SERVER_RCON_COMMAND_BUFFER_SIZE, qfalse);
         }
 
         if (commandLength < SERVER_RCON_COMMAND_BUFFER_SIZE) {
@@ -508,6 +481,11 @@ void SVC_RemoteCommand(netadr_t from)
  * normal connectionless parsing, as in the originals. */
 void SV_ConnectionlessPacket(netadr_t from, msg_t *message)
 {
+    const char *commandText;
+    const char *command;
+    const char *packetData;
+    int32_t payloadLength;
+
     message->readcount = 0;
     message->bit = 0;
     if (message->cursize >= SERVER_CONNECTIONLESS_MARKER_SIZE)
@@ -519,36 +497,29 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *message)
         NetProf_AddPacket(&svs.netProfile->send, message->cursize, qfalse);
     }
 
-    const char *const packetData =
-        (const char *)message->data + SERVER_CONNECTIONLESS_MARKER_SIZE;
-    const int32_t payloadLength =
-        message->cursize - SERVER_CONNECTIONLESS_MARKER_SIZE;
+    packetData = (const char *)message->data + SERVER_CONNECTIONLESS_MARKER_SIZE;
+    payloadLength = message->cursize - SERVER_CONNECTIONLESS_MARKER_SIZE;
 
     /* NOT_FROM_ORIGINAL_SOURCE: gate every prefix comparison by the received
      * payload length; packet contents and protocol bytes remain unchanged. */
-    if (payloadLength >= SERVER_PUNKBUSTER_PREFIX_LENGTH &&
-        Q_stricmpn(packetData, "pb_",
-                   SERVER_PUNKBUSTER_PREFIX_LENGTH) == 0) {
+    if (payloadLength >= SERVER_PUNKBUSTER_PREFIX_LENGTH && Q_stricmpn(packetData, "pb_", SERVER_PUNKBUSTER_PREFIX_LENGTH) == 0) {
         server_compat_handle_pb_packet(from, message);
         return;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: a failed transform leaves its result
      * unpublished, so discard it before command tokenization. */
-    if (payloadLength >= SERVER_CONNECT_PREFIX_LENGTH &&
-        Q_strncmp(packetData, "connect", SERVER_CONNECT_PREFIX_LENGTH) == 0 &&
-        Huff_Decompress(message,
-                        SERVER_CONNECT_COMPRESSED_PAYLOAD_OFFSET) == qfalse) {
+    if (payloadLength >= SERVER_CONNECT_PREFIX_LENGTH && Q_strncmp(packetData, "connect", SERVER_CONNECT_PREFIX_LENGTH) == 0 &&
+        Huff_Decompress(message, SERVER_CONNECT_COMPRESSED_PAYLOAD_OFFSET) == qfalse) {
         return;
     }
 
-    const char *const commandText = MSG_ReadStringLine(message);
+    commandText = MSG_ReadStringLine(message);
     Cmd_TokenizeString(commandText);
-    const char *const command = Cmd_Argv(0);
+    command = Cmd_Argv(0);
 
     if (sv_packet_info->integer != 0) {
-        Com_Printf("SV packet %s : %s\n", NET_AdrToString(from),
-                   command);
+        Com_Printf("SV packet %s : %s\n", NET_AdrToString(from), command);
     }
 
     if (Q_stricmp(command, "getstatus") == 0) {
@@ -562,19 +533,14 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *message)
     } else if (Q_stricmp(command, "getchallenge") == 0) {
         SV_GetChallenge(from);
     } else if (Q_stricmp(command, "connect") == 0) {
-        PB_InvokeEventCallback(
-            NET_IsLocalAddress(from) != qfalse
-                ? "localhost"
-                : NET_AdrToString(from),
-            message->data);
+        PB_InvokeEventCallback(NET_IsLocalAddress(from) != qfalse ? "localhost" : NET_AdrToString(from), message->data);
         SV_DirectConnect(from);
     } else if (Q_stricmp(command, "ipAuthorize") == 0) {
         SV_AuthorizeIpPacket(from);
     } else if (Q_stricmp(command, "rcon") == 0) {
         SVC_RemoteCommand(from);
     } else if (Q_stricmp(command, "disconnect") != 0) {
-        Com_DPrintf("bad connectionless packet from %s:\n%s\n",
-                    NET_AdrToString(from), commandText);
+        Com_DPrintf("bad connectionless packet from %s:\n%s\n", NET_AdrToString(from), commandText);
     }
 }
 
@@ -585,6 +551,11 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *message)
  * the translated-port repair below; qport selects the client channel. */
 void SV_PacketEvent(netadr_t from, msg_t *message)
 {
+    int32_t qport;
+    client_t *client;
+    int32_t clientNum;
+    int32_t reliableBacklog;
+
     if (message->cursize >= SERVER_CONNECTIONLESS_MARKER_SIZE) {
         int32_t marker;
         memcpy(&marker, message->data, sizeof(marker));
@@ -594,8 +565,7 @@ void SV_PacketEvent(netadr_t from, msg_t *message)
         }
     }
 
-    com_skelTimeStamp = (int32_t)(
-        (uint32_t)com_skelTimeStamp + 1u);
+    com_skelTimeStamp = (int32_t)((uint32_t)com_skelTimeStamp + 1u);
     if (com_skelTimeStamp == 0)
         ++com_skelTimeStamp;
 
@@ -604,22 +574,16 @@ void SV_PacketEvent(netadr_t from, msg_t *message)
     message->bit = 0;
     if (message->cursize >= SERVER_CONNECTIONLESS_MARKER_SIZE)
         message->readcount = SERVER_CONNECTIONLESS_MARKER_SIZE;
-    const int32_t qport = MSG_ReadShort(message) & 0xffff;
+    qport = MSG_ReadShort(message) & 0xffff;
 
-    client_t *client = svs.clients;
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum, ++client) {
-        if (client->state == CS_FREE ||
-            NET_CompareBaseAdr(from, client->netchan.remoteAddress) ==
-                qfalse ||
+    for (clientNum = 0, client = svs.clients; clientNum < sv_maxclients->integer; ++clientNum, ++client) {
+        if (client->state == CS_FREE || NET_CompareBaseAdr(from, client->netchan.remoteAddress) == qfalse ||
             client->netchan.qport != qport) {
             continue;
         }
 
         if (client->netchan.remoteAddress.port != from.port) {
-            Com_Printf(
-                "SV_ReadPackets: fixing up a translated port\n");
+            Com_Printf("SV_ReadPackets: fixing up a translated port\n");
             client->netchan.remoteAddress.port = from.port;
         }
 
@@ -628,36 +592,29 @@ void SV_PacketEvent(netadr_t from, msg_t *message)
             client->messageAcknowledge = MSG_ReadLong(message);
             if (client->messageAcknowledge >= 0) {
                 client->reliableAcknowledge = MSG_ReadLong(message);
-                const int32_t reliableBacklog = (int32_t)(
-                    (uint32_t)client->reliableSequence -
-                    (uint32_t)client->reliableAcknowledge);
+                reliableBacklog = (int32_t)((uint32_t)client->reliableSequence - (uint32_t)client->reliableAcknowledge);
                 /* NOT_FROM_ORIGINAL_SOURCE: a client acknowledges only
                  * commands already sent, so a backlog below zero (an
                  * acknowledgement ahead of the sequence or far enough behind
                  * to wrap) is treated like an overfull one. Gamestate resends
                  * replay the backlog one command at a time. */
-                if (reliableBacklog >= 0 &&
-                    reliableBacklog < MAX_RELIABLE_COMMANDS) {
-                    SV_Netchan_Decode(
-                        client, message->data + message->readcount,
-                        message->cursize - message->readcount);
+                if (reliableBacklog < 0 || reliableBacklog >= MAX_RELIABLE_COMMANDS) {
+                    client->reliableAcknowledge = client->reliableSequence;
+                } else {
+                    SV_Netchan_Decode(client, message->data + message->readcount, message->cursize - message->readcount);
                     if (client->state != CS_ZOMBIE) {
                         client->lastPacketTime = svs.realTime;
                         SV_ExecuteClientMessage(client, message);
                     }
-                } else {
-                    client->reliableAcknowledge =
-                        client->reliableSequence;
                 }
             }
         }
 
-        sv_frameRunning = qfalse;
-        Hunk_ClearTempMemory();
-        return;
+        goto frameEnd;
     }
 
     NET_OutOfBandPrint(NS_SERVER, from, "disconnect");
+frameEnd:
     sv_frameRunning = qfalse;
     Hunk_ClearTempMemory();
 }

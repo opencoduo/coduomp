@@ -87,21 +87,23 @@ void NET_Sleep(int32_t milliseconds);
  * mins/maxs at +0x108/+0x114. */
 void SV_CreateBaseline(void)
 {
-    for (int32_t entityNum = 1;
-         entityNum < sv_numGentities;
-         ++entityNum) {
+    int32_t entityNum;
+
+    for (entityNum = 1; entityNum < sv_numGentities; ++entityNum) {
         sharedEntity_t *gentity = SV_GentityNum(entityNum);
+        archivedEntity_t *baseline;
+        int32_t axis;
+
         if (gentity->linked == qfalse) {
             continue;
         }
 
         gentity->entityState.number = entityNum;
-        archivedEntity_t *baseline =
-            &sv_entities[entityNum].baseline;
+        baseline = &sv_entities[entityNum].baseline;
         baseline->state = gentity->entityState;
         baseline->svFlags = (int32_t)gentity->svFlags;
         baseline->singleClient = gentity->singleClient;
-        for (int32_t axis = 0; axis < 3; ++axis) {
+        for (axis = 0; axis < 3; ++axis) {
             baseline->absmin[axis] = gentity->absMin[axis];
             baseline->absmax[axis] = gentity->absMax[axis];
         }
@@ -118,11 +120,9 @@ void SV_BoundMaxClients(int32_t minimumClientCount)
     sv_maxclients->modified = qfalse;
 
     if (sv_maxclients->integer < minimumClientCount) {
-        (void)Cvar_Set2("sv_maxclients", va("%i", minimumClientCount),
-                        qtrue);
+        (void)Cvar_Set2("sv_maxclients", va("%i", minimumClientCount), qtrue);
     } else if (sv_maxclients->integer > MAX_CLIENTS) {
-        (void)Cvar_Set2("sv_maxclients", va("%i", MAX_CLIENTS),
-                        qtrue);
+        (void)Cvar_Set2("sv_maxclients", va("%i", MAX_CLIENTS), qtrue);
     }
 }
 
@@ -133,31 +133,22 @@ void SV_BoundMaxClients(int32_t minimumClientCount)
 void SV_Startup(void)
 {
     if (svs.initialized != qfalse) {
-        Com_Error(ERR_FATAL,
-                  "\x15" "SV_Startup: svs.initialized");
+        Com_Error(ERR_FATAL, "\x15" "SV_Startup: svs.initialized");
     }
 
     SV_BoundMaxClients(SERVER_MIN_CLIENTS);
 
-    const int32_t clientCount = sv_maxclients->integer;
-    svs.clients = calloc(1, (size_t)clientCount * sizeof(*svs.clients));
+    svs.clients = calloc(1, (size_t)sv_maxclients->integer * sizeof(*svs.clients));
     if (svs.clients == NULL) {
-        Com_Error(ERR_FATAL,
-                  "\x15" "SV_Startup: unable to allocate svs.clients");
+        Com_Error(ERR_FATAL, "\x15" "SV_Startup: unable to allocate svs.clients");
     }
 
     if (dedicated->integer != 0) {
-        svs.numEntityStateSnapshots =
-            clientCount * SERVER_DEDICATED_ENTITY_SNAPSHOTS_PER_CLIENT;
-        svs.numClientSnapshots =
-            clientCount * clientCount *
-            SERVER_DEDICATED_CLIENT_SNAPSHOTS_PER_PAIR;
+        svs.numEntityStateSnapshots = sv_maxclients->integer * SERVER_DEDICATED_ENTITY_SNAPSHOTS_PER_CLIENT;
+        svs.numClientSnapshots = sv_maxclients->integer * sv_maxclients->integer * SERVER_DEDICATED_CLIENT_SNAPSHOTS_PER_PAIR;
     } else {
-        svs.numEntityStateSnapshots =
-            clientCount * SERVER_LOCAL_ENTITY_SNAPSHOTS_PER_CLIENT;
-        svs.numClientSnapshots =
-            clientCount * clientCount *
-            SERVER_LOCAL_CLIENT_SNAPSHOTS_PER_PAIR;
+        svs.numEntityStateSnapshots = sv_maxclients->integer * SERVER_LOCAL_ENTITY_SNAPSHOTS_PER_CLIENT;
+        svs.numClientSnapshots = sv_maxclients->integer * sv_maxclients->integer * SERVER_LOCAL_CLIENT_SNAPSHOTS_PER_PAIR;
     }
 
     svs.initialized = qtrue;
@@ -171,67 +162,58 @@ void SV_Startup(void)
  * Hunk_FreeTempMemory; the maintained source retains their owning calls. */
 void SV_ChangeMaxClients(void)
 {
-    int32_t preservedClientCount = 0;
-    const int32_t oldMaxClients = sv_maxclients->integer;
+    int32_t oldMaxClients;
+    int32_t i;
+    client_t *oldClients;
+    int32_t count;
 
-    for (int32_t clientNum = 0;
-         clientNum < oldMaxClients;
-         ++clientNum) {
-        if (svs.clients[clientNum].state >= CS_CONNECTED &&
-            preservedClientCount < clientNum) {
-            preservedClientCount = clientNum;
+    count = 0;
+    for (i = 0; i < sv_maxclients->integer; i++) {
+        if (svs.clients[i].state >= CS_CONNECTED) {
+            if (i > count)
+                count = i;
         }
     }
-    ++preservedClientCount;
+    count++;
 
-    SV_BoundMaxClients(preservedClientCount);
+    oldMaxClients = sv_maxclients->integer;
+
+    SV_BoundMaxClients(count);
     if (sv_maxclients->integer == oldMaxClients) {
         return;
     }
 
-    client_t *oldClients = Hunk_AllocateTempMemoryInternal(
-        (size_t)preservedClientCount * sizeof(*oldClients));
-    for (int32_t clientNum = 0;
-         clientNum < preservedClientCount;
-         ++clientNum) {
-        if (svs.clients[clientNum].state >= CS_CONNECTED) {
-            oldClients[clientNum] = svs.clients[clientNum];
+    oldClients = Hunk_AllocateTempMemoryInternal((size_t)count * sizeof(*oldClients));
+    for (i = 0; i < count; i++) {
+        if (svs.clients[i].state >= CS_CONNECTED) {
+            oldClients[i] = svs.clients[i];
         } else {
-            memset(&oldClients[clientNum], 0, sizeof(oldClients[clientNum]));
+            memset(&oldClients[i], 0, sizeof(oldClients[i]));
         }
     }
 
     free(svs.clients);
-    const int32_t newMaxClients = sv_maxclients->integer;
-    svs.clients = calloc(1, (size_t)newMaxClients * sizeof(*svs.clients));
-    if (svs.clients == NULL) {
-        Com_Error(ERR_FATAL,
-                  "\x15" "SV_Startup: unable to allocate svs.clients");
-    }
-    memset(svs.clients, 0,
-           (size_t)newMaxClients * sizeof(*svs.clients));
 
-    for (int32_t clientNum = 0;
-         clientNum < preservedClientCount;
-         ++clientNum) {
-        if (oldClients[clientNum].state >= CS_CONNECTED) {
-            svs.clients[clientNum] = oldClients[clientNum];
+    svs.clients = calloc(1, (size_t)sv_maxclients->integer * sizeof(*svs.clients));
+    if (svs.clients == NULL) {
+        Com_Error(ERR_FATAL, "\x15" "SV_Startup: unable to allocate svs.clients");
+    }
+    memset(svs.clients, 0, (size_t)sv_maxclients->integer * sizeof(*svs.clients));
+
+    for (i = 0; i < count; i++) {
+        if (oldClients[i].state >= CS_CONNECTED) {
+            svs.clients[i] = oldClients[i];
         }
     }
+
     Hunk_FreeTempMemory(oldClients);
 
     if (dedicated->integer != 0) {
-        svs.numEntityStateSnapshots =
-            newMaxClients * SERVER_DEDICATED_ENTITY_SNAPSHOTS_PER_CLIENT;
-        svs.numClientSnapshots =
-            newMaxClients * newMaxClients *
-            SERVER_DEDICATED_CLIENT_SNAPSHOTS_PER_PAIR;
+        svs.numEntityStateSnapshots = sv_maxclients->integer * SERVER_DEDICATED_ENTITY_SNAPSHOTS_PER_CLIENT;
+        svs.numClientSnapshots = sv_maxclients->integer * sv_maxclients->integer * SERVER_DEDICATED_CLIENT_SNAPSHOTS_PER_PAIR;
     } else {
-        svs.numEntityStateSnapshots =
-            newMaxClients * SERVER_LOCAL_ENTITY_SNAPSHOTS_PER_CLIENT;
-        svs.numClientSnapshots =
-            newMaxClients * newMaxClients *
-            SERVER_LOCAL_CLIENT_SNAPSHOTS_PER_PAIR;
+        svs.numEntityStateSnapshots = sv_maxclients->integer * SERVER_LOCAL_ENTITY_SNAPSHOTS_PER_CLIENT;
+        svs.numClientSnapshots = sv_maxclients->integer * sv_maxclients->integer * SERVER_LOCAL_CLIENT_SNAPSHOTS_PER_PAIR;
     }
 }
 
@@ -284,11 +266,11 @@ void SV_SetExpectedHunkUsage(const char *mapBspPath)
  * rather than by an invalid cross-object byte span. */
 void SV_ClearServer(void)
 {
-    for (int32_t index = 0;
-         index < MAX_CONFIGSTRINGS;
-         ++index) {
-        if (sv_configstrings[index] != NULL)
-            Z_FreeInternal(sv_configstrings[index]);
+    int32_t i;
+
+    for (i = 0; i < MAX_CONFIGSTRINGS; i++) {
+        if (sv_configstrings[i])
+            Z_FreeInternal(sv_configstrings[i]);
     }
 
     memset(&sv, 0, sizeof(sv));
@@ -344,32 +326,26 @@ void SV_InitCvar(void)
  * lifecycle. Only the five target boundaries documented above are adapters. */
 void SV_SpawnServer(const char *serverName)
 {
+    int32_t i;
+    client_t *cl;
     int32_t mapChecksum;
     char systemInfo[SERVER_SYSTEMINFO_BUFFER_SIZE];
     qboolean restarting;
 
-    XModelEnforceExist(
-        Cvar_Get("cl_xmodelcheck", "0", SERVER_XMODEL_CHECK_FLAGS)->integer);
+    XModelEnforceExist(Cvar_Get("cl_xmodelcheck", "0", SERVER_XMODEL_CHECK_FLAGS)->integer);
     (void)Cvar_Get("g_gametype", "dm", SERVER_GAMETYPE_FLAGS);
 
     if (Cvar_VariableValue("sv_running") != 0.0f) {
         /* The raw match-state value is kept and passed on to
          * SV_InitGameProgs (0x0045fabe store, 0x0046002f push). */
-        restarting = (qboolean)(int32_t)VM_Call(sv_gameVM, GAME_GET_MATCH_STATE,
-                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        if (restarting != qfalse) {
+        restarting = (qboolean)(int32_t)VM_Call(sv_gameVM, GAME_GET_MATCH_STATE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (restarting) {
             Cvar_Set("g_gametype", sv_gametypeNormalizeBuffer);
         }
 
-        for (int32_t clientNum = 0;
-             clientNum < sv_maxclients->integer;
-             ++clientNum) {
-            client_t *const client = &svs.clients[clientNum];
-            if (client->state >= CS_PRIMED) {
-                NET_OutOfBandPrint(
-                    NS_SERVER, client->netchan.remoteAddress,
-                    "loadingnewmap\n%s\n%s", serverName,
-                    g_gametype->string);
+        for (i = 0, cl = svs.clients; i < sv_maxclients->integer; i++, cl++) {
+            if (cl->state >= CS_PRIMED) {
+                NET_OutOfBandPrint(NS_SERVER, cl->netchan.remoteAddress, "loadingnewmap\n%s\n%s", serverName, g_gametype->string);
             }
         }
         NET_Sleep(SERVER_LOADING_RECONNECT_DELAY_MSEC);
@@ -395,10 +371,8 @@ void SV_SpawnServer(const char *serverName)
     FS_Restart(sv.gamestateChecksumFeed);
     FS_RefreshLookupCache();
 
-    for (int32_t index = 0;
-         index < MAX_CONFIGSTRINGS;
-         ++index) {
-        sv_configstrings[index] = CopyStringInternal("");
+    for (i = 0; i < MAX_CONFIGSTRINGS; i++) {
+        sv_configstrings[i] = CopyStringInternal("");
     }
 
     if (Cvar_VariableValue("sv_running") == 0.0f) {
@@ -412,12 +386,9 @@ void SV_SpawnServer(const char *serverName)
     }
 
     SV_InitCvar();
-    svs.entityStateSnapshots = Hunk_AllocInternal(
-        (size_t)svs.numEntityStateSnapshots *
-        sizeof(*svs.entityStateSnapshots));
+    svs.entityStateSnapshots = Hunk_AllocInternal((size_t)svs.numEntityStateSnapshots * sizeof(*svs.entityStateSnapshots));
     svs.nextEntityStateSnapshot = 0;
-    svs.clientSnapshots = Hunk_AllocInternal(
-        (size_t)svs.numClientSnapshots * sizeof(*svs.clientSnapshots));
+    svs.clientSnapshots = Hunk_AllocInternal((size_t)svs.numClientSnapshots * sizeof(*svs.clientSnapshots));
     svs.nextClientSnapshot = 0;
     SV_InitArchivedSnapshot();
     svs.snapFlagServerBit ^= SERVER_SNAPSHOT_RESTART_FLAG;
@@ -439,14 +410,11 @@ void SV_SpawnServer(const char *serverName)
     sv.state = SS_LOADING;
     Cvar_Set("sv_serverRestarting", "1");
 
-    Com_LoadSoundAliases(va("maps/mp/%s.bsp", serverName),
-                         SND_ALIAS_BANK_GAME);
+    Com_LoadSoundAliases(va("maps/mp/%s.bsp", serverName), SND_ALIAS_BANK_GAME);
     XAnimSetUser(XANIM_USER_SERVER);
     SV_InitGameProgs(restarting);
 
-    for (int32_t frame = 0;
-         frame < SERVER_RESTART_WARMUP_FRAMES;
-         ++frame) {
+    for (i = 0; i < SERVER_RESTART_WARMUP_FRAMES; i++) {
         svs.realTime += SERVER_RESTART_WARMUP_MSEC;
         svs.time += SERVER_RESTART_WARMUP_MSEC;
         SV_RunFrame();
@@ -454,49 +422,41 @@ void SV_SpawnServer(const char *serverName)
 
     SV_CreateBaseline();
 
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
-        client_t *const client = &svs.clients[clientNum];
-        if (client->state >= CS_CONNECTED) {
-            const intptr_t reject =
-                VM_Call(sv_gameVM, GAME_CLIENT_CONNECT,
-                        clientNum, client->scriptId,
-                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            if (reject == 0) {
-                client->state = CS_CONNECTED;
+    for (i = 0; i < sv_maxclients->integer; i++) {
+        if (svs.clients[i].state >= CS_CONNECTED) {
+            intptr_t reject;
+
+            reject = VM_Call(sv_gameVM, GAME_CLIENT_CONNECT, i, svs.clients[i].scriptId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            if (reject) {
+                SV_DropClient(&svs.clients[i], (const char *)reject);
             } else {
-                SV_DropClient(client, (const char *)reject);
+                svs.clients[i].state = CS_CONNECTED;
             }
         }
     }
 
-    if (sv_pure->integer == 0) {
-        Cvar_Set("sv_paks", "");
-        Cvar_Set("sv_pakNames", "");
-    } else {
+    if (sv_pure->integer) {
         const char *const loadedPakChecksums = FS_LoadedPakChecksums();
         Cvar_Set("sv_paks", loadedPakChecksums);
-        if (loadedPakChecksums[0] == '\0') {
+        if (strlen(loadedPakChecksums) == 0) {
             Com_Printf("WARNING: sv_pure set but no PK3 files loaded\n");
         }
         Cvar_Set("sv_pakNames", FS_LoadedPakNames());
+    } else {
+        Cvar_Set("sv_paks", "");
+        Cvar_Set("sv_pakNames", "");
     }
     Cvar_Set("sv_referencedPaks", FS_ReferencedPakChecksums());
     Cvar_Set("sv_referencedPakNames", FS_ReferencedPakNames());
 
-    Q_strncpyz(systemInfo, Cvar_InfoString_Big(CVAR_SYSTEMINFO_SYNC_MASK),
-               sizeof(systemInfo));
+    Q_strncpyz(systemInfo, Cvar_InfoString_Big(CVAR_SYSTEMINFO_SYNC_MASK), sizeof(systemInfo));
     cvar_modifiedFlags &= ~CVAR_SYSTEMINFO_SYNC_MASK;
     SV_SetConfigstring(CS_SYSTEMINFO, systemInfo);
 
-    SV_SetConfigstring(CS_SERVERINFO,
-                       Cvar_InfoString(CVAR_SERVERINFO_SYNC_MASK));
+    SV_SetConfigstring(CS_SERVERINFO, Cvar_InfoString(CVAR_SERVERINFO_SYNC_MASK));
     cvar_modifiedFlags &= ~CVAR_SERVERINFO_SYNC_MASK;
 
-    Cvar_SetConfigstringValues(CS_CONFIGVALUE_NAMES,
-                               CS_CONFIGVALUE_COUNT,
-                               CVAR_SYSTEMINFO_KEY_VALUE_SYNC_MASK);
+    Cvar_SetConfigstringValues(CS_CONFIGVALUE_NAMES, CS_CONFIGVALUE_COUNT, CVAR_SYSTEMINFO_KEY_VALUE_SYNC_MASK);
     cvar_modifiedFlags &= ~CVAR_SYSTEMINFO_KEY_VALUE_SYNC_MASK;
 
     sv.state = SS_GAME;
@@ -504,8 +464,5 @@ void SV_SpawnServer(const char *serverName)
     Cvar_Set("sv_serverRestarting", "0");
     Com_Printf("-----------------------------------\n");
 
-    server_compat_notify_punkbuster_state(
-        Cvar_VariableString("sv_punkbuster")[0] == '1'
-            ? qtrue
-            : qfalse);
+    server_compat_notify_punkbuster_state(Cvar_VariableString("sv_punkbuster")[0] == '1' ? qtrue : qfalse);
 }

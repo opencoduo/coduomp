@@ -165,55 +165,48 @@ void SV_AddArchivedEntToSnapshot(
  * Name: exact same-module Mac symbol SV_AddEntitiesVisibleFromPoint. The
  * lastCluster equality below is unusual but literal: both this function and
  * SV_inSnapshot use that exact comparison in the Windows executable. */
-void SV_AddEntitiesVisibleFromPoint(
-    const vec3_t origin, int32_t clientNum,
-    snapshotEntityNumbers_t *entityNumbers)
+void SV_AddEntitiesVisibleFromPoint(const vec3_t origin, int32_t clientNum, snapshotEntityNumbers_t *entityNumbers)
 {
     const int32_t viewLeaf = CM_PointLeafnum(origin);
     const int32_t viewArea = CM_LeafArea(viewLeaf);
+    const uint8_t *pvs;
+    uint32_t fogDistanceBits;
+    float fogDistanceSquared;
+    int32_t entityNum;
     if (viewArea < 0)
         return;
 
-    const uint8_t *const pvs =
-        CM_ClusterPVS(CM_LeafCluster(viewLeaf));
-    const uint32_t fogDistanceBits = (uint32_t)VM_Call(
-        sv_gameVM, GAME_GET_FOG_OPAQUE_DIST_SQ_BITS,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    float fogDistanceSquared;
-    memcpy(&fogDistanceSquared, &fogDistanceBits,
-           sizeof(fogDistanceSquared));
+    pvs = CM_ClusterPVS(CM_LeafCluster(viewLeaf));
+    fogDistanceBits = (uint32_t)VM_Call(sv_gameVM, GAME_GET_FOG_OPAQUE_DIST_SQ_BITS, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    memcpy(&fogDistanceSquared, &fogDistanceBits, sizeof(fogDistanceSquared));
     if (fogDistanceSquared == FLT_MAX)
         fogDistanceSquared = 0.0f;
 
-    for (int32_t entityNum = 0;
-         entityNum < sv_numGentities;
-         ++entityNum) {
+    for (entityNum = 0; entityNum < sv_numGentities; ++entityNum) {
         sharedEntity_t *gentity = SV_GentityNum(entityNum);
+        svEntity_t *serverEntity;
+        int32_t clusterIndex;
+        int32_t testCluster;
 
         if (gentity->linked == qfalse)
             continue;
 
-        if (gentity->entityState.eType == ET_SOUND_BLEND &&
-            gentity->entityState.otherEntityNum != ENTITYNUM_NONE) {
-            gentity =
-                SV_GentityNum(gentity->entityState.otherEntityNum);
+        if (gentity->entityState.eType == ET_SOUND_BLEND && gentity->entityState.otherEntityNum != ENTITYNUM_NONE) {
+            gentity = SV_GentityNum(gentity->entityState.otherEntityNum);
         }
 
         if ((gentity->svFlags & SVF_NOCLIENT) != 0)
             continue;
-        if ((gentity->svFlags & SVF_SINGLECLIENT) != 0 &&
-            gentity->singleClient != clientNum) {
+        if ((gentity->svFlags & SVF_SINGLECLIENT) != 0 && gentity->singleClient != clientNum) {
             continue;
         }
-        if ((gentity->svFlags & SVF_NOTSINGLECLIENT) != 0 &&
-            gentity->singleClient == clientNum) {
+        if ((gentity->svFlags & SVF_NOTSINGLECLIENT) != 0 && gentity->singleClient == clientNum) {
             continue;
         }
         if (entityNum == clientNum)
             continue;
 
-        if ((gentity->svFlags &
-             SVF_VISIBILITY_BYPASS_MASK) != 0) {
+        if ((gentity->svFlags & SVF_VISIBILITY_BYPASS_MASK) != 0) {
             SV_AddEntToSnapshot(entityNum, entityNumbers);
             continue;
         }
@@ -223,43 +216,37 @@ void SV_AddEntitiesVisibleFromPoint(
              * the sign of the wrapped dword (Windows 0x004648df, Linux
              * 0x08096d25). The former Windows recovery used a relational
              * comparison, which differs when the signed clock wraps. */
-            if (gentity->soundTime < 0 ||
-                gentity->soundTime - svs.time >= 0) {
+            if (gentity->soundTime < 0 || gentity->soundTime - svs.time >= 0) {
                 SV_AddEntToSnapshot(entityNum, entityNumbers);
                 continue;
             }
             gentity->soundTime = 0;
         }
 
-        svEntity_t *const serverEntity =
-            SV_SvEntityForGentity(gentity);
+        serverEntity = SV_SvEntityForGentity(gentity);
 
         /* Vehicle type and packed occupant state use the shared surface/type lane. */
-        if (gentity->entityState.eType == ET_PLAYER &&
-            (gentity->entityState.eFlags &
-             SV_ENTITY_EFLAG_IN_VEHICLE) != 0 &&
-            SV_GentityNum(gentity->ownerNum)
-                    ->entityState.vehicleType == SV_HIDDEN_VEHICLE_TYPE &&
-            (gentity->entityState.vehicleAnimState &
-             SV_VEHICLE_SEAT_MASK) == SV_HIDDEN_VEHICLE_SEAT) {
-            continue;
+        if (gentity->entityState.eType == ET_PLAYER && (gentity->entityState.eFlags & SV_ENTITY_EFLAG_IN_VEHICLE) != 0) {
+            switch (SV_GentityNum(gentity->ownerNum)->entityState.vehicleType) {
+            case SV_HIDDEN_VEHICLE_TYPE:
+                if ((gentity->entityState.vehicleAnimState & SV_VEHICLE_SEAT_MASK) == SV_HIDDEN_VEHICLE_SEAT)
+                    continue;
+                break;
+            }
         }
 
-        if (CM_AreasConnected(viewArea, serverEntity->areaNum) ==
-                qfalse &&
-            CM_AreasConnected(viewArea, serverEntity->areaNum2) ==
-                qfalse) {
+        if (CM_AreasConnected(viewArea, serverEntity->areaNum) == qfalse &&
+            CM_AreasConnected(viewArea, serverEntity->areaNum2) == qfalse) {
             continue;
         }
         if (serverEntity->numClusters == 0)
             continue;
 
-        int32_t clusterIndex = 0;
-        int32_t testCluster = 0;
+        testCluster = 0;
+        clusterIndex = 0;
         while (clusterIndex < serverEntity->numClusters) {
             testCluster = serverEntity->clusterNums[clusterIndex];
-            if ((pvs[testCluster >> 3] &
-                 (1u << (testCluster & 7))) != 0) {
+            if ((pvs[testCluster >> 3] & (1u << (testCluster & 7))) != 0) {
                 break;
             }
             ++clusterIndex;
@@ -270,9 +257,7 @@ void SV_AddEntitiesVisibleFromPoint(
                 continue;
 
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            while (testCluster <= serverEntity->lastCluster &&
-                   (pvs[testCluster >> 3] &
-                    (1u << (testCluster & 7))) == 0) {
+            while (testCluster <= serverEntity->lastCluster && (pvs[testCluster >> 3] & (1u << (testCluster & 7))) == 0) {
                 ++testCluster;
             }
             if (testCluster == serverEntity->lastCluster)
@@ -280,8 +265,7 @@ void SV_AddEntitiesVisibleFromPoint(
         }
 
         if (fogDistanceSquared != 0.0f &&
-            BoxDistSqrdExceeds(gentity->absMin, gentity->absMax,
-                               origin, fogDistanceSquared) != qfalse) {
+            BoxDistSqrdExceeds(gentity->absMin, gentity->absMax, origin, fogDistanceSquared) != qfalse) {
             continue;
         }
 
@@ -893,135 +877,94 @@ qboolean SV_GetArchivedClientInfo(
  * outgoing snapshot and rebases the four proven entity timestamps. */
 void SV_BuildClientSnapshot(client_t *client)
 {
-    clientSnapshot_t *const snapshotFrame =
-        &client->snapshotFrames[
-            client->netchan.outgoingSequence &
-                (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)];
+    snapshotEntityNumbers_t visibleEntities;
+    int32_t clientNum;
+    int32_t archiveTime;
+    serverCachedSnapshotFrame_t *archiveFrame;
+    int32_t archiveTimeDelta;
+    const playerState_t *gamePlayerState;
+    int32_t clientEntityNum;
+    vec3_t viewOrigin;
+    int32_t visibleIndex;
+    int32_t archivedClientIndex;
+
+    clientSnapshot_t *const snapshotFrame = &client->snapshotFrames[client->netchan.outgoingSequence & (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)];
     snapshotFrame->numEntities = 0;
     snapshotFrame->numClients = 0;
 
     if (client->gentity == NULL || client->state == CS_ZOMBIE)
         return;
 
-    snapshotFrame->firstEntity =
-        svs.nextEntityStateSnapshot;
-    snapshotFrame->firstClient =
-        svs.nextClientSnapshot;
+    snapshotFrame->firstEntity = svs.nextEntityStateSnapshot;
+    snapshotFrame->firstClient = svs.nextClientSnapshot;
     if (sv.state != SS_GAME)
         return;
 
-    snapshotEntityNumbers_t visibleEntities;
     visibleEntities.count = 0;
 
-    const int32_t clientNum =
-        (int32_t)(client - svs.clients);
-    int32_t archiveTime =
-        SV_GetClientArchiveTime(clientNum);
-    serverCachedSnapshotFrame_t *const archiveFrame =
-        SV_GetCachedSnapshot(&archiveTime);
+    clientNum = (int32_t)(client - svs.clients);
+    archiveTime = SV_GetClientArchiveTime(clientNum);
+    archiveFrame = SV_GetCachedSnapshot(&archiveTime);
     SV_SetClientArchiveTime(clientNum, archiveTime);
 
-    const int32_t archiveTimeDelta =
-        archiveFrame != NULL
-            ? svs.time - archiveFrame->messageTime
-            : 0;
+    archiveTimeDelta = archiveFrame != NULL ? svs.time - archiveFrame->messageTime : 0;
 
-    const playerState_t *const gamePlayerState =
-        SV_GameClientNum(clientNum);
+    gamePlayerState = SV_GameClientNum(clientNum);
     snapshotFrame->playerState = *gamePlayerState;
 
-    const int32_t clientEntityNum =
-        snapshotFrame->playerState.psClientNum;
-    if (clientEntityNum < 0 ||
-        clientEntityNum >= MAX_GENTITIES) {
-        Com_Error(
-            ERR_DROP,
-            "\x15" "SV_BuildClientSnapshot: bad gEnt");
+    clientEntityNum = snapshotFrame->playerState.psClientNum;
+    if (clientEntityNum < 0 || clientEntityNum >= MAX_GENTITIES) {
+        Com_Error(ERR_DROP, "\x15" "SV_BuildClientSnapshot: bad gEnt");
     }
 
-    vec3_t viewOrigin = {
-        snapshotFrame->playerState.psOrigin[0],
-        snapshotFrame->playerState.psOrigin[1],
-        snapshotFrame->playerState.psOrigin[2] +
-            snapshotFrame->playerState.viewHeightCurrent
-    };
-    AddLeanToPosition(
-        viewOrigin,
-        snapshotFrame->playerState.viewAngles[1],
-        snapshotFrame->playerState.leanFraction,
-        16.0f, 20.0f);
+    viewOrigin[0] = snapshotFrame->playerState.psOrigin[0];
+    viewOrigin[1] = snapshotFrame->playerState.psOrigin[1];
+    viewOrigin[2] = snapshotFrame->playerState.psOrigin[2] + snapshotFrame->playerState.viewHeightCurrent;
+    AddLeanToPosition(viewOrigin, snapshotFrame->playerState.viewAngles[1], snapshotFrame->playerState.leanFraction, 16.0f, 20.0f);
 
     if (archiveFrame == NULL) {
-        SV_AddEntitiesVisibleFromPoint(
-            viewOrigin, clientEntityNum, &visibleEntities);
+        int32_t snapshotClientNum;
 
-        for (int32_t visibleIndex = 0;
-             visibleIndex < visibleEntities.count;
-             ++visibleIndex) {
-            const sharedEntity_t *const gentity =
-                SV_GentityNum(
-                    visibleEntities.entityRefs[visibleIndex]);
-            serverSnapshotEntity_t *const destination =
-                &svs.entityStateSnapshots[
-                    svs.nextEntityStateSnapshot %
-                        svs.numEntityStateSnapshots];
+        SV_AddEntitiesVisibleFromPoint(viewOrigin, clientEntityNum, &visibleEntities);
+
+        for (visibleIndex = 0; visibleIndex < visibleEntities.count; ++visibleIndex) {
+            const sharedEntity_t *const gentity = SV_GentityNum(visibleEntities.entityRefs[visibleIndex]);
+            serverSnapshotEntity_t *const destination = &svs.entityStateSnapshots[svs.nextEntityStateSnapshot % svs.numEntityStateSnapshots];
             *destination = gentity->entityState;
 
             ++svs.nextEntityStateSnapshot;
-            if (svs.nextEntityStateSnapshot >=
-                SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
-                Com_Error(
-                    ERR_FATAL,
-                    "\x15" "svs.nextSnapshotEntities wrapped");
+            if (svs.nextEntityStateSnapshot >= SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
+                Com_Error(ERR_FATAL, "\x15" "svs.nextSnapshotEntities wrapped");
             }
             ++snapshotFrame->numEntities;
         }
 
-        for (int32_t snapshotClientNum = 0;
-             snapshotClientNum < sv_maxclients->integer;
-             ++snapshotClientNum) {
-            if (svs.clients[snapshotClientNum].state <
-                CS_CONNECTED) {
+        for (snapshotClientNum = 0, client = svs.clients; snapshotClientNum < sv_maxclients->integer; ++snapshotClientNum, ++client) {
+            clientState_t *destination;
+
+            if (client->state < CS_CONNECTED) {
                 continue;
             }
 
-            clientState_t *const destination =
-                &svs.clientSnapshots[
-                    svs.nextClientSnapshot %
-                        svs.numClientSnapshots];
-            *destination =
-                *SV_GetClientState(snapshotClientNum);
+            destination = &svs.clientSnapshots[svs.nextClientSnapshot % svs.numClientSnapshots];
+            *destination = *SV_GetClientState(snapshotClientNum);
 
             ++svs.nextClientSnapshot;
-            if (svs.nextClientSnapshot >=
-                SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
-                Com_Error(
-                    ERR_FATAL,
-                    "\x15" "svs.nextSnapshotClients wrapped");
+            if (svs.nextClientSnapshot >= SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
+                Com_Error(ERR_FATAL, "\x15" "svs.nextSnapshotClients wrapped");
             }
             ++snapshotFrame->numClients;
         }
         return;
     }
 
-    SV_AddCachedEntitiesVisibleFromPoint(
-        archiveFrame->numEntities,
-        archiveFrame->firstEntity,
-        viewOrigin, clientEntityNum,
-        &visibleEntities, snapshotFrame);
+    SV_AddCachedEntitiesVisibleFromPoint(archiveFrame->numEntities, archiveFrame->firstEntity, viewOrigin, clientEntityNum, &visibleEntities,
+                                         snapshotFrame);
 
-    for (int32_t visibleIndex = 0;
-         visibleIndex < visibleEntities.count;
-         ++visibleIndex) {
+    for (visibleIndex = 0; visibleIndex < visibleEntities.count; ++visibleIndex) {
         const archivedEntity_t *const archivedEntity =
-            &svs.cachedSnapshotEntities[
-                (archiveFrame->firstEntity +
-                 visibleEntities.entityRefs[visibleIndex]) %
-                    SERVER_CACHED_SNAPSHOT_ENTITY_COUNT];
-        serverSnapshotEntity_t *const destination =
-            &svs.entityStateSnapshots[
-                svs.nextEntityStateSnapshot %
-                    svs.numEntityStateSnapshots];
+            &svs.cachedSnapshotEntities[(archiveFrame->firstEntity + visibleEntities.entityRefs[visibleIndex]) % SERVER_CACHED_SNAPSHOT_ENTITY_COUNT];
+        serverSnapshotEntity_t *const destination = &svs.entityStateSnapshots[svs.nextEntityStateSnapshot % svs.numEntityStateSnapshots];
         *destination = archivedEntity->state;
 
         if (destination->pos.trTime != 0)
@@ -1034,35 +977,21 @@ void SV_BuildClientSnapshot(client_t *client)
             destination->time2 += archiveTimeDelta;
 
         ++svs.nextEntityStateSnapshot;
-        if (svs.nextEntityStateSnapshot >=
-            SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
-            Com_Error(
-                ERR_FATAL,
-                "\x15" "svs.nextSnapshotEntities wrapped");
+        if (svs.nextEntityStateSnapshot >= SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
+            Com_Error(ERR_FATAL, "\x15" "svs.nextSnapshotEntities wrapped");
         }
         ++snapshotFrame->numEntities;
     }
 
-    for (int32_t archivedClientIndex = 0;
-         archivedClientIndex < archiveFrame->numClients;
-         ++archivedClientIndex) {
+    for (archivedClientIndex = 0; archivedClientIndex < archiveFrame->numClients; ++archivedClientIndex) {
         const serverCachedSnapshotClient_t *const archivedClient =
-            &svs.cachedSnapshotClients[
-                (archiveFrame->firstClient +
-                 archivedClientIndex) %
-                    SERVER_CACHED_SNAPSHOT_CLIENT_COUNT];
-        clientState_t *const destination =
-            &svs.clientSnapshots[
-                svs.nextClientSnapshot %
-                    svs.numClientSnapshots];
+            &svs.cachedSnapshotClients[(archiveFrame->firstClient + archivedClientIndex) % SERVER_CACHED_SNAPSHOT_CLIENT_COUNT];
+        clientState_t *const destination = &svs.clientSnapshots[svs.nextClientSnapshot % svs.numClientSnapshots];
         *destination = archivedClient->snapshot;
 
         ++svs.nextClientSnapshot;
-        if (svs.nextClientSnapshot >=
-            SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
-            Com_Error(
-                ERR_FATAL,
-                "\x15" "svs.nextSnapshotClients wrapped");
+        if (svs.nextClientSnapshot >= SV_SNAPSHOT_COUNTER_WRAP_LIMIT) {
+            Com_Error(ERR_FATAL, "\x15" "svs.nextSnapshotClients wrapped");
         }
         ++snapshotFrame->numClients;
     }

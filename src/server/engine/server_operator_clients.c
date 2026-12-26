@@ -194,6 +194,8 @@ void SV_TempBan_f(void)
 
 void SV_Ban_f(void)
 {
+    client_t *client;
+
     if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
@@ -204,7 +206,7 @@ void SV_Ban_f(void)
         return;
     }
 
-    client_t *const client = SV_GetPlayerByName();
+    client = SV_GetPlayerByName();
     if (client != NULL) {
         SV_BanClient(client);
     }
@@ -212,6 +214,8 @@ void SV_Ban_f(void)
 
 void SV_BanNum_f(void)
 {
+    client_t *client;
+
     if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
@@ -222,7 +226,7 @@ void SV_BanNum_f(void)
         return;
     }
 
-    client_t *const client = SV_GetPlayerByNum();
+    client = SV_GetPlayerByNum();
     if (client != NULL) {
         SV_BanClient(client);
     }

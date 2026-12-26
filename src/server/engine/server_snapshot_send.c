@@ -82,55 +82,55 @@ int32_t sv_averageCompressionRatioCount;
  * Name: exact same-module Mac symbol SV_EmitPacketEntities. The old and new
  * rings are sorted by entity number, so one merge walk emits unchanged,
  * introduced, and removed entities without serializing the ring order. */
-void SV_EmitPacketEntities(int32_t oldNumEntities,
-                           int32_t oldFirstEntity,
-                           int32_t newNumEntities,
-                           int32_t newFirstEntity,
-                           msg_t *message)
+void SV_EmitPacketEntities(int32_t oldNumEntities, int32_t oldFirstEntity, int32_t newNumEntities, int32_t newFirstEntity, msg_t *message)
 {
-    int32_t oldIndex = 0;
-    int32_t newIndex = 0;
+    const entityState_t *oldEntity;
+    const entityState_t *newEntity;
+    int32_t oldIndex;
+    int32_t newIndex;
+    int32_t oldEntityNum;
+    int32_t newEntityNum;
 
+    newEntity = NULL;
+    oldEntity = NULL;
+    newIndex = 0;
+    oldIndex = 0;
     while (newIndex < newNumEntities || oldIndex < oldNumEntities) {
-        const entityState_t *oldEntity = NULL;
-        const entityState_t *newEntity = NULL;
-        int32_t oldEntityNum = SV_PACKET_END_SORT_KEY;
-        int32_t newEntityNum = SV_PACKET_END_SORT_KEY;
-
-        if (newIndex < newNumEntities) {
-            newEntity =
-                &svs.entityStateSnapshots[
-                    (newIndex + newFirstEntity) %
-                    svs.numEntityStateSnapshots];
+        if (newIndex >= newNumEntities) {
+            newEntityNum = SV_PACKET_END_SORT_KEY;
+        } else {
+            newEntity = &svs.entityStateSnapshots[(newFirstEntity + newIndex) % svs.numEntityStateSnapshots];
             newEntityNum = newEntity->number;
         }
 
-        if (oldIndex < oldNumEntities) {
-            oldEntity =
-                &svs.entityStateSnapshots[
-                    (oldIndex + oldFirstEntity) %
-                    svs.numEntityStateSnapshots];
+        if (oldIndex >= oldNumEntities) {
+            oldEntityNum = SV_PACKET_END_SORT_KEY;
+        } else {
+            oldEntity = &svs.entityStateSnapshots[(oldFirstEntity + oldIndex) % svs.numEntityStateSnapshots];
             oldEntityNum = oldEntity->number;
         }
 
         if (newEntityNum == oldEntityNum) {
             MSG_WriteDeltaEntity(message, oldEntity, newEntity, qfalse);
-            ++oldIndex;
-            ++newIndex;
-        } else if (newEntityNum < oldEntityNum) {
-            MSG_WriteDeltaEntity(
-                message,
-                &sv_entities[newEntityNum].baseline.state,
-                newEntity, qtrue);
-            ++newIndex;
-        } else {
+            oldIndex++;
+            newIndex++;
+            continue;
+        }
+
+        if (newEntityNum < oldEntityNum) {
+            MSG_WriteDeltaEntity(message, &sv_entities[newEntityNum].baseline.state, newEntity, qtrue);
+            newIndex++;
+            continue;
+        }
+
+        if (newEntityNum > oldEntityNum) {
             MSG_WriteDeltaEntity(message, oldEntity, NULL, qtrue);
-            ++oldIndex;
+            oldIndex++;
+            continue;
         }
     }
 
-    MSG_WriteBits(message, SV_SNAPSHOT_ENTITY_END_NUMBER,
-                  SV_SNAPSHOT_ENTITY_NUMBER_BITS);
+    MSG_WriteBits(message, SV_SNAPSHOT_ENTITY_END_NUMBER, SV_SNAPSHOT_ENTITY_NUMBER_BITS);
 }
 
 /* Source: CoDUOMP.exe 0x00464170..0x0046438d.
@@ -192,37 +192,33 @@ void SV_EmitPacketClients(int32_t oldNumClients,
  * live; otherwise the client receives a full player-state/entity snapshot. */
 void SV_WriteSnapshotToClient(client_t *client, msg_t *message)
 {
-    clientSnapshot_t *const newFrame =
-        &client->snapshotFrames[
-            client->netchan.outgoingSequence &
-            (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)];
-    clientSnapshot_t *oldFrame = NULL;
-    int32_t deltaFrame = SV_SNAPSHOT_NO_DELTA;
+    int32_t snapshotFlags;
+    int32_t oldNumEntities;
+    int32_t oldFirstEntity;
+    int32_t oldNumClients;
+    int32_t oldFirstClient;
+    int32_t padIndex;
+    clientSnapshot_t *newFrame;
+    clientSnapshot_t *oldFrame;
+    int32_t deltaFrame;
 
-    if (client->deltaMessage > SV_SNAPSHOT_NO_DELTA &&
-        client->state == CS_ACTIVE) {
-        const int32_t requestedDeltaFrames =
-            client->netchan.outgoingSequence - client->deltaMessage;
+    newFrame = &client->snapshotFrames[client->netchan.outgoingSequence & (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)];
 
-        if (requestedDeltaFrames <= SV_SNAPSHOT_MAX_DELTA_FRAMES) {
-            oldFrame =
-                &client->snapshotFrames[
-                    client->deltaMessage &
-                    (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)];
-            deltaFrame = requestedDeltaFrames;
+    if (client->deltaMessage <= SV_SNAPSHOT_NO_DELTA || client->state != CS_ACTIVE) {
+        oldFrame = NULL;
+        deltaFrame = SV_SNAPSHOT_NO_DELTA;
+    } else if (client->netchan.outgoingSequence - client->deltaMessage > SV_SNAPSHOT_MAX_DELTA_FRAMES) {
+        Com_DPrintf("%s: Delta request from out of date packet.\n", client->name);
+        oldFrame = NULL;
+        deltaFrame = SV_SNAPSHOT_NO_DELTA;
+    } else {
+        oldFrame = &client->snapshotFrames[client->deltaMessage & (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)];
+        deltaFrame = client->netchan.outgoingSequence - client->deltaMessage;
 
-            if (oldFrame->firstEntity <
-                svs.nextEntityStateSnapshot -
-                    svs.numEntityStateSnapshots) {
-                Com_DPrintf(
-                    "%s: Delta request from out of date entities.\n",
-                    client->name);
-                oldFrame = NULL;
-                deltaFrame = SV_SNAPSHOT_NO_DELTA;
-            }
-        } else {
-            Com_DPrintf("%s: Delta request from out of date packet.\n",
-                        client->name);
+        if (oldFrame->firstEntity < svs.nextEntityStateSnapshot - svs.numEntityStateSnapshots) {
+            Com_DPrintf("%s: Delta request from out of date entities.\n", client->name);
+            oldFrame = NULL;
+            deltaFrame = SV_SNAPSHOT_NO_DELTA;
         }
     }
 
@@ -230,7 +226,7 @@ void SV_WriteSnapshotToClient(client_t *client, msg_t *message)
     MSG_WriteLong(message, svs.time);
     MSG_WriteByte(message, deltaFrame);
 
-    int32_t snapshotFlags = svs.snapFlagServerBit;
+    snapshotFlags = svs.snapFlagServerBit;
     if (client->rateDelayed) {
         snapshotFlags |= SV_SNAPSHOT_RATE_DELAYED_FLAG;
     }
@@ -245,31 +241,27 @@ void SV_WriteSnapshotToClient(client_t *client, msg_t *message)
     }
     MSG_WriteByte(message, snapshotFlags);
 
-    int32_t oldNumEntities = 0;
-    int32_t oldFirstEntity = 0;
-    int32_t oldNumClients = 0;
-    int32_t oldFirstClient = 0;
     if (oldFrame != NULL) {
-        MSG_WriteDeltaPlayerstate(message, &oldFrame->playerState,
-                                  &newFrame->playerState);
+        MSG_WriteDeltaPlayerstate(message, &oldFrame->playerState, &newFrame->playerState);
         oldNumEntities = oldFrame->numEntities;
         oldFirstEntity = oldFrame->firstEntity;
         oldNumClients = oldFrame->numClients;
         oldFirstClient = oldFrame->firstClient;
     } else {
         MSG_WriteDeltaPlayerstate(message, NULL, &newFrame->playerState);
+        oldNumEntities = 0;
+        oldFirstEntity = 0;
+        oldNumClients = 0;
+        oldFirstClient = 0;
     }
 
-    SV_EmitPacketEntities(oldNumEntities, oldFirstEntity,
-                          newFrame->numEntities, newFrame->firstEntity,
-                          message);
-    SV_EmitPacketClients(oldNumClients, oldFirstClient,
-                         newFrame->numClients, newFrame->firstClient,
-                         message);
+    SV_EmitPacketEntities(oldNumEntities, oldFirstEntity, newFrame->numEntities, newFrame->firstEntity, message);
+    SV_EmitPacketClients(oldNumClients, oldFirstClient, newFrame->numClients, newFrame->firstClient, message);
 
-    for (int32_t padIndex = 0; padIndex < sv_padPackets->integer;
-         ++padIndex) {
-        MSG_WriteByte(message, SV_SNAPSHOT_PAD_BYTE);
+    if (sv_padPackets->integer) {
+        for (padIndex = 0; padIndex < sv_padPackets->integer; padIndex++) {
+            MSG_WriteByte(message, SV_SNAPSHOT_PAD_BYTE);
+        }
     }
 }
 
@@ -280,24 +272,21 @@ void SV_WriteSnapshotToClient(client_t *client, msg_t *message)
  * Linux spells the same expression as messageSize*1000 + 48000. */
 int32_t SV_RateMsec(client_t *client, int32_t messageSize)
 {
+    int32_t rate;
+
     if (messageSize > SV_RATE_MAX_ACCOUNTED_MESSAGE_BYTES)
         messageSize = SV_RATE_MAX_ACCOUNTED_MESSAGE_BYTES;
 
-    int32_t rate = client->rate;
+    rate = client->rate;
     if (sv_maxRate->integer != 0) {
-        if (sv_maxRate->integer <
-            SV_RATE_MINIMUM_BYTES_PER_SECOND) {
-            (void)Cvar_Set2(
-                "sv_MaxRate", "1000", qtrue);
+        if (sv_maxRate->integer < SV_RATE_MINIMUM_BYTES_PER_SECOND) {
+            (void)Cvar_Set2("sv_MaxRate", "1000", qtrue);
         }
         if (sv_maxRate->integer < rate)
             rate = sv_maxRate->integer;
     }
 
-    return
-        ((messageSize + SV_RATE_PACKET_OVERHEAD_BYTES) *
-         SV_RATE_MILLISECONDS_PER_SECOND) /
-        rate;
+    return ((messageSize + SV_RATE_PACKET_OVERHEAD_BYTES) * SV_RATE_MILLISECONDS_PER_SECOND) / rate;
 }
 
 /* Source: CoDUOMP.exe 0x00465da0..0x00465f3c.
@@ -310,38 +299,30 @@ int32_t SV_RateMsec(client_t *client, int32_t messageSize)
 void SV_SendMessageToClient(msg_t *message, client_t *client)
 {
     uint8_t packetData[MAX_MSGLEN];
+    int32_t packetSize;
+    int32_t rateMsec;
 
-    memcpy(
-        packetData, message->data,
-        SV_MESSAGE_ACKNOWLEDGEMENT_BYTES);
-    const int32_t packetSize =
-        MSG_WriteBitsCompress(
-            message->data + SV_MESSAGE_ACKNOWLEDGEMENT_BYTES,
-            packetData + SV_MESSAGE_ACKNOWLEDGEMENT_BYTES,
-            message->cursize - SV_MESSAGE_ACKNOWLEDGEMENT_BYTES) +
-        SV_MESSAGE_ACKNOWLEDGEMENT_BYTES;
+    memcpy(packetData, message->data, SV_MESSAGE_ACKNOWLEDGEMENT_BYTES);
+    packetSize = MSG_WriteBitsCompress(message->data + SV_MESSAGE_ACKNOWLEDGEMENT_BYTES, packetData + SV_MESSAGE_ACKNOWLEDGEMENT_BYTES,
+                                       message->cursize - SV_MESSAGE_ACKNOWLEDGEMENT_BYTES) +
+                 SV_MESSAGE_ACKNOWLEDGEMENT_BYTES;
 
     if (client->deferredDropReason != NULL) {
         SV_DropClient(client, client->deferredDropReason);
     }
 
-    clientSnapshot_t *const snapshotFrame =
-        &client->snapshotFrames[
-            client->netchan.outgoingSequence &
-                (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)];
-    snapshotFrame->messageSize = packetSize;
-    snapshotFrame->messageSentTime = svs.realTime;
-    snapshotFrame->messageAcknowledgedTime = -1;
+    client->snapshotFrames[client->netchan.outgoingSequence & (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)].messageSize = packetSize;
+    client->snapshotFrames[client->netchan.outgoingSequence & (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)].messageSentTime = svs.realTime;
+    client->snapshotFrames[client->netchan.outgoingSequence & (SERVER_CLIENT_SNAPSHOT_FRAME_COUNT - 1)].messageAcknowledgedTime = -1;
 
     SV_Netchan_Transmit(client, packetData, packetSize);
 
-    if (client->netchan.remoteAddress.type == NA_LOOPBACK ||
-        Sys_IsLANAddress(client->netchan.remoteAddress) != qfalse) {
+    if (client->netchan.remoteAddress.type == NA_LOOPBACK || Sys_IsLANAddress(client->netchan.remoteAddress) != qfalse) {
         client->nextSnapshotTime = svs.realTime - 1;
         return;
     }
 
-    int32_t rateMsec = SV_RateMsec(client, packetSize);
+    rateMsec = SV_RateMsec(client, packetSize);
     if (rateMsec < client->snapshotMsec) {
         rateMsec = client->snapshotMsec;
         client->rateDelayed = qfalse;
@@ -349,16 +330,10 @@ void SV_SendMessageToClient(msg_t *message, client_t *client)
         client->rateDelayed = qtrue;
     }
 
-    client->nextSnapshotTime =
-        svs.realTime + rateMsec;
-    if (client->state != CS_ACTIVE &&
-        client->download.fileName[0] == '\0' &&
-        client->nextSnapshotTime <
-            svs.realTime +
-                SV_CONNECTING_CLIENT_MIN_SNAPSHOT_MSEC) {
-        client->nextSnapshotTime =
-            svs.realTime +
-                SV_CONNECTING_CLIENT_MIN_SNAPSHOT_MSEC;
+    client->nextSnapshotTime = svs.realTime + rateMsec;
+    if (client->state != CS_ACTIVE && client->download.fileName[0] == '\0' &&
+        client->nextSnapshotTime < svs.realTime + SV_CONNECTING_CLIENT_MIN_SNAPSHOT_MSEC) {
+        client->nextSnapshotTime = svs.realTime + SV_CONNECTING_CLIENT_MIN_SNAPSHOT_MSEC;
     }
 
     sv_totalBytesSentThisFrame += packetSize;
@@ -373,18 +348,17 @@ void SV_SendMessageToClient(msg_t *message, client_t *client)
  * disconnecting a client whose reduced message still does not fit. */
 void SV_SendClientSnapshot(client_t *client)
 {
-    if (client->state == CS_ACTIVE ||
-        client->state == CS_ZOMBIE) {
+    uint8_t messageData[MAX_MSGLEN];
+    msg_t message;
+
+    if (client->state == CS_ACTIVE || client->state == CS_ZOMBIE) {
         SV_BuildClientSnapshot(client);
     }
 
-    uint8_t messageData[MAX_MSGLEN];
-    msg_t message;
     MSG_Init(&message, messageData, sizeof(messageData));
     MSG_WriteLong(&message, client->lastClientCommand);
 
-    if (client->state == CS_ACTIVE ||
-        client->state == CS_ZOMBIE) {
+    if (client->state == CS_ACTIVE || client->state == CS_ZOMBIE) {
         SV_UpdateServerCommandsToClient(client, &message);
         SV_WriteSnapshotToClient(client, &message);
     }
@@ -394,32 +368,21 @@ void SV_SendClientSnapshot(client_t *client)
 
     MSG_WriteByte(&message, SERVER_SVC_EOF);
     if (message.overflowed != qfalse) {
-        Com_Printf(
-            "WARNING: msg overflowed for %s, trying to recover\n",
-            client->name);
+        Com_Printf("WARNING: msg overflowed for %s, trying to recover\n", client->name);
 
-        if (client->state == CS_ACTIVE ||
-            client->state == CS_ZOMBIE) {
+        if (client->state == CS_ACTIVE || client->state == CS_ZOMBIE) {
             SV_PrintServerCommandsForClient(client);
 
-            MSG_Init(
-                &message, messageData, sizeof(messageData));
-            MSG_WriteLong(
-                &message, client->lastClientCommand);
-            SV_UpdateServerCommandsToClient_PreventOverflow(
-                client, &message, sizeof(messageData));
+            MSG_Init(&message, messageData, sizeof(messageData));
+            MSG_WriteLong(&message, client->lastClientCommand);
+            SV_UpdateServerCommandsToClient_PreventOverflow(client, &message, sizeof(messageData));
             MSG_WriteByte(&message, SERVER_SVC_EOF);
         }
 
         if (message.overflowed != qfalse) {
-            Com_Printf(
-                "WARNING: client disconnected for msg overflow: %s\n",
-                client->name);
-            NET_OutOfBandPrint(
-                NS_SERVER, client->netchan.remoteAddress,
-                "disconnect");
-            SV_DropClient(
-                client, "EXE_SERVERMESSAGEOVERFLOW");
+            Com_Printf("WARNING: client disconnected for msg overflow: %s\n", client->name);
+            NET_OutOfBandPrint(NS_SERVER, client->netchan.remoteAddress, "disconnect");
+            SV_DropClient(client, "EXE_SERVERMESSAGEOVERFLOW");
         }
     }
 
@@ -434,117 +397,82 @@ void SV_SendClientSnapshot(client_t *client)
  * float constants encoded by the Windows executable. */
 void SV_SendClientMessages(void)
 {
-    int32_t sentClientCount = 0;
+    int32_t i;
+    client_t *c;
+    int32_t numclients = 0;
+
     sv_totalBytesSentThisFrame = 0;
     sv_totalUncompressedBytesThisFrame = 0;
 
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
-        client_t *const client =
-            &svs.clients[clientNum];
-        if (client->state == CS_FREE ||
-            client->nextSnapshotTime > svs.realTime) {
+    for (i = 0, c = svs.clients; i < sv_maxclients->integer; i++, c++) {
+        if (!c->state) {
             continue;
         }
 
-        ++sentClientCount;
-        if (client->netchan.unsentFragments == qfalse) {
-            SV_SendClientSnapshot(client);
-        } else {
-            const int32_t remainingFragmentBytes =
-                client->netchan.unsentLength -
-                client->netchan.unsentFragmentStart;
-            client->nextSnapshotTime =
-                svs.realTime +
-                SV_RateMsec(client, remainingFragmentBytes);
-            SV_Netchan_TransmitNextFragment(
-                &client->netchan);
+        if (svs.realTime < c->nextSnapshotTime) {
+            continue;
+        }
+
+        numclients++;
+
+        if (c->netchan.unsentFragments) {
+            c->nextSnapshotTime = svs.realTime + SV_RateMsec(c, c->netchan.unsentLength - c->netchan.unsentFragmentStart);
+            SV_Netchan_TransmitNextFragment(&c->netchan);
+            continue;
+        }
+
+        SV_SendClientSnapshot(c);
+    }
+
+    if (sv_showAverageBPS->integer && numclients > 0) {
+        WIDE_FLOAT compressedBytes = 0.0L;
+        float uncompressedBytes = 0.0f;
+
+        for (i = 0; i < SERVER_AVERAGE_BPS_WINDOW_COUNT - 1; i++) {
+            sv_compressedBpsWindow[i] = sv_compressedBpsWindow[i + 1];
+            compressedBytes += (WIDE_FLOAT)sv_compressedBpsWindow[i];
+
+            sv_uncompressedBpsWindow[i] = sv_uncompressedBpsWindow[i + 1];
+            uncompressedBytes = (float)((WIDE_FLOAT)uncompressedBytes + (WIDE_FLOAT)sv_uncompressedBpsWindow[i]);
+        }
+
+        sv_compressedBpsWindow[SERVER_AVERAGE_BPS_WINDOW_COUNT - 1] = sv_totalBytesSentThisFrame;
+        compressedBytes += (WIDE_FLOAT)sv_totalBytesSentThisFrame;
+
+        sv_uncompressedBpsWindow[SERVER_AVERAGE_BPS_WINDOW_COUNT - 1] = sv_totalUncompressedBytesThisFrame;
+        uncompressedBytes = (float)((WIDE_FLOAT)uncompressedBytes + (WIDE_FLOAT)sv_totalUncompressedBytesThisFrame);
+
+        if (sv_totalBytesSentThisFrame >= sv_compressedBpsMax) {
+            sv_compressedBpsMax = sv_totalBytesSentThisFrame;
+        }
+
+        if (sv_totalUncompressedBytesThisFrame >= sv_uncompressedBpsMax) {
+            sv_uncompressedBpsMax = sv_totalUncompressedBytesThisFrame;
+        }
+
+        sv_averageBpsFrameCount++;
+
+        if (sv_averageBpsFrameCount >= SERVER_AVERAGE_BPS_WINDOW_COUNT) {
+            WIDE_FLOAT uncompressedBytesRaw;
+            WIDE_FLOAT compressedBytesRaw;
+            WIDE_FLOAT compressionRatioRaw;
+
+            sv_averageBpsFrameCount = 0;
+
+            /* 0x005b9d60 = 0x3d4ccccd, the original float nearest 1/20. */
+            /* 0x00466eaf..0x00466f27 keeps both scaled byte totals and the current
+             * compression ratio on the x87 stack through all seven variadic
+             * arguments. Only the running ratio sum is rounded to float. */
+            uncompressedBytesRaw = (WIDE_FLOAT)uncompressedBytes * (WIDE_FLOAT)0.05000000074505806f;
+            compressedBytesRaw = compressedBytes * (WIDE_FLOAT)0.05000000074505806f;
+            compressionRatioRaw = ((WIDE_FLOAT)1.0f - compressedBytesRaw / uncompressedBytesRaw) * (WIDE_FLOAT)100.0f;
+            sv_averageCompressionRatioSum = (float)((WIDE_FLOAT)sv_averageCompressionRatioSum + compressionRatioRaw);
+            sv_averageCompressionRatioCount++;
+
+            Com_DPrintf("bpspc(%2.0f) bps(%2.0f) pk(%i) ubps(%2.0f) upk(%i) cr(%2.2f) acr(%2.2f)\n",
+                        (double)(compressedBytesRaw / (WIDE_FLOAT)numclients), (double)compressedBytesRaw, sv_compressedBpsMax,
+                        (double)uncompressedBytesRaw, sv_uncompressedBpsMax, (double)compressionRatioRaw,
+                        (double)((WIDE_FLOAT)sv_averageCompressionRatioSum / (WIDE_FLOAT)sv_averageCompressionRatioCount));
         }
     }
-
-    if (sv_showAverageBPS->integer == 0 ||
-        sentClientCount <= 0) {
-        return;
-    }
-
-    WIDE_FLOAT compressedBytes = 0.0L;
-    float uncompressedBytes = 0.0f;
-    for (int32_t sampleIndex = 0;
-        sampleIndex <
-             SERVER_AVERAGE_BPS_WINDOW_COUNT - 1;
-         ++sampleIndex) {
-        sv_compressedBpsWindow[sampleIndex] =
-            sv_compressedBpsWindow[sampleIndex + 1];
-        compressedBytes +=
-            (WIDE_FLOAT)sv_compressedBpsWindow[sampleIndex];
-
-        sv_uncompressedBpsWindow[sampleIndex] =
-            sv_uncompressedBpsWindow[sampleIndex + 1];
-        uncompressedBytes = (float)(
-            (WIDE_FLOAT)uncompressedBytes +
-            (WIDE_FLOAT)sv_uncompressedBpsWindow[sampleIndex]);
-    }
-
-    sv_compressedBpsWindow[
-        SERVER_AVERAGE_BPS_WINDOW_COUNT - 1] =
-        sv_totalBytesSentThisFrame;
-    compressedBytes += (WIDE_FLOAT)sv_totalBytesSentThisFrame;
-
-    sv_uncompressedBpsWindow[
-        SERVER_AVERAGE_BPS_WINDOW_COUNT - 1] =
-        sv_totalUncompressedBytesThisFrame;
-    uncompressedBytes = (float)(
-        (WIDE_FLOAT)uncompressedBytes +
-        (WIDE_FLOAT)sv_totalUncompressedBytesThisFrame);
-
-    if (sv_totalBytesSentThisFrame >=
-        sv_compressedBpsMax) {
-        sv_compressedBpsMax =
-            sv_totalBytesSentThisFrame;
-    }
-    if (sv_totalUncompressedBytesThisFrame >=
-        sv_uncompressedBpsMax) {
-        sv_uncompressedBpsMax =
-            sv_totalUncompressedBytesThisFrame;
-    }
-
-    ++sv_averageBpsFrameCount;
-    if (sv_averageBpsFrameCount <
-        SERVER_AVERAGE_BPS_WINDOW_COUNT) {
-        return;
-    }
-    sv_averageBpsFrameCount = 0;
-
-    /* 0x005b9d60 = 0x3d4ccccd, the original float nearest 1/20. */
-    /* 0x00466eaf..0x00466f27 keeps both scaled byte totals and the current
-     * compression ratio on the x87 stack through all seven variadic
-     * arguments. Only the running ratio sum is rounded to float. */
-    const WIDE_FLOAT uncompressedBytesRaw =
-        (WIDE_FLOAT)uncompressedBytes *
-        (WIDE_FLOAT)0.05000000074505806f;
-    const WIDE_FLOAT compressedBytesRaw =
-        compressedBytes * (WIDE_FLOAT)0.05000000074505806f;
-    const WIDE_FLOAT compressionRatioRaw =
-        ((WIDE_FLOAT)1.0f -
-         compressedBytesRaw / uncompressedBytesRaw) *
-        (WIDE_FLOAT)100.0f;
-    sv_averageCompressionRatioSum = (float)(
-        (WIDE_FLOAT)sv_averageCompressionRatioSum +
-        compressionRatioRaw);
-    ++sv_averageCompressionRatioCount;
-
-    Com_DPrintf(
-        "bpspc(%2.0f) bps(%2.0f) pk(%i) "
-        "ubps(%2.0f) upk(%i) cr(%2.2f) "
-        "acr(%2.2f)\n",
-        (double)(compressedBytesRaw /
-                 (WIDE_FLOAT)sentClientCount),
-        (double)compressedBytesRaw,
-        sv_compressedBpsMax,
-        (double)uncompressedBytesRaw,
-        sv_uncompressedBpsMax,
-        (double)compressionRatioRaw,
-        (double)((WIDE_FLOAT)sv_averageCompressionRatioSum /
-                 (WIDE_FLOAT)sv_averageCompressionRatioCount));
 }
