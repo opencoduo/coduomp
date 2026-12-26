@@ -113,21 +113,20 @@ void Con_JumpToDemoEnd_f(void)
  * Name and signature: exact same-module Mac symbol Con_Init. */
 void Con_Init(void)
 {
+    int32_t history;
+
     con_conspeed = Cvar_Get("scr_conspeed", "3", 0);
     con_debug = Cvar_Get("con_debug", "0", CVAR_ARCHIVE);
     con_restricted = Cvar_Get("con_restricted", "0", CVAR_INIT);
 
-    memset(&g_consoleField, 0, sizeof(g_consoleField));
-    g_consoleField.widthInChars = CON_INPUT_BUFFER_SIZE;
+    Field_Clear(&g_consoleField);
     g_consoleField.widthInPixels = con_fieldWidthPixels;
     g_consoleField.charWidth = con_fieldCharWidth;
     g_consoleField.charHeight = con_fieldCharHeight;
     g_consoleField.fixedSize = qtrue;
 
-    for (int32_t history = 0; history < CON_HISTORY_FIELD_COUNT; ++history) {
-        memset(&historyEditLines[history], 0,
-               sizeof(historyEditLines[history]));
-        historyEditLines[history].widthInChars = CON_INPUT_BUFFER_SIZE;
+    for (history = 0; history < CON_HISTORY_FIELD_COUNT; ++history) {
+        Field_Clear(&historyEditLines[history]);
         historyEditLines[history].widthInPixels = con_fieldWidthPixels;
         historyEditLines[history].charWidth = con_fieldCharWidth;
         historyEditLines[history].charHeight = con_fieldCharHeight;
@@ -151,8 +150,7 @@ void Con_ToggleConsole_f(void)
 {
 
     if (cls.state == CA_DISCONNECTED && cls.keyCatchers == KEYCATCH_CONSOLE) {
-        Cbuf_AddText("d1\n");
-        cls.keyCatchers = 0;
+        CL_StartDemoLoop();
         return;
     }
 
@@ -162,8 +160,7 @@ void Con_ToggleConsole_f(void)
         return;
     }
 
-    memset(&g_consoleField, 0, sizeof(g_consoleField));
-    g_consoleField.widthInChars = CON_INPUT_BUFFER_SIZE;
+    Field_Clear(&g_consoleField);
     g_consoleField.widthInPixels = con_fieldWidthPixels;
     g_consoleField.charWidth = con_fieldCharWidth;
     g_consoleField.charHeight = con_fieldCharHeight;
@@ -222,7 +219,9 @@ void Con_MessageSquad_f(void)
  * Name and signature: exact same-module Mac symbol Con_Clear_f. */
 void Con_Clear_f(void)
 {
-    for (int32_t cell = 0; cell < CON_TEXT_CELL_COUNT; ++cell)
+    int32_t cell;
+
+    for (cell = 0; cell < CON_TEXT_CELL_COUNT; ++cell)
         con.text[cell] = CON_EMPTY_TEXT_CELL;
     con.displayLine = con.currentLine;
 }
@@ -233,62 +232,57 @@ void Con_Clear_f(void)
 void Con_Dump_f(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    char lineBuffer[CON_DUMP_BUFFER_SIZE];
-    int32_t line;
-    int32_t fileHandle;
+    int32_t l, x, i;
+    const uint16_t *line;
+    int32_t f;
+    char buffer[CON_DUMP_BUFFER_SIZE];
+    int32_t length;
 
     if (Cmd_Argc() != 2) {
         Com_Printf("usage: condump <filename>\n");
         return;
     }
 
-    const char *filename = Cmd_Argv(1);
-    Com_Printf("Dumped console text to %s.\n", filename);
-    fileHandle = FS_FOpenFileWrite(filename);
-    if (fileHandle == 0) {
+    Com_Printf("Dumped console text to %s.\n", Cmd_Argv(1));
+    f = FS_FOpenFileWrite(Cmd_Argv(1));
+    if (!f) {
         Com_Printf("ERROR: couldn't open.\n");
         return;
     }
 
-    line = con.currentLine - con.totalLines + 1;
-    while (line <= con.currentLine) {
-        const uint16_t *cells =
-            &con.text[(line % con.totalLines) * con.lineWidth];
-        int32_t column;
-
-        for (column = 0; column < con.lineWidth; ++column) {
-            if ((char)(cells[column] & UINT16_C(0x00ff)) != ' ')
+    for (l = con.currentLine - con.totalLines + 1; l <= con.currentLine; l++) {
+        line = &con.text[(l % con.totalLines) * con.lineWidth];
+        for (x = 0; x < con.lineWidth; x++)
+            if ((char)(line[x] & UINT16_C(0x00ff)) != ' ')
                 break;
-        }
-        if (column != con.lineWidth)
+        if (x != con.lineWidth)
             break;
-        ++line;
     }
 
-    lineBuffer[con.lineWidth] = '\0';
-    for (; line <= con.currentLine; ++line) {
-        const uint16_t *cells =
-            &con.text[(line % con.totalLines) * con.lineWidth];
-        int32_t length = con.lineWidth;
-
-        for (int32_t column = 0; column < con.lineWidth; ++column)
-            lineBuffer[column] = (char)(cells[column] & UINT16_C(0x00ff));
-
-        while (length > 0 && lineBuffer[length - 1] == ' ')
-            lineBuffer[--length] = '\0';
+    buffer[con.lineWidth] = '\0';
+    for (; l <= con.currentLine; l++) {
+        line = &con.text[(l % con.totalLines) * con.lineWidth];
+        for (i = 0; i < con.lineWidth; i++)
+            buffer[i] = (char)(line[i] & UINT16_C(0x00ff));
+        for (x = con.lineWidth - 1; x >= 0; x--) {
+            if (buffer[x] == ' ')
+                buffer[x] = '\0';
+            else
+                break;
+        }
         /* Retail appends the newline with strcat and writes strlen bytes
          * (0x00409292..0x004092c0): a line ends at its first NUL cell byte,
          * and a newline left past the line width by an earlier full-width
          * line stays in the scratch buffer. */
-        length = (int32_t)strlen(lineBuffer);
+        length = (int32_t)strlen(buffer);
         if (length < CON_DUMP_BUFFER_SIZE - 1) {
-            lineBuffer[length++] = '\n';
-            lineBuffer[length] = '\0';
+            buffer[length++] = '\n';
+            buffer[length] = '\0';
         }
-        FS_Write(lineBuffer, length, fileHandle);
+        FS_Write(buffer, length, f);
     }
 
-    FS_FCloseFile(fileHandle);
+    FS_FCloseFile(f);
 }
 
 /* Source: CoDUOMP.exe 0x0040e360..0x0040e714.
@@ -393,21 +387,17 @@ void Console_Key(int32_t key)
         return;
     }
     if (key == K_MWHEELUP) {
-        for (int32_t page = 0;
-             page < (keys[K_CTRL].down != qfalse
-                         ? CON_WHEEL_SCROLL_PAGES
-                         : 1);
-             ++page) {
+        Con_PageUp();
+        if (keys[K_CTRL].down) {
+            Con_PageUp();
             Con_PageUp();
         }
         return;
     }
     if (key == K_MWHEELDOWN) {
-        for (int32_t page = 0;
-             page < (keys[K_CTRL].down != qfalse
-                         ? CON_WHEEL_SCROLL_PAGES
-                         : 1);
-             ++page) {
+        Con_PageDown();
+        if (keys[K_CTRL].down) {
+            Con_PageDown();
             Con_PageDown();
         }
         return;
@@ -430,38 +420,45 @@ void Console_Key(int32_t key)
  * 0x15 byte in each command format is part of the original wire command. */
 void Message_Key(int32_t key)
 {
-    if (key != K_ESCAPE && key != K_ENTER && key != K_KP_ENTER) {
-        Field_KeyDownEvent(&chatField, key);
+    char command[CON_MESSAGE_COMMAND_SIZE];
+
+    if (key == K_ESCAPE) {
+        cls.keyCatchers &= ~KEYCATCH_MESSAGE;
+        memset(chatField.buffer, 0, sizeof(chatField.buffer));
+        chatField.cursor = 0;
+        chatField.scroll = 0;
+        chatField.widthInChars = CON_INPUT_BUFFER_SIZE;
         return;
     }
 
-    if (key != K_ESCAPE &&
-        chatField.buffer[0] != '\0' &&
-        cls.state == CA_ACTIVE) {
-        char command[CON_MESSAGE_COMMAND_SIZE];
-
-        if (chat_playerNum != -1) {
-            Com_sprintf(command, sizeof(command),
-                        "tell %i \"\x15%s\"\n",
-                        chat_playerNum, chatField.buffer);
-        } else if (chat_team != qfalse) {
-            Com_sprintf(command, sizeof(command),
-                        "say_team \"\x15%s\"\n", chatField.buffer);
-        } else if (chat_squad != qfalse) {
-            /* The original format has no space between the command name
-             * and the quoted message; this is preserved as shipped. */
-            Com_sprintf(command, sizeof(command),
-                        "say_squad\"\x15%s\"\n", chatField.buffer);
-        } else {
-            Com_sprintf(command, sizeof(command),
-                        "say \"\x15%s\"\n", chatField.buffer);
+    if (key == K_ENTER || key == K_KP_ENTER) {
+        if (chatField.buffer[0] && cls.state == CA_ACTIVE) {
+            if (chat_playerNum != -1) {
+                Com_sprintf(command, sizeof(command),
+                            "tell %i \"\x15%s\"\n",
+                            chat_playerNum, chatField.buffer);
+            } else if (chat_squad) {
+                /* The original format has no space between the command name
+                 * and the quoted message; this is preserved as shipped. */
+                Com_sprintf(command, sizeof(command),
+                            "say_squad\"\x15%s\"\n", chatField.buffer);
+            } else if (chat_team) {
+                Com_sprintf(command, sizeof(command),
+                            "say_team \"\x15%s\"\n", chatField.buffer);
+            } else {
+                Com_sprintf(command, sizeof(command),
+                            "say \"\x15%s\"\n", chatField.buffer);
+            }
+            CL_AddReliableCommand(command);
         }
-        CL_AddReliableCommand(command);
+
+        cls.keyCatchers &= ~KEYCATCH_MESSAGE;
+        memset(chatField.buffer, 0, sizeof(chatField.buffer));
+        chatField.cursor = 0;
+        chatField.scroll = 0;
+        chatField.widthInChars = CON_INPUT_BUFFER_SIZE;
+        return;
     }
 
-    cls.keyCatchers &= ~KEYCATCH_MESSAGE;
-    memset(chatField.buffer, 0, sizeof(chatField.buffer));
-    chatField.cursor = 0;
-    chatField.scroll = 0;
-    chatField.widthInChars = CON_INPUT_BUFFER_SIZE;
+    Field_KeyDownEvent(&chatField, key);
 }

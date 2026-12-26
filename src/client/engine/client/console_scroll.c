@@ -34,9 +34,10 @@ void Con_PageDown(void)
  * Name and signature: exact same-module Mac symbol Con_Top. */
 void Con_Top(void)
 {
+    int32_t oldestLine;
+
     con.displayLine = con.totalLines;
-    const int32_t oldestLine = (int32_t)(
-        (uint32_t)con.currentLine - (uint32_t)con.totalLines);
+    oldestLine = (int32_t)((uint32_t)con.currentLine - (uint32_t)con.totalLines);
     if (oldestLine >= con.totalLines)
         con.displayLine = (int32_t)((uint32_t)oldestLine + 1u);
 }

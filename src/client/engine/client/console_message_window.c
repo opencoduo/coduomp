@@ -195,14 +195,14 @@ void Con_UpdateNotifyLine(console_message_destination_t destination,
 void Con_Linefeed(console_message_destination_t destination,
                   int32_t messageTime)
 {
+    int32_t i;
+
     Con_UpdateNotifyLine(destination, qtrue, messageTime);
 
-    if (con.displayLine == con.currentLine)
-        ++con.displayLine;
     con.lineCursor = 0;
-    ++con.currentLine;
-
-    const int32_t row = con.currentLine % con.totalLines;
-    for (int32_t column = 0; column < con.lineWidth; ++column)
-        con.text[row * con.lineWidth + column] = CON_EMPTY_TEXT_CELL;
+    if (con.displayLine == con.currentLine)
+        con.displayLine++;
+    con.currentLine++;
+    for (i = 0; i < con.lineWidth; i++)
+        con.text[(con.currentLine % con.totalLines) * con.lineWidth + i] = CON_EMPTY_TEXT_CELL;
 }

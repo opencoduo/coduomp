@@ -199,7 +199,9 @@ enum {
  * Name: exact same-module Mac symbol CIN_HandleForVideo. */
 int32_t CIN_HandleForVideo(void)
 {
-    for (int32_t handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
+    int32_t handle;
+
+    for (handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
         if (cinTable[handle].fileName[0] == '\0')
             return handle;
     }
@@ -213,7 +215,9 @@ int32_t CIN_HandleForVideo(void)
  * Name: exact same-module Mac symbol CIN_CloseAllVideos. */
 void CIN_CloseAllVideos(void)
 {
-    for (int32_t handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
+    int32_t handle;
+
+    for (handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
         if (cinTable[handle].fileName[0] != '\0')
             (void)CIN_StopCinematic(handle);
     }
@@ -224,10 +228,11 @@ void CIN_CloseAllVideos(void)
  * Name: exact same-module Mac symbol RllSetupTable. */
 void RllSetupTable(void)
 {
-    for (int32_t magnitude = 0; magnitude < 128; ++magnitude) {
-        const int16_t square = (int16_t)(magnitude * magnitude);
-        rllSquareTable[magnitude] = square;
-        rllSquareTable[magnitude + 128] = (int16_t)-square;
+    int32_t z;
+
+    for (z = 0; z < 128; z++) {
+        rllSquareTable[z] = (int16_t)(z * z);
+        rllSquareTable[z + 128] = (int16_t)-rllSquareTable[z];
     }
 }
 
@@ -237,32 +242,34 @@ void RllSetupTable(void)
  * CIN_PlayCinematic. The original clears one contiguous i386 BSS interval
  * containing the separately typed RoQ work areas below; each maintained
  * object is cleared separately so native pointer width cannot alter ownership. */
-int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
-                          int32_t width, int32_t height, int32_t flags)
+int32_t CIN_PlayCinematic(const char *arg, int32_t x, int32_t y,
+                          int32_t w, int32_t h, int32_t systemBits)
 {
-    char fileName[CINEMATIC_NAME_SIZE];
-    const qboolean systemCinematic =
-        (flags & CIN_SYSTEM) != 0 ? qtrue : qfalse;
+    uint16_t RoQID;
+    char name[CINEMATIC_NAME_SIZE];
+    int32_t i;
+    int32_t handle;
+    cinematic_t *cinematic;
 
-    if (strstr(name, "/") == NULL && strstr(name, "\\") == NULL) {
-        Com_sprintf(fileName, sizeof(fileName), "video/%s", name);
-    } else {
-        Com_sprintf(fileName, sizeof(fileName), "%s", name);
+    if (strstr(arg, "/") == NULL && strstr(arg, "\\") == NULL)
+        Com_sprintf(name, sizeof(name), "video/%s", arg);
+    else
+        Com_sprintf(name, sizeof(name), "%s", arg);
+
+    if (!(systemBits & CIN_SYSTEM)) {
+        for (i = 0; i < MAX_VIDEO_HANDLES; i++) {
+            if (!Q_stricmp(name, cinTable[i].fileName))
+                return i;
+        }
     }
 
-    if (systemCinematic == qfalse) {
-        for (int32_t handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
-            if (Q_stricmp(fileName, cinTable[handle].fileName) == 0)
-                return handle;
-        }
-    } else if (cls.state != CA_DISCONNECTED &&
-               cls.state != CA_CINEMATIC && cls.state != CA_LOGO) {
-        Com_Printf("Can't play a cinematic while connected to a server; "
-                   "use 'disconnect' first\n");
+    if ((systemBits & CIN_SYSTEM) && cls.state != CA_DISCONNECTED && cls.state != CA_CINEMATIC &&
+        cls.state != CA_LOGO) {
+        Com_Printf("Can't play a cinematic while connected to a server; use 'disconnect' first\n");
         return -1;
     }
 
-    Com_DPrintf("SCR_PlayCinematic( %s )\n", name);
+    Com_DPrintf("SCR_PlayCinematic( %s )\n", arg);
 
     memset(roqFrameBuffer, 0, sizeof(roqFrameBuffer));
     memset(roqFileBuffer, 0, sizeof(roqFileBuffer));
@@ -272,39 +279,37 @@ int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
     memset(&cin, 0, sizeof(cin));
     lastCinematicHandle = 0;
 
-    const int32_t handle = CIN_HandleForVideo();
+    handle = CIN_HandleForVideo();
     currentCinematicHandle = handle;
     lastCinematicHandle = handle;
 
-    cinematic_t *const cinematic = &cinTable[handle];
-    strcpy(cinematic->fileName, fileName);
+    cinematic = &cinTable[handle];
+    strcpy(cinematic->fileName, name);
     cinematic->fileSize = 0;
 
     fs_fileAccess = 1;
-    cinematic->fileSize = FS_FOpenFileRead(
-        cinematic->fileName, &cinematic->fileHandle, qtrue);
+    cinematic->fileSize = FS_FOpenFileRead(cinematic->fileName, &cinematic->fileHandle, qtrue);
     if (cinematic->fileSize <= 0) {
-        Com_DPrintf("play(%s), ROQSize<=0\n", name);
+        Com_DPrintf("play(%s), ROQSize<=0\n", arg);
         cinematic->fileName[0] = '\0';
         return -1;
     }
 
-    CIN_SetExtents(handle, x, y, width, height);
-    CIN_SetLooping(handle,
-                   (flags & CIN_LOOP) != 0 ? qtrue : qfalse);
+    CIN_SetExtents(handle, x, y, w, h);
+    CIN_SetLooping(handle, (systemBits & CIN_LOOP) != 0 ? qtrue : qfalse);
 
-    cinematic->width = ROQ_DEFAULT_DIMENSION;
     cinematic->height = ROQ_DEFAULT_DIMENSION;
-    cinematic->holdAtEnd = (flags & CIN_HOLD) != 0 ? qtrue : qfalse;
-    cinematic->alterGameState = systemCinematic;
-    cinematic->silent = (flags & CIN_SILENT) != 0 ? qtrue : qfalse;
-    cinematic->shader = (flags & CIN_SHADER) != 0 ? qtrue : qfalse;
-    cinematic->letterBox = (flags & CIN_LETTERBOX) != 0 ? qtrue : qfalse;
-    cinematic->rawAudioActive = qfalse;
+    cinematic->width = ROQ_DEFAULT_DIMENSION;
+    cinematic->holdAtEnd = (systemBits & CIN_HOLD) != 0 ? qtrue : qfalse;
+    cinematic->alterGameState = (systemBits & CIN_SYSTEM) != 0 ? qtrue : qfalse;
     cinematic->playOnWalls = CIN_WALL_VIDEO_ENABLED;
+    cinematic->silent = (systemBits & CIN_SILENT) != 0 ? qtrue : qfalse;
+    cinematic->shader = (systemBits & CIN_SHADER) != 0 ? qtrue : qfalse;
+    cinematic->letterBox = (systemBits & CIN_LETTERBOX) != 0 ? qtrue : qfalse;
+    cinematic->rawAudioActive = qfalse;
 
-    if (cinematic->alterGameState != qfalse) {
-        if (uivm != NULL) {
+    if (cinematic->alterGameState) {
+        if (uivm) {
             (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
@@ -319,21 +324,20 @@ int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
     RllSetupTable();
 
     FS_Read(roqFileBuffer, ROQ_FILE_HEADER_BYTES, cinematic->fileHandle);
-    const uint16_t fileId = (uint16_t)(
-        roqFileBuffer[0] | ((uint16_t)roqFileBuffer[1] << 8));
-    if (fileId != ROQ_FILE) {
-        Com_DPrintf("trFMV::play(), invalid RoQ ID\n");
-        RoQShutdown();
-        return -1;
+    RoQID = (uint16_t)(roqFileBuffer[0] + roqFileBuffer[1] * 256);
+    if (RoQID == ROQ_FILE) {
+        RoQ_init();
+        cinematic->status = FMV_PLAY;
+        Com_DPrintf("trFMV::play(), playing %s\n", arg);
+        if (cinematic->alterGameState)
+            cls.state = CA_CINEMATIC;
+        Con_Close();
+        return handle;
     }
 
-    RoQ_init();
-    cinematic->status = FMV_PLAY;
-    Com_DPrintf("trFMV::play(), playing %s\n", name);
-    if (cinematic->alterGameState != qfalse)
-        cls.state = CA_CINEMATIC;
-    Con_Close();
-    return handle;
+    Com_DPrintf("trFMV::play(), invalid RoQ ID\n");
+    RoQShutdown();
+    return -1;
 }
 
 /* Source: CoDUOMP.exe 0x004087d0..0x00408816.
@@ -342,18 +346,14 @@ int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
 void CIN_SetExtents(int32_t handle, int32_t x, int32_t y,
                     int32_t width, int32_t height)
 {
-    if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
+    if (handle < 0 || handle >= MAX_VIDEO_HANDLES || cinTable[handle].status == FMV_EOF)
         return;
 
-    cinematic_t *const cinematic = &cinTable[handle];
-    if (cinematic->status == FMV_EOF)
-        return;
-
-    cinematic->screenX = x;
-    cinematic->screenY = y;
-    cinematic->screenWidth = width;
-    cinematic->screenHeight = height;
-    cinematic->dirty = qtrue;
+    cinTable[handle].screenX = x;
+    cinTable[handle].screenY = y;
+    cinTable[handle].screenWidth = width;
+    cinTable[handle].screenHeight = height;
+    cinTable[handle].dirty = qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00408820..0x00408842. Ghidra omitted this function
@@ -362,14 +362,10 @@ void CIN_SetExtents(int32_t handle, int32_t x, int32_t y,
  * Name and signature: exact same-module Mac symbol CIN_SetLooping. */
 void CIN_SetLooping(int32_t handle, qboolean looping)
 {
-    if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
+    if (handle < 0 || handle >= MAX_VIDEO_HANDLES || cinTable[handle].status == FMV_EOF)
         return;
 
-    cinematic_t *const cinematic = &cinTable[handle];
-    if (cinematic->status == FMV_EOF)
-        return;
-
-    cinematic->looping = looping;
+    cinTable[handle].looping = looping;
 }
 
 /* Source: CoDUOMP.exe 0x00408850..0x00408be7.
@@ -381,26 +377,29 @@ void CIN_SetLooping(int32_t handle, qboolean looping)
  * averaging, while the general branch preserves its nearest-sample path. */
 void CIN_DrawCinematic(int32_t handle)
 {
+    float x, y, w, h;
+    cinematic_t *cinematic;
+
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return;
 
-    cinematic_t *const cinematic = &cinTable[handle];
+    cinematic = &cinTable[handle];
     if (cinematic->status == FMV_EOF || cinematic->decodedFrame == NULL)
         return;
 
-    float x = (float)cinematic->screenX;
-    float y = (float)cinematic->screenY;
-    float width = (float)cinematic->screenWidth;
-    float height = (float)cinematic->screenHeight;
-    SCR_AdjustFrom640(&x, &y, &width, &height);
+    x = (float)cinematic->screenX;
+    y = (float)cinematic->screenY;
+    w = (float)cinematic->screenWidth;
+    h = (float)cinematic->screenHeight;
+    SCR_AdjustFrom640(&x, &y, &w, &h);
 
-    if (cinematic->letterBox != qfalse) {
+    if (cinematic->letterBox) {
         const float barHeight = (float)(
             (WIDE_FLOAT)cls.rendererConfig.vidHeight *
             (WIDE_FLOAT)CIN_LETTERBOX_HEIGHT_FRACTION);
         re.SetColor(colorBlack);
         re.StretchPic(
-            0.0f, 0.0f, width, barHeight,
+            0.0f, 0.0f, w, barHeight,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
         /* The lower bar origin subtracts on the x87 stack and is stored
          * once (0x00408947..0x00408956). */
@@ -408,11 +407,11 @@ void CIN_DrawCinematic(int32_t handle)
             0.0f,
             (float)((WIDE_FLOAT)(float)cls.rendererConfig.vidHeight -
                     barHeight - 1.0f),
-            width, barHeight + 1.0f,
+            w, barHeight + 1.0f,
             0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
     }
 
-    if (cinematic->dirty != qfalse &&
+    if (cinematic->dirty &&
         (cinematic->width != cinematic->displayWidth ||
          cinematic->height != cinematic->displayHeight)) {
         const int32_t horizontalScale =
@@ -495,13 +494,13 @@ void CIN_DrawCinematic(int32_t handle)
         }
 
         re.StretchRaw(
-            (int32_t)x, (int32_t)y, (int32_t)width, (int32_t)height,
+            (int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h,
             ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
             (const uint8_t *)scaledFrame, handle, qtrue);
         Hunk_FreeTempMemory(scaledFrame);
     } else {
         re.StretchRaw(
-            (int32_t)x, (int32_t)y, (int32_t)width, (int32_t)height,
+            (int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h,
             cinematic->displayWidth, cinematic->displayHeight,
             cinematic->decodedFrame, handle, cinematic->dirty);
     }
@@ -552,31 +551,27 @@ void SCR_StopCinematic(void)
  * Name and signature: exact same-module Mac symbol CIN_UploadCinematic. */
 void CIN_UploadCinematic(int32_t handle)
 {
-    if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
-        return;
+    if (handle >= 0 && handle < MAX_VIDEO_HANDLES) {
+        if (!cinTable[handle].decodedFrame)
+            return;
 
-    cinematic_t *const cinematic = &cinTable[handle];
-    if (cinematic->decodedFrame == NULL)
-        return;
-
-    if (cinematic->playOnWalls <= 0 && cinematic->dirty != qfalse) {
-        if (cinematic->playOnWalls == CIN_WALL_VIDEO_DISABLED) {
-            cinematic->playOnWalls = CIN_WALL_VIDEO_FINAL_UPLOAD;
-        } else if (cinematic->playOnWalls == CIN_WALL_VIDEO_FINAL_UPLOAD) {
-            cinematic->playOnWalls = CIN_WALL_VIDEO_STOPPED;
-        } else {
-            cinematic->dirty = qfalse;
+        if (cinTable[handle].playOnWalls <= 0 && cinTable[handle].dirty) {
+            if (cinTable[handle].playOnWalls == CIN_WALL_VIDEO_DISABLED) {
+                cinTable[handle].playOnWalls = CIN_WALL_VIDEO_FINAL_UPLOAD;
+            } else if (cinTable[handle].playOnWalls == CIN_WALL_VIDEO_FINAL_UPLOAD) {
+                cinTable[handle].playOnWalls = CIN_WALL_VIDEO_STOPPED;
+            } else {
+                cinTable[handle].dirty = qfalse;
+            }
         }
-    }
 
-    re.UploadCinematic(
-        ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
-        ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
-        cinematic->decodedFrame, handle, cinematic->dirty);
+        re.UploadCinematic(
+            ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
+            ROQ_LEGACY_MAX_DIMENSION, ROQ_LEGACY_MAX_DIMENSION,
+            cinTable[handle].decodedFrame, handle, cinTable[handle].dirty);
 
-    if (r_inGameVideo->integer == 0 &&
-        cinematic->playOnWalls == CIN_WALL_VIDEO_ENABLED) {
-        cinematic->playOnWalls = CIN_WALL_VIDEO_DISABLED;
+        if (r_inGameVideo->integer == 0 && cinTable[handle].playOnWalls == CIN_WALL_VIDEO_ENABLED)
+            cinTable[handle].playOnWalls = CIN_WALL_VIDEO_DISABLED;
     }
 }
 
@@ -587,6 +582,11 @@ void CIN_UploadCinematic(int32_t handle)
  * the compiler-inlined form of MSS_FadeAllSounds(1.0f, 1). */
 void CL_PlayCinematic_f(void)
 {
+    const char *name;
+    const char *option;
+    int32_t flags = CIN_SYSTEM;
+    int32_t argumentCount;
+
     Com_DPrintf("CL_PlayCinematic_f\n");
 
     if (cls.state == CA_CINEMATIC) {
@@ -595,25 +595,16 @@ void CL_PlayCinematic_f(void)
         cls.state = CA_DISCONNECTED;
     }
 
-    const int32_t argumentCount = Cmd_Argc();
-    const char *const name =
-        argumentCount > CIN_COMMAND_NAME_ARGUMENT
-            ? Cmd_Argv(CIN_COMMAND_NAME_ARGUMENT)
-            : "";
-    const char *const option =
-        argumentCount > CIN_COMMAND_OPTION_ARGUMENT
-            ? Cmd_Argv(CIN_COMMAND_OPTION_ARGUMENT)
-            : "";
+    argumentCount = Cmd_Argc();
+    name = argumentCount > CIN_COMMAND_NAME_ARGUMENT ? Cmd_Argv(CIN_COMMAND_NAME_ARGUMENT) : "";
+    option = argumentCount > CIN_COMMAND_OPTION_ARGUMENT ? Cmd_Argv(CIN_COMMAND_OPTION_ARGUMENT) : "";
 
-    int32_t flags = CIN_SYSTEM;
-    if ((option != NULL && option[0] == CIN_OPTION_HOLD) ||
-        (name != NULL &&
-         (Q_stricmp(name, "end.roq") == 0 ||
-          Q_stricmp(name, "demoend.roq") == 0))) {
-        flags = CIN_SYSTEM | CIN_HOLD;
+    if ((option && option[0] == CIN_OPTION_HOLD) ||
+        (name && (Q_stricmp(name, "demoend.roq") == 0 || Q_stricmp(name, "end.roq") == 0))) {
+        flags |= CIN_HOLD;
     }
 
-    if (option != NULL) {
+    if (option) {
         if (option[0] == CIN_OPTION_LOOP)
             flags |= CIN_LOOP;
         if (option[0] == CIN_OPTION_LETTERBOX)
@@ -654,14 +645,17 @@ int32_t RllDecodeMonoToMono(const uint8_t *input, int16_t *output,
                             uint32_t sampleCount, qboolean signedOutput,
                             uint16_t initialSample)
 {
-    uint16_t predictor = initialSample;
-    if (signedOutput)
-        predictor = (uint16_t)(predictor - UINT16_C(0x8000));
+    uint32_t z;
+    uint16_t prev;
 
-    for (uint32_t sample = 0; sample < sampleCount; ++sample) {
-        predictor = (uint16_t)(
-            predictor + (uint16_t)rllSquareTable[input[sample]]);
-        output[sample] = (int16_t)predictor;
+    if (signedOutput)
+        prev = (uint16_t)(initialSample - UINT16_C(0x8000));
+    else
+        prev = initialSample;
+
+    for (z = 0; z < sampleCount; z++) {
+        prev = (uint16_t)(prev + (uint16_t)rllSquareTable[input[z]]);
+        output[z] = (int16_t)prev;
     }
     return (int32_t)sampleCount;
 }
@@ -674,15 +668,18 @@ int32_t RllDecodeMonoToStereo(const uint8_t *input, int16_t *output,
                               uint32_t sampleCount, qboolean signedOutput,
                               uint16_t initialSample)
 {
-    uint16_t predictor = initialSample;
-    if (signedOutput)
-        predictor = (uint16_t)(predictor - UINT16_C(0x8000));
+    uint32_t z;
+    uint16_t prev;
 
-    for (uint32_t sample = 0; sample < sampleCount; ++sample) {
-        predictor = (uint16_t)(
-            predictor + (uint16_t)rllSquareTable[input[sample]]);
-        output[sample * 2] = (int16_t)predictor;
-        output[sample * 2 + 1] = (int16_t)predictor;
+    if (signedOutput)
+        prev = (uint16_t)(initialSample - UINT16_C(0x8000));
+    else
+        prev = initialSample;
+
+    for (z = 0; z < sampleCount; z++) {
+        prev = (uint16_t)(prev + (uint16_t)rllSquareTable[input[z]]);
+        output[z * 2 + 0] = (int16_t)prev;
+        output[z * 2 + 1] = (int16_t)prev;
     }
     return (int32_t)sampleCount;
 }
@@ -696,22 +693,22 @@ int32_t RllDecodeStereoToStereo(const uint8_t *input, int16_t *output,
                                 qboolean signedOutput,
                                 uint16_t initialSamples)
 {
-    uint16_t leftPredictor = initialSamples & UINT16_C(0xff00);
-    uint16_t rightPredictor = (uint16_t)(initialSamples << 8);
+    uint32_t z;
+    uint16_t prevL, prevR;
+
     if (signedOutput) {
-        leftPredictor = (uint16_t)(leftPredictor - UINT16_C(0x8000));
-        rightPredictor = (uint16_t)(rightPredictor - UINT16_C(0x8000));
+        prevL = (uint16_t)((initialSamples & UINT16_C(0xff00)) - UINT16_C(0x8000));
+        prevR = (uint16_t)((uint16_t)(initialSamples << 8) - UINT16_C(0x8000));
+    } else {
+        prevL = initialSamples & UINT16_C(0xff00);
+        prevR = (uint16_t)(initialSamples << 8);
     }
 
-    for (uint32_t byteIndex = 0; byteIndex < encodedByteCount;
-         byteIndex += 2) {
-        leftPredictor = (uint16_t)(
-            leftPredictor + (uint16_t)rllSquareTable[input[byteIndex]]);
-        rightPredictor = (uint16_t)(
-            rightPredictor +
-            (uint16_t)rllSquareTable[input[byteIndex + 1]]);
-        output[byteIndex] = (int16_t)leftPredictor;
-        output[byteIndex + 1] = (int16_t)rightPredictor;
+    for (z = 0; z < encodedByteCount; z += 2) {
+        prevL = (uint16_t)(prevL + (uint16_t)rllSquareTable[input[z]]);
+        prevR = (uint16_t)(prevR + (uint16_t)rllSquareTable[input[z + 1]]);
+        output[z + 0] = (int16_t)prevL;
+        output[z + 1] = (int16_t)prevR;
     }
     return (int32_t)(encodedByteCount >> 1);
 }
@@ -725,23 +722,21 @@ int32_t RllDecodeStereoToMono(const uint8_t *input, int16_t *output,
                               qboolean signedOutput,
                               uint16_t initialSamples)
 {
-    uint16_t leftPredictor = initialSamples & UINT16_C(0xff00);
-    uint16_t rightPredictor = (uint16_t)(initialSamples << 8);
+    uint32_t z;
+    uint16_t prevL, prevR;
+
     if (signedOutput) {
-        leftPredictor = (uint16_t)(leftPredictor - UINT16_C(0x8000));
-        rightPredictor = (uint16_t)(rightPredictor - UINT16_C(0x8000));
+        prevL = (uint16_t)((initialSamples & UINT16_C(0xff00)) - UINT16_C(0x8000));
+        prevR = (uint16_t)((uint16_t)(initialSamples << 8) - UINT16_C(0x8000));
+    } else {
+        prevL = initialSamples & UINT16_C(0xff00);
+        prevR = (uint16_t)(initialSamples << 8);
     }
 
-    for (uint32_t frame = 0; frame < sampleFrameCount; ++frame) {
-        leftPredictor = (uint16_t)(
-            leftPredictor + (uint16_t)rllSquareTable[input[frame * 2]]);
-        rightPredictor = (uint16_t)(
-            rightPredictor +
-            (uint16_t)rllSquareTable[input[frame * 2 + 1]]);
-        const int32_t mixed =
-            (int32_t)(int16_t)leftPredictor +
-            (int32_t)(int16_t)rightPredictor;
-        output[frame] = (int16_t)(mixed / 2);
+    for (z = 0; z < sampleFrameCount; z++) {
+        prevL = (uint16_t)(prevL + (uint16_t)rllSquareTable[input[z * 2]]);
+        prevR = (uint16_t)(prevR + (uint16_t)rllSquareTable[input[z * 2 + 1]]);
+        output[z] = (int16_t)(((int32_t)(int16_t)prevL + (int32_t)(int16_t)prevR) / 2);
     }
     return (int32_t)sampleFrameCount;
 }
@@ -863,20 +858,21 @@ void ROQ_GenYUVTables(void)
     const float vrCoefficient = 45.3639984130859375f;      /* 0x423574bc */
     const float ugCoefficient = -11.5124797821044921875f;  /* 0xc138331e */
     const float vgCoefficient = -23.3524799346923828125f;  /* 0xc1bad1e1 */
+    int32_t i;
 
-    for (int32_t component = 0; component < 256; ++component) {
-        const int32_t centered = component * 2 - 255;
+    for (i = 0; i < 256; i++) {
+        const int32_t centered = i * 2 - 255;
         /* Each product and rounding bias stays on the x87 stack until the
          * _ftol truncation (0x004064a0..0x004064f8). */
-        ROQ_UB_tab[component] = coduo_fp_to_i32_extended(
+        ROQ_UB_tab[i] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * ubCoefficient + 32.0f);
-        ROQ_VR_tab[component] = coduo_fp_to_i32_extended(
+        ROQ_VR_tab[i] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * vrCoefficient + 32.0f);
-        ROQ_UG_tab[component] = coduo_fp_to_i32_extended(
+        ROQ_UG_tab[i] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * ugCoefficient);
-        ROQ_VG_tab[component] = coduo_fp_to_i32_extended(
+        ROQ_VG_tab[i] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * vgCoefficient + 32.0f);
-        ROQ_YY_tab[component] = (component << 6) | (component >> 2);
+        ROQ_YY_tab[i] = (i << 6) | (i >> 2);
     }
 }
 
@@ -904,7 +900,7 @@ uint16_t yuv_to_rgb(int32_t y, int32_t u, int32_t v)
     if (blue > 31)
         blue = 31;
 
-    return (uint16_t)((red << 11) | (green << 5) | blue);
+    return (uint16_t)((red << 11) + (green << 5) + blue);
 }
 
 /* Source: CoDUOMP.exe 0x004065b0..0x0040662f.
@@ -943,122 +939,95 @@ uint32_t yuv_to_rgba32(int32_t y, int32_t u, int32_t v)
  * its PowerPC entry registers. Each little-endian command word supplies eight
  * two-bit commands from its most-significant end. A top-level subdivide command
  * consumes four child entries from the terminated quad-destination list. */
-void blitVQQuad32fs(uint32_t *const *quadDestinations,
-                    const uint8_t *encodedData)
+void blitVQQuad32fs(uint32_t *const *status, const uint8_t *data)
 {
-    const int32_t rowStrideBytes =
-        cinTable[currentCinematicHandle].samplesPerLine;
-    const size_t rowStridePixels =
-        (size_t)rowStrideBytes / sizeof(**quadDestinations);
-    uint16_t commandWord = 0;
-    int32_t commandsRemaining = 0;
-    size_t quadIndex = 0;
+    uint16_t celdata, code;
+    int32_t newd;
+    size_t index;
+    int32_t i;
+    int32_t spl;
+    size_t rowStridePixels;
 
-    while (quadDestinations[quadIndex] != NULL) {
-        if (commandsRemaining == 0) {
-            commandWord = (uint16_t)(
-                encodedData[0] | ((uint16_t)encodedData[1] << 8));
-            encodedData += 2;
-            commandsRemaining = 7;
+    newd = 0;
+    celdata = 0;
+    index = 0;
+    spl = cinTable[currentCinematicHandle].samplesPerLine;
+    rowStridePixels = (size_t)spl / sizeof(**status);
+
+    /* NOT_FROM_ORIGINAL_SOURCE: test the destination list before decoding its
+     * first entry, so an empty quad list decodes nothing. */
+    while (status[index] != NULL) {
+        if (!newd) {
+            newd = 7;
+            celdata = (uint16_t)(data[0] | ((uint16_t)data[1] << 8));
+            data += 2;
         } else {
-            --commandsRemaining;
+            newd--;
         }
 
-        const uint16_t command = commandWord & ROQ_VQ_SUBDIVIDE;
-        commandWord = (uint16_t)(commandWord << 2);
-        uint32_t *const destination = quadDestinations[quadIndex];
+        code = celdata & ROQ_VQ_SUBDIVIDE;
+        celdata = (uint16_t)(celdata << 2);
 
-        switch (command) {
-        case ROQ_VQ_SKIP:
-            quadIndex += 5;
+        switch (code) {
+        case ROQ_VQ_VECTOR:
+            blit8_32(&roqVq8Codebook.normalRgba32[*data][0][0], status[index], spl);
+            data++;
+            index += 5;
             break;
-
-        case ROQ_VQ_MOTION: {
-            const uint8_t motionIndex = *encodedData++;
-            const uint32_t *source = (const uint32_t *)(
-                (const uint8_t *)destination +
-                roqMotionOffsets[motionIndex]);
-            move8_32(source, destination, rowStrideBytes);
-            quadIndex += 5;
-            break;
-        }
-
-        case ROQ_VQ_VECTOR: {
-            const uint8_t codebookIndex = *encodedData++;
-            blit8_32(
-                &roqVq8Codebook.normalRgba32[codebookIndex][0][0],
-                destination, rowStrideBytes);
-            quadIndex += 5;
-            break;
-        }
 
         case ROQ_VQ_SUBDIVIDE:
-            ++quadIndex;
-            for (int32_t child = 0; child < 4; ++child, ++quadIndex) {
-                if (commandsRemaining == 0) {
-                    commandWord = (uint16_t)(
-                        encodedData[0] |
-                        ((uint16_t)encodedData[1] << 8));
-                    encodedData += 2;
-                    commandsRemaining = 7;
+            index++;
+            for (i = 0; i < 4; i++) {
+                if (!newd) {
+                    newd = 7;
+                    celdata = (uint16_t)(data[0] | ((uint16_t)data[1] << 8));
+                    data += 2;
                 } else {
-                    --commandsRemaining;
+                    newd--;
                 }
 
-                const uint16_t childCommand =
-                    commandWord & ROQ_VQ_SUBDIVIDE;
-                commandWord = (uint16_t)(commandWord << 2);
-                uint32_t *const childDestination =
-                    quadDestinations[quadIndex];
+                code = celdata & ROQ_VQ_SUBDIVIDE;
+                celdata = (uint16_t)(celdata << 2);
 
-                switch (childCommand) {
+                switch (code) {
+                case ROQ_VQ_VECTOR:
+                    blit4_32(&roqVq4Codebook.normalRgba32[*data][0][0], status[index], spl);
+                    data++;
+                    break;
+
+                case ROQ_VQ_SUBDIVIDE:
+                    blit2_32(&roqVq2Codebook.normalRgba32[*data][0][0], status[index], spl);
+                    data++;
+                    blit2_32(&roqVq2Codebook.normalRgba32[*data][0][0], status[index] + 2, spl);
+                    data++;
+                    blit2_32(&roqVq2Codebook.normalRgba32[*data][0][0], status[index] + rowStridePixels * 2, spl);
+                    data++;
+                    blit2_32(&roqVq2Codebook.normalRgba32[*data][0][0], status[index] + rowStridePixels * 2 + 2, spl);
+                    data++;
+                    break;
+
+                case ROQ_VQ_MOTION:
+                    move4_32((const uint32_t *)((const uint8_t *)status[index] + roqMotionOffsets[*data]),
+                             status[index], spl);
+                    data++;
+                    break;
+
                 case ROQ_VQ_SKIP:
                     break;
-
-                case ROQ_VQ_MOTION: {
-                    const uint8_t motionIndex = *encodedData++;
-                    const uint32_t *source = (const uint32_t *)(
-                        (const uint8_t *)childDestination +
-                        roqMotionOffsets[motionIndex]);
-                    move4_32(source, childDestination, rowStrideBytes);
-                    break;
                 }
-
-                case ROQ_VQ_VECTOR: {
-                    const uint8_t codebookIndex = *encodedData++;
-                    blit4_32(
-                        &roqVq4Codebook.normalRgba32[codebookIndex][0][0],
-                        childDestination, rowStrideBytes);
-                    break;
-                }
-
-                case ROQ_VQ_SUBDIVIDE: {
-                    const uint32_t *const topLeft =
-                        &roqVq2Codebook.normalRgba32
-                             [encodedData[0]][0][0];
-                    const uint32_t *const topRight =
-                        &roqVq2Codebook.normalRgba32
-                             [encodedData[1]][0][0];
-                    const uint32_t *const bottomLeft =
-                        &roqVq2Codebook.normalRgba32
-                             [encodedData[2]][0][0];
-                    const uint32_t *const bottomRight =
-                        &roqVq2Codebook.normalRgba32
-                             [encodedData[3]][0][0];
-                    blit2_32(topLeft, childDestination, rowStrideBytes);
-                    blit2_32(topRight, childDestination + 2,
-                             rowStrideBytes);
-                    blit2_32(bottomLeft,
-                             childDestination + rowStridePixels * 2,
-                             rowStrideBytes);
-                    blit2_32(bottomRight,
-                             childDestination + rowStridePixels * 2 + 2,
-                             rowStrideBytes);
-                    encodedData += 4;
-                    break;
-                }
-                }
+                index++;
             }
+            break;
+
+        case ROQ_VQ_MOTION:
+            move8_32((const uint32_t *)((const uint8_t *)status[index] + roqMotionOffsets[*data]),
+                     status[index], spl);
+            data++;
+            index += 5;
+            break;
+
+        case ROQ_VQ_SKIP:
+            index += 5;
             break;
         }
     }
@@ -1073,41 +1042,35 @@ void recurseQuad(int32_t startX, int32_t startY, int32_t quadSize,
                  int32_t xOffset, int32_t yOffset)
 {
     cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
-    const int32_t effectiveWidth =
-        cinematic->roqWidth < cinematic->width
-            ? cinematic->roqWidth
-            : cinematic->width;
-    const int32_t effectiveHeight =
-        cinematic->roqHeight < cinematic->height
-            ? cinematic->roqHeight
-            : cinematic->height;
+    uint8_t *scroff;
+    int32_t bigx, bigy, lowx, lowy, useY;
+    int32_t offset;
 
-    if (startX >= 0 && startX + quadSize <= effectiveWidth &&
-        startY >= 0 && startY + quadSize <= effectiveHeight &&
+    offset = cinematic->frameSize;
+    lowx = lowy = 0;
+    bigx = cinematic->roqWidth;
+    bigy = cinematic->roqHeight;
+    if (bigx > cinematic->width)
+        bigx = cinematic->width;
+    if (bigy > cinematic->height)
+        bigy = cinematic->height;
+
+    if (startX >= lowx && startX + quadSize <= bigx && startY + quadSize <= bigy && startY >= lowy &&
         quadSize <= ROQ_MAX_STORED_QUAD_SIZE) {
-        const int32_t destinationY =
-            (cinematic->height - effectiveHeight) / 2 + startY + yOffset;
-        const int32_t destinationX = startX + xOffset;
-        uint8_t *const destinationBytes =
-            roqFrameBuffer + destinationY * cinematic->samplesPerLine +
-            destinationX * cinematic->samplesPerPixel;
-        uint32_t *const destination = (uint32_t *)destinationBytes;
-
-        roqQuadDestinations[0][cinematic->quadCount] = destination;
-        roqQuadDestinations[1][cinematic->quadCount] =
-            (uint32_t *)(destinationBytes + cinematic->frameSize);
-        ++cinematic->quadCount;
+        useY = startY;
+        scroff = roqFrameBuffer + (useY + (cinematic->height - bigy) / 2 + yOffset) * cinematic->samplesPerLine +
+                 (startX + xOffset) * cinematic->samplesPerPixel;
+        roqQuadDestinations[0][cinematic->quadCount] = (uint32_t *)scroff;
+        roqQuadDestinations[1][cinematic->quadCount++] = (uint32_t *)(scroff + offset);
     }
 
-    if (quadSize == ROQ_MIN_QUAD_SIZE)
-        return;
-
-    const int32_t childSize = quadSize / 2;
-    recurseQuad(startX, startY, childSize, xOffset, yOffset);
-    recurseQuad(startX + childSize, startY, childSize, xOffset, yOffset);
-    recurseQuad(startX, startY + childSize, childSize, xOffset, yOffset);
-    recurseQuad(startX + childSize, startY + childSize, childSize,
-                xOffset, yOffset);
+    if (quadSize != ROQ_MIN_QUAD_SIZE) {
+        quadSize /= 2;
+        recurseQuad(startX, startY, quadSize, xOffset, yOffset);
+        recurseQuad(startX + quadSize, startY, quadSize, xOffset, yOffset);
+        recurseQuad(startX, startY + quadSize, quadSize, xOffset, yOffset);
+        recurseQuad(startX + quadSize, startY + quadSize, quadSize, xOffset, yOffset);
+    }
 }
 
 /* Source: CoDUOMP.exe 0x004075d0..0x004076d7.
@@ -1118,10 +1081,11 @@ void recurseQuad(int32_t startX, int32_t startY, int32_t quadSize,
 void setupQuad(int32_t xOffset, int32_t yOffset)
 {
     cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
-    if (cin.xOffset == xOffset &&
-        cin.yOffset == yOffset &&
-        cin.height == cinematic->roqHeight &&
-        cin.width == cinematic->roqWidth) {
+    int32_t numQuadCels, i, x, y;
+
+    if (xOffset == cin.xOffset && yOffset == cin.yOffset &&
+        cinematic->roqHeight == cin.height &&
+        cinematic->roqWidth == cin.width) {
         return;
     }
 
@@ -1129,27 +1093,19 @@ void setupQuad(int32_t xOffset, int32_t yOffset)
     cin.yOffset = yOffset;
     cin.height = cinematic->roqHeight;
     cin.width = cinematic->roqWidth;
+
+    numQuadCels = (cinematic->roqWidth * cinematic->roqHeight) >> 4;
+    numQuadCels += numQuadCels / 4;
+    numQuadCels += ROQ_QUAD_TERMINATOR_COUNT;
     cinematic->quadCount = 0;
 
-    const int32_t sixteenthPixels =
-        (cinematic->roqWidth * cinematic->roqHeight) >> 4;
-    const int32_t listEnd =
-        sixteenthPixels + sixteenthPixels / 4 +
-        ROQ_QUAD_TERMINATOR_COUNT;
+    for (y = 0; y < cinematic->roqHeight; y += ROQ_ROOT_QUAD_SIZE)
+        for (x = 0; x < cinematic->roqWidth; x += ROQ_ROOT_QUAD_SIZE)
+            recurseQuad(x, y, ROQ_ROOT_QUAD_SIZE, xOffset, yOffset);
 
-    for (int32_t startY = 0; startY < cinematic->roqHeight;
-         startY += ROQ_ROOT_QUAD_SIZE) {
-        for (int32_t startX = 0; startX < cinematic->roqWidth;
-             startX += ROQ_ROOT_QUAD_SIZE) {
-            recurseQuad(startX, startY, ROQ_ROOT_QUAD_SIZE,
-                        xOffset, yOffset);
-        }
-    }
-
-    for (int32_t index = listEnd - ROQ_QUAD_TERMINATOR_COUNT;
-         index < listEnd; ++index) {
-        roqQuadDestinations[0][index] = NULL;
-        roqQuadDestinations[1][index] = NULL;
+    for (i = numQuadCels - ROQ_QUAD_TERMINATOR_COUNT; i < numQuadCels; i++) {
+        roqQuadDestinations[0][i] = NULL;
+        roqQuadDestinations[1][i] = NULL;
     }
 }
 
@@ -1157,20 +1113,16 @@ void setupQuad(int32_t xOffset, int32_t yOffset)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004076e0_0040781b.mcode.
  * Name and data layout: exact same-module Mac symbol readQuadInfo. The eight
  * input bytes are four little-endian RoQ stream dimensions/limits. */
-void readQuadInfo(const uint8_t *data)
+void readQuadInfo(const uint8_t *qData)
 {
     if (currentCinematicHandle < 0)
         return;
 
     cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
-    cinematic->roqWidth =
-        (int32_t)(data[0] | ((uint16_t)data[1] << 8));
-    cinematic->roqHeight =
-        (int32_t)(data[2] | ((uint16_t)data[3] << 8));
-    cinematic->roqMaxSize =
-        (int32_t)(data[4] | ((uint16_t)data[5] << 8));
-    cinematic->roqMinSize =
-        (int32_t)(data[6] | ((uint16_t)data[7] << 8));
+    cinematic->roqWidth = qData[0] + qData[1] * 256;
+    cinematic->roqHeight = qData[2] + qData[3] * 256;
+    cinematic->roqMaxSize = qData[4] + qData[5] * 256;
+    cinematic->roqMinSize = qData[6] + qData[7] * 256;
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     const uint64_t pixelCount =
@@ -1191,8 +1143,8 @@ void readQuadInfo(const uint8_t *data)
         return;
     }
 
-    cinematic->width = cinematic->roqWidth;
     cinematic->height = cinematic->roqHeight;
+    cinematic->width = cinematic->roqWidth;
     cinematic->samplesPerLine =
         cinematic->width * cinematic->samplesPerPixel;
     cinematic->frameSize =
@@ -1227,31 +1179,21 @@ void RoQPrepMcomp(int32_t xOffset, int32_t yOffset)
 {
     const cinematic_t *const cinematic =
         &cinTable[currentCinematicHandle];
-    int32_t pixelStride = cinematic->samplesPerPixel;
-    int32_t rowStride = cinematic->samplesPerLine;
+    int32_t i, j, x, y, temp, temp2;
 
-    if (cinematic->roqWidth == cinematic->roqHeight * 4 &&
-        cinematic->half == qfalse) {
-        pixelStride *= 2;
-        rowStride *= 2;
+    i = cinematic->samplesPerLine;
+    j = cinematic->samplesPerPixel;
+    if (cinematic->roqWidth == cinematic->roqHeight * 4 && !cinematic->half) {
+        j = j + j;
+        i = i + i;
     }
 
-    const int32_t initialHorizontalOffset =
-        (xOffset - 8) * pixelStride;
-    int32_t verticalOffset = (yOffset - 8) * rowStride;
-
-    for (int32_t verticalIndex = 0;
-         verticalIndex < ROQ_MOTION_DIMENSION; ++verticalIndex) {
-        int32_t horizontalOffset = initialHorizontalOffset;
-        for (int32_t horizontalIndex = 0;
-             horizontalIndex < ROQ_MOTION_DIMENSION; ++horizontalIndex) {
-            roqMotionOffsets[
-                horizontalIndex * ROQ_MOTION_DIMENSION + verticalIndex] =
-                cinematic->motionBaseOffset - verticalOffset -
-                horizontalOffset;
-            horizontalOffset += pixelStride;
+    for (y = 0; y < ROQ_MOTION_DIMENSION; y++) {
+        temp2 = (y + yOffset - 8) * i;
+        for (x = 0; x < ROQ_MOTION_DIMENSION; x++) {
+            temp = (x + xOffset - 8) * j;
+            roqMotionOffsets[x * ROQ_MOTION_DIMENSION + y] = cinematic->motionBaseOffset - (temp2 + temp);
         }
-        verticalOffset += rowStride;
     }
 }
 
@@ -1282,28 +1224,24 @@ void initRoQ(void)
 void RoQ_init(void)
 {
     cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
-    int32_t scaledTime = CL_ScaledMilliseconds();
-    scaledTime = coduo_fp_to_i32_extended((WIDE_FLOAT)scaledTime * (WIDE_FLOAT)com_timescale->value);
+    int32_t now;
 
-    cinematic->startTime = scaledTime;
-    cinematic->currentTime = scaledTime;
+    now = CL_ScaledMilliseconds();
+    now = coduo_fp_to_i32_extended((WIDE_FLOAT)now * (WIDE_FLOAT)com_timescale->value);
+
+    cinematic->startTime = now;
+    cinematic->currentTime = now;
     cinematic->lastTime = cinematic->startTime;
     cinematic->fileOffset = 24;
 
-    cinematic->frameRate = (int32_t)(
-        roqFileBuffer[6] | ((uint16_t)roqFileBuffer[7] << 8));
-    if (cinematic->frameRate == 0)
+    cinematic->frameRate = roqFileBuffer[6] + roqFileBuffer[7] * 256;
+    if (!cinematic->frameRate)
         cinematic->frameRate = 30;
 
-    cinematic->chunkId = (int32_t)(
-        roqFileBuffer[8] | ((uint16_t)roqFileBuffer[9] << 8));
     cinematic->frameNumber = -1;
-    cinematic->chunkSize =
-        (int32_t)roqFileBuffer[10] |
-        ((int32_t)roqFileBuffer[11] << 8) |
-        ((int32_t)roqFileBuffer[12] << 16);
-    cinematic->chunkArgument = (int32_t)(
-        roqFileBuffer[14] | ((uint16_t)roqFileBuffer[15] << 8));
+    cinematic->chunkId = roqFileBuffer[8] + roqFileBuffer[9] * 256;
+    cinematic->chunkSize = roqFileBuffer[10] + roqFileBuffer[11] * 256 + roqFileBuffer[12] * 65536;
+    cinematic->chunkArgument = roqFileBuffer[14] + roqFileBuffer[15] * 256;
 }
 
 /* Source: CoDUOMP.exe 0x00407910..0x00407998.
@@ -1783,6 +1721,8 @@ void RoQInterrupt(void)
 void RoQShutdown(void)
 {
     cinematic_t *cinematic = &cinTable[currentCinematicHandle];
+    cvar_t *nextMap;
+
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (cinematic->fileHandle == 0 && cinematic->fileName[0] == '\0' &&
         (cinematic->decodedFrame == NULL || cinematic->status == FMV_IDLE)) {
@@ -1792,18 +1732,18 @@ void RoQShutdown(void)
     Com_DPrintf("finished cinematic\n");
     cinematic->status = FMV_IDLE;
 
-    if (cinematic->rawAudioActive != qfalse)
+    if (cinematic->rawAudioActive)
         MSS_EndRawSamples();
 
-    if (cinematic->fileHandle != 0) {
+    if (cinematic->fileHandle) {
         FS_FCloseFile(cinematic->fileHandle);
         cinematic->fileHandle = 0;
     }
 
-    if (cinematic->alterGameState != qfalse) {
+    if (cinematic->alterGameState) {
         cls.state = CA_DISCONNECTED;
-        cvar_t *const nextMap = Cvar_FindVar("nextmap");
-        if (nextMap != NULL && nextMap->string[0] != '\0') {
+        nextMap = Cvar_FindVar("nextmap");
+        if (nextMap && nextMap->string[0]) {
             Cbuf_AddText(va("%s\n", nextMap->string));
             Cvar_Set("nextmap", "");
         }
@@ -1821,21 +1761,19 @@ void RoQShutdown(void)
  * the shared FMV status enum. */
 cinematic_status_t CIN_StopCinematic(int32_t handle)
 {
-    if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
-        return FMV_EOF;
-
-    cinematic_t *const cinematic = &cinTable[handle];
-    if (cinematic->status == FMV_EOF)
+    if (handle < 0 || handle >= MAX_VIDEO_HANDLES || cinTable[handle].status == FMV_EOF)
         return FMV_EOF;
 
     currentCinematicHandle = handle;
-    Com_DPrintf("trFMV::stop(), closing %s\n", cinematic->fileName);
+    Com_DPrintf("trFMV::stop(), closing %s\n", cinTable[handle].fileName);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
 
-    if (cinematic->alterGameState != qfalse && cls.state != CA_CINEMATIC)
-        return cinematic->status;
+    if (cinTable[handle].alterGameState) {
+        if (cls.state != CA_CINEMATIC)
+            return cinTable[handle].status;
+    }
 
-    cinematic->status = FMV_EOF;
+    cinTable[handle].status = FMV_EOF;
     RoQShutdown();
     return FMV_EOF;
 }
@@ -1847,10 +1785,15 @@ cinematic_status_t CIN_StopCinematic(int32_t handle)
  * 32-bit wrapping products before division. */
 cinematic_status_t CIN_RunCinematic(int32_t handle)
 {
+    int32_t start;
+    int32_t now;
+    int32_t tfps;
+    cinematic_t *cinematic;
+
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return FMV_EOF;
 
-    cinematic_t *cinematic = &cinTable[handle];
+    cinematic = &cinTable[handle];
     if (cinematic->status == FMV_EOF)
         return FMV_EOF;
 
@@ -1865,13 +1808,15 @@ cinematic_status_t CIN_RunCinematic(int32_t handle)
         return cinematic->status;
 
     currentCinematicHandle = handle;
-    if (cinematic->alterGameState != qfalse && cls.state != CA_CINEMATIC)
-        return cinematic->status;
+    if (cinematic->alterGameState) {
+        if (cls.state != CA_CINEMATIC)
+            return cinematic->status;
+    }
     if (cinematic->status == FMV_IDLE)
         return FMV_IDLE;
 
-    const int32_t now = CL_ScaledMilliseconds();
-    if (cinematic->shader != qfalse) {
+    now = CL_ScaledMilliseconds();
+    if (cinematic->shader) {
         const int32_t timeDelta =
             (int32_t)((uint32_t)now - (uint32_t)cinematic->currentTime);
         const int32_t absoluteTimeDelta =
@@ -1882,21 +1827,20 @@ cinematic_status_t CIN_RunCinematic(int32_t handle)
         }
     }
 
-    int32_t targetFrame;
-    if (cinematic->rawAudioActive != qfalse) {
+    if (cinematic->rawAudioActive) {
         const int32_t rawAudioTime = MSS_RawSamplesTime();
         const int32_t scaledAudioTime = (int32_t)(
             (uint32_t)rawAudioTime * (uint32_t)cinematic->frameRate);
-        targetFrame = scaledAudioTime / 1000 + 1;
+        tfps = scaledAudioTime / 1000 + 1;
     } else {
         const uint32_t elapsed =
             (uint32_t)now - (uint32_t)cinematic->startTime;
-        targetFrame = (int32_t)(
+        tfps = (int32_t)(
             (elapsed * (uint32_t)cinematic->frameRate) / UINT32_C(1000));
     }
 
-    if (cinematic->targetFrame < targetFrame) {
-        cinematic->targetFrame = targetFrame;
+    if (cinematic->targetFrame < tfps) {
+        cinematic->targetFrame = tfps;
         cinematic->lastTime = now;
     } else {
         const uint32_t stalledTime =
@@ -1905,19 +1849,19 @@ cinematic_status_t CIN_RunCinematic(int32_t handle)
             cinematic->status = FMV_EOF;
     }
 
-    int32_t decoderStartTime = cinematic->startTime;
+    start = cinematic->startTime;
     while (cinematic->targetFrame != cinematic->frameNumber &&
            cinematic->status == FMV_PLAY) {
         RoQInterrupt();
         cinematic = &cinTable[currentCinematicHandle];
-        if (decoderStartTime != cinematic->startTime) {
+        if (start != cinematic->startTime) {
             const uint32_t elapsed =
                 (uint32_t)CL_ScaledMilliseconds() -
                 (uint32_t)cinematic->startTime;
             cinematic->targetFrame = (int32_t)(
                 (elapsed * (uint32_t)cinematic->frameRate) /
                 UINT32_C(1000));
-            decoderStartTime = cinematic->startTime;
+            start = cinematic->startTime;
         }
     }
 
@@ -1926,7 +1870,7 @@ cinematic_status_t CIN_RunCinematic(int32_t handle)
     if (cinematic->status == FMV_LOOPED)
         cinematic->status = FMV_PLAY;
     if (cinematic->status == FMV_EOF) {
-        if (cinematic->looping != qfalse) {
+        if (cinematic->looping) {
             RoQReset();
             cinematic = &cinTable[currentCinematicHandle];
         } else {

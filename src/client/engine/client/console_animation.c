@@ -20,14 +20,14 @@ void Con_RunConsole(void)
             (WIDE_FLOAT)cls.realFrametime * con_conspeed->value *
             CON_MSEC_TO_SECONDS;
         con.displayFrac = (float)(con.displayFrac - animationStep);
-        if (con.displayFrac < con.finalFrac)
+        if (con.finalFrac > con.displayFrac)
             con.displayFrac = con.finalFrac;
     } else if (con.finalFrac > con.displayFrac) {
         const WIDE_FLOAT animationStep =
             (WIDE_FLOAT)cls.realFrametime * con_conspeed->value *
             CON_MSEC_TO_SECONDS;
         con.displayFrac = (float)(con.displayFrac + animationStep);
-        if (con.displayFrac > con.finalFrac)
+        if (con.finalFrac < con.displayFrac)
             con.displayFrac = con.finalFrac;
     }
 }
@@ -39,25 +39,28 @@ void Con_DrawConsole(void)
 {
     Con_CheckResize();
 
-    if (cls.state == CA_DISCONNECTED) {
-        if ((cls.keyCatchers & (KEYCATCH_UI | KEYCATCH_CGAME)) == 0) {
+    switch (cls.state) {
+    case CA_DISCONNECTED:
+        if (!(cls.keyCatchers & (KEYCATCH_UI | KEYCATCH_CGAME))) {
             Con_DrawSolidConsole(1.0f);
             return;
         }
-    } else if (cls.state == CA_LOADING) {
+        break;
+    case CA_LOADING:
         /* The loading state never reaches the partial-console draw below. */
-        if (con_debug->integer != 0 &&
-            (cls.keyCatchers & KEYCATCH_UI) == 0) {
+        if (con_debug->integer && !(cls.keyCatchers & KEYCATCH_UI))
             Con_DrawSolidConsole(1.0f);
-        }
         return;
-    } else if (cls.state == CA_ACTIVE) {
+    case CA_ACTIVE:
         if (con.displayFrac == 0.0f)
             return;
         if (con_debug->integer == 2) {
             Con_DrawSolidConsole(con.displayFrac * 2.0f);
             return;
         }
+        break;
+    default:
+        break;
     }
 
     if (con.displayFrac != 0.0f)

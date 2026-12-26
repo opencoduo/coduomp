@@ -91,8 +91,7 @@ typedef struct cinematic_s {
 extern cinematic_t cinTable[MAX_VIDEO_HANDLES];
 
 int32_t CIN_HandleForVideo(void);
-int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
-                          int32_t width, int32_t height, int32_t flags);
+int32_t CIN_PlayCinematic(const char *arg, int32_t x, int32_t y, int32_t w, int32_t h, int32_t systemBits);
 void CIN_SetExtents(int32_t handle, int32_t x, int32_t y,
                     int32_t width, int32_t height);
 void CIN_SetLooping(int32_t handle, qboolean looping);
@@ -136,12 +135,11 @@ void move8_32(const uint32_t *source, uint32_t *destination,
 void ROQ_GenYUVTables(void);
 uint16_t yuv_to_rgb(int32_t y, int32_t u, int32_t v);
 uint32_t yuv_to_rgba32(int32_t y, int32_t u, int32_t v);
-void blitVQQuad32fs(uint32_t *const *quadDestinations,
-                    const uint8_t *encodedData);
+void blitVQQuad32fs(uint32_t *const *status, const uint8_t *data);
 void recurseQuad(int32_t startX, int32_t startY, int32_t quadSize,
                  int32_t xOffset, int32_t yOffset);
 void setupQuad(int32_t xOffset, int32_t yOffset);
-void readQuadInfo(const uint8_t *data);
+void readQuadInfo(const uint8_t *qData);
 void RoQPrepMcomp(int32_t xOffset, int32_t yOffset);
 void initRoQ(void);
 void RoQ_init(void);
