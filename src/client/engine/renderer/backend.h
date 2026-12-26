@@ -4695,7 +4695,7 @@ void R_LightScaleTexture(uint8_t *pixels, int32_t width, int32_t height,
                          qboolean onlyGamma, qboolean noOverbright,
                          uint32_t format);
 void R_MipMap8(uint8_t *pixels, int32_t width, int32_t height);
-void R_MipMap2(uint8_t *pixels, int32_t width, int32_t height);
+void R_MipMap2(uint8_t *in, int32_t inWidth, int32_t inHeight);
 uint8_t *R_MipMap(char *name, uint8_t *pixels,
                   int32_t width, int32_t height, uint32_t format,
                   renderer_image_load_mode_t loadMode);

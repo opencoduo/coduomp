@@ -955,14 +955,14 @@ static void Conbuf_AppendText(const char *text)
 
 /* Sys_Print (same-module Mac symbol) forwards to the console buffer; the
  * Windows image folds it away, so its callers reach 0x0046f760 directly. */
-void Sys_Print(const char *text)
+void Sys_Print(const char *msg)
 {
 #if defined(_WIN32)
-    Conbuf_AppendText(text);
+    Conbuf_AppendText(msg);
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: native terminal output corresponding to the
      * Win32 edit-control console boundary. */
-    fputs(text, stderr);
+    fputs(msg, stderr);
 #endif
 }
 

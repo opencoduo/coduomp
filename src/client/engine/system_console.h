@@ -16,7 +16,7 @@ extern void *sysConsoleFont;
 extern qboolean sysWindowActive;
 extern qboolean sysWindowMinimized;
 
-void Sys_Print(const char *text);
+void Sys_Print(const char *msg);
 char *Sys_ConsoleInput(void);
 void Sys_CreateConsole(void);
 void Sys_DestroyConsole(void);
