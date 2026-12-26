@@ -775,8 +775,7 @@ void R_PickLights(const trRefdef_t *refdef, const vec3_t point,
  * The inverse-axis shadow direction is deliberately accumulated through the
  * entity field after each source-axis contribution, matching the DLL's float
  * stores and rounding at 0x004c79f3..0x004c7aa1. */
-void R_SetupEntityLighting(const trRefdef_t *refdef,
-                           trRefEntity_t *entity)
+void R_SetupEntityLighting(const trRefdef_t *refdef, trRefEntity_t *entity)
 {
     vec3_t samplePoint;
 
@@ -784,8 +783,7 @@ void R_SetupEntityLighting(const trRefdef_t *refdef,
         return;
     entity->lightingCalculated = 1;
 
-    if (((uint32_t)entity->e.renderfx &
-         RF_LIGHTING_ORIGIN) != 0U) {
+    if (((uint32_t)entity->e.renderfx & RF_LIGHTING_ORIGIN) != 0U) {
         samplePoint[0] = entity->e.lightingOrigin[0];
         samplePoint[1] = entity->e.lightingOrigin[1];
         samplePoint[2] = entity->e.lightingOrigin[2];
@@ -800,26 +798,17 @@ void R_SetupEntityLighting(const trRefdef_t *refdef,
         axis_t inverseAxis;
 
         MatrixInverse(entity->e.axis, inverseAxis);
-        entity->lightDir[0] =
-            inverseAxis[0][0] * tr.sunDirection[0];
-        entity->lightDir[1] =
-            inverseAxis[0][1] * tr.sunDirection[0];
-        entity->lightDir[2] =
-            inverseAxis[0][2] * tr.sunDirection[0];
+        entity->lightDir[0] = inverseAxis[0][0] * tr.sunDirection[0];
+        entity->lightDir[1] = inverseAxis[0][1] * tr.sunDirection[0];
+        entity->lightDir[2] = inverseAxis[0][2] * tr.sunDirection[0];
         /* Each accumulation adds the unstored product to the stored lane
          * (0x004c7a23..0x004c7aa1). */
-        entity->lightDir[0] +=
-            (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
-        entity->lightDir[1] +=
-            (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
-        entity->lightDir[2] +=
-            (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
-        entity->lightDir[0] +=
-            (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
-        entity->lightDir[1] +=
-            (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
-        entity->lightDir[2] +=
-            (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
+        entity->lightDir[0] += (WIDE_FLOAT)inverseAxis[1][0] * tr.sunDirection[1];
+        entity->lightDir[1] += (WIDE_FLOAT)inverseAxis[1][1] * tr.sunDirection[1];
+        entity->lightDir[2] += (WIDE_FLOAT)inverseAxis[1][2] * tr.sunDirection[1];
+        entity->lightDir[0] += (WIDE_FLOAT)inverseAxis[2][0] * tr.sunDirection[2];
+        entity->lightDir[1] += (WIDE_FLOAT)inverseAxis[2][1] * tr.sunDirection[2];
+        entity->lightDir[2] += (WIDE_FLOAT)inverseAxis[2][2] * tr.sunDirection[2];
     }
 }
 

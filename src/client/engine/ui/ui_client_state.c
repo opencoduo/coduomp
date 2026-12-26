@@ -54,29 +54,23 @@ void GetClipboardDataUI(char *buffer, int32_t bufferSize)
  * The second syscall argument is deliberately unused. If the UI requests a
  * unique key while an fs_game module is active, that module's key/checksum
  * pair is returned; otherwise the primary CoD:UO pair is returned. */
-void CLUI_GetCDKey(char *key, int32_t keySize,
-                   char *checksum)
+void CLUI_GetCDKey(char *key, int32_t keySize, char *checksum)
 {
-    const cvar_t *const fsGame =
-        Cvar_Get("fs_game", "", CVAR_SYSTEMINFO | CVAR_INIT);
-    const qboolean useUniqueModKey =
-        uivm != NULL &&
-        UI_usesUniqueCDKey() != 0 &&
-        fsGame != NULL &&
-        fsGame->string[0] != '\0';
-    const int32_t keyOffset =
-        useUniqueModKey ? CL_UNIQUE_MOD_CDKEY_OFFSET
-                        : CL_PRIMARY_CDKEY_OFFSET;
-    const int32_t checksumOffset =
-        useUniqueModKey ? CL_UNIQUE_MOD_CDKEY_CHECKSUM_OFFSET
-                        : CL_PRIMARY_CDKEY_CHECKSUM_OFFSET;
+    const cvar_t *fs;
 
     (void)keySize;
-    memcpy(key, &cl_cdkey[keyOffset], CL_CDKEY_PART_SIZE);
-    key[CL_CDKEY_PART_SIZE] = '\0';
-    memcpy(checksum, &cl_cdkeyChecksums[checksumOffset],
-           CL_CDKEY_CHECKSUM_SIZE);
-    checksum[CL_CDKEY_CHECKSUM_SIZE] = '\0';
+    fs = Cvar_Get("fs_game", "", CVAR_SYSTEMINFO | CVAR_INIT);
+    if (uivm != NULL && UI_usesUniqueCDKey() && fs && fs->string[0] != '\0') {
+        memcpy(key, &cl_cdkey[CL_UNIQUE_MOD_CDKEY_OFFSET], CL_CDKEY_PART_SIZE);
+        key[CL_CDKEY_PART_SIZE] = '\0';
+        memcpy(checksum, &cl_cdkeyChecksums[CL_UNIQUE_MOD_CDKEY_CHECKSUM_OFFSET], CL_CDKEY_CHECKSUM_SIZE);
+        checksum[CL_CDKEY_CHECKSUM_SIZE] = '\0';
+    } else {
+        memcpy(key, &cl_cdkey[CL_PRIMARY_CDKEY_OFFSET], CL_CDKEY_PART_SIZE);
+        key[CL_CDKEY_PART_SIZE] = '\0';
+        memcpy(checksum, &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET], CL_CDKEY_CHECKSUM_SIZE);
+        checksum[CL_CDKEY_CHECKSUM_SIZE] = '\0';
+    }
 }
 
 /* Source: CoDUOMP.exe 0x0041b5d0..0x0041b60f.
@@ -91,37 +85,22 @@ void CLUI_SetCDKey(const char *key, const char *checksum)
 #if defined(_WIN32)
     memcpy(&cl_cdkey[CL_PRIMARY_CDKEY_OFFSET], key, CL_CDKEY_PART_SIZE);
     cl_cdkey[CL_UNIQUE_MOD_CDKEY_OFFSET] = '\0';
-    memcpy(&cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET],
-           checksum, CL_CDKEY_CHECKSUM_SIZE);
+    memcpy(&cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET], checksum, CL_CDKEY_CHECKSUM_SIZE);
     cl_cdkeyChecksums[CL_UNIQUE_MOD_CDKEY_CHECKSUM_OFFSET] = '\0';
     Com_WriteCDKey();
 #else
-    const cvar_t *const fsGame =
-        Cvar_Get("fs_game", "", CVAR_SYSTEMINFO | CVAR_INIT);
-    const qboolean useUniqueModKey =
-        uivm != NULL &&
-        UI_usesUniqueCDKey() != 0 &&
-        fsGame != NULL &&
-        fsGame->string[0] != '\0';
-    const int32_t keyOffset =
-        useUniqueModKey ? CL_UNIQUE_MOD_CDKEY_OFFSET
-                        : CL_PRIMARY_CDKEY_OFFSET;
-    const int32_t checksumOffset =
-        useUniqueModKey ? CL_UNIQUE_MOD_CDKEY_CHECKSUM_OFFSET
-                        : CL_PRIMARY_CDKEY_CHECKSUM_OFFSET;
+    const cvar_t *const fsGame = Cvar_Get("fs_game", "", CVAR_SYSTEMINFO | CVAR_INIT);
+    const qboolean useUniqueModKey = uivm != NULL && UI_usesUniqueCDKey() != 0 && fsGame != NULL && fsGame->string[0] != '\0';
+    const int32_t keyOffset = useUniqueModKey ? CL_UNIQUE_MOD_CDKEY_OFFSET : CL_PRIMARY_CDKEY_OFFSET;
+    const int32_t checksumOffset = useUniqueModKey ? CL_UNIQUE_MOD_CDKEY_CHECKSUM_OFFSET : CL_PRIMARY_CDKEY_CHECKSUM_OFFSET;
     /* NOT_FROM_ORIGINAL_SOURCE: modern user-data/content separation. */
-    const char *const gameDirectory =
-        useUniqueModKey ? fsGame->string : "";
+    const char *const gameDirectory = useUniqueModKey ? fsGame->string : "";
 
     memcpy(&cl_cdkey[keyOffset], key, CL_CDKEY_PART_SIZE);
     cl_cdkey[keyOffset + CL_CDKEY_PART_SIZE] = '\0';
-    memcpy(&cl_cdkeyChecksums[checksumOffset],
-           checksum, CL_CDKEY_CHECKSUM_SIZE);
-    cl_cdkeyChecksums[
-        checksumOffset + CL_CDKEY_CHECKSUM_SIZE] = '\0';
-    Com_WriteCDKey(
-        gameDirectory, &cl_cdkey[keyOffset],
-        &cl_cdkeyChecksums[checksumOffset]);
+    memcpy(&cl_cdkeyChecksums[checksumOffset], checksum, CL_CDKEY_CHECKSUM_SIZE);
+    cl_cdkeyChecksums[checksumOffset + CL_CDKEY_CHECKSUM_SIZE] = '\0';
+    Com_WriteCDKey(gameDirectory, &cl_cdkey[keyOffset], &cl_cdkeyChecksums[checksumOffset]);
 #endif
 }
 
@@ -130,14 +109,17 @@ void CLUI_SetCDKey(const char *key, const char *checksum)
  * Name and argument roles: exact same-module Mac symbol GetConfigString. */
 qboolean GetConfigString(int32_t index, char *buffer, int32_t bufferSize)
 {
-    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (buffer == NULL || bufferSize <= 0 ||
-        index < 0 || index >= MAX_CONFIGSTRINGS) {
-        return qfalse;
-    }
+    int32_t offset;
 
-    const int32_t offset = cl.gameState.stringOffsets[index];
-    if (offset == 0) {
+    /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    if (buffer == NULL || bufferSize <= 0)
+        return qfalse;
+
+    if (index < 0 || index >= MAX_CONFIGSTRINGS)
+        return qfalse;
+
+    offset = cl.gameState.stringOffsets[index];
+    if (!offset) {
         buffer[0] = '\0';
         return qfalse;
     }
@@ -189,17 +171,9 @@ void GetClientState(uiClientState_t *state)
     state->connectPacketCount = clc.connectPacketCount;
     state->connState = cls.state;
 
-    strncpy(state->servername, cls.serverName,
-            sizeof(state->servername) - 1);
-    state->servername[sizeof(state->servername) - 1] = '\0';
-
-    strncpy(state->updateInfoString, cls.updateInfoString,
-            sizeof(state->updateInfoString) - 1);
-    state->updateInfoString[sizeof(state->updateInfoString) - 1] = '\0';
-
-    strncpy(state->messageString, clc.serverMessage,
-            sizeof(state->messageString) - 1);
-    state->messageString[sizeof(state->messageString) - 1] = '\0';
+    Q_strncpyz(state->servername, cls.serverName, (int32_t)sizeof(state->servername));
+    Q_strncpyz(state->updateInfoString, cls.updateInfoString, (int32_t)sizeof(state->updateInfoString));
+    Q_strncpyz(state->messageString, clc.serverMessage, (int32_t)sizeof(state->messageString));
 
     state->clientNum = cl.snap.ps.psClientNum;
 }

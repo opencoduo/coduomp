@@ -24,20 +24,19 @@ void QGL_EnableLogging(int32_t enable)
 {
     char logPath[MAX_OSPATH];
 
-    if (rendererGlLoggingState != 0) {
-        if (enable != 0) {
-            ri.Cvar_Set("r_logFile", va("%d", r_logFile->integer - 1));
-            enable = r_logFile->integer;
-            if (enable != 0)
-                return;
-        }
-    } else if (enable == 0) {
-        return;
+    if (rendererGlLoggingState && enable) {
+        ri.Cvar_Set("r_logFile", va("%d", r_logFile->integer - 1));
+        if (r_logFile->integer)
+            return;
+        enable = 0;
     }
 
+    if (!enable && !rendererGlLoggingState)
+        return;
+
     rendererGlLoggingState = enable;
-    if (enable != 0) {
-        if (rendererGlLogFile == NULL) {
+    if (enable) {
+        if (!rendererGlLogFile) {
             time_t timestamp;
             struct tm *localTime;
             cvar_t *basePath;
@@ -47,15 +46,13 @@ void QGL_EnableLogging(int32_t enable)
             (void)asctime(localTime);
 
             basePath = ri.Cvar_Get("fs_basepath", "", CVAR_NONE);
-            Com_sprintf(logPath, sizeof(logPath), "%s/gl.log",
-                        basePath->string);
+            Com_sprintf(logPath, sizeof(logPath), "%s/gl.log", basePath->string);
             rendererGlLogFile = fopen(logPath, "wt");
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (rendererGlLogFile == NULL) {
                 rendererGlLoggingState = 0;
                 ri.Cvar_Set("r_logFile", "0");
-                ri.Printf(R_PRINT_ALL,
-                          "QGL_EnableLogging: could not open %s\n", logPath);
+                ri.Printf(R_PRINT_ALL, "QGL_EnableLogging: could not open %s\n", logPath);
                 return;
             }
             fprintf(rendererGlLogFile, "%s\n", asctime(localTime));

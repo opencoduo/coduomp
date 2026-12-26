@@ -46,12 +46,15 @@ static uint32_t Sys_RawMilliseconds(void)
  * Name: exact same-module Mac symbol Sys_Milliseconds. */
 uint32_t Sys_Milliseconds(void)
 {
+    uint32_t sys_curtime;
+
     if (sysMillisecondsInitialized == qfalse) {
         sys_timeBase = Sys_RawMilliseconds();
         sysMillisecondsInitialized = qtrue;
     }
 
-    return Sys_RawMilliseconds() - sys_timeBase;
+    sys_curtime = Sys_RawMilliseconds() - sys_timeBase;
+    return sys_curtime;
 }
 
 /* Source: CoDUOMP.exe 0x0046e020..0x0046e05b.
@@ -97,9 +100,9 @@ char *Sys_DateTimeStamp(void)
  * float, FISTP it under the active rounding mode, and return the signed dword.
  * Masked x87 invalid conversions produce INT32_MIN. The active mode is the
  * process round-to-nearest default, reproduced portably on every host. */
-int32_t fastftol(float value)
+int32_t fastftol(float f)
 {
-    return coduo_fp_round_to_i32_f32(value);
+    return coduo_fp_round_to_i32_f32(f);
 }
 
 /* Source: CoDUOMP.exe 0x0046e070..0x0046e0b4.
@@ -107,13 +110,14 @@ int32_t fastftol(float value)
  * Name: exact same-module Mac symbol Sys_SnapVector. Each input float is
  * rounded according to the active floating-point rounding mode and stored
  * back as an exactly integral float. */
-void Sys_SnapVector(vec3_t vector)
+void Sys_SnapVector(vec3_t v)
 {
-    for (int32_t component = 0; component < 3; ++component) {
+    int32_t i;
+
+    for (i = 0; i < 3; i++) {
         /* FISTP first produces the target signed dword (including INT32_MIN
          * for masked invalid conversions), then FILD/FSTP converts that
          * integer back to a float. */
-        vector[component] =
-            (float)fastftol(vector[component]);
+        v[i] = (float)fastftol(v[i]);
     }
 }

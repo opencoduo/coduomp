@@ -142,30 +142,18 @@ void R_TransformHomogenousModelToClip(const vec4_t source,
  * stores before floor preserve the binary's sequence: calculate each window
  * coordinate as float, add the exact 0.5f constant, call double floor, then
  * store the result back as float. */
-void R_TransformClipToWindow(const vec4_t clip,
-                             const viewParms_t *viewParms,
-                             vec4_t normalized, vec4_t window)
+void R_TransformClipToWindow(const vec4_t clip, const viewParms_t *viewParms, vec4_t normalized, vec4_t window)
 {
-    normalized[0] = (float)(
-        (WIDE_FLOAT)clip[0] / clip[3]);
-    normalized[1] = (float)(
-        (WIDE_FLOAT)clip[1] / clip[3]);
-    normalized[2] = (float)(
-        ((WIDE_FLOAT)clip[2] + clip[3]) /
-        ((WIDE_FLOAT)clip[3] + clip[3]));
+    normalized[0] = (float)((WIDE_FLOAT)clip[0] / clip[3]);
+    normalized[1] = (float)((WIDE_FLOAT)clip[1] / clip[3]);
+    normalized[2] = (float)(((WIDE_FLOAT)clip[2] + clip[3]) / ((WIDE_FLOAT)clip[3] + clip[3]));
 
-    window[0] = (float)(
-        ((WIDE_FLOAT)normalized[0] + 1.0L) *
-        (WIDE_FLOAT)viewParms->viewportWidth * 0.5L);
-    window[1] = (float)(
-        (WIDE_FLOAT)viewParms->viewportHeight *
-        ((WIDE_FLOAT)normalized[1] + 1.0L) * 0.5L);
+    window[0] = (float)(((WIDE_FLOAT)normalized[0] + 1.0L) * (WIDE_FLOAT)viewParms->viewportWidth * 0.5L);
+    window[1] = (float)((WIDE_FLOAT)viewParms->viewportHeight * ((WIDE_FLOAT)normalized[1] + 1.0L) * 0.5L);
     window[2] = normalized[2];
 
-    window[0] = (float)coduomp_crt_floor(
-        (double)((WIDE_FLOAT)window[0] + 0.5L));
-    window[1] = (float)coduomp_crt_floor(
-        (double)((WIDE_FLOAT)window[1] + 0.5L));
+    window[0] = (float)coduomp_crt_floor((double)((WIDE_FLOAT)window[0] + 0.5L));
+    window[1] = (float)coduomp_crt_floor((double)((WIDE_FLOAT)window[1] + 0.5L));
 }
 
 /* Source: CoDUOMP.exe 0x004e3da0..0x004e3e41.
@@ -173,31 +161,21 @@ void R_TransformClipToWindow(const vec4_t clip,
  * Name: same-module Mac symbol myGlMultMatrix. Each loop iteration consumes
  * one contiguous row from left and writes one row to product. The nonuniform
  * source order below follows the original x87 instruction order exactly. */
-void myGlMultMatrix(const float left[16], const float right[16],
-                    float product[16])
+void myGlMultMatrix(const float left[16], const float right[16], float product[16])
 {
-    for (int32_t row = 0; row < 4; ++row) {
-        const int32_t base = row * 4;
+    int32_t i;
+    int32_t base;
 
-        product[base] = (float)(
-            (((WIDE_FLOAT)left[base + 2] * right[8] +
-              (WIDE_FLOAT)left[base + 3] * right[12]) +
-             (WIDE_FLOAT)left[base + 1] * right[4]) +
-            (WIDE_FLOAT)left[base] * right[0]);
-        product[base + 1] = (float)(
-            (((WIDE_FLOAT)left[base + 3] * right[13] +
-              (WIDE_FLOAT)left[base + 1] * right[5]) +
-             (WIDE_FLOAT)left[base + 2] * right[9]) +
-            (WIDE_FLOAT)left[base] * right[1]);
-        product[base + 2] = (float)(
-            (((WIDE_FLOAT)left[base + 3] * right[14] +
-              (WIDE_FLOAT)left[base + 1] * right[6]) +
-             (WIDE_FLOAT)left[base] * right[2]) +
-            (WIDE_FLOAT)left[base + 2] * right[10]);
-        product[base + 3] = (float)(
-            (((WIDE_FLOAT)left[base + 2] * right[11] +
-              (WIDE_FLOAT)left[base + 3] * right[15]) +
-             (WIDE_FLOAT)left[base + 1] * right[7]) +
-            (WIDE_FLOAT)left[base] * right[3]);
+    for (i = 0; i < 4; i++) {
+        base = i * 4;
+
+        product[base] = (float)((((WIDE_FLOAT)left[base + 2] * right[8] + (WIDE_FLOAT)left[base + 3] * right[12]) +
+                                 (WIDE_FLOAT)left[base + 1] * right[4]) + (WIDE_FLOAT)left[base] * right[0]);
+        product[base + 1] = (float)((((WIDE_FLOAT)left[base + 3] * right[13] + (WIDE_FLOAT)left[base + 1] * right[5]) +
+                                     (WIDE_FLOAT)left[base + 2] * right[9]) + (WIDE_FLOAT)left[base] * right[1]);
+        product[base + 2] = (float)((((WIDE_FLOAT)left[base + 3] * right[14] + (WIDE_FLOAT)left[base + 1] * right[6]) +
+                                     (WIDE_FLOAT)left[base] * right[2]) + (WIDE_FLOAT)left[base + 2] * right[10]);
+        product[base + 3] = (float)((((WIDE_FLOAT)left[base + 2] * right[11] + (WIDE_FLOAT)left[base + 3] * right[15]) +
+                                     (WIDE_FLOAT)left[base + 1] * right[7]) + (WIDE_FLOAT)left[base] * right[3]);
     }
 }

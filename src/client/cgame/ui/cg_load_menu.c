@@ -34,51 +34,36 @@ enum { STRICMP_NO_LIMIT = 99999 };
 // EAX at entry (modeled as `loadMode`) is moved to a preserved register (ESI) and
 // forwarded unchanged to CG_ParseMenu. The sole caller supplies the scalar menu
 // loadMode value 5, so this is an int32_t value rather than a host pointer.
-qboolean CG_Load_Menu(int32_t loadMode, char **parse)
+qboolean CG_Load_Menu(int32_t loadMode, char **p)
 {
     char *token;
 
     // 0x3002d208-0x3002d236: inlined Com parser unget/mark restore. When a token
-    // was pushed back (ungetToken != 0), restore the saved cursor into *parse and
-    // the saved line, then clear ungetToken. This mirrors Com_Parse's own unget
+    // was pushed back (ungetToken != 0), restore the saved cursor into *p and
+    // the saved line, then clear ungetToken. This is Com_Parse's own unget
     // handling and re-runs before every Com_Parse call below.
-    if (com_parseSession->ungetToken != 0) {
-        *parse = com_parseSession->savedParse;
-        com_parseSession->ungetToken = 0;
-        com_parseSession->line = com_parseSession->savedLine;
-    }
-
     // 0x3002d236-0x3002d246: read the opening token; require '{'.
-    token = Com_ParseExt(parse, qtrue);
-    if ((unsigned char)token[0] != OPEN_BRACE) {
+    token = Com_Parse(p);
+    if (token[0] != OPEN_BRACE) {
         // 0x3002d248: not an open brace -> fail.
         return qfalse;
     }
 
     // 0x3002d250: loop reading filename tokens until '}'.
-    for (;;) {
+    while (1) {
         // 0x3002d250-0x3002d27e: unget/mark restore (as above).
-        if (com_parseSession->ungetToken != 0) {
-            *parse = com_parseSession->savedParse;
-            com_parseSession->ungetToken = 0;
-            com_parseSession->line = com_parseSession->savedLine;
-        }
-
         // 0x3002d27e-0x3002d28d: read the next token.
-        token = Com_ParseExt(parse, qtrue);
-        if (token == 0) {
-            // 0x3002d28d: end of text without a closing brace -> fail.
-            return qfalse;
-        }
+        token = Com_Parse(p);
 
         // 0x3002d28f-0x3002d2a2: token equals "}" -> block closed cleanly.
-        if (Q_stricmpn(token, "}", STRICMP_NO_LIMIT) == 0) {
+        if (Q_stricmp(token, "}") == 0) {
             // 0x3002d2b4: success.
             return qtrue;
         }
 
+        // 0x3002d28d: end of text without a closing brace -> fail.
         // 0x3002d2a4-0x3002d2a7: an empty token also terminates with failure.
-        if (token[0] == '\0') {
+        if (!token || token[0] == '\0') {
             return qfalse;
         }
 

@@ -15,12 +15,12 @@
 // CG_Load_Menu hands it a menu filename token. This resolves the source name.
 //
 // Custom ABI (i386, cdecl body, RET with no imm — caller stack cleanup):
-//   * filename : incoming stack argument 0 (read at [ESP+0x418] after SUB ESP,0x414).
+//   * menuFile : incoming stack argument 0 (read at [ESP+0x418] after SUB ESP,0x414).
 //   * loadMode  : incoming register argument in ESI. ESI is neither saved in the
 //     prologue nor written in the body; it is PUSHed as the menu-init loadMode for
 //     Menu_New (0x3005ad40) and CG_Asset_Parse (0x3002cb40). The sole caller
 //     (CG_Load_Menu) leaves its own `loadMode` in ESI across the call.
-//   * sourceHandle: returned by CG_PC_LOAD_SOURCE and kept in EBX. Menu_New's
+//   * handle   : returned by CG_PC_LOAD_SOURCE and kept in EBX. Menu_New's
 //     parser callee consumes this same live EBX value, independently of the
 //     loadMode value pushed at 0x3002d1b6. Native C therefore passes both values
 //     explicitly at that boundary.
@@ -52,65 +52,61 @@ enum { STRICMP_NO_LIMIT = 99999 };
 // Byte compared against token.string[0] at 0x3002d170 to detect the closing brace.
 enum { CLOSE_BRACE = '}' };
 
-void CG_ParseMenu(int32_t loadMode, const char *filename)
+void CG_ParseMenu(int32_t loadMode, const char *menuFile)
 {
     pc_token_t token;
-    int sourceHandle;
+    int handle;
 
     // 0x3002d122..0x3002d135: open the named source; on a null handle retry with
     // the built-in "ui_mp/testhud.menu" fallback.
-    sourceHandle = trap_PC_LoadSource(filename);
-    if (sourceHandle == 0) {
+    handle = trap_PC_LoadSource(menuFile);
+    if (!handle) {
         // 0x3002d13c..0x3002d150
-        sourceHandle = trap_PC_LoadSource(kFallbackMenuFile);
-        if (sourceHandle == 0) {
-            // 0x3002d150 JZ 0x3002d1e0: nothing opened; return without freeing.
-            return;
-        }
+        handle = trap_PC_LoadSource(kFallbackMenuFile);
     }
-
-    // 0x3002d156..0x3002d169: read the first token; if the source is empty, free
-    // and return.
-    if (!trap_PC_ReadToken(sourceHandle, &token)) {
-        // 0x3002d169 JZ 0x3002d1d4
-        trap_PC_FreeSource(sourceHandle); // 0x3002d1d4
+    if (!handle) {
+        // 0x3002d150 JZ 0x3002d1e0: nothing opened; return without freeing.
         return;
     }
 
     // 0x3002d170: dispatch loop over top-level keyword blocks.
-    for (;;) {
+    while (1) {
+        // 0x3002d156..0x3002d169 (first token) and 0x3002d1bf..0x3002d1d2 (each
+        // later token): read the next token; if none is produced (including an
+        // empty source), fall out to the free path.
+        if (!trap_PC_ReadToken(handle, &token)) {
+            // 0x3002d169 JZ 0x3002d1d4 / 0x3002d1d2 falls through to 0x3002d1d4
+            break;
+        }
+
         // 0x3002d170: a '}' at the start of the current token closes the file.
-        if ((unsigned char)token.string[0] == CLOSE_BRACE) {
+        if (token.string[0] == CLOSE_BRACE) {
             // 0x3002d175 JZ 0x3002d1d4
-            trap_PC_FreeSource(sourceHandle); // 0x3002d1d4
-            return;
+            break;
         }
 
         // 0x3002d177..0x3002d18c: "assetGlobalDef" block.
-        if (Q_stricmpn(token.string, kAssetGlobalDefKeyword, STRICMP_NO_LIMIT) == 0) {
+        if (Q_stricmp(token.string, kAssetGlobalDefKeyword) == 0) {
             // 0x3002d18e..0x3002d19b: parse the asset block (source handle in ECX,
             // loadMode on the stack); a zero return aborts the whole file.
-            if (CG_Asset_Parse(sourceHandle, loadMode) == 0) {
+            if (CG_Asset_Parse(handle, loadMode)) {
+                // 0x3002d19d JMP 0x3002d1bf: go on to read the next token.
+                continue;
+            } else {
                 // 0x3002d19b JZ 0x3002d1d4
-                trap_PC_FreeSource(sourceHandle); // 0x3002d1d4
-                return;
+                break;
             }
-            // 0x3002d19d JMP 0x3002d1bf: fall through to read the next token.
-        } else if (Q_stricmpn(token.string, kMenuDefKeyword, STRICMP_NO_LIMIT) == 0) {
+        }
+
+        if (Q_stricmp(token.string, kMenuDefKeyword) == 0) {
             // 0x3002d19f..0x3002d1bc: "menudef" block -> allocate/parse a menuDef_t.
-            Menu_New(sourceHandle, loadMode);
+            Menu_New(handle, loadMode);
         }
         // else (0x3002d1b4 JNZ 0x3002d1bf): unknown keyword is skipped; the block
         // parsers are responsible for consuming their own braces.
-
-        // 0x3002d1bf..0x3002d1d2: read the next token; loop while one is produced,
-        // otherwise fall out to the free path.
-        if (!trap_PC_ReadToken(sourceHandle, &token)) {
-            break; // 0x3002d1d2 falls through to 0x3002d1d4
-        }
         // 0x3002d1d2 JNZ 0x3002d170: continue the dispatch loop.
     }
 
     // 0x3002d1d4: release the PC parser source.
-    trap_PC_FreeSource(sourceHandle);
+    trap_PC_FreeSource(handle);
 }

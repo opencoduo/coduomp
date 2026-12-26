@@ -130,8 +130,8 @@ int32_t RE_RegisterModel(const char *name, int32_t loadMode)
     static const char xmodelPrefix[] = "xmodel/";
     char normalizedName[MAX_QPATH];
     model_t *model;
-    const char *source;
-    char *destination;
+    char character;
+    const char *src;
     int32_t modelIndex;
 
     if (name == NULL || name[0] == '\0')
@@ -142,14 +142,14 @@ int32_t RE_RegisterModel(const char *name, int32_t loadMode)
         return 0;
     }
 
-    source = name;
-    destination = normalizedName;
+    src = name;
     do {
-        char character = *source++;
+        character = *src;
         if (character == '\\')
             character = '/';
-        *destination++ = character;
-    } while (destination[-1] != '\0');
+        normalizedName[src - name] = character;
+        src++;
+    } while (character);
 
     for (modelIndex = 1; modelIndex < tr.modelCount; ++modelIndex) {
         model = tr.models[modelIndex];
@@ -159,9 +159,7 @@ int32_t RE_RegisterModel(const char *name, int32_t loadMode)
 
     model = R_AllocModel();
     if (model == NULL) {
-        ri.Printf(R_PRINT_WARNING,
-                  "RE_RegisterModel: R_AllocModel() failed for '%s'\n",
-                  normalizedName);
+        ri.Printf(R_PRINT_WARNING, "RE_RegisterModel: R_AllocModel() failed for '%s'\n", normalizedName);
         return 0;
     }
 
@@ -169,10 +167,8 @@ int32_t RE_RegisterModel(const char *name, int32_t loadMode)
     R_SyncRenderThread();
     model->numLods = 0;
 
-    if (coduo_crt_strnicmp(normalizedName, xmodelPrefix,
-                             sizeof(xmodelPrefix) - 1) == 0) {
-        R_LoadXModel(model, normalizedName + sizeof(xmodelPrefix) - 1,
-                     loadMode);
+    if (coduo_crt_strnicmp(normalizedName, xmodelPrefix, sizeof(xmodelPrefix) - 1) == 0) {
+        R_LoadXModel(model, normalizedName + sizeof(xmodelPrefix) - 1, loadMode);
         return model->index;
     }
 

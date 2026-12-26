@@ -116,16 +116,12 @@ void CL_InitUI(void)
         Com_Error(ERR_FATAL, "\x15VM_Create on UI failed");
     }
 
-    apiVersion = VM_Call(uivm, UIVM_GET_API_VERSION,
-                         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    apiVersion = VM_Call(uivm, UIVM_GET_API_VERSION, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (apiVersion != UIVM_API_VERSION) {
-        Com_Error(ERR_FATAL,
-                  "\x15User Interface is version %d, expected %d",
-                  (int32_t)apiVersion, UIVM_API_VERSION);
+        Com_Error(ERR_FATAL, "\x15User Interface is version %d, expected %d", (int32_t)apiVersion, UIVM_API_VERSION);
     }
 
-    (void)VM_Call(uivm, UIVM_INIT,
-                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    (void)VM_Call(uivm, UIVM_INIT, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /* Source: CoDUOMP.exe 0x0041c370..0x0041c38d.
@@ -133,11 +129,11 @@ void CL_InitUI(void)
  * at 0x0041c370. Exact same-version Mac symbol: UI_usesUniqueCDKey. */
 int32_t UI_usesUniqueCDKey(void)
 {
-    if (uivm == NULL) {
-        return 0;
+    if (uivm) {
+        return VM_Call(uivm, UIVM_USES_UNIQUE_CD_KEY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) == qtrue;
+    } else {
+        return qfalse;
     }
-    return VM_Call(uivm, UIVM_USES_UNIQUE_CD_KEY,
-                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) == 1;
 }
 
 /* Source: CoDUOMP.exe 0x0041c390..0x0041c3a8.
@@ -160,8 +156,5 @@ qboolean UI_GameCommand(void)
     if (uivm == NULL)
         return qfalse;
 
-    return (qboolean)VM_Call(
-        uivm, UIVM_CONSOLE_COMMAND,
-        cls.realtime, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0);
+    return (qboolean)VM_Call(uivm, UIVM_CONSOLE_COMMAND, cls.realtime, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }

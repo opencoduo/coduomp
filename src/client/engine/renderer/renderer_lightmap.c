@@ -25,17 +25,17 @@ world_t s_worldData;
  * Name and ordinary three-int signature: exact same-module Mac symbol
  * ShaderForShaderNum. The Windows LTCG body narrows shaderNum/lightmapIndex to
  * the 16-bit fields supplied by all callers; Mac retains their source ints. */
-shader_t *ShaderForShaderNum(int32_t shaderNum, int32_t lightmapIndex,
-                             int32_t shaderUsage)
+shader_t *ShaderForShaderNum(int32_t shaderNum, int32_t lightmapIndex, int32_t shaderUsage)
 {
+    shader_t *shader;
+    dshader_t *dsh;
+
     if (shaderNum < 0 || shaderNum >= s_worldData.numShaders) {
-        ri.Error(ERR_DROP, "\x15ShaderForShaderNum: bad num %i",
-                 shaderNum);
+        ri.Error(ERR_DROP, "\x15ShaderForShaderNum: bad num %i", shaderNum);
     }
 
-    shader_t *shader = R_FindShader(
-        s_worldData.shaders[shaderNum].shader,
-        lightmapIndex, qtrue, shaderUsage);
+    dsh = &s_worldData.shaders[shaderNum];
+    shader = R_FindShader(dsh->shader, lightmapIndex, qtrue, shaderUsage);
     if ((shader->flags & SHADER_FLAG_DEFAULTED) != 0)
         return tr.defaultShader;
     return shader;

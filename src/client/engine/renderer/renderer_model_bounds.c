@@ -21,12 +21,8 @@ void R_ModelBounds(int32_t modelHandle, vec3_t mins, vec3_t maxs)
         return;
     }
 
-    mins[0] = 0.0f;
-    mins[1] = 0.0f;
-    mins[2] = 0.0f;
-    maxs[0] = 0.0f;
-    maxs[1] = 0.0f;
-    maxs[2] = 0.0f;
+    mins[0] = mins[1] = mins[2] = 0.0f;
+    maxs[0] = maxs[1] = maxs[2] = 0.0f;
 }
 
 /* Source: CoDUOMP.exe 0x00517430..0x00517626.

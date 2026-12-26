@@ -174,17 +174,16 @@ uint32_t R_DlightTris(renderer_lit_surface_t *surface,
  * filtered mask is stored in the surface, while the return and performance
  * counter are driven by the original nonzero input mask exactly as the PE
  * tests EDI after R_DlightTris returns. */
-qboolean R_DlightSurface(msurface_t *worldSurface,
-                         uint32_t dlightBits)
+qboolean R_DlightSurface(msurface_t *worldSurface, uint32_t dlightBits)
 {
     renderer_surface_t *surface = worldSurface->data;
 
-    if (surface->surfaceType < R_SURFACE_INDEXED_POSITION_FIRST)
-        return qfalse;
+    if (surface->surfaceType >= R_SURFACE_INDEXED_POSITION_FIRST) {
+        ((renderer_lit_surface_t *)surface)->dlightBits = R_DlightTris((renderer_lit_surface_t *)surface, dlightBits);
+    } else {
+        dlightBits = 0;
+    }
 
-    renderer_lit_surface_t *litSurface =
-        (renderer_lit_surface_t *)surface;
-    litSurface->dlightBits = R_DlightTris(litSurface, dlightBits);
     if (dlightBits != 0)
         ++tr.pc.dlightSurfaceCount;
 
@@ -199,46 +198,37 @@ qboolean R_DlightSurface(msurface_t *worldSurface,
  * mask is written both to tr.currentEntity and eligible surface payloads. */
 void R_DlightBmodel(bmodel_t *bmodel)
 {
-    uint32_t dlightBits = 0;
+    int32_t i;
+    int32_t j;
+    renderer_light_t *dl;
+    uint32_t mask;
+    msurface_t *surf;
 
-    R_TransformDlights(tr.refdef.num_dlights, tr.refdef.dlights,
-                       &tr.orientation);
+    R_TransformDlights(tr.refdef.num_dlights, tr.refdef.dlights, &tr.orientation);
 
-    for (int32_t lightIndex = 0;
-         lightIndex < tr.refdef.num_dlights;
-         ++lightIndex) {
-        const renderer_light_t *light = &tr.refdef.dlights[lightIndex];
-        qboolean separated = qfalse;
+    mask = 0;
+    for (i = 0; i < tr.refdef.num_dlights; i++) {
+        dl = &tr.refdef.dlights[i];
 
-        for (int32_t axis = 0; axis < 3; ++axis) {
+        for (j = 0; j < 3; j++) {
             /* Both differences are compared unstored against the float
              * radius (0x004c6026..0x004c603b). */
-            if ((WIDE_FLOAT)light->transformedPosition[axis] - bmodel->bounds[1][axis] >
-                    light->radius ||
-                (WIDE_FLOAT)bmodel->bounds[0][axis] - light->transformedPosition[axis] >
-                    light->radius) {
-                separated = qtrue;
+            if ((WIDE_FLOAT)dl->transformedPosition[j] - bmodel->bounds[1][j] > dl->radius)
                 break;
-            }
+            if ((WIDE_FLOAT)bmodel->bounds[0][j] - dl->transformedPosition[j] > dl->radius)
+                break;
         }
+        if (j < 3)
+            continue;
 
-        if (separated == qfalse) {
-            dlightBits |=
-                1U << ((uint32_t)lightIndex & R_DLIGHT_BIT_INDEX_MASK);
-        }
+        mask |= 1U << ((uint32_t)i & R_DLIGHT_BIT_INDEX_MASK);
     }
 
-    tr.currentEntity->dlightBits = dlightBits;
-    for (int32_t surfaceIndex = 0;
-         surfaceIndex < bmodel->numSurfaces;
-         ++surfaceIndex) {
-        renderer_surface_t *surface =
-            bmodel->firstSurface[surfaceIndex].data;
+    tr.currentEntity->dlightBits = mask;
 
-        if (surface->surfaceType >= R_SURFACE_INDEXED_POSITION_FIRST) {
-            renderer_lit_surface_t *litSurface =
-                (renderer_lit_surface_t *)surface;
-            litSurface->dlightBits = dlightBits;
-        }
+    for (i = 0; i < bmodel->numSurfaces; i++) {
+        surf = bmodel->firstSurface + i;
+        if (surf->data->surfaceType >= R_SURFACE_INDEXED_POSITION_FIRST)
+            ((renderer_lit_surface_t *)surf->data)->dlightBits = mask;
     }
 }

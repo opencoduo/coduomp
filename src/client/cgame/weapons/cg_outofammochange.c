@@ -51,9 +51,19 @@ enum { CG_OUT_OF_AMMO_SLOT_SCAN_COUNT = 7 };
 
 void CG_OutOfAmmoChange(void)
 {
+    int32_t i;
+    int32_t slotOrder[CG_OUT_OF_AMMO_SLOT_SCAN_COUNT];
+    int8_t slotWeapon;
+    weaponInfo_t *weapInfo;
+    weaponInfo_t *weaponInfo;
+    int32_t numWeapons;
+    uint32_t heldWord;
+    uint32_t heldMask;
+    uint32_t totalBits;
+
     /* 0x300475f0 MOV EAX,[cg.snap] / TEST / JZ 0x30047725: if no snapshot is
      * installed there is no predicted player to change weapons for -- return. */
-    if (cg.snap == 0) {
+    if (!cg.snap) {
         return;
     }
 
@@ -62,45 +72,44 @@ void CG_OutOfAmmoChange(void)
      * stackable (JZ 0x3004768d skips this whole loop otherwise), first look for
      * another held, stackable weapon in the SAME inventory slot that still has
      * ammo, and switch to it. */
-    weaponInfo_t *currentWeaponInfo = cg.currentWeaponInfo;
-    if (currentWeaponInfo->stackable != 0) {
-        int32_t numWeapons = bg_numWeapons; /* 0x30047619 EDI */
+    weapInfo = cg.currentWeaponInfo;
+    if (weapInfo->stackable) {
+        numWeapons = bg_numWeapons; /* 0x30047619 EDI */
 
         /* 0x3004761f MOV EAX,1 / CMP EDI,EAX / JL 0x3004768d: weapon indices run
          * 1..bg_numWeapons. */
-        for (int32_t weapon = 1; weapon <= numWeapons; weapon++) {
+        for (i = 1; i <= numWeapons; i++) {
             /* 0x30047630..0x30047648: skip weapons the player does not hold
-             * (cg.predictedPlayerState.weaponBits[weapon>>5] & (1u << (weapon & 31))). */
-            uint32_t heldWord = cg.predictedPlayerState.weaponBits[(uint32_t)weapon >> 5];
-            uint32_t heldMask = 1u << ((uint32_t)weapon & 31u);
-            if ((heldWord & heldMask) == 0) {
+             * (cg.predictedPlayerState.weaponBits[i>>5] & (1u << (i & 31))). */
+            heldWord = cg.predictedPlayerState.weaponBits[(uint32_t)i >> 5];
+            heldMask = 1u << ((uint32_t)i & 31u);
+            if (!(heldWord & heldMask)) {
                 continue;
             }
 
             /* 0x3004764a..0x30047655: skip weapons that are not themselves
              * stackable (weaponInfo_t::stackable +0x88 == 0). */
-            weaponInfo_t *weaponInfo = bg_weaponInfos[weapon];
-            if (weaponInfo->stackable == 0) {
+            weaponInfo = bg_weaponInfos[i];
+            if (!weaponInfo->stackable) {
                 continue;
             }
 
             /* 0x30047657..0x30047663: only consider weapons whose inventory slot
              * (+0x84) matches the current weapon's slot. */
-            if (weaponInfo->slot != currentWeaponInfo->slot) {
+            if (weaponInfo->slot != weapInfo->slot) {
                 continue;
             }
 
             /* 0x30047665..0x30047682: total = clips[clipIndex] + ammo[ammoIndex]
-             * (weaponInfo reloaded from bg_weaponInfos[weapon]). If nonzero the
+             * (weaponInfo reloaded from bg_weaponInfos[i]). If nonzero the
              * candidate has usable ammo -> commit it (JNZ 0x30047734). */
-            weaponInfo = bg_weaponInfos[weapon];
-            uint32_t totalBits =
-                (uint32_t)cg.predictedPlayerState.clips[weaponInfo->clipIndex] +
-                (uint32_t)cg.predictedPlayerState.ammo[weaponInfo->ammoIndex];
-            if (totalBits != 0u) {
+            weaponInfo = bg_weaponInfos[i];
+            totalBits = (uint32_t)cg.predictedPlayerState.clips[weaponInfo->clipIndex] +
+                        (uint32_t)cg.predictedPlayerState.ammo[weaponInfo->ammoIndex];
+            if (totalBits) {
                 /* 0x30047734 MOV ECX,[cg_weaponSelect.integer]; 0x3004773a CALL
                  * CG_FinishWeaponChange(weapon=EAX, currentWeapon=ECX). */
-                CG_FinishWeaponChange(weapon, cg_weaponSelect.integer);
+                CG_FinishWeaponChange(i, cg_weaponSelect.integer);
                 return;
             }
         }
@@ -108,48 +117,40 @@ void CG_OutOfAmmoChange(void)
 
     /* 0x3004768d..0x300476a1: ask BG_IsPlayerWeaponInSlot which inventory slot
      * currently holds the (exhausted) current weapon, checking alt-weapons too
-     * (checkAlt=1). EDX = currentWeaponInfo->weaponIndex (+0x00). If the weapon
+     * (checkAlt=1). EDX = weapInfo->weaponIndex (+0x00). If the weapon
      * is not in any tracked slot (result 0), fall straight through to the
      * wrap/cycle fallback. */
-    int32_t currentSlot = BG_IsPlayerWeaponInSlot(
-        &cg.predictedPlayerState,
-        currentWeaponInfo->weaponIndex,
-        1);
-    if (currentSlot != 0) {
+    if (BG_IsPlayerWeaponInSlot(&cg.predictedPlayerState, weapInfo->weaponIndex, qtrue)) {
         /* 0x300476a3..0x300476d3: build the default slot-scan priority order
          * {1,2,3,4,5,7,6}. */
-        int32_t slotOrder[CG_OUT_OF_AMMO_SLOT_SCAN_COUNT];
-        slotOrder[0] = 1;
-        slotOrder[1] = 2;
-        slotOrder[2] = 3;
-        slotOrder[3] = 4;
-        slotOrder[4] = 5;
-        slotOrder[5] = 7;
-        slotOrder[6] = 6;
+        slotOrder[0] = WEAPSLOT_PRIMARY_FIRST;
+        slotOrder[1] = WEAPSLOT_PRIMARY_SECOND;
+        slotOrder[2] = WEAPSLOT_PISTOL;
+        slotOrder[3] = WEAPSLOT_GRENADE;
+        slotOrder[4] = WEAPSLOT_SMOKE_GRENADE;
+        slotOrder[5] = WEAPSLOT_BINOCULAR;
+        slotOrder[6] = WEAPSLOT_SATCHEL;
 
         /* 0x300476db..0x30047714: scan the slots in priority order; select the
          * first slot whose weapon has clip+reserve ammo. */
-        for (int32_t k = 0; k < CG_OUT_OF_AMMO_SLOT_SCAN_COUNT; k++) {
+        for (i = 0; i < CG_OUT_OF_AMMO_SLOT_SCAN_COUNT; i++) {
             /* 0x300476e0..0x300476ec: read the weapon index in this slot (a
              * byte). An empty slot (0) is skipped. */
-            int8_t weaponInSlot = cg.predictedPlayerState.weaponSlots[slotOrder[k]];
-            if (weaponInSlot == 0) {
+            slotWeapon = cg.predictedPlayerState.weaponSlots[slotOrder[i]];
+            if (!slotWeapon) {
                 continue;
             }
 
             /* 0x300476ee..0x3004770e: the slot byte is sign-extended (MOVSX)
              * into a weapon index; total = clips[clipIndex] + ammo[ammoIndex].
              * If nonzero the slot's weapon has ammo -> commit it. */
-            weaponInfo_t *weaponInfo = bg_weaponInfos[(int32_t)(int8_t)weaponInSlot];
-            uint32_t totalBits =
-                (uint32_t)cg.predictedPlayerState.clips[weaponInfo->clipIndex] +
-                (uint32_t)cg.predictedPlayerState.ammo[weaponInfo->ammoIndex];
-            if (totalBits != 0u) {
+            weaponInfo = bg_weaponInfos[(int32_t)(int8_t)slotWeapon];
+            totalBits = (uint32_t)cg.predictedPlayerState.clips[weaponInfo->clipIndex] +
+                        (uint32_t)cg.predictedPlayerState.ammo[weaponInfo->ammoIndex];
+            if (totalBits) {
                 /* 0x30047729..0x30047745: re-read the slot's weapon index
                  * (sign-extended) and commit via CG_FinishWeaponChange. */
-                CG_FinishWeaponChange(
-                    (int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slotOrder[k]],
-                    cg_weaponSelect.integer);
+                CG_FinishWeaponChange((int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slotOrder[i]], cg_weaponSelect.integer);
                 return;
             }
         }
@@ -158,5 +159,5 @@ void CG_OutOfAmmoChange(void)
     /* 0x30047716..0x3004771f: no held/slotted weapon with ammo was found. Fall
      * back to the wrap/cycle selector, requesting a forward sweep that requires
      * ammo (PUSH 1, PUSH 1). */
-    CG_CycleWeap(1, 1);
+    CG_CycleWeap(qtrue, qtrue);
 }

@@ -33,15 +33,23 @@ enum {
 
 void CG_RegisterItemVisuals(int itemNum)
 {
+    itemInfo_t *itemInfo;
+    const gitem_t *item;
+    int i;
+    const char *modelNames[2];
+    int32_t *modelHandleSlot;
+    const char *name;
+
     /* 0x30044ac2..ad5: index the per-item visuals cache (cg_items, stride 0x24 =
      * itemNum*9 dwords) and bail if this slot is already registered. */
-    itemInfo_t *itemInfo = &cg_items[itemNum];
-    if (itemInfo->registered != 0)
+    itemInfo = &cg_items[itemNum];
+    if (itemInfo->registered) {
         return;
+    }
 
     /* 0x30044add..ae3: address this item's definition row (bg_itemlist[itemNum],
      * 0x300827a0 + itemNum*0x30) as a gitem_t. */
-    const gitem_t *item = &bg_itemlist[itemNum];
+    item = &bg_itemlist[itemNum];
 
     /* 0x30044aed: clear the registered flag while (re)building the entry. */
     itemInfo->registered = 0;
@@ -53,17 +61,15 @@ void CG_RegisterItemVisuals(int itemNum)
      * (+0x08). worldModel uses category 7, iconModel uses category 6. A slot whose
      * name pointer is NULL or an empty string ("" -> first byte 0) is skipped and
      * its handle slot is left untouched. */
-    const char *const modelNames[2] = { item->worldModel, item->iconModel };
-    const int modelCategories[2] = {
-        CG_ITEM_MODEL_CATEGORY_WORLD,
-        CG_ITEM_MODEL_CATEGORY_ICON
-    };
-    int32_t *modelHandleSlot = &itemInfo->modelHandle; /* &+0x04, then &+0x08 */
-    for (int i = 0; i < 2; ++i) {
-        const char *name = modelNames[i];
+    modelNames[0] = item->worldModel;
+    modelNames[1] = item->iconModel;
+    modelHandleSlot = &itemInfo->modelHandle; /* &+0x04, then &+0x08 */
+    for (i = 0; i < 2; i++) {
+        name = modelNames[i];
         /* 0x30044b04..b0d: TEST name; CMP byte[name],0 — non-NULL and non-empty. */
-        if (name != 0 && name[0] != '\0')
-            *modelHandleSlot = trap_R_RegisterModel(name, modelCategories[i]);
+        if (name && *name) {
+            *modelHandleSlot = trap_R_RegisterModel(name, i ? CG_ITEM_MODEL_CATEGORY_ICON : CG_ITEM_MODEL_CATEGORY_WORLD);
+        }
         modelHandleSlot++;
     }
 
@@ -72,16 +78,16 @@ void CG_RegisterItemVisuals(int itemNum)
      * material/shader register (0x3003db80), reused here for an item icon; the
      * declaration's "trap_R_RegisterShader" name is a first-caller misnomer.
      * No NULL check on hudIcon (the machine code registers unconditionally). */
-    itemInfo->iconShader = trap_R_RegisterShader(item->hudIcon,
-                                                    CG_ITEM_ICON_SHADER_PARAM);
+    itemInfo->iconShader = trap_R_RegisterShader(item->hudIcon, CG_ITEM_ICON_SHADER_PARAM);
 
     /* 0x30044b46..b5f: if the pickup-sound name (gitem_t.pickupSound, +0x04) is
      * non-NULL, register it via cgame_syscall(0xc3, name) and cache the returned
      * sound value in itemInfo->pickupSound (+0x1c). The trap returns an engine
      * sound value stored in the const char *-typed slot (as modeled by itemInfo_t;
      * CG_EntityEvent later consumes +0x1c/+0x20). */
-    if (item->pickupSound != 0)
+    if (item->pickupSound) {
         itemInfo->pickupSound = trap_Com_SoundAliasString(item->pickupSound);
+    }
 
     /* 0x30044b66..b69: unconditionally mirror the pickup sound into +0x20. Note the
      * copy reads itemInfo->pickupSound whether or not the branch above ran (the
@@ -92,8 +98,9 @@ void CG_RegisterItemVisuals(int itemNum)
      * the underlying weapon by its index (gitem_t.weapon, +0x24). CG_RegisterWeapon
      * (0x300435d0) is the weapon-visuals registrar; it calls back into this function
      * for the weapon's own item. */
-    if (item->type == IT_WEAPON)
+    if (item->type == IT_WEAPON) {
         CG_RegisterWeapon(item->weapon);
+    }
 
     /* 0x30044b7c: mark this item's visuals as registered. */
     itemInfo->registered = 1;
