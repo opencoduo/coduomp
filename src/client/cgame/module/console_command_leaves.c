@@ -40,7 +40,7 @@ void CG_ScoresDown_f(void) /* 0x30017330 */
 void CG_LoadHud_f(void) /* 0x30017380 */
 {
     String_Init();
-    menuCount = 0;
+    Menu_Reset();
     CG_LoadMenus(5, "ui_mp/hud.txt");
     cg_loadHudState = 0;
 }

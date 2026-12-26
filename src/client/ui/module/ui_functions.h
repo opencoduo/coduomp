@@ -234,7 +234,7 @@ void UI_SyncServerListSelection(itemDef_t *item);
 void gunrandom(float *x, float *y);
 void UI_GetTeamColor(vec4_t color);
 void UI_FeederAddItem(float feeder, const char *name, int32_t value);
-void UI_StartSkirmish(void);
+void UI_StartSkirmish(qboolean next);
 void UI_DrawTextBox(int32_t x, int32_t y, int32_t width, int32_t lines);
 const char *stristr(const char *string, const char *substring);
 int32_t UI_FeederCount(float feeder);

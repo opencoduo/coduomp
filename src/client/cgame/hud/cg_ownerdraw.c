@@ -13,6 +13,9 @@
 
 #include "client/cgame/client_recovered.h"
 
+void CG_DrawAreaHoldable(void);
+void CG_DrawAreaWeapons(void);
+
 enum cgOwnerDrawId {
     CG_OD_HUD_DIGITS = 4,
     CG_PLAYER_AMMO_VALUE = 5,
@@ -37,6 +40,8 @@ enum cgOwnerDrawId {
      * route this id and CG_PLAYER_AMMO_VALUE to the same painter. */
     CG_PLAYER_AMMOCLIP_VALUE = 70,
     CG_OD_USABLE_HINT = 72,
+    CG_OD_AREA_WEAPONS = 78,
+    CG_OD_AREA_HOLDABLE = 79,
     CG_OD_SELECTED_WEAPON_NAME = 81,
     CG_OD_SELECTED_WEAPON_BACKGROUND = 82,
     CG_PLAYER_WEAPON_MODE_ICON = 83,
@@ -128,6 +133,17 @@ void CG_OwnerDraw(float x, float y, float w, float h, float textX, float textY, 
         return;
     case CG_OD_TEAM_BACKGROUND:
         CG_DrawTeamColor(&rect, color);
+        return;
+    case CG_OD_AREA_WEAPONS:
+        /* Mac CG_DrawAreaWeapons / CG_DrawAreaHoldable are empty, as are the
+         * retained Win32 bodies 0x30031710 / 0x30031700 (the Mac layout puts
+         * them between CG_GetValue and CG_DrawTeamColor). Their inlined calls
+         * leave ids 78 and 79 a dispatch entry of their own that reaches the
+         * shared return (index 20 of the 0x300326e8 table). */
+        CG_DrawAreaWeapons();
+        return;
+    case CG_OD_AREA_HOLDABLE:
+        CG_DrawAreaHoldable();
         return;
     case CG_AREA_SYSTEMCHAT:
         CG_DrawAreaSystemChat(&rect, font, scaleBits, (intptr_t)color);
