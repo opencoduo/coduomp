@@ -6,23 +6,18 @@
  * keeps the interpolated x87 value live while storing the binary32 result and
  * performing the [0,1] clamp comparisons.
  */
-void LerpColor(vec4_t output, const vec4_t from, const vec4_t to,
-               float fraction)
+void LerpColor(vec4_t c, const vec4_t a, const vec4_t b, float t)
 {
-    int32_t component;
+    int32_t i;
 
-    for (component = 0; component < 4; ++component) {
-        WIDE_FLOAT value =
-            (WIDE_FLOAT)from[component] +
-            (WIDE_FLOAT)fraction *
-                ((WIDE_FLOAT)to[component] -
-                 (WIDE_FLOAT)from[component]);
+    for (i = 0; i < 4; i++) {
+        WIDE_FLOAT value = (WIDE_FLOAT)a[i] + (WIDE_FLOAT)t * ((WIDE_FLOAT)b[i] - (WIDE_FLOAT)a[i]);
 
-        output[component] = (float)value;
+        c[i] = (float)value;
         if (value < 0.0L) {
-            output[component] = 0.0f;
+            c[i] = 0.0f;
         } else if (value > 1.0L) {
-            output[component] = 1.0f;
+            c[i] = 1.0f;
         }
     }
 }

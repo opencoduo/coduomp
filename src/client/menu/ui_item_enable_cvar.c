@@ -48,62 +48,57 @@ enum { STRICMP_UNBOUNDED_LIMIT = 99999 };
 
 qboolean Item_EnableShowViaCvar(itemDef_t *item, int32_t flag)
 {
-    char cvarValue[MAX_STRING_CHARS];      /* getCVarString destination (ESP0+0x418) */
-    char cvarTestBuf[MAX_STRING_CHARS];    /* zeroed, then Q_strcat(cvarTest) (ESP0+0x18) */
-    char *parsePtr;             /* String_Parse handle (ESP0+0x10) -> cvarTestBuf */
-    const char *token;          /* current parsed token (ESP0+0x14) */
+    char script[MAX_STRING_CHARS], *p;  /* script: zeroed, then Q_strcat(cvarTest) (ESP0+0x18);
+                                         * p: String_Parse handle (ESP0+0x10) -> script */
 
     /* 0x300527fd..0x3005280a: zero the 0x400-byte token buffer (REP STOSD, 0x100 dwords). */
-    memset(cvarTestBuf, 0, sizeof(cvarTestBuf));
+    memset(script, 0, sizeof(script));
 
     /* 0x300527ff/0x30052812/0x30052829: bail (return qtrue) if the item is NULL or
      * either linked-cvar string is NULL or empty. */
-    if (item == NULL) {
-        return qtrue;
-    }
-    if (item->cvarTest == NULL || item->cvarTest[0] == '\0') {
-        return qtrue;
-    }
-    if (item->enableCvar == NULL || item->enableCvar[0] == '\0') {
-        return qtrue;
-    }
+    if (item && item->enableCvar && *item->enableCvar && item->cvarTest && *item->cvarTest) {
+        char buff[MAX_STRING_CHARS];  /* getCVarString destination (ESP0+0x418) */
 
-    /* 0x3005284c: cvarTest (+0x11c) is the cvar name. */
-    DC->getCVarString(item->cvarTest, cvarValue, (int32_t)sizeof(cvarValue));
+        /* 0x3005284c: cvarTest (+0x11c) is the cvar name. */
+        DC->getCVarString(item->cvarTest, buff, (int32_t)sizeof(buff));
 
-    /* 0x3005285f: build the tokenizer source buffer = cvarTest (Q_strcat into the
-     * freshly-zeroed buffer; EAX=destSize 0x400, EBX=dest, src pushed). */
-    Q_strcat(cvarTestBuf, (int)sizeof(cvarTestBuf), item->enableCvar);
+        /* 0x3005285f: build the tokenizer source buffer = cvarTest (Q_strcat into the
+         * freshly-zeroed buffer; EAX=destSize 0x400, EBX=dest, src pushed). */
+        Q_strcat(script, (int)sizeof(script), item->enableCvar);
 
-    /* 0x30052871: seed the String_Parse handle to point at the copied list. */
-    parsePtr = cvarTestBuf;
+        /* 0x30052871: seed the String_Parse handle to point at the copied list. */
+        p = script;
 
-    /* 0x30052875: first token. If there is no token at all, fall through to default. */
-    if (String_Parse(&parsePtr, &token)) {
-        do {
+        while (1) {
+            const char *val;  /* current parsed token (ESP0+0x14) */
+
+            /* 0x30052875 / 0x300528d1: advance to the next token. If there is none,
+             * no token matched.
+             * 0x300528e2: Default = !(cvarFlags & flag):
+             *   NEG/SBB/INC turns (cvarFlags & flag)!=0 into 0 and ==0 into 1. */
+            if (!String_Parse(&p, &val)) {
+                return (item->cvarFlags & flag) ? qfalse : qtrue;
+            }
+
             /* 0x30052884: skip a bare ";" list separator token. */
-            if (token[0] == CVARTEST_SEPARATOR_CHAR && token[1] == '\0') {
+            if (val[0] == CVARTEST_SEPARATOR_CHAR && val[1] == '\0') {
                 continue;
             }
 
             /* 0x30052893: select polarity from cvarFlags & flag, then compare the
              * token to the cvar's current value (case-insensitive, unbounded). */
-            if ((item->cvarFlags & flag) != 0) {
+            if (item->cvarFlags & flag) {
                 /* show/enable list: a match means "enabled" -> qtrue. */
-                if (Q_stricmpn(token, cvarValue, STRICMP_UNBOUNDED_LIMIT) == 0) {
+                if (Q_stricmpn(val, buff, STRICMP_UNBOUNDED_LIMIT) == 0) {
                     return qtrue;
                 }
             } else {
                 /* hide/disable list: a match means "disabled" -> qfalse. */
-                if (Q_stricmpn(token, cvarValue, STRICMP_UNBOUNDED_LIMIT) == 0) {
+                if (Q_stricmpn(val, buff, STRICMP_UNBOUNDED_LIMIT) == 0) {
                     return qfalse;
                 }
             }
-            /* 0x300528d1: advance to the next token; loop while parsing succeeds. */
-        } while (String_Parse(&parsePtr, &token));
+        }
     }
-
-    /* 0x300528e2: no token matched. Default = !(cvarFlags & flag):
-     *   NEG/SBB/INC turns (cvarFlags & flag)!=0 into 0 and ==0 into 1. */
-    return ((item->cvarFlags & flag) == 0) ? qtrue : qfalse;
+    return qtrue;
 }

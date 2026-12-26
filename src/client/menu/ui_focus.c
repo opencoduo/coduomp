@@ -35,125 +35,122 @@ extern int32_t g_editingField;
 
 itemDef_t *Menu_ClearFocus(menuDef_t *menu)
 {
-    itemDef_t *focused = NULL;
-    int32_t index;
+    int32_t i;
+    itemDef_t *ret = NULL;
 
     if (menu == NULL) {
         return NULL;
     }
-    for (index = 0; index < menu->itemCount; ++index) {
-        itemDef_t *item = menu->items[index];
 
-        if ((item->window.flags & WINDOW_HASFOCUS) != 0) {
-            focused = item;
+    for (i = 0; i < menu->itemCount; i++) {
+        if (menu->items[i]->window.flags & WINDOW_HASFOCUS) {
+            ret = menu->items[i];
         }
-        item->window.flags &= ~WINDOW_HASFOCUS;
-        if (item->leaveFocus != NULL) {
-            Item_RunScript(item, item->leaveFocus);
+        menu->items[i]->window.flags &= ~WINDOW_HASFOCUS;
+        if (menu->items[i]->leaveFocus) {
+            Item_RunScript(menu->items[i], menu->items[i]->leaveFocus);
         }
     }
-    return focused;
+
+    return ret;
 }
 
-void Script_SetFocus(itemDef_t *item, char **arguments)
+void Script_SetFocus(itemDef_t *item, char **args)
 {
     const char *name;
-    menuDef_t *menu;
-    itemDef_t *target;
+    itemDef_t *focusItem;
 
-    if (!String_Parse(arguments, &name)) {
-        return;
-    }
-    menu = item->parent;
-    target = Menu_FindItemByName(menu, name);
-    if (target == NULL ||
-        (target->window.flags & (WINDOW_HASFOCUS | WINDOW_DECORATION)) != 0) {
-        return;
-    }
-
-    Menu_ClearFocus(menu);
-    target->window.flags |= WINDOW_HASFOCUS;
-    if (target->onFocus != NULL) {
-        Item_RunScript(target, target->onFocus);
-    }
-    if (DC->itemFocusSound != NULL) {
-        DC->startLocalSound(DC->itemFocusSound);
+    if (String_Parse(args, &name)) {
+        focusItem = Menu_FindItemByName(item->parent, name);
+        if (focusItem && !(focusItem->window.flags & WINDOW_DECORATION) && !(focusItem->window.flags & WINDOW_HASFOCUS)) {
+            Menu_ClearFocus(item->parent);
+            focusItem->window.flags |= WINDOW_HASFOCUS;
+            if (focusItem->onFocus) {
+                Item_RunScript(focusItem, focusItem->onFocus);
+            }
+            if (DC->itemFocusSound) {
+                DC->startLocalSound(DC->itemFocusSound);
+            }
+        }
     }
 }
 
 qboolean Item_SetFocus(itemDef_t *item, float x, float y)
 {
-    menuDef_t *menu;
-    itemDef_t *previous;
-    const char *focusSound;
-    const char *onFocus;
-    int32_t index;
-
+    int32_t i;
+    itemDef_t *oldFocus;
     /* Both originals snapshot the default sound before even testing item. */
-    focusSound = DC->itemFocusSound;
-    if (item == NULL ||
-        (item->window.flags & (WINDOW_HASFOCUS | WINDOW_DECORATION)) != 0 ||
-        (item->window.flags & WINDOW_VISIBLE) == 0) {
+    const char *sfx = DC->itemFocusSound;
+    qboolean playSound = qfalse;
+    menuDef_t *parent;
+    const char *onFocus;
+
+    if (item == NULL || item->window.flags & WINDOW_DECORATION || item->window.flags & WINDOW_HASFOCUS || !(item->window.flags & WINDOW_VISIBLE)) {
         return qfalse;
     }
 
     /* This parent read precedes both cvar callbacks in the original bodies. */
-    menu = item->parent;
-    if ((item->cvarFlags & ITEM_CVAR_ENABLE_MASK) != 0 &&
-        !Item_EnableShowViaCvar(item, ITEM_CVAR_ENABLE)) {
-        return qfalse;
-    }
-    if ((item->cvarFlags & ITEM_CVAR_SHOW_MASK) != 0 &&
-        !Item_EnableShowViaCvar(item, ITEM_CVAR_SHOW)) {
+    parent = item->parent;
+
+    if (item->cvarFlags & ITEM_CVAR_ENABLE_MASK && !Item_EnableShowViaCvar(item, ITEM_CVAR_ENABLE)) {
         return qfalse;
     }
 
-    previous = Menu_ClearFocus(menu);
+    if (item->cvarFlags & ITEM_CVAR_SHOW_MASK && !Item_EnableShowViaCvar(item, ITEM_CVAR_SHOW)) {
+        return qfalse;
+    }
+
+    oldFocus = Menu_ClearFocus(parent);
+
     if (item->type == ITEM_TYPE_TEXT) {
-        rectDef_t hit;
+        rectDef_t r;
 
         /* The originals copy x/w/h as integer words and evaluate only the y
          * subtraction in x87, preserving their binary32 payload behavior. */
-        memcpy(&hit.x, &item->textRect.x, sizeof(hit.x));
-        hit.y = item->textRect.y - item->textRect.h;
-        memcpy(&hit.w, &item->textRect.w, sizeof(hit.w));
-        memcpy(&hit.h, &item->textRect.h, sizeof(hit.h));
-        if (Rect_ContainsPoint(&hit, x, y)) {
+        memcpy(&r.x, &item->textRect.x, sizeof(r.x));
+        r.y = item->textRect.y - item->textRect.h;
+        memcpy(&r.w, &item->textRect.w, sizeof(r.w));
+        memcpy(&r.h, &item->textRect.h, sizeof(r.h));
+        if (Rect_ContainsPoint(&r, x, y)) {
             item->window.flags |= WINDOW_HASFOCUS;
+            if (item->focusSound) {
+                sfx = item->focusSound;
+            }
+            playSound = qtrue;
         } else {
-            if (previous != NULL) {
+            if (oldFocus) {
                 /* Both original bodies fetch the script before publishing the
                  * restored focus flag. */
-                onFocus = previous->onFocus;
-                previous->window.flags |= WINDOW_HASFOCUS;
-                if (onFocus != NULL) {
-                    Item_RunScript(previous, onFocus);
+                onFocus = oldFocus->onFocus;
+                oldFocus->window.flags |= WINDOW_HASFOCUS;
+                if (onFocus) {
+                    Item_RunScript(oldFocus, onFocus);
                 }
             }
-            goto publish_cursor;
         }
     } else {
         onFocus = item->onFocus;
         item->window.flags |= WINDOW_HASFOCUS;
-        if (onFocus != NULL) {
+        if (onFocus) {
             Item_RunScript(item, onFocus);
         }
+        if (item->focusSound) {
+            sfx = item->focusSound;
+        }
+        playSound = qtrue;
     }
 
-    if (item->focusSound != NULL) {
-        focusSound = item->focusSound;
-    }
-    if (focusSound != NULL) {
-        DC->startLocalSound(focusSound);
+    if (playSound && sfx) {
+        DC->startLocalSound(sfx);
     }
 
-publish_cursor:
-    for (index = 0; index < menu->itemCount; ++index) {
-        if (menu->items[index] == item) {
-            menu->cursorItem = index;
+    for (i = 0; i < parent->itemCount; i++) {
+        if (parent->items[i] == item) {
+            parent->cursorItem = i;
             break;
         }
     }
+
     return qtrue;
 }
 
@@ -191,55 +188,48 @@ void Item_SetMouseOver(itemDef_t *item, qboolean mouseOver)
 
 void Item_MouseEnter(itemDef_t *item, float x, float y)
 {
-    rectDef_t textBox;
+    rectDef_t r;
     uint32_t flags;
 
-    if (item == NULL) {
-        return;
-    }
+    if (item) {
+        /* Both PE32 bodies copy the unchanged lanes as words and perform only the
+         * baseline-minus-height operation in x87. */
+        memcpy(&r, &item->textRect, sizeof(r));
+        r.y = r.y - r.h;
 
-    /* Both PE32 bodies copy the unchanged lanes as words and perform only the
-     * baseline-minus-height operation in x87. */
-    memcpy(&textBox, &item->textRect, sizeof(textBox));
-    textBox.y = textBox.y - textBox.h;
-
-    if ((item->cvarFlags & ITEM_CVAR_ENABLE_MASK) != 0 &&
-        !Item_EnableShowViaCvar(item, ITEM_CVAR_ENABLE)) {
-        return;
-    }
-    if ((item->cvarFlags & ITEM_CVAR_SHOW_MASK) != 0 &&
-        !Item_EnableShowViaCvar(item, ITEM_CVAR_SHOW)) {
-        return;
-    }
-
-    /* The original bodies snapshot flags before the hit test result branches. */
-    flags = (uint32_t)item->window.flags;
-    if (Rect_ContainsPoint(&textBox, x, y)) {
-        if ((flags & WINDOW_MOUSEOVERTEXT) == 0) {
-            Item_RunScript(item, item->mouseEnterText);
-            item->window.flags = (int32_t)(
-                (uint32_t)item->window.flags | WINDOW_MOUSEOVERTEXT);
+        if (item->cvarFlags & ITEM_CVAR_ENABLE_MASK && !Item_EnableShowViaCvar(item, ITEM_CVAR_ENABLE)) {
+            return;
         }
-        if ((item->window.flags & WINDOW_MOUSEOVER) == 0) {
-            Item_RunScript(item, item->mouseEnter);
-            item->window.flags = (int32_t)(
-                (uint32_t)item->window.flags | WINDOW_MOUSEOVER);
-        }
-        return;
-    }
 
-    if ((flags & WINDOW_MOUSEOVERTEXT) != 0) {
-        Item_RunScript(item, item->mouseExitText);
-        item->window.flags = (int32_t)(
-            (uint32_t)item->window.flags & ~WINDOW_MOUSEOVERTEXT);
-    }
-    if ((item->window.flags & WINDOW_MOUSEOVER) == 0) {
-        Item_RunScript(item, item->mouseEnter);
-        item->window.flags = (int32_t)(
-            (uint32_t)item->window.flags | WINDOW_MOUSEOVER);
-    }
-    if (item->type == ITEM_TYPE_LISTBOX) {
-        Item_ListBox_MouseEnter(item, x, y);
+        if (item->cvarFlags & ITEM_CVAR_SHOW_MASK && !Item_EnableShowViaCvar(item, ITEM_CVAR_SHOW)) {
+            return;
+        }
+
+        /* The original bodies snapshot flags before the hit test result branches. */
+        flags = (uint32_t)item->window.flags;
+        if (Rect_ContainsPoint(&r, x, y)) {
+            if (!(flags & WINDOW_MOUSEOVERTEXT)) {
+                Item_RunScript(item, item->mouseEnterText);
+                item->window.flags = (int32_t)((uint32_t)item->window.flags | WINDOW_MOUSEOVERTEXT);
+            }
+            if (!(item->window.flags & WINDOW_MOUSEOVER)) {
+                Item_RunScript(item, item->mouseEnter);
+                item->window.flags = (int32_t)((uint32_t)item->window.flags | WINDOW_MOUSEOVER);
+            }
+        } else {
+            if (flags & WINDOW_MOUSEOVERTEXT) {
+                Item_RunScript(item, item->mouseExitText);
+                item->window.flags = (int32_t)((uint32_t)item->window.flags & ~WINDOW_MOUSEOVERTEXT);
+            }
+            if (!(item->window.flags & WINDOW_MOUSEOVER)) {
+                Item_RunScript(item, item->mouseEnter);
+                item->window.flags = (int32_t)((uint32_t)item->window.flags | WINDOW_MOUSEOVER);
+            }
+
+            if (item->type == ITEM_TYPE_LISTBOX) {
+                Item_ListBox_MouseEnter(item, x, y);
+            }
+        }
     }
 }
 
@@ -258,113 +248,103 @@ void Item_MouseLeave(itemDef_t *item)
 
 qboolean Menu_HandleMouseMove(menuDef_t *menu, float x, float y)
 {
+    int32_t i, pass;
+    qboolean focusSet = qfalse;
+    itemDef_t *overItem;
     itemDef_t *focusItem = NULL;
-    qboolean action = qfalse;
-    int32_t pass;
 
-    if (menu == NULL ||
-        (menu->window.flags & WINDOW_MOUSE_ACTIVE) == 0 ||
-        captureItem != NULL || g_waitingForKey || g_editingField) {
+    if (menu == NULL) {
         return qfalse;
     }
 
-    for (pass = 0; pass < 2; ++pass) {
-        uint32_t indexBits = (uint32_t)menu->itemCount - 1u;
+    if (!(menu->window.flags & WINDOW_MOUSE_ACTIVE)) {
+        return qfalse;
+    }
 
-        for (; coduo_int32_from_bits(indexBits) >= 0; indexBits -= 1u) {
-            itemDef_t *item = menu->items[indexBits];
-            int32_t flags;
+    if (captureItem) {
+        return qfalse;
+    }
 
-            if ((item->window.flags & WINDOW_MOUSE_ACTIVE) == 0) {
+    if (g_waitingForKey || g_editingField) {
+        return qfalse;
+    }
+
+    for (pass = 0; pass < 2; pass++) {
+        for (i = coduo_int32_from_bits((uint32_t)menu->itemCount - 1u); i >= 0; i--) {
+            if (!(menu->items[i]->window.flags & WINDOW_MOUSE_ACTIVE)) {
                 continue;
             }
-            if ((item->cvarFlags & ITEM_CVAR_ENABLE_MASK) != 0 &&
-                !Item_EnableShowViaCvar(item, ITEM_CVAR_ENABLE)) {
+
+            if (menu->items[i]->cvarFlags & ITEM_CVAR_ENABLE_MASK && !Item_EnableShowViaCvar(menu->items[i], ITEM_CVAR_ENABLE)) {
                 continue;
             }
 
             /* Each cvar callback can replace the menu slot. Both binaries
              * therefore re-read it before the next gate and after that gate. */
-            item = menu->items[indexBits];
-            if ((item->cvarFlags & ITEM_CVAR_SHOW_MASK) != 0 &&
-                !Item_EnableShowViaCvar(item, ITEM_CVAR_SHOW)) {
+            if (menu->items[i]->cvarFlags & ITEM_CVAR_SHOW_MASK && !Item_EnableShowViaCvar(menu->items[i], ITEM_CVAR_SHOW)) {
                 continue;
             }
-            item = menu->items[indexBits];
-            flags = item->window.flags;
-            if ((flags & WINDOW_HASFOCUS) != 0 && focusItem == NULL) {
-                focusItem = item;
+
+            overItem = menu->items[i];
+            if (overItem->window.flags & WINDOW_HASFOCUS && !focusItem) {
+                focusItem = overItem;
             }
 
-            if (Rect_ContainsPoint(&item->window.rect, x, y)) {
-                if (pass != 1) {
-                    continue;
-                }
-                if (item->type == ITEM_TYPE_TEXT && item->text != NULL &&
-                    !Rect_ContainsPoint(Item_CorrectedTextRect(item), x, y)) {
-                    continue;
-                }
-                if ((item->window.flags & WINDOW_VISIBLE) == 0 ||
-                    (item->window.flags & WINDOW_FADINGOUT) != 0) {
-                    continue;
-                }
-                Item_MouseEnter(item, x, y);
-                if (action) {
-                    continue;
-                }
-                action = Item_SetFocus(item, x, y);
-                if (action) {
-                    focusItem = item;
-                }
-            } else if ((flags & WINDOW_MOUSEOVER) != 0) {
-                itemDef_t *current;
+            if (Rect_ContainsPoint(&overItem->window.rect, x, y)) {
+                if (pass == 1) {
+                    if (overItem->type == ITEM_TYPE_TEXT && overItem->text) {
+                        if (!Rect_ContainsPoint(Item_CorrectedTextRect(overItem), x, y)) {
+                            continue;
+                        }
+                    }
+                    if ((overItem->window.flags & WINDOW_VISIBLE) && !(overItem->window.flags & WINDOW_FADINGOUT)) {
+                        Item_MouseEnter(overItem, x, y);
 
-                Item_MouseLeave(item);
-                current = menu->items[indexBits];
-                if (current != NULL) {
-                    current->window.flags &= ~WINDOW_MOUSEOVER;
+                        if (!focusSet) {
+                            focusSet = Item_SetFocus(overItem, x, y);
+                            if (focusSet) {
+                                focusItem = overItem;
+                            }
+                        }
+                    }
                 }
+            } else if (overItem->window.flags & WINDOW_MOUSEOVER) {
+                Item_MouseLeave(overItem);
+                Item_SetMouseOver(menu->items[i], qfalse);
             }
         }
     }
 
-    if (action) {
-        return qtrue;
+    if (!focusSet) {
+        if (focusItem && !Rect_ContainsPoint(&focusItem->window.rect, x, y)) {
+            Menu_ClearFocus(menu);
+        }
+        return qfalse;
     }
-    if (focusItem != NULL &&
-        !Rect_ContainsPoint(&focusItem->window.rect, x, y)) {
-        Menu_ClearFocus(menu);
-    }
-    return qfalse;
+    return qtrue;
 }
 
 itemDef_t *Menu_SetPrevCursorItem(menuDef_t *menu)
 {
-    const int32_t original = menu->cursorItem;
     qboolean wrapped = qfalse;
+    const int32_t oldCursor = menu->cursorItem;
+    displayContextDef_t *display;
+    itemDef_t *item;
+    int32_t cursorY;
+    int32_t cursorX;
+    float mouseY;
+    float mouseX;
 
     if (menu->cursorItem < 0) {
-        menu->cursorItem = coduo_int32_from_bits(
-            (uint32_t)menu->itemCount - 1u);
+        menu->cursorItem = coduo_int32_from_bits((uint32_t)menu->itemCount - 1u);
         wrapped = qtrue;
-    }
-    if (menu->cursorItem <= -1) {
-        menu->cursorItem = original;
-        return NULL;
     }
 
     while (menu->cursorItem > -1) {
-        displayContextDef_t *display;
-        itemDef_t *item;
-        int32_t cursorY;
-        int32_t cursorX;
-
-        menu->cursorItem = coduo_int32_from_bits(
-            (uint32_t)menu->cursorItem - 1u);
+        menu->cursorItem = coduo_int32_from_bits((uint32_t)menu->cursorItem - 1u);
         if (menu->cursorItem < 0 && !wrapped) {
-            menu->cursorItem = coduo_int32_from_bits(
-                (uint32_t)menu->itemCount - 1u);
             wrapped = qtrue;
+            menu->cursorItem = coduo_int32_from_bits((uint32_t)menu->itemCount - 1u);
         }
         if (menu->cursorItem < 0) {
             break;
@@ -376,9 +356,6 @@ itemDef_t *Menu_SetPrevCursorItem(menuDef_t *menu)
         item = menu->items[menu->cursorItem];
         cursorX = display->cursorx;
         if (Item_SetFocus(item, (float)cursorX, (float)cursorY)) {
-            float mouseY;
-            float mouseX;
-
             item = menu->items[menu->cursorItem];
             mouseY = item->window.rect.y + 1.0f;
             mouseX = item->window.rect.x + 1.0f;
@@ -388,36 +365,36 @@ itemDef_t *Menu_SetPrevCursorItem(menuDef_t *menu)
             return menu->items[menu->cursorItem];
         }
     }
-
-    menu->cursorItem = original;
+    menu->cursorItem = oldCursor;
     return NULL;
 }
 
 itemDef_t *Menu_SetNextCursorItem(menuDef_t *menu)
 {
-    const int32_t original = menu->cursorItem;
     qboolean wrapped = qfalse;
+    const int32_t oldCursor = menu->cursorItem;
+    displayContextDef_t *display;
+    itemDef_t *item;
+    int32_t cursorY;
+    int32_t cursorX;
+    float mouseY;
+    float mouseX;
 
     if (menu->cursorItem == -1) {
         menu->cursorItem = 0;
         wrapped = qtrue;
     }
-    while (menu->cursorItem < menu->itemCount) {
-        displayContextDef_t *display;
-        itemDef_t *item;
-        int32_t cursorY;
-        int32_t cursorX;
 
-        menu->cursorItem = coduo_int32_from_bits(
-            (uint32_t)menu->cursorItem + 1u);
+    while (menu->cursorItem < menu->itemCount) {
+        menu->cursorItem = coduo_int32_from_bits((uint32_t)menu->cursorItem + 1u);
         if (menu->cursorItem >= menu->itemCount) {
             if (wrapped) {
-                if (original == -1) {
+                if (oldCursor == -1) {
                     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                    menu->cursorItem = original;
+                    menu->cursorItem = oldCursor;
                     return NULL;
                 }
-                return menu->items[original];
+                return menu->items[oldCursor];
             }
             wrapped = qtrue;
             menu->cursorItem = 0;
@@ -428,9 +405,6 @@ itemDef_t *Menu_SetNextCursorItem(menuDef_t *menu)
         item = menu->items[menu->cursorItem];
         cursorX = display->cursorx;
         if (Item_SetFocus(item, (float)cursorX, (float)cursorY)) {
-            float mouseY;
-            float mouseX;
-
             item = menu->items[menu->cursorItem];
             mouseY = item->window.rect.y + 1.0f;
             mouseX = item->window.rect.x + 1.0f;
@@ -438,7 +412,6 @@ itemDef_t *Menu_SetNextCursorItem(menuDef_t *menu)
             return menu->items[menu->cursorItem];
         }
     }
-
-    menu->cursorItem = original;
+    menu->cursorItem = oldCursor;
     return NULL;
 }

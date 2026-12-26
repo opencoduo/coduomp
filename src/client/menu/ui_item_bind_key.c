@@ -71,6 +71,7 @@ enum {
 qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
 {
     int32_t id;
+    int32_t i;
     bind_t *binding;
     displayContextDef_t *display = DC; /* 0x30057024: one cursor snapshot base */
     float cursorY = (float)display->cursory; /* FILD then FSTP m32 */
@@ -86,21 +87,19 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
             cursorX >= (WIDE_FLOAT)rect->x &&
             cursorX <= (WIDE_FLOAT)rect->x + (WIDE_FLOAT)rect->w &&
             (WIDE_FLOAT)cursorY >= (WIDE_FLOAT)rect->y &&
-            (WIDE_FLOAT)cursorY <=
-                (WIDE_FLOAT)rect->y + (WIDE_FLOAT)rect->h;
+            (WIDE_FLOAT)cursorY <= (WIDE_FLOAT)rect->y + (WIDE_FLOAT)rect->h;
     }
 
     // 0x30057032..0x30057078: an inside-rect hit while NOT already capturing enters
     // the arm branch. A NULL item (0x30057032 TEST ESI) or an outside-rect cursor
     // falls through to the reassignment/guard branch below (via 0x300570ae/0x300570b0).
-    if (cursorInside && g_waitingForKey == 0) {
+    if (cursorInside && !g_waitingForKey) {
         // 0x30057081: only a *down* press arms; a key-up inside the rect just
         // returns qtrue without arming.
-        if (down != 0 &&
-            (key == BIND_KEY_MOUSE1 || key == BIND_KEY_ENTER)) {
+        if (down && (key == BIND_KEY_MOUSE1 || key == BIND_KEY_ENTER)) {
             // 0x3005709f/0x300570a6: capture the item and arm.
             g_bindItem = item;
-            g_waitingForKey = 1;
+            g_waitingForKey = qtrue;
             client_ui_compat_bind_capture_started(item);
         }
         return qtrue;
@@ -108,25 +107,25 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
 
     // 0x300570b0..0x300570c4: not (or no longer) an arming hit. If nothing is being
     // captured, or no capture item is set, the press is not ours — return qtrue.
-    if (g_waitingForKey == 0 || g_bindItem == NULL) {
+    if (!g_waitingForKey || g_bindItem == NULL) {
         return qtrue;
     }
 
     // 0x300570ca: character keys (K_CHAR_FLAG 0x400) never form a binding.
-    if ((key & BIND_KEY_CHARACTER_FLAG) != 0) {
+    if (key & BIND_KEY_CHARACTER_FLAG) {
         return qtrue;
     }
 
     // 0x300570d3: K_ESCAPE cancels the capture without touching any binding.
     if (key == BIND_KEY_ESCAPE) {
         // 0x300571fd: clear the wait flag and return qtrue.
-        g_waitingForKey = 0;
+        g_waitingForKey = qfalse;
         client_ui_compat_bind_capture_finished();
         return qtrue;
     }
 
     // 0x300570dc: the stock console/grave key (0x60) is swallowed but ignored.
-    if (client_ui_compat_bind_key_is_ignored(item, key) != qfalse) {
+    if (client_ui_compat_bind_key_is_ignored(item, key)) {
         return qtrue;
     }
 
@@ -142,23 +141,21 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
         // 0x300570eb: ESI remains the incoming item; the capture global is only
         // a guard above. BindingIDFromName(item->cvar).
         id = BindingIDFromName(item->cvar);
-        if (id != BIND_KEY_UNBOUND ||
-            client_ui_compat_extra_binding_for_name(item->cvar) != NULL) {
+        if (id != BIND_KEY_UNBOUND || client_ui_compat_extra_binding_for_name(item->cvar) != NULL) {
             key = BIND_KEY_UNBOUND;
         }
     }
     if (key != BIND_KEY_UNBOUND) {
         // 0x30057110..0x30057132: walk all 55 g_bindings[] rows, removing `key`.
-        for (int32_t i = 0; i < CONTROL_BINDING_COUNT; i++) {
-            bind_t *b = &g_bindings[i];
+        for (i = 0; i < CONTROL_BINDING_COUNT; i++) {
             // 0x30057110: if bind2 == key, clear it.
-            if (b->bind2 == key) {
-                b->bind2 = BIND_KEY_UNBOUND;
+            if (g_bindings[i].bind2 == key) {
+                g_bindings[i].bind2 = BIND_KEY_UNBOUND;
             }
             // 0x3005711a: if bind1 == key, slide bind2 down into bind1 and clear bind2.
-            if (b->bind1 == key) {
-                b->bind1 = b->bind2;
-                b->bind2 = BIND_KEY_UNBOUND;
+            if (g_bindings[i].bind1 == key) {
+                g_bindings[i].bind1 = g_bindings[i].bind2;
+                g_bindings[i].bind2 = BIND_KEY_UNBOUND;
             }
         }
         client_ui_compat_remove_key_from_extra_bindings(key);
@@ -173,7 +170,6 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
         binding = client_ui_compat_extra_binding_for_name(item->cvar);
     }
     if (binding != NULL) {
-
         // 0x3005714f: split on whether we are unbinding (key == -1) or assigning.
         if (key == BIND_KEY_UNBOUND) {
             // 0x3005715a..0x30057198: clear both keys of the row, telling the engine
@@ -189,8 +185,7 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
         } else if (binding->bind1 == BIND_KEY_UNBOUND) {
             // 0x3005719a/0x3005719f: first key slot is free — take it.
             binding->bind1 = key;
-        } else if (binding->bind1 != key &&
-                   binding->bind2 == BIND_KEY_UNBOUND) {
+        } else if (binding->bind1 != key && binding->bind2 == BIND_KEY_UNBOUND) {
             // 0x300571a7..0x300571ba: bind1 already used by a different key and
             // bind2 free — take the second slot.
             binding->bind2 = key;
@@ -210,7 +205,7 @@ qboolean Item_Bind_HandleKey(itemDef_t *item, int32_t key, qboolean down)
     // 0x300571fd: capture done — clear the wait flag. (Note: unlike upstream Q3,
     // this build does NOT clear g_bindItem here; it is left pointing at the last
     // captured item until the next arm overwrites it.)
-    g_waitingForKey = 0;
+    g_waitingForKey = qfalse;
     // 0x30057207..0x3005720f: always return qtrue.
     return qtrue;
 }

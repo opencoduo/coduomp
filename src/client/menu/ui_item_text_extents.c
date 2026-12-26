@@ -16,125 +16,72 @@ enum {
  * uo_ui_mp_x86.dll 0x40017190. */
 extern displayContextDef_t *DC;
 
-void Item_SetTextExtents(itemDef_t *item, int32_t *width, int32_t *height,
-                         const char *text)
+void Item_SetTextExtents(itemDef_t *item, int32_t *width, int32_t *height, const char *text)
 {
-    displayContextDef_t *display;
-    int32_t fullWidth;
+    const char *textPtr = (text) ? text : item->text;
 
-    if (text == NULL) {
-        text = item->text;
-        if (text == NULL) return;
+    if (textPtr == NULL) {
+        return;
     }
 
     *width = coduo_fp_to_i32_extended((WIDE_FLOAT)item->textRect.w);
     *height = coduo_fp_to_i32_extended((WIDE_FLOAT)item->textRect.h);
-    if (*width != 0 &&
-        item->textalignment != UI_TEXT_ALIGN_CENTER_WITH_VALUE &&
-        !((item->type == ITEM_TYPE_OWNERDRAW || item->cvar != NULL) &&
-          item->textalignment == UI_TEXT_ALIGN_CENTER)) {
-        return;
-    }
 
-    {
-        float scale = item->textscale;
-        int32_t font = item->font;
+    if (*width == 0 || ((item->type == ITEM_TYPE_OWNERDRAW || item->cvar) && item->textalignment == UI_TEXT_ALIGN_CENTER) || item->textalignment == UI_TEXT_ALIGN_CENTER_WITH_VALUE) {
+        int32_t originalWidth = DC->textWidth(textPtr, item->font, item->textscale, 0);
 
-        display = DC;
-        fullWidth = display->textWidth(text, font, scale, 0);
-    }
-    if (item->type == ITEM_TYPE_OWNERDRAW &&
-        (item->textalignment == UI_TEXT_ALIGN_CENTER ||
-         item->textalignment == UI_TEXT_ALIGN_RIGHT)) {
-        float scale = item->textscale;
-        int32_t font = item->font;
-        int32_t ownerDraw = item->window.ownerDraw;
-        int32_t extraWidth;
+        if (item->type == ITEM_TYPE_OWNERDRAW && (item->textalignment == UI_TEXT_ALIGN_CENTER || item->textalignment == UI_TEXT_ALIGN_RIGHT)) {
+            int32_t extraWidth = DC->ownerDrawWidth(item->window.ownerDraw, item->font, item->textscale);
 
-        display = DC;
-        extraWidth = display->ownerDrawWidth(ownerDraw, font, scale);
-        fullWidth = coduo_int32_from_bits((uint32_t)fullWidth +
-                                     (uint32_t)extraWidth);
-    } else if ((item->type == ITEM_TYPE_EDITFIELD ||
-                item->type == ITEM_TYPE_NUMERICFIELD ||
-                item->type == ITEM_TYPE_UPREDITFIELD) &&
-               item->textalignment == UI_TEXT_ALIGN_CENTER &&
-               item->cvar != NULL) {
-        char cvarBuffer[ITEM_TEXT_CVAR_BUFFER_SIZE];
-        const char *cvar = item->cvar;
-        int32_t extraWidth;
+            originalWidth = coduo_int32_from_bits((uint32_t)originalWidth + (uint32_t)extraWidth);
+        } else if ((item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD || item->type == ITEM_TYPE_UPREDITFIELD) && item->textalignment == UI_TEXT_ALIGN_CENTER && item->cvar) {
+            char buff[ITEM_TEXT_CVAR_BUFFER_SIZE];
+            int32_t extraWidth;
 
-        display = DC;
-        display->getCVarString(cvar, cvarBuffer, ITEM_TEXT_CVAR_BUFFER_SIZE);
+            DC->getCVarString(item->cvar, buff, ITEM_TEXT_CVAR_BUFFER_SIZE);
+            extraWidth = DC->textWidth(buff, item->font, item->textscale, 0);
+            originalWidth = coduo_int32_from_bits((uint32_t)originalWidth + (uint32_t)extraWidth);
+        } else if (item->textalignment == UI_TEXT_ALIGN_CENTER_WITH_VALUE) {
+            int32_t extraWidth;
+
+            /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+            extraWidth = DC->textWidth(textPtr, item->font, item->textscale, 0);
+            originalWidth = coduo_int32_from_bits((uint32_t)originalWidth + (uint32_t)extraWidth);
+        }
+
+        *width = DC->textWidth(textPtr, item->font, item->textscale, 0);
+        *height = DC->textHeight(item->font, item->textscale);
+
         {
-            float scale = item->textscale;
-            int32_t font = item->font;
+            int32_t widthForCache = *width;
+            uint32_t alignYBits;
+            uint32_t alignXBits;
+            int32_t heightForCache;
+            int32_t alignment;
 
-            display = DC;
-            extraWidth = display->textWidth(cvarBuffer, font, scale, 0);
+            memcpy(&alignYBits, &item->textaligny, sizeof(alignYBits));
+            memcpy(&alignXBits, &item->textalignx, sizeof(alignXBits));
+            item->textRect.w = (float)widthForCache;
+            heightForCache = *height;
+            memcpy(&item->textRect.y, &alignYBits, sizeof(alignYBits));
+            alignment = item->textalignment;
+            item->textRect.h = (float)heightForCache;
+            memcpy(&item->textRect.x, &alignXBits, sizeof(alignXBits));
+
+            if (alignment == UI_TEXT_ALIGN_RIGHT) {
+                /* bare FILD at 0x4001736d: originalWidth stays an exact integer. */
+                item->textRect.x = (float)((WIDE_FLOAT)item->textalignx - (WIDE_FLOAT)originalWidth);
+            } else if (alignment == UI_TEXT_ALIGN_CENTER || alignment == UI_TEXT_ALIGN_CENTER_WITH_VALUE) {
+                /* bare FILD at 0x40017388: originalWidth/2 stays an exact integer. */
+                item->textRect.x = (float)((WIDE_FLOAT)item->textalignx - (WIDE_FLOAT)(originalWidth / 2));
+            }
         }
-        fullWidth = coduo_int32_from_bits((uint32_t)fullWidth +
-                                     (uint32_t)extraWidth);
-    } else if (item->textalignment == UI_TEXT_ALIGN_CENTER_WITH_VALUE) {
-        float scale = item->textscale;
-        int32_t font = item->font;
-        int32_t extraWidth;
 
-        /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        display = DC;
-        extraWidth = display->textWidth(text, font, scale, 0);
-        fullWidth = coduo_int32_from_bits((uint32_t)fullWidth +
-                                     (uint32_t)extraWidth);
-    }
-
-    {
-        float scale = item->textscale;
-        int32_t font = item->font;
-        int32_t measuredWidth;
-        int32_t measuredHeight;
-
-        display = DC;
-        measuredWidth = display->textWidth(text, font, scale, 0);
-        display = DC;
-        *width = measuredWidth;
-        scale = item->textscale;
-        font = item->font;
-        measuredHeight = display->textHeight(font, scale);
-        *height = measuredHeight;
-    }
-
-    {
-        int32_t widthForCache = *width;
-        uint32_t alignYBits;
-        uint32_t alignXBits;
-        int32_t heightForCache;
-        int32_t alignment;
-
-        memcpy(&alignYBits, &item->textaligny, sizeof(alignYBits));
-        memcpy(&alignXBits, &item->textalignx, sizeof(alignXBits));
-        item->textRect.w = (float)widthForCache;
-        heightForCache = *height;
-        memcpy(&item->textRect.y, &alignYBits, sizeof(alignYBits));
-        alignment = item->textalignment;
-        item->textRect.h = (float)heightForCache;
-        memcpy(&item->textRect.x, &alignXBits, sizeof(alignXBits));
-
-        if (alignment == UI_TEXT_ALIGN_RIGHT) {
-        /* bare FILD at 0x4001736d: fullWidth stays an exact integer. */
-            item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
-                                      (WIDE_FLOAT)fullWidth);
-        } else if (alignment == UI_TEXT_ALIGN_CENTER ||
-                   alignment == UI_TEXT_ALIGN_CENTER_WITH_VALUE) {
-        /* bare FILD at 0x40017388: fullWidth/2 stays an exact integer. */
-            item->textRect.x = (float)((WIDE_FLOAT)item->textalignx -
-                                      (WIDE_FLOAT)(fullWidth / 2));
+        if (item->window.border != 0) {
+            item->textRect.x += item->window.borderSize;
+            item->textRect.y += item->window.borderSize;
         }
+        item->textRect.x = item->window.rect.x + item->textRect.x;
+        item->textRect.y = item->window.rect.y + item->textRect.y;
     }
-
-    if (item->window.border != 0) {
-        item->textRect.x += item->window.borderSize;
-        item->textRect.y += item->window.borderSize;
-    }
-    item->textRect.x = item->window.rect.x + item->textRect.x;
-    item->textRect.y = item->window.rect.y + item->textRect.y;
 }

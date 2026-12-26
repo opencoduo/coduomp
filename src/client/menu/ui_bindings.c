@@ -105,21 +105,23 @@ static char localizedBindingText[UI_LOCALIZED_BINDING_TEXT_SIZE];
 
 void Controls_GetKeyAssignment(const char *command, int32_t keys[2])
 {
-    char binding[UI_BINDING_SCAN_BUFFER_SIZE];
-    int32_t found = 0;
-    int32_t key;
+    int32_t count;
+    int32_t j;
+    char b[UI_BINDING_SCAN_BUFFER_SIZE];
 
-    keys[1] = UI_KEY_UNBOUND;
-    keys[0] = UI_KEY_UNBOUND;
+    keys[0] = keys[1] = UI_KEY_UNBOUND;
+    count = 0;
 
-    for (key = 0; key < MAX_KEYS; ++key) {
-        DC->getBindingBuf(key, binding, UI_BINDING_SCAN_BUFFER_SIZE);
-        if (binding[0] != '\0' && command != NULL &&
-            Q_stricmpn(command, binding,
-                       UI_UNBOUNDED_STRING_COMPARE) == 0) {
-            keys[found++] = key;
-            if (found == UI_KEYS_PER_BINDING) {
-                return;
+    for (j = 0; j < MAX_KEYS; j++) {
+        DC->getBindingBuf(j, b, UI_BINDING_SCAN_BUFFER_SIZE);
+        if (*b == 0) {
+            continue;
+        }
+        if (command != NULL && !Q_stricmpn(command, b, UI_UNBOUNDED_STRING_COMPARE)) {
+            keys[count] = j;
+            count++;
+            if (count == UI_KEYS_PER_BINDING) {
+                break;
             }
         }
     }
@@ -142,15 +144,12 @@ void Controls_SetConfig(void)
 {
     int32_t index;
 
-    for (index = 0; index < CONTROL_BINDING_COUNT; ++index) {
-        bind_t *binding = &g_bindings[index];
-
-        if (binding->bind1 == UI_KEY_UNBOUND) {
-            continue;
-        }
-        DC->setBinding(binding->bind1, binding->command);
-        if (binding->bind2 != UI_KEY_UNBOUND) {
-            DC->setBinding(binding->bind2, binding->command);
+    for (index = 0; index < CONTROL_BINDING_COUNT; index++) {
+        if (g_bindings[index].bind1 != UI_KEY_UNBOUND) {
+            DC->setBinding(g_bindings[index].bind1, g_bindings[index].command);
+            if (g_bindings[index].bind2 != UI_KEY_UNBOUND) {
+                DC->setBinding(g_bindings[index].bind2, g_bindings[index].command);
+            }
         }
     }
 
@@ -173,9 +172,7 @@ int32_t BindingIDFromName(const char *command)
     int32_t index;
 
     for (index = 0; index < CONTROL_BINDING_COUNT; ++index) {
-        if (command != NULL && g_bindings[index].command != NULL &&
-            Q_stricmpn(g_bindings[index].command, command,
-                       UI_UNBOUNDED_STRING_COMPARE) == 0) {
+        if (command != NULL && g_bindings[index].command != NULL && Q_stricmpn(g_bindings[index].command, command, UI_UNBOUNDED_STRING_COMPARE) == 0) {
             return index;
         }
     }
@@ -196,28 +193,25 @@ const char *BindingFromName(const char *command, qboolean firstKeyOnly)
     }
 
     binding = &g_bindings[bindingIndex];
-    DC->keynumToStringBuf(binding->bind1, g_nameBind1,
-                          UI_BINDING_KEY_TEXT_SIZE);
+    DC->keynumToStringBuf(binding->bind1, g_nameBind1, UI_BINDING_KEY_TEXT_SIZE);
     localized = DC->getLocalizedString(g_nameBind1);
     if (localized != g_nameBind1) {
         Q_strncpyz(g_nameBind1, localized, UI_BINDING_TEXT_SIZE);
     }
-    if (binding->bind2 == UI_KEY_UNBOUND || firstKeyOnly != qfalse) {
-        return g_nameBind1;
-    }
 
-    DC->keynumToStringBuf(binding->bind2, secondBindingText,
-                          UI_BINDING_KEY_TEXT_SIZE);
-    localized = DC->getLocalizedString(secondBindingText);
-    if (localized != secondBindingText) {
-        Q_strncpyz(secondBindingText, localized, UI_BINDING_TEXT_SIZE);
+    if (binding->bind2 != UI_KEY_UNBOUND && !firstKeyOnly) {
+        DC->keynumToStringBuf(binding->bind2, secondBindingText, UI_BINDING_KEY_TEXT_SIZE);
+        localized = DC->getLocalizedString(secondBindingText);
+        if (localized != secondBindingText) {
+            Q_strncpyz(secondBindingText, localized, UI_BINDING_TEXT_SIZE);
+        }
+        /* NOT_FROM_ORIGINAL_SOURCE: retain the "<key> <or> <key>" order while
+         * bounding every append to the shared result buffer. */
+        Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, " ");
+        Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, DC->getLocalizedString("KEY_OR"));
+        Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, " ");
+        Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, secondBindingText);
     }
-    /* NOT_FROM_ORIGINAL_SOURCE: retain the "<key> <or> <key>" order while
-     * bounding every append to the shared result buffer. */
-    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, " ");
-    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, DC->getLocalizedString("KEY_OR"));
-    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, " ");
-    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, secondBindingText);
     return g_nameBind1;
 }
 

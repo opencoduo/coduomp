@@ -33,137 +33,111 @@ enum {
 
 void Item_SetupKeywordHash(void)
 {
-    keywordHash_t *keyword;
+    int32_t i;
 
     memset(itemParseKeywordHash, 0, sizeof(itemParseKeywordHash));
-    for (keyword = itemParseKeywords; keyword->keyword != NULL; ++keyword) {
-        const int32_t hash = KeywordHash_Key(keyword->keyword);
-
-        keyword->next = itemParseKeywordHash[hash];
-        itemParseKeywordHash[hash] = keyword;
+    for (i = 0; itemParseKeywords[i].keyword; i++) {
+        KeywordHash_Add(itemParseKeywordHash, &itemParseKeywords[i]);
     }
 }
 
 void Menu_SetupKeywordHash(void)
 {
-    menuKeywordHash_t *keyword;
+    int32_t i;
+    int32_t hash;
 
     memset(menuParseKeywordHash, 0, sizeof(menuParseKeywordHash));
-    for (keyword = menuParseKeywords; keyword->keyword != NULL; ++keyword) {
-        const int32_t hash = KeywordHash_Key(keyword->keyword);
-
-        keyword->next = menuParseKeywordHash[hash];
-        menuParseKeywordHash[hash] = keyword;
+    for (i = 0; menuParseKeywords[i].keyword; i++) {
+        hash = KeywordHash_Key(menuParseKeywords[i].keyword);
+        menuParseKeywords[i].next = menuParseKeywordHash[hash];
+        menuParseKeywordHash[hash] = &menuParseKeywords[i];
     }
 }
 
-qboolean Item_Parse(int32_t sourceHandle, itemDef_t *item)
+qboolean Item_Parse(int32_t handle, itemDef_t *item)
 {
     pc_token_t token;
+    keywordHash_t *key;
 
-    if (!trap_PC_ReadToken(sourceHandle, &token) || token.string[0] != '{') {
+    if (!trap_PC_ReadToken(handle, &token)) {
         return qfalse;
     }
+    if (*token.string != '{') {
+        return qfalse;
+    }
+    while (1) {
+        if (!trap_PC_ReadToken(handle, &token)) {
+            PC_SourceError(handle, "end of file inside menu item\n");
+            return qfalse;
+        }
 
-    while (trap_PC_ReadToken(sourceHandle, &token)) {
-        keywordHash_t *keyword;
-
-        if (token.string[0] == '}') {
+        if (*token.string == '}') {
             return qtrue;
         }
 
-        keyword = itemParseKeywordHash[KeywordHash_Key(token.string)];
-        while (keyword != NULL && keyword->keyword != NULL &&
-               Q_stricmpn(token.string, keyword->keyword,
-                          UI_KEYWORD_COMPARE_LIMIT) != 0) {
-            keyword = keyword->next;
-        }
-
-        if (keyword == NULL || keyword->keyword == NULL) {
-            PC_SourceError(sourceHandle, "unknown menu item keyword %s",
-                           token.string);
+        key = KeywordHash_Find(itemParseKeywordHash, token.string);
+        if (!key) {
+            PC_SourceError(handle, "unknown menu item keyword %s", token.string);
             continue;
         }
-        if (!keyword->func(item, sourceHandle)) {
-            PC_SourceError(sourceHandle,
-                           "couldn't parse menu item keyword %s",
-                           token.string);
+        if (!key->func(item, handle)) {
+            PC_SourceError(handle, "couldn't parse menu item keyword %s", token.string);
             return qfalse;
         }
     }
-
-    PC_SourceError(sourceHandle, "end of file inside menu item\n");
     return qfalse;
 }
 
-qboolean Menu_Parse(int32_t sourceHandle, menuDef_t *menu)
+qboolean Menu_Parse(int32_t handle, menuDef_t *menu)
 {
     pc_token_t token;
+    menuKeywordHash_t *key;
 
-    if (!trap_PC_ReadToken(sourceHandle, &token) || token.string[0] != '{') {
+    if (!trap_PC_ReadToken(handle, &token)) {
+        return qfalse;
+    }
+    if (*token.string != '{') {
         return qfalse;
     }
 
-    for (;;) {
-        menuKeywordHash_t *keyword;
-
-        memset(&token, 0, sizeof(token));
-        if (!trap_PC_ReadToken(sourceHandle, &token)) {
-            PC_SourceError(sourceHandle, "end of file inside menu\n");
+    while (1) {
+        memset(&token, 0, sizeof(pc_token_t));
+        if (!trap_PC_ReadToken(handle, &token)) {
+            PC_SourceError(handle, "end of file inside menu\n");
             return qfalse;
         }
-        if (token.string[0] == '}') {
+
+        if (*token.string == '}') {
             return qtrue;
         }
 
-        keyword = menuParseKeywordHash[KeywordHash_Key(token.string)];
-        while (keyword != NULL && keyword->keyword != NULL &&
-               Q_stricmpn(token.string, keyword->keyword,
-                          UI_KEYWORD_COMPARE_LIMIT) != 0) {
-            keyword = keyword->next;
+        key = menuParseKeywordHash[KeywordHash_Key(token.string)];
+        while (key && key->keyword && Q_stricmpn(token.string, key->keyword, UI_KEYWORD_COMPARE_LIMIT) != 0) {
+            key = key->next;
         }
-
-        if (keyword == NULL || keyword->keyword == NULL) {
-            PC_SourceError(sourceHandle, "unknown menu keyword %s",
-                           token.string);
+        if (!key || !key->keyword) {
+            PC_SourceError(handle, "unknown menu keyword %s", token.string);
             continue;
         }
-        if (!keyword->func(menu, sourceHandle)) {
-            PC_SourceError(sourceHandle, "couldn't parse menu keyword %s",
-                           token.string);
+        if (!key->func(menu, handle)) {
+            PC_SourceError(handle, "couldn't parse menu keyword %s", token.string);
             return qfalse;
         }
     }
+    return qfalse;
 }
 
 qboolean MenuParse_itemDef(menuDef_t *menu, int32_t sourceHandle)
 {
-    itemDef_t *item;
-
-    if (menu->itemCount >= MAX_MENUITEMS) {
-        return qtrue;
+    if (menu->itemCount < MAX_MENUITEMS) {
+        menu->items[menu->itemCount] = UI_Alloc(sizeof(itemDef_t));
+        Item_Init(menu->items[menu->itemCount], menu->loadMode);
+        if (!Item_Parse(sourceHandle, menu->items[menu->itemCount])) {
+            return qfalse;
+        }
+        Item_InitControls(menu->items[menu->itemCount]);
+        menu->items[menu->itemCount++]->parent = menu;
     }
-
-    item = UI_Alloc(sizeof(*item));
-    menu->items[menu->itemCount] = item;
-    memset(item, 0, sizeof(*item));
-    item->textscale = 0.55f;
-    item->loadMode = menu->loadMode;
-
-    memset(&item->window, 0, sizeof(item->window));
-    item->window.borderSize = 1.0f;
-    item->window.foreColor[0] = 1.0f;
-    item->window.foreColor[1] = 1.0f;
-    item->window.foreColor[2] = 1.0f;
-    item->window.foreColor[3] = 1.0f;
-    item->window.cinematic = -1;
-
-    if (!Item_Parse(sourceHandle, item)) {
-        return qfalse;
-    }
-    Item_InitControls(item);
-    item->parent = menu;
-    ++menu->itemCount;
     return qtrue;
 }
 
@@ -171,22 +145,12 @@ void Menu_New(int32_t sourceHandle, int32_t loadMode)
 {
     menuDef_t *menu;
 
-    if (menuCount >= MAX_MENUS) {
-        return;
+    if (menuCount < MAX_MENUS) {
+        menu = &Menus[menuCount];
+        Menu_Init(menu, loadMode);
+        if (Menu_Parse(sourceHandle, menu)) {
+            Menu_PostParse(menu);
+            menuCount++;
+        }
     }
-
-    menu = &Menus[menuCount];
-    Menu_Init(menu, loadMode);
-    if (!Menu_Parse(sourceHandle, menu)) {
-        return;
-    }
-
-    if (menu->fullScreen != 0) {
-        menu->window.rect.x = 0.0f;
-        menu->window.rect.y = 0.0f;
-        menu->window.rect.w = UI_FULLSCREEN_WIDTH;
-        menu->window.rect.h = UI_FULLSCREEN_HEIGHT;
-    }
-    Menu_PostParse(menu);
-    ++menuCount;
 }

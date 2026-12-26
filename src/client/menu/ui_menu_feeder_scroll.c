@@ -10,21 +10,17 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int32_t key,
  * command keys are the literal 154/155 values formed at 0x30058892. */
 void Menu_ScrollFeeder(menuDef_t *menu, int32_t feeder, qboolean down)
 {
-    if (menu == NULL) {
-        return;
-    }
+    if (menu) {
+        int32_t i;
+        const float feederId = (float)feeder;
 
-    const int32_t itemCount = menu->itemCount;
-    const float feederId = (float)feeder;
-    for (int32_t i = 0; i < itemCount; ++i) {
-        itemDef_t *item = menu->items[i];
-        if (item->special == feederId) {
-            /* 0x30058884 reloads the matching slot for the call rather than
-             * retaining the pointer used by the comparison. */
-            Item_ListBox_HandleKey(menu->items[i],
-                                   down ? K_DOWNARROW : K_UPARROW,
-                                   qtrue);
-            return;
+        for (i = 0; i < menu->itemCount; i++) {
+            if (menu->items[i]->special == feederId) {
+                /* 0x30058884 reloads the matching slot for the call rather than
+                 * retaining the pointer used by the comparison. */
+                Item_ListBox_HandleKey(menu->items[i], down ? K_DOWNARROW : K_UPARROW, qtrue);
+                return;
+            }
         }
     }
 }

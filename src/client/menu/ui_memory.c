@@ -42,28 +42,21 @@ enum {
 
 void *UI_Alloc(size_t size)
 {
+    char *p;
     const uint32_t requestedBits = (uint32_t)size;
     const uint32_t usedBits = (uint32_t)allocPoint;
-    const int32_t requestedSize = coduo_int32_from_bits(requestedBits);
-    const int32_t requestedEnd =
-        coduo_int32_from_bits(usedBits + requestedBits);
-    void *allocation;
 
     /* Both originals use a signed comparison before rounding the request. */
-    if (requestedEnd > UI_MEMORY_POOL_CAPACITY) {
+    if (coduo_int32_from_bits(usedBits + requestedBits) > UI_MEMORY_POOL_CAPACITY) {
         outOfMemory = qtrue;
-        Com_Printf("UI_Alloc: failed to allocate %d bytes\n", requestedSize);
-        Com_Error(ERR_DROP,
-                  "\x15" "UI_Alloc: " "\x14" "EXE_ERR_OUT_OF_MEMORY");
+        Com_Printf("UI_Alloc: failed to allocate %d bytes\n", coduo_int32_from_bits(requestedBits));
+        Com_Error(ERR_DROP, "\x15" "UI_Alloc: " "\x14" "EXE_ERR_OUT_OF_MEMORY");
         return NULL;
     }
 
-    allocation = &memoryPool[coduo_int32_from_bits(usedBits)];
-    allocPoint = coduo_int32_from_bits(
-        usedBits +
-        ((requestedBits + UI_MEMORY_ALIGNMENT_MASK) &
-         ~(uint32_t)UI_MEMORY_ALIGNMENT_MASK));
-    return allocation;
+    p = (char *)&memoryPool[coduo_int32_from_bits(usedBits)];
+    allocPoint = coduo_int32_from_bits(usedBits + ((requestedBits + UI_MEMORY_ALIGNMENT_MASK) & ~(uint32_t)UI_MEMORY_ALIGNMENT_MASK));
+    return p;
 }
 
 void UI_InitMemory(void)
@@ -91,68 +84,66 @@ int32_t hashForString(const char *string)
     return (int32_t)(hash & (UI_STRING_HASH_SIZE - 1));
 }
 
-const char *String_Alloc(const char *string)
+const char *String_Alloc(const char *p)
 {
-    stringDef_t *entry;
-    stringDef_t *previous;
+    int32_t len;
     int32_t hash;
-    int32_t length;
     int32_t nextPoolIndex;
-    char *pooledString;
+    stringDef_t *str, *last;
 
-    if (string == NULL) {
+    if (p == NULL) {
         return NULL;
     }
-    if (string[0] == '\0') {
+
+    if (*p == 0) {
         return emptyStr;
     }
 
-    hash = hashForString(string);
-    entry = strHandle[hash];
-    while (entry != NULL) {
-        if (strcmp(string, entry->str) == 0) {
-            return entry->str;
+    hash = hashForString(p);
+
+    str = strHandle[hash];
+    while (str) {
+        if (strcmp(p, str->str) == 0) {
+            return str->str;
         }
-        entry = entry->next;
+        str = str->next;
     }
 
-    length = (int32_t)strlen(string);
-    nextPoolIndex = coduo_int32_from_bits(
-        (uint32_t)strPoolIndex + (uint32_t)length + 1u);
-    if (nextPoolIndex >= UI_STRING_POOL_CAPACITY) {
-        Com_Printf("String_Alloc: failed to allocate %d bytes\n",
-                   coduo_int32_from_bits((uint32_t)length + 1u));
-        Com_Error(ERR_DROP,
-                  "\x15" "String_Alloc: " "\x14" "EXE_ERR_OUT_OF_MEMORY");
-        return NULL;
-    }
+    len = (int32_t)strlen(p);
+    nextPoolIndex = coduo_int32_from_bits((uint32_t)strPoolIndex + (uint32_t)len + 1u);
+    if (nextPoolIndex < UI_STRING_POOL_CAPACITY) {
+        int32_t ph = strPoolIndex;
 
-    pooledString = &strPool[strPoolIndex];
-    strcpy(pooledString, string);
-    strPoolIndex = nextPoolIndex;
+        strcpy(&strPool[strPoolIndex], p);
+        strPoolIndex = nextPoolIndex;
 
-    /* NOT_FROM_ORIGINAL_SOURCE: link the new entry after the true end of its
-     * hash chain. The original walks only while the next entry's next link
-     * is set, so for a chain of two or more entries it overwrites the last
-     * link and the old tail becomes unreachable; later lookups of that string
-     * then allocate a duplicate. Lookups and returned pointers are otherwise
-     * unchanged. */
-    previous = strHandle[hash];
-    if (previous != NULL) {
-        while (previous->next != NULL) {
-            previous = previous->next;
+        /* NOT_FROM_ORIGINAL_SOURCE: link the new entry after the true end of its
+         * hash chain. The original walks only while the next entry's next link
+         * is set, so for a chain of two or more entries it overwrites the last
+         * link and the old tail becomes unreachable; later lookups of that string
+         * then allocate a duplicate. Lookups and returned pointers are otherwise
+         * unchanged. */
+        last = strHandle[hash];
+        if (last) {
+            while (last->next) {
+                last = last->next;
+            }
         }
+
+        str = UI_Alloc(sizeof(stringDef_t));
+        str->next = NULL;
+        str->str = &strPool[ph];
+        if (last) {
+            last->next = str;
+        } else {
+            strHandle[hash] = str;
+        }
+        return &strPool[ph];
     }
 
-    entry = UI_Alloc(sizeof(*entry));
-    entry->next = NULL;
-    entry->str = pooledString;
-    if (previous != NULL) {
-        previous->next = entry;
-    } else {
-        strHandle[hash] = entry;
-    }
-    return pooledString;
+    Com_Printf("String_Alloc: failed to allocate %d bytes\n", coduo_int32_from_bits((uint32_t)len + 1u));
+    Com_Error(ERR_DROP, "\x15" "String_Alloc: " "\x14" "EXE_ERR_OUT_OF_MEMORY");
+    return NULL;
 }
 
 void String_Init(void)
@@ -166,8 +157,7 @@ void String_Init(void)
     strPoolIndex = 0;
     menuCount = 0;
     openMenuCount = 0;
-    allocPoint = 0;
-    outOfMemory = qfalse;
+    UI_InitMemory();
     Item_SetupKeywordHash();
     Menu_SetupKeywordHash();
     if (DC != NULL && DC->getBindingBuf != NULL) {
