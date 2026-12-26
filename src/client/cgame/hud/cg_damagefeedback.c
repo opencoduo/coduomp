@@ -50,26 +50,58 @@ enum {
     CG_DAMAGE_FLASH_DURATION_MS = 500
 };
 
-void CG_DamageFeedback(int32_t yaw, int32_t pitch, int32_t damage)
+void CG_DamageFeedback(int32_t yawByte, int32_t pitchByte, int32_t damage)
 {
+    float kick;
+    float pitch;
+    float yaw;
+    float jitteredYaw;
+    vec3_t dir;
+    int32_t i;
+    int32_t best;
+    WIDE_FLOAT damageRaw;
+    int32_t feedbackTime;
+    float damageFloat;
+    float pitchInput;
+    float yawInput;
+    float yawRadians;
+    float sinYaw;
+    float cosYaw;
+    float pitchRadians;
+    float sinPitch;
+    float cosPitch;
+    WIDE_FLOAT horizontalRaw;
+    WIDE_FLOAT forwardRaw;
+    int32_t candidateTime;
+    int32_t bestTime;
+    int32_t duration;
+    snapshot_t *snap;
+    int32_t serverTime;
+    cg_damageDirIndicator_t *indicator;
+    int32_t randomValue;
+    float randomFloat;
+    int32_t bams;
+    float bamsFloat;
+    int32_t now;
+    int32_t flashEndTime;
+    int32_t latestServerTime;
+
     /* 0x30034ac3..0x30034ad1: FILD damage remains live across the cg.time load and
      * feedback-time store, then is committed to a binary32 stack slot. */
-    WIDE_FLOAT damageRaw = (WIDE_FLOAT)damage;
-    int32_t feedbackTime = cg.time;
+    damageRaw = (WIDE_FLOAT)damage;
+    feedbackTime = cg.time;
     cg.damageFeedbackTime = feedbackTime;
-    float damageFloat = (float)damageRaw;
+    damageFloat = (float)damageRaw;
 
     // 0x30034ad6..0x30034b19: view-kick magnitude = clamp(damage * 0.2, 5, 90).
-    float kick = (float)(
-        (WIDE_FLOAT)damageFloat * (WIDE_FLOAT)0.2f);
+    kick = (float)((WIDE_FLOAT)damageFloat * (WIDE_FLOAT)0.2f);
     if (kick < 5.0f) {                    // 0x3007bde0
         kick = 5.0f;
     } else if (kick > 90.0f) {            // 0x3007be8c
         kick = 90.0f;
     }
 
-    if (yaw == CG_DAMAGE_DIRECTION_ALL &&
-        pitch == CG_DAMAGE_DIRECTION_ALL) {
+    if (yawByte == CG_DAMAGE_DIRECTION_ALL && pitchByte == CG_DAMAGE_DIRECTION_ALL) {
         // 0x30034b26..0x30034b42: attacker direction unknown / all-around damage —
         // no directional arrow, just the plain screen flash: X=0, value=-kick.
         cg.v_dmg_roll = 0.0f;           // 0x3048af14
@@ -78,39 +110,26 @@ void CG_DamageFeedback(int32_t yaw, int32_t pitch, int32_t damage)
         // 0x30034b47..0x30034b99: decode the two quantised angles.
         // The wire yaw/pitch are 0..255 fractions of a full turn:
         //   deg = value / 255.0 * 360.0
-        float pitchInput = (float)pitch;
-        float pitchDeg = (float)(
-            ((WIDE_FLOAT)pitchInput / (WIDE_FLOAT)255.0f)
-            * (WIDE_FLOAT)360.0f);
-        float yawInput = (float)yaw;
-        float yawDeg = (float)(
-            ((WIDE_FLOAT)yawInput / (WIDE_FLOAT)255.0f)
-            * (WIDE_FLOAT)360.0f);
+        pitchInput = (float)pitchByte;
+        pitch = (float)(((WIDE_FLOAT)pitchInput / (WIDE_FLOAT)255.0f) * (WIDE_FLOAT)360.0f);
+        yawInput = (float)yawByte;
+        yaw = (float)(((WIDE_FLOAT)yawInput / (WIDE_FLOAT)255.0f) * (WIDE_FLOAT)360.0f);
 
         /* 0x30034b8f..0x30034be3: each radians product is rounded to binary32,
          * then one hardware FSINCOS stores cosine first and sine second. */
-        float yawRadians = (float)(
-            (WIDE_FLOAT)yawDeg * (WIDE_FLOAT)DEG2RAD);
-        float sinYaw;
-        float cosYaw;
+        yawRadians = (float)((WIDE_FLOAT)yaw * (WIDE_FLOAT)DEG2RAD);
         coduo_x87_sincosf(yawRadians, &sinYaw, &cosYaw);
 
-        float pitchRadians = (float)(
-            (WIDE_FLOAT)pitchDeg * (WIDE_FLOAT)DEG2RAD);
-        float sinPitch;
-        float cosPitch;
+        pitchRadians = (float)((WIDE_FLOAT)pitch * (WIDE_FLOAT)DEG2RAD);
         coduo_x87_sincosf(pitchRadians, &sinPitch, &cosPitch);
 
         // 0x30034be7..0x30034c13: AngleVectors "forward" for (pitch, yaw).
         //   dir.x =  cos(pitch)*cos(yaw)
         //   dir.y =  cos(pitch)*sin(yaw)
         //   dir.z = -sin(pitch)
-        vec3_t damageDir;
-        damageDir[0] = (float)(
-            (WIDE_FLOAT)cosPitch * (WIDE_FLOAT)cosYaw);
-        damageDir[1] = (float)(
-            (WIDE_FLOAT)cosPitch * (WIDE_FLOAT)sinYaw);
-        damageDir[2] = -sinPitch;
+        dir[0] = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)cosYaw);
+        dir[1] = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)sinYaw);
+        dir[2] = -sinPitch;
 
         // 0x30034c17..0x30034c6b: project the damage direction onto the view basis
         // to get the screen-space blend pair, scaled by the kick magnitude.
@@ -119,32 +138,24 @@ void CG_DamageFeedback(int32_t yaw, int32_t pitch, int32_t damage)
         // x87 FADDP chain order is z-first: (v[2]*d[2] + v[1]*d[1]) + v[0]*d[0]
         // (FLD [..ab0]; FMUL d2; FLD [..aac]; FMUL d1; FADDP; FLD [..aa8];
         //  FMUL d0; FADDP; FMUL kick; [FCHS;] FSTP) -- term order preserved here.
-        WIDE_FLOAT horizontalRaw =
-            ((WIDE_FLOAT)cg.refdef.viewaxis[1][2]
-                 * (WIDE_FLOAT)damageDir[2]
-             + (WIDE_FLOAT)cg.refdef.viewaxis[1][1]
-                 * (WIDE_FLOAT)damageDir[1])
-            + (WIDE_FLOAT)cg.refdef.viewaxis[1][0]
-                 * (WIDE_FLOAT)damageDir[0];
+        horizontalRaw = ((WIDE_FLOAT)cg.refdef.viewaxis[1][2] * (WIDE_FLOAT)dir[2]
+                         + (WIDE_FLOAT)cg.refdef.viewaxis[1][1] * (WIDE_FLOAT)dir[1])
+                        + (WIDE_FLOAT)cg.refdef.viewaxis[1][0] * (WIDE_FLOAT)dir[0];
         horizontalRaw *= (WIDE_FLOAT)kick;
         cg.v_dmg_roll = (float)-horizontalRaw;
 
-        WIDE_FLOAT forwardRaw =
-            ((WIDE_FLOAT)cg.refdef.viewaxis[0][2]
-                 * (WIDE_FLOAT)damageDir[2]
-             + (WIDE_FLOAT)cg.refdef.viewaxis[0][1]
-                 * (WIDE_FLOAT)damageDir[1])
-            + (WIDE_FLOAT)cg.refdef.viewaxis[0][0]
-                 * (WIDE_FLOAT)damageDir[0];
+        forwardRaw = ((WIDE_FLOAT)cg.refdef.viewaxis[0][2] * (WIDE_FLOAT)dir[2]
+                      + (WIDE_FLOAT)cg.refdef.viewaxis[0][1] * (WIDE_FLOAT)dir[1])
+                     + (WIDE_FLOAT)cg.refdef.viewaxis[0][0] * (WIDE_FLOAT)dir[0];
         forwardRaw *= (WIDE_FLOAT)kick;
         cg.v_dmg_pitch = (float)forwardRaw;
 
         // 0x30034c71..0x30034c8a: find the least-recently-used indicator slot
         // (minimum serverTime) among the 8-slot damage-direction ring.
-        int32_t best = 0;
-        for (int32_t i = 1; i < CG_DAMAGE_DIRECTION_SLOT_COUNT; i++) {
-            int32_t candidateTime = cg.damageDirIndicators[i].serverTime;
-            int32_t bestTime = cg.damageDirIndicators[best].serverTime;
+        best = 0;
+        for (i = 1; i < CG_DAMAGE_DIRECTION_SLOT_COUNT; i++) {
+            candidateTime = cg.damageDirIndicators[i].serverTime;
+            bestTime = cg.damageDirIndicators[best].serverTime;
             if (candidateTime < bestTime) {
                 best = i;
             }
@@ -152,41 +163,33 @@ void CG_DamageFeedback(int32_t yaw, int32_t pitch, int32_t damage)
 
         /* 0x30034c8c..0x30034ca7: the duration global is read before the snapshot
          * pointer and serverTime, then the two dwords are stored in that order. */
-        int32_t duration = cg_hudDamageIconTime_vmCvar.integer;
-        snapshot_t *snap = cg.snap;
-        int32_t serverTime = snap->serverTime;
-        cg_damageDirIndicator_t *indicator = &cg.damageDirIndicators[best];
+        duration = cg_hudDamageIconTime_vmCvar.integer;
+        snap = cg.snap;
+        serverTime = snap->serverTime;
+        indicator = &cg.damageDirIndicators[best];
         indicator->serverTime = serverTime;
         indicator->duration = duration;
 
-        // 0x30034cad..0x30034d06: the arrow yaw = AngleMod(yawDeg + jitter), where
+        // 0x30034cad..0x30034d06: the arrow yaw = AngleMod(yaw + jitter), where
         // jitter = (rand()/32768 - 0.5) * 20  (a +/-10 degree wobble). AngleMod is
         // the classic 16-bit BAMS wrap: (int)(deg * 65536/360) & 0xffff back to deg.
         // 0x3006be3c is _ftol2 (truncation), matching the (int) cast.
-        int32_t randomValue = coduo_crt_rand();
-        float randomFloat = (float)randomValue;
-        float jitteredYaw = (float)(
-            ((((WIDE_FLOAT)randomFloat / (WIDE_FLOAT)32768.0f)
-               - (WIDE_FLOAT)0.5f)
-              * (WIDE_FLOAT)20.0f)
-            + (WIDE_FLOAT)yawDeg);
-        int32_t bams = (int32_t)(
-            (uint32_t)coduo_fp_to_i32_extended(
-                (WIDE_FLOAT)jitteredYaw
-                * (WIDE_FLOAT)182.04444885253906f)
-            & 65535u);
-        float bamsFloat = (float)bams;
-        indicator->yaw = (float)(
-            (WIDE_FLOAT)bamsFloat * (WIDE_FLOAT)0.0054931640625f);
+        randomValue = coduo_crt_rand();
+        randomFloat = (float)randomValue;
+        jitteredYaw = (float)(((((WIDE_FLOAT)randomFloat / (WIDE_FLOAT)32768.0f) - (WIDE_FLOAT)0.5f) * (WIDE_FLOAT)20.0f)
+                              + (WIDE_FLOAT)yaw);
+        bams = (int32_t)((uint32_t)coduo_fp_to_i32_extended((WIDE_FLOAT)jitteredYaw * (WIDE_FLOAT)182.04444885253906f)
+                         & 65535u);
+        bamsFloat = (float)bams;
+        indicator->yaw = (float)((WIDE_FLOAT)bamsFloat * (WIDE_FLOAT)0.0054931640625f);
     }
 
     /* 0x30034d0c..0x30034d28: snapshot both globals before the target-width ADD,
      * store the wrapped deadline, then dereference the retained snapshot. */
-    int32_t now = cg.time;
-    snapshot_t *snap = cg.snap;
-    int32_t flashEndTime = coduo_int32_from_bits(
-        (uint32_t)now + (uint32_t)CG_DAMAGE_FLASH_DURATION_MS);
+    now = cg.time;
+    snap = cg.snap;
+    flashEndTime = coduo_int32_from_bits((uint32_t)now + (uint32_t)CG_DAMAGE_FLASH_DURATION_MS);
     cg.v_dmg_time = flashEndTime;
-    int32_t latestServerTime = snap->serverTime;
+    latestServerTime = snap->serverTime;
     cg.damageDirLatestServerTime = latestServerTime;
 }

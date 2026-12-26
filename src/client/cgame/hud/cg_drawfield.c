@@ -101,11 +101,18 @@ enum { CG_NUMBER_SHADER_MINUS = 10 };
 /* Right/center-justify pen bias: MOV EAX,0xfffffffe (-2) minus glyphs*charWidth. */
 enum { CG_HUDELEM_JUSTIFY_BIAS = -2 };
 
-int CG_DrawField(int width /*ECX*/,
-                 int x /*arg0*/, int y /*arg1*/, int value /*arg2*/,
-                 int charWidth /*arg3*/, int charHeight /*arg4*/,
-                 int drawGlyphs /*arg5*/, int justify /*arg6*/)
+int CG_DrawField(int width /*ECX*/, int x /*arg0*/, int y /*arg1*/, int value /*arg2*/, int charWidth /*arg3*/,
+                 int charHeight /*arg4*/, int drawGlyphs /*arg5*/, int justify /*arg6*/)
 {
+    char num[CG_HUDELEM_NUM_BUFSIZE], *ptr;
+    int l;
+    int frame;
+    int startX;
+    float px;
+    float py;
+    float pw;
+    float ph;
+
     /* CMP EBX,1 / JGE: a sub-1 width has no field to draw. */
     if (width < CG_HUDELEM_MIN_WIDTH) {
         return 0;
@@ -116,127 +123,88 @@ int CG_DrawField(int width /*ECX*/,
         width = CG_HUDELEM_MAX_WIDTH;
     }
 
-    /* Clamp the value to what fits in `width` digits. Switch on (width-1);
+    /* Clamp the value to what fits in `width` digits. Switch on width;
      * width 5 (default) is left unclamped. */
-    switch (width - 1) {
-    case 0: /* width 1: [0, 9] */
-        if (value > CG_HUDELEM_W1_MAX) {
-            value = CG_HUDELEM_W1_MAX;
-        }
+    switch (width) {
+    case 1: /* width 1: [0, 9] */
+        value = value > CG_HUDELEM_W1_MAX ? CG_HUDELEM_W1_MAX : value;
         /* SETL CL / DEC ECX / AND EAX,ECX: negatives become 0, non-negatives kept. */
-        if (value < 0) {
-            value = 0;
-        }
+        value = value < 0 ? 0 : value;
         break;
-    case 1: /* width 2: [-9, 99] */
-        if (value > CG_HUDELEM_W2_MAX) {
-            value = CG_HUDELEM_W2_MAX;
-        } else if (value < CG_HUDELEM_W2_MIN) {
-            value = CG_HUDELEM_W2_MIN;
-        }
+    case 2: /* width 2: [-9, 99] */
+        value = value > CG_HUDELEM_W2_MAX ? CG_HUDELEM_W2_MAX : value;
+        value = value < CG_HUDELEM_W2_MIN ? CG_HUDELEM_W2_MIN : value;
         break;
-    case 2: /* width 3: [-99, 999] */
-        if (value > CG_HUDELEM_W3_MAX) {
-            value = CG_HUDELEM_W3_MAX;
-        } else if (value < CG_HUDELEM_W3_MIN) {
-            value = CG_HUDELEM_W3_MIN;
-        }
+    case 3: /* width 3: [-99, 999] */
+        value = value > CG_HUDELEM_W3_MAX ? CG_HUDELEM_W3_MAX : value;
+        value = value < CG_HUDELEM_W3_MIN ? CG_HUDELEM_W3_MIN : value;
         break;
-    case 3: /* width 4: [-999, 9999] */
-        if (value > CG_HUDELEM_W4_MAX) {
-            value = CG_HUDELEM_W4_MAX;
-        } else if (value < CG_HUDELEM_W4_MIN) {
-            value = CG_HUDELEM_W4_MIN;
-        }
+    case 4: /* width 4: [-999, 9999] */
+        value = value > CG_HUDELEM_W4_MAX ? CG_HUDELEM_W4_MAX : value;
+        value = value < CG_HUDELEM_W4_MIN ? CG_HUDELEM_W4_MIN : value;
         break;
     default: /* width 5: no clamp */
         break;
     }
 
-    /* Format the clamped value (0x30017c7a: Com_sprintf(text, 16, "%i", value)). */
-    char text[CG_HUDELEM_NUM_BUFSIZE];
-    Com_sprintf(text, CG_HUDELEM_NUM_BUFSIZE, CG_HUDELEM_NUM_FORMAT, value);
+    /* Format the clamped value (0x30017c7a: Com_sprintf(num, 16, "%i", value)). */
+    Com_sprintf(num, CG_HUDELEM_NUM_BUFSIZE, CG_HUDELEM_NUM_FORMAT, value);
 
-    /* strlen(text), then cap the glyph count at `width` (0x30017c84..0x30017c96). */
-    int glyphs = 0;
-    {
-        const char *p = text;
-        while (*p != '\0') {
-            ++p;
-        }
-        glyphs = (int)(p - text);
-    }
-    if (glyphs > width) {
-        glyphs = width;
+    /* strlen(num), then cap the glyph count at `width` (0x30017c84..0x30017c96). */
+    l = (int)strlen(num);
+    if (l > width) {
+        l = width;
     }
 
     /* Right/center-justify: when `justify` is 0, bias the starting pen left by
-     * (2 + glyphs*charWidth) (0x30017c9e..0x30017cb2). A non-zero flag = left-justify. */
-    int pen = x;
-    if (justify == 0) {
-        uint32_t glyphSpan = (uint32_t)glyphs * (uint32_t)charWidth;
-        int32_t adjustment = coduo_int32_from_bits(
-            (uint32_t)CG_HUDELEM_JUSTIFY_BIAS - glyphSpan);
-        pen = coduo_int32_from_bits((uint32_t)pen + (uint32_t)adjustment);
+     * (2 + l*charWidth) (0x30017c9e..0x30017cb2). A non-zero flag = left-justify. */
+    if (!justify) {
+        x = coduo_int32_from_bits((uint32_t)x + (uint32_t)CG_HUDELEM_JUSTIFY_BIAS - (uint32_t)l * (uint32_t)charWidth);
     }
 
     /* The return value is this justify-adjusted starting pen (EBX = [ESP+0x48] latched
      * at 0x30017cbc, returned via MOV EAX,EBX at 0x30017da7); the per-glyph advance
      * below runs on a separate cursor and does not change it. */
-    int startPen = pen;
+    startX = x;
 
     /* Draw each formatted character as its own stretched glyph, advancing the cursor
      * by charWidth per character (loop 0x30017cd0). The loop only runs while the string
      * is non-empty and the glyph budget remains; an empty string draws nothing
-     * (0x30017cc4 TEST text[0]; JZ end). */
-    const char *cp = text;
-    if (*cp != '\0') {
-        while (glyphs != 0) {
-            int glyphIndex;
-            int8_t c = (int8_t)*cp;
-            if (c == '-') {
-                glyphIndex = CG_NUMBER_SHADER_MINUS;
-            } else {
-                /* MOVSX EAX,AL; SUB EAX,'0' — signed digit-to-index. */
-                glyphIndex = (int)c - '0';
-            }
-
-            /* drawGlyphs != 0 (0x30017cef TEST/JZ) gates the actual pic emission; when
-             * 0 the pen still advances but no glyph is drawn (layout-only pass). */
-            if (drawGlyphs != 0) {
-                /* Convert the integer virtual-screen rect to device pixels; the texture
-                 * spans the whole glyph (s1=0, t1=0, s2=1, t2=1). Coordinate/scale
-                 * order proven at 0x30017cf7..0x30017d76. Each int is FILDed straight
-                 * into its FMUL by the screen scale (no intervening float store: e.g.
-                 * 0x30017cf7 FILD; 0x30017d0f FMUL), so it stays exact in 80-bit -- no
-                 * (float) casts, which would round the integers first. */
-                float px = (float)((WIDE_FLOAT)pen *
-                                   (WIDE_FLOAT)cgs.screenXScale);
-                float py = (float)((WIDE_FLOAT)y *
-                                   (WIDE_FLOAT)cgs.screenYScale);
-                float pw = (float)((WIDE_FLOAT)charWidth *
-                                   (WIDE_FLOAT)cgs.screenXScale);
-                float ph = (float)((WIDE_FLOAT)charHeight *
-                                   (WIDE_FLOAT)cgs.screenYScale);
-
-                cgame_syscall(CG_R_DRAWSTRETCHPIC,
-                              CG_FloatBits(px), CG_FloatBits(py),
-                              CG_FloatBits(pw), CG_FloatBits(ph),
-                              CG_FloatBits(0.0f), CG_FloatBits(0.0f),
-                              CG_FloatBits(1.0f), CG_FloatBits(1.0f),
-                              cgs.media.numberShaders[glyphIndex]);
-            }
-
-            /* Advance the pen and step to the next character (0x30017d8e..0x30017d9a);
-             * the loop stops on NUL or when the glyph budget is exhausted. */
-            pen = coduo_int32_from_bits((uint32_t)pen + (uint32_t)charWidth);
-            ++cp;
-            --glyphs;
-            if (*cp == '\0') {
-                break;
-            }
+     * (0x30017cc4 TEST num[0]; JZ end). */
+    ptr = num;
+    while (*ptr && l) {
+        if (*ptr == '-') {
+            frame = CG_NUMBER_SHADER_MINUS;
+        } else {
+            /* MOVSX EAX,AL; SUB EAX,'0' — signed digit-to-index. */
+            frame = (int)(int8_t)*ptr - '0';
         }
+
+        /* drawGlyphs != 0 (0x30017cef TEST/JZ) gates the actual pic emission; when
+         * 0 the pen still advances but no glyph is drawn (layout-only pass). */
+        if (drawGlyphs) {
+            /* Convert the integer virtual-screen rect to device pixels; the texture
+             * spans the whole glyph (s1=0, t1=0, s2=1, t2=1). Coordinate/scale
+             * order proven at 0x30017cf7..0x30017d76. Each int is FILDed straight
+             * into its FMUL by the screen scale (no intervening float store: e.g.
+             * 0x30017cf7 FILD; 0x30017d0f FMUL), so it stays exact in 80-bit -- no
+             * (float) casts, which would round the integers first. */
+            px = (float)((WIDE_FLOAT)x * (WIDE_FLOAT)cgs.screenXScale);
+            py = (float)((WIDE_FLOAT)y * (WIDE_FLOAT)cgs.screenYScale);
+            pw = (float)((WIDE_FLOAT)charWidth * (WIDE_FLOAT)cgs.screenXScale);
+            ph = (float)((WIDE_FLOAT)charHeight * (WIDE_FLOAT)cgs.screenYScale);
+
+            cgame_syscall(CG_R_DRAWSTRETCHPIC, CG_FloatBits(px), CG_FloatBits(py), CG_FloatBits(pw), CG_FloatBits(ph),
+                          CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(1.0f), CG_FloatBits(1.0f),
+                          cgs.media.numberShaders[frame]);
+        }
+
+        /* Advance the pen and step to the next character (0x30017d8e..0x30017d9a);
+         * the loop stops on NUL or when the glyph budget is exhausted. */
+        x = coduo_int32_from_bits((uint32_t)x + (uint32_t)charWidth);
+        ptr++;
+        l--;
     }
 
-    return startPen;
+    return startX;
 }

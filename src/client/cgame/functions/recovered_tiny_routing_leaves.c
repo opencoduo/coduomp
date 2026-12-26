@@ -20,7 +20,7 @@ void *BG_GetXModel(const char *name) /* 0x30004d60 */
 
 void CG_AddCEntity(centity_t *cent) /* 0x3001f6f0 */
 {
-    if (cent->currentState.eType < 16) {
+    if (cent->currentState.eType < ET_EVENTS) {
         CG_CalcEntityLerpPositions(cent);
         CG_ProcessEntity(cent);
     }
@@ -42,10 +42,10 @@ XAnim *CG_GetAnimations(int32_t eType, int32_t entityNum) /* 0x30021e80 */
     return CG_GetMG42Anims(entity);
 }
 
-void CG_AddBufferedVoiceChat(const cgVoiceChatMsg_t *msg) /* 0x3003a130 */
+void CG_AddBufferedVoiceChat(const cgVoiceChatMsg_t *vchat) /* 0x3003a130 */
 {
     unsigned char *destination = (unsigned char *)&cgVoiceChatScratch;
-    const unsigned char *source = (const unsigned char *)msg;
+    const unsigned char *source = (const unsigned char *)vchat;
 
     /* REP MOVSD copies the target's 0x52 dwords in increasing-address order.
      * Snapshot each four-byte lane before its write so overlapping inputs keep

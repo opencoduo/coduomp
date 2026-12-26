@@ -64,30 +64,24 @@
  */
 void CG_AddLocalEntities(void)
 {
-    localEntity_t *le;
-    localEntity_t *next;
+    localEntity_t *le, *next;
 
     /* le = cg_activeLocalEntities.prev; if it is the sentinel itself, list empty. */
     le = cg_activeLocalEntities.prev;
-    if (le == &cg_activeLocalEntities) {
-        return;
-    }
-
-    do {
-        /* 0x3002ad14 reads the signed target clock before 0x3002ad1c captures
-         * the next node to visit. */
-        int32_t now = cg.time;
+    for (; le != &cg_activeLocalEntities; le = next) {
+        /* 0x3002ad14 reads the signed target clock (cg.time below) before
+         * 0x3002ad1c captures the next node to visit; the loads are independent. */
         next = le->prev;
 
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (now >= le->endTime) {
+        if (cg.time >= le->endTime) {
             uint32_t countBits;
             localEntity_t *linkNext;
             localEntity_t *linkPrev;
             localEntity_t *freeHead;
 
             /* Expired: inlined CG_FreeLocalEntity(le). */
-            if (le->prev == 0) {
+            if (!le->prev) {
                 CG_Error("CG_FreeLocalEntity: not active");
             }
 
@@ -107,24 +101,22 @@ void CG_AddLocalEntities(void)
             /* Push le onto the head of the free list. */
             le->next = freeHead;
             cg_freeLocalEntities = le;
-        } else {
-            /* Still alive: dispatch on the leType discriminant. le is passed in ESI. */
-            switch (le->leType) {
-            case LE_FADE_RGB:
-                CG_AddFadeRGB(le);
-                break;
-            case LE_SCALE_FADE:
-                CG_AddScaleFade(le);
-                break;
-            case LE_MOVING_TRACER:
-                CG_AddMovingTracer(le);
-                break;
-            default:
-                CG_Error("Bad leType: %i", le->leType);
-                break;
-            }
+            continue;
         }
-
-        le = next;
-    } while (le != &cg_activeLocalEntities);
+        /* Still alive: dispatch on the leType discriminant. le is passed in ESI. */
+        switch (le->leType) {
+        default:
+            CG_Error("Bad leType: %i", le->leType);
+            break;
+        case LE_FADE_RGB:
+            CG_AddFadeRGB(le);
+            break;
+        case LE_SCALE_FADE:
+            CG_AddScaleFade(le);
+            break;
+        case LE_MOVING_TRACER:
+            CG_AddMovingTracer(le);
+            break;
+        }
+    }
 }

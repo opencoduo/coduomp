@@ -69,34 +69,23 @@ void CG_DrawInformation(qboolean force)
     /* 0x3002a635..0x3002a63c resolves config string zero before the force
      * branch; the forced path does not consume it, but the target performs the
      * load unconditionally. */
-    serverInfo = &cgs.gameState.stringData[cgs.gameState.stringOffsets[0]];
+    serverInfo = CG_ConfigString(CS_SERVERINFO);
 
     if (force != qfalse) {
-        trap_Cvar_VariableStringBuffer("cl_serverloadmap", mapBuffer,
-                                       LOADING_MAP_BUFFER_SIZE);
+        trap_Cvar_VariableStringBuffer("cl_serverloadmap", mapBuffer, LOADING_MAP_BUFFER_SIZE);
         mapName = mapBuffer;
     } else {
         mapName = Info_ValueForKey(serverInfo, "mapname");
     }
 
     if (mapName != NULL && mapName[0] != '\0') {
-        const char *levelshotName = va("levelshots/%s.tga", mapName);
-
-        CG_DrawInformation(qfalse);
-        levelshotShader = coduo_int32_from_bits((uint32_t)cgame_syscall(
-            CG_R_REGISTERSHADER,
-            (intptr_t)levelshotName,
-            LEVELSHOT_SHADER_SORT));
+        levelshotShader = trap_R_RegisterShaderNoMip(va("levelshots/%s.tga", mapName), LEVELSHOT_SHADER_SORT);
     } else {
         levelshotShader = 0;
     }
 
     if (levelshotShader == 0) {
-        CG_DrawInformation(qfalse);
-        levelshotShader = coduo_int32_from_bits((uint32_t)cgame_syscall(
-            CG_R_REGISTERSHADER,
-            (intptr_t)"menu/art/unknownmap",
-            LEVELSHOT_SHADER_SORT));
+        levelshotShader = trap_R_RegisterShaderNoMip("menu/art/unknownmap", LEVELSHOT_SHADER_SORT);
     }
 
     if (force != qfalse) {
@@ -109,15 +98,7 @@ void CG_DrawInformation(qboolean force)
         trap_R_SetColor(NULL);
     }
 
-    trap_R_DrawStretchPic(CG_FloatBits(cgs.screenXScale * 0.0f),
-                          CG_FloatBits(cgs.screenYScale * 0.0f),
-                          CG_FloatBits(cgs.screenXScale * 640.0f),
-                          CG_FloatBits(cgs.screenYScale * 480.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(1.0f),
-                          CG_FloatBits(1.0f),
-                          levelshotShader);
+    CG_DrawPic(0.0f, 0.0f, 640.0f, 480.0f, levelshotShader);
 
     if (force != qfalse) {
         const char *gametypeToken;
@@ -128,64 +109,31 @@ void CG_DrawInformation(qboolean force)
         const char *dots;
         int32_t textWidth;
         float textX;
-        int32_t dotPhase;
+        float waitingWidth;
 
         gametypeToken = trap_UI_GetGameTypeDisplayName(cl_serverloadgametype.string);
-        gametypeText = CG_SafeTranslateString_Internal("cgame", gametypeToken);
-        textWidth = coduo_int32_from_bits((uint32_t)cgame_syscall(
-            CG_R_TEXT_WIDTH,
-            (intptr_t)gametypeText,
-            0,
-            CG_FloatBits(LOADING_TEXT_SCALE),
-            0));
+        gametypeText = CG_SafeTranslateString(gametypeToken);
+        textWidth = trap_R_Text_Width(gametypeText, 0, CG_FloatBits(LOADING_TEXT_SCALE), 0);
         /* 0x3002a7b1 FILD [textWidth]; 0x3002a7bb FSUBR 640.0f -- textWidth is
          * FILDed straight into the subtract with no float store, so it stays exact
          * in 80-bit; no (float) cast (cf. the waiting-text site below, which does
          * round). */
-        textX = (float)(
-            ((WIDE_FLOAT)LOADING_TEXT_CENTER_X - (WIDE_FLOAT)textWidth) *
-            (WIDE_FLOAT)0.5f);
-        trap_R_Text_Paint(CG_FloatBits(textX),
-                  CG_FloatBits(LOADING_GAMETYPE_Y),
-                  0,
-                  CG_FloatBits(LOADING_TEXT_SCALE),
-                  (intptr_t)textColor,
-                  (intptr_t)gametypeText,
-                  0,
-                  0,
-                  LOADING_TEXT_DRAW_MODE);
+        textX = (float)(((WIDE_FLOAT)LOADING_TEXT_CENTER_X - (WIDE_FLOAT)textWidth) * (WIDE_FLOAT)0.5f);
+        trap_R_Text_Paint(CG_FloatBits(textX), CG_FloatBits(LOADING_GAMETYPE_Y), 0, CG_FloatBits(LOADING_TEXT_SCALE),
+                          (intptr_t)textColor, (intptr_t)gametypeText, 0, 0, LOADING_TEXT_DRAW_MODE);
 
         mapText = trap_UI_GetMapDisplayName(cl_serverloadmap.string);
-        textWidth = coduo_int32_from_bits((uint32_t)cgame_syscall(
-            CG_R_TEXT_WIDTH,
-            (intptr_t)mapText,
-            0,
-            CG_FloatBits(LOADING_TEXT_SCALE),
-            0));
+        textWidth = trap_R_Text_Width(mapText, 0, CG_FloatBits(LOADING_TEXT_SCALE), 0);
         /* 0x3002a817 FILD [textWidth]; 0x3002a821 FSUBR 640.0f -- direct FILD, no
          * float store; textWidth stays exact in 80-bit. No (float) cast. */
-        textX = (float)(
-            ((WIDE_FLOAT)LOADING_TEXT_CENTER_X - (WIDE_FLOAT)textWidth) *
-            (WIDE_FLOAT)0.5f);
-        trap_R_Text_Paint(CG_FloatBits(textX),
-                  CG_FloatBits(LOADING_MAP_Y),
-                  0,
-                  CG_FloatBits(LOADING_TEXT_SCALE),
-                  (intptr_t)textColor,
-                  (intptr_t)mapText,
-                  0,
-                  0,
-                  LOADING_TEXT_DRAW_MODE);
+        textX = (float)(((WIDE_FLOAT)LOADING_TEXT_CENTER_X - (WIDE_FLOAT)textWidth) * (WIDE_FLOAT)0.5f);
+        trap_R_Text_Paint(CG_FloatBits(textX), CG_FloatBits(LOADING_MAP_Y), 0, CG_FloatBits(LOADING_TEXT_SCALE),
+                          (intptr_t)textColor, (intptr_t)mapText, 0, 0, LOADING_TEXT_DRAW_MODE);
 
         /* 0x3002a85a: imul 0x057619F1 (= ceil(2^36/750)); sar edx,4 -> divide by
          * 750, not 1000 (the /1000 magic would be 0x10624DD3). The "..." animation
          * advances every 750 ms. A prior pass used /1000. */
-        {
-            int32_t milliseconds = coduo_int32_from_bits(
-                (uint32_t)cgame_syscall(CG_MILLISECONDS));
-            dotPhase = (int32_t)((uint32_t)(milliseconds / 750) & 3u);
-        }
-        switch (dotPhase) {
+        switch ((int32_t)((uint32_t)(trap_Milliseconds() / 750) & 3u)) {
         case 1:
             dots = ".";
             break;
@@ -200,44 +148,28 @@ void CG_DrawInformation(qboolean force)
             break;
         }
 
-        waitingText = CG_SafeTranslateString_Internal("cgame",
-                                         "CGAME_WAITINGFORSERVERLOAD");
-        textWidth = coduo_int32_from_bits((uint32_t)cgame_syscall(
-            CG_R_TEXT_WIDTH,
-            (intptr_t)waitingText,
-            0,
-            CG_FloatBits(LOADING_TEXT_SCALE),
-            0));
+        waitingText = CG_SafeTranslateString("CGAME_WAITINGFORSERVERLOAD");
+        textWidth = trap_R_Text_Width(waitingText, 0, CG_FloatBits(LOADING_TEXT_SCALE), 0);
         waitingDisplay = va("%s%s", waitingText, dots);
         /* 0x3002a8c3 FILD [textWidth]; 0x3002a8ce FSTP DWORD [same slot] -- unlike
          * the two sites above, this one ROUNDS textWidth to float and stores it back
          * before 0x3002a8e0 FSUB reloads it, so the (float) cast is faithful here.
          * Do NOT drop it to match the siblings. */
-        {
-            float widthRounded = (float)textWidth;
-            textX = (float)(
-                ((WIDE_FLOAT)LOADING_TEXT_CENTER_X -
-                 (WIDE_FLOAT)widthRounded) * (WIDE_FLOAT)0.5f);
-        }
-        trap_R_Text_Paint(CG_FloatBits(textX),
-                  CG_FloatBits(LOADING_WAITING_Y),
-                  0,
-                  CG_FloatBits(LOADING_TEXT_SCALE),
-                  (intptr_t)textColor,
-                  (intptr_t)waitingDisplay,
-                  0,
-                  0,
-                  LOADING_TEXT_DRAW_MODE);
+        waitingWidth = (float)textWidth;
+        textX = (float)(((WIDE_FLOAT)LOADING_TEXT_CENTER_X - (WIDE_FLOAT)waitingWidth) * (WIDE_FLOAT)0.5f);
+        trap_R_Text_Paint(CG_FloatBits(textX), CG_FloatBits(LOADING_WAITING_Y), 0, CG_FloatBits(LOADING_TEXT_SCALE),
+                          (intptr_t)textColor, (intptr_t)waitingDisplay, 0, 0, LOADING_TEXT_DRAW_MODE);
     } else {
         char hunkUsageString[LOADING_HUNK_BUFFER_SIZE];
         int32_t expectedHunkUsage;
-        vec4_t progressColor = {0.8f, 0.8f, 0.8f, 0.8f};
 
-        trap_Cvar_VariableStringBuffer("com_expectedhunkusage",
-                                       hunkUsageString,
-                                       LOADING_HUNK_BUFFER_SIZE);
+        trap_Cvar_VariableStringBuffer("com_expectedhunkusage", hunkUsageString, LOADING_HUNK_BUFFER_SIZE);
         expectedHunkUsage = coduo_crt_atoi(hunkUsageString);
-        (void)progressColor;
+
+        textColor[0] = 0.8f;
+        textColor[1] = 0.8f;
+        textColor[2] = 0.8f;
+        textColor[3] = 0.8f;
 
         if (expectedHunkUsage > 0) {
             /* 0x3002a968 FILD [hunkUsed]; 0x3002a96f FIDIV dword [expectedHunkUsage]
@@ -246,21 +178,16 @@ void CG_DrawInformation(qboolean force)
              * copy while the 80-bit st(0) stays live), and 0x3002a977 FCOMP 1.0f
              * then compares the UNROUNDED value. Keeping the chain in a long double
              * preserves both the single rounding and the unrounded compare. */
-            WIDE_FLOAT progressRaw =
-                (WIDE_FLOAT)coduo_int32_from_bits(
-                    (uint32_t)trap_hunkUsed()) /
-                expectedHunkUsage;
+            WIDE_FLOAT progressRaw = (WIDE_FLOAT)coduo_int32_from_bits((uint32_t)trap_hunkUsed()) / expectedHunkUsage;
             float progress = (float)progressRaw; /* 0x3002a973 FST DWORD [0x8] */
 
             if (progressRaw > 1.0f) {
                 progress = 1.0f;                 /* 0x3002a984 MOV [0x8],0x3f800000 */
             }
-            CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f,
-                                   progress);
+            CG_HorizontalPercentBar(200.0f, 468.0f, 240.0f, 10.0f, progress);
         }
     }
 
-    cgame_syscall(CG_UPDATE_SCREEN);
-    cg_updateScreenActive = coduo_int32_from_bits(
-        (uint32_t)cg_updateScreenActive - 1u);
+    trap_UpdateScreen();
+    cg_updateScreenActive = coduo_int32_from_bits((uint32_t)cg_updateScreenActive - 1u);
 }

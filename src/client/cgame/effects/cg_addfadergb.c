@@ -35,7 +35,11 @@
  */
 void CG_AddFadeRGB(localEntity_t *le)
 {
-    refEntity_t *re = &le->refEntity;
+    refEntity_t *re;
+    int32_t remaining;
+    WIDE_FLOAT scaled;
+
+    re = &le->refEntity;
 
     /* 0x3002abcf..0x3002abd9: FILD; FMUL lifeRate; FMUL 255.0f — the chain is
      * never stored, and each channel's FLD ST0 / FMUL color[i] feeds the RAW
@@ -47,10 +51,8 @@ void CG_AddFadeRGB(localEntity_t *le)
      * (-fexcess-precision=standard) an explicit (float) would compile to a real
      * fildl/fstps/flds and round it, diverging once |endTime - cg.time| exceeds
      * 2^24 ms (~4.66 h of uptime, which a long-running server reaches daily). */
-    int32_t remaining = coduo_wrap_sub_i32(le->endTime, cg.time);
-    WIDE_FLOAT scaled =
-        (WIDE_FLOAT)remaining * (WIDE_FLOAT)le->lifeRate *
-        (WIDE_FLOAT)colorByteScale;
+    remaining = coduo_wrap_sub_i32(le->endTime, cg.time);
+    scaled = (WIDE_FLOAT)remaining * (WIDE_FLOAT)le->lifeRate * (WIDE_FLOAT)colorByteScale;
 
     re->shaderRGBA[0] = (uint8_t)coduo_fp_to_i32_extended(scaled * le->color[0]);
     re->shaderRGBA[1] = (uint8_t)coduo_fp_to_i32_extended(scaled * le->color[1]);

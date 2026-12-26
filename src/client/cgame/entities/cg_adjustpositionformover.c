@@ -58,74 +58,40 @@ void CG_AdjustPositionForMover(const vec3_t in /* EDI */, int32_t moverNum /* EA
                                int32_t fromTime, int32_t toTime, vec3_t out /* ESI */,
                                vec3_t angleDelta)
 {
+    centity_t *cent;
+    vec3_t oldOrigin;   // pos at fromTime   ([esp+0x18])
+    vec3_t origin;      // pos at toTime     ([esp+0x0c])
+    vec3_t oldAngles;   // apos at fromTime  ([esp+0x30])
+    vec3_t angles;      // apos at toTime    ([esp+0x24])
+    vec3_t deltaAngles;
+    WIDE_FLOAT posDelta0;
+    WIDE_FLOAT posDelta1;
+    float posDelta2;
+
     // 0x3001f5c4..0x3001f5d3: pre-zero the optional angle-delta output.
-    if (angleDelta != NULL) {
-        angleDelta[2] = 0.0f;
-        angleDelta[1] = 0.0f;
-        angleDelta[0] = 0.0f;
+    if (angleDelta) {
+        angleDelta[0] = angleDelta[1] = angleDelta[2] = 0.0f;
     }
 
     // 0x3001f5d5..0x3001f5e2: only real, in-range mover entities are compensated.
     // Signed compares: moverNum > 0 and moverNum < MAX_GENTITIES - 2.
-    if (moverNum > 0 && moverNum < MAX_GENTITIES - 2) {
-        // 0x3001f5e8..0x3001f5f3: cent = &cg_entities[moverNum].
-        // The array element stride is 0x288 (sizeof centity_t, the canonical
-        // centity view), so the byte-correct slot address is formed by indexing the
-        // 0x288-strided centity_t and reinterpreting it as the trajectory view
-        // (both overlay the same physical centity; eType/pos/apos are read from it).
-        centity_t *cent = cg_entities + moverNum;
+    if (moverNum <= 0 || moverNum >= ENTITYNUM_WORLD) {
+        // 0x3001f6db..0x3001f6e8: out-of-range / non-positive moverNum -> out = in.
+        memcpy(&out[0], &in[0], sizeof(out[0]));
+        memcpy(&out[1], &in[1], sizeof(out[1]));
+        memcpy(&out[2], &in[2], sizeof(out[2]));
+        return;
+    }
 
-        // 0x3001f5f6..0x3001f601: only true movers carry a compensable trajectory.
-        entityType_t eType = cent->currentState.eType;
-        if (eType == ET_MOVER || eType == ET_SCRIPTMOVER) {
-            // 0x3001f61c..0x3001f65e: evaluate pos and apos at both times.
-            vec3_t posFrom;   // pos at fromTime   ([esp+0x18])
-            vec3_t aposFrom;  // apos at fromTime  ([esp+0x30])
-            vec3_t posTo;     // pos at toTime     ([esp+0x0c])
-            vec3_t aposTo;    // apos at toTime    ([esp+0x24])
+    // 0x3001f5e8..0x3001f5f3: cent = &cg_entities[moverNum].
+    // The array element stride is 0x288 (sizeof centity_t, the canonical
+    // centity view), so the byte-correct slot address is formed by indexing the
+    // 0x288-strided centity_t and reinterpreting it as the trajectory view
+    // (both overlay the same physical centity; eType/pos/apos are read from it).
+    cent = &cg_entities[moverNum];
 
-            BG_EvaluateTrajectory(&cent->currentState.pos, fromTime, posFrom);
-            BG_EvaluateTrajectory(&cent->currentState.apos, fromTime, aposFrom);
-            BG_EvaluateTrajectory(&cent->currentState.pos, toTime, posTo);
-            BG_EvaluateTrajectory(&cent->currentState.apos, toTime, aposTo);
-
-            /* 0x3001f663..0x3001f6be: the x and y position deltas remain live
-             * on the x87 stack across the optional-output test and all three
-             * angle-delta calculations. Z alone is rounded through a float
-             * scratch slot before its later reload. */
-            WIDE_FLOAT posDelta0 =
-                (WIDE_FLOAT)posTo[0] - (WIDE_FLOAT)posFrom[0];
-            qboolean publishAngleDelta = angleDelta != NULL;
-            WIDE_FLOAT posDelta1 =
-                (WIDE_FLOAT)posTo[1] - (WIDE_FLOAT)posFrom[1];
-            float posDelta2 = (float)(
-                (WIDE_FLOAT)posTo[2] - (WIDE_FLOAT)posFrom[2]);
-
-            vec3_t aposDelta;
-            aposDelta[0] = (float)(
-                (WIDE_FLOAT)aposTo[0] - (WIDE_FLOAT)aposFrom[0]);
-            aposDelta[1] = (float)(
-                (WIDE_FLOAT)aposTo[1] - (WIDE_FLOAT)aposFrom[1]);
-            aposDelta[2] = (float)(
-                (WIDE_FLOAT)aposTo[2] - (WIDE_FLOAT)aposFrom[2]);
-
-            /* FXCH selects x first; y remains live for the following FADD. */
-            out[0] = (float)(posDelta0 + (WIDE_FLOAT)in[0]);
-            out[1] = (float)(posDelta1 + (WIDE_FLOAT)in[1]);
-            out[2] = (float)((WIDE_FLOAT)posDelta2 + (WIDE_FLOAT)in[2]);
-
-            // 0x3001f6c1..0x3001f6d4: publish the angle delta only if requested.
-            if (publishAngleDelta) {
-                memcpy(&angleDelta[0], &aposDelta[0],
-                                 sizeof(angleDelta[0]));
-                memcpy(&angleDelta[1], &aposDelta[1],
-                                 sizeof(angleDelta[1]));
-                memcpy(&angleDelta[2], &aposDelta[2],
-                                 sizeof(angleDelta[2]));
-            }
-            return;
-        }
-
+    // 0x3001f5f6..0x3001f601: only true movers carry a compensable trajectory.
+    if (cent->currentState.eType != ET_MOVER && cent->currentState.eType != ET_SCRIPTMOVER) {
         // 0x3001f603..0x3001f610: non-mover trType -> out = in (angleDelta stays 0).
         memcpy(&out[0], &in[0], sizeof(out[0]));
         memcpy(&out[1], &in[1], sizeof(out[1]));
@@ -133,8 +99,34 @@ void CG_AdjustPositionForMover(const vec3_t in /* EDI */, int32_t moverNum /* EA
         return;
     }
 
-    // 0x3001f6db..0x3001f6e8: out-of-range / non-positive moverNum -> out = in.
-    memcpy(&out[0], &in[0], sizeof(out[0]));
-    memcpy(&out[1], &in[1], sizeof(out[1]));
-    memcpy(&out[2], &in[2], sizeof(out[2]));
+    // 0x3001f61c..0x3001f65e: evaluate pos and apos at both times.
+    BG_EvaluateTrajectory(&cent->currentState.pos, fromTime, oldOrigin);
+    BG_EvaluateTrajectory(&cent->currentState.apos, fromTime, oldAngles);
+
+    BG_EvaluateTrajectory(&cent->currentState.pos, toTime, origin);
+    BG_EvaluateTrajectory(&cent->currentState.apos, toTime, angles);
+
+    /* 0x3001f663..0x3001f6be: the x and y position deltas remain live
+     * on the x87 stack across the optional-output test and all three
+     * angle-delta calculations. Z alone is rounded through a float
+     * scratch slot before its later reload. */
+    posDelta0 = (WIDE_FLOAT)origin[0] - (WIDE_FLOAT)oldOrigin[0];
+    posDelta1 = (WIDE_FLOAT)origin[1] - (WIDE_FLOAT)oldOrigin[1];
+    posDelta2 = (float)((WIDE_FLOAT)origin[2] - (WIDE_FLOAT)oldOrigin[2]);
+
+    deltaAngles[0] = (float)((WIDE_FLOAT)angles[0] - (WIDE_FLOAT)oldAngles[0]);
+    deltaAngles[1] = (float)((WIDE_FLOAT)angles[1] - (WIDE_FLOAT)oldAngles[1]);
+    deltaAngles[2] = (float)((WIDE_FLOAT)angles[2] - (WIDE_FLOAT)oldAngles[2]);
+
+    /* FXCH selects x first; y remains live for the following FADD. */
+    out[0] = (float)(posDelta0 + (WIDE_FLOAT)in[0]);
+    out[1] = (float)(posDelta1 + (WIDE_FLOAT)in[1]);
+    out[2] = (float)((WIDE_FLOAT)posDelta2 + (WIDE_FLOAT)in[2]);
+
+    // 0x3001f6c1..0x3001f6d4: publish the angle delta only if requested.
+    if (angleDelta) {
+        memcpy(&angleDelta[0], &deltaAngles[0], sizeof(angleDelta[0]));
+        memcpy(&angleDelta[1], &deltaAngles[1], sizeof(angleDelta[1]));
+        memcpy(&angleDelta[2], &deltaAngles[2], sizeof(angleDelta[2]));
+    }
 }

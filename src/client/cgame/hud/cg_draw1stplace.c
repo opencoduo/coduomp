@@ -79,30 +79,17 @@
 //   cgame_syscall(CG_R_TEXT_PAINT, bits(obj->x), bits(obj->y), arg0, arg1, arg2,
 //                 va("%2i", formattedValue), 0, 0, arg3)
 
-void CG_Draw1stPlace(rectDef_t *obj,
-                     intptr_t arg0, intptr_t arg1, intptr_t arg2,
-                     intptr_t arg3)
+void CG_Draw1stPlace(rectDef_t *rect, intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle)
 {
     /*
      * Signed int32 config value formatted for the trap-54 HUD string. -9999 is the
      * "unset/invalid" sentinel. This is the middle sibling of the parallel HUD-stat
      * array d8/dc/e0, resolved to its proven role name at the canonical definition
      * (globals.h). FILD elsewhere (0x3003184f) proves the signed read.
+     * CMP EAX,0xffffd8f1 (== -9999): the sentinel gates the whole emit.
      */
-    int32_t formattedValue = cgs.scores1;
-
-    /* CMP EAX,0xffffd8f1 (== -9999): the sentinel gates the whole emit. */
-    if (formattedValue == CG_SCORE_VALUE_UNSET)
-        return;
-
-    cgame_syscall(CG_R_TEXT_PAINT,
-                  CG_FloatBits(obj->x),
-                  CG_FloatBits(obj->y),
-                  arg0,
-                  arg1,
-                  arg2,
-                  (intptr_t)va("%2i", formattedValue),
-                  0,
-                  0,
-                  arg3);
+    if (cgs.scores1 != CG_SCORE_VALUE_UNSET) {
+        cgame_syscall(CG_R_TEXT_PAINT, CG_FloatBits(rect->x), CG_FloatBits(rect->y), font, scale, color,
+                      (intptr_t)va("%2i", cgs.scores1), 0, 0, textStyle);
+    }
 }

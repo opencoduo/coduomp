@@ -41,22 +41,14 @@
 
 void CG_AddLagometerSnapshotInfo(snapshot_t *snap)
 {
-    if (snap == NULL) {
-        uint32_t slot = (uint32_t)lagometer.snapshotCount &
-                        (uint32_t)(LAG_SAMPLES - 1);
-        lagometer.snapshotSamples[slot] = -1;
-        lagometer.snapshotCount = coduo_int32_from_bits(
-            (uint32_t)lagometer.snapshotCount + 1u);
+    if (!snap) {
+        lagometer.snapshotSamples[(uint32_t)lagometer.snapshotCount & (uint32_t)(LAG_SAMPLES - 1)] = -1;
+        lagometer.snapshotCount = coduo_int32_from_bits((uint32_t)lagometer.snapshotCount + 1u);
         return;
     }
 
-    uint32_t sampleSlot = (uint32_t)lagometer.snapshotCount &
-                          (uint32_t)(LAG_SAMPLES - 1);
-    lagometer.snapshotSamples[sampleSlot] = snap->ping;
+    lagometer.snapshotSamples[(uint32_t)lagometer.snapshotCount & (uint32_t)(LAG_SAMPLES - 1)] = snap->ping;
     /* 0x30018a71 reloads snapshotCount before the second mask. */
-    uint32_t flagSlot = (uint32_t)lagometer.snapshotCount &
-                        (uint32_t)(LAG_SAMPLES - 1);
-    lagometer.snapshotFlags[flagSlot].word = coduo_int32_from_bits(snap->snapFlags);
-    lagometer.snapshotCount = coduo_int32_from_bits(
-        (uint32_t)lagometer.snapshotCount + 1u);
+    lagometer.snapshotFlags[(uint32_t)lagometer.snapshotCount & (uint32_t)(LAG_SAMPLES - 1)].word = coduo_int32_from_bits(snap->snapFlags);
+    lagometer.snapshotCount = coduo_int32_from_bits((uint32_t)lagometer.snapshotCount + 1u);
 }

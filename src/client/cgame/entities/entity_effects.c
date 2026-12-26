@@ -68,63 +68,50 @@
 
 void CG_EntityEffects(centity_t *cent)
 {
-    int clientSound = cent->currentState.clientSound;
+    vec3_t origin;
+    int32_t cfgIndex;
 
     /* --- Looping sound --- */
-    if (clientSound != 0) {
-        int32_t cfgIndex = coduo_int32_from_bits(
-            (uint32_t)clientSound + (uint32_t)CS_SOUNDS);
-        const char *soundName;
-        void *channelObj;
-        vec3_t soundOrigin;
+    if (cent->currentState.clientSound) {
+        cfgIndex = coduo_int32_from_bits((uint32_t)cent->currentState.clientSound + (uint32_t)CS_SOUNDS);
 
+        /* CG_ConfigString reports an out-of-range index, then still looks up
+         * (the machine code falls through into the lookup). Signed compare:
+         * cfgIndex < 0 || cfgIndex >= MAX_CONFIGSTRINGS. */
         if ((uint32_t)cent->currentState.solid == SOLID_BMODEL) {
             /* For a brush model, emit at lerpOrigin plus its registered midpoint. */
-            const vec_t *ofs = cgs.inlineModelMidpoints[cent->currentState.itemIndex];
-            const vec_t *lerp = cent->lerpOrigin; /* cent+0x208, consumed here as origin */
-            soundOrigin[0] = (float)((WIDE_FLOAT)lerp[0] + (WIDE_FLOAT)ofs[0]);
-            soundOrigin[1] = (float)((WIDE_FLOAT)lerp[1] + (WIDE_FLOAT)ofs[1]);
-            soundOrigin[2] = (float)((WIDE_FLOAT)lerp[2] + (WIDE_FLOAT)ofs[2]);
-            channelObj = soundOrigin;
+            const vec_t *mid = cgs.inlineModelMidpoints[cent->currentState.itemIndex];
+
+            /* cent+0x208, consumed here as origin */
+            origin[0] = (float)((WIDE_FLOAT)cent->lerpOrigin[0] + (WIDE_FLOAT)mid[0]);
+            origin[1] = (float)((WIDE_FLOAT)cent->lerpOrigin[1] + (WIDE_FLOAT)mid[1]);
+            origin[2] = (float)((WIDE_FLOAT)cent->lerpOrigin[2] + (WIDE_FLOAT)mid[2]);
+            CG_PlaySoundAliasByName(cent->currentState.number, origin, CG_ConfigString(cfgIndex));
         } else {
             /* Emit at the raw render origin (cent+0x208). */
-            channelObj = cent->lerpOrigin;
+            CG_PlaySoundAliasByName(cent->currentState.number, cent->lerpOrigin, CG_ConfigString(cfgIndex));
         }
-
-        /* Inlined CG_ConfigString bounds check: report out-of-range, then still
-         * look up (the machine code falls through into the lookup). Signed compare:
-         * cfgIndex < 0 || cfgIndex >= MAX_CONFIGSTRINGS. */
-        if (cfgIndex < 0 || cfgIndex >= MAX_CONFIGSTRINGS) {
-            CG_Error("CG_ConfigString: bad index: %i", cfgIndex);
-        }
-
-        soundName = &cgs.gameState.stringData[cgs.gameState.stringOffsets[cfgIndex]];
-        CG_PlaySoundAliasByName(cent->currentState.number, channelObj, soundName);
     }
 
     /* --- Dynamic light --- */
-    {
-        uint32_t constantLight = cent->currentState.constantLight;
-        if (constantLight != 0) {
-            /* 0x3001e8c9/0x3001e8f5/0x3001e91a: each masked byte is FILDed
-             * straight into the FMUL by 1/255 with no intermediate FSTP DWORD, so
-             * no (float) cast (it would round under -std=c11; the byte enters exact). */
-            float b = (float)((WIDE_FLOAT)((constantLight >> 16) & 0xffu) *
-                              (WIDE_FLOAT)BYTE_TO_UNIT);
-            float g = (float)((WIDE_FLOAT)((constantLight >> 8) & 0xffu) *
-                              (WIDE_FLOAT)BYTE_TO_UNIT);
-            float r = (float)((WIDE_FLOAT)(constantLight & 0xffu) *
-                              (WIDE_FLOAT)BYTE_TO_UNIT);
-            /* 0x3001e92d FILD; 0x3001e936 FSTP DWORD: intensity IS rounded to
-             * float (no multiply follows), so the (float) conversion is kept. */
-            float intensity = (float)((constantLight >> 24) << 2);
+    if (cent->currentState.constantLight) {
+        uint32_t cl;
+        float r;
+        float g;
+        float b;
+        float intensity;
 
-            cgame_syscall(CG_R_ADD_LIGHT_TO_SCENE,
-                          (intptr_t)cent->lerpOrigin, /* &cent->lerpOrigin (cent+0x208) */
-                          CG_FloatBits(intensity),
-                          CG_FloatBits(r),
-                          CG_FloatBits(g),
-                          CG_FloatBits(b));
-        }
+        cl = cent->currentState.constantLight;
+        /* 0x3001e8c9/0x3001e8f5/0x3001e91a: each masked byte is FILDed
+         * straight into the FMUL by 1/255 with no intermediate FSTP DWORD, so
+         * no (float) cast (it would round under -std=c11; the byte enters exact). */
+        b = (float)((WIDE_FLOAT)((cl >> 16) & 0xffu) * (WIDE_FLOAT)BYTE_TO_UNIT);
+        g = (float)((WIDE_FLOAT)((cl >> 8) & 0xffu) * (WIDE_FLOAT)BYTE_TO_UNIT);
+        r = (float)((WIDE_FLOAT)(cl & 0xffu) * (WIDE_FLOAT)BYTE_TO_UNIT);
+        /* 0x3001e92d FILD; 0x3001e936 FSTP DWORD: intensity IS rounded to
+         * float (no multiply follows), so the (float) conversion is kept. */
+        intensity = (float)((cl >> 24) << 2);
+
+        trap_R_AddLightToScene(cent->lerpOrigin, intensity, r, g, b); /* &cent->lerpOrigin (cent+0x208) */
     }
 }

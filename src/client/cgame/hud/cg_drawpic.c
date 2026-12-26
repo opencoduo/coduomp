@@ -31,22 +31,12 @@
 
 void CG_DrawPic(float x, float y, float width, float height, qhandle_t hShader)
 {
-    float scaledHeight = (float)((WIDE_FLOAT)cgs.screenYScale *
-                                 (WIDE_FLOAT)height);
-    float scaledX = (float)((WIDE_FLOAT)cgs.screenXScale *
-                            (WIDE_FLOAT)x);
-    float scaledY = (float)((WIDE_FLOAT)cgs.screenYScale *
-                            (WIDE_FLOAT)y);
-    float scaledWidth = (float)((WIDE_FLOAT)cgs.screenXScale *
-                                (WIDE_FLOAT)width);
+    float scaledHeight = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)height);
+    float scaledX = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)x);
+    float scaledY = (float)((WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
+    float scaledWidth = (float)((WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)width);
 
-    trap_R_DrawStretchPic(CG_FloatBits(scaledX),
-                          CG_FloatBits(scaledY),
-                          CG_FloatBits(scaledWidth),
-                          CG_FloatBits(scaledHeight),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(1.0f),
-                          CG_FloatBits(1.0f),
-                          hShader);
+    trap_R_DrawStretchPic(CG_FloatBits(scaledX), CG_FloatBits(scaledY), CG_FloatBits(scaledWidth),
+                          CG_FloatBits(scaledHeight), CG_FloatBits(0.0f), CG_FloatBits(0.0f), CG_FloatBits(1.0f),
+                          CG_FloatBits(1.0f), hShader);
 }

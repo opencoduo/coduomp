@@ -54,31 +54,26 @@
 
 void CG_Beam(const centity_t *src)
 {
-    refEntity_t re;
+    const entityState_t *s1;
+    refEntity_t ent;
 
-    memset(&re, 0, sizeof(re));
+    s1 = &src->currentState;
+
+    memset(&ent, 0, sizeof(ent));
 
     /* Dword-for-dword endpoint copies (raw MOV, no floating-point load). */
-    memcpy(&re.origin[0], &src->currentState.origin[0], sizeof(re.origin[0]));
-    memcpy(&re.origin[1], &src->currentState.origin[1], sizeof(re.origin[1]));
-    memcpy(&re.origin[2], &src->currentState.origin[2], sizeof(re.origin[2]));
-    memcpy(&re.oldorigin[0], &src->currentState.origin2[0], sizeof(re.oldorigin[0]));
-    memcpy(&re.oldorigin[1], &src->currentState.origin2[1], sizeof(re.oldorigin[1]));
-    memcpy(&re.oldorigin[2], &src->currentState.origin2[2], sizeof(re.oldorigin[2]));
+    memcpy(&ent.origin[0], &s1->pos.trBase[0], sizeof(ent.origin[0]));
+    memcpy(&ent.origin[1], &s1->pos.trBase[1], sizeof(ent.origin[1]));
+    memcpy(&ent.origin[2], &s1->pos.trBase[2], sizeof(ent.origin[2]));
+    memcpy(&ent.oldorigin[0], &s1->origin2[0], sizeof(ent.oldorigin[0]));
+    memcpy(&ent.oldorigin[1], &s1->origin2[1], sizeof(ent.oldorigin[1]));
+    memcpy(&ent.oldorigin[2], &s1->origin2[2], sizeof(ent.oldorigin[2]));
 
     /* 0x3001f41e..0x3001f44a publishes the identity matrix, then the type and
      * render flags, after all endpoint copies and immediately before the call. */
-    re.axis[0][0] = 1.0f;
-    re.axis[0][1] = 0.0f;
-    re.axis[0][2] = 0.0f;
-    re.axis[1][0] = 0.0f;
-    re.axis[1][1] = 1.0f;
-    re.axis[1][2] = 0.0f;
-    re.axis[2][0] = 0.0f;
-    re.axis[2][1] = 0.0f;
-    re.axis[2][2] = 1.0f;
-    re.reType = RT_BEAM;
-    re.renderfx = (int32_t)RF_NOSHADOW;
+    AxisClear(ent.axis);
+    ent.reType = RT_BEAM;
+    ent.renderfx = (int32_t)RF_NOSHADOW;
 
-    trap_R_AddRefEntityToScene(&re);
+    trap_R_AddRefEntityToScene(&ent);
 }

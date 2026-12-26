@@ -49,9 +49,9 @@ enum {
                          (uint32_t)PM_ANGLE_TO_SHORT(angle_));               \
 } while (0)
 
-void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
-                         pm_trace_fn_t traceFunc)
+void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd, pm_trace_fn_t traceFunc)
 {
+    int axis;
     float previousYaw;
     float commandYaw;
     float yawDelta;
@@ -65,31 +65,27 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
 
     if (ps->pmType >= PM_TYPE_DEAD) {
         if (ps->stats[STAT_DEAD_YAW] == PM_DEATH_YAW_UNSET) {
-            int16_t packed = (int16_t)((uint16_t)ps->deltaAngles[1] +
-                                       (uint16_t)cmd->angles[1]);
-            ps->stats[STAT_DEAD_YAW] = coduo_fp_to_i32_extended(
-                (WIDE_FLOAT)(float)packed *
-                (WIDE_FLOAT)PM_SHORT2ANGLE_SCALE);
+            int16_t packed = (int16_t)((uint16_t)ps->deltaAngles[1] + (uint16_t)cmd->angles[1]);
+            ps->stats[STAT_DEAD_YAW] = coduo_fp_to_i32_extended((WIDE_FLOAT)(float)packed * (WIDE_FLOAT)PM_SHORT2ANGLE_SCALE);
         }
         PM_UpdateLean(ps, cmd, traceFunc);
         return;
     }
 
     previousYaw = ps->viewAngles[1];
-    for (int axis = 0; axis < 3; ++axis) {
-        int16_t packed = (int16_t)((uint16_t)ps->deltaAngles[axis] +
-                                   (uint16_t)cmd->angles[axis]);
+    for (axis = 0; axis < 3; ++axis) {
+        int16_t packed = (int16_t)((uint16_t)ps->deltaAngles[axis] + (uint16_t)cmd->angles[axis]);
 
         if (axis == 0) {
-            int32_t limit = (ps->entityStateFlags & EF_IN_VEHICLE) != 0
-                                ? PM_VEHICLE_PITCH_CLAMP : PM_PITCH_CLAMP;
+            int32_t limit = PM_PITCH_CLAMP;
+            if ((ps->entityStateFlags & EF_IN_VEHICLE) != 0) {
+                limit = PM_VEHICLE_PITCH_CLAMP;
+            }
             if ((int32_t)packed > limit) {
-                ps->deltaAngles[0] = coduo_int32_from_bits(
-                    (uint32_t)limit - (uint32_t)cmd->angles[0]);
+                ps->deltaAngles[0] = coduo_int32_from_bits((uint32_t)limit - (uint32_t)cmd->angles[0]);
                 packed = (int16_t)limit;
             } else if ((int32_t)packed < -limit) {
-                ps->deltaAngles[0] = coduo_int32_from_bits(
-                    0u - (uint32_t)limit - (uint32_t)cmd->angles[0]);
+                ps->deltaAngles[0] = coduo_int32_from_bits(0u - (uint32_t)limit - (uint32_t)cmd->angles[0]);
                 packed = (int16_t)-limit;
             }
         }
@@ -99,11 +95,8 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
 
     if ((ps->entityStateFlags & EF_IN_VEHICLE) != 0) {
         pmove_t *move = pm;
-        if (move != NULL &&
-            (move->viewClampMaxDeltas[0] != 0.0f ||
-             move->viewClampMaxDeltas[1] != 0.0f ||
-             move->viewClampMaxDeltas[2] != 0.0f)) {
-            for (int axis = 0; axis < 3; ++axis) {
+        if (move != NULL && (move->viewClampMaxDeltas[0] != 0.0f || move->viewClampMaxDeltas[1] != 0.0f || move->viewClampMaxDeltas[2] != 0.0f)) {
+            for (axis = 0; axis < 3; ++axis) {
                 float limit = move->viewClampMaxDeltas[axis];
                 float delta;
                 /* 0x3000ca40..0x3000ca57: FABS; FCOMP double 1.0; JNP skip —
@@ -111,26 +104,21 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
                 if (fabsf(limit) < 1.0f) {
                     continue;
                 }
-                delta = AngleNormalize180(
-                    move->viewClampTargetAngles[axis] - ps->viewAngles[axis]);
+                delta = AngleNormalize180(move->viewClampTargetAngles[axis] - ps->viewAngles[axis]);
                 if (fabsf(delta) > fabsf(limit)) {
                     float excess;
                     if (delta > limit) {
                         excess = delta - limit;
-                        ps->viewAngles[axis] = AngleNormalize360Accurate(
-                            move->viewClampTargetAngles[axis] - limit);
+                        ps->viewAngles[axis] = AngleNormalize360Accurate(move->viewClampTargetAngles[axis] - limit);
                     } else {
                         excess = delta + limit;
-                        ps->viewAngles[axis] = AngleNormalize360Accurate(
-                            move->viewClampTargetAngles[axis] + limit);
+                        ps->viewAngles[axis] = AngleNormalize360Accurate(move->viewClampTargetAngles[axis] + limit);
                     }
                     PM_ADD_DELTA_ANGLE(ps, axis, excess);
                 }
             }
         }
-    } else if ((ps->playerStateFlags & PMF_LADDER) != 0 &&
-               ps->groundEntityNum == ENTITYNUM_NONE &&
-               bg_ladder_yawcap.integer != 0) {
+    } else if ((ps->playerStateFlags & PMF_LADDER) != 0 && ps->groundEntityNum == ENTITYNUM_NONE && bg_ladder_yawcap.integer != 0) {
         float target = vectoyaw(ps->ladderNormal) + 180.0f;
         float limit = (float)bg_ladder_yawcap.integer;
         float delta = AngleNormalize180(target - ps->viewAngles[1]);
@@ -156,8 +144,7 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
 
     if (bg_debugProneCheck.integer != 0) {
         /* 0x3000cc53..0x3000cd9f: debug line and prone-yaw arc. */
-        vec3_t start = { ps->psOrigin[0], ps->psOrigin[1],
-                         ps->psOrigin[2] + (float)ps->proneViewHeight };
+        vec3_t start = { ps->psOrigin[0], ps->psOrigin[1], ps->psOrigin[2] + (float)ps->proneViewHeight };
         vec3_t end;
         float pitch = ps->viewAngles[0] * PM_DEGREES_TO_RADIANS;
         float yaw = ps->viewAngles[1] * PM_DEGREES_TO_RADIANS;
@@ -165,6 +152,8 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
         float cosPitch;
         float sinYaw;
         float cosYaw;
+        volatile float forwardX;
+        volatile float forwardY;
 
         /* 0x3000cca0/0x3000ccd6 each execute one FSINCOS and store its two
          * binary32 outputs.  The native adapter emits that instruction on x86
@@ -173,19 +162,13 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
         coduo_x87_sincosf(pitch, &sinPitch, &cosPitch);
         /* The direction products round to binary32 before the line scale and
          * origin add. Explicit stores preserve that boundary on x87 hosts. */
-        volatile float forwardX = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)cosYaw);
-        volatile float forwardY = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)sinYaw);
-        end[0] = (float)((WIDE_FLOAT)start[0] +
-                         (WIDE_FLOAT)forwardX * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
-        end[1] = (float)((WIDE_FLOAT)start[1] +
-                         (WIDE_FLOAT)forwardY * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
-        end[2] = (float)((WIDE_FLOAT)start[2] -
-                         (WIDE_FLOAT)sinPitch * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
+        forwardX = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)cosYaw);
+        forwardY = (float)((WIDE_FLOAT)cosPitch * (WIDE_FLOAT)sinYaw);
+        end[0] = (float)((WIDE_FLOAT)start[0] + (WIDE_FLOAT)forwardX * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
+        end[1] = (float)((WIDE_FLOAT)start[1] + (WIDE_FLOAT)forwardY * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
+        end[2] = (float)((WIDE_FLOAT)start[2] - (WIDE_FLOAT)sinPitch * (WIDE_FLOAT)PM_PRONE_DEBUG_LINE_LENGTH);
         bg_compat_pmove_debug_line(start, end);
-        bg_compat_pmove_debug_arc(
-            start,
-            ps->proneDirection - bg_prone_yawcap.value,
-            ps->proneDirection + bg_prone_yawcap.value);
+        bg_compat_pmove_debug_arc(start, ps->proneDirection - bg_prone_yawcap.value, ps->proneDirection + bg_prone_yawcap.value);
     }
 
     yawDelta = AngleNormalize180(ps->proneDirection - ps->viewAngles[1]);
@@ -194,21 +177,19 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
         yawLimit = (float)bg_lmg_yawcap.integer;
     }
 
-    if ((ps->playerStateFlags & PMF_PRONE) != 0 &&
-        !(BG_PM_WEAPON_INFO(ps->currentWeapon)->weaponClass == WEAPCLASS_LMG &&
-          (ps->playerStateFlags & PMF_ADS) != 0)) {
+    if ((ps->playerStateFlags & PMF_PRONE) != 0
+        && !(BG_PM_WEAPON_INFO(ps->currentWeapon)->weaponClass == WEAPCLASS_LMG && (ps->playerStateFlags & PMF_ADS) != 0)) {
         float moveThreshold = yawLimit - 5.0f;
         qboolean needsTraverse = fabsf(yawDelta) > moveThreshold;
 
-        if (!needsTraverse &&
-            (cmd->forwardmove != 0 || cmd->rightmove != 0) &&
-            yawDelta != 0.0f) {
+        if (!needsTraverse && (cmd->forwardmove != 0 || cmd->rightmove != 0) && yawDelta != 0.0f) {
             needsTraverse = qtrue;
         }
 
         if (needsTraverse) {
             float maxStep = pml.frametime * 55.0f;
             float candidate;
+            qboolean candidateFits;
 
             /* 0x3000ce76..0x3000ce87: FCOMPP; TEST AH,0x41; JNZ — equality goes
              * to the +/-maxStep branch, so this test is strict. */
@@ -223,12 +204,8 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
                 qboolean candidateValid = qfalse;
 
                 for (;;) {
-                    uint16_t remainingShort = (uint16_t)(
-                        (uint32_t)coduo_fp_to_i32_extended(
-                            ((WIDE_FLOAT)ps->proneDirection -
-                             (WIDE_FLOAT)candidate) *
-                            (WIDE_FLOAT)PM_ANGLE2SHORT_SCALE) &
-                        0xffffu);
+                    uint16_t remainingShort = (uint16_t)((uint32_t)coduo_fp_to_i32_extended(((WIDE_FLOAT)ps->proneDirection - (WIDE_FLOAT)candidate)
+                                                                                       * (WIDE_FLOAT)PM_ANGLE2SHORT_SCALE) & 0xffffu);
                     float remaining = PM_SHORT_TO_ANGLE(remainingShort);
                     float step;
 
@@ -261,22 +238,13 @@ void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd,
 
             /* 0x3000cfb6..0x3000d052: the candidate must pass both prone
              * validity checks, in this exact order. */
-            qboolean candidateFits =
-                BG_CheckProneValid(
-                    ps->psClientNum, ps->psOrigin, ps->playerMaxs[0],
-                    30.0f, ps->viewAngles[1], NULL, NULL, NULL,
-                    /* 0x3000cfed PUSH 0x1: skipInitialTrace */
-                    qtrue, ps->groundEntityNum != ENTITYNUM_NONE, NULL,
-                    traceFunc, NULL, qfalse, 45.0f, qfalse, NULL) != 0;
+            candidateFits = BG_CheckProneValid(ps->psClientNum, ps->psOrigin, ps->playerMaxs[0], 30.0f, ps->viewAngles[1], NULL, NULL, NULL,
+                                               /* 0x3000cfed PUSH 0x1: skipInitialTrace */
+                                               qtrue, ps->groundEntityNum != ENTITYNUM_NONE, NULL, traceFunc, NULL, qfalse, 45.0f, qfalse, NULL) != 0;
             if (candidateFits) {
-                candidateFits =
-                    BG_CheckProne(
-                        ps->psClientNum, ps->psOrigin, ps->playerMaxs[0],
-                        30.0f, candidate, NULL, NULL, NULL,
-                        /* 0x3000d037 PUSH 0x1: skipInitialTrace */
-                        qtrue,
-                        ps->groundEntityNum != ENTITYNUM_NONE, NULL,
-                        traceFunc, NULL, qfalse, 45.0f, NULL) != 0;
+                candidateFits = BG_CheckProne(ps->psClientNum, ps->psOrigin, ps->playerMaxs[0], 30.0f, candidate, NULL, NULL, NULL,
+                                              /* 0x3000d037 PUSH 0x1: skipInitialTrace */
+                                              qtrue, ps->groundEntityNum != ENTITYNUM_NONE, NULL, traceFunc, NULL, qfalse, 45.0f, NULL) != 0;
             }
 
             if (candidateFits) {
@@ -291,20 +259,14 @@ candidate_search_done:
 
     correction = AngleNormalize180(ps->proneDirection - ps->viewAngles[1]);
 
-    if (correction != 0.0f &&
-        (ps->playerStateFlags & PMF_PRONE) != 0 &&
-        BG_PM_WEAPON_INFO(ps->currentWeapon)->weaponClass != WEAPCLASS_LMG) {
+    if (correction != 0.0f && (ps->playerStateFlags & PMF_PRONE) != 0 && BG_PM_WEAPON_INFO(ps->currentWeapon)->weaponClass != WEAPCLASS_LMG) {
         float candidateYaw = ps->proneDirection;
         qboolean maySearch = qtrue;
 
         for (;;) {
-            qboolean bodyFits = BG_CheckProneValid(
-                ps->psClientNum, ps->psOrigin, ps->playerMaxs[0], 30.0f,
-                candidateYaw, NULL, NULL, NULL,
-                /* 0x3000d10b PUSH 0x1: skipInitialTrace */
-                qtrue,
-                ps->groundEntityNum != ENTITYNUM_NONE, NULL, traceFunc, NULL,
-                qfalse, 45.0f, qfalse, NULL) != 0;
+            qboolean bodyFits = BG_CheckProneValid(ps->psClientNum, ps->psOrigin, ps->playerMaxs[0], 30.0f, candidateYaw, NULL, NULL, NULL,
+                                                   /* 0x3000d10b PUSH 0x1: skipInitialTrace */
+                                                   qtrue, ps->groundEntityNum != ENTITYNUM_NONE, NULL, traceFunc, NULL, qfalse, 45.0f, qfalse, NULL) != 0;
 
             if (bodyFits && BG_CheckProneTurned(ps, candidateYaw, traceFunc) != 0) {
                 ps->proneDirection = candidateYaw;
@@ -327,8 +289,7 @@ candidate_search_done:
             /* 0x3000d1c8..0x3000d1e7: the remaining delta is recomputed into the
              * SAME slot the next iteration's stop test and the candidate advance
              * read — correction is refreshed every failing iteration. */
-            correction = AngleNormalize180(
-                ps->proneDirection - ps->viewAngles[1]);
+            correction = AngleNormalize180(ps->proneDirection - ps->viewAngles[1]);
             if (!bodyFits) {
                 /* 0x3000d1f3..0x3000d20c: advances by the recomputed delta. */
                 candidateYaw = AngleNormalize360Accurate(candidateYaw + correction);
@@ -357,11 +318,8 @@ candidate_search_done:
         /* 0x3000d2f7..0x3000d308 skips only for > 1 or unordered; equality
          * remains on the softening path. */
         if (fabsf(previousCorrection) <= 1.0f) {
-            float commandCorrection = AngleNormalize180(
-                commandYaw - ps->viewAngles[1]);
-            if ((WIDE_FLOAT)commandCorrection *
-                    (WIDE_FLOAT)previousCorrection >
-                0.0L) {
+            float commandCorrection = AngleNormalize180(commandYaw - ps->viewAngles[1]);
+            if ((WIDE_FLOAT)commandCorrection * (WIDE_FLOAT)previousCorrection > 0.0L) {
                 float softened = previousCorrection * 0.98000002f;
                 ps->viewAngles[1] = AngleNormalize360Accurate(ps->viewAngles[1] + softened);
                 /* 0x3000d339..0x3000d37c: the 0.98 product overwrites the
@@ -373,8 +331,7 @@ candidate_search_done:
     }
 
     {
-        float pitchDelta = AngleNormalize180(
-            ps->proneTorsoPitch - ps->viewAngles[0]);
+        float pitchDelta = AngleNormalize180(ps->proneTorsoPitch - ps->viewAngles[0]);
         if (pitchDelta > 45.0f) {
             float excess = pitchDelta - 45.0f;
             PM_ADD_DELTA_ANGLE(ps, 0, excess);
@@ -387,8 +344,7 @@ candidate_search_done:
     }
 
 update_lean:
-    if (ps->pmType != PM_TYPE_UFO && ps->pmType != PM_TYPE_NOCLIP &&
-        ps->pmType != PM_TYPE_SPECTATOR) {
+    if (ps->pmType != PM_TYPE_UFO && ps->pmType != PM_TYPE_NOCLIP && ps->pmType != PM_TYPE_SPECTATOR) {
         PM_UpdateLean(ps, cmd, traceFunc);
     }
 }

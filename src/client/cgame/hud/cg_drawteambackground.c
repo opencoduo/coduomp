@@ -54,49 +54,32 @@
 // order in the machine code is h, w, y, x; written here in argument order since each
 // product is independent.
 
-void CG_DrawTeamBackground(int32_t team, float x, float y, float width, float height,
-                          float alpha)
+void CG_DrawTeamBackground(int32_t team, float x, float y, float width, float height, float alpha)
 {
     /* Local RGBA color: 0x3f800000 == 1.0f, 0x0 == 0.0f. */
-    float color[4];
+    vec4_t hcolor;
 
-    if (team == 1) {
+    hcolor[3] = alpha; /* caller alpha, stored as the raw float dword */
+    if (team == TEAM_AXIS) {
         /* Red team. */
-        color[0] = 1.0f;
-        color[2] = 0.0f;
-    } else if (team == 2) {
+        hcolor[0] = 1.0f;
+        hcolor[1] = 0.0f;
+        hcolor[2] = 0.0f;
+    } else if (team == TEAM_ALLIES) {
         /* Blue team. */
-        color[0] = 0.0f;
-        color[2] = 1.0f;
+        hcolor[0] = 0.0f;
+        hcolor[1] = 0.0f;
+        hcolor[2] = 1.0f;
     } else {
         /* No team background for any other value. */
         return;
     }
-    color[3] = alpha; /* caller alpha, stored as the raw float dword */
-    color[1] = 0.0f;
 
-    trap_R_SetColor(color);
+    trap_R_SetColor(hcolor);
 
-    /* Preserve the retail evaluation order: height, width, y, then x. Each
-     * x87 product is rounded once by its FSTP float argument slot. */
-    float scaledHeight = (float)(
-        (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)height);
-    float scaledWidth = (float)(
-        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)width);
-    float scaledY = (float)(
-        (WIDE_FLOAT)cgs.screenYScale * (WIDE_FLOAT)y);
-    float scaledX = (float)(
-        (WIDE_FLOAT)cgs.screenXScale * (WIDE_FLOAT)x);
+    /* CG_DrawPic forms each of the height, width, y and x products independently;
+     * each x87 product is rounded once by its FSTP float argument slot. */
+    CG_DrawPic(x, y, width, height, cgs.media.hudColorBar);
 
-    trap_R_DrawStretchPic(CG_FloatBits(scaledX),
-                          CG_FloatBits(scaledY),
-                          CG_FloatBits(scaledWidth),
-                          CG_FloatBits(scaledHeight),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(0.0f),
-                          CG_FloatBits(1.0f),
-                          CG_FloatBits(1.0f),
-                          cgs.media.hudColorBar);
-
-    trap_R_SetColor((const float *)0);
+    trap_R_SetColor(NULL);
 }

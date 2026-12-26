@@ -62,65 +62,62 @@ enum {
 
 void CG_DrawDisconnect(void)
 {
+    vec4_t color;
+    int32_t cmdNum;
+    usercmd_t cmd;
+    char *s;
+    int32_t textWidthRaw;
+    int32_t textWidth;
+    int32_t centeredWidth;
+    int32_t x;
+    qhandle_t icon;
+
     /* 0x30018a95..0x30018ab4: white RGBA at the local frame's +0x10..+0x1c.
      * 0x30018b69 later takes this exact local's address for CG_R_TEXT_PAINT. */
-    vec4_t textColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+    color[0] = 1.0f;
+    color[1] = 1.0f;
+    color[2] = 1.0f;
+    color[3] = 1.0f;
 
     /* 0x30018a93..0x30018ab5: EAX = trap_GetCurrentCmdNumber(). */
-    int32_t currentCmdNumber = coduo_int32_from_bits(
-        (uint32_t)trap_GetCurrentCmdNumber());
+    cmdNum = coduo_int32_from_bits((uint32_t)trap_GetCurrentCmdNumber() - (uint32_t)(CMD_BACKUP - 1));
 
     /* 0x30018abb..0x30018ac6: fetch the oldest still-buffered usercmd into `cmd`.
      * The buffer's first dword is the cmd's commandTime. */
-    usercmd_t cmd;
-    trap_GetUserCmd(coduo_int32_from_bits((uint32_t)currentCmdNumber - (uint32_t)(CMD_BACKUP - 1)), &cmd);
-    int32_t cmdServerTime = cmd.commandTime; /* [ESP+0x30] = &cmd.commandTime */
+    trap_GetUserCmd(cmdNum, &cmd); /* [ESP+0x30] = &cmd.commandTime */
 
     /* 0x30018acc..0x30018aea: draw only when the oldest buffered cmd is newer than the
      * last applied command time and not ahead of the current game clock. */
-    if (cmdServerTime <= cg.snap->ps.commandTime) {   /* JLE 0x30018bba */
-        return;
-    }
-    if (cmdServerTime > cg.time) {  /* JG  0x30018bba */
+    if (cmd.commandTime <= cg.snap->ps.commandTime   /* JLE 0x30018bba */
+        || cmd.commandTime > cg.time) {              /* JG  0x30018bba */
         return;
     }
 
     /* 0x30018af1..0x30018b00: localized "connection interrupted" label. domain=EAX,
      * reference=ECX per CG_SafeTranslateString_Internal's register ABI. */
-    char *text = CG_SafeTranslateString_Internal(cg_localizationContext,
-                                    cg_connectionInterruptedLocalizationKey);
+    s = CG_SafeTranslateString_Internal(cg_localizationContext, cg_connectionInterruptedLocalizationKey);
 
     /* 0x30018b02..0x30018b34: measure the label. trap 52 returns the rendered pixel
-     * width in EAX for (text, 0, 1/3f, 0). */
-    int32_t textWidthRaw = coduo_int32_from_bits((uint32_t)cgame_syscall(
-        CG_R_TEXT_WIDTH,
-        (intptr_t)text,
-        0,
-        CG_FloatBits(CG_DISCONNECT_TEXT_SCALE),
-        0));
+     * width in EAX for (s, 0, 1/3f, 0). */
+    textWidthRaw = coduo_int32_from_bits(
+        (uint32_t)cgame_syscall(CG_R_TEXT_WIDTH, (intptr_t)s, 0, CG_FloatBits(CG_DISCONNECT_TEXT_SCALE), 0));
 
     /* 0x30018b38..0x30018b60: feed the integer width through _ftol2 (FILD width;
      * truncation is therefore an identity for every int32_t input) and
      * center it in the 640-wide virtual screen. The SAR-by-1 after CDQ/SUB is a signed
      * divide-by-2 rounding toward zero. 0x30018b38 FILD feeds _ftol2 (0x30018b3c)
      * directly with no FSTP DWORD, so the width enters exact -- no (float) cast. */
-    int32_t textWidth = coduo_fp_to_i32_extended(textWidthRaw);
-    int32_t centeredWidth = coduo_int32_from_bits(640u - (uint32_t)textWidth);
-    int32_t x = centeredWidth / 2;
+    textWidth = coduo_fp_to_i32_extended(textWidthRaw);
+    centeredWidth = coduo_int32_from_bits(640u - (uint32_t)textWidth);
+    x = centeredWidth / 2;
 
     /* 0x30018b48..0x30018b7d: draw the centered label at y=100 with scale 1/3.
      * Args mirror the trap-54 text/draw shape:
      *   (xFloat, yFloat, 0, scale, &scratch, text, 0, 0, style). */
     cgame_syscall(CG_R_TEXT_PAINT,
                   CG_FloatBits((float)x),          /* FILD x; FSTP -> float bits */
-                  CG_FloatBits(CG_DISCONNECT_TEXT_Y),
-                  0,
-                  CG_FloatBits(CG_DISCONNECT_TEXT_SCALE),
-                  (intptr_t)&textColor[0],
-                  (intptr_t)text,
-                  0,
-                  0,
-                  CG_DISCONNECT_TEXT_STYLE);
+                  CG_FloatBits(CG_DISCONNECT_TEXT_Y), 0, CG_FloatBits(CG_DISCONNECT_TEXT_SCALE), (intptr_t)&color[0],
+                  (intptr_t)s, 0, 0, CG_DISCONNECT_TEXT_STYLE);
 
     /* 0x30018b83..0x30018b8f: blink — hide the icon while cg.time bit 0x200 is set. */
     if (cg.time & CG_DISCONNECT_BLINK_MASK) { /* JNZ 0x30018bba */
@@ -128,8 +125,6 @@ void CG_DrawDisconnect(void)
     }
 
     /* 0x30018b91..0x30018bb7: register and draw the connection-lost net icon. */
-    qhandle_t icon = trap_R_RegisterShader(cg_connectionInterruptedIconPath,
-                                              CG_DISCONNECT_ICON_FLAG);
-    CG_DrawPic(CG_DISCONNECT_ICON_X, CG_DISCONNECT_ICON_Y,
-               CG_DISCONNECT_ICON_W, CG_DISCONNECT_ICON_H, icon);
+    icon = trap_R_RegisterShader(cg_connectionInterruptedIconPath, CG_DISCONNECT_ICON_FLAG);
+    CG_DrawPic(CG_DISCONNECT_ICON_X, CG_DISCONNECT_ICON_Y, CG_DISCONNECT_ICON_W, CG_DISCONNECT_ICON_H, icon);
 }

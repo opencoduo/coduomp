@@ -76,28 +76,18 @@
 // reconstructed as `float` and forwarded as raw bits — exactly as the rest of the
 // CG_R_TEXT_PAINT emitter family does.
 
-void CG_DrawGameType(rectDef_t *obj /* EAX */,
-                     intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3)
+void CG_DrawGameType(rectDef_t *rect /* EAX */, intptr_t font, intptr_t scale, intptr_t color, intptr_t textStyle)
 {
     /* 0x30031c53..0x30031c58 loads h, snapshots the raw x dword, then adds y.
      * Keeping x after the completed sum would change the retail memory-access
      * order for this register-passed object. */
-    const float height = obj->h;
-    const int32_t xBits = CG_FloatBits(obj->x);
-    float sum = height + obj->y;
+    const float height = rect->h;
+    const int32_t xBits = CG_FloatBits(rect->x);
+    float sum = height + rect->y;
     int32_t sumBits;
 
     /* the sum is forwarded through a plain 32-bit syscall slot as its bit pattern */
     memcpy(&sumBits, &sum, sizeof(sumBits));
 
-    cgame_syscall(CG_R_TEXT_PAINT,
-                  xBits,
-                  sumBits,
-                  arg0,
-                  arg1,
-                  arg2,
-                  (intptr_t)cgs.gametype,
-                  0,
-                  0,
-                  arg3);
+    cgame_syscall(CG_R_TEXT_PAINT, xBits, sumBits, font, scale, color, (intptr_t)cgs.gametype, 0, 0, textStyle);
 }

@@ -66,79 +66,67 @@
  * begins at the typed leanAmount member (+0x3e0) of each element — same overlay the
  * non-smoothed sibling CG_CalcEntityLerpPositions writes. */
 
-void CG_InterpolateEntityPosition(centity_t *entity /* ESI */)
+void CG_InterpolateEntityPosition(centity_t *cent /* ESI */)
 {
-    /* Same physical centity, currentState/nextState trajectory view. */
-    centity_t *state = (centity_t *)entity;
-    float frac = cg.frameInterpolation;
+    /* cent is used directly for its currentState/nextState trajectory view of
+     * the same physical centity. */
+    vec3_t current, next;
+    float f;
+    clientInfo_t *ci;
+
+    f = cg.frameInterpolation;
 
     /* 0x30021bc7..0x30021c2d: blend the position. Evaluate currentState.pos at the
      * current snapshot's serverTime and nextState.pos at the next snapshot's
      * serverTime into two scratch vec3s, then plain-lerp component-wise. */
-    vec3_t posA;
-    vec3_t posB;
-    BG_EvaluateTrajectory(&state->currentState.pos, cg.snap->serverTime, posA);          /* 0x30021bce */
-    BG_EvaluateTrajectory(&state->nextState.pos, cg.nextSnap->serverTime, posB);  /* 0x30021be5 */
-    entity->lerpOrigin[0] = (float)(
-        ((WIDE_FLOAT)posB[0] - (WIDE_FLOAT)posA[0]) *
-            (WIDE_FLOAT)frac +
-        (WIDE_FLOAT)posA[0]);                                  /* +0x208 */
-    entity->lerpOrigin[1] = (float)(
-        ((WIDE_FLOAT)posB[1] - (WIDE_FLOAT)posA[1]) *
-            (WIDE_FLOAT)frac +
-        (WIDE_FLOAT)posA[1]);                                  /* +0x20c */
-    entity->lerpOrigin[2] = (float)(
-        ((WIDE_FLOAT)posB[2] - (WIDE_FLOAT)posA[2]) *
-            (WIDE_FLOAT)frac +
-        (WIDE_FLOAT)posA[2]);                                  /* +0x210 */
+    BG_EvaluateTrajectory(&cent->currentState.pos, cg.snap->serverTime, current);     /* 0x30021bce */
+    BG_EvaluateTrajectory(&cent->nextState.pos, cg.nextSnap->serverTime, next);       /* 0x30021be5 */
+    cent->lerpOrigin[0] = (float)(((WIDE_FLOAT)next[0] - (WIDE_FLOAT)current[0]) * (WIDE_FLOAT)f + (WIDE_FLOAT)current[0]); /* +0x208 */
+    cent->lerpOrigin[1] = (float)(((WIDE_FLOAT)next[1] - (WIDE_FLOAT)current[1]) * (WIDE_FLOAT)f + (WIDE_FLOAT)current[1]); /* +0x20c */
+    cent->lerpOrigin[2] = (float)(((WIDE_FLOAT)next[2] - (WIDE_FLOAT)current[2]) * (WIDE_FLOAT)f + (WIDE_FLOAT)current[2]); /* +0x210 */
 
     /* 0x30021c33..0x30021c98: blend the angles via short-way LerpAngle. Evaluate
      * currentState.apos and nextState.apos at the same two snapshot times, reusing
      * the same scratch buffers. */
-    vec3_t angA;
-    vec3_t angB;
-    BG_EvaluateTrajectory(&state->currentState.apos, cg.snap->serverTime, angA);         /* 0x30021c3c */
-    BG_EvaluateTrajectory(&state->nextState.apos, cg.nextSnap->serverTime, angB); /* 0x30021c53 */
-    entity->lerpAngles[0] = LerpAngle(angA[0], angB[0], frac);        /* 0x30021c67 -> +0x214 */
-    entity->lerpAngles[1] = LerpAngle(angA[1], angB[1], frac);        /* 0x30021c7d -> +0x218 */
-    entity->lerpAngles[2] = LerpAngle(angA[2], angB[2], frac);        /* 0x30021c93 -> +0x21c */
+    BG_EvaluateTrajectory(&cent->currentState.apos, cg.snap->serverTime, current);    /* 0x30021c3c */
+    BG_EvaluateTrajectory(&cent->nextState.apos, cg.nextSnap->serverTime, next);      /* 0x30021c53 */
+    cent->lerpAngles[0] = LerpAngle(current[0], next[0], f);        /* 0x30021c67 -> +0x214 */
+    cent->lerpAngles[1] = LerpAngle(current[1], next[1], f);        /* 0x30021c7d -> +0x218 */
+    cent->lerpAngles[2] = LerpAngle(current[2], next[2], f);        /* 0x30021c93 -> +0x21c */
 
     /* 0x30021c9e/0x30021ca7: only player entities publish the shared view-angle block.
      * The gate reads nextState.eType (+0xf8), the incoming-snapshot entity type. */
-    if (state->nextState.eType == ET_PLAYER) {
+    if (cent->nextState.eType == ET_PLAYER) {
         /* 0x30021cac..0x30021cc4: index bgs.clientinfo[nextState.clientNum]
          * (stride 0x4d0), then step to its cgLerpAngleBlock_t at +0x3e0. */
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        int32_t clientNum = state->nextState.clientNum;
+        int32_t clientNum = cent->nextState.clientNum;
+        float currentLeanFraction;
+        float nextLeanFraction;
+
         if ((uint32_t)clientNum >= (uint32_t)MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_InterpolateEntityPosition: "
-                      "invalid client number %i",
-                      clientNum);
+            Com_Error(ERR_DROP, "\x15" "CG_InterpolateEntityPosition: " "invalid client number %i", clientNum);
             return;
         }
-        clientInfo_t *clientInfo = &bgs.clientinfo[clientNum];
-        cgLerpAngleBlock_t *block =
-            (cgLerpAngleBlock_t *)(void *)&clientInfo->leanAmount;
+        ci = &bgs.clientinfo[clientNum];
 
         /* 0x30021cca: leanAmount blends the current/next lean scalars short-way. */
-        block->leanAmount = LerpAngle(state->currentState.leanValue, state->nextState.leanAmount, frac); /* +0x3e0 */
+        ci->leanAmount = LerpAngle(cent->currentState.leanValue, cent->nextState.leanAmount, f); /* +0x3e0 */
         /* 0x30021cd6..0x30021cf4: publish the just-computed axis angles. */
-        memcpy(&block->viewPitch, entity->lerpAngles, sizeof(entity->lerpAngles));
+        memcpy(&ci->viewPitch, &cent->lerpAngles[0], sizeof(ci->viewPitch));
+        memcpy(&ci->viewYaw, &cent->lerpAngles[1], sizeof(ci->viewYaw));
+        memcpy(&ci->viewRoll, &cent->lerpAngles[2], sizeof(ci->viewRoll));
 
         /* 0x30021d02/0x30021d08: zero lerpAngles[0] and [2] on the centity
          * (leaving [1] intact), matching the non-smoothed sibling's post-publish clear. */
         /* The current leanf dword is loaded before the two zero stores; the next
          * leanf dword is loaded after them. */
-        float currentLeanFraction;
-        memcpy(&currentLeanFraction, &state->currentState.leanf, sizeof(currentLeanFraction));
-        entity->lerpAngles[0] = 0.0f;
-        entity->lerpAngles[2] = 0.0f;
-        float nextLeanFraction;
-        memcpy(&nextLeanFraction, &state->nextState.leanf, sizeof(nextLeanFraction));
+        memcpy(&currentLeanFraction, &cent->currentState.leanf, sizeof(currentLeanFraction));
+        cent->lerpAngles[0] = 0.0f;
+        cent->lerpAngles[2] = 0.0f;
+        memcpy(&nextLeanFraction, &cent->nextState.leanf, sizeof(nextLeanFraction));
 
         /* 0x30021d16: leanFraction blends the current/next lean-fraction scalars. */
-        block->leanFraction =
-            LerpAngle(currentLeanFraction, nextLeanFraction, frac); /* +0x3e4 */
+        ci->leanFraction = LerpAngle(currentLeanFraction, nextLeanFraction, f); /* +0x3e4 */
     }
 }

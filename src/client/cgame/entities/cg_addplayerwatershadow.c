@@ -80,75 +80,79 @@
 
 void CG_PlayerSplash(centity_t *cent)
 {
-    vec3_t     probeBelow;   /* origin, 24u down: must be in water   */
-    vec3_t     probeAbove;   /* origin, 32u up:   must be in air      */
-    trace_t trace; /* water-surface trace result           */
+    vec3_t     start, end;   /* start: origin, 32u up: must be in air; end: origin, 24u down: must be in water */
+    trace_t    trace;        /* water-surface trace result           */
+    int32_t    contents;
     polyVert_t verts[4];     /* the flat surface quad                 */
-    int32_t    contentsBelow;
-    int32_t    contentsAbove;
 
-    if (cg_shadows.integer == 0)
+    if (!cg_shadows.integer)
         return;
 
     /* Probe just below the entity origin: require water there. */
-    probeBelow[0] = cent->lerpOrigin[0];
-    probeBelow[1] = cent->lerpOrigin[1];
-    probeBelow[2] = cent->lerpOrigin[2] - 24.0f;
-    contentsBelow = coduo_int32_from_bits((uint32_t)trap_CM_PointContents(probeBelow, 0));
-    if ((contentsBelow & (int32_t)CONTENTS_WATER) == 0)
+    end[0] = cent->lerpOrigin[0];
+    end[1] = cent->lerpOrigin[1];
+    end[2] = cent->lerpOrigin[2] - 24.0f;
+    contents = coduo_int32_from_bits((uint32_t)trap_CM_PointContents(end, 0));
+    if (!(contents & (int32_t)CONTENTS_WATER))
         return;
 
     /* Probe above the entity origin: require open air (no water, no solid) there. */
-    probeAbove[0] = cent->lerpOrigin[0];
-    probeAbove[1] = cent->lerpOrigin[1];
-    probeAbove[2] = cent->lerpOrigin[2] + 32.0f;
-    contentsAbove = coduo_int32_from_bits((uint32_t)trap_CM_PointContents(probeAbove, 0));
-    if ((contentsAbove &
-         (int32_t)(CONTENTS_WATER | CG_WATER_SHADOW_CONTENTS_SOLID)) != 0)
+    start[0] = cent->lerpOrigin[0];
+    start[1] = cent->lerpOrigin[1];
+    start[2] = cent->lerpOrigin[2] + 32.0f;
+    contents = coduo_int32_from_bits((uint32_t)trap_CM_PointContents(start, 0));
+    if (contents & (int32_t)(CONTENTS_WATER | CG_WATER_SHADOW_CONTENTS_SOLID))
         return;
 
     /* Trace from the air point down to the water point to find the surface hit. */
-    cgame_syscall(CG_CM_BOX_TRACE, (intptr_t)&trace,
-                  (intptr_t)probeAbove,
-                  (intptr_t)probeBelow, 0, 0, 0, 0x20);
+    trap_CM_BoxTrace(&trace, start, end, NULL, NULL, 0, CONTENTS_WATER);
 
     /* A full 1.0 fraction means the trace reached the far end with no surface hit. */
     if (trace.fraction == doubleOne)
         return;
 
     /* Four corners of a 64x64 horizontal quad centered on the surface hit, sharing the
-     * hit Z. The Z is copied as the raw endpos dword into each vertex (bit-identical). */
+     * hit Z. The Z is copied as the raw endpos dword into each vertex (bit-identical).
+     * Opaque white modulate on every vertex (four 0xff bytes = 0xffffffff). */
     verts[0].xyz[0] = trace.endpos[0] - 32.0f;
     verts[0].xyz[1] = trace.endpos[1] - 32.0f;
     verts[0].xyz[2] = trace.endpos[2];
     verts[0].st[0] = 0.0f;
     verts[0].st[1] = 0.0f;
+    verts[0].modulate[0] = 255;
+    verts[0].modulate[1] = 255;
+    verts[0].modulate[2] = 255;
+    verts[0].modulate[3] = 255;
 
     verts[1].xyz[0] = trace.endpos[0] - 32.0f;
     verts[1].xyz[1] = trace.endpos[1] + 32.0f;
     verts[1].xyz[2] = trace.endpos[2];
     verts[1].st[0] = 0.0f;
     verts[1].st[1] = 1.0f;
+    verts[1].modulate[0] = 255;
+    verts[1].modulate[1] = 255;
+    verts[1].modulate[2] = 255;
+    verts[1].modulate[3] = 255;
 
     verts[2].xyz[0] = trace.endpos[0] + 32.0f;
     verts[2].xyz[1] = trace.endpos[1] + 32.0f;
     verts[2].xyz[2] = trace.endpos[2];
     verts[2].st[0] = 1.0f;
     verts[2].st[1] = 1.0f;
+    verts[2].modulate[0] = 255;
+    verts[2].modulate[1] = 255;
+    verts[2].modulate[2] = 255;
+    verts[2].modulate[3] = 255;
 
     verts[3].xyz[0] = trace.endpos[0] + 32.0f;
     verts[3].xyz[1] = trace.endpos[1] - 32.0f;
     verts[3].xyz[2] = trace.endpos[2];
     verts[3].st[0] = 1.0f;
     verts[3].st[1] = 0.0f;
-
-    /* Opaque white modulate on every vertex (four 0xff bytes = 0xffffffff). */
-    for (int32_t i = 0; i < 4; ++i) {
-        verts[i].modulate[0] = 0xff;
-        verts[i].modulate[1] = 0xff;
-        verts[i].modulate[2] = 0xff;
-        verts[i].modulate[3] = 0xff;
-    }
+    verts[3].modulate[0] = 255;
+    verts[3].modulate[1] = 255;
+    verts[3].modulate[2] = 255;
+    verts[3].modulate[3] = 255;
 
     trap_R_AddPolyToScene((int32_t)cgs.media.wakeMarkShader, 4, verts);
 }

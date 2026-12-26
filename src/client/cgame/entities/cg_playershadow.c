@@ -83,15 +83,15 @@
 
 qboolean CG_PlayerShadow(float *shadowPlane, centity_t *cent)
 {
-    trace_t traceResult;
-    vec3_t            traceStart;
-    float             alpha0;
-    float             dist;
+    vec3_t end;
+    trace_t trace;
+    float alpha;
+    float dist;
     /* long double: neither fade ramp is stored. Both legs run from the FLD of
-     * dist ([ESP+0x8]) straight through the FMUL by alpha0 at 0x30032d51 with
+     * dist ([ESP+0x8]) straight through the FMUL by alpha at 0x30032d51 with
      * no intermediate float store; the single rounding is the FSTP at
      * 0x30032d63 that materializes the CG_ImpactMark red/green/blue argument. */
-    WIDE_FLOAT       scale;
+    WIDE_FLOAT fade;
 
     *shadowPlane = 0.0f;
 
@@ -99,60 +99,54 @@ qboolean CG_PlayerShadow(float *shadowPlane, centity_t *cent)
         return qfalse;
 
     /* Trace straight down from the entity origin (Z dropped by 64) to find ground. */
-    traceStart[0] = cent->lerpOrigin[0];
-    traceStart[1] = cent->lerpOrigin[1];
-    traceStart[2] = cent->lerpOrigin[2] - 64.0f;
+    end[0] = cent->lerpOrigin[0];
+    end[1] = cent->lerpOrigin[1];
+    end[2] = cent->lerpOrigin[2] - 64.0f;
 
-    cgame_syscall(CG_CM_BOX_TRACE, (intptr_t)&traceResult,
-                  (intptr_t)cent->lerpOrigin,
-                  (intptr_t)traceStart, 0, 0, 0, 0x2810011);
+    trap_CM_BoxTrace(&trace, cent->lerpOrigin, end, 0, 0, 0, 0x2810011);
 
     /* No hit at fraction 1.0, and reject the degenerate zero-fraction result. */
-    if (traceResult.fraction == doubleOne)
-        return qfalse;
-    if (traceResult.fraction == 0.0f)
+    if (trace.fraction == doubleOne || trace.fraction == 0.0f)
         return qfalse;
 
     /* Report the shadow plane one unit above the ground hit. */
-    *shadowPlane = traceResult.endpos[2] + 1.0f;
+    *shadowPlane = trace.endpos[2] + 1.0f;
 
     /* Only the blob-shadow mode (== 1) draws a decal; higher modes fall through. */
     if (cg_shadows.integer != 1)
         return qtrue;
 
     /* EF_DEAD suppresses the blob shadow for this entity. */
-    if ((cent->currentState.eFlags & EF_DEAD) != 0)
+    if (cent->currentState.eFlags & EF_DEAD)
         return qfalse;
 
-    alpha0 = 1.0f - traceResult.fraction;
+    alpha = 1.0f - trace.fraction;
 
     dist = VectorDistance(cg.snap->ps.psOrigin, cent->lerpOrigin);
 
     /* Distance fade to the local player camera: invisible past 1024, full-strength
      * ramp between the near/mid radii, ramp back down to the cull radius. */
     /* 0x30032cfe..0x30032d09 tests C0|C3 and returns on any nonzero
-     * result.  That is ordered <= and unordered, not an ordinary C <=
-     * comparison (which would reject NaN). */
-    if (!(dist > 250.0f)) {
-        return qtrue;
-    } else if (dist < 512.0) {
-        scale = ((WIDE_FLOAT)dist - 250.0L) *
-                (WIDE_FLOAT)0.0038167938931297709;
-    } else if (dist > 1024.0) {
-        /* 0x30032d36 test ah,0x41 / 0x30032d39 je: the far cull is taken only when
-         * C0=0 AND C3=0, i.e. dist STRICTLY > 1024.0. At dist == 1024.0 (C3=1) the
-         * binary falls through to the ramp-down leg (scale = 1 - (1024-512)/512 = 0)
-         * and still draws the mark / returns qtrue. A prior pass used >= 1024.0. */
-        return qfalse;
-    } else {
-        scale = 1.0L - ((WIDE_FLOAT)dist - 512.0L) * 0.001953125L;
+     * result.  That is ordered <= and unordered, so the mark is drawn only
+     * when dist > 250.0f is true (a NaN dist skips it and returns qtrue). */
+    if (dist > 250.0f) {
+        if (dist < 512.0) {
+            fade = ((WIDE_FLOAT)dist - 250.0L) * (WIDE_FLOAT)0.0038167938931297709;
+        } else if (dist > 1024.0) {
+            /* 0x30032d36 test ah,0x41 / 0x30032d39 je: the far cull is taken only when
+             * C0=0 AND C3=0, i.e. dist STRICTLY > 1024.0. At dist == 1024.0 (C3=1) the
+             * binary falls through to the ramp-down leg (fade = 1 - (1024-512)/512 = 0)
+             * and still draws the mark / returns qtrue. A prior pass used >= 1024.0. */
+            return qfalse;
+        } else {
+            fade = 1.0L - ((WIDE_FLOAT)dist - 512.0L) * 0.001953125L;
+        }
+
+        fade = fade * alpha;
+
+        CG_ImpactMark(cgs.media.shadowMarkShader, trace.endpos, trace.normal, 0.0f, fade, fade, fade, 1.0f, qfalse,
+                      16.0f, 1, -1);
     }
-
-    scale = scale * alpha0;
-
-    CG_ImpactMark(cgs.media.shadowMarkShader, traceResult.endpos,
-                  traceResult.normal,
-                  0.0f, scale, scale, scale, 1.0f, qfalse, 16.0f, 1, -1);
 
     return qtrue;
 }

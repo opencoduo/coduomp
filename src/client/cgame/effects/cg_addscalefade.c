@@ -89,7 +89,15 @@
  */
 void CG_AddScaleFade(localEntity_t *le)
 {
-    refEntity_t *re = &le->refEntity;
+    refEntity_t *re;
+    int32_t remaining;
+    WIDE_FLOAT phase;
+    WIDE_FLOAT dx;
+    WIDE_FLOAT dy;
+    WIDE_FLOAT dz;
+    WIDE_FLOAT dist;
+
+    re = &le->refEntity;
 
     /* Remaining-life fraction P scaled by lifeRate (a 1/lifespan rate).
      * 0x3002ac2f..0x3002ac39: FILD; FMUL lifeRate; FLD ST0 — the product is
@@ -99,9 +107,8 @@ void CG_AddScaleFade(localEntity_t *le)
      * into the FMUL with no FSTP DWORD, so it enters exact. Under -std=c11 an
      * explicit (float) really rounds (fildl/fstps/flds) and would diverge once
      * |endTime - cg.time| exceeds 2^24 ms (~4.66 h of uptime). */
-    int32_t remaining = coduo_wrap_sub_i32(le->endTime, cg.time);
-    WIDE_FLOAT phase =
-        (WIDE_FLOAT)remaining * (WIDE_FLOAT)le->lifeRate;
+    remaining = coduo_wrap_sub_i32(le->endTime, cg.time);
+    phase = (WIDE_FLOAT)remaining * (WIDE_FLOAT)le->lifeRate;
 
     /* Only the alpha channel is packed from the fade (0..255, wrapped by the byte store).
      * The 255.0f multiplier is the shared .rdata float at 0x3007bd64. */
@@ -110,7 +117,7 @@ void CG_AddScaleFade(localEntity_t *le)
     /* Grow the sprite radius from 8 toward le->radius + 8, unless the no-radius flag is set.
      * FLD 1.0f (const 0x3007bce0) and FADD 8.0f (const 0x3007be08) — both are shared
      * .rdata float constants, written here in natural form. */
-    if ((le->leFlags & LEF_SCALE_FADE_NO_RADIUS) == 0) {
+    if (!(le->leFlags & LEF_SCALE_FADE_NO_RADIUS)) {
         re->radius = (1.0f - phase) * le->radius + 8.0f;
     }
 
@@ -120,44 +127,40 @@ void CG_AddScaleFade(localEntity_t *le)
      * le->radius — stays in 80-bit st registers with NO float store, so the
      * locals are long double (BoxOnPlaneSide precedent); float locals would
      * round before the cull compare. */
-    WIDE_FLOAT dx =
-        (WIDE_FLOAT)re->origin[0] - (WIDE_FLOAT)cg.refdef.vieworg[0];
-    WIDE_FLOAT dy =
-        (WIDE_FLOAT)re->origin[1] - (WIDE_FLOAT)cg.refdef.vieworg[1];
-    WIDE_FLOAT dz =
-        (WIDE_FLOAT)re->origin[2] - (WIDE_FLOAT)cg.refdef.vieworg[2];
-    WIDE_FLOAT dist = coduo_x87_sqrtl(
-        dz * dz + dy * dy + dx * dx);
+    dx = (WIDE_FLOAT)re->origin[0] - (WIDE_FLOAT)cg.refdef.vieworg[0];
+    dy = (WIDE_FLOAT)re->origin[1] - (WIDE_FLOAT)cg.refdef.vieworg[1];
+    dz = (WIDE_FLOAT)re->origin[2] - (WIDE_FLOAT)cg.refdef.vieworg[2];
+    dist = coduo_x87_sqrtl(dz * dz + dy * dy + dx * dx);
 
-    if (!(dist < (WIDE_FLOAT)le->radius)) {
-        /* Camera is outside the sprite radius: submit it to the scene. */
-        trap_R_AddRefEntityToScene(re);
+    if (dist < (WIDE_FLOAT)le->radius) {
+        /*
+         * dist < le->radius: retire the sprite. Inlined CG_FreeLocalEntity(le) —
+         * unlink from the active list and push onto the free list. The list-integrity
+         * assert fires when le->prev is NULL (the entity is not actually linked).
+         */
+        if (!le->prev) {
+            CG_Error(cg_freeLocalEntityInactiveErrorMessage);
+        }
+        {
+            uint32_t countBits = (uint32_t)cg_numLocalEntities; /* 0x3002acb7 */
+            localEntity_t *linkNext = le->next;                 /* 0x3002acbc */
+            localEntity_t *linkPrev = le->prev;                 /* 0x3002acbf */
+            localEntity_t *freeHead;
+
+            linkPrev->next = linkNext;                          /* 0x3002acc1 */
+            linkPrev = le->prev;                                /* 0x3002acc4 */
+            freeHead = cg_freeLocalEntities;                     /* 0x3002acc6 */
+            cg_numLocalEntities = coduo_int32_from_bits(countBits - 1u); /* accc..cd */
+            linkNext = le->next;                                /* 0x3002acd2 */
+            linkNext->prev = linkPrev;                          /* 0x3002acd5 */
+            /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+            le->prev = NULL;
+            le->next = freeHead;
+        }
+        cg_freeLocalEntities = le;
         return;
     }
 
-    /*
-     * dist < le->radius: retire the sprite. Inlined CG_FreeLocalEntity(le) —
-     * unlink from the active list and push onto the free list. The list-integrity
-     * assert fires when le->prev is NULL (the entity is not actually linked).
-     */
-    if (le->prev == 0) {
-        CG_Error(cg_freeLocalEntityInactiveErrorMessage);
-    }
-    {
-        uint32_t countBits = (uint32_t)cg_numLocalEntities; /* 0x3002acb7 */
-        localEntity_t *linkNext = le->next;                 /* 0x3002acbc */
-        localEntity_t *linkPrev = le->prev;                 /* 0x3002acbf */
-        localEntity_t *freeHead;
-
-        linkPrev->next = linkNext;                          /* 0x3002acc1 */
-        linkPrev = le->prev;                                /* 0x3002acc4 */
-        freeHead = cg_freeLocalEntities;                     /* 0x3002acc6 */
-        cg_numLocalEntities = coduo_int32_from_bits(countBits - 1u); /* accc..cd */
-        linkNext = le->next;                                /* 0x3002acd2 */
-        linkNext->prev = linkPrev;                          /* 0x3002acd5 */
-        /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        le->prev = NULL;
-        le->next = freeHead;
-    }
-    cg_freeLocalEntities = le;
+    /* Camera is outside the sprite radius: submit it to the scene. */
+    trap_R_AddRefEntityToScene(re);
 }

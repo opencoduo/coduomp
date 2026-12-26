@@ -56,69 +56,54 @@
 
 void CG_General(centity_t *cent /* EBX */)
 {
-    refEntity_t re;
+    refEntity_t ent;
+    entityState_t *s1;
     struct DObj_s *dobj;
 
+    s1 = &cent->currentState;
+
     /* 0x3001e448: MOV AL,[EBX+8]; TEST AL,AL; JS -> low byte's sign bit = eFlags bit 7. */
-    if (cent->currentState.eFlags & EF_NODRAW)
+    if (s1->eFlags & EF_NODRAW)
         return;
 
     /* 0x3001e455: MOV EAX,[EBX+0x90]; MOV ECX,[EAX*4+0x304480e4]. The table base
      * is cgs.gameModels[0], proven by its registration loop and vmMain command 10. */
-    int32_t modelIndex = cent->currentState.modelIndex;
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    if ((uint32_t)modelIndex >= (uint32_t)CS_MODELS_COUNT) {
-        Com_Error(ERR_DROP,
-                  "\x15" "CG_General: invalid model index %i",
-                  modelIndex);
+    if ((uint32_t)s1->modelIndex >= (uint32_t)CS_MODELS_COUNT) {
+        Com_Error(ERR_DROP, "\x15" "CG_General: invalid model index %i", s1->modelIndex);
         return;
     }
-    qhandle_t modelHandle = cgs.gameModels[modelIndex];
-    int32_t eType = cent->currentState.eType;
-    int32_t entityNum = cent->currentState.number;
-    CG_PreProcess_GetDObj(entityNum, eType, modelHandle);
+    CG_PreProcess_GetDObj(s1->number, s1->eType, cgs.gameModels[s1->modelIndex]);
 
     /* 0x3001e46e: handle = (int32_t)cgame_syscall(CG_DOBJ_GET_HANDLE, cent->currentState.number). */
-    entityNum = cent->currentState.number;
-    dobj = trap_GetDObj(entityNum);
+    dobj = trap_GetDObj(s1->number);
     /* 0x3001e481: TEST ESI,ESI; JZ -> no DObj skeleton, nothing to draw. */
-    if (dobj == NULL)
+    if (!dobj)
         return;
 
+    /* 0x3001e48b..: build the render entity. REP STOSD zeroes 0x9c bytes = sizeof(ent). */
+    memset(&ent, 0, sizeof(ent));
+
     /* 0x3001e485 snapshots Z before the REP clear. The later X/Y loads and all six
-     * destination writes are raw dword MOVs, so keep their bit patterns and their
-     * exact publication order rather than expressing this as two vector copies. */
-    uint32_t zBits;
-    memcpy(&zBits, &cent->lerpOrigin[2], sizeof(zBits));
+     * destination writes are raw dword MOVs, so keep their bit patterns rather
+     * than copying the components through float values. */
+    memcpy(ent.origin, cent->lerpOrigin, sizeof(ent.origin));
+    memcpy(ent.oldorigin, cent->lerpOrigin, sizeof(ent.oldorigin));
 
-    /* 0x3001e48b..: build the render entity. REP STOSD zeroes 0x9c bytes = sizeof(re). */
-    memset(&re, 0, sizeof(re));
-
-    uint32_t xBits;
-    uint32_t yBits;
-    memcpy(&xBits, &cent->lerpOrigin[0], sizeof(xBits));
-    memcpy(&yBits, &cent->lerpOrigin[1], sizeof(yBits));
-    memcpy(&re.origin[0], &xBits, sizeof(xBits));
-    memcpy(&re.origin[2], &zBits, sizeof(zBits));
-    memcpy(&re.oldorigin[0], &xBits, sizeof(xBits));
-    memcpy(&re.oldorigin[2], &zBits, sizeof(zBits));
-    memcpy(&re.origin[1], &yBits, sizeof(yBits));
-    memcpy(&re.oldorigin[1], &yBits, sizeof(yBits));
-
-    /* 0x3001e4b4/0x3001e4ba/0x3001e4c6: axis = AnglesToAxisNegRight(re.axis,
-     * cent->lerpAngles). EAX = &re.axis, EDX = &cent->lerpAngles. */
-    AnglesToAxisNegRight(re.axis, cent->lerpAngles);
+    /* 0x3001e4b4/0x3001e4ba/0x3001e4c6: axis = AnglesToAxisNegRight(ent.axis,
+     * cent->lerpAngles). EAX = &ent.axis, EDX = &cent->lerpAngles. */
+    AnglesToAxisNegRight(ent.axis, cent->lerpAngles);
 
     /* 0x3001e4d1/0x3001e4d8/0x3001e4df: DObj handle, owning centity, and reType. */
-    re.dobj = dobj;
-    re.owner = cent;
-    re.reType = RT_MODEL;
+    ent.dobj = dobj;
+    ent.owner = cent;
+    ent.reType = RT_MODEL;
 
-    /* 0x3001e4e7: CG_LockLightingOrigin(cent, &re) — ECX = cent, EDX = &re. */
-    CG_LockLightingOrigin(cent, &re);
+    /* 0x3001e4e7: CG_LockLightingOrigin(cent, &ent) — ECX = cent, EDX = &ent. */
+    CG_LockLightingOrigin(cent, &ent);
 
-    /* 0x3001e4ee: trap_R_AddRefEntityToScene(&re). */
-    trap_R_AddRefEntityToScene(&re);
+    /* 0x3001e4ee: trap_R_AddRefEntityToScene(&ent). */
+    trap_R_AddRefEntityToScene(&ent);
 
     /* 0x3001e4fa..0x3001e50b: /GS cookie verify + epilogue (omitted). */
 }
