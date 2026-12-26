@@ -17,52 +17,48 @@ enum {
  * Name and signature: exact same-module Mac symbol Con_CheckResize. */
 void Con_CheckResize(void)
 {
-    uint16_t oldText[CON_TEXT_CELL_COUNT];
-    int32_t videoWidth = cls.rendererConfig.vidWidth;
-    int32_t newLineWidth;
+    int32_t i, j, width, oldwidth, oldtotallines, numlines, numchars;
+    uint16_t tbuf[CON_TEXT_CELL_COUNT];
 
-    if (videoWidth < CON_MINIMUM_VIDEO_WIDTH)
-        videoWidth = CON_MINIMUM_VIDEO_WIDTH;
-    newLineWidth = videoWidth / CON_GLYPH_WIDTH -
-                   CON_HORIZONTAL_MARGIN_GLYPHS;
+    width = cls.rendererConfig.vidWidth;
+    if (width < CON_MINIMUM_VIDEO_WIDTH)
+        width = CON_MINIMUM_VIDEO_WIDTH;
+    width = width / CON_GLYPH_WIDTH - CON_HORIZONTAL_MARGIN_GLYPHS;
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (newLineWidth > CON_TEXT_CELL_COUNT)
-        newLineWidth = CON_TEXT_CELL_COUNT;
+    if (width > CON_TEXT_CELL_COUNT)
+        width = CON_TEXT_CELL_COUNT;
 
-    if (newLineWidth == con.lineWidth)
+    if (width == con.lineWidth)
         return;
 
-    if (newLineWidth < 1) {
+    if (width < 1) {
         con.lineWidth = CON_DEFAULT_LINE_WIDTH;
         con.totalLines = CON_DEFAULT_TOTAL_LINES;
-        for (int32_t cell = 0; cell < CON_TEXT_CELL_COUNT; ++cell)
-            con.text[cell] = CON_EMPTY_TEXT_CELL;
+        for (i = 0; i < CON_TEXT_CELL_COUNT; i++)
+            con.text[i] = CON_EMPTY_TEXT_CELL;
     } else {
-        const int32_t oldLineWidth = con.lineWidth;
-        const int32_t oldTotalLines = con.totalLines;
-        const int32_t newTotalLines = CON_TEXT_CELL_COUNT / newLineWidth;
-        const int32_t copyLineCount =
-            oldTotalLines < newTotalLines ? oldTotalLines : newTotalLines;
-        const int32_t copyColumnCount =
-            oldLineWidth < newLineWidth ? oldLineWidth : newLineWidth;
+        oldwidth = con.lineWidth;
+        con.lineWidth = width;
+        oldtotallines = con.totalLines;
+        con.totalLines = CON_TEXT_CELL_COUNT / con.lineWidth;
+        numlines = oldtotallines;
 
-        con.lineWidth = newLineWidth;
-        con.totalLines = newTotalLines;
-        memcpy(oldText, con.text, sizeof(oldText));
-        for (int32_t cell = 0; cell < CON_TEXT_CELL_COUNT; ++cell)
-            con.text[cell] = CON_EMPTY_TEXT_CELL;
+        if (con.totalLines < numlines)
+            numlines = con.totalLines;
 
-        for (int32_t lineOffset = 0; lineOffset < copyLineCount;
-             ++lineOffset) {
-            const int32_t sourceLine =
-                (con.currentLine - lineOffset + oldTotalLines) %
-                oldTotalLines;
-            const int32_t destinationLine =
-                newTotalLines - lineOffset - 1;
+        numchars = oldwidth;
 
-            for (int32_t column = 0; column < copyColumnCount; ++column) {
-                con.text[destinationLine * newLineWidth + column] =
-                    oldText[sourceLine * oldLineWidth + column];
+        if (con.lineWidth < numchars)
+            numchars = con.lineWidth;
+
+        memcpy(tbuf, con.text, sizeof(tbuf));
+        for (i = 0; i < CON_TEXT_CELL_COUNT; i++)
+            con.text[i] = CON_EMPTY_TEXT_CELL;
+
+        for (i = 0; i < numlines; i++) {
+            for (j = 0; j < numchars; j++) {
+                con.text[(con.totalLines - i - 1) * con.lineWidth + j] =
+                    tbuf[((con.currentLine - i + oldtotallines) % oldtotallines) * oldwidth + j];
             }
         }
 

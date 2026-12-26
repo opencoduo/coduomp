@@ -186,13 +186,13 @@ void R_Init(void)
 {
     size_t backendAllocationSize;
     uint32_t glError;
+    int32_t waveIndex;
 
     ri.Printf(R_PRINT_ALL, "----- R_Init -----\n");
 
     /* 0x004c4df1..0x004c4dfd clears the contiguous original range
-     * 0x04885020..0x04898bf7: tr followed by rendererDebugState. */
+     * 0x04885020..0x04898bf7: tr, including its trailing debug state. */
     memset(&tr, 0, sizeof(tr));
-    memset(&rendererDebugState, 0, sizeof(rendererDebugState));
     memset(&backEnd, 0, sizeof(backEnd));
     memset(&tess, 0, sizeof(tess));
 
@@ -203,9 +203,7 @@ void R_Init(void)
 
     memset(tess.constantColor255, 0xff, sizeof(tess.constantColor255));
 
-    for (int32_t waveIndex = 0;
-         waveIndex < R_WAVE_TABLE_SIZE;
-         ++waveIndex) {
+    for (waveIndex = 0; waveIndex < R_WAVE_TABLE_SIZE; ++waveIndex) {
         const float waveIndexFloat = (float)waveIndex;
         const WIDE_FLOAT angle =
             (WIDE_FLOAT)waveIndexFloat *
@@ -227,13 +225,11 @@ void R_Init(void)
         tr.inverseSawToothTable[waveIndex] =
             (float)(1.0L - sawToothRaw);
 
-        if (waveIndex < R_WAVE_TABLE_QUARTER) {
-            tr.triangleTable[waveIndex] =
-                waveIndexFloat * R_INV_WAVE_QUARTER_F;
-        } else if (waveIndex < R_WAVE_TABLE_HALF) {
-            tr.triangleTable[waveIndex] =
-                1.0f - tr.triangleTable[
-                    waveIndex - R_WAVE_TABLE_QUARTER];
+        if (waveIndex < R_WAVE_TABLE_HALF) {
+            if (waveIndex < R_WAVE_TABLE_QUARTER)
+                tr.triangleTable[waveIndex] = waveIndexFloat * R_INV_WAVE_QUARTER_F;
+            else
+                tr.triangleTable[waveIndex] = 1.0f - tr.triangleTable[waveIndex - R_WAVE_TABLE_QUARTER];
         } else {
             tr.triangleTable[waveIndex] =
                 -tr.triangleTable[waveIndex - R_WAVE_TABLE_HALF];
@@ -260,7 +256,16 @@ void R_Init(void)
 
     /* The Windows build emits the startup frame-state reset inline. The ten
      * stores are exact at 0x004c4f62..0x004c4f9d. */
-    memset(&rendererSceneFrameState, 0, sizeof(rendererSceneFrameState));
+    rendererSceneFrameState.drawSurfCount = 0;
+    rendererSceneFrameState.dlightCount = 0;
+    rendererSceneFrameState.firstDlight = 0;
+    rendererSceneFrameState.coronaCount = 0;
+    rendererSceneFrameState.firstCorona = 0;
+    rendererSceneFrameState.entityCount = 0;
+    rendererSceneFrameState.firstEntity = 0;
+    rendererSceneFrameState.polyCount = 0;
+    rendererSceneFrameState.firstPoly = 0;
+    rendererSceneFrameState.polyVertexCount = 0;
 
     InitOpenGL();
     R_InitAllocators();

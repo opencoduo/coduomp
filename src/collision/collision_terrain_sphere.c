@@ -1,9 +1,8 @@
 #include "collision_terrain_trace.h"
+#include "collision_map_load.h"
 
 #include <math.h>
 #include <stdint.h>
-
-extern int32_t cm_checkcount;
 
 /*
  * Swept sphere/capsule trace against triangle soup:
@@ -288,10 +287,10 @@ void CM_TraceSphereThroughTerrainCollide(
                     triangle->oppositeEdges[corner];
                 if (edge == NULL ||
                     edge->checkcount ==
-                        cm_checkcount) {
+                        cm.checkcount) {
                     continue;
                 }
-                edge->checkcount = cm_checkcount;
+                edge->checkcount = cm.checkcount;
 
                 /* Keep all three differences live through the edge projections;
                  * the first binary32 stores are the projected coordinates. */
@@ -448,11 +447,11 @@ void CM_TraceSphereThroughTerrainCollide(
                     triangle->vertices[corner];
                 if (vertex == NULL ||
                     vertex->checkcount ==
-                        cm_checkcount) {
+                        cm.checkcount) {
                     continue;
                 }
                 vertex->checkcount =
-                    cm_checkcount;
+                    cm.checkcount;
 
                 vec3_t relativeStart;
                 for (int32_t axis = 0;

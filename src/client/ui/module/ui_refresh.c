@@ -15,8 +15,6 @@ enum {
 // Same-module PPC symbol/call graph: _UI_Refresh.
 void _UI_Refresh(int32_t realtime)
 {
-    int32_t sampleTotal;
-
     uiInfo.uiDC.frameTime =
         realtime - uiInfo.uiDC.realTime;
     uiInfo.uiDC.realTime = realtime;
@@ -27,13 +25,16 @@ void _UI_Refresh(int32_t realtime)
         (uint32_t)ui_frameSampleCount + 1u);
 
     if (ui_frameSampleCount > UI_FPS_SAMPLE_COUNT) {
-        sampleTotal = ui_frameSamples[0] + ui_frameSamples[1] +
-                      ui_frameSamples[2] + ui_frameSamples[3];
-        if (sampleTotal == 0) {
-            sampleTotal = 1;
+        int32_t i, total;
+
+        total = 0;
+        for (i = 0; i < UI_FPS_SAMPLE_COUNT; i++) {
+            total += ui_frameSamples[i];
         }
-        uiInfo.uiDC.fps =
-            (float)(UI_FPS_SAMPLE_MILLISECONDS / sampleTotal);
+        if (!total) {
+            total = 1;
+        }
+        uiInfo.uiDC.fps = (float)(UI_FPS_SAMPLE_MILLISECONDS / total);
     }
 
     UI_UpdateCvars();

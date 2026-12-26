@@ -311,165 +311,6 @@ enum renderer_light_vis_sample_state_e {
     R_LIGHT_VIS_SAMPLE_BLOCKED = 2
 };
 
-enum {
-    R_DEBUG_STRING_TEXT_SIZE = 96,
-    R_DEBUG_POLYGON_VERTEX_CAPACITY = 4096,
-    R_DEBUG_POLYGON_CAPACITY = 512,
-    R_DEBUG_STRING_CAPACITY = 4096,
-    R_DEBUG_LINE_CAPACITY = 16384,
-    R_PLUME_CAPACITY = 4096,
-    RB_IMMEDIATE_VERTEX_CAPACITY = 8192,
-    RB_IMMEDIATE_VERTEX_COMPONENTS = 3
-};
-
-typedef struct renderer_debug_string_s {
-    vec3_t origin;                         /* original +0x00 */
-    vec4_t color;                          /* original +0x0c */
-    float scale;                           /* original +0x1c */
-    char text[R_DEBUG_STRING_TEXT_SIZE];   /* original +0x20 */
-} renderer_debug_string_t;
-
-typedef struct renderer_debug_polygon_s {
-    vec4_t color;                            /* original +0x00 */
-    int32_t firstVertex;                    /* original +0x10 */
-    int32_t vertexCount;                    /* original +0x14 */
-} renderer_debug_polygon_t;
-
-typedef struct renderer_debug_line_s {
-    vec3_t start;                            /* original +0x00 */
-    vec3_t end;                              /* original +0x0c */
-    vec4_t color;                            /* original +0x18 */
-    qboolean depthTest;                      /* original +0x28 */
-} renderer_debug_line_t;
-
-typedef struct renderer_plume_s {
-    vec3_t origin;                           /* original +0x00 */
-    vec4_t color;                            /* +0x0c: RGB input; live fade alpha */
-    int32_t labelValue;                      /* +0x1c: formatted decimal label */
-    int32_t startTime;                       /* original +0x20 */
-    int32_t duration;                        /* original +0x24 */
-} renderer_plume_t;
-
-typedef struct rb_immediate_vertex_s {
-    vec3_t xyz;                              /* original +0x00 */
-    vec2_t texCoord;                         /* original +0x0c */
-    uint8_t unused14[8];                     /* CoDUOMP +0x14..+0x1b: zeroed at
-                                              * allocation; no original writer,
-                                              * reader, or GL array accesses it. */
-    uint8_t color[4];                        /* original +0x1c */
-} rb_immediate_vertex_t;
-
-/* Original contiguous state at 0x04898b78..0x04898bf7. Pointer members are
- * native-width source fields; only the recovered Windows i386 layout is
- * required to retain these exact offsets. */
-typedef struct renderer_debug_state_s {
-    int32_t polygonVertexCapacity;           /* original +0x00 */
-    int32_t polygonVertexCount;              /* original +0x04 */
-    vec3_t *polygonVertices;                 /* original +0x08 */
-    int32_t polygonCapacity;                 /* original +0x0c */
-    int32_t polygonCount;                    /* original +0x10 */
-    renderer_debug_polygon_t *polygons;      /* original +0x14 */
-    int32_t stringCapacity;                  /* original +0x18 */
-    int32_t stringCount;                     /* original +0x1c */
-    renderer_debug_string_t *strings;        /* original +0x20 */
-    fontInfo_t *font;                          /* original +0x24 */
-    int32_t locatedStringCount;              /* original +0x28 */
-    const struct client_debug_string_s *locatedStrings; /* +0x2c */
-    int32_t lineCapacity;                    /* original +0x30 */
-    int32_t lineCount;                       /* original +0x34 */
-    renderer_debug_line_t *lines;            /* original +0x38 */
-    int32_t locatedLineCount;                /* original +0x3c */
-    const struct client_debug_line_s *locatedLines; /* original +0x40 */
-    int32_t plumeCount;                      /* original +0x44 */
-    int32_t plumeCapacity;                   /* original +0x48 */
-    renderer_plume_t *plumes;                /* original +0x4c */
-    qboolean immediateModeActive;            /* original +0x50 */
-    uint32_t immediatePrimitiveMode;         /* original +0x54 */
-    float immediateLineWidth;                /* original +0x58 */
-    vec2_t immediateTexCoord;                /* original +0x5c */
-    uint8_t immediateColor[4];               /* original +0x64 */
-    uint32_t unusedImmediateState[3];        /* original +0x68..+0x73; unused by CoDUOMP.exe */
-    int32_t immediateVertexCount;            /* original +0x74 */
-    int32_t immediateVertexCapacity;         /* original +0x78 */
-    rb_immediate_vertex_t *immediateVertices; /* original +0x7c */
-} renderer_debug_state_t;
-
-extern renderer_debug_state_t rendererDebugState;
-
-#if UINTPTR_MAX == UINT32_MAX
-_Static_assert(_Alignof(renderer_debug_string_t) == 4,
-               "i386 renderer debug-string alignment changed");
-_Static_assert(offsetof(renderer_debug_string_t, origin) == 0x00,
-               "i386 renderer debug-string origin moved");
-_Static_assert(offsetof(renderer_debug_string_t, color) == 0x0c,
-               "i386 renderer debug-string color moved");
-_Static_assert(offsetof(renderer_debug_string_t, scale) == 0x1c,
-               "i386 renderer debug-string scale moved");
-_Static_assert(offsetof(renderer_debug_string_t, text) == 0x20,
-               "i386 renderer debug-string text moved");
-_Static_assert(sizeof(renderer_debug_string_t) == 0x80,
-               "i386 renderer debug-string size changed");
-_Static_assert(_Alignof(renderer_debug_polygon_t) == 4,
-               "i386 renderer debug-polygon alignment changed");
-_Static_assert(offsetof(renderer_debug_polygon_t, color) == 0x00,
-               "i386 renderer debug-polygon color moved");
-_Static_assert(offsetof(renderer_debug_polygon_t, firstVertex) == 0x10,
-               "i386 renderer debug-polygon first vertex moved");
-_Static_assert(offsetof(renderer_debug_polygon_t, vertexCount) == 0x14,
-               "i386 renderer debug-polygon vertex count moved");
-_Static_assert(sizeof(renderer_debug_polygon_t) == 0x18,
-               "renderer debug-polygon record size changed");
-_Static_assert(_Alignof(renderer_debug_line_t) == 4,
-               "i386 renderer debug-line alignment changed");
-_Static_assert(offsetof(renderer_debug_line_t, start) == 0x00,
-               "i386 renderer debug-line start moved");
-_Static_assert(offsetof(renderer_debug_line_t, end) == 0x0c,
-               "i386 renderer debug-line end moved");
-_Static_assert(offsetof(renderer_debug_line_t, color) == 0x18,
-               "i386 renderer debug-line color moved");
-_Static_assert(offsetof(renderer_debug_line_t, depthTest) == 0x28,
-               "i386 renderer debug-line depth flag moved");
-_Static_assert(sizeof(renderer_debug_line_t) == 0x2c,
-               "renderer debug-line record size changed");
-_Static_assert(_Alignof(renderer_plume_t) == 4,
-               "i386 renderer plume alignment changed");
-_Static_assert(offsetof(renderer_plume_t, origin) == 0x00,
-               "i386 renderer plume origin moved");
-_Static_assert(offsetof(renderer_plume_t, color) == 0x0c,
-               "i386 renderer plume color moved");
-_Static_assert(offsetof(renderer_plume_t, labelValue) == 0x1c,
-               "i386 renderer plume label value moved");
-_Static_assert(offsetof(renderer_plume_t, startTime) == 0x20,
-               "i386 renderer plume start time moved");
-_Static_assert(offsetof(renderer_plume_t, duration) == 0x24,
-               "i386 renderer plume duration moved");
-_Static_assert(sizeof(renderer_plume_t) == 0x28,
-               "renderer plume record size changed");
-_Static_assert(offsetof(rb_immediate_vertex_t, xyz) == 0x00,
-               "renderer immediate vertex position moved");
-_Static_assert(offsetof(rb_immediate_vertex_t, texCoord) == 0x0c,
-               "renderer immediate vertex texture coordinate moved");
-_Static_assert(offsetof(rb_immediate_vertex_t, unused14) == 0x14,
-               "renderer immediate vertex unused region moved");
-_Static_assert(offsetof(rb_immediate_vertex_t, color) == 0x1c,
-               "renderer immediate vertex color moved");
-_Static_assert(sizeof(rb_immediate_vertex_t) == 32,
-               "renderer immediate vertex size changed");
-
-_Static_assert(offsetof(renderer_debug_state_t, polygonVertices) == 0x08,
-               "i386 renderer debug polygon-vertex pointer moved");
-_Static_assert(offsetof(renderer_debug_state_t, strings) == 0x20,
-               "i386 renderer debug-string pointer moved");
-_Static_assert(offsetof(renderer_debug_state_t, plumes) == 0x4c,
-               "i386 renderer plume pointer moved");
-_Static_assert(offsetof(renderer_debug_state_t, immediateModeActive) == 0x50,
-               "i386 renderer immediate state moved");
-_Static_assert(offsetof(renderer_debug_state_t, immediateVertices) == 0x7c,
-               "i386 renderer immediate-vertex pointer moved");
-_Static_assert(sizeof(renderer_debug_state_t) == 0x80,
-               "i386 renderer debug-state size changed");
-#endif
-
 typedef struct renderer_corona_s {
     vec3_t origin;                          /* original +0x00 */
     vec3_t color;                           /* original +0x0c */
@@ -4903,7 +4744,7 @@ void R_LightScaleTexture(uint8_t *pixels, int32_t width, int32_t height,
                          qboolean onlyGamma, qboolean noOverbright,
                          uint32_t format);
 void R_MipMap8(uint8_t *pixels, int32_t width, int32_t height);
-void R_MipMap2(uint8_t *pixels, int32_t width, int32_t height);
+void R_MipMap2(uint8_t *in, int32_t inWidth, int32_t inHeight);
 uint8_t *R_MipMap(char *name, uint8_t *pixels,
                   int32_t width, int32_t height, uint32_t format,
                   renderer_image_load_mode_t loadMode);
@@ -5358,13 +5199,8 @@ void RE_SetColor(const float *rgba);
 void RE_StretchPic(float x, float y, float width, float height,
                    float s1, float t1, float s2, float t2,
                    int32_t shaderHandle);
-void RE_UploadCinematic(int32_t width, int32_t height,
-                        int32_t columns, int32_t rows,
-                        const uint8_t *data, int32_t client,
-                        qboolean dirty);
-void RE_StretchRaw(int32_t x, int32_t y, int32_t width, int32_t height,
-                   int32_t columns, int32_t rows, const uint8_t *data,
-                   int32_t client, qboolean dirty);
+void RE_UploadCinematic(int32_t w, int32_t h, int32_t cols, int32_t rows, const uint8_t *data, int32_t client, qboolean dirty);
+void RE_StretchRaw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t cols, int32_t rows, const uint8_t *data, int32_t client, qboolean dirty);
 
 void RB_BeginSurface(shader_t *shader, int32_t vertexComponentCount);
 void RB_EndSurface_Optimized(void);
@@ -5562,20 +5398,20 @@ void RB_CalcWaveColor(const waveForm_t *waveform,
                       uint8_t colors[][4]);
 void RB_CalcWaveAlpha(const waveForm_t *waveform,
                       uint8_t colors[][4]);
-void RB_CalcDeformVertexes(const deformStage_t *deform);
+void RB_CalcDeformVertexes(const deformStage_t *ds);
 void RB_CalcFlapVertexes(const deformStage_t *deform,
                          int32_t textureCoordinateAxis);
 void RB_CalcDeformSyncNormals(const deformStage_t *deform);
-void RB_CalcDeformNormals(const deformStage_t *deform);
-void RB_CalcBulgeVertexes(const deformStage_t *deform);
-void RB_CalcMoveVertexes(const deformStage_t *deform);
+void RB_CalcDeformNormals(const deformStage_t *ds);
+void RB_CalcBulgeVertexes(const deformStage_t *ds);
+void RB_CalcMoveVertexes(const deformStage_t *ds);
 void GlobalPositionToLocal(const vec3_t world, vec3_t local);
 void GlobalVectorToLocal(const vec3_t world, vec3_t local);
 void DeformText(const char *text);
 void AutospriteDeform(void);
 void Autosprite2Deform(void);
 void RB_DeformTessGeometry(void);
-void RB_CalcEnvironmentTexCoords(vec2_t textureCoords[]);
+void RB_CalcEnvironmentTexCoords(vec2_t st[]);
 void RB_CalcTangentSpace(void);
 void RB_ComputeColors(const shaderStage_t *stage);
 void RB_CalcCubeMapTbnTexCoords(vec3_t textureCoords[], int32_t axis);
@@ -5586,15 +5422,12 @@ void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapLightHalfAngleTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapSunHalfAngleTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapDot3ReflectTexCoords(vec4_t textureCoords[], int32_t axis);
-void RB_CalcTransformTexCoords(const texModInfo_t *texMod,
-                               vec2_t textureCoords[]);
-void RB_CalcTurbulentTexCoords(const waveForm_t *waveform,
-                               vec2_t textureCoords[]);
-void RB_CalcScrollTexCoords(const vec2_t scroll, vec2_t textureCoords[]);
-void RB_CalcScaleTexCoords(const vec2_t scale, vec2_t textureCoords[]);
-void RB_CalcStretchTexCoords(const waveForm_t *waveform,
-                             vec2_t textureCoords[]);
-void RB_CalcRotateTexCoords(float rotateSpeed, vec2_t textureCoords[]);
+void RB_CalcTransformTexCoords(const texModInfo_t *tmi, vec2_t st[]);
+void RB_CalcTurbulentTexCoords(const waveForm_t *wf, vec2_t st[]);
+void RB_CalcScrollTexCoords(const vec2_t scrollSpeed, vec2_t st[]);
+void RB_CalcScaleTexCoords(const vec2_t scale, vec2_t st[]);
+void RB_CalcStretchTexCoords(const waveForm_t *wf, vec2_t st[]);
+void RB_CalcRotateTexCoords(float degsPerSecond, vec2_t st[]);
 void RB_CalcSwapTexCoords(vec2_t textureCoords[]);
 void RB_CalcCubeMapNegateTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapBumpmapFrameTexCoords(vec3_t textureCoords[]);

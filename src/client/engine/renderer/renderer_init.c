@@ -148,7 +148,7 @@ void InitOpenGL(void)
 
         if (r_maxTextureSize->integer >= R_MIN_CONFIGURABLE_TEXTURE_SIZE) {
             while (glConfig.maxTextureSize > r_maxTextureSize->integer)
-                glConfig.maxTextureSize /= 2;
+                glConfig.maxTextureSize >>= 1;
         }
 
         qglGetIntegerv(GL_MAX_LIGHTS, &glConfig.maxLights);

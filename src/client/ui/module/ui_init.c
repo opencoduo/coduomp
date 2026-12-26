@@ -69,6 +69,7 @@ void UI_Init(void)
     uiInfo.uiDC.drawSides = UI_DrawSidesWithSize;
     uiInfo.uiDC.drawTopBottom = UI_DrawTopBottomWithSize;
     uiInfo.uiDC.clearScene = trap_R_ClearScene;
+    uiInfo.uiDC.drawSides = UI_DrawSidesWithSize;
     uiInfo.uiDC.addRefEntityToScene = trap_R_AddRefEntity;
     uiInfo.uiDC.renderScene = trap_R_RenderScene;
     uiInfo.uiDC.registerFont = trap_R_RegisterFont;
@@ -77,29 +78,24 @@ void UI_Init(void)
     uiInfo.uiDC.ownerDrawVisible = UI_OwnerDrawVisible;
     uiInfo.uiDC.runScript = UI_RunMenuScript;
     uiInfo.uiDC.getTeamColor = UI_GetTeamColor;
-    uiInfo.uiDC.getCVarString = trap_Cvar_VariableStringBuffer;
-    uiInfo.uiDC.getCVarValue =
-        ui_compat_display_cvar_value;
     uiInfo.uiDC.setCVar = trap_Cvar_Set;
+    uiInfo.uiDC.getCVarString = trap_Cvar_VariableStringBuffer;
+    uiInfo.uiDC.getCVarValue = ui_compat_display_cvar_value;
     uiInfo.uiDC.getConfigString = UI_ConfigString;
-    uiInfo.uiDC.drawTextWithCursor =
-        trap_R_Text_PaintWithCursor;
+    uiInfo.uiDC.drawTextWithCursor = trap_R_Text_PaintWithCursor;
     uiInfo.uiDC.setOverstrikeMode = trap_Key_SetOverstrikeMode;
     uiInfo.uiDC.getOverstrikeMode = trap_Key_GetOverstrikeMode;
     uiInfo.uiDC.startLocalSound = trap_MSS_PlayLocalSoundAlias;
     uiInfo.uiDC.ownerDrawHandleKey = UI_OwnerDrawHandleKey;
     uiInfo.uiDC.feederCount = UI_FeederCount;
+    uiInfo.uiDC.feederItemImage = UI_FeederItemImage;
     uiInfo.uiDC.feederItemText = UI_FeederItemText;
     uiInfo.uiDC.resolveTextToken = UI_FileText;
-    uiInfo.uiDC.feederItemImage = UI_FeederItemImage;
     uiInfo.uiDC.feederSelection = UI_FeederSelection;
     uiInfo.uiDC.feederAddItem = UI_FeederAddItem;
-    uiInfo.uiDC.getAutoUpdate = trap_GetAutoUpdate;
-    uiInfo.uiDC.runningGame = trap_RunningGame;
     uiInfo.uiDC.setBinding = trap_Key_SetBinding;
     uiInfo.uiDC.getBindingBuf = trap_Key_GetBindingBuf;
-    uiInfo.uiDC.keynumToStringBuf =
-        trap_Key_KeynumToStringBuf;
+    uiInfo.uiDC.keynumToStringBuf = trap_Key_KeynumToStringBuf;
     uiInfo.uiDC.executeText = ui_compat_execute_text_callback;
     uiInfo.uiDC.error = Com_Error;
     uiInfo.uiDC.print = Com_Printf;
@@ -110,6 +106,8 @@ void UI_Init(void)
     uiInfo.uiDC.stopCinematic = UI_StopCinematic;
     uiInfo.uiDC.drawCinematic = UI_DrawCinematic;
     uiInfo.uiDC.runCinematicFrame = UI_RunCinematicFrame;
+    uiInfo.uiDC.getAutoUpdate = trap_GetAutoUpdate;
+    uiInfo.uiDC.runningGame = trap_RunningGame;
 
     Init_Display(&uiInfo.uiDC);
     String_Init();
@@ -172,7 +170,7 @@ void UI_Init(void)
      * value selects "1"; zero and positive values select "0". */
     trap_Cvar_Set(
         "ui_mousePitch",
-        !(trap_Cvar_VariableValue("m_pitch") >= 0.0f) ? "1" : "0");
+        (trap_Cvar_VariableValue("m_pitch") >= 0.0f) ? "0" : "1");
     uiInfo.serverStatus.currentServerCinematic = UI_NO_CINEMATIC;
     uiInfo.previewMovie = UI_NO_CINEMATIC;
     trap_Cvar_Register(NULL, "debug_protocol", "",

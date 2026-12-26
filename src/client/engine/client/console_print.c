@@ -232,6 +232,8 @@ void CL_ConsolePrint(const char *text,
                      console_message_destination_t destination,
                      int32_t messageTime, int32_t lineWidth)
 {
+    int32_t color;
+
     if (cl_noprint != NULL && cl_noprint->integer != 0)
         return;
     if (destination == CON_DEST_NONE)
@@ -262,14 +264,15 @@ void CL_ConsolePrint(const char *text,
     if (messageTime < 0)
         messageTime = 0;
 
-    int32_t color = CON_DEFAULT_COLOR;
+    color = CON_DEFAULT_COLOR;
     if (destination == CON_DEST_GAME_MESSAGE ||
         destination == CON_DEST_BOLD_GAME_MESSAGE) {
-        const char *newline = strchr(text, '\n');
-        while (newline != NULL) {
+        const char *newline;
+
+        while ((newline = strchr(text, '\n')) != NULL) {
             char line[CON_PRINT_LINE_BUFFER_SIZE];
             size_t byteCount = (size_t)(newline - text) + 1;
-            if (byteCount >= sizeof(line))
+            if (byteCount > sizeof(line) - 1)
                 byteCount = sizeof(line) - 1;
             memcpy(line, text, byteCount);
             line[byteCount] = '\0';
@@ -277,7 +280,6 @@ void CL_ConsolePrint(const char *text,
             color = CL_ConsolePrint_AddLine(
                 line, destination, messageTime, lineWidth, color);
             text = newline + 1;
-            newline = strchr(text, '\n');
         }
     }
 

@@ -94,25 +94,23 @@ static const float cl_mouseMsecToSeconds = CL_MSEC_TO_SECONDS;
  * Name and accumulator semantics: exact same-module Mac symbol CL_KeyState. */
 WIDE_FLOAT CL_KeyState(clKeyButton_t *button)
 {
-    int32_t elapsedMsec =
-        button->accumulatedMsec;
+    int32_t elapsedMsec = button->accumulatedMsec;
+    WIDE_FLOAT fraction;
+
     button->accumulatedMsec = 0;
 
-    if (button->active != qfalse) {
+    if (button->active) {
         if (button->downtime == 0) {
             elapsedMsec = com_frameTime;
         } else {
-            elapsedMsec = (int32_t)(
-                (uint32_t)elapsedMsec +
-                ((uint32_t)com_frameTime -
-                 (uint32_t)button->downtime));
+            elapsedMsec = (int32_t)((uint32_t)elapsedMsec + ((uint32_t)com_frameTime - (uint32_t)button->downtime));
         }
         button->downtime = com_frameTime;
     }
 
     /* The fraction stays live through the caller's angle or movement scale;
      * there is no binary32 return boundary before those operations. */
-    const WIDE_FLOAT fraction = (WIDE_FLOAT)elapsedMsec / frame_msec;
+    fraction = (WIDE_FLOAT)elapsedMsec / frame_msec;
     if (fraction < 0.0f)
         return 0.0f;
     if (fraction > 1.0f)
@@ -125,24 +123,23 @@ WIDE_FLOAT CL_KeyState(clKeyButton_t *button)
  * Name and input mapping: exact same-module Mac symbol CL_AdjustAngles. */
 void CL_AdjustAngles(void)
 {
-    WIDE_FLOAT speed = (WIDE_FLOAT)cls.frameTime;
-    if (in_speed.active != qfalse)
+    WIDE_FLOAT speed;
+    float frameAngleSpeed;
+
+    speed = (WIDE_FLOAT)cls.frameTime;
+    if (in_speed.active)
         speed *= cl_anglespeedkey->value;
-    const float frameAngleSpeed = (float)(speed * CL_MSEC_TO_SECONDS);
+    frameAngleSpeed = (float)(speed * CL_MSEC_TO_SECONDS);
 
     /* Scale each live key fraction in this order and round only when storing
      * the updated view angle. The frame speed above has its own float store. */
     if (in_strafe.active == qfalse) {
-        cl.inputState.viewAngles[1] -=
-            CL_KeyState(&in_right) * cl_yawspeed->value * frameAngleSpeed;
-        cl.inputState.viewAngles[1] +=
-            CL_KeyState(&in_left) * cl_yawspeed->value * frameAngleSpeed;
+        cl.inputState.viewAngles[1] -= CL_KeyState(&in_right) * cl_yawspeed->value * frameAngleSpeed;
+        cl.inputState.viewAngles[1] += CL_KeyState(&in_left) * cl_yawspeed->value * frameAngleSpeed;
     }
 
-    cl.inputState.viewAngles[0] -=
-        CL_KeyState(&in_lookup) * cl_pitchspeed->value * frameAngleSpeed;
-    cl.inputState.viewAngles[0] +=
-        CL_KeyState(&in_lookdown) * cl_pitchspeed->value * frameAngleSpeed;
+    cl.inputState.viewAngles[0] -= CL_KeyState(&in_lookup) * cl_pitchspeed->value * frameAngleSpeed;
+    cl.inputState.viewAngles[0] += CL_KeyState(&in_lookdown) * cl_pitchspeed->value * frameAngleSpeed;
 }
 
 /* Source: CoDUOMP.exe 0x0040bf40..0x0040c175.
@@ -157,109 +154,78 @@ void CL_KeyMove(usercmd_t *command)
         CL_STANCE_PRONE = 2
     };
 
-    uint8_t stanceButtons =
-        command->wbuttons;
-    if (in_prone.active != qfalse) {
-        stanceButtons =
-            (uint8_t)((stanceButtons &
-                       (uint8_t)~PM_WBUTTON_STANCE_MASK) |
-                      PM_WBUTTON_PRONE);
-        stanceButtons |= PM_WBUTTON_STANCE_LATCH;
-    } else if (in_down.active != qfalse) {
-        stanceButtons =
-            (uint8_t)((stanceButtons &
-                       (uint8_t)~PM_WBUTTON_STANCE_MASK) |
-                      PM_WBUTTON_CROUCH);
-        stanceButtons |= PM_WBUTTON_STANCE_LATCH;
+    int32_t forwardMove;
+    int32_t rightMove;
+    int32_t upMove;
+    pmType_t pmType;
+    uint32_t entityFlags;
+
+    if (in_prone.active || in_down.active) {
+        if (in_prone.active)
+            command->wbuttons = (command->wbuttons & ~PM_WBUTTON_STANCE_MASK) | PM_WBUTTON_PRONE;
+        else
+            command->wbuttons = (command->wbuttons & ~PM_WBUTTON_STANCE_MASK) | PM_WBUTTON_CROUCH;
+        command->wbuttons |= PM_WBUTTON_STANCE_LATCH;
     } else {
-        stanceButtons &=
-            (uint8_t)~PM_WBUTTON_STANCE_MASK;
-        if (cl_stance->integer == CL_STANCE_CROUCH) {
-            stanceButtons |=
-                PM_WBUTTON_CROUCH;
-        } else if (cl_stance->integer ==
-                   CL_STANCE_PRONE) {
-            stanceButtons |=
-                PM_WBUTTON_PRONE;
+        switch (cl_stance->integer) {
+        case CL_STANCE_CROUCH:
+            command->wbuttons = (command->wbuttons & ~PM_WBUTTON_STANCE_MASK) | PM_WBUTTON_CROUCH;
+            break;
+        case CL_STANCE_PRONE:
+            command->wbuttons = (command->wbuttons & ~PM_WBUTTON_STANCE_MASK) | PM_WBUTTON_PRONE;
+            break;
+        default:
+            command->wbuttons &= ~PM_WBUTTON_STANCE_MASK;
+            break;
         }
-        stanceButtons &=
-            (uint8_t)~PM_WBUTTON_STANCE_LATCH;
-    }
-    command->wbuttons = stanceButtons;
-
-    if (cl_run->integer == (int32_t)in_speed.active) {
-        command->buttons |=
-            PM_BUTTON_ADS;
-    } else {
-        command->buttons &=
-            (uint8_t)~PM_BUTTON_ADS;
+        command->wbuttons &= ~PM_WBUTTON_STANCE_LATCH;
     }
 
-    if (in_sprint.active != qfalse) {
-        command->buttons |=
-            PM_BUTTON_SPRINT;
-    } else {
-        command->buttons &=
-            (uint8_t)~PM_BUTTON_SPRINT;
+    if (cl_run->integer ^ in_speed.active)
+        command->buttons &= ~PM_BUTTON_ADS;
+    else
+        command->buttons |= PM_BUTTON_ADS;
+
+    if (!in_sprint.active)
+        command->buttons &= ~PM_BUTTON_SPRINT;
+    else
+        command->buttons |= PM_BUTTON_SPRINT;
+
+    rightMove = 0;
+    upMove = 0;
+    if (in_strafe.active) {
+        rightMove += coduo_fp_to_i32_extended(CL_KeyState(&in_right) * CL_KEY_MOVE_SCALE);
+        rightMove += coduo_fp_to_i32_extended(CL_KeyState(&in_left) * -CL_KEY_MOVE_SCALE);
     }
+    rightMove += coduo_fp_to_i32_extended(CL_KeyState(&in_moveright) * CL_KEY_MOVE_SCALE);
+    rightMove += coduo_fp_to_i32_extended(CL_KeyState(&in_moveleft) * -CL_KEY_MOVE_SCALE);
 
-    int32_t rightMove = 0;
-    if (in_strafe.active != qfalse) {
-        rightMove =
-            coduo_fp_to_i32_extended(CL_KeyState(&in_right) * CL_KEY_MOVE_SCALE) +
-            coduo_fp_to_i32_extended(CL_KeyState(&in_left) * -CL_KEY_MOVE_SCALE);
-    }
-    rightMove +=
-        coduo_fp_to_i32_extended(CL_KeyState(&in_moveright) * CL_KEY_MOVE_SCALE);
-    rightMove +=
-        coduo_fp_to_i32_extended(CL_KeyState(&in_moveleft) * -CL_KEY_MOVE_SCALE);
+    pmType = cl.snap.ps.pmType;
+    entityFlags = cl.snap.ps.entityStateFlags;
+    if (pmType == PM_TYPE_NOCLIP || pmType == PM_TYPE_UFO ||
+        ((entityFlags & EF_IN_VEHICLE) && !(entityFlags & EF_VEHICLE_ALLOW_WEAPON)) || pmType == PM_TYPE_SPECTATOR)
+        upMove += coduo_fp_to_i32_extended(CL_KeyState(&in_stanceUp) * CL_KEY_MOVE_SCALE);
+    upMove += coduo_fp_to_i32_extended(CL_KeyState(&in_up) * CL_KEY_MOVE_SCALE);
 
-    const pmType_t pmType =
-        cl.snap.ps.pmType;
-    const uint32_t entityFlags =
-        cl.snap.ps.entityStateFlags;
-    int32_t upMove = 0;
-    if (pmType == PM_TYPE_NOCLIP ||
-        pmType == PM_TYPE_UFO ||
-        ((entityFlags &
-          EF_IN_VEHICLE) != 0 &&
-         (entityFlags &
-          EF_VEHICLE_ALLOW_WEAPON) == 0) ||
-        pmType == PM_TYPE_SPECTATOR) {
-        upMove =
-            coduo_fp_to_i32_extended(CL_KeyState(&in_stanceUp) * CL_KEY_MOVE_SCALE);
-    }
-
-    upMove +=
-        coduo_fp_to_i32_extended(CL_KeyState(&in_up) * CL_KEY_MOVE_SCALE);
-
-    if ((command->wbuttons &
-         PM_WBUTTON_CROUCH) != 0) {
-        if (in_down.active != qfalse) {
-            upMove +=
-                coduo_fp_to_i32_extended(CL_KeyState(&in_down) * -CL_KEY_MOVE_SCALE);
-        } else {
+    if (command->wbuttons & PM_WBUTTON_CROUCH) {
+        if (in_down.active)
+            upMove += coduo_fp_to_i32_extended(CL_KeyState(&in_down) * -CL_KEY_MOVE_SCALE);
+        else
             upMove -= CL_KEY_MOVE_MAX;
-        }
-    } else if ((command->wbuttons &
-                PM_WBUTTON_PRONE) != 0) {
+    } else if (command->wbuttons & PM_WBUTTON_PRONE) {
         upMove -= CL_KEY_MOVE_MAX;
     }
 
-    const int32_t forwardMove =
-        coduo_fp_to_i32_extended(CL_KeyState(&in_forward) * CL_KEY_MOVE_SCALE) +
-        coduo_fp_to_i32_extended(CL_KeyState(&in_back) * -CL_KEY_MOVE_SCALE);
+    forwardMove = 0;
+    forwardMove += coduo_fp_to_i32_extended(CL_KeyState(&in_forward) * CL_KEY_MOVE_SCALE);
+    forwardMove += coduo_fp_to_i32_extended(CL_KeyState(&in_back) * -CL_KEY_MOVE_SCALE);
 
-    if ((entityFlags & EF_FORCED_STANCE_MASK) != 0) {
+    if (entityFlags & EF_FORCED_STANCE_MASK)
         return;
-    }
 
-    command->forwardmove =
-        ClampChar(forwardMove);
-    command->rightmove =
-        ClampChar(rightMove);
-    command->upmove =
-        ClampChar(upMove);
+    command->forwardmove = ClampChar(forwardMove);
+    command->rightmove = ClampChar(rightMove);
+    command->upmove = ClampChar(upMove);
 }
 
 /* Source: CoDUOMP.exe 0x0040c700..0x0040c89f.
@@ -370,7 +336,7 @@ void CL_CmdButtons(usercmd_t *command)
  * CL_JoystickMove. */
 void CL_JoystickMove(usercmd_t *command)
 {
-    if (cl_run->integer == (int32_t)in_speed.active) {
+    if (!(in_speed.active ^ cl_run->integer)) {
         command->buttons |= PM_BUTTON_ADS;
     }
 
@@ -555,29 +521,21 @@ void CL_FinishMove(usercmd_t *command)
         CL_MAX_COMMAND_TIME_AHEAD_MSEC = 5000
     };
 
-    command->weapon =
-        (uint8_t)cl.inputState.userCmdValue;
+    int32_t i;
 
-    int32_t commandTime = cl.serverTime;
-    const int32_t timeAhead = (int32_t)(
-        (uint32_t)cl.serverTime -
-        (uint32_t)cl.snap.serverTime);
-    if (timeAhead >
-        CL_MAX_COMMAND_TIME_AHEAD_MSEC) {
-        commandTime = (int32_t)(
-            (uint32_t)cl.snap.serverTime +
-            (uint32_t)CL_MAX_COMMAND_TIME_AHEAD_MSEC);
-    }
-    command->commandTime = commandTime;
+    command->weapon = (uint8_t)cl.inputState.userCmdValue;
+    command->commandTime = (int32_t)((uint32_t)cl.serverTime - (uint32_t)cl.snap.serverTime) > CL_MAX_COMMAND_TIME_AHEAD_MSEC
+                               ? (int32_t)((uint32_t)cl.snap.serverTime + (uint32_t)CL_MAX_COMMAND_TIME_AHEAD_MSEC)
+                               : cl.serverTime;
 
-    for (int32_t axis = 0; axis < 3; ++axis) {
+    for (i = 0; i < 3; i++) {
         /* Keep the combined aim and scale product wide until the integer
          * conversion; rounding either intermediate to float changes the
          * encoded angle at a command-angle boundary. */
-        command->angles[axis] =
+        command->angles[i] =
             coduo_fp_to_i32_extended(
-                ((WIDE_FLOAT)cl.inputState.userCmdAimValues[axis] +
-                 (WIDE_FLOAT)cl.inputState.viewAngles[axis]) *
+                ((WIDE_FLOAT)cl.inputState.userCmdAimValues[i] +
+                 (WIDE_FLOAT)cl.inputState.viewAngles[i]) *
                 (WIDE_FLOAT)CL_ANGLE_TO_SHORT_SCALE) &
             (int32_t)UINT16_MAX;
     }
@@ -741,14 +699,15 @@ static void coduomp_apply_spectator_wheel(usercmd_t *command)
  * input and encoded into the returned command. */
 usercmd_t CL_CreateCmd(void)
 {
-    const float oldPitch =
-        cl.inputState.viewAngles[0];
-    const float oldYaw =
-        cl.inputState.viewAngles[1];
+    usercmd_t command;
+    float oldPitch;
+    float oldYaw;
+
+    oldPitch = cl.inputState.viewAngles[0];
+    oldYaw = cl.inputState.viewAngles[1];
 
     CL_AdjustAngles();
 
-    usercmd_t command;
     memset(&command, 0, sizeof(command));
     CL_CmdButtons(&command);
     CL_KeyMove(&command);
@@ -756,27 +715,19 @@ usercmd_t CL_CreateCmd(void)
     CL_JoystickMove(&command);
 
     if (cl_viewPitchCompensate->value != 0.0f) {
-        cl.inputState.viewAngles[0] +=
-            cl_viewPitchCompensate->value;
+        cl.inputState.viewAngles[0] += cl_viewPitchCompensate->value;
         Cvar_Set("cl_viewPitchCompensate", "0");
     }
     if (cl_viewYawCompensate->value != 0.0f) {
-        cl.inputState.viewAngles[1] +=
-            cl_viewYawCompensate->value;
+        cl.inputState.viewAngles[1] += cl_viewYawCompensate->value;
         Cvar_Set("cl_viewYawCompensate", "0");
     }
 
     /* Compare the unrounded difference before storing a clamped pitch. */
-    if ((WIDE_FLOAT)cl.inputState.viewAngles[0] - oldPitch >
-        CL_VIEW_PITCH_LIMIT) {
-        cl.inputState.viewAngles[0] =
-            oldPitch + CL_VIEW_PITCH_LIMIT;
-    } else if ((WIDE_FLOAT)oldPitch -
-                   cl.inputState.viewAngles[0] >
-               CL_VIEW_PITCH_LIMIT) {
-        cl.inputState.viewAngles[0] =
-            oldPitch - CL_VIEW_PITCH_LIMIT;
-    }
+    if ((WIDE_FLOAT)cl.inputState.viewAngles[0] - oldPitch > CL_VIEW_PITCH_LIMIT)
+        cl.inputState.viewAngles[0] = oldPitch + CL_VIEW_PITCH_LIMIT;
+    else if ((WIDE_FLOAT)oldPitch - cl.inputState.viewAngles[0] > CL_VIEW_PITCH_LIMIT)
+        cl.inputState.viewAngles[0] = oldPitch - CL_VIEW_PITCH_LIMIT;
 
     CL_FinishMove(&command);
     /* NOT_FROM_ORIGINAL_SOURCE: wheel steps share the existing usercmd input path. */
@@ -802,6 +753,8 @@ usercmd_t CL_CreateCmd(void)
 void CL_PacketEvent(netadr_t from, msg_t *message, int32_t time)
 {
     int32_t sequence;
+    int32_t headerBytes;
+    int32_t oldestReliableSequence;
 
     if (message->cursize >= CL_PACKET_SEQUENCE_BYTES) {
         memcpy(&sequence, message->data, sizeof(sequence));
@@ -829,12 +782,12 @@ void CL_PacketEvent(netadr_t from, msg_t *message, int32_t time)
     if (Netchan_Process(&clc.netchan, message) == qfalse)
         return;
 
-    const int32_t headerBytes = message->readcount;
+    headerBytes = message->readcount;
     memcpy(&clc.serverMessageSequence, message->data,
            sizeof(clc.serverMessageSequence));
     clc.reliableAcknowledge = MSG_ReadLong(message);
 
-    const int32_t oldestReliableSequence = (int32_t)(
+    oldestReliableSequence = (int32_t)(
         (uint32_t)clc.reliableSequence -
         (uint32_t)CODUO_RELIABLE_COMMAND_COUNT);
     /* NOT_FROM_ORIGINAL_SOURCE: a server acknowledges only commands already
@@ -884,39 +837,18 @@ void CL_CheckTimeout(void)
         return;
     }
 
-    if (cl_paused->integer != 0 &&
-        sv_paused->integer != 0) {
-        cl.timeoutCount = 0;
-        return;
-    }
-
-    if (cls.state < CA_CONNECTED ||
-        cls.state == CA_CINEMATIC ||
-        cls.state == CA_LOGO) {
-        cl.timeoutCount = 0;
-        return;
-    }
-
-    const int32_t elapsed = (int32_t)(
-        (uint32_t)cls.realTime -
-        (uint32_t)clc.lastPacketTime);
     /* Retail compares the exact elapsed time with the unstored x87 product
      * (0x004133d3..0x004133df). */
-    if ((WIDE_FLOAT)elapsed >
-        (WIDE_FLOAT)cl_timeout->value *
-            (float)CL_MILLISECONDS_PER_SECOND) {
-        cl.timeoutCount = (int32_t)(
-            (uint32_t)cl.timeoutCount + 1u);
-        if (cl.timeoutCount >
-            CL_TIMEOUT_GRACE_COUNT) {
-            Com_Error(
-                ERR_DROP,
-                "EXE_ERR_SERVER_TIMEOUT");
-        }
-        return;
+    if ((!cl_paused->integer || !sv_paused->integer) && cls.state >= CA_CONNECTED && cls.state != CA_CINEMATIC &&
+        cls.state != CA_LOGO &&
+        (WIDE_FLOAT)(int32_t)((uint32_t)cls.realTime - (uint32_t)clc.lastPacketTime) >
+            (WIDE_FLOAT)cl_timeout->value * (float)CL_MILLISECONDS_PER_SECOND) {
+        cl.timeoutCount = (int32_t)((uint32_t)cl.timeoutCount + 1u);
+        if (cl.timeoutCount > CL_TIMEOUT_GRACE_COUNT)
+            Com_Error(ERR_DROP, "EXE_ERR_SERVER_TIMEOUT");
+    } else {
+        cl.timeoutCount = 0;
     }
-
-    cl.timeoutCount = 0;
 }
 
 /* Source: CoDUOMP.exe 0x004137c0..0x00413810.
@@ -962,27 +894,19 @@ void CL_CreateNewCommands(void)
         CL_COMMAND_FRAME_MAX_MSEC = 200,
         CL_USERCMD_RING_MASK = CODUO_USERCMD_BACKUP_COUNT - 1
     };
+    int32_t cmdNum;
 
     if (cls.state < CA_PRIMED)
         return;
 
-    frame_msec =
-        (uint32_t)com_frameTime -
-        old_com_frameTime;
-    if (frame_msec >
-        CL_COMMAND_FRAME_MAX_MSEC) {
-        frame_msec =
-            CL_COMMAND_FRAME_MAX_MSEC;
-    }
-    old_com_frameTime =
-        (uint32_t)com_frameTime;
+    frame_msec = (uint32_t)com_frameTime - old_com_frameTime;
+    if (frame_msec > CL_COMMAND_FRAME_MAX_MSEC)
+        frame_msec = CL_COMMAND_FRAME_MAX_MSEC;
+    old_com_frameTime = (uint32_t)com_frameTime;
 
-    cl.cmdNumber = (int32_t)(
-        (uint32_t)cl.cmdNumber + 1u);
-    cl.cmds[
-        (uint32_t)cl.cmdNumber &
-        (uint32_t)CL_USERCMD_RING_MASK] =
-        CL_CreateCmd();
+    cl.cmdNumber = (int32_t)((uint32_t)cl.cmdNumber + 1u);
+    cmdNum = (int32_t)((uint32_t)cl.cmdNumber & (uint32_t)CL_USERCMD_RING_MASK);
+    cl.cmds[cmdNum] = CL_CreateCmd();
 }
 
 /* Source: CoDUOMP.exe 0x0040cb60..0x0040cc77.
@@ -1001,62 +925,37 @@ qboolean CL_ReadyToSendPacket(void)
         CL_MILLISECONDS_PER_SECOND_LOCAL = 1000
     };
 
-    if (clc.demoPlayback != qfalse ||
-        cls.state == CA_CINEMATIC ||
-        cls.state == CA_LOGO) {
+    int32_t oldPacketNum;
+    int32_t delta;
+
+    if (clc.demoPlayback || cls.state == CA_CINEMATIC || cls.state == CA_LOGO)
         return qfalse;
-    }
 
-    const int32_t elapsedSincePacket =
-        (int32_t)((uint32_t)cls.realTime -
-                  (uint32_t)clc.lastPacketSentTime);
-    const qboolean downloading =
-        cls.staticDownload.downloadTempName[0] != '\0'
-            ? qtrue
-            : qfalse;
-
-    if (downloading != qfalse &&
-        elapsedSincePacket <
-            CL_DISCONNECTED_DOWNLOAD_PACKET_MSEC) {
+    if (cls.staticDownload.downloadTempName[0] &&
+        (int32_t)((uint32_t)cls.realTime - (uint32_t)clc.lastPacketSentTime) < CL_DISCONNECTED_DOWNLOAD_PACKET_MSEC)
         return qfalse;
-    }
 
-    if (cls.state != CA_ACTIVE &&
-        cls.state != CA_PRIMED &&
-        downloading == qfalse &&
-        elapsedSincePacket <
-            CL_CONNECTING_PACKET_MSEC) {
+    if (cls.state != CA_ACTIVE && cls.state != CA_PRIMED && !cls.staticDownload.downloadTempName[0] &&
+        (int32_t)((uint32_t)cls.realTime - (uint32_t)clc.lastPacketSentTime) < CL_CONNECTING_PACKET_MSEC)
         return qfalse;
-    }
 
-    if (clc.netchan.remoteAddress.type ==
-            NA_LOOPBACK ||
-        Sys_IsLANAddress(
-            clc.netchan.remoteAddress) != qfalse) {
+    if (clc.netchan.remoteAddress.type == NA_LOOPBACK)
         return qtrue;
-    }
 
-    if (cl_maxpackets->integer <
-        CL_MAXPACKETS_MIN) {
+    if (Sys_IsLANAddress(clc.netchan.remoteAddress))
+        return qtrue;
+
+    if (cl_maxpackets->integer < CL_MAXPACKETS_MIN)
         Cvar_Set("cl_maxpackets", "15");
-    } else if (cl_maxpackets->integer >
-               CL_MAXPACKETS_MAX) {
+    else if (cl_maxpackets->integer > CL_MAXPACKETS_MAX)
         Cvar_Set("cl_maxpackets", CL_MAXPACKETS_MAX_TEXT);
-    }
 
-    const clOutPacket_t *const lastPacket =
-        &cl.outPackets[
-            ((uint32_t)clc.netchan.outgoingSequence -
-             1u) &
-            (uint32_t)CL_OUT_PACKET_MASK];
-    const int32_t elapsedSinceRecordedPacket =
-        (int32_t)((uint32_t)cls.realTime -
-                  (uint32_t)lastPacket->sendRealTime);
-    return elapsedSinceRecordedPacket >=
-                   CL_MILLISECONDS_PER_SECOND_LOCAL /
-                       cl_maxpackets->integer
-        ? qtrue
-        : qfalse;
+    oldPacketNum = (int32_t)(((uint32_t)clc.netchan.outgoingSequence - 1u) & (uint32_t)CL_OUT_PACKET_MASK);
+    delta = (int32_t)((uint32_t)cls.realTime - (uint32_t)cl.outPackets[oldPacketNum].sendRealTime);
+    if (delta < CL_MILLISECONDS_PER_SECOND_LOCAL / cl_maxpackets->integer)
+        return qfalse;
+
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x0040cc80..0x0040d0c8.
@@ -1084,145 +983,96 @@ void CL_WritePacket(void)
             CODUO_SNAPSHOT_BACKUP_COUNT - 1,
         CL_COMMAND_HASH_LENGTH = 32
     };
-
-    if (clc.demoPlayback != qfalse ||
-        cls.state == CA_CINEMATIC ||
-        cls.state == CA_LOGO) {
-        return;
-    }
-
     msg_t message;
     uint8_t messageData[MAX_MSGLEN];
     uint8_t packetData[MAX_MSGLEN];
     usercmd_t defaultCommand;
-    const usercmd_t *lastCommand = &defaultCommand;
+    const usercmd_t *lastCommand;
+    int32_t sequence;
+    const clOutPacket_t *duplicateBasePacket;
+    int32_t commandCount;
+    int32_t packetSize;
+    int32_t packetNum;
+
+    if (clc.demoPlayback != qfalse || cls.state == CA_CINEMATIC || cls.state == CA_LOGO) {
+        return;
+    }
 
     MSG_SetDefaultUserCmd(&cl.snap.ps, &defaultCommand);
+    lastCommand = &defaultCommand;
     MSG_Init(&message, messageData, sizeof(messageData));
 
     MSG_WriteByte(&message, cl.serverId);
-    MSG_WriteLong(
-        &message, clc.serverMessageSequence);
-    MSG_WriteLong(
-        &message, clc.serverCommandSequence);
+    MSG_WriteLong(&message, clc.serverMessageSequence);
+    MSG_WriteLong(&message, clc.serverCommandSequence);
 
-    for (int32_t sequence =
-             (int32_t)((uint32_t)clc.reliableAcknowledge + 1u);
-         sequence <= clc.reliableSequence;
+    for (sequence = (int32_t)((uint32_t)clc.reliableAcknowledge + 1u); sequence <= clc.reliableSequence;
          sequence = (int32_t)((uint32_t)sequence + 1u)) {
-        MSG_WriteBits(
-            &message, CL_CLIENT_COMMAND_RELIABLE,
-            CL_CLIENT_COMMAND_BITS);
+        MSG_WriteBits(&message, CL_CLIENT_COMMAND_RELIABLE, CL_CLIENT_COMMAND_BITS);
         MSG_WriteLong(&message, sequence);
-        MSG_WriteString(
-            &message,
-            clc.reliableCommands[
-                (uint32_t)sequence &
-                (uint32_t)CL_RELIABLE_COMMAND_MASK]);
+        MSG_WriteString(&message, clc.reliableCommands[(uint32_t)sequence & (uint32_t)CL_RELIABLE_COMMAND_MASK]);
     }
 
-    if (cl_packetdup->integer <
-        CL_PACKET_DUP_MIN) {
+    if (cl_packetdup->integer < CL_PACKET_DUP_MIN) {
         Cvar_Set("cl_packetdup", "0");
-    } else if (cl_packetdup->integer >
-               CL_PACKET_DUP_MAX) {
+    } else if (cl_packetdup->integer > CL_PACKET_DUP_MAX) {
         Cvar_Set("cl_packetdup", "5");
     }
 
-    const clOutPacket_t *const duplicateBasePacket =
-        &cl.outPackets[
-            ((uint32_t)clc.netchan.outgoingSequence -
-             (uint32_t)cl_packetdup->integer - 1u) &
-            (uint32_t)CL_OUT_PACKET_MASK];
-    int32_t commandCount = (int32_t)(
-        (uint32_t)cl.cmdNumber -
-        (uint32_t)duplicateBasePacket->lastCommandNumber);
-    if (commandCount >
-        CL_MAX_PACKET_USERCMDS) {
+    duplicateBasePacket = &cl.outPackets[((uint32_t)clc.netchan.outgoingSequence - (uint32_t)cl_packetdup->integer - 1u) &
+                                         (uint32_t)CL_OUT_PACKET_MASK];
+    commandCount = (int32_t)((uint32_t)cl.cmdNumber - (uint32_t)duplicateBasePacket->lastCommandNumber);
+    if (commandCount > CL_MAX_PACKET_USERCMDS) {
+        commandCount = CL_MAX_PACKET_USERCMDS;
         Com_Printf("MAX_PACKET_USERCMDS\n");
-        commandCount =
-            CL_MAX_PACKET_USERCMDS;
     }
 
     if (commandCount >= 1) {
+        uint32_t key;
+        int32_t commandIndex;
+
         if (cl_showSend->integer != 0)
             Com_Printf("(%i)", commandCount);
 
-        const qboolean useDelta =
-            cl_nodelta->integer == 0 &&
-            cl.snap.valid != qfalse &&
-            clc.demoWaiting == qfalse &&
-            clc.serverMessageSequence ==
-                cl.snap.messageNum
-                ? qtrue
-                : qfalse;
-        MSG_WriteBits(
-            &message,
-            useDelta != qfalse
-                ? CL_CLIENT_COMMAND_MOVE
-                : CL_CLIENT_COMMAND_MOVE_NO_DELTA,
-            CL_CLIENT_COMMAND_BITS);
+        if (cl_nodelta->integer || !cl.snap.valid || clc.demoWaiting || clc.serverMessageSequence != cl.snap.messageNum) {
+            MSG_WriteBits(&message, CL_CLIENT_COMMAND_MOVE_NO_DELTA, CL_CLIENT_COMMAND_BITS);
+        } else {
+            MSG_WriteBits(&message, CL_CLIENT_COMMAND_MOVE, CL_CLIENT_COMMAND_BITS);
+        }
         MSG_WriteByte(&message, commandCount);
 
-        uint32_t key =
-            (uint32_t)clc.checksumFeed ^
-            (uint32_t)clc.serverMessageSequence;
-        key ^= Com_HashKey(
-            clc.serverCommands[
-                (uint32_t)clc.serverCommandSequence &
-                (uint32_t)CL_RELIABLE_COMMAND_MASK],
-            CL_COMMAND_HASH_LENGTH);
+        key = (uint32_t)clc.checksumFeed ^ (uint32_t)clc.serverMessageSequence;
+        key ^= Com_HashKey(clc.serverCommands[(uint32_t)clc.serverCommandSequence & (uint32_t)CL_RELIABLE_COMMAND_MASK],
+                           CL_COMMAND_HASH_LENGTH);
 
-        for (int32_t commandIndex = 0;
-             commandIndex < commandCount;
-             ++commandIndex) {
+        for (commandIndex = 0; commandIndex < commandCount; ++commandIndex) {
             const int32_t commandNumber =
-                (int32_t)(
-                    (uint32_t)cl.cmdNumber -
-                    (uint32_t)commandCount +
-                    (uint32_t)commandIndex + 1u);
-            const usercmd_t *const command =
-                &cl.cmds[
-                    (uint32_t)commandNumber &
-                    (uint32_t)CL_USERCMD_RING_MASK];
-            MSG_WriteDeltaUsercmdKey(
-                &message, key, lastCommand, command);
+                (int32_t)((uint32_t)cl.cmdNumber - (uint32_t)commandCount + (uint32_t)commandIndex + 1u);
+            const usercmd_t *const command = &cl.cmds[(uint32_t)commandNumber & (uint32_t)CL_USERCMD_RING_MASK];
+            MSG_WriteDeltaUsercmdKey(&message, key, lastCommand, command);
             lastCommand = command;
         }
     }
 
-    MSG_WriteBits(
-        &message, CL_CLIENT_COMMAND_EOF,
-        CL_CLIENT_COMMAND_BITS);
+    MSG_WriteBits(&message, CL_CLIENT_COMMAND_EOF, CL_CLIENT_COMMAND_BITS);
 
-    memcpy(packetData, messageData,
-           CL_PACKET_HEADER_BYTES);
-    const int32_t packetSize =
-        MSG_WriteBitsCompress(
-            messageData + CL_PACKET_HEADER_BYTES,
-            packetData + CL_PACKET_HEADER_BYTES,
-            message.cursize -
-                CL_PACKET_HEADER_BYTES) +
-        CL_PACKET_HEADER_BYTES;
+    memcpy(packetData, message.data, CL_PACKET_HEADER_BYTES);
+    packetSize = MSG_WriteBitsCompress(message.data + CL_PACKET_HEADER_BYTES, packetData + CL_PACKET_HEADER_BYTES,
+                                       message.cursize - CL_PACKET_HEADER_BYTES) +
+                 CL_PACKET_HEADER_BYTES;
 
-    clOutPacket_t *const outgoingPacket =
-        &cl.outPackets[
-            (uint32_t)clc.netchan.outgoingSequence &
-            (uint32_t)CL_OUT_PACKET_MASK];
-    outgoingPacket->lastCommandNumber = cl.cmdNumber;
-    outgoingPacket->lastCommandTime =
-        lastCommand->commandTime;
-    outgoingPacket->sendRealTime = cls.realTime;
+    packetNum = (int32_t)((uint32_t)clc.netchan.outgoingSequence & (uint32_t)CL_OUT_PACKET_MASK);
+    cl.outPackets[packetNum].sendRealTime = cls.realTime;
+    cl.outPackets[packetNum].lastCommandTime = lastCommand->commandTime;
+    cl.outPackets[packetNum].lastCommandNumber = cl.cmdNumber;
     clc.lastPacketSentTime = cls.realTime;
 
     if (cl_showSend->integer != 0)
         Com_Printf("%i ", packetSize);
 
-    CL_Netchan_Transmit(
-        &clc.netchan, packetData, packetSize);
+    CL_Netchan_Transmit(&clc.netchan, packetData, packetSize);
     while (clc.netchan.unsentFragments != qfalse) {
-        CL_Netchan_TransmitNextFragment(
-            &clc.netchan);
+        CL_Netchan_TransmitNextFragment(&clc.netchan);
     }
 }
 
@@ -1241,11 +1091,12 @@ void CL_SendCmd(void)
     }
 
     CL_CreateNewCommands();
-    if (CL_ReadyToSendPacket() != qfalse) {
-        CL_WritePacket();
-    } else if (cl_showSend->integer != 0) {
-        Com_Printf(". ");
+    if (!CL_ReadyToSendPacket()) {
+        if (cl_showSend->integer)
+            Com_Printf(". ");
+        return;
     }
+    CL_WritePacket();
 }
 
 /* Source: CoDUOMP.exe 0x00413870..0x00413a97.
@@ -1275,18 +1126,12 @@ void CL_Frame(int32_t msec, int32_t realMsec)
 
     if (cls.cdDialogRequested != qfalse) {
         cls.cdDialogRequested = qfalse;
-        (void)VM_Call(
-            uivm, UIVM_SET_ACTIVE_MENU,
-            UI_MENU_NEED_CD,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, UI_MENU_NEED_CD, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     } else if (cls.state == CA_DISCONNECTED &&
                (cls.keyCatchers & KEYCATCH_UI) == 0 &&
                com_sv_running->integer == 0) {
         MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
-        (void)VM_Call(
-            uivm, UIVM_SET_ACTIVE_MENU,
-            UI_MENU_MAIN,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, UI_MENU_MAIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     if (cl_avidemo->integer != 0 && msec != 0) {
@@ -1317,12 +1162,10 @@ void CL_Frame(int32_t msec, int32_t realMsec)
 
     CL_ChangeReliableCommand();
 
-    cls.realtime = (int32_t)(
-        (uint32_t)cls.realtime + (uint32_t)msec);
-    cls.realTime = (int32_t)(
-        (uint32_t)cls.realTime + (uint32_t)realMsec);
     cls.realFrametime = realMsec;
     cls.frameTime = msec;
+    cls.realTime = (int32_t)((uint32_t)cls.realTime + (uint32_t)cls.realFrametime);
+    cls.realtime = (int32_t)((uint32_t)cls.realtime + (uint32_t)cls.frameTime);
 
     if (cl_timegraph->integer != 0) {
         SCR_DebugGraph(
@@ -1347,8 +1190,7 @@ void CL_Frame(int32_t msec, int32_t realMsec)
     SCR_RunCinematic();
     Con_RunConsole();
 
-    cls.frameCount = (int32_t)(
-        (uint32_t)cls.frameCount + 1u);
+    cls.frameCount = (int32_t)((uint32_t)cls.frameCount + 1u);
 }
 
 /* Source: CoDUOMP.exe 0x00413ef0..0x00413f32.
@@ -1357,9 +1199,7 @@ void CL_Frame(int32_t msec, int32_t realMsec)
  * the Windows image treats the wrapping millisecond count as a signed dword. */
 int32_t CL_ScaledMilliseconds(void)
 {
-    const int32_t milliseconds = (int32_t)Sys_Milliseconds();
-    return coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)milliseconds * (WIDE_FLOAT)com_timescale->value);
+    return coduo_fp_to_i32_extended((WIDE_FLOAT)(int32_t)Sys_Milliseconds() * (WIDE_FLOAT)com_timescale->value);
 }
 
 /* Source: CoDUOMP.exe 0x00405510..0x00405524.
@@ -1371,9 +1211,7 @@ qboolean CL_GameCommand(void)
     if (cgvm == NULL)
         return qfalse;
 
-    return (qboolean)VM_Call(
-        cgvm, CGVM_CONSOLE_COMMAND,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    return (qboolean)VM_Call(cgvm, CGVM_CONSOLE_COMMAND, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /* Source: CoDUOMP.exe 0x00405530..0x00405552.
@@ -1584,11 +1422,13 @@ void CL_UpdateTimeDemo(void)
  * Name: exact same-module Mac symbol CL_FirstSnapshot. */
 void CL_FirstSnapshot(void)
 {
+    int32_t initialTimeDelta;
+
     if ((cl.snap.snapFlags & SNAPFLAG_NOT_ACTIVE) != 0) {
         return;
     }
 
-    const int32_t initialTimeDelta =
+    initialTimeDelta =
         (int32_t)((uint32_t)cl.snap.serverTime -
                   (uint32_t)cls.realtime);
     cls.state = CA_ACTIVE;
@@ -1610,15 +1450,18 @@ void CL_FirstSnapshot(void)
  * snapshot parser; its unsigned 500-ms comparison is preserved explicitly. */
 void CL_AdjustTimeDelta(void)
 {
+    int32_t newDelta;
+    int32_t deltaDelta;
+
     cl.newSnapshots = qfalse;
     if (clc.demoPlayback != qfalse) {
         return;
     }
 
-    const int32_t newDelta =
+    newDelta =
         (int32_t)((uint32_t)cl.snap.serverTime -
                   (uint32_t)cls.realtime);
-    int32_t deltaDelta =
+    deltaDelta =
         (int32_t)((uint32_t)newDelta - (uint32_t)cl.serverTimeDelta);
 
     if (deltaDelta > 0) {
@@ -1651,10 +1494,11 @@ void CL_AdjustTimeDelta(void)
             Com_Printf("<RESET> ");
         }
     } else if (deltaDelta > CL_TIME_DELTA_FAST_THRESHOLD_MSEC) {
+        int32_t deltaSum;
         if (cl_showTimeDelta->integer != 0) {
             Com_Printf("<FAST> ");
         }
-        const int32_t deltaSum =
+        deltaSum =
             (int32_t)((uint32_t)cl.serverTimeDelta + (uint32_t)newDelta);
         cl.serverTimeDelta = deltaSum >> 1;
     } else if (com_timescale->value == 0.0f ||
@@ -1723,7 +1567,6 @@ void CL_SetCGameTime(void)
     }
     cl.oldFrameServerTime = cl.snap.serverTime;
 
-    int32_t currentServerTime = cl.serverTime;
     if (clc.demoPlayback == qfalse || cl_freezeDemo->integer == 0) {
         int32_t timeNudge = cl_timeNudge->integer;
         if (timeNudge < CL_TIME_NUDGE_MIN_MSEC) {
@@ -1732,30 +1575,20 @@ void CL_SetCGameTime(void)
             timeNudge = CL_TIME_NUDGE_MAX_MSEC;
         }
 
-        currentServerTime =
-            (int32_t)((uint32_t)cls.realtime +
-                      (uint32_t)cl.serverTimeDelta -
-                      (uint32_t)timeNudge);
-        if (currentServerTime < cl.oldServerTime) {
-            currentServerTime = cl.oldServerTime;
+        cl.serverTime = (int32_t)((uint32_t)cls.realtime + (uint32_t)cl.serverTimeDelta - (uint32_t)timeNudge);
+        if (cl.serverTime < cl.oldServerTime) {
+            cl.serverTime = cl.oldServerTime;
         }
-        cl.serverTime = currentServerTime;
-        cl.oldServerTime = currentServerTime;
+        cl.oldServerTime = cl.serverTime;
 
-        const int32_t unnudgedServerTime =
-            (int32_t)((uint32_t)cls.realtime +
-                      (uint32_t)cl.serverTimeDelta);
-        const int32_t extrapolationThreshold =
-            (int32_t)((uint32_t)cl.snap.serverTime -
-                      CL_EXTRAPOLATION_MARGIN_MSEC);
-        if (unnudgedServerTime >= extrapolationThreshold) {
+        if ((int32_t)((uint32_t)cls.realtime + (uint32_t)cl.serverTimeDelta) >=
+            (int32_t)((uint32_t)cl.snap.serverTime - CL_EXTRAPOLATION_MARGIN_MSEC)) {
             cl.extrapolatedSnapshot = qtrue;
         }
     }
 
     if (cl.newSnapshots != qfalse) {
         CL_AdjustTimeDelta();
-        currentServerTime = cl.serverTime;
     }
 
     if (clc.demoPlayback == qfalse) {
@@ -1763,14 +1596,12 @@ void CL_SetCGameTime(void)
     }
     if (cl_timedemo->integer != 0) {
         CL_UpdateTimeDemo();
-        currentServerTime = cl.serverTime;
     }
 
-    while (currentServerTime >= cl.snap.serverTime) {
+    while (cl.serverTime >= cl.snap.serverTime) {
         CL_ReadDemoMessage();
         if (cls.state != CA_ACTIVE) {
-            break;
+            return;
         }
-        currentServerTime = cl.serverTime;
     }
 }

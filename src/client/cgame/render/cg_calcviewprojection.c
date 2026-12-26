@@ -89,8 +89,7 @@ qboolean CG_CalcFov(void)
     WIDE_FLOAT termB = fovX; /* st1 at 0x30040315 (fovX, possibly pulsed) */
     WIDE_FLOAT sensitivityFov = fovX;
 
-    if (CG_PointContents(MARK_VIEWORG_ARG, MARK_EXCLUDE_NONE,
-                                    MARK_PASS_MASK) != 0) {   /* 0x300402e1 CALL, 0x300402e9 TEST */
+    if (CG_PointContents(MARK_VIEWORG_ARG, MARK_EXCLUDE_NONE, MARK_PASS_MASK)) {   /* 0x300402e1 CALL, 0x300402e9 TEST */
         /* 0x300402f2 FILD feeds cg.time straight into the FMUL/FSIN with no
          * intermediate float store, so drop the explicit (float) cast: under
          * -std=c11 it would round cg.time (a ms clock that passes 2^24) where the
@@ -113,13 +112,12 @@ qboolean CG_CalcFov(void)
      * Second mark-render pass. Same three args; toggles the same flag bit by its
      * own return, but does not affect termA/termB or the returned value.
      */
-    if (CG_PointContents(MARK_VIEWORG_ARG, MARK_EXCLUDE_NONE,
-                                    MARK_PASS_MASK) != 0) {   /* 0x30040323 CALL, 0x3004032b TEST */
-        markFlags = (int32_t)cg.refdef.rdflags | RDF_DRAW_SKYBOX;   /* 0x30040334 OR */
+    /* 0x3004033e MOV [..ac4],EAX stores the updated word. */
+    if (CG_PointContents(MARK_VIEWORG_ARG, MARK_EXCLUDE_NONE, MARK_PASS_MASK)) {   /* 0x30040323 CALL, 0x3004032b TEST */
+        cg.refdef.rdflags |= RDF_DRAW_SKYBOX;   /* 0x30040334 OR */
     } else {
-        markFlags = (int32_t)cg.refdef.rdflags & ~RDF_DRAW_SKYBOX;  /* 0x30040339 AND */
+        cg.refdef.rdflags &= ~RDF_DRAW_SKYBOX;  /* 0x30040339 AND */
     }
-    cg.refdef.rdflags = (uint32_t)markFlags;                    /* 0x3004033e MOV [..ac4],EAX */
 
     /*
      * Cache the projection pair. Store order (x87 FLD ST1 duplicates termB, then

@@ -11,7 +11,8 @@
 extern "C" {
 #endif
 
-extern hunk_state_t hunk;
+extern hunkUsed_t hunk_low, hunk_high;
+extern size_t s_hunkTotal;
 extern uint8_t *hunk_data;
 extern uint8_t *hunk_allocData;
 extern int32_t hunk_used;

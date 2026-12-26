@@ -60,13 +60,15 @@ void Com_Printf(const char *format, ...);
 
 void SV_CloseDownload(client_t *client)
 {
+    int32_t block;
+
     if (client->download.fileHandle != 0) {
         FS_FCloseFile(client->download.fileHandle);
     }
 
     client->download.fileHandle = 0;
     client->download.fileName[0] = '\0';
-    for (int32_t block = 0; block < MAX_DOWNLOAD_WINDOW; ++block) {
+    for (block = 0; block < MAX_DOWNLOAD_WINDOW; ++block) {
         if (client->download.blockData[block] != NULL) {
             Z_FreeInternal(client->download.blockData[block]);
             client->download.blockData[block] = NULL;
@@ -102,26 +104,19 @@ void SV_RetransmitDownload_f(client_t *client)
 void SV_NextDownload_f(client_t *client)
 {
     const int32_t block = coduo_compat_atoi(Cmd_Argv(1));
-    if (block != client->download.nextAcknowledgmentBlock) {
-        SV_DropClient(client, "broken download");
+
+    if (block == client->download.nextAcknowledgmentBlock) {
+        Com_DPrintf("clientDownload: %d : client acknowledge of block %d\n", (int32_t)(client - svs.clients), block);
+        if (client->download.blockByteCounts[client->download.nextAcknowledgmentBlock % MAX_DOWNLOAD_WINDOW] == 0) {
+            Com_Printf("clientDownload: %d : file \"%s\" completed\n", (int32_t)(client - svs.clients), client->download.fileName);
+            SV_CloseDownload(client);
+            return;
+        }
+        client->download.lastBlockActivityTime = svs.realTime;
+        client->download.nextAcknowledgmentBlock++;
         return;
     }
-
-    const int32_t clientNum = (int32_t)(client - svs.clients);
-    Com_DPrintf("clientDownload: %d : client acknowledge of block %d\n",
-                clientNum, block);
-
-    const int32_t blockSlot =
-        client->download.nextAcknowledgmentBlock % MAX_DOWNLOAD_WINDOW;
-    if (client->download.blockByteCounts[blockSlot] == 0) {
-        Com_Printf("clientDownload: %d : file \"%s\" completed\n",
-                   clientNum, client->download.fileName);
-        SV_CloseDownload(client);
-        return;
-    }
-
-    client->download.lastBlockActivityTime = svs.realTime;
-    ++client->download.nextAcknowledgmentBlock;
+    SV_DropClient(client, "broken download");
 }
 
 void SV_BeginDownload_f(client_t *client)
@@ -267,6 +262,8 @@ static qboolean coduomp_server_download_is_pack(const char *fileName)
 void SV_WriteDownloadToClient(client_t *client, msg_t *message)
 {
     char errorText[MAX_STRING_CHARS];
+    int32_t rate;
+    int32_t blockBudget;
 
     if (client->download.fileName[0] == '\0' ||
         client->download.redirectAcknowledged != qfalse) {
@@ -290,18 +287,25 @@ void SV_WriteDownloadToClient(client_t *client, msg_t *message)
                 Com_sprintf(errorText, sizeof(errorText),
                             "EXE_CANTAUTODLGAMEPAK\x15%s",
                             client->download.fileName);
-            } else {
+            } else if (sv_allowDownload->integer == 0) {
                 Com_Printf("clientDownload: %d : \"%s\" download disabled",
                            clientNum, client->download.fileName);
-                if (sv_pure->integer == 0) {
-                    Com_sprintf(errorText, sizeof(errorText),
-                                "EXE_AUTODL_SERVERDISABLED\x15%s",
-                                client->download.fileName);
-                } else {
+                if (sv_pure->integer) {
                     Com_sprintf(errorText, sizeof(errorText),
                                 "EXE_AUTODL_SERVERDISABLED_PURE\x15%s",
                                 client->download.fileName);
+                } else {
+                    Com_sprintf(errorText, sizeof(errorText),
+                                "EXE_AUTODL_SERVERDISABLED\x15%s",
+                                client->download.fileName);
                 }
+            } else {
+                Com_Printf("clientDownload: %d : \"%s\" file not found on "
+                           "server\n",
+                           clientNum, client->download.fileName);
+                Com_sprintf(errorText, sizeof(errorText),
+                            "EXE_AUTODL_FILENOTONSERVER\x15%s",
+                            client->download.fileName);
             }
 
             MSG_WriteByte(message, SERVER_SVC_DOWNLOAD);
@@ -431,7 +435,7 @@ void SV_WriteDownloadToClient(client_t *client, msg_t *message)
         client->download.eofBlockQueued = qtrue;
     }
 
-    int32_t rate = client->rate;
+    rate = client->rate;
     if (sv_maxRate->integer != 0) {
         if (sv_maxRate->integer < SERVER_DOWNLOAD_MAX_RATE_MINIMUM) {
             Cvar_Set("sv_MaxRate", "1000");
@@ -441,21 +445,20 @@ void SV_WriteDownloadToClient(client_t *client, msg_t *message)
         }
     }
 
-    int32_t blockBudget;
-    if (rate == 0) {
+    if (!rate) {
         blockBudget = 1;
     } else {
         /* Both signed divisions truncate toward zero; the second adds the
          * block size once before dividing (0x45b659..0x45b681). */
-        const int32_t bytesPerSnapshot =
-            (rate * client->snapshotMsec) / 1000;
-        blockBudget = (bytesPerSnapshot + SERVER_DOWNLOAD_BLOCK_SIZE) / SERVER_DOWNLOAD_BLOCK_SIZE;
+        blockBudget = ((rate * client->snapshotMsec) / 1000 + SERVER_DOWNLOAD_BLOCK_SIZE) / SERVER_DOWNLOAD_BLOCK_SIZE;
     }
     if (blockBudget < 0) {
         blockBudget = 1;
     }
 
-    while (blockBudget-- > 0) {
+    while (blockBudget--) {
+        int32_t blockSlot;
+
         if (client->download.nextAcknowledgmentBlock ==
             client->download.nextBufferedBlock) {
             return;
@@ -472,8 +475,7 @@ void SV_WriteDownloadToClient(client_t *client, msg_t *message)
                 client->download.nextAcknowledgmentBlock;
         }
 
-        const int32_t blockSlot =
-            client->download.nextTransmitBlock % MAX_DOWNLOAD_WINDOW;
+        blockSlot = client->download.nextTransmitBlock % MAX_DOWNLOAD_WINDOW;
         MSG_WriteByte(message, SERVER_SVC_DOWNLOAD);
         MSG_WriteShort(message, client->download.nextTransmitBlock);
         if (client->download.nextTransmitBlock == 0) {

@@ -347,20 +347,17 @@ static void IN_StartupMouse(void)
  * interface; the original handles the first three mouse buttons. */
 void IN_MouseEvent(int32_t buttonMask)
 {
+    int32_t button;
+
     if (mouseInitialized == qfalse)
         return;
 
-    for (int32_t button = 0; button < IN_MOUSE_BUTTON_COUNT; ++button) {
-        const int32_t buttonBit = 1 << button;
-        if ((buttonMask & buttonBit) != 0 &&
-            (previousMouseButtons & buttonBit) == 0) {
-            Sys_QueEvent(sysMsgTime, SE_KEY, K_MOUSE1 + button,
-                         qtrue, 0, NULL);
+    for (button = 0; button < IN_MOUSE_BUTTON_COUNT; button++) {
+        if ((buttonMask & (1 << button)) && !(previousMouseButtons & (1 << button))) {
+            Sys_QueEvent(sysMsgTime, SE_KEY, K_MOUSE1 + button, qtrue, 0, NULL);
         }
-        if ((buttonMask & buttonBit) == 0 &&
-            (previousMouseButtons & buttonBit) != 0) {
-            Sys_QueEvent(sysMsgTime, SE_KEY, K_MOUSE1 + button,
-                         qfalse, 0, NULL);
+        if (!(buttonMask & (1 << button)) && (previousMouseButtons & (1 << button))) {
+            Sys_QueEvent(sysMsgTime, SE_KEY, K_MOUSE1 + button, qfalse, 0, NULL);
         }
     }
     previousMouseButtons = buttonMask;
@@ -495,20 +492,20 @@ void IN_Frame(void)
     if (mouseInitialized == qfalse)
         return;
 
-    if ((cls.keyCatchers & KEYCATCH_CONSOLE) != 0) {
-        cvar_t *const fullscreen = Cvar_FindVar("r_fullscreen");
-        if (fullscreen == NULL || fullscreen->value == 0.0f) {
+    if (cls.keyCatchers & KEYCATCH_CONSOLE) {
+        if (Cvar_VariableValue("r_fullscreen") == 0) {
             IN_DeactivateMouse();
             return;
         }
     }
 
-    if (in_appactive != qfalse) {
-        IN_ActivateMouse();
-        IN_MouseMove();
-    } else {
+    if (!in_appactive) {
         IN_DeactivateMouse();
+        return;
     }
+
+    IN_ActivateMouse();
+    IN_MouseMove();
 }
 
 /* Source: CoDUOMP.exe 0x00469ec0..0x00469eca, recovered from an executable
@@ -528,17 +525,20 @@ void IN_ClearStates(void)
 static void IN_StartupJoystick(void)
 {
 #if defined(_WIN32)
+    int32_t joystickCount;
+    MMRESULT result;
+
     joystickAvailable = qfalse;
     if (in_joystick->integer == 0)
         return;
 
-    const int32_t joystickCount = (int32_t)joyGetNumDevs();
+    joystickCount = (int32_t)joyGetNumDevs();
     if (joystickCount == 0) {
         Com_DPrintf("joystick not found -- driver not present\n");
         return;
     }
 
-    MMRESULT result = JOYERR_NOERROR;
+    result = JOYERR_NOERROR;
     for (joystickId = 0; joystickId < joystickCount; ++joystickId) {
         memset(&joystickInfo, 0, sizeof(joystickInfo));
         joystickInfo.dwSize = sizeof(joystickInfo);
@@ -655,6 +655,13 @@ static const int32_t joyDirectionKeys[IN_JOYSTICK_DIRECTION_COUNT] = {
 static void IN_JoyMove(void)
 {
 #if defined(_WIN32)
+    float fAxisValue;
+    int32_t i;
+    UINT button;
+    uint32_t directions;
+    int32_t digitalAxisCount;
+    int32_t x, y;
+
     if (joystickAvailable == qfalse)
         return;
 
@@ -676,7 +683,7 @@ static void IN_JoyMove(void)
             JoyToI(joystickInfo.dwVpos));
     }
 
-    for (UINT button = 0; button < joystickCaps.wNumButtons; ++button) {
+    for (button = 0; button < joystickCaps.wNumButtons; ++button) {
         const DWORD buttonBit = 1U << button;
         if ((joystickInfo.dwButtons & buttonBit) != 0 &&
             (previousJoystickButtons & buttonBit) == 0) {
@@ -691,17 +698,14 @@ static void IN_JoyMove(void)
     }
     previousJoystickButtons = joystickInfo.dwButtons;
 
-    uint32_t directions = 0;
-    const int32_t digitalAxisCount =
-        joystickCaps.wNumAxes < IN_JOYSTICK_DIGITAL_AXIS_COUNT
-            ? (int32_t)joystickCaps.wNumAxes
-            : IN_JOYSTICK_DIGITAL_AXIS_COUNT;
-    for (int32_t axis = 0; axis < digitalAxisCount; ++axis) {
-        const float value = JoyToF(coduomp_joystick_axis_value(axis));
-        if (value < -joy_threshold->value)
-            directions |= 1U << (axis * 2);
-        else if (value > joy_threshold->value)
-            directions |= 1U << (axis * 2 + 1);
+    directions = 0;
+    digitalAxisCount = joystickCaps.wNumAxes < IN_JOYSTICK_DIGITAL_AXIS_COUNT ? (int32_t)joystickCaps.wNumAxes : IN_JOYSTICK_DIGITAL_AXIS_COUNT;
+    for (i = 0; i < digitalAxisCount; ++i) {
+        fAxisValue = JoyToF(coduomp_joystick_axis_value(i));
+        if (fAxisValue < -joy_threshold->value)
+            directions |= 1U << (i * 2);
+        else if (fAxisValue > joy_threshold->value)
+            directions |= 1U << (i * 2 + 1);
     }
 
     if ((joystickCaps.wCaps & JOYCAPS_HASPOV) != 0 &&
@@ -716,21 +720,15 @@ static void IN_JoyMove(void)
             directions |= IN_JOYSTICK_POV_LEFT_BIT;
     }
 
-    for (int32_t direction = 0;
-         direction < IN_JOYSTICK_DIRECTION_COUNT;
-         ++direction) {
-        const uint32_t directionBit = 1U << direction;
+    for (i = 0; i < IN_JOYSTICK_DIRECTION_COUNT; ++i) {
+        const uint32_t directionBit = 1U << i;
         if ((directions & directionBit) != 0 &&
             (previousJoystickDirections & directionBit) == 0) {
-            Sys_QueEvent(sysMsgTime, SE_KEY,
-                         joyDirectionKeys[direction],
-                         qtrue, 0, NULL);
+            Sys_QueEvent(sysMsgTime, SE_KEY, joyDirectionKeys[i], qtrue, 0, NULL);
         }
         if ((directions & directionBit) == 0 &&
             (previousJoystickDirections & directionBit) != 0) {
-            Sys_QueEvent(sysMsgTime, SE_KEY,
-                         joyDirectionKeys[direction],
-                         qfalse, 0, NULL);
+            Sys_QueEvent(sysMsgTime, SE_KEY, joyDirectionKeys[i], qfalse, 0, NULL);
         }
     }
     previousJoystickDirections = directions;
@@ -738,15 +736,10 @@ static void IN_JoyMove(void)
     if (joystickCaps.wNumAxes >= IN_JOYSTICK_BALL_AXIS_COUNT) {
         /* Convert the live scaled displacement, without a float store that
          * could round a fractional movement up to the next integer. */
-        const int32_t deltaX =
-            coduo_fp_to_i32_extended((WIDE_FLOAT)JoyToI(joystickInfo.dwUpos) *
-                                     in_joyBallScale->value);
-        const int32_t deltaY =
-            coduo_fp_to_i32_extended((WIDE_FLOAT)JoyToI(joystickInfo.dwVpos) *
-                                     in_joyBallScale->value);
-        if (deltaX != 0 || deltaY != 0)
-            Sys_QueEvent(sysMsgTime, SE_MOUSE, deltaX, deltaY,
-                         0, NULL);
+        x = coduo_fp_to_i32_extended((WIDE_FLOAT)JoyToI(joystickInfo.dwUpos) * in_joyBallScale->value);
+        y = coduo_fp_to_i32_extended((WIDE_FLOAT)JoyToI(joystickInfo.dwVpos) * in_joyBallScale->value);
+        if (x != 0 || y != 0)
+            Sys_QueEvent(sysMsgTime, SE_MOUSE, x, y, 0, NULL);
     }
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: native backends provide joystick events
@@ -760,9 +753,11 @@ static void IN_JoyMove(void)
  * Role name: translates a MIDI note-off message to an engine key release. */
 static void MIDI_NoteOff(int32_t note)
 {
-    const int32_t key = note + IN_MIDI_KEY_OFFSET;
-    if (key >= IN_MIDI_FIRST_KEY && key <= IN_MIDI_LAST_KEY)
-        Sys_QueEvent(sysMsgTime, SE_KEY, key, qfalse, 0, NULL);
+    int32_t qkey;
+
+    qkey = note + IN_MIDI_KEY_OFFSET;
+    if (qkey >= IN_MIDI_FIRST_KEY && qkey <= IN_MIDI_LAST_KEY)
+        Sys_QueEvent(sysMsgTime, SE_KEY, qkey, qfalse, 0, NULL);
 }
 
 /* Source: CoDUOMP.exe 0x0046a400..0x0046a458.
@@ -770,13 +765,15 @@ static void MIDI_NoteOff(int32_t note)
  * Role name: translates a MIDI note-on message to engine key events. */
 static void MIDI_NoteOn(int32_t note, int32_t velocity)
 {
-    const int32_t key = note + IN_MIDI_KEY_OFFSET;
+    int32_t qkey;
+
     if (velocity == 0)
         MIDI_NoteOff(note);
 
+    qkey = note + IN_MIDI_KEY_OFFSET;
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (key >= IN_MIDI_FIRST_KEY && key <= IN_MIDI_LAST_KEY)
-        Sys_QueEvent(sysMsgTime, SE_KEY, key, qtrue, 0, NULL);
+    if (qkey >= IN_MIDI_FIRST_KEY && qkey <= IN_MIDI_LAST_KEY)
+        Sys_QueEvent(sysMsgTime, SE_KEY, qkey, qtrue, 0, NULL);
 }
 
 /* Source: CoDUOMP.exe 0x0046a460..0x0046a4cf, recovered from an executable
@@ -831,17 +828,14 @@ static void MidiInfo_f(void)
     Com_Printf("number of devices:  %d\n", midiDeviceCount);
 
 #if defined(_WIN32)
-    for (int32_t device = 0; device < midiDeviceCount; ++device) {
+    for (int32_t i = 0; i < midiDeviceCount; i++) {
         cvar_t *const selectedDevice = Cvar_FindVar("in_mididevice");
         const float selectedValue =
             selectedDevice != NULL ? selectedDevice->value : 0.0f;
-        Com_Printf(device == selectedValue ? "***" : "...");
-        Com_Printf("device %2d:       %s\n", device,
-                   s_midiInfo[device].szPname);
-        Com_Printf("...manufacturer ID: 0x%hx\n",
-                   s_midiInfo[device].wMid);
-        Com_Printf("...product ID:      0x%hx\n",
-                   s_midiInfo[device].wPid);
+        Com_Printf(i == selectedValue ? "***" : "...");
+        Com_Printf("device %2d:       %s\n", i, s_midiInfo[i].szPname);
+        Com_Printf("...manufacturer ID: 0x%hx\n", s_midiInfo[i].wMid);
+        Com_Printf("...product ID:      0x%hx\n", s_midiInfo[i].wPid);
         Com_Printf("\n");
     }
 #endif
@@ -853,6 +847,7 @@ static void MidiInfo_f(void)
 static void IN_StartupMIDI(void)
 {
 #if defined(_WIN32)
+    int32_t i;
     cvar_t *const midiEnabled = Cvar_FindVar("in_midi");
     if (midiEnabled == NULL || midiEnabled->value == 0.0f)
         return;
@@ -865,10 +860,8 @@ static void IN_StartupMIDI(void)
                    IN_MIDI_DEVICE_CAPACITY);
         midiDeviceCount = IN_MIDI_DEVICE_CAPACITY;
     }
-    for (int32_t device = 0; device < midiDeviceCount; ++device) {
-        midiInGetDevCapsA((UINT_PTR)device, &s_midiInfo[device],
-                          sizeof(s_midiInfo[device]));
-    }
+    for (i = 0; i < midiDeviceCount; i++)
+        midiInGetDevCapsA((UINT_PTR)i, &s_midiInfo[i], sizeof(s_midiInfo[i]));
 
     const int32_t device = in_mididevice->integer;
     const MMRESULT result = midiInOpen(
@@ -902,7 +895,7 @@ static void IN_StartupMIDI(void)
 static void IN_ShutdownMIDI(void)
 {
 #if defined(_WIN32)
-    if (midiInputHandle != NULL)
+    if (midiInputHandle)
         midiInClose(midiInputHandle);
     memset(s_midiInfo, 0, sizeof(s_midiInfo));
     midiInputHandle = NULL;

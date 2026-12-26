@@ -94,34 +94,22 @@ void R_SumOfUsedImages(int32_t *imageMemory, int32_t *lightmapMemory,
                        int32_t *textureMemory)
 {
     if (s_usedFrame != tr.frameCount) {
-        const int32_t previousFrame = (int32_t)(
-            (uint32_t)tr.frameCount - 1u);
+        int32_t imageIndex;
+        const int32_t previousFrame = (int32_t)((uint32_t)tr.frameCount - 1u);
 
         s_usedFrame = tr.frameCount;
         image_usedImageMemory = 0;
         lightmapUsage = 0;
         usedTextureBytes = 0;
 
-        for (int32_t imageIndex = 0;
-             imageIndex < tr.imageCount;
-             ++imageIndex) {
-            const image_t *const image = tr.images[imageIndex];
-            if (image->frameUsed != tr.frameCount &&
-                image->frameUsed != previousFrame) {
-                continue;
+        for (imageIndex = 0; imageIndex < tr.imageCount; imageIndex++) {
+            if (tr.images[imageIndex]->frameUsed == tr.frameCount ||
+                tr.images[imageIndex]->frameUsed == previousFrame) {
+                image_usedImageMemory = (int32_t)((uint32_t)image_usedImageMemory + (uint32_t)tr.images[imageIndex]->cardMemory);
+                if (tr.images[imageIndex]->imageTrack == R_IMAGE_TRACK_LIGHTMAP)
+                    lightmapUsage = (int32_t)((uint32_t)lightmapUsage + (uint32_t)tr.images[imageIndex]->cardMemory);
+                usedTextureBytes = (int32_t)((uint32_t)usedTextureBytes + (uint32_t)tr.images[imageIndex]->textureMemory);
             }
-
-            image_usedImageMemory = (int32_t)(
-                (uint32_t)image_usedImageMemory +
-                (uint32_t)image->cardMemory);
-            if (image->imageTrack == R_IMAGE_TRACK_LIGHTMAP) {
-                lightmapUsage = (int32_t)(
-                    (uint32_t)lightmapUsage +
-                    (uint32_t)image->cardMemory);
-            }
-            usedTextureBytes = (int32_t)(
-                (uint32_t)usedTextureBytes +
-                (uint32_t)image->textureMemory);
         }
 
         if (com_statmon->integer != 0 &&
@@ -225,13 +213,16 @@ void RE_SetFXImageMemory(uint32_t imageMemory)
 void R_ImageList_f(void)
 {
     int32_t sortedImageIndices[R_MAX_IMAGES];
-    int32_t imageMemoryByTrack[R_IMAGE_TRACK_COUNT] = {0};
+    int32_t imageMemoryByTrack[R_IMAGE_TRACK_COUNT];
+    const char *yesno[] = {"no ", "yes"};
     int32_t totalImageMemory = 0;
-    int32_t totalTexels = 0;
+    int32_t totalTexels;
+    int32_t imageIndex;
+    int32_t sortedIndex;
+    int32_t imageTrack;
 
-    for (int32_t imageIndex = 0;
-         imageIndex < tr.imageCount;
-         ++imageIndex) {
+    memset(imageMemoryByTrack, 0, sizeof(imageMemoryByTrack));
+    for (imageIndex = 0; imageIndex < tr.imageCount; ++imageIndex) {
         sortedImageIndices[imageIndex] = imageIndex;
     }
     coduo_crt_qsort(sortedImageIndices,
@@ -242,24 +233,19 @@ void R_ImageList_f(void)
         R_PRINT_ALL,
         "\n      -w-- -h-- -mm- -if--- wrap- -type- -KB--- --name-------\n");
 
-    for (int32_t sortedIndex = 0;
-         sortedIndex < tr.imageCount;
-         ++sortedIndex) {
+    totalTexels = 0;
+
+    for (sortedIndex = 0; sortedIndex < tr.imageCount; ++sortedIndex) {
         const int32_t imageIndex =
             sortedImageIndices[sortedIndex];
         const image_t *const image = tr.images[imageIndex];
 
-        totalTexels = (int32_t)(
-            (uint32_t)totalTexels +
-            (uint32_t)image->uploadWidth *
-                (uint32_t)image->uploadHeight);
+        totalTexels = (int32_t)((uint32_t)totalTexels + (uint32_t)image->uploadWidth * (uint32_t)image->uploadHeight);
         ri.Printf(
             R_PRINT_ALL, "%4i: %4i %4i  %s  ",
             imageIndex, (int32_t)image->uploadWidth,
             (int32_t)image->uploadHeight,
-            (image->flags & IMAGE_FLAG_MIPMAP) != 0
-                ? "yes"
-                : "no ");
+            yesno[image->flags & IMAGE_FLAG_MIPMAP]);
 
         switch (image->internalFormat) {
         case 1:
@@ -275,20 +261,11 @@ void R_ImageList_f(void)
         case GL_RGBA:
             ri.Printf(R_PRINT_ALL, "RGBA ");
             break;
-        case GL_RGB5:
-            ri.Printf(R_PRINT_ALL, "RGB5 ");
-            break;
-        case GL_RGB8:
-            ri.Printf(R_PRINT_ALL, "RGB8 ");
-            break;
-        case GL_RGBA4:
-            ri.Printf(R_PRINT_ALL, "RGBA4");
-            break;
         case GL_RGBA8:
             ri.Printf(R_PRINT_ALL, "RGBA8");
             break;
-        case GL_RGB4_S3TC:
-            ri.Printf(R_PRINT_ALL, "S3TC4");
+        case GL_RGB8:
+            ri.Printf(R_PRINT_ALL, "RGB8 ");
             break;
         case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
         case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
@@ -299,6 +276,15 @@ void R_ImageList_f(void)
             break;
         case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
             ri.Printf(R_PRINT_ALL, "DXT5 ");
+            break;
+        case GL_RGB4_S3TC:
+            ri.Printf(R_PRINT_ALL, "S3TC4");
+            break;
+        case GL_RGBA4:
+            ri.Printf(R_PRINT_ALL, "RGBA4");
+            break;
+        case GL_RGB5:
+            ri.Printf(R_PRINT_ALL, "RGB5 ");
             break;
         default:
             ri.Printf(R_PRINT_ALL, "?????");
@@ -316,7 +302,7 @@ void R_ImageList_f(void)
         case IMAGE_FLAG_CLAMP_T:
             ri.Printf(R_PRINT_ALL, " clampy ");
             break;
-        default:
+        case IMAGE_FLAG_CLAMP_S | IMAGE_FLAG_CLAMP_T:
             ri.Printf(R_PRINT_ALL, " clamp  ");
             break;
         }
@@ -325,12 +311,8 @@ void R_ImageList_f(void)
                   rendererImageTrackNames[image->imageTrack],
                   (double)image->cardMemory / 1024.0,
                   image->imgName);
-        totalImageMemory = (int32_t)(
-            (uint32_t)totalImageMemory +
-            (uint32_t)image->cardMemory);
-        imageMemoryByTrack[image->imageTrack] = (int32_t)(
-            (uint32_t)imageMemoryByTrack[image->imageTrack] +
-            (uint32_t)image->cardMemory);
+        totalImageMemory = (int32_t)((uint32_t)totalImageMemory + (uint32_t)image->cardMemory);
+        imageMemoryByTrack[image->imageTrack] = (int32_t)((uint32_t)imageMemoryByTrack[image->imageTrack] + (uint32_t)image->cardMemory);
     }
 
     ri.Printf(R_PRINT_ALL, " ---------\n");
@@ -343,9 +325,7 @@ void R_ImageList_f(void)
               " %.2f MB total image size\n\n",
               (double)totalImageMemory / (1024.0 * 1024.0));
 
-    for (int32_t imageTrack = 0;
-         imageTrack < R_IMAGE_TRACK_COUNT;
-         ++imageTrack) {
+    for (imageTrack = 0; imageTrack < R_IMAGE_TRACK_COUNT; ++imageTrack) {
         ri.Printf(
             R_PRINT_ALL, "%s: %.2f MB\n",
             rendererImageTrackNames[imageTrack],
@@ -537,20 +517,28 @@ _Static_assert(sizeof(renderer_tga_header_t) == 18,
 static void R_CreateDefaultImage(void)
 {
     uint8_t pixels[R_DEFAULT_IMAGE_SIZE][R_DEFAULT_IMAGE_SIZE][4];
+    int32_t coordinate;
 
     memset(pixels, 32, sizeof(pixels));
-    for (int32_t coordinate = 0;
-         coordinate < R_DEFAULT_IMAGE_SIZE;
-         ++coordinate) {
-        for (int32_t component = 0; component < 3; ++component) {
-            pixels[0][coordinate][component] = 0;
-            pixels[R_DEFAULT_IMAGE_SIZE - 1][coordinate][component] = 0;
-            pixels[coordinate][0][component] = 0;
-            pixels[coordinate][R_DEFAULT_IMAGE_SIZE - 1][component] = 0;
-        }
+    for (coordinate = 0; coordinate < R_DEFAULT_IMAGE_SIZE; ++coordinate) {
+        pixels[0][coordinate][0] =
+        pixels[0][coordinate][1] =
+        pixels[0][coordinate][2] = 0;
         pixels[0][coordinate][3] = 255;
+
+        pixels[R_DEFAULT_IMAGE_SIZE - 1][coordinate][0] =
+        pixels[R_DEFAULT_IMAGE_SIZE - 1][coordinate][1] =
+        pixels[R_DEFAULT_IMAGE_SIZE - 1][coordinate][2] = 0;
         pixels[R_DEFAULT_IMAGE_SIZE - 1][coordinate][3] = 255;
+
+        pixels[coordinate][0][0] =
+        pixels[coordinate][0][1] =
+        pixels[coordinate][0][2] = 0;
         pixels[coordinate][0][3] = 255;
+
+        pixels[coordinate][R_DEFAULT_IMAGE_SIZE - 1][0] =
+        pixels[coordinate][R_DEFAULT_IMAGE_SIZE - 1][1] =
+        pixels[coordinate][R_DEFAULT_IMAGE_SIZE - 1][2] = 0;
         pixels[coordinate][R_DEFAULT_IMAGE_SIZE - 1][3] = 255;
     }
 
@@ -650,9 +638,11 @@ static void R_CreateDlightImage(void)
 
     /* Exact Windows float 0x3a841883, mathematically 1/(31.5*31.5). */
     const float normalizedDistanceScale = 0.001007810584269464f;
-    for (int32_t x = 0; x < R_DLIGHT_IMAGE_SIZE; ++x) {
+    int32_t x;
+    for (x = 0; x < R_DLIGHT_IMAGE_SIZE; ++x) {
         const float centeredX = 31.5f - (float)x;
-        for (int32_t y = 0; y < R_DLIGHT_IMAGE_SIZE; ++y) {
+        int32_t y;
+        for (y = 0; y < R_DLIGHT_IMAGE_SIZE; ++y) {
             const float centeredY = 31.5f - (float)y;
             const WIDE_FLOAT normalizedDistanceSquared =
                 ((WIDE_FLOAT)centeredY * centeredY +
@@ -668,8 +658,8 @@ static void R_CreateDlightImage(void)
             else if (intensity < 0)
                 intensity = 0;
 
-            pixels[y][x][0] = (uint8_t)intensity;
-            pixels[y][x][1] = (uint8_t)intensity;
+            pixels[y][x][0] =
+            pixels[y][x][1] =
             pixels[y][x][2] = (uint8_t)intensity;
             pixels[y][x][3] = 255;
         }
@@ -711,6 +701,9 @@ void R_InitImages(void)
 void R_CreateBuiltinImages(void)
 {
     uint8_t pixels[R_BUILTIN_IMAGE_SIZE][R_BUILTIN_IMAGE_SIZE][4];
+    int32_t x;
+    int32_t y;
+    int32_t imageIndex;
 
     R_CreateDefaultImage();
 
@@ -720,14 +713,12 @@ void R_CreateBuiltinImages(void)
         R_BUILTIN_UPLOAD_SIZE, R_BUILTIN_UPLOAD_SIZE, GL_RGBA,
         IMAGE_FLAG_NONE, R_IMAGE_TRACK_MISC, NULL);
 
-    for (int32_t row = 0; row < R_BUILTIN_IMAGE_SIZE; ++row) {
-        for (int32_t column = 0;
-             column < R_BUILTIN_IMAGE_SIZE;
-             ++column) {
-            pixels[row][column][0] = (uint8_t)tr.identityLightByte;
-            pixels[row][column][1] = (uint8_t)tr.identityLightByte;
-            pixels[row][column][2] = (uint8_t)tr.identityLightByte;
-            pixels[row][column][3] = 255;
+    for (x = 0; x < R_BUILTIN_IMAGE_SIZE; x++) {
+        for (y = 0; y < R_BUILTIN_IMAGE_SIZE; y++) {
+            pixels[y][x][0] =
+            pixels[y][x][1] =
+            pixels[y][x][2] = (uint8_t)tr.identityLightByte;
+            pixels[y][x][3] = 255;
         }
     }
     tr.identityLightImage = R_CreateImage(
@@ -741,9 +732,7 @@ void R_CreateBuiltinImages(void)
         R_BUILTIN_UPLOAD_SIZE, R_BUILTIN_UPLOAD_SIZE, GL_RGBA,
         IMAGE_FLAG_NONE, R_IMAGE_TRACK_MISC, NULL);
 
-    for (int32_t imageIndex = 0;
-         imageIndex < R_MAX_SCRATCH_IMAGES;
-         ++imageIndex) {
+    for (imageIndex = 0; imageIndex < R_MAX_SCRATCH_IMAGES; ++imageIndex) {
         tr.scratchImages[imageIndex] = R_CreateImage(
             "*scratch", &pixels[0][0][0],
             R_BUILTIN_IMAGE_SIZE, R_BUILTIN_IMAGE_SIZE, GL_RGBA,
@@ -762,7 +751,9 @@ void R_CreateBuiltinImages(void)
  * source-level GL_SelectTexture calls that MSVC expanded in the Windows body. */
 void R_DeleteTextures(void)
 {
-    for (int32_t imageIndex = 0; imageIndex < tr.imageCount; ++imageIndex) {
+    int32_t imageIndex;
+
+    for (imageIndex = 0; imageIndex < tr.imageCount; ++imageIndex) {
         qglDeleteTextures(1, &tr.images[imageIndex]->texnum);
     }
 
@@ -1285,55 +1276,56 @@ void R_MipMap8(uint8_t *pixels, int32_t width, int32_t height)
  * original samples a wrapping 4x4 neighborhood with the separable
  * 1,2,2,1 kernel and writes through temporary hunk storage so input samples
  * are never overwritten before their final use. */
-void R_MipMap2(uint8_t *pixels, int32_t width, int32_t height)
+void R_MipMap2(uint8_t *in, int32_t inWidth, int32_t inHeight)
 {
-    const int32_t outputWidth = width >> 1;
-    const int32_t outputHeight = height >> 1;
-    const uint32_t outputSize =
-        (uint32_t)outputWidth * (uint32_t)outputHeight * 4u;
-    uint8_t *output =
-        ri.Hunk_AllocateTempMemory((size_t)outputSize);
+    int32_t i;
+    int32_t j;
+    int32_t k;
+    uint8_t *outpix;
+    uint32_t inWidthMask;
+    uint32_t inHeightMask;
+    int32_t total;
+    int32_t outWidth;
+    int32_t outHeight;
+    uint8_t *temp;
 
-    for (int32_t outputY = 0; outputY < outputHeight; ++outputY) {
-        for (int32_t outputX = 0; outputX < outputWidth; ++outputX) {
-            const uint32_t destinationPixel =
-                (uint32_t)outputY * (uint32_t)outputWidth +
-                (uint32_t)outputX;
-            uint8_t *destination =
-                &output[destinationPixel * 4u];
+    outWidth = inWidth >> 1;
+    outHeight = inHeight >> 1;
+    temp = ri.Hunk_AllocateTempMemory((size_t)((uint32_t)outWidth * (uint32_t)outHeight * 4u));
 
-            for (int32_t channel = 0; channel < 4; ++channel) {
-                int32_t sum = 0;
+    inWidthMask = (uint32_t)inWidth - 1u;
+    inHeightMask = (uint32_t)inHeight - 1u;
 
-                for (int32_t kernelY = 0; kernelY < 4; ++kernelY) {
-                    const uint32_t sourceY =
-                        ((uint32_t)outputY * 2u +
-                         (uint32_t)kernelY - 1u) &
-                        ((uint32_t)height - 1u);
-
-                    for (int32_t kernelX = 0; kernelX < 4; ++kernelX) {
-                        const uint32_t sourceX =
-                            ((uint32_t)outputX * 2u +
-                             (uint32_t)kernelX - 1u) &
-                            ((uint32_t)width - 1u);
-                        const uint32_t sourcePixel =
-                            sourceY * (uint32_t)width + sourceX;
-                        /* The optimized original emits the 1/2/4 weighted
-                         * additions directly and has no kernel object. */
-                        const int32_t weight =
-                            (1 + (kernelX == 1 || kernelX == 2)) *
-                            (1 + (kernelY == 1 || kernelY == 2));
-                        sum += weight * pixels[sourcePixel * 4u +
-                                               (uint32_t)channel];
-                    }
-                }
-                destination[channel] = (uint8_t)(sum / 36);
+    for (i = 0; i < outHeight; i++) {
+        for (j = 0; j < outWidth; j++) {
+            outpix = &temp[((uint32_t)i * (uint32_t)outWidth + (uint32_t)j) * 4u];
+            for (k = 0; k < 4; k++) {
+                /* The optimized original emits the 1/2/4 weighted
+                 * additions directly and has no kernel object. */
+                total =
+                    1 * in[((((uint32_t)i * 2u - 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u - 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u - 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u - 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    1 * in[((((uint32_t)i * 2u - 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 2u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u - 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    4 * in[((((uint32_t)i * 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    4 * in[((((uint32_t)i * 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 2u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u + 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u - 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    4 * in[((((uint32_t)i * 2u + 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    4 * in[((((uint32_t)i * 2u + 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u + 1u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 2u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    1 * in[((((uint32_t)i * 2u + 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u - 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u + 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    2 * in[((((uint32_t)i * 2u + 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 1u) & inWidthMask)) * 4u + (uint32_t)k] +
+                    1 * in[((((uint32_t)i * 2u + 2u) & inHeightMask) * (uint32_t)inWidth + (((uint32_t)j * 2u + 2u) & inWidthMask)) * 4u + (uint32_t)k];
+                outpix[k] = (uint8_t)(total / 36);
             }
         }
     }
 
-    memcpy(pixels, output, outputSize);
-    ri.Hunk_FreeTempMemory(output);
+    memcpy(in, temp, (size_t)((uint32_t)outWidth * (uint32_t)outHeight * 4u));
+    ri.Hunk_FreeTempMemory(temp);
 }
 
 /* Source: CoDUOMP.exe 0x00505520..0x00505acf.
@@ -1347,18 +1339,20 @@ uint8_t *R_MipMap(char *name, uint8_t *pixels,
                   int32_t width, int32_t height, uint32_t format,
                   renderer_image_load_mode_t loadMode)
 {
-    if (format == GL_LUMINANCE) {
+    switch (format) {
+    case GL_LUMINANCE:
         R_MipMap8(pixels, width, height);
         return pixels;
-    }
-
-    if (format >= GL_COMPRESSED_RGB_S3TC_DXT1_EXT &&
-        format <= GL_COMPRESSED_RGBA_S3TC_DXT5_EXT) {
+    case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
+    case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
+    case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
+    case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
         return pixels + GetCardMemoryAmount(format, width, height);
-    }
-
-    if (format != GL_RGBA)
+    case GL_RGBA:
+        break;
+    default:
         return pixels;
+    }
 
     char *mipMarker = strstr(name, "#");
     if (mipMarker != NULL) {
@@ -1414,7 +1408,7 @@ uint8_t *R_MipMap(char *name, uint8_t *pixels,
         }
     }
 
-    if (r_simpleMipMaps->integer == 0) {
+    if (!r_simpleMipMaps->integer) {
         R_MipMap2(pixels, width, height);
         return pixels;
     }
@@ -3388,6 +3382,7 @@ void R_LoadImage(const char *name, uint8_t **pixels,
                  renderer_image_load_mode_t loadMode)
 {
     char imageName[MAX_QPATH];
+    int32_t baseNameLength;
 
     *pixels = NULL;
     *width = 0;
@@ -3395,18 +3390,18 @@ void R_LoadImage(const char *name, uint8_t **pixels,
     *format = 0;
     *mipMapsAvailable = qfalse;
 
-    uint32_t baseNameLength = (uint32_t)strlen(name);
-    if ((int32_t)baseNameLength <= 4)
+    baseNameLength = (int32_t)strlen(name);
+    if (baseNameLength < 5)
         return;
 
-    if ((int32_t)baseNameLength >= MAX_QPATH) {
+    if (baseNameLength >= MAX_QPATH) {
         ri.Error(ERR_DROP,
                  "\x15image name '%s' is longer than %i characters\n",
                  name, MAX_QPATH - 1);
     }
     if (name[baseNameLength - 4] == '.')
         baseNameLength -= 4;
-    if ((int32_t)baseNameLength >= MAX_QPATH - 4) {
+    if (baseNameLength >= MAX_QPATH - 4) {
         ri.Error(
             ERR_DROP,
             "\x15image name '%s' with its extension is longer than %i "
@@ -3416,17 +3411,24 @@ void R_LoadImage(const char *name, uint8_t **pixels,
 
     memcpy(imageName, name, (size_t)baseNameLength);
     imageName[baseNameLength] = '.';
-    strcpy(&imageName[baseNameLength + 1], "dds");
+    imageName[baseNameLength + 4] = 0;
+    imageName[baseNameLength + 1] = 'd';
+    imageName[baseNameLength + 2] = 'd';
+    imageName[baseNameLength + 3] = 's';
     LoadDDS(imageName, pixels, width, height, format,
             mipMapsAvailable, loadMode);
 
     if (*format == 0) {
         *mipMapsAvailable = qtrue;
-        strcpy(&imageName[baseNameLength + 1], "tga");
+        imageName[baseNameLength + 1] = 't';
+        imageName[baseNameLength + 2] = 'g';
+        imageName[baseNameLength + 3] = 'a';
         LoadTGA(imageName, pixels, width, height, format, loadMode);
 
         if (*format == 0) {
-            strcpy(&imageName[baseNameLength + 1], "jpg");
+            imageName[baseNameLength + 1] = 'j';
+            imageName[baseNameLength + 2] = 'p';
+            imageName[baseNameLength + 3] = 'g';
             LoadJPG(imageName, pixels, width, height, format, loadMode);
         }
     }
@@ -4143,6 +4145,7 @@ void LoadJPG(const char *name, uint8_t **pixels,
 void GL_TextureMode(const char *textureMode)
 {
     size_t modeIndex;
+    int32_t imageIndex;
 
     for (modeIndex = 0;
          modeIndex < sizeof(rendererTextureFilterModes) /
@@ -4164,7 +4167,7 @@ void GL_TextureMode(const char *textureMode)
         rendererTextureFilterModes[modeIndex].minFilter;
     rendererTextureMagFilter =
         rendererTextureFilterModes[modeIndex].magFilter;
-    for (int32_t imageIndex = 0; imageIndex < tr.imageCount; ++imageIndex) {
+    for (imageIndex = 0; imageIndex < tr.imageCount; ++imageIndex) {
         image_t *image = tr.images[imageIndex];
 
         if ((image->flags & IMAGE_FLAG_MIPMAP) == 0)
@@ -4185,8 +4188,9 @@ void GL_TextureMode(const char *textureMode)
 int32_t generateHashValue(const char *name)
 {
     uint32_t hash = 0;
+    uint32_t index;
 
-    for (uint32_t index = 0; name[index] != '\0'; ++index) {
+    for (index = 0; name[index] != '\0'; ++index) {
         /* MOVSX at 0x005048b4 passes the original signed byte to tolower. */
         int32_t character =
             coduo_crt_tolower((int8_t)(uint8_t)name[index]);
@@ -4347,7 +4351,7 @@ image_t *R_CreateImage(const char *name, uint8_t *pixels,
                                   flags, imageTrack);
 
     if ((flags & IMAGE_FLAG_DELAYED_UPLOAD) != 0) {
-        if (format == GL_RGBA || (width > 3 && height > 3)) {
+        if (format == GL_RGBA || (width >= 4 && height >= 4)) {
             image->internalFormat = format;
             image->link.delayedShader = NULL;
             image->state.delay.group = tr.delayedImageGroup;
@@ -4364,7 +4368,7 @@ image_t *R_CreateImage(const char *name, uint8_t *pixels,
     if (R_CreateImageInternal(image, pixels, GL_TEXTURE_2D,
                               format, colorScale) == qfalse) {
         R_FreeImage(image);
-        return NULL;
+        image = NULL;
     }
     return image;
 }

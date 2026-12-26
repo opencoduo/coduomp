@@ -256,8 +256,8 @@ static void CL_CgamePump2dScopeEnd(qboolean opened)
 
 /* Source: CoDUOMP.exe 0x00401f30..0x00404ae7, with its command jump table at
  * 0x00404ae8. Name and signature: exact same-module Mac symbol
- * CL_CgameSystemCalls. The cases stay in command-id order even though the
- * optimized Win32 body shares epilogues and folds several source helpers. */
+ * CL_CgameSystemCalls. The cases follow the original source order even though
+ * the optimized Win32 body shares epilogues and folds several source helpers. */
 intptr_t CL_CgameSystemCalls(intptr_t *arguments)
 {
     const cgameSyscallId_t syscall = (cgameSyscallId_t)CG_ARG(0);
@@ -293,6 +293,8 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         return 0;
     case CG_MILLISECONDS:
         return Sys_Milliseconds();
+    case CG_DATE_TIME_STAMP:
+        return (intptr_t)Sys_DateTimeStamp();
     case CG_CVAR_REGISTER:
         Cvar_Register(CG_PTR(vmCvar_t, 1), CG_STRING(2),
                       CG_STRING(3), (uint32_t)CG_ARG(4));
@@ -356,6 +358,9 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_ADD_COMMAND:
         CL_AddCgameCommand(CG_STRING(1));
         return 0;
+    case CG_REMOVE_COMMAND:
+        Cmd_RemoveCommand(CG_STRING(1));
+        return 0;
     case CG_SEND_CLIENT_COMMAND:
         CL_AddReliableCommand(CG_STRING(1));
         return 0;
@@ -392,7 +397,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         CL_CM_LoadMap(CG_STRING(1));
         return 0;
     case CG_CM_NUM_INLINE_MODELS:
-        return cm_numSubModels;
+        return cm.numSubModels;
     case CG_CM_INLINE_MODEL:
         return CM_InlineModel(CG_INT(1));
     case CG_CM_TEMP_BOX_MODEL:
@@ -442,6 +447,70 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CL_CgameSyscallFloatArgument(CG_ARG(5)),
             CG_INT(6), CG_PTR(polyVert_t, 7), CG_INT(8),
             CG_PTR(markFragment_t, 9), CG_INT(10));
+    case CG_MSS_SET_LISTENER:
+        MSS_SetListener(
+            CG_INT(1), CG_CONST_PTR(float, 2),
+            CG_CONST_PTR(vec3_t, 3));
+        return 0;
+    case CG_MSS_UPDATE_LOOPING_SOUNDS:
+        MSS_UpdateLoopingSounds();
+        return 0;
+    case CG_MSS_STOP_SOUNDS:
+        MSS_StopSounds((uint32_t)CG_ARG(1));
+        return 0;
+    case CG_MSS_PLAY_MUSIC_ALIAS:
+        MSS_PlayMusicAlias(CG_PTR(snd_alias_t, 1));
+        return 0;
+    case CG_MSS_STOP_MUSIC:
+        MSS_StopMusic(CG_INT(1));
+        return 0;
+    case CG_MSS_PLAY_AMBIENT_ALIAS:
+        MSS_PlayAmbientAlias(CG_PTR(snd_alias_t, 1), CG_INT(2));
+        return 0;
+    case CG_MSS_FADE_ALL_SOUNDS:
+        MSS_FadeAllSounds(
+            CL_CgameSyscallFloatArgument(CG_ARG(1)), CG_INT(2));
+        return 0;
+    case CG_MSS_FADE_SELECT_SOUNDS:
+        MSS_FadeSelectSounds(CG_CONST_PTR(float, 1), CG_INT(2));
+        return 0;
+    case CG_MSS_SET_ENVIRONMENT_EFFECTS:
+        MSS_SetEnvironmentEffects(
+            CG_STRING(1), CL_CgameSyscallFloatArgument(CG_ARG(2)),
+            CG_INT(3));
+        return 0;
+    case CG_MSS_GET_SOUND_OVERLAY:
+        return MSS_GetSoundOverlay(
+            (mssSoundOverlayType_t)CG_ARG(1),
+            CG_PTR(mss_sound_overlay_t, 2), CG_INT(3),
+            CG_PTR(int32_t, 4));
+    case CG_COM_LOAD_SOUND_ALIASES:
+        Com_LoadSoundAliases(CG_STRING(1), SND_ALIAS_BANK_CGAME);
+        return 0;
+    case CG_COM_SOUND_ALIAS_STRING:
+        return (intptr_t)Com_SoundAliasString(
+            CG_STRING(1), SND_ALIAS_BANK_CGAME);
+    case CG_COM_PICK_SOUND_ALIAS:
+        return (intptr_t)Com_PickSoundAlias(
+            CG_STRING(1), SND_ALIAS_BANK_CGAME,
+            CG_CONST_PTR(float, 2));
+    case CG_COM_GET_SOUND_ALIAS:
+        return (intptr_t)Com_GetSoundAlias(
+            CG_INT(1), SND_ALIAS_BANK_CGAME);
+    case CG_MSS_PLAY_SOUND_ALIAS:
+        return MSS_PlaySoundAlias(
+            CG_PTR(snd_alias_t, 1), CG_INT(2),
+            CG_CONST_PTR(float, 3), CG_INT(4));
+    case CG_MSS_PLAY_BLENDED_SOUND_ALIASES:
+        (void)MSS_PlayBlendedSoundAliases(
+            CG_PTR(snd_alias_t, 1), CG_PTR(snd_alias_t, 2),
+            CL_CgameSyscallFloatArgument(CG_ARG(3)), CG_INT(4),
+            CG_CONST_PTR(float, 5), CG_INT(6));
+        return 0;
+    case CG_SURFACE_TYPE_FROM_NAME:
+        return CL_SurfaceTypeFromName(CG_STRING(1));
+    case CG_SURFACE_TYPE_TO_NAME:
+        return (intptr_t)CL_SurfaceTypeToName(CG_INT(1));
     case CG_R_LOAD_WORLD_MAP:
         /* 0x00402e31..0x00402e3d passes a literal NULL checksum output after
          * arguments[1].  The cgame wrapper at 0x3003d910 likewise supplies
@@ -457,12 +526,12 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_R_SET_IGNORE_PRECACHE_ERRORS:
         re.SetIgnorePrecacheErrors((qboolean)CG_ARG(1));
         return 0;
-    case CG_REGISTER_MATERIAL:
-        return re.RegisterShader(CG_STRING(1), CG_INT(2));
     case CG_R_GET_SHADER_FROM_MODEL:
         return re.GetShaderFromModel(CG_INT(1), CG_INT(2));
     case CG_DOBJ_WRAP_MODEL:
         return (intptr_t)re.GetXModelByHandle(CG_INT(1));
+    case CG_REGISTER_MATERIAL:
+        return re.RegisterShader(CG_STRING(1), CG_INT(2));
     case CG_R_REGISTER_FONT:
         /* Stock's case body (0x402f1e) falls through into the
          * CG_R_REGISTERSHADER body at 0x402f37 with no jump between them:
@@ -472,6 +541,8 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         re.RegisterFont(CG_STRING(1), CG_INT(2),
                                      CG_PTR(fontInfo_t, 3),
                                      CG_INT(4));
+        /* fall through */
+    case CG_R_REGISTERSHADER:
         return re.RegisterShaderNoMip(CG_STRING(1),
                                                     CG_INT(2));
     case CG_R_TEXT_WIDTH: {
@@ -542,10 +613,6 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         re.AddRefEntityToScene(
             CG_CONST_PTR(refEntity_t, 1), NULL);
         return 0;
-    case CG_R_GET_ENTITY_TOKEN:
-        return re.GetEntityToken(CG_PTR(char, 1), CG_INT(2));
-    case CG_HUNK_USED:
-        return hunk_used;
     case CG_R_ADDPOLYTOSCENE:
         re.AddPolyToScene(
             CG_INT(1), CG_INT(2), CG_CONST_PTR(polyVert_t, 3));
@@ -679,15 +746,18 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_SET_USER_CMD_FLAME_DAMAGE:
         CL_SetUserCmdFlameDamage(CG_INT(1));
         return 0;
-    case CG_R_REGISTERSHADER:
-        return re.RegisterShaderNoMip(CG_STRING(1),
-                                                    CG_INT(2));
+    case CG_SET_CLIENT_LERP_ORIGIN:
+        CL_SetClientLerpOrigin(
+            CL_CgameSyscallFloatArgument(CG_ARG(1)),
+            CL_CgameSyscallFloatArgument(CG_ARG(2)),
+            CL_CgameSyscallFloatArgument(CG_ARG(3)));
+        return 0;
     case CG_MEMORY_REMAINING:
         return Hunk_MemoryRemaining();
     case CG_KEY_IS_DOWN:
         return Key_IsDown(CG_INT(1));
     case CG_KEY_GET_CATCHER:
-        return cls.keyCatchers;
+        return Key_GetCatcher();
     case CG_KEY_SET_CATCHER:
         Key_SetCatcher(CG_INT(1));
         return 0;
@@ -696,49 +766,6 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_CL_LOOKUP_COLOR:
         CL_LookupColor((uint8_t)CG_ARG(1), CG_PTR(float, 2));
         return 0;
-    case CG_PC_ADD_GLOBAL_DEFINE:
-        return PC_AddGlobalDefine(CG_STRING(1));
-    case CG_PC_LOAD_SOURCE:
-        return PC_LoadSourceHandle(CG_STRING(1));
-    case CG_PC_FREE_SOURCE:
-        return PC_FreeSourceHandle(CG_INT(1));
-    case CG_PC_READ_TOKEN:
-        return PC_ReadTokenHandle(CG_INT(1), CG_PTR(pc_token_t, 2));
-    case CG_PC_SOURCE_FILE_AND_LINE:
-        return PC_SourceFileAndLine(
-            CG_INT(1), CG_PTR(char, 2), CG_PTR(int32_t, 3));
-    case CG_REAL_TIME:
-        return (intptr_t)Com_RealTime(CG_PTR(qtime_t, 1));
-    case CG_PM_NOTIFY_VELOCITY:
-        Sys_SnapVector(CG_PTR(float, 1));
-        return 0;
-    case CG_REMOVE_COMMAND:
-        Cmd_RemoveCommand(CG_STRING(1));
-        return 0;
-    case CG_CIN_PLAY_CINEMATIC:
-        return CIN_PlayCinematic(
-            CG_STRING(1), CG_INT(2), CG_INT(3), CG_INT(4),
-            CG_INT(5), CG_INT(6));
-    case CG_CIN_STOP_CINEMATIC:
-        return CIN_StopCinematic(CG_INT(1));
-    case CG_CIN_RUN_CINEMATIC:
-        return CIN_RunCinematic(CG_INT(1));
-    case CG_CIN_DRAW_CINEMATIC:
-        CIN_DrawCinematic(CG_INT(1));
-        return 0;
-    case CG_CIN_SET_EXTENTS:
-        CIN_SetExtents(CG_INT(1), CG_INT(2), CG_INT(3), CG_INT(4),
-                       CG_INT(5));
-        return 0;
-    case CG_R_TRACK_STATISTICS:
-        re.TrackStatistics(
-            CG_PTR(renderer_frame_statistics_t, 1));
-        return 0;
-    case CG_GET_VIEW_INFO:
-        return re.PickShader(
-            CG_CONST_PTR(float, 1), CG_CONST_PTR(float, 2),
-            CG_PTR(char, 3), CG_PTR(char, 4), CG_PTR(char, 5),
-            CG_INT(6));
     case CG_MEMSET:
         return (intptr_t)memset(CG_PTR(void, 1), CG_INT(2), CG_SIZE(3));
     case CG_MEMCPY:
@@ -768,6 +795,49 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_CEIL:
         return FloatAsInt((float)coduomp_crt_ceil(
             (double)CL_CgameSyscallFloatArgument(CG_ARG(1))));
+    case CG_ACOS:
+        return FloatAsInt(Q_acos(
+            CL_CgameSyscallFloatArgument(CG_ARG(1))));
+    case CG_PC_ADD_GLOBAL_DEFINE:
+        return PC_AddGlobalDefine(CG_STRING(1));
+    case CG_PC_LOAD_SOURCE:
+        return PC_LoadSourceHandle(CG_STRING(1));
+    case CG_PC_FREE_SOURCE:
+        return PC_FreeSourceHandle(CG_INT(1));
+    case CG_PC_READ_TOKEN:
+        return PC_ReadTokenHandle(CG_INT(1), CG_PTR(pc_token_t, 2));
+    case CG_PC_SOURCE_FILE_AND_LINE:
+        return PC_SourceFileAndLine(
+            CG_INT(1), CG_PTR(char, 2), CG_PTR(int32_t, 3));
+    case CG_REAL_TIME:
+        return (intptr_t)Com_RealTime(CG_PTR(qtime_t, 1));
+    case CG_PM_NOTIFY_VELOCITY:
+        Sys_SnapVector(CG_PTR(float, 1));
+        return 0;
+    case CG_CIN_PLAY_CINEMATIC:
+        return CIN_PlayCinematic(
+            CG_STRING(1), CG_INT(2), CG_INT(3), CG_INT(4),
+            CG_INT(5), CG_INT(6));
+    case CG_CIN_STOP_CINEMATIC:
+        return CIN_StopCinematic(CG_INT(1));
+    case CG_CIN_RUN_CINEMATIC:
+        return CIN_RunCinematic(CG_INT(1));
+    case CG_CIN_DRAW_CINEMATIC:
+        CIN_DrawCinematic(CG_INT(1));
+        return 0;
+    case CG_CIN_SET_EXTENTS:
+        CIN_SetExtents(CG_INT(1), CG_INT(2), CG_INT(3), CG_INT(4),
+                       CG_INT(5));
+        return 0;
+    case CG_R_TRACK_STATISTICS:
+        re.TrackStatistics(
+            CG_PTR(renderer_frame_statistics_t, 1));
+        return 0;
+    case CG_GET_VIEW_INFO:
+        return re.PickShader(
+            CG_CONST_PTR(float, 1), CG_CONST_PTR(float, 2),
+            CG_PTR(char, 3), CG_PTR(char, 4), CG_PTR(char, 5),
+            CG_INT(6));
     case CG_TEST_PRINT_INT:
         Com_Printf("%s%i\n", CG_STRING(1), CG_INT(2));
         return 0;
@@ -775,9 +845,10 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         Com_Printf("%s%f\n", CG_STRING(1),
                    (double)CL_CgameSyscallFloatArgument(CG_ARG(2)));
         return 0;
-    case CG_ACOS:
-        return FloatAsInt(Q_acos(
-            CL_CgameSyscallFloatArgument(CG_ARG(1))));
+    case CG_R_GET_ENTITY_TOKEN:
+        return re.GetEntityToken(CG_PTR(char, 1), CG_INT(2));
+    case CG_HUNK_USED:
+        return hunk_used;
     case CG_R_REGISTERMENU:
         return VM_Call(
             uivm, CG_UI_REGISTER_MENU, CG_ARG(1),
@@ -802,7 +873,18 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_CL_GET_SERVER_IP_ADDRESS:
         return (intptr_t)CL_GetServerIPAddress();
     case CG_IS_IN_MATCH_TIMEOUT:
-        return cls.frameTime == 0;
+        return CL_IsInMatchTimeout();
+    case CG_KEY_GET_BINDING_BUF:
+        Key_GetBindingBuf(
+            CG_INT(1), CG_PTR(char, 2), CG_INT(3));
+        return 0;
+    case CG_KEY_SET_BINDING:
+        Key_SetBinding(CG_INT(1), CG_STRING(2));
+        return 0;
+    case CG_KEY_KEYNUM_TO_STRING_BUF:
+        Key_KeynumToStringBuf(
+            CG_INT(1), CG_PTR(char, 2), CG_INT(3));
+        return 0;
     case CG_XANIM_PRECACHE:
         XAnimLoadFile(CG_STRING(1), Hunk_AllocXAnimPrecache);
         return 0;
@@ -1102,33 +1184,6 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_Z_FREE_INTERNAL:
         Z_FreeInternal(CG_PTR(void, 1));
         return 0;
-    case CG_COM_LOAD_SOUND_ALIASES:
-        Com_LoadSoundAliases(CG_STRING(1), SND_ALIAS_BANK_CGAME);
-        return 0;
-    case CG_COM_SOUND_ALIAS_STRING:
-        return (intptr_t)Com_SoundAliasString(
-            CG_STRING(1), SND_ALIAS_BANK_CGAME);
-    case CG_COM_PICK_SOUND_ALIAS:
-        return (intptr_t)Com_PickSoundAlias(
-            CG_STRING(1), SND_ALIAS_BANK_CGAME,
-            CG_CONST_PTR(float, 2));
-    case CG_COM_GET_SOUND_ALIAS:
-        return (intptr_t)Com_GetSoundAlias(
-            CG_INT(1), SND_ALIAS_BANK_CGAME);
-    case CG_MSS_PLAY_SOUND_ALIAS:
-        return MSS_PlaySoundAlias(
-            CG_PTR(snd_alias_t, 1), CG_INT(2),
-            CG_CONST_PTR(float, 3), CG_INT(4));
-    case CG_MSS_PLAY_BLENDED_SOUND_ALIASES:
-        (void)MSS_PlayBlendedSoundAliases(
-            CG_PTR(snd_alias_t, 1), CG_PTR(snd_alias_t, 2),
-            CL_CgameSyscallFloatArgument(CG_ARG(3)), CG_INT(4),
-            CG_CONST_PTR(float, 5), CG_INT(6));
-        return 0;
-    case CG_SURFACE_TYPE_FROM_NAME:
-        return CL_SurfaceTypeFromName(CG_STRING(1));
-    case CG_SURFACE_TYPE_TO_NAME:
-        return (intptr_t)CL_SurfaceTypeToName(CG_INT(1));
     case CG_ADD_DEBUG_LINE:
         CL_AddDebugLine(
             CG_CONST_PTR(float, 1), CG_CONST_PTR(float, 2),
@@ -1143,76 +1198,17 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CG_WEAPON_MEMORY_OWNER, (qboolean)CG_ARG(1));
         return 0;
     case CG_HUNK_ALLOC_ALIGN:
-        return (intptr_t)Hunk_AllocAlignInternal(
-            CG_SIZE(1), CG_XANIM_ALLOCATION_ALIGNMENT);
+        return (intptr_t)Hunk_AllocInternal(CG_SIZE(1));
     case CG_HUNK_ALLOC_LOW_ALIGN:
-        return (intptr_t)Hunk_AllocLowAlignInternal(
-            CG_SIZE(1), CG_XANIM_ALLOCATION_ALIGNMENT);
+        return (intptr_t)Hunk_AllocLowInternal(CG_SIZE(1));
     case CG_HUNK_ALLOC_ALIGN_EXPLICIT:
         return (intptr_t)Hunk_AllocAlignInternal(
             CG_SIZE(1), CG_INT(2));
     case CG_HUNK_ALLOC_LOW_ALIGN_EXPLICIT:
         return (intptr_t)Hunk_AllocLowAlignInternal(
             CG_SIZE(1), CG_INT(2));
-    case CG_GET_NUM_SCRIPT_VARS:
-    case CG_GET_NUM_SCRIPT_THREADS:
-        return 0;
     case CG_GET_STRING_USAGE:
         return Scr_GetStringUsage();
-    case CG_SET_CLIENT_LERP_ORIGIN:
-        CL_SetClientLerpOrigin(
-            CL_CgameSyscallFloatArgument(CG_ARG(1)),
-            CL_CgameSyscallFloatArgument(CG_ARG(2)),
-            CL_CgameSyscallFloatArgument(CG_ARG(3)));
-        return 0;
-    case CG_MSS_SET_LISTENER:
-        MSS_SetListener(
-            CG_INT(1), CG_CONST_PTR(float, 2),
-            CG_CONST_PTR(vec3_t, 3));
-        return 0;
-    case CG_MSS_UPDATE_LOOPING_SOUNDS:
-        MSS_UpdateLoopingSounds();
-        return 0;
-    case CG_MSS_STOP_SOUNDS:
-        MSS_StopSounds((uint32_t)CG_ARG(1));
-        return 0;
-    case CG_MSS_PLAY_MUSIC_ALIAS:
-        MSS_PlayMusicAlias(CG_PTR(snd_alias_t, 1));
-        return 0;
-    case CG_MSS_STOP_MUSIC:
-        MSS_StopMusic(CG_INT(1));
-        return 0;
-    case CG_MSS_PLAY_AMBIENT_ALIAS:
-        MSS_PlayAmbientAlias(CG_PTR(snd_alias_t, 1), CG_INT(2));
-        return 0;
-    case CG_MSS_FADE_ALL_SOUNDS:
-        MSS_FadeAllSounds(
-            CL_CgameSyscallFloatArgument(CG_ARG(1)), CG_INT(2));
-        return 0;
-    case CG_MSS_FADE_SELECT_SOUNDS:
-        MSS_FadeSelectSounds(CG_CONST_PTR(float, 1), CG_INT(2));
-        return 0;
-    case CG_MSS_SET_ENVIRONMENT_EFFECTS:
-        MSS_SetEnvironmentEffects(
-            CG_STRING(1), CL_CgameSyscallFloatArgument(CG_ARG(2)),
-            CG_INT(3));
-        return 0;
-    case CG_MSS_GET_SOUND_OVERLAY:
-        return MSS_GetSoundOverlay(
-            (mssSoundOverlayType_t)CG_ARG(1),
-            CG_PTR(mss_sound_overlay_t, 2), CG_INT(3),
-            CG_PTR(int32_t, 4));
-    case CG_KEY_GET_BINDING_BUF:
-        Key_GetBindingBuf(
-            CG_INT(1), CG_PTR(char, 2), CG_INT(3));
-        return 0;
-    case CG_KEY_SET_BINDING:
-        Key_SetBinding(CG_INT(1), CG_STRING(2));
-        return 0;
-    case CG_KEY_KEYNUM_TO_STRING_BUF:
-        Key_KeynumToStringBuf(
-            CG_INT(1), CG_PTR(char, 2), CG_INT(3));
-        return 0;
     case CG_FX_REGISTER_EFFECT:
         return FX_RegisterEffect(CG_STRING(1));
     case CG_RESOLVE_TAG:
@@ -1257,13 +1253,13 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
     case CG_FX_ADJUST_TIME:
         FX_AdjustTime(CG_INT(1));
         return 0;
+    case CG_FX_REWIND_TIME:
+        FX_RewindTime(CG_INT(1));
+        return 0;
     case CG_FX_ADJUST_CAMERA:
         FX_AdjustCamera(
             CG_PTR(refdef_t, 1),
             re.GetFarPlaneDist());
-        return 0;
-    case CG_FX_REWIND_TIME:
-        FX_RewindTime(CG_INT(1));
         return 0;
     case CG_FX_SET_WIND:
         FX_SetWind(
@@ -1295,8 +1291,6 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CL_FirstSnapshot();
         }
         return 0;
-    case CG_DATE_TIME_STAMP:
-        return (intptr_t)Sys_DateTimeStamp();
     case CG_EXECUTE_COMMAND:
         Cmd_ExecuteString(CG_STRING(1));
         return 0;
@@ -1304,6 +1298,10 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         Com_Error(ERR_DROP,
                   "\x15" "Bad cgame system trap: %i", syscall);
         return -1;
+    case CG_GET_NUM_SCRIPT_VARS:
+        return Scr_GetNumScriptVars();
+    case CG_GET_NUM_SCRIPT_THREADS:
+        return Scr_GetNumScriptThreads();
     }
 }
 

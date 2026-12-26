@@ -48,7 +48,6 @@ UI_ZERO_LOAD_OBJECT(ui_cachedServerInfo);
 UI_ZERO_LOAD_OBJECT(ui_serverClientText);
 UI_ZERO_LOAD_OBJECT(ui_findPlayerCompletedCount);
 UI_ZERO_LOAD_OBJECT(ui_findPlayerRequestCount);
-UI_ZERO_LOAD_OBJECT(ui_teamLeader);
 UI_ZERO_LOAD_OBJECT(ui_downloadEstimateIndex);
 UI_ZERO_LOAD_OBJECT(ui_downloadEstimates);
 UI_ZERO_LOAD_OBJECT(ui_selectedServerInfo);

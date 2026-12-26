@@ -250,29 +250,33 @@ _Static_assert(sizeof(key_state_t) == 0x0c,
  * the source-level pointer argument. */
 static void IN_KeyDown(clKeyButton_t *button)
 {
-    int32_t key = -1;
-    if (cmd_argc > 1 && cmd_argv[1][0] != '\0')
-        key = coduo_crt_atoi(cmd_argv[1]);
+    int32_t k;
+    const char *c;
 
-    if (key == button->downKeys[0] ||
-        key == button->downKeys[1]) {
+    c = Cmd_Argv(1);
+    if (c[0])
+        k = coduo_crt_atoi(c);
+    else
+        k = -1;
+
+    if (k == button->downKeys[0] || k == button->downKeys[1])
         return;
-    }
 
-    if (button->downKeys[0] == 0) {
-        button->downKeys[0] = key;
-    } else if (button->downKeys[1] == 0) {
-        button->downKeys[1] = key;
+    if (!button->downKeys[0]) {
+        button->downKeys[0] = k;
+    } else if (!button->downKeys[1]) {
+        button->downKeys[1] = k;
     } else {
         Com_Printf("Three keys down for a button!\n");
         return;
     }
 
-    if (button->active != qfalse)
+    if (button->active)
         return;
 
-    button->downtime =
-        cmd_argc > 2 ? coduo_crt_atoi(cmd_argv[2]) : 0;
+    c = Cmd_Argv(2);
+    button->downtime = coduo_crt_atoi(c);
+
     button->active = qtrue;
     button->wasPressed = qtrue;
 }
@@ -282,40 +286,39 @@ static void IN_KeyDown(clKeyButton_t *button)
  * Name and release-time accounting: exact same-module Mac symbol IN_KeyUp. */
 static void IN_KeyUp(clKeyButton_t *button)
 {
-    if (cmd_argc <= 1 || cmd_argv[1][0] == '\0') {
-        button->downKeys[0] = 0;
-        button->downKeys[1] = 0;
+    int32_t k;
+    const char *c;
+    uint32_t uptime;
+
+    c = Cmd_Argv(1);
+    if (c[0]) {
+        k = coduo_crt_atoi(c);
+    } else {
+        button->downKeys[0] = button->downKeys[1] = 0;
         button->active = qfalse;
         return;
     }
 
-    const int32_t key = coduo_crt_atoi(cmd_argv[1]);
-    if (button->downKeys[0] == key) {
+    if (button->downKeys[0] == k) {
         button->downKeys[0] = 0;
-    } else if (button->downKeys[1] == key) {
+    } else if (button->downKeys[1] == k) {
         button->downKeys[1] = 0;
-        if (button->downKeys[0] != 0)
-            return;
     } else {
         return;
     }
-
-    if (button->downKeys[1] != 0)
+    if (button->downKeys[0] || button->downKeys[1])
         return;
 
     button->active = qfalse;
-    const int32_t eventTime =
-        cmd_argc > 2 ? coduo_crt_atoi(cmd_argv[2]) : 0;
-    if (eventTime != 0) {
-        button->accumulatedMsec =
-            (int32_t)((uint32_t)button->accumulatedMsec +
-                      ((uint32_t)eventTime -
-                       (uint32_t)button->downtime));
-    } else {
-        button->accumulatedMsec =
-            (int32_t)((uint32_t)button->accumulatedMsec +
-                      (frame_msec >> 1));
-    }
+
+    c = Cmd_Argv(2);
+    uptime = (uint32_t)coduo_crt_atoi(c);
+    if (uptime)
+        button->accumulatedMsec = (int32_t)((uint32_t)button->accumulatedMsec + (uptime - (uint32_t)button->downtime));
+    else
+        button->accumulatedMsec = (int32_t)((uint32_t)button->accumulatedMsec + frame_msec / 2);
+
+    button->active = qfalse;
 }
 
 enum {
@@ -350,11 +353,11 @@ void IN_UpDown(void)
     }
 
     if (cl_stance->integer > CL_STANCE_CROUCH) {
-        (void)Cvar_Set2("cl_stance", "1", qtrue);
+        (void)Cvar_Set("cl_stance", "1");
         return;
     }
     if (cl_stance->integer > CL_STANCE_STAND) {
-        (void)Cvar_Set2("cl_stance", "0", qtrue);
+        (void)Cvar_Set("cl_stance", "0");
         return;
     }
 
@@ -823,27 +826,20 @@ void CL_MouseEvent(int32_t deltaX, int32_t deltaY)
         return;
 
     if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
-        if (cl_bypassMouseInput->integer != 1) {
-            (void)VM_Call(
-                uivm, UIVM_MOUSE_EVENT,
-                deltaX, deltaY,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            return;
-        }
         /* Bypassing an active UI routes directly to the view accumulators,
          * even when the cgame catcher is also set. */
+        if (cl_bypassMouseInput->integer == 1) {
+            cl.inputState.mouseDx[cl.inputState.mouseIndex] += deltaX;
+            cl.inputState.mouseDy[cl.inputState.mouseIndex] += deltaY;
+        } else {
+            (void)VM_Call(uivm, UIVM_MOUSE_EVENT, deltaX, deltaY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        }
     } else if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
-        (void)VM_Call(
-            cgvm, CGVM_MOUSE_EVENT,
-            deltaX, deltaY,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        return;
+        (void)VM_Call(cgvm, CGVM_MOUSE_EVENT, deltaX, deltaY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    } else {
+        cl.inputState.mouseDx[cl.inputState.mouseIndex] += deltaX;
+        cl.inputState.mouseDy[cl.inputState.mouseIndex] += deltaY;
     }
-
-    cl.inputState.mouseDx[cl.inputState.mouseIndex] +=
-        deltaX;
-    cl.inputState.mouseDy[cl.inputState.mouseIndex] +=
-        deltaY;
 }
 
 /* Source: CoDUOMP.exe 0x0040e880..0x0040e953.
@@ -852,32 +848,36 @@ void CL_MouseEvent(int32_t deltaX, int32_t deltaY)
  * Name and signature: exact same-module Mac symbol Key_StringToKeynum. */
 int32_t Key_StringToKeynum(const char *string)
 {
+    const key_name_t *entry;
+
     if (string == NULL || string[0] == '\0')
         return -1;
     if (string[1] == '\0')
         return (int8_t)string[0];
 
     if (string[0] == '0' && string[1] == 'x' && strlen(string) == 4) {
-        int32_t value = 0;
+        int32_t n1, n2;
 
-        for (int32_t index = 2; index < 4; ++index) {
-            int32_t nibble;
-            const int32_t character = (int8_t)string[index];
+        n1 = (int8_t)string[2];
+        if (Q_isnumeric(n1))
+            n1 -= '0';
+        else if (n1 >= 'a' && n1 <= 'f')
+            n1 = n1 - 'a' + 10;
+        else
+            n1 = 0;
 
-            if (Q_isnumeric(character) != qfalse)
-                nibble = character - '0';
-            else if (character >= 'a' && character <= 'f')
-                nibble = character - 'a' + 10;
-            else
-                nibble = 0;
-            value = value * 16 + nibble;
-        }
-        return value;
+        n2 = (int8_t)string[3];
+        if (Q_isnumeric(n2))
+            n2 -= '0';
+        else if (n2 >= 'a' && n2 <= 'f')
+            n2 = n2 - 'a' + 10;
+        else
+            n2 = 0;
+
+        return n1 * 16 + n2;
     }
 
-    for (const key_name_t *entry = keyNames;
-         entry->name != NULL;
-         ++entry) {
+    for (entry = keyNames; entry->name; entry++) {
         if (Q_stricmpn(entry->name, string, KEY_BINDING_COMPARE_LIMIT) == 0)
             return entry->key;
     }
@@ -983,22 +983,21 @@ void Key_SetCatcher(int32_t catcher)
  * Key_GetBindingBuf. */
 void Key_GetBindingBuf(int32_t key, char *buffer, int32_t bufferSize)
 {
+    const char *binding;
+
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if (bufferSize <= 0) {
         Com_Printf("WARNING: Key_GetBindingBuf: invalid buffer size %i\n", bufferSize);
         return;
     }
 
-    const char *binding = (uint32_t)key < (uint32_t)MAX_KEYS ? keys[key].binding : "";
-
-    if (binding == NULL) {
-        buffer[0] = '\0';
-        return;
+    binding = Key_GetBinding(key);
+    if (binding) {
+        strncpy(buffer, binding, (size_t)((uint32_t)bufferSize - 1u));
+        buffer[bufferSize - 1] = 0;
+    } else {
+        *buffer = 0;
     }
-
-    strncpy(buffer, binding,
-            (size_t)((uint32_t)bufferSize - 1u));
-    buffer[bufferSize - 1] = '\0';
 }
 
 /* Source: CoDUOMP.exe 0x0041b490..0x0041b4af.
@@ -1013,10 +1012,7 @@ void Key_KeynumToStringBuf(int32_t key, char *buffer,
         return;
     }
 
-    const char *name = Key_KeynumToString(key, qtrue);
-    strncpy(buffer, name,
-            (size_t)((uint32_t)bufferSize - 1u));
-    buffer[bufferSize - 1] = '\0';
+    Q_strncpyz(buffer, Key_KeynumToString(key, qtrue), bufferSize);
 }
 
 /* Source: CoDUOMP.exe 0x0040ea60..0x0040ea91.
@@ -1054,16 +1050,17 @@ void Key_SetBinding(int32_t key, const char *binding)
  * Name and command behavior: exact same-module Mac symbol Key_Unbind_f. */
 void Key_Unbind_f(void)
 {
+    int32_t key;
+
     if (Cmd_Argc() != 2) {
         Com_Printf("unbind <key> : remove commands from a key\n");
         return;
     }
 
-    const char *const keyName = Cmd_Argv(1);
-    const int32_t key = Key_StringToKeynum(keyName);
+    key = Key_StringToKeynum(Cmd_Argv(1));
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if ((uint32_t)key >= (uint32_t)MAX_KEYS) {
-        Com_Printf("\"%s\" isn't a valid key\n", keyName);
+        Com_Printf("\"%s\" isn't a valid key\n", Cmd_Argv(1));
         return;
     }
     Key_SetBinding(key, "");
@@ -1074,7 +1071,9 @@ void Key_Unbind_f(void)
  * Key_Unbindall_f. */
 void Key_Unbindall_f(void)
 {
-    for (int32_t key = 0; key < MAX_KEYS; ++key) {
+    int32_t key;
+
+    for (key = 0; key < MAX_KEYS; ++key) {
         if (keys[key].binding != NULL)
             Key_SetBinding(key, "");
     }
@@ -1087,27 +1086,27 @@ void Key_Unbindall_f(void)
  * 1024-byte local buffer without a bounds check. */
 void Key_Bind_f(void)
 {
-    const int32_t argumentCount = Cmd_Argc();
+    int32_t argumentCount;
+    int32_t key;
+
+    argumentCount = Cmd_Argc();
+
     if (argumentCount < 2) {
-        Com_Printf(
-            "bind <key> [command] : attach a command to a key\n");
+        Com_Printf("bind <key> [command] : attach a command to a key\n");
+        return;
+    }
+    key = coduo_crt_tolower(Key_StringToKeynum(Cmd_Argv(1)));
+    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
+    if ((uint32_t)key >= (uint32_t)MAX_KEYS) {
+        Com_Printf("\"%s\" isn't a valid key\n", Cmd_Argv(1));
         return;
     }
 
-    const char *const keyName = Cmd_Argv(1);
-    const int32_t key =
-        coduo_crt_tolower(Key_StringToKeynum(keyName));
-    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if ((uint32_t)key >= (uint32_t)MAX_KEYS) {
-        Com_Printf("\"%s\" isn't a valid key\n", keyName);
-        return;
-    }
     if (argumentCount == 2) {
-        const char *const binding = keys[key].binding;
-        if (binding != NULL)
-            Com_Printf("\"%s\" = \"%s\"\n", keyName, binding);
+        if (keys[key].binding)
+            Com_Printf("\"%s\" = \"%s\"\n", Cmd_Argv(1), keys[key].binding);
         else
-            Com_Printf("\"%s\" is not bound\n", keyName);
+            Com_Printf("\"%s\" is not bound\n", Cmd_Argv(1));
         return;
     }
 
@@ -1120,11 +1119,11 @@ void Key_Bind_f(void)
  * The Windows optimizer inlines Key_KeynumToString in the traversal. */
 void Key_Bindlist_f(void)
 {
-    for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        const char *const binding = keys[key].binding;
-        if (binding != NULL && binding[0] != '\0') {
-            Com_Printf("%s \"%s\"\n",
-                       Key_KeynumToString(key, qfalse), binding);
+    int32_t key;
+
+    for (key = 0; key < MAX_KEYS; ++key) {
+        if (keys[key].binding && keys[key].binding[0]) {
+            Com_Printf("%s \"%s\"\n", Key_KeynumToString(key, qfalse), keys[key].binding);
         }
     }
 }
@@ -1166,14 +1165,12 @@ int32_t PbMaxKeys(void)
  * through Q_stricmpn with the original effectively-unbounded count. */
 int32_t Key_GetKey(const char *binding)
 {
-    if (binding == NULL)
-        return -1;
+    int32_t key;
 
-    for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        if (keys[key].binding != NULL &&
-            Q_stricmpn(keys[key].binding, binding,
-                       KEY_BINDING_COMPARE_LIMIT) == 0) {
-            return key;
+    if (binding) {
+        for (key = 0; key < MAX_KEYS; key++) {
+            if (keys[key].binding && Q_stricmpn(keys[key].binding, binding, KEY_BINDING_COMPARE_LIMIT) == 0)
+                return key;
         }
     }
     return -1;
@@ -1286,7 +1283,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
             if (binding != NULL &&
                 Q_stricmpn(binding, "+attack",
                            KEY_BINDING_COMPARE_LIMIT) == 0) {
-                (void)Cvar_Set2("cl_waitForFire", "0", qtrue);
+                (void)Cvar_Set("cl_waitForFire", "0");
             }
             return;
         }
@@ -1323,70 +1320,61 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
          cls.state == CA_CINEMATIC ||
          cls.state == CA_LOGO) &&
         cls.keyCatchers == 0) {
-        (void)Cvar_Set2("nextdemo", "", qtrue);
+        (void)Cvar_Set("nextdemo", "");
         key = K_ESCAPE;
     }
 
     if (key == K_ESCAPE && down != qfalse) {
         if ((cls.keyCatchers & KEYCATCH_MESSAGE) != 0) {
-            Message_Key(K_ESCAPE);
+            Message_Key(key);
             return;
         }
         if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
             cls.keyCatchers &= ~KEYCATCH_CGAME;
-            (void)VM_Call(
-                cgvm, CGVM_EVENT_HANDLING,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            return;
-        }
-        if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
-            (void)VM_Call(
-                uivm, UIVM_KEY_EVENT,
-                K_ESCAPE, down, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0);
+            (void)VM_Call(cgvm, CGVM_EVENT_HANDLING, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
         }
 
-        switch (cls.state) {
-        case CA_CONNECTING:
-        case CA_CHALLENGING:
-        case CA_CONNECTED:
-            CL_Disconnect(qtrue);
-            if (com_sv_running->integer != 0)
-                (void)Cvar_Set2("sv_killserver", "1", qtrue);
-            return;
+        if ((cls.keyCatchers & KEYCATCH_UI) == 0) {
+            switch (cls.state) {
+            case CA_ACTIVE:
+                if (clc.demoPlayback == qfalse) {
+                    if (cl_serverLoadWaiting->integer == 0)
+                        (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, UI_MENU_INGAME, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                    else
+                        (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, UI_MENU_MAIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                } else {
+                    (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, UI_MENU_MAIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                }
+                return;
 
-        case CA_ACTIVE:
-            (void)VM_Call(
-                uivm, UIVM_SET_ACTIVE_MENU,
-                clc.demoPlayback != qfalse ||
-                        cl_serverLoadWaiting->integer != 0
-                    ? UI_MENU_MAIN
-                    : UI_MENU_INGAME,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            return;
+            case CA_CINEMATIC:
+            case CA_LOGO:
+                CL_Disconnect_f();
+                MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
+                (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, UI_MENU_MAIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                return;
 
-        case CA_CINEMATIC:
-        case CA_LOGO:
-            CL_Disconnect_f();
-            MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
-            (void)VM_Call(
-                uivm, UIVM_SET_ACTIVE_MENU,
-                UI_MENU_MAIN,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            return;
+            case CA_CONNECTING:
+            case CA_CHALLENGING:
+            case CA_CONNECTED:
+                CL_Disconnect(qtrue);
+                if (com_sv_running->integer != 0)
+                    (void)Cvar_Set("sv_killserver", "1");
+                return;
 
-        case CA_DISCONNECTED:
-        case CA_LOADING:
-        case CA_PRIMED:
-            if (uivm != NULL) {
-                (void)VM_Call(
-                    uivm, UIVM_SET_ACTIVE_MENU,
-                    UI_MENU_MAIN,
-                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            case CA_DISCONNECTED:
+            case CA_LOADING:
+            case CA_PRIMED:
+            default:
+                if (uivm != NULL) {
+                    (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, UI_MENU_MAIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                }
+                return;
             }
-            return;
         }
+        (void)VM_Call(uivm, UIVM_KEY_EVENT, K_ESCAPE, down, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        return;
     }
 
     if (cgvm != NULL &&
@@ -1425,8 +1413,8 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
     if (cl_bypassMouseInput != NULL &&
         cl_bypassMouseInput->integer != 0) {
         if (key == K_MOUSE1 || key == K_MOUSE2 || key == K_MOUSE3) {
-            bypassUi =
-                cl_bypassMouseInput->integer == 1 ? qtrue : qfalse;
+            if (cl_bypassMouseInput->integer == 1)
+                bypassUi = qtrue;
         } else if (UI_checkKeyExec(key) == 0) {
             bypassUi = qtrue;
         }
@@ -1441,7 +1429,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         bypassUi == qfalse) {
         const char *const binding = keys[key].binding;
         if (binding != NULL &&
-            Q_stricmp(binding, "help") == 0 &&
+            Q_stricmp("help", binding) == 0 &&
             VM_Call(uivm, UIVM_GET_ACTIVE_MENU,
                     0, 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0, 0) ==
@@ -1504,13 +1492,13 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
  * source routine preserves that same conversion behavior. */
 void Key_WriteBindings(int32_t fileHandle)
 {
+    int32_t key;
+
     FS_Printf(fileHandle, "unbindall\n");
 
-    for (int32_t key = 0; key < MAX_KEYS; ++key) {
-        const char *const binding = keys[key].binding;
-        if (binding != NULL && binding[0] != '\0') {
-            FS_Printf(fileHandle, "bind %s \"%s\"\n",
-                      Key_KeynumToString(key, qfalse), binding);
+    for (key = 0; key < MAX_KEYS; ++key) {
+        if (keys[key].binding && keys[key].binding[0]) {
+            FS_Printf(fileHandle, "bind %s \"%s\"\n", Key_KeynumToString(key, qfalse), keys[key].binding);
         }
     }
 }

@@ -179,6 +179,9 @@ void CL_UpdateInfoPacket(netadr_t address)
 void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
                              int32_t packetTime)
 {
+    const char *packetText;
+    const char *command;
+
     message->readcount = 0;
     message->bit = 0;
     if (message->cursize >= (int32_t)sizeof(int32_t))
@@ -194,9 +197,9 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         return;
     }
 
-    const char *packetText = MSG_ReadStringLine(message);
+    packetText = MSG_ReadStringLine(message);
     Cmd_TokenizeString(packetText);
-    const char *command = Cmd_Argc() > 0 ? Cmd_Argv(0) : "";
+    command = Cmd_Argc() > 0 ? Cmd_Argv(0) : "";
 
     Com_DPrintf("CL packet %s: %s\n", NET_AdrToString(address), command);
 
@@ -215,8 +218,10 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         }
 
         clc.challenge = coduo_crt_atoi(Cmd_Argv(1));
-        clc.onlyVisibleClients =
-            Cmd_Argc() > 2 ? coduo_crt_atoi(Cmd_Argv(2)) : qfalse;
+        if (Cmd_Argc() > 2)
+            clc.onlyVisibleClients = coduo_crt_atoi(Cmd_Argv(2));
+        else
+            clc.onlyVisibleClients = qfalse;
         cls.state = CA_CHALLENGING;
         clc.connectPacketCount = 0;
         clc.connectTime = CL_CHALLENGE_IMMEDIATE_RESEND_TIME;
@@ -257,9 +262,7 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         }
 
         /* _ftol2 low dword (0x00412ce3..0x00412cf1). */
-        const int32_t qport =
-            coduo_fp_to_i32_extended(Cvar_VariableValue("net_qport"));
-        Netchan_Setup(NS_CLIENT, &clc.netchan, address, qport);
+        Netchan_Setup(NS_CLIENT, &clc.netchan, address, coduo_fp_to_i32_extended(Cvar_VariableValue("net_qport")));
         cls.state = CA_CONNECTED;
         clc.lastPacketTime = cls.realTime;
         clc.lastPacketSentTime = CL_CONNECTED_IMMEDIATE_SEND_TIME;
@@ -300,13 +303,16 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         return;
     }
     if (Q_stricmp(command, "error") == 0) {
+        const char *errorText;
+        const char *localizedError;
+
         if (cls.state == CA_DISCONNECTED ||
             NET_CompareBaseAdr(address, clc.serverAddress) == qfalse) {
             return;
         }
 
-        const char *errorText = MSG_ReadBigString(message);
-        const char *localizedError =
+        errorText = MSG_ReadBigString(message);
+        localizedError =
             SEH_LocalizeTextMessage(
                 errorText, "server error", LOCMSG_SAFE);
         Com_Error(ERR_DROP, "%s", localizedError);
@@ -348,11 +354,14 @@ void CL_ConnectionlessPacket(netadr_t address, msg_t *message,
         return;
     }
     if (Q_stricmp(command, "loadingnewmap") == 0) {
+        const char *mapName;
+        const char *gameType;
+
         if (NET_CompareBaseAdr(address, clc.serverAddress) == qfalse)
             return;
 
-        const char *mapName = va("%s", MSG_ReadStringLine(message));
-        const char *gameType = MSG_ReadStringLine(message);
+        mapName = va("%s", MSG_ReadStringLine(message));
+        gameType = MSG_ReadStringLine(message);
         CL_SetupForNewServerMap(mapName, gameType);
         return;
     }

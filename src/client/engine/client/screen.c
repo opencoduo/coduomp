@@ -132,12 +132,9 @@ void coduomp_scr_reset_widescreen_backdrop_compat(void)
  * ring write and wrapping 1024-entry index. */
 void SCR_DebugGraph(float value, int32_t color)
 {
-    scr_debug_graph_sample_t *const sample =
-        &scr_debugGraphSamples[
-            current & SCR_DEBUG_GRAPH_SAMPLE_MASK];
-    ++current;
-    sample->value = value;
-    sample->color = color;
+    scr_debugGraphSamples[current & SCR_DEBUG_GRAPH_SAMPLE_MASK].value = value;
+    scr_debugGraphSamples[current & SCR_DEBUG_GRAPH_SAMPLE_MASK].color = color;
+    current++;
 }
 
 /* Source: CoDUOMP.exe 0x00419b90..0x00419ce3.
@@ -146,10 +143,15 @@ void SCR_DebugGraph(float value, int32_t color)
  * SCR_DrawDebugGraph. */
 void SCR_DrawDebugGraph(void)
 {
+    int32_t a, x, y, w, i, h;
+    WIDE_FLOAT v;
     vec4_t color;
-    const int32_t width = cls.rendererConfig.vidWidth;
-    const int32_t screenHeight = cls.rendererConfig.vidHeight;
-    const int32_t graphHeight = cl_graphheight->integer;
+    int32_t graphHeight;
+
+    w = cls.rendererConfig.vidWidth;
+    x = 0;
+    y = cls.rendererConfig.vidHeight;
+    graphHeight = cl_graphheight->integer;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (graphHeight == 0)
@@ -157,38 +159,21 @@ void SCR_DrawDebugGraph(void)
 
     CL_LookupColor('0', color);
     re.SetColor(color);
-    re.StretchPic(
-        0.0f, (float)(screenHeight - graphHeight),
-        (float)width, (float)graphHeight,
-        0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
+    re.StretchPic((float)x, (float)(y - graphHeight), (float)w, (float)graphHeight, 0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
     re.SetColor(NULL);
 
-    for (int32_t x = 0; x < width; ++x) {
-        const uint32_t sampleIndex =
-            (current - (uint32_t)x - 1u) &
-            SCR_DEBUG_GRAPH_SAMPLE_MASK;
+    for (a = 0; a < w; a++) {
+        i = (int32_t)((current - (uint32_t)a - 1u) & SCR_DEBUG_GRAPH_SAMPLE_MASK);
         /* The scaled sample stays on the x87 stack through the wrap and the
          * bar-height truncation (0x00419c2b..0x00419c7d). */
-        WIDE_FLOAT value =
-            (WIDE_FLOAT)scr_debugGraphSamples[sampleIndex].value *
-                cl_graphscale->integer +
-            cl_graphshift->integer;
-
+        v = (WIDE_FLOAT)scr_debugGraphSamples[i].value * cl_graphscale->integer + cl_graphshift->integer;
         /* Both conversions keep the low dword of _ftol2's signed-qword
          * result (0x00419c66, 0x00419c7d). */
-        if (value < 0.0f) {
-            const int32_t quotient =
-                coduo_fp_to_i32_extended(value / graphHeight);
-            value += (1 - quotient) * graphHeight;
-        }
-
-        const int32_t barHeight =
-            coduo_fp_to_i32_extended(value) % graphHeight;
-        /* Newest sample on the right: column x draws at width - 1 - x. */
-        re.StretchPic(
-            (float)(width - 1 - x), (float)(screenHeight - barHeight),
-            1.0f, (float)barHeight,
-            0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
+        if (v < 0.0f)
+            v += (1 - coduo_fp_to_i32_extended(v / graphHeight)) * graphHeight;
+        h = coduo_fp_to_i32_extended(v) % graphHeight;
+        /* Newest sample on the right: column a draws at w - 1 - a. */
+        re.StretchPic((float)(x + w - 1 - a), (float)(y - h), 1.0f, (float)h, 0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
     }
 }
 
@@ -199,6 +184,8 @@ void SCR_DrawDebugGraph(void)
  * SCR_DrawScreenField. */
 void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 {
+    qboolean uiFullscreen;
+
     re.BeginFrame(stereoFrame);
 
     /* NOT_FROM_ORIGINAL_SOURCE: the widescreen backdrop is normally already
@@ -215,7 +202,7 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         return;
     }
 
-    const qboolean uiFullscreen = (qboolean)VM_Call(
+    uiFullscreen = (qboolean)VM_Call(
         uivm, UIVM_IS_FULLSCREEN,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     /* NOT_FROM_ORIGINAL_SOURCE: the connecting, challenging, and connected
@@ -327,7 +314,7 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 
     /* The UI handle is tested again before the trailing refresh
      * (0x00419f21..0x00419f28). */
-    if ((cls.keyCatchers & KEYCATCH_UI) != 0 && uivm != NULL) {
+    if ((cls.keyCatchers & KEYCATCH_UI) != 0 && uivm) {
         coduomp_queue_ui_2d_presentation(qtrue);
         (void)VM_Call(
             uivm, UIVM_REFRESH, cls.realtime,
@@ -631,13 +618,13 @@ void SCR_AdjustFrom640(float *x, float *y, float *width, float *height)
 void SCR_FillRect(float x, float y, float width, float height,
                   const vec4_t color)
 {
-    /* Both scales stay on the x87 stack (0x004197a7..0x004197f4). */
-    const WIDE_FLOAT xScale =
-        (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
-    const WIDE_FLOAT yScale =
-        (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
+    WIDE_FLOAT xScale;
+    WIDE_FLOAT yScale;
 
     re.SetColor(color);
+    /* Both scales stay on the x87 stack (0x004197a7..0x004197f4). */
+    xScale = (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
+    yScale = (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
     re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 0.0f, 0.0f, cls.whiteShader);
@@ -671,14 +658,14 @@ void SCR_DrawPic(float x, float y, float width, float height,
 void SCR_DrawNamedPic(float x, float y, float width, float height,
                       const char *name, int32_t shaderUsage)
 {
-    /* Both scales stay on the x87 stack (0x004196d8..0x00419725). */
-    const WIDE_FLOAT xScale =
-        (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
-    const WIDE_FLOAT yScale =
-        (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
-    const int32_t shaderHandle =
-        re.RegisterShader(name, shaderUsage);
+    int32_t shaderHandle;
+    WIDE_FLOAT xScale;
+    WIDE_FLOAT yScale;
 
+    shaderHandle = re.RegisterShader(name, shaderUsage);
+    /* Both scales stay on the x87 stack (0x004196d8..0x00419725). */
+    xScale = (WIDE_FLOAT)cls.rendererConfig.vidWidth * SCREEN_SCALE_X;
+    yScale = (WIDE_FLOAT)cls.rendererConfig.vidHeight * SCREEN_SCALE_Y;
     re.StretchPic(
         x * xScale, y * yScale, width * xScale, height * yScale,
         0.0f, 0.0f, 1.0f, 1.0f, shaderHandle);
@@ -690,13 +677,18 @@ void SCR_DrawNamedPic(float x, float y, float width, float height,
  * character in ECX and x/y on the stack. */
 void SCR_DrawSmallChar(int32_t x, int32_t y, int32_t character)
 {
-    const vec4_t color = {1.0f, 1.0f, 1.0f, 1.0f};
+    vec4_t color;
+    WIDE_FLOAT inverseXScale;
+    WIDE_FLOAT inverseYScale;
+
+    color[0] = 1.0f;
+    color[1] = 1.0f;
+    color[2] = 1.0f;
+    color[3] = 1.0f;
     /* Both inverse scales stay on the x87 stack; only the text arguments
      * are stored as floats (0x004198d3..0x00419939). */
-    const WIDE_FLOAT inverseXScale =
-        (WIDE_FLOAT)640.0f / cls.rendererConfig.vidWidth;
-    const WIDE_FLOAT inverseYScale =
-        (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
+    inverseXScale = (WIDE_FLOAT)640.0f / cls.rendererConfig.vidWidth;
+    inverseYScale = (WIDE_FLOAT)480.0f / cls.rendererConfig.vidHeight;
 
     re.TextPaint(
         (float)x * inverseXScale,

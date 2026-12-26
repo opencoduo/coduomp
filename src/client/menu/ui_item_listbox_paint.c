@@ -107,24 +107,15 @@ void Item_ListBox_Paint(itemDef_t *item)
     WIDE_FLOAT thumbMax;
 
     /* 0x300576d6: only validated listbox items paint here; anything else is an
-     * error and prints the shared ITEM_TYPE_LISTBOX diagnostic (0x3005780f). */
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-        return;
-    }
-
-    /* 0x300576e4: typeData is the listBoxDef; nothing to draw without it. */
-    listBox = (listBoxDef_t *)item->typeData;
-    if (listBox == NULL) {
+     * error and prints the shared ITEM_TYPE_LISTBOX diagnostic (0x3005780f).
+     * 0x300576e4: typeData is the listBoxDef; nothing to draw without it. */
+    listBox = Item_GetListBoxDef(item);
+    if (!listBox) {
         return;   /* 0x300576ec JZ 0x30057e13 -> shared epilogue */
     }
 
     /* 0x30057701: element count of the item's data feeder. */
-    {
-        float special = item->special;
-        displayContextDef_t *display = DC;
-        count = display->feederCount(special);
-    }
+    count = DC->feederCount(item->special);
 
     if (item->window.flags & WINDOW_HORIZONTAL) {
         /* ================= Horizontal listbox ================= */
@@ -134,12 +125,9 @@ void Item_ListBox_Paint(itemDef_t *item)
         float barY =
             (float)((WIDE_FLOAT)item->window.rect.h + item->window.rect.y -
                     SCROLLBAR_SIZE - 1.0f);
-        displayContextDef_t *display = DC;
-        qhandle_t shader = display->scrollBarArrowLeft;
 
-        /* 0x3005775e: left arrow; display was reloaded after feederCount. */
-        display->drawHandlePic(leftX, barY, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
-                               shader);
+        /* 0x3005775e: left arrow; DC is reloaded after feederCount. */
+        DC->drawHandlePic(leftX, barY, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->scrollBarArrowLeft);
 
         /* 0x300577a4: the track, spanning (rect.w - 32) + 1 between the two
          * arrows. Its y is the SAME EBP value computed once at 0x3005773e-
@@ -147,22 +135,14 @@ void Item_ListBox_Paint(itemDef_t *item)
          * the width slot gets size + 1.0f (0x30057795 FLD; FADD [0x3007bce0];
          * FSTP [ESP]). */
         float trackX = (float)((WIDE_FLOAT)leftX + 15.0f);
-        display = DC;
-        shader = display->scrollBar;
-        float trackWidthBase =
-            (float)((WIDE_FLOAT)item->window.rect.w - 32.0f);
+        float trackWidthBase = (float)((WIDE_FLOAT)item->window.rect.w - 32.0f);
         float trackWidth = (float)((WIDE_FLOAT)trackWidthBase + 1.0f);
-        display->drawHandlePic(trackX, barY, trackWidth, SCROLLBAR_SIZE,
-                               shader);
+        DC->drawHandlePic(trackX, barY, trackWidth, SCROLLBAR_SIZE, DC->scrollBar);
 
         /* 0x300577d5: right arrow at the far end of the track; y is the same
          * shared EBP again (0x300577cb PUSH EBP). */
-        float rightX =
-            (float)((WIDE_FLOAT)trackWidthBase - 1.0f + trackX);
-        display = DC;
-        shader = display->scrollBarArrowRight;
-        display->drawHandlePic(rightX, barY, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
-                               shader);
+        float rightX = (float)((WIDE_FLOAT)trackWidthBase - 1.0f + trackX);
+        DC->drawHandlePic(rightX, barY, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->scrollBarArrowRight);
 
         /* 0x300577db: thumb draw position, clamped so the thumb never runs past
          * the far end of the track (0x30057800 FCOMP/clamp). The clamp base is
@@ -174,10 +154,7 @@ void Item_ListBox_Paint(itemDef_t *item)
             thumb = (float)thumbMax;
         }
         /* 0x3005783f: draw the thumb. */
-        display = DC;
-        shader = display->scrollBarThumb;
-        display->drawHandlePic(thumb, barY, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
-                               shader);
+        DC->drawHandlePic(thumb, barY, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->scrollBarThumb);
 
         /* 0x30057842: begin painting elements at the current scroll top. */
         i = listBox->startPos;
@@ -251,12 +228,9 @@ void Item_ListBox_Paint(itemDef_t *item)
             (float)((WIDE_FLOAT)item->window.rect.w + item->window.rect.x -
                     SCROLLBAR_SIZE - 1.0f);
         float topY = (float)((WIDE_FLOAT)item->window.rect.y + 1.0f);
-        displayContextDef_t *display = DC;
-        qhandle_t shader = display->scrollBarArrowUp;
 
         /* 0x300579b0: up arrow. */
-        display->drawHandlePic(barX, topY, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
-                               shader);
+        DC->drawHandlePic(barX, topY, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->scrollBarArrowUp);
 
         /* 0x300579bd/0x300579bf: MOV EAX,[EDI]; MOV [EDI+4],EAX -- reset endPos to
          * startPos at the top of the vertical path, mirroring the horizontal path
@@ -271,23 +245,14 @@ void Item_ListBox_Paint(itemDef_t *item)
          * (rect.x + rect.w - 16 - 1) and re-pushed at 0x300579fa; the height
          * slot gets size + 1.0f (0x300579e7 FLD; FADD [0x3007bce0]; FSTP [ESP]). */
         float trackY = (float)((WIDE_FLOAT)topY + 15.0f);
-        display = DC;
-        shader = display->scrollBar;
-        float trackHeightBase =
-            (float)((WIDE_FLOAT)item->window.rect.h - 32.0f);
-        float trackHeight =
-            (float)((WIDE_FLOAT)trackHeightBase + 1.0f);
-        display->drawHandlePic(barX, trackY, SCROLLBAR_SIZE, trackHeight,
-                               shader);
+        float trackHeightBase = (float)((WIDE_FLOAT)item->window.rect.h - 32.0f);
+        float trackHeight = (float)((WIDE_FLOAT)trackHeightBase + 1.0f);
+        DC->drawHandlePic(barX, trackY, SCROLLBAR_SIZE, trackHeight, DC->scrollBar);
 
         /* 0x30057a2c: down arrow at the far (bottom) end of the track; x is the
          * same shared EBP again (0x30057a2b PUSH EBP). */
-        float bottomY =
-            (float)((WIDE_FLOAT)trackHeightBase - 1.0f + trackY);
-        display = DC;
-        shader = display->scrollBarArrowDown;
-        display->drawHandlePic(barX, bottomY, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
-                               shader);
+        float bottomY = (float)((WIDE_FLOAT)trackHeightBase - 1.0f + trackY);
+        DC->drawHandlePic(barX, bottomY, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->scrollBarArrowDown);
 
         /* 0x30057a32: thumb draw position, clamped to the track end. The clamp
          * base is the down-arrow y saved into the [ESP+0x10] slot at 0x30057a22
@@ -298,10 +263,7 @@ void Item_ListBox_Paint(itemDef_t *item)
             thumb = (float)thumbMax;
         }
         /* 0x30057a84: draw the thumb (x = the shared EBP, 0x30057a83 PUSH EBP). */
-        display = DC;
-        shader = display->scrollBarThumb;
-        display->drawHandlePic(barX, thumb, SCROLLBAR_SIZE, SCROLLBAR_SIZE,
-                               shader);
+        DC->drawHandlePic(barX, thumb, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->scrollBarThumb);
 
         remaining = (float)((WIDE_FLOAT)item->window.rect.h - 2.0f);
         x = (float)((WIDE_FLOAT)item->window.rect.x + 1.0f);

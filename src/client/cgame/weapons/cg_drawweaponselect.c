@@ -37,8 +37,17 @@ void CG_DrawWeaponSelect(void)
 {
     int32_t frameMsec;
     int32_t currentSlot;
+    weaponInfo_t *weapInfo;
+    int32_t i;
+    cgWeaponInfo_t *cgWeapInfo;
     int32_t selectedWeapon;
+    int32_t weapon;
+    int32_t altWeapon;
+    int32_t firstAlt;
+    int32_t count;
     vec_t *fade;
+    weaponInfo_t *altInfo;
+    cgWeaponInfo_t *altCgInfo;
     vec4_t color;
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     float pos[MAX_WEAPONS];
@@ -54,18 +63,21 @@ void CG_DrawWeaponSelect(void)
      * latch the new draw time and clamp a backwards clock to zero (JNS). */
     frameMsec = coduo_wrap_sub_i32(cg.time, cg.weaponSelectLastTime);
     cg.weaponSelectLastTime = cg.time;
-    if (frameMsec < 0)
+    if (frameMsec < 0) {
         frameMsec = 0;
+    }
 
     /* 0x30046bd8: CMP [0x304831c8],6; JGE ret — no carousel while dead. */
-    if (cg.predictedPlayerState.pmType >= PM_TYPE_DEAD)
+    if (cg.predictedPlayerState.pmType >= PM_TYPE_DEAD) {
         return;
+    }
 
     /* 0x30046be5..0x30046bfa: CG_FadeColor(EDX=cg.weaponSelectTime, ECX=1800);
      * NULL means the select HUD has fully faded out. */
     fade = CG_FadeColor(cg.weaponSelectTime, CG_WEAPON_SELECT_FADE_MSEC);
-    if (fade == NULL)
+    if (!fade) {
         return;
+    }
 
     /* 0x30046c03: refresh the cached key bindings the slot hints display. */
     Controls_GetConfig();
@@ -76,7 +88,7 @@ void CG_DrawWeaponSelect(void)
     color[1] = 0.5f;
     color[2] = 0.5f;
     color[3] = fade[3];
-    cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+    trap_R_SetColor(color);
 
     /* 0x30046c34..0x30046c4f: which slot holds the selected weapon.
      * ESI = [0x3044034c] = cg_weaponSelect.integer, loop-invariant (the
@@ -87,85 +99,85 @@ void CG_DrawWeaponSelect(void)
 
     /* 0x30046c47..0x30046c64 + 0x30047345..0x3004735d: EBX=7 down to 1, EBP
      * walking &cg.weaponSelectSlotScale[7] down while > &[0]. */
-    for (int32_t slot = WEAPSLOT_COUNT - 1; slot >= 1; --slot) {
-        float *scale = &cg.weaponSelectSlotScale[slot];
+    for (i = WEAPSLOT_COUNT - 1; i > 0; i--) {
         /* 0x30046c70..0x30046c7e: MOVSX of ps->weaponSlots[slot] (byte). */
-        int32_t weapon = (int8_t)cg.predictedPlayerState.weaponSlots[slot];
+        weapon = (int8_t)cg.predictedPlayerState.weaponSlots[i];
 
         /* 0x30046c76/0x30046c81..0x30046c99: empty byte, or held bit clear in
          * cg.predictedPlayerState.weaponBits (word weapon>>5, bit weapon&0x1f;
          * the inline form of CG_WeaponSelectable, same sign-extended index math).
          * 0x30047334..0x30047345: back up one unexpanded icon width plus the
          * 2px gutter and collapse the slot's expansion; nothing drawn. */
-        if (weapon == 0 || !CG_WeaponSelectable(weapon)) {
+        if (!weapon || !CG_WeaponSelectable(weapon)) {
             x -= 32.0f;    /* FSUB [0x3007bdd0] */
-            *scale = 0.0f;
+            cg.weaponSelectSlotScale[i] = 0.0f;
             x -= 2.0f;     /* FSUB [0x3007bce4] */
             continue;
         }
 
-        weaponInfo_t *weaponInfo = bg_weaponInfos[weapon];          /* 0x30046ca5 */
-        cgWeaponInfo_t *cgWeaponInfo = &cg_weapons[weapon];  /* 0x30046ca8 */
+        weapInfo = bg_weaponInfos[weapon];  /* 0x30046ca5 */
+        cgWeapInfo = &cg_weapons[weapon];   /* 0x30046ca8 */
 
         /* 0x30046cb3..0x30046d00: no hud icon registered — draw the shared
          * "no weapon" icon at a fixed 32x32, collapse the slot's expansion,
          * and skip the expansion animation, alt-chain drawing AND the key
          * hint (jump straight to the 2px gutter tail at 0x3004733e). */
-        if (cgWeaponInfo->hudIconShader == 0) {
+        if (!cgWeapInfo->hudIconShader) {
             x -= 32.0f;
             CG_DrawPic(x, 8.0f, 32.0f, 32.0f, cgs.media.hudNoWeaponIcon);
-            *scale = 0.0f;
+            cg.weaponSelectSlotScale[i] = 0.0f;
             x -= 2.0f;
             continue;
         }
 
-        if (slot != currentSlot) {
+        if (currentSlot != i) {
             /* 0x30046d14..0x30046d4d: collapse: only while scale > 0 and time
              * advanced; clamp at 0 (FSUBR; FCOMP vs [0x3007bcec]=0.0f). */
-            if (*scale > 0.0f && frameMsec != 0) {
+            if (cg.weaponSelectSlotScale[i] > 0.0f && frameMsec) {
                 /* frameMsec enters via a bare FILD fed straight into FMUL 0.01f
                  * (0x30046d29 FILD; 0x30046d2d FMUL), so drop the (float) cast
                  * (Class 4). */
                 WIDE_FLOAT scaleRaw =
-                    (WIDE_FLOAT)*scale -
+                    (WIDE_FLOAT)cg.weaponSelectSlotScale[i] -
                     (WIDE_FLOAT)frameMsec * (WIDE_FLOAT)0.01f;
-                *scale = (float)scaleRaw; /* [0x3007bdb4] */
-                if (scaleRaw < 0.0L)
-                    *scale = 0.0f;
+                cg.weaponSelectSlotScale[i] = (float)scaleRaw; /* [0x3007bdb4] */
+                if (scaleRaw < 0.0L) {
+                    cg.weaponSelectSlotScale[i] = 0.0f;
+                }
             }
 
             /* 0x30046d4d..0x30046da2: icon size from the slot weapon —
              * height (scale+1)*32, doubled width for wideListIcon (+0x344);
              * draw at y=8 after stepping x left by the width. */
-            float iconHeight = (*scale + 1.0f) * 32.0f;
-            float iconWidth = weaponInfo->wideListIcon ? iconHeight * 2.0f /* FADD ST0,ST0 */
-                                                       : iconHeight;
+            float iconHeight = (cg.weaponSelectSlotScale[i] + 1.0f) * 32.0f;
+            float iconWidth = weapInfo->wideListIcon ? iconHeight * 2.0f /* FADD ST0,ST0 */
+                                                     : iconHeight;
             x -= iconWidth;
-            CG_DrawPic(x, 8.0f, iconWidth, iconHeight,
-                       (qhandle_t)cgWeaponInfo->hudIconShader);
+            CG_DrawPic(x, 8.0f, iconWidth, iconHeight, (qhandle_t)cgWeapInfo->hudIconShader);
         } else {
             /* 0x30046daa..0x30046de3: expand: only while scale < 1 and time
              * advanced; clamp at 1 (FADD; FCOMP vs [0x3007bce0]=1.0f). */
-            if (*scale < 1.0f && frameMsec != 0) {
+            if (cg.weaponSelectSlotScale[i] < 1.0f && frameMsec) {
                 /* Bare FILD into FMUL 0.01f (0x30046dbf FILD; 0x30046dc3 FMUL);
                  * drop the (float) cast (Class 4). */
                 WIDE_FLOAT scaleRaw =
-                    (WIDE_FLOAT)*scale +
+                    (WIDE_FLOAT)cg.weaponSelectSlotScale[i] +
                     (WIDE_FLOAT)frameMsec * (WIDE_FLOAT)0.01f;
-                *scale = (float)scaleRaw;
-                if (scaleRaw > 1.0L)
-                    *scale = 1.0f;
+                cg.weaponSelectSlotScale[i] = (float)scaleRaw;
+                if (scaleRaw > 1.0L) {
+                    cg.weaponSelectSlotScale[i] = 1.0f;
+                }
             }
 
             /* 0x30046de3..0x30046e0c: measure the alt-fire chain rooted at
              * the SELECTED weapon (ESI), not the slot byte: head is
              * bg_weaponInfos[selected]->altWeapon (+0x36c); walk until the
              * chain returns to the selected weapon or hits 0. */
-            int32_t chainHead = bg_weaponInfos[selectedWeapon]->altWeapon;
-            int32_t count = 1; /* EDI */
-            for (int32_t w = chainHead; w != 0 && w != selectedWeapon;
-                 w = bg_weaponInfos[w]->altWeapon)
-                ++count;
+            firstAlt = bg_weaponInfos[selectedWeapon]->altWeapon;
+            count = 1; /* EDI */
+            for (altWeapon = firstAlt; altWeapon && altWeapon != selectedWeapon; altWeapon = bg_weaponInfos[altWeapon]->altWeapon) {
+                count++;
+            }
 
             if (count == 1) {
                 /* 0x30046e12..0x30046ebf: lone weapon in the slot: reset the
@@ -177,20 +189,18 @@ void CG_DrawWeaponSelect(void)
                 color[0] = 1.0f;
                 color[1] = 1.0f;
                 color[2] = 1.0f;
-                cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+                trap_R_SetColor(color);
 
-                float iconHeight = (*scale + 1.0f) * 32.0f;
-                float iconWidth = weaponInfo->wideListIcon ? iconHeight * 2.0f
-                                                           : iconHeight;
+                float iconHeight = (cg.weaponSelectSlotScale[i] + 1.0f) * 32.0f;
+                float iconWidth = weapInfo->wideListIcon ? iconHeight * 2.0f : iconHeight;
                 x -= iconWidth;
-                CG_DrawPic(x, 8.0f, iconWidth, iconHeight,
-                           (qhandle_t)cgWeaponInfo->hudIconShader);
+                CG_DrawPic(x, 8.0f, iconWidth, iconHeight, (qhandle_t)cgWeapInfo->hudIconShader);
 
                 /* 0x300472de..0x30047303: restore the 0.5 gray draw color. */
                 color[0] = 0.5f;
                 color[1] = 0.5f;
                 color[2] = 0.5f;
-                cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+                trap_R_SetColor(color);
             } else {
                 /* 0x30046ec4..0x30046f0e: transition bookkeeping. A slot
                  * change resets the state; a weapon change within the slot
@@ -203,11 +213,11 @@ void CG_DrawWeaponSelect(void)
                     cg_weaponSelectTransition = 0.0f; /* via 0x30046f74 */
                 } else {
                     if (cg_weaponSelectPreviousWeapon != selectedWeapon) {
-                        cg_weaponSelectTransition =
-                            bg_weaponInfos[cg_weaponSelectPreviousWeapon]->altWeapon
-                                    == selectedWeapon
-                                ? 1.0f
-                                : -1.0f;
+                        if (bg_weaponInfos[cg_weaponSelectPreviousWeapon]->altWeapon == selectedWeapon) {
+                            cg_weaponSelectTransition = 1.0f;
+                        } else {
+                            cg_weaponSelectTransition = -1.0f;
+                        }
                         cg_weaponSelectPreviousWeapon = selectedWeapon;
                     }
 
@@ -227,14 +237,16 @@ void CG_DrawWeaponSelect(void)
                             WIDE_FLOAT transitionRaw =
                                 (WIDE_FLOAT)cg_weaponSelectTransition + step;
                             cg_weaponSelectTransition = (float)transitionRaw;
-                            if (transitionRaw > 0.0L)
+                            if (transitionRaw > 0.0L) {
                                 cg_weaponSelectTransition = 0.0f;
+                            }
                         } else {
                             WIDE_FLOAT transitionRaw =
                                 (WIDE_FLOAT)cg_weaponSelectTransition - step;
                             cg_weaponSelectTransition = (float)transitionRaw;
-                            if (transitionRaw < 0.0L)
+                            if (transitionRaw < 0.0L) {
                                 cg_weaponSelectTransition = 0.0f;
+                            }
                         }
                     }
                 }
@@ -245,10 +257,10 @@ void CG_DrawWeaponSelect(void)
                  * row), each further row 34 lower ([0x3007bf20]; the mcode
                  * builds it with a 4-unrolled loop + remainder). */
                 WIDE_FLOAT iconHeightRaw =
-                    ((WIDE_FLOAT)*scale + 1.0L) * 32.0L;
+                    ((WIDE_FLOAT)cg.weaponSelectSlotScale[i] + 1.0L) * 32.0L;
                 float iconHeight = (float)iconHeightRaw;
                 WIDE_FLOAT iconWidthRaw;
-                if (weaponInfo->wideListIcon) {
+                if (weapInfo->wideListIcon) {
                     iconWidthRaw = (WIDE_FLOAT)iconHeight * 2.0L;
                 } else {
                     iconWidthRaw = iconHeightRaw;
@@ -277,10 +289,9 @@ void CG_DrawWeaponSelect(void)
                  * gray color), stopping at the selected weapon. Sizes are
                  * UNexpanded (32, or 64 wide [0x3007c000]); every alt icon
                  * uses layout row pos[1]. */
-                for (int32_t w = chainHead; w != 0 && w != selectedWeapon;
-                     w = bg_weaponInfos[w]->altWeapon) {
-                    weaponInfo_t *altInfo = bg_weaponInfos[w];          /* 0x30047048 */
-                    cgWeaponInfo_t *altCgInfo = &cg_weapons[w];  /* 0x30047051 */
+                for (altWeapon = firstAlt; altWeapon && altWeapon != selectedWeapon; altWeapon = bg_weaponInfos[altWeapon]->altWeapon) {
+                    altInfo = bg_weaponInfos[altWeapon];  /* 0x30047048 */
+                    altCgInfo = &cg_weapons[altWeapon];   /* 0x30047051 */
                     WIDE_FLOAT drawWidthRaw =
                         altInfo->wideListIcon ? 64.0L : 32.0L;
                     float drawHeight = 32.0f; /* 0x30047066: [ESP+0x14]=0x42000000 */
@@ -311,7 +322,7 @@ void CG_DrawWeaponSelect(void)
                         if (cg_weaponSelectTransition > 0.0f
                             || (count == 2 && cg_weaponSelectTransition < 0.0f)) {
                             WIDE_FLOAT growRaw =
-                                (WIDE_FLOAT)shift * (WIDE_FLOAT)*scale +
+                                (WIDE_FLOAT)shift * (WIDE_FLOAT)cg.weaponSelectSlotScale[i] +
                                 1.0L;
                             drawWidthRaw *= growRaw;
                             drawHeight = (float)(growRaw * 32.0L);
@@ -348,12 +359,12 @@ void CG_DrawWeaponSelect(void)
                 color[0] = 1.0f;
                 color[1] = 1.0f;
                 color[2] = 1.0f;
-                cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+                trap_R_SetColor(color);
 
                 /* 0x300471e7..0x30047206: unexpanded base size from the SLOT
                  * weapon's wideListIcon (the shader below is likewise the
                  * slot weapon's — the slot byte tracks the active selection). */
-                float baseWidth = weaponInfo->wideListIcon ? 64.0f : 32.0f;
+                float baseWidth = weapInfo->wideListIcon ? 64.0f : 32.0f;
                 float ySel;
                 float growSel;
 
@@ -377,11 +388,11 @@ void CG_DrawWeaponSelect(void)
                     /* 0x30047253..0x30047264: the selected icon shrinks from
                      * the expanded size as it slides away: factor
                      * 1 + (1-|transition|)*scale, one x87 chain stored once. */
-                    growSel = (float)((1.0L - (WIDE_FLOAT)shift) * (WIDE_FLOAT)*scale + 1.0L);
+                    growSel = (float)((1.0L - (WIDE_FLOAT)shift) * (WIDE_FLOAT)cg.weaponSelectSlotScale[i] + 1.0L);
                 } else {
                     /* 0x30047270..0x30047281 */
                     ySel = pos[0];
-                    growSel = *scale + 1.0f;
+                    growSel = cg.weaponSelectSlotScale[i] + 1.0f;
                 }
 
                 /* 0x30047285..0x300472cd: CG_DrawPic (640-space, unlike the
@@ -390,9 +401,7 @@ void CG_DrawWeaponSelect(void)
                 float selHeight = growSel * 32.0f;
                 /* 0x300472ae..0x300472ca: x + iconHalfBack stays on the x87
                  * stack into the half-width subtraction. */
-                CG_DrawPic((float)((WIDE_FLOAT)x + (WIDE_FLOAT)iconHalfBack - (WIDE_FLOAT)selWidth * 0.5L), ySel,
-                           selWidth, selHeight,
-                           (qhandle_t)cgWeaponInfo->hudIconShader);
+                CG_DrawPic((float)((WIDE_FLOAT)x + (WIDE_FLOAT)iconHalfBack - (WIDE_FLOAT)selWidth * 0.5L), ySel, selWidth, selHeight, (qhandle_t)cgWeapInfo->hudIconShader);
 
                 /* 0x300472d2: commit the slot advance. */
                 x -= iconWidth;
@@ -401,14 +410,14 @@ void CG_DrawWeaponSelect(void)
                 color[0] = 0.5f;
                 color[1] = 0.5f;
                 color[2] = 0.5f;
-                cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+                trap_R_SetColor(color);
             }
         }
 
         /* 0x30047310..0x30047325: slot key hint at the slot's left edge
          * (ECX=slot, EDI=color, stack x, 8.0f); reached by every path that
          * drew a real icon (the empty and no-icon paths skip it). */
-        CG_DrawWeapSlotBinding(color, slot, x, 8.0f);
+        CG_DrawWeapSlotBinding(color, i, x, 8.0f);
 
         /* 0x30047345: 2px gutter between slots ([0x3007bce4] = 2.0f). */
         x -= 2.0f;

@@ -185,16 +185,8 @@ void RB_RenderDrawSurfList(const drawSurf_t *drawSurfs,
             continue;
         }
 
-        shader = tr.sortedShaders[
-            (sort >> R_SORT_SHADER_SHIFT) & R_SORT_SHADER_MASK];
-        storageMode = (renderer_static_vertex_memory_source_t)(
-            (sort >> R_SORT_STORAGE_SHIFT) & R_SORT_STORAGE_MASK);
-        entityNumber = (int32_t)((sort >> R_SORT_ENTITY_SHIFT) &
-                                 R_SORT_ENTITY_MASK);
-        batchFlag0 = sort & R_SORT_BATCH_FLAG0;
-        batchFlag2 = (sort & R_SORT_BATCH_FLAG2) != 0;
-        if ((sort & R_SORT_WORLD_ENTITY) != 0)
-            entityNumber = R_WORLD_ENTITY_NUMBER;
+        previousSort = sort;
+        R_DecomposeSort(sort, &storageMode, &entityNumber, &shader, &batchFlag0, &batchFlag2);
 
         entityChanged = entityNumber != previousEntityNumber;
         batchChanged = shader != previousShader ||
@@ -237,16 +229,7 @@ void RB_RenderDrawSurfList(const drawSurf_t *drawSurfs,
                 backEnd.currentEntity = &backEnd.refdef.entities[entityNumber];
             }
 
-            if (storageMode != glState.currentStorageMode) {
-                if (glConfig.vertexArrayRangeMode !=
-                    R_VERTEX_ARRAY_RANGE_NONE) {
-                    RB_SelectStorageNV(storageMode);
-                } else if (glConfig.vertexArrayObjectATIAvailable) {
-                    RB_SelectStorageATI(storageMode);
-                }
-                glState.currentStorageMode = storageMode;
-            }
-
+            RB_SelectStorage(storageMode);
             RB_BeginSurface(shader, R_DYNAMIC_TESS_STORAGE);
             previousShader = shader;
             previousStorageMode = storageMode;
@@ -385,20 +368,12 @@ void RB_RenderDrawSurfList(const drawSurf_t *drawSurfs,
 
             rb_surfaceTable[surfaceType](drawSurf->surface);
         }
-        previousSort = sort;
     }
 
     if (previousShader != NULL)
         RB_EndSurface();
 
-    if (tr.defaultStorageMode != glState.currentStorageMode) {
-        if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
-            RB_SelectStorageNV(tr.defaultStorageMode);
-        } else if (glConfig.vertexArrayObjectATIAvailable) {
-            RB_SelectStorageATI(tr.defaultStorageMode);
-        }
-        glState.currentStorageMode = tr.defaultStorageMode;
-    }
+    RB_SelectStorage(tr.defaultStorageMode);
 
     backEnd.refdef.floatTime = originalFloatTime;
     backEnd.currentEntity = &tr.worldEntity;

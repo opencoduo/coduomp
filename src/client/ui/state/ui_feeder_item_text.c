@@ -45,18 +45,12 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
         if (index >= 0 && index < uiInfo.characterCount) {
             return uiInfo.characterList[index].name;
         }
-        return empty;
-    }
-
-    if (feeder == UI_FEEDER_ACTIVE_MAPS ||
-        feeder == UI_FEEDER_ACTIVE_MAPS_ALT) {
-        int32_t mapIndex;
-        return UI_SelectedMap(index, &mapIndex);
-    }
-
-    if (feeder == UI_FEEDER_SERVERS) {
+    } else if (feeder == UI_FEEDER_ACTIVE_MAPS || feeder == UI_FEEDER_ACTIVE_MAPS_ALT) {
+        int32_t actual;
+        return UI_SelectedMap(index, &actual);
+    } else if (feeder == UI_FEEDER_SERVERS) {
         const char *value;
-        int32_t ping;
+        int32_t ping, hardware;
 
         UI_UpdateDisplayServers();
         if (index < 0 || index >= uiInfo.serverStatus.numDisplayServers) {
@@ -81,20 +75,17 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
         }
         switch (column) {
         case UI_SERVER_COLUMN_PASSWORD:
-            return coduo_crt_atoi(
-                       Info_ValueForKey(ui_cachedServerInfo, "pswrd")) != 0
-                       ? "X"
-                       : empty;
+            if (coduo_crt_atoi(Info_ValueForKey(ui_cachedServerInfo, "pswrd"))) {
+                return "X";
+            }
+            return empty;
 
-        case UI_SERVER_COLUMN_HARDWARE: {
-            int32_t hardware = coduo_crt_atoi(
-                Info_ValueForKey(ui_cachedServerInfo, "hw"));
-            if (hardware >= 0 &&
-                hardware < UI_SERVER_HARDWARE_SHADER_COUNT) {
+        case UI_SERVER_COLUMN_HARDWARE:
+            hardware = coduo_crt_atoi(Info_ValueForKey(ui_cachedServerInfo, "hw"));
+            if (hardware >= 0 && hardware < UI_SERVER_HARDWARE_SHADER_COUNT) {
                 *imageHandle = uiInfo.serverHardwareShaders[hardware];
             }
             return empty;
-        }
 
         case UI_SERVER_COLUMN_NAME:
             /* NOT_FROM_ORIGINAL_SOURCE: server names use proportional glyphs,
@@ -136,81 +127,64 @@ const char *UI_FeederItemText(float feeder, int32_t index, int32_t column,
             return value != NULL && value[0] != '\0' ? value : "?";
 
         case UI_SERVER_COLUMN_PUNKBUSTER:
-            if (coduo_crt_atoi(
-                    Info_ValueForKey(ui_cachedServerInfo, "pb")) != 0) {
+            if (coduo_crt_atoi(Info_ValueForKey(ui_cachedServerInfo, "pb"))) {
                 *imageHandle = uiInfo.punkbusterShader;
             }
             return empty;
 
         case UI_SERVER_COLUMN_MOD:
-            return coduo_crt_atoi(
-                       Info_ValueForKey(ui_cachedServerInfo, "mod")) != 0
-                       ? "X"
-                       : empty;
+            if (coduo_crt_atoi(Info_ValueForKey(ui_cachedServerInfo, "mod"))) {
+                return "X";
+            }
+            return empty;
 
         case UI_SERVER_COLUMN_PING:
-            return ping > 0
-                       ? Info_ValueForKey(ui_cachedServerInfo, "ping")
-                       : "...";
+            if (ping <= 0) {
+                return "...";
+            }
+            return Info_ValueForKey(ui_cachedServerInfo, "ping");
         }
-    }
-
-    if (feeder == UI_FEEDER_SERVER_STATUS) {
-        const char *text;
-
-        if (index < 0 || index >= ui_serverStatusInfo.numLines ||
-            column < 0 || column >= UI_STATUS_COLUMN_COUNT) {
-            return empty;
+    } else if (feeder == UI_FEEDER_SERVER_STATUS) {
+        if (index >= 0 && index < ui_serverStatusInfo.numLines) {
+            if (column >= 0 && column < UI_STATUS_COLUMN_COUNT) {
+                const char *text = ui_serverStatusInfo.lines[index].column[column];
+                if (*text == '@') {
+                    return UI_SafeTranslateString(text + 1);
+                }
+                return text;
+            }
         }
-        text = ui_serverStatusInfo.lines[index].column[column];
-        if (text[0] == '@') {
-            return UI_SafeTranslateString(text + 1);
-        }
-        return text;
-    }
-
-    if (feeder == UI_FEEDER_FOUND_PLAYER_SERVERS) {
+    } else if (feeder == UI_FEEDER_FOUND_PLAYER_SERVERS) {
         if (index >= 0 && index < uiInfo.numFoundPlayerServers) {
             /* Retail reserves slot 0: found-player results are written at
              * [count] with count starting at 1, so readers use the next
              * 64-byte slot (+0x40 base 0x4023983c). */
             return ui_foundPlayerServerNames[index + 1];
         }
-        return empty;
-    }
-    if (feeder == UI_FEEDER_PLAYERS) {
+    } else if (feeder == UI_FEEDER_PLAYERS) {
         if (index >= 0 && index < uiInfo.playerCount) {
             return uiInfo.playerNames[index];
         }
-        return empty;
-    }
-    if (feeder == UI_FEEDER_TEAM_PLAYERS) {
+    } else if (feeder == UI_FEEDER_TEAM_PLAYERS) {
         if (index >= 0 && index < uiInfo.myTeamCount) {
             return uiInfo.teamNames[index];
         }
-        return empty;
-    }
-    if (feeder == UI_FEEDER_MODS) {
+    } else if (feeder == UI_FEEDER_MODS) {
         if (index >= 0 && index < uiInfo.modCount) {
-            const char *description = uiInfo.modList[index].description;
-            if (description != NULL && description[0] != '\0') {
-                return description;
+            if (uiInfo.modList[index].description && *uiInfo.modList[index].description) {
+                return uiInfo.modList[index].description;
+            } else {
+                return uiInfo.modList[index].directory;
             }
-            return uiInfo.modList[index].directory;
         }
-        return empty;
-    }
-    if (feeder == UI_FEEDER_MOVIES) {
+    } else if (feeder == UI_FEEDER_MOVIES) {
         if (index >= 0 && index < uiInfo.movieCount) {
             return uiInfo.movieList[index];
         }
-        return empty;
-    }
-    if (feeder == UI_FEEDER_DEMOS) {
+    } else if (feeder == UI_FEEDER_DEMOS) {
         if (index >= 0 && index < uiInfo.demoCount) {
             return uiInfo.demoList[index];
         }
-        return empty;
     }
     return empty;
 }

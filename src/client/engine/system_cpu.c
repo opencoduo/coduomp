@@ -57,26 +57,24 @@ static const double sysRoundHalfBias = 0.49999999906867743;
 /* Source: CoDUOMP.exe 0x0046e0c0..0x0046e107.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046e0c0_0046e108.mcode.
  * Name: id Win32 CPU helper CPUID (Windows-only CPUID leaf wrapper). */
-static void CPUID(uint32_t leaf, uint32_t registers[4])
+static void CPUID(uint32_t func, uint32_t regs[4])
 {
 #if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
     int values[4];
 
-    __cpuid(values, (int)leaf);
-    registers[0] = (uint32_t)values[0];
-    registers[1] = (uint32_t)values[1];
-    registers[2] = (uint32_t)values[2];
-    registers[3] = (uint32_t)values[3];
+    __cpuid(values, (int)func);
+    regs[0] = (uint32_t)values[0];
+    regs[1] = (uint32_t)values[1];
+    regs[2] = (uint32_t)values[2];
+    regs[3] = (uint32_t)values[3];
 #elif defined(__i386__) || defined(__x86_64__)
-    __cpuid_count(
-        leaf, 0, registers[0], registers[1],
-        registers[2], registers[3]);
+    __cpuid_count(func, 0, regs[0], regs[1], regs[2], regs[3]);
 #else
-    (void)leaf;
-    registers[0] = 0;
-    registers[1] = 0;
-    registers[2] = 0;
-    registers[3] = 0;
+    (void)func;
+    regs[0] = 0;
+    regs[1] = 0;
+    regs[2] = 0;
+    regs[3] = 0;
 #endif
 }
 
@@ -103,17 +101,17 @@ static qboolean IsPentium(void)
  * bit 31 is 3DNow. */
 static qboolean Is3DNOW(void)
 {
-    uint32_t registers[4];
+    uint32_t regs[4];
 
     /* 0x0046e15e..0x0046e169 issues leaf zero before querying the extended
      * leaf range. Its result is deliberately overwritten by the next call. */
-    CPUID(SYS_CPUID_VENDOR_LEAF, registers);
-    CPUID(UINT32_C(0x80000000), registers);
-    if (registers[0] < UINT32_C(0x80000000))
+    CPUID(SYS_CPUID_VENDOR_LEAF, regs);
+    CPUID(UINT32_C(0x80000000), regs);
+    if (regs[0] < UINT32_C(0x80000000))
         return qfalse;
 
-    CPUID(UINT32_C(0x80000001), registers);
-    return (registers[3] & UINT32_C(0x80000000)) != 0
+    CPUID(UINT32_C(0x80000001), regs);
+    return (regs[3] & UINT32_C(0x80000000)) != 0
                ? qtrue
                : qfalse;
 }
@@ -123,10 +121,10 @@ static qboolean Is3DNOW(void)
  * Name: id Win32 CPU helper IsKNI; CPUID leaf 1 EDX bit 25 is SSE. */
 static qboolean IsKNI(void)
 {
-    uint32_t registers[4];
+    uint32_t regs[4];
 
-    CPUID(SYS_CPUID_FEATURES_LEAF, registers);
-    return (registers[3] & (UINT32_C(1) << 25)) != 0
+    CPUID(SYS_CPUID_FEATURES_LEAF, regs);
+    return (regs[3] & (UINT32_C(1) << 25)) != 0
                ? qtrue
                : qfalse;
 }
@@ -136,10 +134,10 @@ static qboolean IsKNI(void)
  * Name: id Win32 CPU helper IsMMX; CPUID leaf 1 EDX bit 23 is MMX. */
 static qboolean IsMMX(void)
 {
-    uint32_t registers[4];
+    uint32_t regs[4];
 
-    CPUID(SYS_CPUID_FEATURES_LEAF, registers);
-    return (registers[3] & (UINT32_C(1) << 23)) != 0
+    CPUID(SYS_CPUID_FEATURES_LEAF, regs);
+    return (regs[3] & (UINT32_C(1) << 23)) != 0
                ? qtrue
                : qfalse;
 }

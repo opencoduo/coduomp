@@ -10,18 +10,12 @@
 #include "collision_trace_bounds.h"
 #include "collision_tree_traces.h"
 #include "math/q_math.h"
+#include "collision_map_load.h"
 
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-
-extern collisionBrush_t *cm_boxBrush;
-extern collisionBrush_t *cm_brushes;
-extern collisionTerrainPatch_t *cm_terrainPatches;
-extern int32_t cm_checkcount;
-extern int32_t cm_numBrushes;
-extern int32_t cm_numTerrainPatches;
 
 void *Com_Memset(void *destination, int value, size_t count);
 float CM_TraceFloatAbs(float value);
@@ -56,7 +50,7 @@ void CM_Trace(trace_t *trace, const vec3_t start, const vec3_t end, const vec3_t
 
     cmod = CM_ClipHandleToModel(modelHandle);
 
-    cm_checkcount++;
+    cm.checkcount++;
     Com_Memset(&tw, 0, sizeof(tw));
     tw.trace.fraction = trace->fraction;
 
@@ -171,7 +165,7 @@ void CM_Trace(trace_t *trace, const vec3_t start, const vec3_t end, const vec3_t
     if (start[0] == end[0] && start[1] == end[1] && start[2] == end[2]) {
         if (modelHandle != CM_WORLD_MODEL) {
             if (modelHandle == CM_TEMP_CAPSULE_MODEL_HANDLE) {
-                if (cm_boxBrush->contents & contentMask) {
+                if (cm.box_brush->contents & contentMask) {
                     if (tw.sphere.use) {
                         CM_TestCapsuleInCapsule(&tw);
                     } else {
@@ -195,7 +189,7 @@ void CM_Trace(trace_t *trace, const vec3_t start, const vec3_t end, const vec3_t
 
         if (modelHandle != CM_WORLD_MODEL) {
             if (modelHandle == CM_TEMP_CAPSULE_MODEL_HANDLE) {
-                if (cm_boxBrush->contents & tw.contents) {
+                if (cm.box_brush->contents & tw.contents) {
                     if (tw.sphere.use) {
                         CM_TraceCapsuleThroughCapsule(&tw);
                     } else {
@@ -239,7 +233,7 @@ int32_t CM_SightTrace(
     traceWork_t traceWork;
     WIDE_FLOAT deltaZRaw = 0.0L;
 
-    cm_checkcount++;
+    cm.checkcount++;
     Com_Memset(
         &traceWork, 0, sizeof(traceWork));
     traceWork.trace.fraction = 1.0f;
@@ -415,7 +409,7 @@ int32_t CM_SightTrace(
     if (modelHandle != CM_WORLD_MODEL) {
         if (modelHandle ==
             CM_TEMP_CAPSULE_MODEL_HANDLE) {
-            if ((cm_boxBrush->contents &
+            if ((cm.box_brush->contents &
                  traceWork.contents) == 0) {
                 return 0;
             }
@@ -439,19 +433,19 @@ int32_t CM_SightTrace(
     if (oldHitNum > 0) {
         const int32_t hitIndex =
             oldHitNum - 1;
-        if (hitIndex < cm_numBrushes) {
+        if (hitIndex < cm.numBrushes) {
             sightHit =
                 CM_SightTraceThroughBrush(
                     &traceWork,
-                    &cm_brushes[hitIndex]);
+                    &cm.brushes[hitIndex]);
         } else {
             const int32_t terrainPatchIndex =
-                hitIndex - cm_numBrushes;
+                hitIndex - cm.numBrushes;
             if (terrainPatchIndex <
-                cm_numTerrainPatches) {
+                cm.numTerrainPatches) {
                 collisionTerrainPatch_t *const
                     terrainPatch =
-                        &cm_terrainPatches[
+                        &cm.terrainPatches[
                             terrainPatchIndex];
                 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
                 if (CM_TraceWorkIntersectsBounds(

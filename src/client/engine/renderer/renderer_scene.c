@@ -50,7 +50,17 @@ qboolean drawskyboxportal;
 void R_ToggleSmpFrame(void)
 {
     backEndData->commandUsed = 0;
-    memset(&rendererSceneFrameState, 0, sizeof(rendererSceneFrameState));
+
+    rendererSceneFrameState.drawSurfCount = 0;
+    rendererSceneFrameState.dlightCount = 0;
+    rendererSceneFrameState.firstDlight = 0;
+    rendererSceneFrameState.coronaCount = 0;
+    rendererSceneFrameState.firstCorona = 0;
+    rendererSceneFrameState.entityCount = 0;
+    rendererSceneFrameState.firstEntity = 0;
+    rendererSceneFrameState.polyCount = 0;
+    rendererSceneFrameState.firstPoly = 0;
+    rendererSceneFrameState.polyVertexCount = 0;
 }
 
 /* Source: CoDUOMP.exe 0x004e5cc0..0x004e5cec.
@@ -106,7 +116,7 @@ void RE_AddPolyToScene(int32_t shaderHandle, int32_t vertexCount,
     memcpy(poly->verts, vertices,
            (size_t)vertexCount * sizeof(*vertices));
 
-    ++rendererSceneFrameState.polyCount;
+    rendererSceneFrameState.polyCount++;
     rendererSceneFrameState.polyVertexCount = nextVertexCount;
 }
 
@@ -183,11 +193,12 @@ void RE_AddLightToScene(const vec3_t origin, float radius,
     intensity =
         (WIDE_FLOAT)radius * radius * rendererDynamicLightIntensityScale;
 
-    light->type = R_LIGHT_TYPE_POINT;
+    light->radius = radius;
+    light->intensity = (float)intensity;
     light->color[0] = red;
     light->color[1] = green;
     light->color[2] = blue;
-    light->intensity = (float)intensity;
+    light->type = R_LIGHT_TYPE_POINT;
     light->ambient[0] = 0.0f;
     light->ambient[1] = 0.0f;
     light->ambient[2] = 0.0f;
@@ -213,7 +224,6 @@ void RE_AddLightToScene(const vec3_t origin, float radius,
     light->quadraticAttenuation = 1.0f;
     light->spotExponent = 0.0f;
     light->spotCutoff = 180.0f;
-    light->radius = radius;
 }
 
 /* Source: CoDUOMP.exe 0x004e62c0..0x004e6355.
@@ -258,11 +268,10 @@ void RE_AddCoronaToScene(const vec3_t origin, float red, float green,
  * renderer export-table position 24. Windows machine code proves the complete
  * 0x50-byte input copy, scene-list slices, dynamic-light mode handling,
  * viewport and LOD setup, R_RenderView call, and front-end timing update. */
-void RE_RenderScene(const refdef_t *refdef)
+void RE_RenderScene(const refdef_t *fd)
 {
     viewParms_t viewParms;
     int32_t startTime;
-    int32_t sceneDlightCount;
     float lodScale;
     float lodBias;
     float minimumFov;
@@ -284,69 +293,53 @@ void RE_RenderScene(const refdef_t *refdef)
 #endif
 
     startTime = ri.Milliseconds();
-    if (tr.world == NULL &&
-        (refdef->rdflags & RDF_NOWORLDMODEL) == 0) {
+    if (tr.world == NULL && (fd->rdflags & RDF_NOWORLDMODEL) == 0)
         ri.Error(ERR_DROP, "\x15R_RenderScene: NULL worldmodel");
-    }
 
-    memcpy(&tr.refdef, refdef, sizeof(*refdef));
-    if ((refdef->rdflags & RDF_SKYBOX_PORTAL) != 0)
+    memcpy(&tr.refdef, fd, sizeof(*fd));
+    if ((fd->rdflags & RDF_SKYBOX_PORTAL) != 0)
         skyboxportal = 1;
-    drawskyboxportal =
-        (refdef->rdflags & RDF_SKYBOX_PORTAL_ACTIVE) != 0;
 
-    tr.refdef.floatTime =
-        (float)((double)tr.refdef.time * (double)rendererTimeToSeconds);
+    if (fd->rdflags & RDF_SKYBOX_PORTAL_ACTIVE)
+        drawskyboxportal = qtrue;
+    else
+        drawskyboxportal = qfalse;
 
-    tr.refdef.num_entities =
-        rendererSceneFrameState.entityCount -
-        rendererSceneFrameState.firstEntity;
-    tr.refdef.entities =
-        &backEndData
-             ->sceneEntities[rendererSceneFrameState.firstEntity];
-
-    sceneDlightCount =
-        rendererSceneFrameState.dlightCount -
-        rendererSceneFrameState.firstDlight;
-    tr.refdef.num_dlights = sceneDlightCount;
-    tr.refdef.entityDlightCount = sceneDlightCount;
-    tr.refdef.dlights =
-        &backEndData->dlights[rendererSceneFrameState.firstDlight];
-
-    tr.refdef.coronaCount =
-        rendererSceneFrameState.coronaCount -
-        rendererSceneFrameState.firstCorona;
-    tr.refdef.coronas =
-        &backEndData->coronas[rendererSceneFrameState.firstCorona];
-
-    tr.refdef.numPolys =
-        rendererSceneFrameState.polyCount -
-        rendererSceneFrameState.firstPoly;
-    tr.refdef.polys =
-        &backEndData->polys[rendererSceneFrameState.firstPoly];
+    tr.refdef.floatTime = (float)((double)tr.refdef.time * (double)rendererTimeToSeconds);
 
     tr.refdef.numDrawSurfs = rendererSceneFrameState.drawSurfCount;
     tr.refdef.drawSurfs = backEndData->drawSurfs;
-    tr.refdef.entitySurfaceCount = 0;
+    tr.refdef.num_entities = rendererSceneFrameState.entityCount - rendererSceneFrameState.firstEntity;
+    tr.refdef.entities = &backEndData->sceneEntities[rendererSceneFrameState.firstEntity];
     tr.refdef.entitySurfaces = backEndData->entitySurfaces;
+    tr.refdef.entitySurfaceCount = 0;
+
+    tr.refdef.num_dlights = rendererSceneFrameState.dlightCount - rendererSceneFrameState.firstDlight;
+    tr.refdef.entityDlightCount = tr.refdef.num_dlights;
+    tr.refdef.dlights = &backEndData->dlights[rendererSceneFrameState.firstDlight];
+
+    tr.refdef.coronaCount = rendererSceneFrameState.coronaCount - rendererSceneFrameState.firstCorona;
+    tr.refdef.coronas = &backEndData->coronas[rendererSceneFrameState.firstCorona];
+
+    tr.refdef.numPolys = rendererSceneFrameState.polyCount - rendererSceneFrameState.firstPoly;
+    tr.refdef.polys = &backEndData->polys[rendererSceneFrameState.firstPoly];
 
     if (r_dynamiclight->integer == 0)
         tr.refdef.entityDlightCount = 0;
     if (r_dynamiclight->integer != 1)
         tr.refdef.num_dlights = 0;
-    if (r_dynamiclight->integer == 3) {
-        ri.Printf(R_PRINT_ALL, "%i dynamic lights in scene\n", 0);
-    }
+    if (r_dynamiclight->integer == 3)
+        ri.Printf(R_PRINT_ALL, "%i dynamic lights in scene\n", tr.refdef.num_dlights);
 
     memset(&viewParms, 0, sizeof(viewParms));
     viewParms.viewportX = tr.refdef.x;
-    viewParms.viewportY =
-        glConfig.vidHeight - refdef->height - refdef->y;
-    viewParms.viewportWidth = refdef->width;
-    viewParms.viewportHeight = refdef->height;
-    viewParms.fovX = refdef->fov_x;
-    viewParms.fovY = refdef->fov_y;
+    viewParms.viewportY = glConfig.vidHeight - (tr.refdef.y + tr.refdef.height);
+    viewParms.viewportWidth = tr.refdef.width;
+    viewParms.viewportHeight = tr.refdef.height;
     viewParms.isPortal = qfalse;
+
+    viewParms.fovX = tr.refdef.fov_x;
+    viewParms.fovY = tr.refdef.fov_y;
 
     lodScale = r_lodscale->value;
     if (lodScale > 4.0f)
@@ -355,9 +348,9 @@ void RE_RenderScene(const refdef_t *refdef)
     if (lodBias > 0.0f)
         lodBias = 0.0f;
 
-    minimumFov = refdef->fov_x;
-    if (!(refdef->fov_x <= refdef->fov_y))
-        minimumFov = refdef->fov_y;
+    minimumFov = fd->fov_x;
+    if (!(fd->fov_x <= fd->fov_y))
+        minimumFov = fd->fov_y;
     /* 0x004e66a7 and 0x004e671f evaluate both tangents with FPTAN; the
      * quotient and both products stay on the x87 stack until the binary32
      * stores at 0x004e6729 and 0x004e6732. */
@@ -368,11 +361,11 @@ void RE_RenderScene(const refdef_t *refdef)
     viewParms.lodScale = (float)(lodRatio * (WIDE_FLOAT)lodScale);
     viewParms.lodBias = (float)(lodRatio * (WIDE_FLOAT)lodBias);
 
-    memcpy(viewParms.orientation.origin, refdef->vieworg,
+    memcpy(viewParms.orientation.origin, fd->vieworg,
            sizeof(viewParms.orientation.origin));
-    memcpy(viewParms.orientation.axis, refdef->viewaxis,
+    memcpy(viewParms.orientation.axis, fd->viewaxis,
            sizeof(viewParms.orientation.axis));
-    memcpy(viewParms.pvsOrigin, refdef->vieworg,
+    memcpy(viewParms.pvsOrigin, fd->vieworg,
            sizeof(viewParms.pvsOrigin));
 
     R_RenderView(&viewParms);

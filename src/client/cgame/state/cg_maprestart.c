@@ -46,7 +46,7 @@ void CG_MapRestart(qboolean restart)
      *   CMP [cgs.localServer],0; JZ; PUSH 1; PUSH 0xcc; CALL *cgame_syscall; ADD ESP,8;
      *   CALL 0x30010df0. */
     if (cgs.localServer != 0) {
-        cgame_syscall(CG_FREE_WEAPON_INFO_MEMORY, 1);
+        trap_FreeWeaponInfoMemory(1);
         BG_SetupWeaponInfo();
     }
 
@@ -93,8 +93,8 @@ void CG_MapRestart(qboolean restart)
 
     /* Force cg.renderingThirdPerson=0 and cl_stance=0 (both value string "0" at 0x30076cc8)
      * via trap_Cvar_Set(name, value); the id-9 sites push (value, name, 9). */
-    trap_Cvar_Set("cg_thirdPerson", "0");       /* PUSH "0"; PUSH "cg_thirdPerson"; PUSH 9 */
-    trap_Cvar_Set("cl_stance", "0");            /* PUSH "0"; PUSH "cl_stance"; PUSH 9 */
+    trap_Cvar_Set("cg_thirdPerson", g_str_zero); /* PUSH "0"; PUSH "cg_thirdPerson"; PUSH 9 */
+    trap_Cvar_Set("cl_stance", g_str_zero); /* PUSH "0"; PUSH "cl_stance"; PUSH 9 */
     trap_Cvar_Set("cl_run", "1");               /* PUSH "1"(0x30077398); PUSH "cl_run"; PUSH 9 */
 
     /* Only on a full re-init (restart argument == 0) do we tear down any open
@@ -103,7 +103,7 @@ void CG_MapRestart(qboolean restart)
      * fire trap 0x7e once. The other branch (restart != 0) skips straight to the
      * trailing trap 0x7e. Evidence: MOV EAX,[ESP+0x3c]; CMP EAX,ESI; JNZ 0x30039658. */
     if (restart == 0) {
-        trap_Cvar_Set(ui_scriptMenuAllowResponseCvarName, "0"); /* value "0" @0x30076cc8 */
+        trap_Cvar_Set(ui_scriptMenuAllowResponseCvarName, g_str_zero); /* value "0" @0x30076cc8 */
         CG_CloseScriptMenu();                   /* CALL 0x3003a950 */
         CG_CloseScriptMenu();                   /* CALL 0x3003a950 (issued twice) */
         trap_Cvar_Set(ui_scriptMenuAllowResponseCvarName, "1"); /* value "1" @0x30077398 */
@@ -111,14 +111,11 @@ void CG_MapRestart(qboolean restart)
     }
     trap_UI_CloseAllMenus();                 /* PUSH 0x7e; CALL *cgame_syscall (always) */
 
-    /* If the scoreboard is up, clear it and latch cg.time as the fade start.
+    /* If the scoreboard is up, clear it and latch cg.time as the fade start
+     * (CG_ScoresUp_f, inlined by the target compiler).
      *   EAX = cg.showScores; if (EAX) { ECX = cg.time;
      *         cg.showScores = 0; cg.scoreFadeTime = ECX; } */
-    if (cg.showScores != 0) {
-        int32_t now = cg.time;
-        cg.showScores = qfalse;          /* MOV [0x3048a554],ESI */
-        cg.scoreFadeTime = now;            /* MOV [0x3048a55c],ECX */
-    }
+    CG_ScoresUp_f();
 
     /* Clear the objective text: trap_Cvar_Set("cg_objectiveText", "") — value is
      * the empty string at 0x30074a0c. */

@@ -54,9 +54,7 @@ void UI_BuildServerDisplayList(int32_t force)
 
     if (force != 0) {
         ui_filteredServerCount = 0;
-        uiInfo.serverStatus.numDisplayServers = 0;
-        uiInfo.serverStatus.numPlayersOnServers = 0;
-        uiInfo.serverStatus.serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
+        UI_ClearDisplayedServers();
         if (uiInfo.serverStatus.currentServer >= 0) {
             Menu_SetFeederSelection(NULL, NULL, UI_SERVER_FEEDER, 0);
         }
@@ -67,9 +65,7 @@ void UI_BuildServerDisplayList(int32_t force)
     serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
     if (trap_LAN_WaitServerResponse((int32_t)ui_netSource) ||
         (ui_netSource == LAN_SERVER_SOURCE_LOCAL && serverCount == 0)) {
-        uiInfo.serverStatus.numDisplayServers = 0;
-        uiInfo.serverStatus.numPlayersOnServers = 0;
-        uiInfo.serverStatus.serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
+        UI_ClearDisplayedServers();
         uiInfo.serverStatus.nextDisplayRefresh =
             uiInfo.uiDC.realTime +
             UI_SERVER_LIST_RETRY_MILLISECONDS;
@@ -78,8 +74,9 @@ void UI_BuildServerDisplayList(int32_t force)
 
     for (server = 0; server < serverCount; ++server) {
         int32_t clients;
+        int32_t maxClients;
         int32_t ping;
-        qboolean filtered = qfalse;
+        int32_t hardware;
 
         if (!trap_LAN_ServerIsDirty((int32_t)ui_netSource, server)) {
             continue;
@@ -107,80 +104,109 @@ void UI_BuildServerDisplayList(int32_t force)
         clients = coduo_crt_atoi(Info_ValueForKey(serverInfo, "clients"));
         uiInfo.serverStatus.numPlayersOnServers += clients;
 
-        if (Q_stricmpn(Info_ValueForKey(serverInfo, "addr"),
-                       "000.000.000.000", 15) == 0) {
-            filtered = qtrue;
-        } else if (!ui_browserShowEmpty.integer && clients == 0) {
-            filtered = qtrue;
-        } else if (!ui_browserShowFull.integer &&
-                   clients == coduo_crt_atoi(
-                                  Info_ValueForKey(serverInfo,
-                                                   "sv_maxclients"))) {
-            filtered = qtrue;
-        } else if (!ui_browserShowPassword.integer &&
-                   coduo_crt_atoi(
-                       Info_ValueForKey(serverInfo, "pswrd")) != 0) {
-            filtered = qtrue;
-        } else if (!ui_browserShowNoPassword.integer &&
-                   coduo_crt_atoi(
-                       Info_ValueForKey(serverInfo, "pswrd")) == 0) {
-            filtered = qtrue;
-        } else if (ui_browserShowPure.integer &&
-                   coduo_crt_atoi(
-                       Info_ValueForKey(serverInfo, "pure")) == 0) {
-            filtered = qtrue;
-        } else if (ui_browserShowDedicated.integer) {
-            int32_t hardware =
-                coduo_crt_atoi(Info_ValueForKey(serverInfo, "hw"));
-            if (hardware != 1 && hardware != 2 && hardware != 3) {
-                filtered = qtrue;
+        if (Q_stricmpn(Info_ValueForKey(serverInfo, "addr"), "000.000.000.000", 15) == 0) {
+            trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+            continue;
+        }
+
+        if (!ui_browserShowEmpty.integer) {
+            if (clients == 0) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
             }
         }
 
-        if (!filtered && ui_browserMod.integer >= 0 &&
-            coduo_crt_atoi(Info_ValueForKey(serverInfo, "mod")) !=
-                ui_browserMod.integer) {
-            filtered = qtrue;
-        }
-        if (!filtered && ui_browserFriendlyfire.integer >= 0 &&
-            coduo_crt_atoi(Info_ValueForKey(serverInfo, "ff")) !=
-                ui_browserFriendlyfire.integer) {
-            filtered = qtrue;
-        }
-        if (!filtered && ui_browserKillcam.integer >= 0 &&
-            coduo_crt_atoi(Info_ValueForKey(serverInfo, "kc")) !=
-                ui_browserKillcam.integer) {
-            filtered = qtrue;
-        }
-        if (!filtered && ui_browserShowPunkBuster.integer >= 0 &&
-            coduo_crt_atoi(Info_ValueForKey(serverInfo, "pb")) !=
-                ui_browserShowPunkBuster.integer) {
-            filtered = qtrue;
-        }
-        if (!filtered && uiInfo.joinGameTypes[ui_joinGameType].displayName[0] &&
-            Q_stricmp(uiInfo.joinGameTypes[ui_joinGameType].gameType,
-                      Info_ValueForKey(serverInfo, "gametype")) != 0) {
-            filtered = qtrue;
-        }
-        if (!filtered && ui_serverFilterType > 0 &&
-            Q_stricmp(ui_serverFilters[ui_serverFilterType].gameName,
-                      Info_ValueForKey(serverInfo, "game")) != 0) {
-            filtered = qtrue;
-        }
-        if (!filtered && ui_browserShowJeeps.integer > 0 &&
-            coduo_crt_atoi(Info_ValueForKey(serverInfo, "jps")) !=
-                ui_browserShowJeeps.integer) {
-            filtered = qtrue;
-        }
-        if (!filtered && ui_browserShowTanks.integer > 0 &&
-            coduo_crt_atoi(Info_ValueForKey(serverInfo, "tnk")) !=
-                ui_browserShowTanks.integer) {
-            filtered = qtrue;
+        if (!ui_browserShowFull.integer) {
+            maxClients = coduo_crt_atoi(Info_ValueForKey(serverInfo, "sv_maxclients"));
+            if (clients == maxClients) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
         }
 
-        if (filtered) {
-            trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
-            continue;
+        if (!ui_browserShowPassword.integer) {
+            if (coduo_crt_atoi(Info_ValueForKey(serverInfo, "pswrd"))) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (!ui_browserShowNoPassword.integer) {
+            if (!coduo_crt_atoi(Info_ValueForKey(serverInfo, "pswrd"))) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserShowPure.integer) {
+            if (!coduo_crt_atoi(Info_ValueForKey(serverInfo, "pure"))) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserShowDedicated.integer) {
+            hardware = coduo_crt_atoi(Info_ValueForKey(serverInfo, "hw"));
+            if (hardware != 1 && hardware != 2 && hardware != 3) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserMod.integer >= 0) {
+            if (coduo_crt_atoi(Info_ValueForKey(serverInfo, "mod")) != ui_browserMod.integer) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserFriendlyfire.integer >= 0) {
+            if (coduo_crt_atoi(Info_ValueForKey(serverInfo, "ff")) != ui_browserFriendlyfire.integer) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserKillcam.integer >= 0) {
+            if (coduo_crt_atoi(Info_ValueForKey(serverInfo, "kc")) != ui_browserKillcam.integer) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserShowPunkBuster.integer >= 0) {
+            if (coduo_crt_atoi(Info_ValueForKey(serverInfo, "pb")) != ui_browserShowPunkBuster.integer) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (uiInfo.joinGameTypes[ui_joinGameType].displayName[0]) {
+            if (Q_stricmp(Info_ValueForKey(serverInfo, "gametype"), uiInfo.joinGameTypes[ui_joinGameType].gameType) != 0) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_serverFilterType > 0) {
+            if (Q_stricmp(Info_ValueForKey(serverInfo, "game"), ui_serverFilters[ui_serverFilterType].gameName) != 0) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserShowJeeps.integer > 0) {
+            if (coduo_crt_atoi(Info_ValueForKey(serverInfo, "jps")) != ui_browserShowJeeps.integer) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
+        }
+
+        if (ui_browserShowTanks.integer > 0) {
+            if (coduo_crt_atoi(Info_ValueForKey(serverInfo, "tnk")) != ui_browserShowTanks.integer) {
+                trap_LAN_MarkServerDirty((int32_t)ui_netSource, server, qfalse);
+                continue;
+            }
         }
 
         UI_BinaryServerInsertion(server);

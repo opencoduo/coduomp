@@ -176,15 +176,11 @@ qboolean CL_WWWBadChecksum(const char *pakName)
  * telling the server "donedl"; a no-download path enters map loading. */
 void CL_DownloadsComplete(void)
 {
-    (void)Cvar_Set2("ui_dl_running", "0", qtrue);
+    (void)Cvar_Set("ui_dl_running", "0");
 
     if (autoupdateStarted != qfalse) {
-        if (strlen(autoupdateFilename) >=
-            CL_UPDATE_FILE_NAME_MINIMUM_LENGTH) {
-            const char *const updateDirectory =
-                FS_ShiftStr("ni]Zm^l", CL_UPDATE_PATH_SHIFT);
-            const char *const updatePath =
-                va("%s/%s", updateDirectory, autoupdateFilename);
+        if (strlen(autoupdateFilename) >= CL_UPDATE_FILE_NAME_MINIMUM_LENGTH) {
+            const char *const updatePath = va("%s/%s", FS_ShiftStr("ni]Zm^l", CL_UPDATE_PATH_SHIFT), autoupdateFilename);
 
             if (cls.wwwDownloadDisconnected != 0) {
                 cls.wwwDownloadDisconnected = 0;
@@ -217,8 +213,7 @@ void CL_DownloadsComplete(void)
     if (cls.state != CA_LOADING)
         return;
 
-    (void)Cvar_Set2(
-        "r_uiFullScreen", "0", qtrue);
+    (void)Cvar_Set("r_uiFullScreen", "0");
     if (com_sv_running->integer == 0) {
         CL_ShutdownAll();
         Hunk_Clear();
@@ -227,7 +222,7 @@ void CL_DownloadsComplete(void)
     }
 
     CL_StartHunkUsers();
-    (void)Cvar_Set2("cl_paused", "1", qtrue);
+    (void)Cvar_Set("cl_paused", "1");
     CL_InitCGame();
     CL_SendPureChecksums();
     CL_WritePacket();
@@ -289,12 +284,9 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
         cls.staticDownload.downloadTempName,
         CL_DOWNLOAD_NAME_CAPACITY, "%s.tmp", localName);
 
-    (void)Cvar_Set2(
-        "cl_downloadName", remoteName, qtrue);
-    (void)Cvar_Set2(
-        "cl_downloadSize", "0", qtrue);
-    (void)Cvar_Set2(
-        "cl_downloadCount", "0", qtrue);
+    (void)Cvar_Set("cl_downloadName", remoteName);
+    (void)Cvar_Set("cl_downloadSize", "0");
+    (void)Cvar_Set("cl_downloadCount", "0");
     Cvar_SetValue("cl_downloadTime", (float)cls.realTime);
 
     clc.downloadBlock = 0;
@@ -309,37 +301,38 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
  * FS_ComparePaks; each accepted pair is removed before packet transfer starts. */
 void CL_NextDownload(void)
 {
-    char *remoteName = clc.downloadList;
-    if (remoteName[0] == '@')
-        ++remoteName;
+    char *s;
+    char *remoteName, *localName;
 
-    if (remoteName[0] == '\0') {
-        CL_DownloadsComplete();
+    if (*clc.downloadList) {
+        s = clc.downloadList;
+
+        if (*s == '@')
+            s++;
+        remoteName = s;
+
+        if ((s = strchr(s, '@')) == NULL) {
+            CL_DownloadsComplete();
+            return;
+        }
+
+        *s++ = 0;
+        localName = s;
+        if ((s = strchr(s, '@')) != NULL)
+            *s++ = 0;
+        else
+            s = localName + strlen(localName);
+
+        CL_BeginDownload(localName, remoteName);
+
+        cls.staticDownload.downloadRestart = qtrue;
+
+        memmove(clc.downloadList, s, strlen(s) + 1);
+
         return;
     }
 
-    char *const remoteEnd = strchr(remoteName, '@');
-    if (remoteEnd == NULL) {
-        CL_DownloadsComplete();
-        return;
-    }
-    *remoteEnd = '\0';
-
-    char *const localName = remoteEnd + 1;
-    char *localEnd = strchr(localName, '@');
-    char *remaining;
-    if (localEnd != NULL) {
-        *localEnd = '\0';
-        remaining = localEnd + 1;
-    } else {
-        remaining = localName + strlen(localName);
-    }
-
-    CL_BeginDownload(localName, remoteName);
-    cls.staticDownload.downloadRestart = qtrue;
-    memmove(
-        clc.downloadList, remaining,
-        strlen(remaining) + 1);
+    CL_DownloadsComplete();
 }
 
 /* Source: CoDUOMP.exe 0x00411c20..0x00411e58.
@@ -365,57 +358,44 @@ void CL_InitDownloads(void)
         /* A short update list completes without the pak checks. */
         if (strlen(cl_updatefiles->string) >=
             CL_UPDATE_FILE_NAME_MINIMUM_LENGTH) {
-            strncpy(
-                autoupdateFilename, cl_updatefiles->string,
-                sizeof(autoupdateFilename) - 1);
-            autoupdateFilename[sizeof(autoupdateFilename) - 1] = '\0';
-
-            strncpy(
-                clc.downloadList,
-                va("@%s/%s@%s/%s",
-                   updateDirectory, cl_updatefiles->string,
-                   updateDirectory, cl_updatefiles->string),
-                sizeof(clc.downloadList) - 1);
-            clc.downloadList[sizeof(clc.downloadList) - 1] = '\0';
+            Q_strncpyz(autoupdateFilename, cl_updatefiles->string, sizeof(autoupdateFilename));
+            Q_strncpyz(clc.downloadList, va("@%s/%s@%s/%s", updateDirectory, cl_updatefiles->string, updateDirectory, cl_updatefiles->string), sizeof(clc.downloadList));
             cls.state = CA_CONNECTED;
             CL_NextDownload();
             return;
         }
-    } else if (com_sv_running->integer == 0 &&
-               cl_allowDownload->integer != 0 &&
-               cl_serverAllowDownload->integer != 0) {
+    } else if (com_sv_running->integer || !cl_allowDownload->integer || !cl_serverAllowDownload->integer) {
+        if (FS_ComparePaks(missingPaks, sizeof(missingPaks), qfalse) != qfalse) {
+            /* The autodownload hint is printed when the server allows
+             * downloads. */
+            if (cl_serverAllowDownload->integer == 0) {
+                Com_Printf(
+                    "\nWARNING: You are missing some files referenced by "
+                    "the server:\n%s"
+                    "You might not be able to join the game\n"
+                    "If you are unable to join, you will need to get the "
+                    "file elsewhere\n\n",
+                    missingPaks);
+            } else {
+                Com_Printf(
+                    "\nWARNING: You are missing some files referenced by "
+                    "the server:\n%s"
+                    "You might not be able to join the game\n"
+                    "Go to the settings menu to turn on autodownload, "
+                    "or get the file elsewhere\n\n",
+                    missingPaks);
+            }
+        }
+    } else {
         /* Nothing to download completes directly; the missing-pak report
-         * below is only for refused downloads. */
-        if (FS_ComparePaks(
-                clc.downloadList, sizeof(clc.downloadList),
-                qtrue) != qfalse) {
+         * above is only for refused downloads. */
+        if (FS_ComparePaks(clc.downloadList, sizeof(clc.downloadList), qtrue) != qfalse) {
             Com_Printf("Need paks: %s\n", clc.downloadList);
             if (clc.downloadList[0] != '\0') {
                 cls.state = CA_CONNECTED;
                 CL_NextDownload();
                 return;
             }
-        }
-    } else if (FS_ComparePaks(
-                   missingPaks, sizeof(missingPaks), qfalse) != qfalse) {
-        /* The autodownload hint is printed when the server allows
-         * downloads. */
-        if (cl_serverAllowDownload->integer == 0) {
-            Com_Printf(
-                "\nWARNING: You are missing some files referenced by "
-                "the server:\n%s"
-                "You might not be able to join the game\n"
-                "If you are unable to join, you will need to get the "
-                "file elsewhere\n\n",
-                missingPaks);
-        } else {
-            Com_Printf(
-                "\nWARNING: You are missing some files referenced by "
-                "the server:\n%s"
-                "You might not be able to join the game\n"
-                "Go to the settings menu to turn on autodownload, "
-                "or get the file elsewhere\n\n",
-                missingPaks);
         }
     }
 

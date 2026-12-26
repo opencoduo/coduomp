@@ -56,124 +56,100 @@ enum { STRICMP_NO_LIMIT = 99999 };
 
 void CG_LoadMenus(int32_t loadMode, const char *menuFile)
 {
-    int32_t startMs;        // EBP: milliseconds at load start
-    int32_t fileHandle;     // local out slot at [ESP+0xC]
-    int32_t length;         // ESI: byte length returned by CG_FS_FOPEN_FILE
-    char *text;         // local parse cursor at [ESP+0x10]
+    char *token;
+    char *p;            // local parse cursor at [ESP+0x10]
+    int32_t len;        // ESI: byte length returned by CG_FS_FOPEN_FILE
+    int32_t start;      // EBP: milliseconds at load start
+    int32_t f;          // local out slot at [ESP+0xC]
 
-    // 0x3002d2d6: startMs = cgame_syscall(CG_MILLISECONDS).
-    startMs = coduo_int32_from_bits((uint32_t)cgame_syscall(CG_MILLISECONDS));
+    // 0x3002d2d6: start = cgame_syscall(CG_MILLISECONDS).
+    start = trap_Milliseconds();
 
     // 0x3002d2e2..0x3002d2fc: open the requested file (mode FS_READ). The trap
-    // writes the handle into &fileHandle and returns the byte length in ESI.
-    fileHandle = 0;
-    length = coduo_int32_from_bits((uint32_t)cgame_syscall(
-        CG_FS_FOPEN_FILE, (intptr_t)menuFile, (intptr_t)&fileHandle, FS_READ));
+    // writes the handle into &f and returns the byte length in ESI.
+    f = 0;
+    len = trap_FS_FOpenFile(menuFile, &f, FS_READ);
 
     // 0x3002d2fa CMP EAX,EBX(0) ; JNZ 0x3002d349: EAX is the handle just written.
     // A zero handle means the open failed.
-    if (fileHandle == 0) {
+    if (!f) {
         // 0x3002d2fe..0x3002d312: report and switch to the default file.
-        cgame_syscall(CG_ERROR,
-                      (intptr_t)va("^3menu file not found: %s, using default\n",
-                                            menuFile));
+        trap_Error(va("^3menu file not found: %s, using default\n", menuFile));
 
         // 0x3002d312..0x3002d330: re-open the default "ui_mp/hud.txt".
-        fileHandle = 0;
-        length = coduo_int32_from_bits((uint32_t)cgame_syscall(
-            CG_FS_FOPEN_FILE, (intptr_t)CG_DEFAULT_MENU_FILE,
-            (intptr_t)&fileHandle, FS_READ));
+        f = 0;
+        len = trap_FS_FOpenFile(CG_DEFAULT_MENU_FILE, &f, FS_READ);
 
         // 0x3002d32e CMP EAX,EBX(0) ; JNZ 0x3002d349.
-        if (fileHandle == 0) {
+        if (!f) {
             // 0x3002d332..0x3002d346: the default is missing too.
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            cgame_syscall(CG_ERROR,
-                          (intptr_t)va("^1default menu file not found: "
-                                                "ui/hud.txt, unable to continue!\n",
-                                                menuFile));
+            trap_Error(va("^1default menu file not found: ui/hud.txt, unable to continue!\n", menuFile));
         }
     }
 
     // 0x3002d349 CMP ESI,0x1000 ; JL 0x3002d382: length compared signed against 4096.
-    if (length >= MAX_MENULIST_FILE) {
+    if (len >= MAX_MENULIST_FILE) {
         // 0x3002d351..0x3002d372: file too large -> report, close, and give up.
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        cgame_syscall(CG_ERROR,
-                      (intptr_t)va("^1menu file too large: %s is %i, "
-                                            "max allowed is %i",
-                                            menuFile, length, MAX_MENULIST_FILE));
-        cgame_syscall(CG_FS_FCLOSE_FILE, fileHandle);
+        trap_Error(va("^1menu file too large: %s is %i, max allowed is %i", menuFile, len, MAX_MENULIST_FILE));
+        trap_FS_FCloseFile(f);
         // 0x3002d37b..0x3002d381: epilogue, return void.
         return;
     }
 
     // 0x3002d382..0x3002d3a8: read the whole file into the shared 4096-byte buffer,
-    // close it, and NUL-terminate at the byte length.
-    cgame_syscall(CG_FS_READ,
-                  (intptr_t)cg_menuListText,
-                  length,
-                  fileHandle);
-    cgame_syscall(CG_FS_FCLOSE_FILE, fileHandle);
-    cg_menuListText[length] = '\0'; // 0x3002d39c MOV byte[ESI + 0x300da888],BL(0)
+    // NUL-terminate at the byte length, and close it.
+    trap_FS_Read(cg_menuListText, len, f);
+    cg_menuListText[len] = '\0'; // 0x3002d39c MOV byte[ESI + 0x300da888],BL(0)
+    trap_FS_FCloseFile(f);
 
     // 0x3002d3ab..0x3002d3b0: strip comments/whitespace runs in place.
     Com_Compress(cg_menuListText);
 
     // 0x3002d3b5: reset the registered-menu count before (re)loading.
-    menuCount = 0;
+    Menu_Reset();
 
     // 0x3002d3bb: start the top-level parse cursor at the buffer start.
-    text = cg_menuListText;
+    p = cg_menuListText;
 
     // 0x3002d3c3..0x3002d448: top-level token scan. Read tokens with Com_Parse and,
     // for each "loadmenu" keyword, dispatch CG_Load_Menu to consume its brace list.
-    for (;;) {
-        char *token;
-
+    while (1) {
         // 0x3002d3c3..0x3002d3ec: inlined Com parser unget/mark restore. When a
-        // token was pushed back, restore the saved cursor into `text` and the saved
-        // line, then clear ungetToken (mirrors Com_Parse's own unget handling).
-        if (com_parseSession->ungetToken != 0) {
-            text = com_parseSession->savedParse;
-            com_parseSession->ungetToken = 0;
-            com_parseSession->line = com_parseSession->savedLine;
-        }
-
+        // token was pushed back, restore the saved cursor into `p` and the saved
+        // line, then clear ungetToken (Com_Parse's own unget handling).
         // 0x3002d3ec..0x3002d3f8: read the next token (allowLineBreaks = qtrue).
-        token = Com_ParseExt(&text, qtrue);
+        token = Com_Parse(&p);
 
         // 0x3002d3fd JZ, 0x3002d403 JZ, 0x3002d407 JZ: stop on end-of-text, an empty
         // token, or a top-level '}' (byte test on token[0]).
-        if (token == 0)
+        if (!token || token[0] == 0 || token[0] == '}') {
             break;
-        if (token[0] == '\0')
-            break;
-        if ((unsigned char)token[0] == '}')
-            break;
+        }
 
         // 0x3002d40b..0x3002d41e: a token equal to "}" also ends the scan. (Redundant
         // with the byte test above, but the machine code performs both.)
-        if (Q_stricmpn(token, CG_CLOSE_BRACE_TOKEN, STRICMP_NO_LIMIT) == 0)
+        if (Q_stricmp(token, CG_CLOSE_BRACE_TOKEN) == 0) {
             break;
+        }
 
-        // 0x3002d420..0x3002d433: skip any token that is not "loadmenu".
-        if (Q_stricmpn(token, CG_LOADMENU_KEYWORD, STRICMP_NO_LIMIT) != 0)
-            continue;
-
+        // 0x3002d420..0x3002d433: only a "loadmenu" token is acted on.
         // 0x3002d435..0x3002d448: consume the "loadmenu { ... }" list. `loadMode`
-        // (the incoming stack arg) is forwarded in EAX; &text is the parse cursor.
+        // (the incoming stack arg) is forwarded in EAX; &p is the parse cursor.
         // CG_Load_Menu returns qtrue while more may follow; qfalse ends the scan.
-        if (CG_Load_Menu(loadMode, &text) == 0)
-            break;
+        if (Q_stricmp(token, CG_LOADMENU_KEYWORD) == 0) {
+            if (CG_Load_Menu(loadMode, &p)) {
+                continue;
+            } else {
+                break;
+            }
+        }
     }
 
     // 0x3002d44e..0x3002d463: report the elapsed load time. One CG_MILLISECONDS read for
-    // the end time; 0x3002d456 SUB EAX,EBP forms (endMs - startMs).
-    Com_Printf("UI menu load time = %d milli seconds\n",
-               coduo_int32_from_bits(
-                   (uint32_t)cgame_syscall(CG_MILLISECONDS) -
-                   (uint32_t)startMs));
+    // the end time; 0x3002d456 SUB EAX,EBP forms (endMs - start).
+    Com_Printf("UI menu load time = %d milli seconds\n", coduo_int32_from_bits((uint32_t)trap_Milliseconds() - (uint32_t)start));
 
     /* NOT_FROM_ORIGINAL_SOURCE: classify the freshly registered HUD menu set
      * as stock- or mod-authored for the widescreen presentation policy. Runs

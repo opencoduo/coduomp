@@ -15,7 +15,6 @@ enum {
 void UI_DoServerRefresh(void)
 {
     qboolean waiting = qfalse;
-    int32_t serverCount;
 
     if (!uiInfo.serverStatus.refreshActive) {
         return;
@@ -35,14 +34,7 @@ void UI_DoServerRefresh(void)
         return;
     }
 
-    serverCount = trap_LAN_GetServerCount(ui_netSource);
-    if (serverCount != uiInfo.serverStatus.serverCount) {
-        uiInfo.serverStatus.serverCount = serverCount;
-        if (uiInfo.serverStatus.numDisplayServers != 0) {
-            uiInfo.serverStatus.currentServer = UI_NO_CURRENT_SERVER;
-            UI_BuildServerDisplayList(UI_SERVER_REBUILD_COUNT_CHANGED);
-        }
-    }
+    UI_UpdateDisplayServers();
 
     if (trap_LAN_UpdateDirtyPings(ui_netSource)) {
         uiInfo.serverStatus.refreshtime =

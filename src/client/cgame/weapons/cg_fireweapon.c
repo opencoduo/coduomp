@@ -43,6 +43,10 @@ void CG_FireWeapon(uint32_t packedWeapon, centity_t *cent,
     qboolean playMuzzleEffect = qtrue;
     int32_t effectModel = (int32_t)model->numberBits;
     const char *muzzleTag;
+    const char *sound;
+    struct DObj_s *dobj;
+    vec3_t soundOrigin;
+    DObjSkelMat tagMatrix;
 
     /* 0x30047d38..0x30047d98: a positive packed value after clearing bit 7
      * overrides the model's weapon index. Otherwise validate and use
@@ -91,10 +95,8 @@ void CG_FireWeapon(uint32_t packedWeapon, centity_t *cent,
     }
 
     /* Local first-person fire applies random weapon view kick/recoil. */
-    if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0 &&
-        (int32_t)model->numberBits == cg.snap->ps.psClientNum) {
-        BG_WeaponFireRecoil(&cg.predictedPlayerState, cg.weaponRecoilAngles,
-                            cg.viewKickVel);
+    if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) && (int32_t)model->numberBits == cg.snap->ps.psClientNum) {
+        BG_WeaponFireRecoil(&cg.predictedPlayerState, cg.weaponRecoilAngles, cg.viewKickVel);
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: recoil feeds the engine's next usercmd angles.
@@ -169,49 +171,35 @@ void CG_FireWeapon(uint32_t packedWeapon, centity_t *cent,
 
     /* A looping fire sound arms the centity timer for weapon fireTime plus the
      * fixed 51ms tail. */
-    if (weaponVisual->loopFireSound != 0) {
+    if (weaponVisual->loopFireSound) {
         cent->flashSoundLifetime = coduo_int32_from_bits(
             (uint32_t)weapon->fireTime + (uint32_t)CG_FIRE_LOOP_TAIL_MS);
     }
 
-    {
-        const char *sound = weaponVisual->fireSound;
-        vec3_t soundOrigin;
-        DObjSkelMat tagMatrix;
-        qboolean haveTagOrigin = qfalse;
-
-        if (weaponVisual->lastShotSound != 0 && event == CG_FIRE_EVENT_LAST_SHOT) {
-            sound = weaponVisual->lastShotSound;
-        }
-
-        if (sound != 0) {
-            if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0 &&
-                (int32_t)model->numberBits == cg.snap->ps.psClientNum) {
-                if (weaponVisual->viewDObjSelf != 0) {
-                    haveTagOrigin = CG_DObjGetViewModelTagMatrix(
-                        weaponVisual->viewDObjSelf,
-                        "tag_flash", &tagMatrix);
-                }
-            } else {
-                void *self = trap_GetDObj(model->numberBits);
-                if (self != NULL) {
-                    haveTagOrigin = CG_DObjGetWorldTagMatrix(
-                        self, "tag_flash", cent, &tagMatrix);
-                }
-            }
-
-            if (haveTagOrigin) {
+    sound = weaponVisual->fireSound;
+    if (weaponVisual->lastShotSound && event == CG_FIRE_EVENT_LAST_SHOT) {
+        sound = weaponVisual->lastShotSound;
+    }
+    if (sound) {
+        if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) && (int32_t)model->numberBits == cg.snap->ps.psClientNum) {
+            if (weaponVisual->viewDObjSelf && CG_DObjGetViewModelTagMatrix(weaponVisual->viewDObjSelf, "tag_flash", &tagMatrix)) {
                 soundOrigin[0] = tagMatrix.origin[0];
                 soundOrigin[1] = tagMatrix.origin[1];
                 soundOrigin[2] = tagMatrix.origin[2];
             } else {
-                BG_EvaluateTrajectory(&model->pos, cg.time,
-                                      soundOrigin);
+                BG_EvaluateTrajectory(&model->pos, cg.time, soundOrigin);
             }
-
-            (void)CG_PlaySoundAliasByName((int32_t)model->numberBits,
-                                           soundOrigin, sound);
+        } else {
+            dobj = trap_GetDObj(model->numberBits);
+            if (dobj && CG_DObjGetWorldTagMatrix(dobj, "tag_flash", cent, &tagMatrix)) {
+                soundOrigin[0] = tagMatrix.origin[0];
+                soundOrigin[1] = tagMatrix.origin[1];
+                soundOrigin[2] = tagMatrix.origin[2];
+            } else {
+                BG_EvaluateTrajectory(&model->pos, cg.time, soundOrigin);
+            }
         }
+        (void)CG_PlaySoundAliasByName((int32_t)model->numberBits, soundOrigin, sound);
     }
 
     /* Bolt-action weapons suppress automatic brass ejection here. */

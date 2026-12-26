@@ -45,30 +45,16 @@ typedef struct hunk_temp_header_s {
 #endif
 } hunk_temp_header_t;
 
-/*
- * The stock client and dedicated-server hunk allocators retain the same
- * hunk_state_t name but not the same private state layout.  The client layout
- * is proven by CoDUOMP.exe 0x004355b0..0x00435b41 and the contiguous globals
- * at 0x0096786c..0x0096789b.  The Linux layout is proven by coduo_lnxded
- * 0x0806c0c7..0x0806c38d and the contiguous globals at
- * 0x08238548..0x08238568.  Select the complete original layout at the type
- * boundary; do not combine the two records into a synthetic superset.
- */
-/* Windows hunk layout, adapted only for the host pointer width. */
-typedef struct hunk_state_s {
-    size_t totalSize;
-    size_t totalZoneSize; /* Reported but never written by CoDUOMP.exe. */
-    size_t highMark;
-    size_t highTempMark;
-    size_t highUsed;
-    size_t highTemp;
-    hunk_log_block_t *logBlocks; /* No CoDUOMP.exe producer; remains null. */
-    int32_t logFile; /* No CoDUOMP.exe producer; leaves hunk logging off. */
-    size_t lowMark;
-    size_t lowTempMark;
-    size_t lowUsed;
-    size_t lowTemp;
-} hunk_state_t;
+/* One side of the hunk (Quake 3 hunkUsed_t). Windows keeps the high side at
+ * 0x00967874 and the low side at 0x0096788c, with the hunk log list and file
+ * between them; Linux keeps the same four cursors per side. Native hosts widen
+ * the cursors to size_t. */
+typedef struct hunkUsed_s {
+    size_t mark;
+    size_t tempMark;
+    size_t permanent;
+    size_t temp;
+} hunkUsed_t;
 
 #if UINTPTR_MAX == UINT32_MAX
 HUNK_TYPES_STATIC_ASSERT(HUNK_TYPES_ALIGNOF(hunk_log_block_t) == 4,
@@ -95,34 +81,16 @@ HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_temp_header_t, sizeDelta) == 0x04,
                "i386 hunk temporary size delta moved");
 HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_temp_header_t, unused08) == 0x08,
                "i386 hunk temporary unused tail moved");
-HUNK_TYPES_STATIC_ASSERT(HUNK_TYPES_ALIGNOF(hunk_state_t) == 4,
-               "Windows i386 hunk-state alignment changed");
-HUNK_TYPES_STATIC_ASSERT(sizeof(hunk_state_t) == 0x30,
-               "Windows i386 hunk-state extent changed");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, totalSize) == 0x00,
-               "Windows hunk total size moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, totalZoneSize) == 0x04,
-               "Windows hunk total zone size moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, highMark) == 0x08,
-               "Windows hunk high mark moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, highTempMark) == 0x0c,
-               "Windows hunk high temporary mark moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, highUsed) == 0x10,
-               "Windows hunk high permanent use moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, highTemp) == 0x14,
-               "Windows hunk high temporary use moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, logBlocks) == 0x18,
-               "Windows hunk log list moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, logFile) == 0x1c,
-               "Windows hunk log file moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, lowMark) == 0x20,
-               "Windows hunk low mark moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, lowTempMark) == 0x24,
-               "Windows hunk low temporary mark moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, lowUsed) == 0x28,
-               "Windows hunk low permanent use moved");
-HUNK_TYPES_STATIC_ASSERT(offsetof(hunk_state_t, lowTemp) == 0x2c,
-               "Windows hunk low temporary use moved");
+HUNK_TYPES_STATIC_ASSERT(sizeof(hunkUsed_t) == 0x10,
+               "i386 hunk side extent changed");
+HUNK_TYPES_STATIC_ASSERT(offsetof(hunkUsed_t, mark) == 0x00,
+               "i386 hunk mark moved");
+HUNK_TYPES_STATIC_ASSERT(offsetof(hunkUsed_t, tempMark) == 0x04,
+               "i386 hunk temporary mark moved");
+HUNK_TYPES_STATIC_ASSERT(offsetof(hunkUsed_t, permanent) == 0x08,
+               "i386 hunk permanent use moved");
+HUNK_TYPES_STATIC_ASSERT(offsetof(hunkUsed_t, temp) == 0x0c,
+               "i386 hunk temporary use moved");
 #endif
 HUNK_TYPES_STATIC_ASSERT(sizeof(hunk_temp_header_t) == 0x10,
                "hunk temporary-header extent changed");

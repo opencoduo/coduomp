@@ -171,7 +171,7 @@ void CM_PointTraceStaticModels(trace_t *trace, const vec3_t start,
     memcpy(work.start, start, sizeof(work.start));
     memcpy(work.end, end, sizeof(work.end));
 
-    CM_PointTraceStaticModels_r(&work, &cm_worldSectorRoot, 0.0f,
+    CM_PointTraceStaticModels_r(&work, &cm.worldSectorRoot, 0.0f,
                                 work.trace.fraction, work.start, work.end);
     if (
         work.trace.fraction < trace->fraction
@@ -268,7 +268,7 @@ qboolean CM_SightTraceStaticModels(const vec3_t start, const vec3_t end,
     work.contentsMask = contentsMask;
     memcpy(work.start, start, sizeof(work.start));
     memcpy(work.end, end, sizeof(work.end));
-    return CM_SightTraceStaticModels_r(&work, &cm_worldSectorRoot,
+    return CM_SightTraceStaticModels_r(&work, &cm.worldSectorRoot,
                                        0.0f, 1.0f,
                                        work.start, work.end);
 }

@@ -1,13 +1,9 @@
 #include "collision_area.h"
 
 #include "qcommon/collision_map_types.h"
+#include "collision_map_load.h"
 
 #include <stdint.h>
-
-extern collisionArea_t *cm_areas;
-extern int32_t *cm_areaPortals;
-extern int32_t cm_numAreas;
-extern int32_t cm_floodValid;
 
 void Com_Error(errorParm_t code, const char *format, ...);
 
@@ -25,11 +21,11 @@ void Com_Error(errorParm_t code, const char *format, ...);
 
 void CM_FloodArea_r(int32_t areaNum, int32_t floodNum)
 {
-    collisionArea_t *const area = &cm_areas[areaNum];
+    collisionArea_t *const area = &cm.areas[areaNum];
     int32_t *portals;
     int32_t otherArea;
 
-    if (area->floodValid == cm_floodValid) {
+    if (area->floodValid == cm.floodvalid) {
         if (area->floodNum == floodNum) {
             return;
         }
@@ -37,10 +33,10 @@ void CM_FloodArea_r(int32_t areaNum, int32_t floodNum)
     }
 
     area->floodNum = floodNum;
-    area->floodValid = cm_floodValid;
+    area->floodValid = cm.floodvalid;
 
-    portals = &cm_areaPortals[areaNum * cm_numAreas];
-    for (otherArea = 0; otherArea < cm_numAreas; ++otherArea) {
+    portals = &cm.areaPortals[areaNum * cm.numAreas];
+    for (otherArea = 0; otherArea < cm.numAreas; ++otherArea) {
         if (portals[otherArea] > 0) {
             CM_FloodArea_r(otherArea, floodNum);
         }
@@ -51,9 +47,9 @@ void CM_FloodAreaConnections(void)
 {
     int32_t floodNum = 0;
 
-    cm_floodValid++;
-    for (int32_t areaNum = 0; areaNum < cm_numAreas; ++areaNum) {
-        if (cm_areas[areaNum].floodValid != cm_floodValid) {
+    cm.floodvalid++;
+    for (int32_t areaNum = 0; areaNum < cm.numAreas; ++areaNum) {
+        if (cm.areas[areaNum].floodValid != cm.floodvalid) {
             floodNum++;
             CM_FloodArea_r(areaNum, floodNum);
         }
@@ -66,19 +62,19 @@ void CM_AdjustAreaPortalState(int32_t area1, int32_t area2, qboolean open)
         return;
     }
 
-    if (area1 >= cm_numAreas || area2 >= cm_numAreas) {
+    if (area1 >= cm.numAreas || area2 >= cm.numAreas) {
         Com_Error(ERR_DROP,
                   "\x15" "CM_ChangeAreaPortalState: bad area number");
     }
 
     if (open != qfalse) {
-        cm_areaPortals[area1 * cm_numAreas + area2]++;
-        cm_areaPortals[area2 * cm_numAreas + area1]++;
-    } else if (cm_areaPortals[area2 * cm_numAreas + area1] != 0) {
-        cm_areaPortals[area1 * cm_numAreas + area2]--;
-        cm_areaPortals[area2 * cm_numAreas + area1]--;
+        cm.areaPortals[area1 * cm.numAreas + area2]++;
+        cm.areaPortals[area2 * cm.numAreas + area1]++;
+    } else if (cm.areaPortals[area2 * cm.numAreas + area1] != 0) {
+        cm.areaPortals[area1 * cm.numAreas + area2]--;
+        cm.areaPortals[area2 * cm.numAreas + area1]--;
 
-        if (cm_areaPortals[area2 * cm_numAreas + area1] < 0) {
+        if (cm.areaPortals[area2 * cm.numAreas + area1] < 0) {
             Com_Error(ERR_DROP,
                       "\x15"
                       "CM_AdjustAreaPortalState: negative reference count");
@@ -93,5 +89,5 @@ qboolean CM_AreasConnected(int32_t area1, int32_t area2)
     if (area1 < 0 || area2 < 0) {
         return qfalse;
     }
-    return cm_areas[area1].floodNum == cm_areas[area2].floodNum;
+    return cm.areas[area1].floodNum == cm.areas[area2].floodNum;
 }

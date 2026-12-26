@@ -4,6 +4,7 @@
 #include "qcommon/bsp_types.h"
 #include "qcommon/collision_map_types.h"
 #include "qcommon/qcommon_runtime_types.h"
+#include "qcommon/server_runtime_types.h"
 
 #include <stdint.h>
 
@@ -14,43 +15,58 @@ extern "C" {
 /* Complete collision-map loader state shared by the Windows client/listen
  * server and Linux dedicated engine.  The Windows addresses document the
  * original storage identity retained by the recovered client. */
+/* Original clipMap_t: one object at CoDUOMP 0x0494ddc0, followed by
+ * cmod_base.  Member offsets are the i386 layout; each comment keeps the
+ * original address of the storage the member replaces. */
+typedef struct clipMap_s {
+    char name[MAX_QPATH];                       /* CoDUOMP 0x0494ddc0 */
+    int32_t numStaticModels;                    /* CoDUOMP 0x0494de00 */
+    worldSectorAreaLink_t *staticModelList;     /* CoDUOMP 0x0494de04 */
+    int32_t numMaterials;                       /* CoDUOMP 0x0494de08 */
+    dshader_t *materials;                       /* CoDUOMP 0x0494de0c */
+    int32_t numBrushSides;                      /* CoDUOMP 0x0494de10 */
+    collisionBrushSide_t *brushsides;           /* CoDUOMP 0x0494de14 */
+    int32_t numPlanes;                          /* CoDUOMP 0x0494de18 */
+    cplane_t *planes;                           /* CoDUOMP 0x0494de1c */
+    int32_t numNodes;                           /* CoDUOMP 0x0494de20 */
+    collisionNode_t *nodes;                     /* CoDUOMP 0x0494de24 */
+    int32_t numLeafs;                           /* CoDUOMP 0x0494de28 */
+    collisionLeaf_t *leafs;                     /* CoDUOMP 0x0494de2c */
+    int32_t numLeafBrushes;                     /* CoDUOMP 0x0494de30 */
+    int32_t *leafbrushes;                       /* CoDUOMP 0x0494de34 */
+    int32_t numLeafSurfaces;                    /* CoDUOMP 0x0494de38 */
+    int32_t *leafsurfaces;                      /* CoDUOMP 0x0494de3c */
+    int32_t numSubModels;                       /* CoDUOMP 0x0494de40 */
+    collisionModel_t *cmodels;                  /* CoDUOMP 0x0494de44 */
+    int32_t numBrushes;                         /* CoDUOMP 0x0494de48 */
+    collisionBrush_t *brushes;                  /* CoDUOMP 0x0494de4c */
+    int32_t numClusters;                        /* CoDUOMP 0x0494de50 */
+    int32_t clusterBytes;                       /* CoDUOMP 0x0494de54 */
+    uint8_t *visibility;                        /* CoDUOMP 0x0494de58 */
+    qboolean vised;                             /* CoDUOMP 0x0494de5c */
+    int32_t numEntityChars;                     /* CoDUOMP 0x0494de60 */
+    char *entityString;                         /* CoDUOMP 0x0494de64 */
+    int32_t numAreas;                           /* CoDUOMP 0x0494de68 */
+    collisionArea_t *areas;                     /* CoDUOMP 0x0494de6c */
+    int32_t *areaPortals;                       /* CoDUOMP 0x0494de70 */
+    int32_t numTerrainPatches;                  /* CoDUOMP 0x0494de74 */
+    collisionTerrainPatch_t *terrainPatches;    /* CoDUOMP 0x0494de78 */
+    int32_t floodvalid;                         /* CoDUOMP 0x0494de7c */
+    /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    int32_t checkcount;                         /* CoDUOMP 0x0494de80 */
+    vec3_t worldMins;                           /* CoDUOMP 0x0494de84 */
+    vec3_t worldMaxs;                           /* CoDUOMP 0x0494de90 */
+    collisionBrush_t *box_brush;                /* CoDUOMP 0x0494de9c */
+    collisionModel_t box_model;                 /* CoDUOMP 0x0494dea0 */
+    worldSector_t worldSectorRoot;              /* CoDUOMP 0x0494dec8 */
+    worldSector_t *freeWorldSectors;            /* CoDUOMP 0x0494def0 */
+    worldSector_t nullWorldSector;              /* CoDUOMP 0x0494def4 */
+    worldSector_t worldSectors[SERVER_WORLD_SECTOR_POOL_COUNT]; /* CoDUOMP 0x0494df1c */
+} clipMap_t;
+
+extern clipMap_t cm;                                /* CoDUOMP 0x0494ddc0 */
 extern uint8_t *cmod_base;                       /* CoDUOMP 0x04957f1c */
-extern char cm_mapName[MAX_QPATH];                  /* CoDUOMP 0x0494ddc0 */
 extern int32_t cm_checksum;                         /* CoDUOMP 0x008d09a8 */
-extern int32_t cm_entityStringLength;               /* CoDUOMP 0x0494de60 */
-extern int32_t cm_numMaterials;                     /* CoDUOMP 0x0494de08 */
-extern dshader_t *cm_materials;                     /* CoDUOMP 0x0494de0c */
-extern int32_t cm_numPlanes;                        /* CoDUOMP 0x0494de18 */
-extern cplane_t *cm_planes;                         /* CoDUOMP 0x0494de1c */
-extern int32_t cm_numNodes;                         /* CoDUOMP 0x0494de20 */
-extern collisionNode_t *cm_nodes;                   /* CoDUOMP 0x0494de24 */
-extern int32_t cm_numLeafs;                         /* CoDUOMP 0x0494de28 */
-extern collisionLeaf_t *cm_leafs;                   /* CoDUOMP 0x0494de2c */
-extern int32_t cm_numLeafBrushes;                   /* CoDUOMP 0x0494de30 */
-extern int32_t *cm_leafbrushes;                     /* CoDUOMP 0x0494de34 */
-extern int32_t cm_numLeafSurfaces;                  /* CoDUOMP 0x0494de38 */
-extern int32_t *cm_leafsurfaces;                    /* CoDUOMP 0x0494de3c */
-extern int32_t cm_numSubModels;                     /* CoDUOMP 0x0494de40 */
-extern collisionModel_t *cm_models;                 /* CoDUOMP 0x0494de44 */
-extern int32_t cm_numBrushes;                       /* CoDUOMP 0x0494de48 */
-extern collisionBrush_t *cm_brushes;                /* CoDUOMP 0x0494de4c */
-extern int32_t cm_numClusters;                      /* CoDUOMP 0x0494de50 */
-extern int32_t cm_clusterBytes;                     /* CoDUOMP 0x0494de54 */
-extern uint8_t *cm_visibility;                      /* CoDUOMP 0x0494de58 */
-extern qboolean cm_visibilityLoaded;                /* CoDUOMP 0x0494de5c */
-extern char *cm_entityString;                       /* CoDUOMP 0x0494de64 */
-extern int32_t cm_numAreas;                         /* CoDUOMP 0x0494de68 */
-extern collisionArea_t *cm_areas;                   /* CoDUOMP 0x0494de6c */
-extern int32_t *cm_areaPortals;                     /* CoDUOMP 0x0494de70 */
-extern int32_t cm_numTerrainPatches;                /* CoDUOMP 0x0494de74 */
-extern collisionTerrainPatch_t *cm_terrainPatches;  /* CoDUOMP 0x0494de78 */
-extern int32_t cm_floodValid;                       /* CoDUOMP 0x0494de7c */
-/* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-extern int32_t cm_checkcount;                       /* CoDUOMP 0x0494de80 */
-extern collisionBrush_t *cm_boxBrush;               /* CoDUOMP 0x0494de9c */
-extern collisionModel_t cm_boxModel;                /* CoDUOMP 0x0494dea0 */
-extern int32_t cm_numBrushSides;                    /* CoDUOMP 0x0494de10 */
-extern collisionBrushSide_t *cm_brushSides;         /* CoDUOMP 0x0494de14 */
 extern cvar_t *cm_noCurves;                         /* CoDUOMP 0x0494ddbc */
 extern cvar_t *cm_playerCurveClip;                  /* CoDUOMP 0x04957f20 */
 

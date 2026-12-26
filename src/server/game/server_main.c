@@ -112,8 +112,12 @@ intptr_t vmMain(int32_t command, intptr_t arg0, intptr_t arg1, intptr_t arg2,
         result = (intptr_t)ClientConnect((int)arg0, (int)(arg1 & 0xffff));
         break;
 
-    case GAME_CLIENT_BEGIN:
-        ClientBegin((int)arg0);
+    case GAME_CLIENT_THINK:
+        ClientThink((int)arg0);
+        break;
+
+    case GAME_GET_FOLLOW_PLAYER_STATE:
+        result = GetFollowPlayerState((int)arg0, (playerState_t *)arg1);
         break;
 
     case GAME_CLIENT_USERINFO_CHANGED:
@@ -124,16 +128,12 @@ intptr_t vmMain(int32_t command, intptr_t arg0, intptr_t arg1, intptr_t arg2,
         ClientDisconnect((int)arg0);
         break;
 
+    case GAME_CLIENT_BEGIN:
+        ClientBegin((int)arg0);
+        break;
+
     case GAME_CLIENT_COMMAND:
         ClientCommand((int)arg0);
-        break;
-
-    case GAME_CLIENT_THINK:
-        ClientThink((int)arg0);
-        break;
-
-    case GAME_GET_FOLLOW_PLAYER_STATE:
-        result = GetFollowPlayerState((int)arg0, (playerState_t *)arg1);
         break;
 
     case GAME_UPDATE_CVARS:
@@ -216,16 +216,11 @@ void G_FindTeams(void)
 {
     int teamCount = 0;
     int entityCount = 0;
-    int i;
+    int i, j;
+    gentity_t *ent, *candidate;
 
-    for (i = 1; i < level.num_entities; i++) {
-        gentity_t *ent = &g_entities[i];
-        uint16_t teamName = ent->teamName;
-        uint32_t teamFlags = ent->flags;
-
-        if (ent->linked == 0 ||
-            teamName == 0 ||
-            (teamFlags & ENTITY_TEAM_SLAVE_FLAG) != 0) {
+    for (i = 1, ent = &g_entities[1]; i < level.num_entities; i++, ent++) {
+        if (ent->linked == 0 || ent->teamName == 0 || (ent->flags & ENTITY_TEAM_SLAVE_FLAG) != 0) {
             continue;
         }
 
@@ -239,14 +234,9 @@ void G_FindTeams(void)
         teamCount++;
         entityCount++;
 
-        for (int j = i + 1; j < level.num_entities; j++) {
-            gentity_t *candidate = &g_entities[j];
-            uint32_t candidateFlags = candidate->flags;
-
-            if (candidate->linked == 0 ||
-                candidate->teamName == 0 ||
-                (candidateFlags & ENTITY_TEAM_SLAVE_FLAG) != 0 ||
-                candidate->teamName != teamName) {
+        for (j = i + 1, candidate = ent + 1; j < level.num_entities; j++, candidate++) {
+            if (candidate->linked == 0 || candidate->teamName == 0 || (candidate->flags & ENTITY_TEAM_SLAVE_FLAG) != 0 ||
+                ent->teamName != candidate->teamName) {
                 continue;
             }
 
@@ -254,7 +244,7 @@ void G_FindTeams(void)
             candidate->teamChain = ent->teamChain;
             ent->teamChain = candidate;
             candidate->teamMaster = ent;
-            candidate->flags = candidateFlags | ENTITY_TEAM_SLAVE_FLAG;
+            candidate->flags |= ENTITY_TEAM_SLAVE_FLAG;
 
             if (candidate->scriptClassname == scr_const_func_tramcar) {
                 trap_UnlinkEntity(candidate);
@@ -308,10 +298,9 @@ void G_RegisterCvars(void)
 void G_UpdateCvars(void)
 {
     int i;
+    game_cvar_table_t *entry;
 
-    for (i = 0; i < gameCvarTableCount; i++) {
-        game_cvar_table_t *entry = &gameCvarTable[i];
-
+    for (i = 0, entry = gameCvarTable; i < gameCvarTableCount; i++, entry++) {
         if (entry->vmCvar != NULL) {
             trap_Cvar_Update(entry->vmCvar);
             if (entry->modificationCount != entry->vmCvar->modificationCount) {
@@ -424,13 +413,11 @@ void G_FreeEntities(void)
  *           or this gate is zero.
  */
 /* VERIFIED_DECOMPILER(0x586cf, 686cf_G_InitGame.c, VERIFY-SERVER-MAIN-PACKET-2026-06-17): DATAFLOW_VERIFIED - initialization print/seed/cvar gate, level/bg/bgs clears and stores, log open modes and messages, configstring winner clear, entity/client setup, spawn/vehicle/team/UI sequence, fog zero plus cg_atmos default -1, objective/script startup, and spawning reset checked against current decompiler output. */
-void G_InitGame(int levelTimeIn, int randomSeed, int restart,
-                int cvarRestartGate)
+void G_InitGame(int levelTimeIn, int randomSeed, int restart, int cvarRestartGate)
 {
     char serverinfo[SERVERINFO_BUFFER_SIZE];
     char configstr[MAX_STRING_CHARS];
     int i;
-    level_locals_t *lvl = &level;
 
     Swap_Init();
     G_Printf("------- Game Initialization -------\n");
@@ -451,31 +438,29 @@ void G_InitGame(int levelTimeIn, int randomSeed, int restart,
 
     /* Clear all game state */
     memset(&level, 0, sizeof(level));
-    lvl->cachedTagMatrixObject = MAX_GENTITIES - 1;
+    level.cachedTagMatrixObject = MAX_GENTITIES - 1;
     memset(&bg, 0, sizeof(bg_t));
     memset(&bgs, 0, sizeof(bgs));
 
     /* level.spawning = 1 during init */
-    lvl->spawning = 1;
+    level.spawning = 1;
 
     /* level.time = levelTimeIn, level.startTime = levelTimeIn */
-    lvl->time = levelTimeIn;
-    lvl->startTime = levelTimeIn;
+    level.time = levelTimeIn;
+    level.startTime = levelTimeIn;
 
     /* Cache g_timeoutBank.integer into level */
-    lvl->timeoutCache1 = g_timeoutBank.integer;
-    lvl->timeoutCache2 = g_timeoutBank.integer;
+    level.timeoutCache1 = g_timeoutBank.integer;
+    level.timeoutCache2 = g_timeoutBank.integer;
 
     game_compat_bg_set_anim_sound_callbacks(trap_Com_SoundAliasString, G_AnimScriptSound);
 
     /* Open log file if configured */
-    if (g_log.string[0] == '\0') {
-        G_Printf("Not logging to disk.\n");
-    } else {
-        if (g_logSync.integer == 0) {
-            trap_FS_FOpenFile(g_log.string, &level.logFile, FS_APPEND);
-        } else {
+    if (g_log.string[0] != '\0') {
+        if (g_logSync.integer != 0) {
             trap_FS_FOpenFile(g_log.string, &level.logFile, FS_APPEND_SYNC);
+        } else {
+            trap_FS_FOpenFile(g_log.string, &level.logFile, FS_APPEND);
         }
         if (level.logFile == 0) {
             G_Printf("WARNING: Couldn't open logfile: %s\n", g_log.string);
@@ -484,6 +469,8 @@ void G_InitGame(int levelTimeIn, int randomSeed, int restart,
             G_LogPrintf("------------------------------------------------------------\n");
             G_LogPrintf("InitGame: %s\n", serverinfo);
         }
+    } else {
+        G_Printf("Not logging to disk.\n");
     }
 
     BG_SetupWeaponInfo();
@@ -492,34 +479,30 @@ void G_InitGame(int levelTimeIn, int randomSeed, int restart,
     GScr_LoadConsts();
 
     /* Clear winner field in the game-state configstring. */
-    trap_GetConfigstring(CS_GAMESTATE, configstr,
-                         MAX_STRING_CHARS);
-    Info_SetValueForKey(configstr, "winner",
-                        INITIAL_WINNER_CONFIGSTRING_VALUE);
+    trap_GetConfigstring(CS_GAMESTATE, configstr, MAX_STRING_CHARS);
+    Info_SetValueForKey(configstr, "winner", INITIAL_WINNER_CONFIGSTRING_VALUE);
     trap_SetConfigstring(CS_GAMESTATE, configstr);
 
     /* Clear entity and client arrays */
     memset(g_entities, 0, sizeof(g_entities));
-    lvl->gentities = (gentity_t *)g_entities;   /* level.gentities = g_entities */
+    level.gentities = (gentity_t *)g_entities;   /* level.gentities = g_entities */
 
-    lvl->maxclients = g_maxclients.integer;      /* level.maxclients */
+    level.maxclients = g_maxclients.integer;      /* level.maxclients */
 
     memset(g_clients, 0, sizeof(g_clients));
-    lvl->clients = (gclient_t *)g_clients;       /* level.clients = g_clients */
+    level.clients = (gclient_t *)g_clients;       /* level.clients = g_clients */
 
     /* Wire each entity's client pointer to the corresponding gclient slot */
-    for (i = 0; i < lvl->maxclients; i++) {
-        g_entities[i].client = &lvl->clients[i];
+    for (i = 0; i < level.maxclients; i++) {
+        g_entities[i].client = &level.clients[i];
     }
 
     /* level.num_entities = MAX_CLIENTS + 8 reserved player clone slots. */
-    lvl->num_entities = INITIAL_RESERVED_ENTITY_COUNT;
-    lvl->freeListHead = NULL;
-    lvl->freeListTail = NULL;
+    level.num_entities = INITIAL_RESERVED_ENTITY_COUNT;
+    level.freeListHead = NULL;
+    level.freeListTail = NULL;
 
-    trap_LocateGameData(lvl->gentities, lvl->num_entities,
-                        sizeof(lvl->gentities[0]), &lvl->clients[0].ps,
-                        sizeof(lvl->clients[0]));
+    trap_LocateGameData(level.gentities, level.num_entities, sizeof(level.gentities[0]), &level.clients[0].ps, sizeof(level.clients[0]));
 
     G_ParseHitLocDmgTable();
 
@@ -552,7 +535,7 @@ void G_InitGame(int levelTimeIn, int randomSeed, int restart,
     Scr_StartupGameType();
 
     /* level.spawning = 0, init complete */
-    lvl->spawning = 0;
+    level.spawning = 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -569,17 +552,17 @@ void G_ShutdownGame(int restart)
 {
     level_locals_t *lvl = &level;
 
-    if (restart == 0) {
-        G_Printf("==== ShutdownGame ====\n");
-    } else {
+    if (restart != 0) {
         G_Printf("==== RestartGame ====\n");
+    } else {
+        G_Printf("==== ShutdownGame ====\n");
     }
 
     if (lvl->logFile != 0) {
-        if (restart == 0) {
-            G_LogPrintf("ShutdownGame:\n");
-        } else {
+        if (restart != 0) {
             G_LogPrintf("RestartGame:\n");
+        } else {
+            G_LogPrintf("ShutdownGame:\n");
         }
         G_LogPrintf("------------------------------------------------------------\n");
         trap_FS_FCloseFile(lvl->logFile);
@@ -614,7 +597,7 @@ void G_LogPrintf(const char *format, ...)
     char message[MAX_STRING_CHARS];
     char line[MAX_STRING_CHARS];
     va_list args;
-    int seconds;
+    int seconds, minutes, tens;
     level_locals_t *lvl = &level;
 
     if (lvl->logFile == 0) {
@@ -629,9 +612,11 @@ void G_LogPrintf(const char *format, ...)
     va_end(args);
     message[sizeof(message) - 1] = '\0';
 
-    seconds = (lvl->time / 1000) % 60;
-    Com_sprintf(line, MAX_STRING_CHARS, "%3i:%i%i %s",
-                (lvl->time / 1000) / 60, seconds / 10, seconds % 10,
-                message);
+    seconds = lvl->time / 1000;
+    minutes = seconds / 60;
+    seconds -= minutes * 60;
+    tens = seconds / 10;
+    seconds -= tens * 10;
+    Com_sprintf(line, MAX_STRING_CHARS, "%3i:%i%i %s", minutes, tens, seconds, message);
     trap_FS_Write(line, (int)strlen(line), lvl->logFile);
 }

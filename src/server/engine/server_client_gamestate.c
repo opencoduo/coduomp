@@ -42,21 +42,23 @@ void Com_Printf(const char *format, ...);
  * explicit even though the backing baseline storage is normalized above. */
 void SV_SendClientGameState(client_t *client)
 {
-    while (client->state != CS_FREE &&
-           client->netchan.unsentFragments != qfalse) {
+    uint8_t messageData[MAX_MSGLEN];
+    msg_t message;
+    int32_t configstringNum;
+    entityState_t nullEntityState;
+    int32_t entityNum;
+
+    while (client->state != CS_FREE && client->netchan.unsentFragments != qfalse) {
         SV_Netchan_TransmitNextFragment(&client->netchan);
     }
 
     Com_DPrintf("SV_SendClientGameState() for %s\n", client->name);
-    Com_DPrintf("Going from CS_CONNECTED to CS_PRIMED for %s\n",
-                client->name);
+    Com_DPrintf("Going from CS_CONNECTED to CS_PRIMED for %s\n", client->name);
 
     client->state = CS_PRIMED;
     client->pureAuthState = SERVER_CLIENT_PURE_STATE_PENDING;
     client->gamestateMessageNum = client->netchan.outgoingSequence;
 
-    uint8_t messageData[MAX_MSGLEN];
-    msg_t message;
     MSG_Init(&message, messageData, sizeof(messageData));
     MSG_WriteLong(&message, client->lastClientCommand);
     SV_UpdateServerCommandsToClient(client, &message);
@@ -64,28 +66,20 @@ void SV_SendClientGameState(client_t *client)
     MSG_WriteByte(&message, SERVER_SVC_GAMESTATE);
     MSG_WriteLong(&message, client->reliableSequence);
 
-    for (int32_t configstringNum = 0;
-         configstringNum < MAX_CONFIGSTRINGS;
-         ++configstringNum) {
+    for (configstringNum = 0; configstringNum < MAX_CONFIGSTRINGS; ++configstringNum) {
         if (sv_configstrings[configstringNum][0] != '\0') {
             MSG_WriteByte(&message, SERVER_SVC_CONFIGSTRING);
             MSG_WriteShort(&message, configstringNum);
-            MSG_WriteBigString(&message,
-                               sv_configstrings[configstringNum]);
+            MSG_WriteBigString(&message, sv_configstrings[configstringNum]);
         }
     }
 
-    entityState_t nullEntityState;
     memset(&nullEntityState, 0, sizeof(nullEntityState));
-    for (int32_t entityNum = 0;
-         entityNum < MAX_GENTITIES;
-         ++entityNum) {
-        entityState_t *const baseline =
-            &sv_entities[entityNum].baseline.state;
+    for (entityNum = 0; entityNum < MAX_GENTITIES; ++entityNum) {
+        entityState_t *const baseline = &sv_entities[entityNum].baseline.state;
         if (baseline->number != 0) {
             MSG_WriteByte(&message, SERVER_SVC_BASELINE);
-            MSG_WriteDeltaEntity(&message, &nullEntityState,
-                                 baseline, qtrue);
+            MSG_WriteDeltaEntity(&message, &nullEntityState, baseline, qtrue);
         }
     }
 
@@ -124,13 +118,14 @@ void SV_SendClientGameState(client_t *client)
  * Name: same-module Mac symbol SV_ClientEnterWorld. */
 void SV_ClientEnterWorld(client_t *client, const usercmd_t *command)
 {
-    const int32_t clientNum = (int32_t)(client - svs.clients);
+    int32_t clientNum;
+    sharedEntity_t *gentity;
 
-    Com_DPrintf("Going from CS_PRIMED to CS_ACTIVE for %s\n",
-                client->name);
+    Com_DPrintf("Going from CS_PRIMED to CS_ACTIVE for %s\n", client->name);
     client->state = CS_ACTIVE;
 
-    sharedEntity_t *const gentity = SV_GentityNum(clientNum);
+    clientNum = (int32_t)(client - svs.clients);
+    gentity = SV_GentityNum(clientNum);
     gentity->entityState.number = clientNum;
     client->gentity = gentity;
     client->deltaMessage = SERVER_DELTA_MESSAGE_NONE;

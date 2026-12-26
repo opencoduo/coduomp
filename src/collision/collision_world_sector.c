@@ -35,33 +35,33 @@ void Com_DPrintf(const char *format, ...);
 void CM_ClearWorld(void)
 {
     CM_ModelBounds(CM_InlineModel(CM_WORLD_MODEL),
-                   cm_worldMins, cm_worldMaxs);
+                   cm.worldMins, cm.worldMaxs);
 
-    cm_freeWorldSectors = &cm_worldSectorPool[0];
+    cm.freeWorldSectors = &cm.worldSectors[0];
     for (int32_t sectorIndex = 0;
          sectorIndex < SERVER_WORLD_SECTOR_POOL_COUNT - 1;
          ++sectorIndex) {
-        cm_worldSectorPool[sectorIndex].parent =
-            &cm_worldSectorPool[sectorIndex + 1];
+        cm.worldSectors[sectorIndex].parent =
+            &cm.worldSectors[sectorIndex + 1];
     }
-    cm_worldSectorPool[SERVER_WORLD_SECTOR_POOL_COUNT - 1].parent = NULL;
+    cm.worldSectors[SERVER_WORLD_SECTOR_POOL_COUNT - 1].parent = NULL;
 
     /* Windows compares both unspilled x87 subtractions. */
     const WIDE_FLOAT widthX =
-        (WIDE_FLOAT)cm_worldMaxs[0] - (WIDE_FLOAT)cm_worldMins[0];
+        (WIDE_FLOAT)cm.worldMaxs[0] - (WIDE_FLOAT)cm.worldMins[0];
     const WIDE_FLOAT widthY =
-        (WIDE_FLOAT)cm_worldMaxs[1] - (WIDE_FLOAT)cm_worldMins[1];
-    cm_worldSectorRoot.axis = widthX <= widthY ? 1 : 0;
-    cm_worldSectorRoot.dist = (float)(
-        ((WIDE_FLOAT)cm_worldMins[cm_worldSectorRoot.axis] +
-         (WIDE_FLOAT)cm_worldMaxs[cm_worldSectorRoot.axis]) * 0.5L);
-    cm_worldSectorRoot.children[0] = &cm_nullWorldSector;
-    cm_worldSectorRoot.children[1] = &cm_nullWorldSector;
+        (WIDE_FLOAT)cm.worldMaxs[1] - (WIDE_FLOAT)cm.worldMins[1];
+    cm.worldSectorRoot.axis = widthX <= widthY ? 1 : 0;
+    cm.worldSectorRoot.dist = (float)(
+        ((WIDE_FLOAT)cm.worldMins[cm.worldSectorRoot.axis] +
+         (WIDE_FLOAT)cm.worldMaxs[cm.worldSectorRoot.axis]) * 0.5L);
+    cm.worldSectorRoot.children[0] = &cm.nullWorldSector;
+    cm.worldSectorRoot.children[1] = &cm.nullWorldSector;
 }
 
 worldSector_t *CM_AllocWorldSector(const vec2_t mins, const vec2_t maxs)
 {
-    worldSector_t *const sector = cm_freeWorldSectors;
+    worldSector_t *const sector = cm.freeWorldSectors;
     float sizes[2];
     int32_t axis;
 
@@ -80,12 +80,12 @@ worldSector_t *CM_AllocWorldSector(const vec2_t mins, const vec2_t maxs)
         return NULL;
     }
 
-    cm_freeWorldSectors = sector->parent;
+    cm.freeWorldSectors = sector->parent;
     sector->axis = axis;
     sector->dist = (float)(
         ((WIDE_FLOAT)mins[axis] + (WIDE_FLOAT)maxs[axis]) * 0.5L);
-    sector->children[0] = &cm_nullWorldSector;
-    sector->children[1] = &cm_nullWorldSector;
+    sector->children[0] = &cm.nullWorldSector;
+    sector->children[1] = &cm.nullWorldSector;
     return sector;
 }
 
@@ -103,7 +103,7 @@ void CM_SortNode(worldSector_t *sector,
 
         if (entity->linkMins[axis] > distance) {
             child = sector->children[0];
-            if (child == &cm_nullWorldSector) {
+            if (child == &cm.nullWorldSector) {
                 child = CM_AllocWorldSector(sectorMins, sectorMaxs);
                 if (child == NULL) {
                     return;
@@ -113,7 +113,7 @@ void CM_SortNode(worldSector_t *sector,
             }
         } else if (entity->linkMaxs[axis] < distance) {
             child = sector->children[1];
-            if (child == &cm_nullWorldSector) {
+            if (child == &cm.nullWorldSector) {
                 child = CM_AllocWorldSector(sectorMins, sectorMaxs);
                 if (child == NULL) {
                     return;
@@ -150,7 +150,7 @@ void CM_SortNode(worldSector_t *sector,
 
         if (area->linkMins[axis] > distance) {
             child = sector->children[0];
-            if (child == &cm_nullWorldSector) {
+            if (child == &cm.nullWorldSector) {
                 child = CM_AllocWorldSector(sectorMins, sectorMaxs);
                 if (child == NULL) {
                     return;
@@ -160,7 +160,7 @@ void CM_SortNode(worldSector_t *sector,
             }
         } else if (area->linkMaxs[axis] < distance) {
             child = sector->children[1];
-            if (child == &cm_nullWorldSector) {
+            if (child == &cm.nullWorldSector) {
                 child = CM_AllocWorldSector(sectorMins, sectorMaxs);
                 if (child == NULL) {
                     return;
@@ -215,8 +215,8 @@ void CM_UnlinkEntity(svEntity_t *serverEntity)
 
     while (sector->entityLinkHead == NULL &&
            sector->staticModelLinkHead == NULL &&
-           sector->children[0] == &cm_nullWorldSector &&
-           sector->children[1] == &cm_nullWorldSector) {
+           sector->children[0] == &cm.nullWorldSector &&
+           sector->children[1] == &cm.nullWorldSector) {
         worldSector_t *const parent = sector->parent;
 
         sector->entityContentsMask = 0;
@@ -224,13 +224,13 @@ void CM_UnlinkEntity(svEntity_t *serverEntity)
             break;
         }
 
-        sector->parent = cm_freeWorldSectors;
-        cm_freeWorldSectors = sector;
+        sector->parent = cm.freeWorldSectors;
+        cm.freeWorldSectors = sector;
 
         if (parent->children[0] == sector) {
-            parent->children[0] = &cm_nullWorldSector;
+            parent->children[0] = &cm.nullWorldSector;
         } else {
-            parent->children[1] = &cm_nullWorldSector;
+            parent->children[1] = &cm.nullWorldSector;
         }
         sector = parent;
     }
@@ -258,9 +258,9 @@ void CM_LinkEntity(svEntity_t *serverEntity,
         SV_GEntityForSvEntity(serverEntity)->contents;
 
     for (;;) {
-        vec2_t sectorMins = {cm_worldMins[0], cm_worldMins[1]};
-        vec2_t sectorMaxs = {cm_worldMaxs[0], cm_worldMaxs[1]};
-        worldSector_t *sector = &cm_worldSectorRoot;
+        vec2_t sectorMins = {cm.worldMins[0], cm.worldMins[1]};
+        vec2_t sectorMaxs = {cm.worldMaxs[0], cm.worldMaxs[1]};
+        worldSector_t *sector = &cm.worldSectorRoot;
         qboolean stoppedAtNullChild = qfalse;
 
         for (;;) {
@@ -271,7 +271,7 @@ void CM_LinkEntity(svEntity_t *serverEntity,
 
             if (mins[axis] > distance) {
                 sectorMins[axis] = distance;
-                if (sector->children[0] == &cm_nullWorldSector) {
+                if (sector->children[0] == &cm.nullWorldSector) {
                     stoppedAtNullChild = qtrue;
                     break;
                 }
@@ -285,7 +285,7 @@ void CM_LinkEntity(svEntity_t *serverEntity,
             }
 
             sectorMaxs[axis] = distance;
-            if (sector->children[1] == &cm_nullWorldSector) {
+            if (sector->children[1] == &cm.nullWorldSector) {
                 stoppedAtNullChild = qtrue;
                 break;
             }
@@ -358,9 +358,9 @@ void CM_LinkStaticModel(worldSectorAreaLink_t *areaLink)
     areaLink->sightTraceEligible =
         CM_IsBigStaticModel(areaLink->linkMins, areaLink->linkMaxs);
     const int32_t contentsMask = XModelGetContents(areaLink->model);
-    vec2_t sectorMins = {cm_worldMins[0], cm_worldMins[1]};
-    vec2_t sectorMaxs = {cm_worldMaxs[0], cm_worldMaxs[1]};
-    worldSector_t *sector = &cm_worldSectorRoot;
+    vec2_t sectorMins = {cm.worldMins[0], cm.worldMins[1]};
+    vec2_t sectorMaxs = {cm.worldMaxs[0], cm.worldMaxs[1]};
+    worldSector_t *sector = &cm.worldSectorRoot;
 
     for (;;) {
         const int32_t axis = sector->axis;
@@ -373,7 +373,7 @@ void CM_LinkStaticModel(worldSectorAreaLink_t *areaLink)
 
         if (areaLink->linkMins[axis] > distance) {
             sectorMins[axis] = distance;
-            if (sector->children[0] == &cm_nullWorldSector) {
+            if (sector->children[0] == &cm.nullWorldSector) {
                 break;
             }
             sector = sector->children[0];
@@ -385,7 +385,7 @@ void CM_LinkStaticModel(worldSectorAreaLink_t *areaLink)
         }
 
         sectorMaxs[axis] = distance;
-        if (sector->children[1] == &cm_nullWorldSector) {
+        if (sector->children[1] == &cm.nullWorldSector) {
             break;
         }
         sector = sector->children[1];
@@ -463,6 +463,6 @@ int32_t CM_AreaEntities(const vec3_t mins, const vec3_t maxs,
         .contentsMask = contentsMask
     };
 
-    CM_AreaEntities_r(&cm_worldSectorRoot, &work);
+    CM_AreaEntities_r(&cm.worldSectorRoot, &work);
     return work.count;
 }

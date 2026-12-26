@@ -58,8 +58,7 @@ void UI_DrawConnectScreen(qboolean overlay)
                        UI_SERVER_NAME_COMPARE_LIMIT) == 0) {
             text = CODUOMP_DISPLAY_LABEL;
             Text_PaintCenter(320.0f, 55.0f, text, 0.5f, white, 0);
-        } else if (Q_stricmpn("Auto-Updater", state.servername,
-                              UI_SERVER_NAME_COMPARE_LIMIT) == 0) {
+        } else if (Q_stricmp(state.servername, "Auto-Updater") == 0) {
             trap_Cvar_VariableStringBuffer("cl_downloadName", downloadName,
                                            sizeof(downloadName));
             if (downloadName[0] != '\0') {
@@ -88,8 +87,7 @@ void UI_DrawConnectScreen(qboolean overlay)
             text = connectText;
             Text_PaintCenter(320.0f, 55.0f, text, 0.5f, white, 0);
         }
-    } else if (Q_stricmpn("Auto-Updater", state.servername,
-                          UI_SERVER_NAME_COMPARE_LIMIT) != 0) {
+    } else if (Q_stricmp(state.servername, "Auto-Updater") != 0) {
         configInfo[0] = '\0';
         if (trap_GetConfigString(0, configInfo, sizeof(configInfo))) {
             text = UI_SafeTranslateString(UI_GetGameTypeDisplayName(
@@ -104,20 +102,18 @@ void UI_DrawConnectScreen(qboolean overlay)
     Text_PaintCenter(320.0f, 460.0f, text, 0.5f, white, 0);
 
     if (state.connState < CA_CONNECTED) {
-        const char *message = UI_SafeTranslateString(state.messageString);
-        int32_t messageLength = (int32_t)strlen(message);
-        int32_t inputIndex;
         int32_t outputIndex = 0;
         int32_t y = UI_CONNECT_MESSAGE_START_Y;
         qboolean wrapAtSpace = qfalse;
+        const char *message = UI_SafeTranslateString(state.messageString);
+        int32_t messageLength = (int32_t)strlen(message);
+        int32_t inputIndex;
 
-        for (inputIndex = 0; inputIndex < messageLength;
-             ++inputIndex, ++outputIndex) {
+        for (inputIndex = 0; inputIndex < messageLength; ++inputIndex, ++outputIndex) {
             int32_t width;
 
             line[outputIndex] = message[inputIndex];
-            if (outputIndex > UI_CONNECT_MESSAGE_WRAP_START &&
-                inputIndex > 0) {
+            if (outputIndex > UI_CONNECT_MESSAGE_WRAP_START && inputIndex > 0) {
                 wrapAtSpace = qtrue;
             }
             if (outputIndex < UI_CONNECT_MESSAGE_WRAP_LIMIT &&
@@ -133,62 +129,57 @@ void UI_DrawConnectScreen(qboolean overlay)
              * would round the integer before the subtract. */
             trap_R_Text_Paint(320.0f - (width / 2), (float)y, 0,
                               0.5f, yellow, line, 0, 0, 6);
+            wrapAtSpace = qfalse;
             y += UI_CONNECT_MESSAGE_LINE_HEIGHT;
             outputIndex = -1;
-            wrapAtSpace = qfalse;
         }
     }
 
-    if (trap_Cvar_VariableValue("ui_dl_running") != 0.0f) {
-        trap_Cvar_VariableStringBuffer("cl_downloadName", downloadName,
-                                       sizeof(downloadName));
-        if (downloadName[0] != '\0') {
-            UI_DisplayDownloadInfo(0, downloadName, 320.0f, 55.0f, 0.3f);
+    text = NULL;
+    if (trap_Cvar_VariableValue("ui_dl_running") == 0.0f) {
+        switch (state.connState) {
+        case CA_CONNECTING: {
+            const char *const format = UI_SafeTranslateString("EXE_AWAITINGCONNECTION");
+            /* NOT_FROM_ORIGINAL_SOURCE: both connection-state branches supply one
+             * promoted integer; accept only that conversion contract. */
+            if (client_compat_validate_format_signature(format, "i") == qfalse) {
+                Com_Printf("WARNING: rejected invalid connection-count format\n");
+                text = format;
+            } else {
+                text = va(format, state.connectPacketCount);
+            }
+            break;
         }
-        return;
-    }
-
-    switch (state.connState) {
-    case CA_CONNECTING: {
-        const char *const format =
-            UI_SafeTranslateString("EXE_AWAITINGCONNECTION");
-        /* NOT_FROM_ORIGINAL_SOURCE: both connection-state branches supply one
-         * promoted integer; accept only that conversion contract. */
-        if (client_compat_validate_format_signature(format, "i") == qfalse) {
-            Com_Printf("WARNING: rejected invalid connection-count format\n");
-            text = format;
-        } else {
-            text = va(format, state.connectPacketCount);
+        case CA_CHALLENGING: {
+            const char *const format = UI_SafeTranslateString("EXE_AWAITINGCHALLENGE");
+            if (client_compat_validate_format_signature(format, "i") == qfalse) {
+                Com_Printf("WARNING: rejected invalid challenge-count format\n");
+                text = format;
+            } else {
+                text = va(format, state.connectPacketCount);
+            }
+            break;
         }
-        break;
-    }
-    case CA_CHALLENGING: {
-        const char *const format =
-            UI_SafeTranslateString("EXE_AWAITINGCHALLENGE");
-        if (client_compat_validate_format_signature(format, "i") == qfalse) {
-            Com_Printf("WARNING: rejected invalid challenge-count format\n");
-            text = format;
-        } else {
-            text = va(format, state.connectPacketCount);
+        case CA_CONNECTED:
+            trap_Cvar_VariableStringBuffer("cl_downloadName", downloadName, sizeof(downloadName));
+            if (downloadName[0] != '\0') {
+                UI_DisplayDownloadInfo(0, downloadName, 320.0f, 55.0f, 0.3f);
+                return;
+            }
+            text = UI_SafeTranslateString("EXE_AWAITINGGAMESTATE");
+            break;
+        default:
+            return;
         }
-        break;
-    }
-    case CA_CONNECTED:
-        trap_Cvar_VariableStringBuffer("cl_downloadName", downloadName,
-                                       sizeof(downloadName));
+    } else {
+        trap_Cvar_VariableStringBuffer("cl_downloadName", downloadName, sizeof(downloadName));
         if (downloadName[0] != '\0') {
             UI_DisplayDownloadInfo(0, downloadName, 320.0f, 55.0f, 0.3f);
             return;
         }
-        text = UI_SafeTranslateString("EXE_AWAITINGGAMESTATE");
-        break;
-    default:
-        return;
     }
 
-    if (text != NULL &&
-        Q_stricmpn("localhost", state.servername,
-                   UI_SERVER_NAME_COMPARE_LIMIT) != 0) {
+    if (text != NULL && Q_stricmp(state.servername, "localhost") != 0) {
         Text_PaintCenter(320.0f, 85.0f, text, 0.5f, white, 0);
     }
 }

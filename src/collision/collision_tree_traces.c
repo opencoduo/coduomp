@@ -2,12 +2,9 @@
 
 #include "collision_leaf_queries.h"
 #include "collision_leaf_traces.h"
+#include "collision_map_load.h"
 
 #include <stdint.h>
-
-extern collisionLeaf_t *cm_leafs;
-extern collisionNode_t *cm_nodes;
-extern int32_t cm_checkcount;
 
 /*
  * Complete BSP trace-traversal cluster:
@@ -60,12 +57,12 @@ void CM_PositionTest(traceWork_t *traceWork)
     leafWork.lastLeaf = 0;
     leafWork.overflowed = qfalse;
 
-    cm_checkcount++;
+    cm.checkcount++;
     CM_BoxLeafnums_r(&leafWork, 0);
-    cm_checkcount++;
+    cm.checkcount++;
 
     for (leafIndex = 0; leafIndex < leafWork.count; ++leafIndex) {
-        CM_TestInLeaf(traceWork, &cm_leafs[leafList[leafIndex]]);
+        CM_TestInLeaf(traceWork, &cm.leafs[leafList[leafIndex]]);
         if (traceWork->trace.allsolid) {
             return;
         }
@@ -110,11 +107,11 @@ void CM_TraceThroughTree(traceWork_t *tw, int32_t num, float p1f, float p2f, con
         }
 
         if (num < 0) {
-            CM_TraceThroughLeaf(tw, &cm_leafs[-1 - num]);
+            CM_TraceThroughLeaf(tw, &cm.leafs[-1 - num]);
             return;
         }
 
-        node = &cm_nodes[num];
+        node = &cm.nodes[num];
         plane = node->plane;
 
         /* The start distance remains live; only the end distance is stored
@@ -210,11 +207,11 @@ int32_t CM_SightTraceThroughTree(
     if (nodeNum < 0) {
         return CM_SightTraceThroughLeaf(
             traceWork,
-            &cm_leafs[-1 - nodeNum]);
+            &cm.leafs[-1 - nodeNum]);
     }
 
     const collisionNode_t *const node =
-        &cm_nodes[nodeNum];
+        &cm.nodes[nodeNum];
     const cplane_t *const plane =
         node->plane;
     WIDE_FLOAT startDistanceRaw;

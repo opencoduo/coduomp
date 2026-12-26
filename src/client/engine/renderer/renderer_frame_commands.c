@@ -29,22 +29,15 @@ static const float rendererU16ToAngle =
  * bytes of the 256 KiB allocation remain reserved for stream termination. */
 void *R_GetCommandBuffer(int32_t byteCount)
 {
-    const uint32_t newCommandUsed =
-        (uint32_t)backEndData->commandUsed + (uint32_t)byteCount;
-
-    if (newCommandUsed > R_COMMAND_BUFFER_USABLE_BYTES) {
+    if ((uint32_t)backEndData->commandUsed + (uint32_t)byteCount > R_COMMAND_BUFFER_USABLE_BYTES) {
         if ((uint32_t)byteCount > R_COMMAND_BUFFER_USABLE_BYTES) {
-            ri.Error(ERR_FATAL,
-                     "\x15" "R_GetCommandBuffer: bad size %i",
-                     byteCount);
+            ri.Error(ERR_FATAL, "\x15" "R_GetCommandBuffer: bad size %i", byteCount);
         }
         return NULL;
     }
 
-    void *const command =
-        &backEndData->commandBuffer[backEndData->commandUsed];
-    backEndData->commandUsed = (int32_t)newCommandUsed;
-    return command;
+    backEndData->commandUsed += byteCount;
+    return &backEndData->commandBuffer[backEndData->commandUsed - byteCount];
 }
 
 /* Source: CoDUOMP.exe 0x004f00f0..0x004f0171.
@@ -78,20 +71,14 @@ void RE_StretchPic(float x, float y, float width, float height,
                    float s1, float t1, float s2, float t2,
                    int32_t shaderHandle)
 {
-    stretchPicCommand_t *const command =
-        R_GetCommandBuffer((int32_t)sizeof(*command));
+    stretchPicCommand_t *command;
+
+    command = R_GetCommandBuffer((int32_t)sizeof(*command));
     if (command == NULL)
         return;
 
     command->commandId = RC_STRETCH_PIC;
-    if (shaderHandle < 0 || shaderHandle >= tr.numShaders) {
-        ri.Printf(R_PRINT_WARNING,
-                  "R_GetShaderByHandle: out of range hShader '%d'\n",
-                  shaderHandle);
-        command->shader = tr.defaultShader;
-    } else {
-        command->shader = tr.shaders[shaderHandle];
-    }
+    command->shader = R_GetShaderByHandle(shaderHandle);
 
     command->x = x;
     command->y = y;
@@ -239,14 +226,17 @@ void R_PerformanceCounters(void)
         R_SumOfUsedImages(&statistics->imageMemory,
                           &statistics->lightmapMemory,
                           &statistics->textureMemory);
+        statistics->overdrawRatio = backEnd.pc.overdrawSum / (float)(glConfig.vidWidth * glConfig.vidHeight);
         statistics->entityCount = rendererSceneFrameState.entityCount;
-        statistics->overdrawRatio =
-            backEnd.pc.overdrawSum /
-            (float)(glConfig.vidWidth * glConfig.vidHeight);
     }
 
-    switch (r_speeds->integer) {
-    case 1: {
+    if (!r_speeds->integer) {
+        memset(&tr.pc, 0, sizeof(tr.pc));
+        memset(&backEnd.pc, 0, sizeof(backEnd.pc));
+        return;
+    }
+
+    if (r_speeds->integer == 1) {
         int32_t imageMemory;
         int32_t lightmapMemory;
         int32_t textureMemory;
@@ -271,10 +261,7 @@ void R_PerformanceCounters(void)
             (double)((WIDE_FLOAT)imageMemory * rendererBytesToMebibytes),
             (double)((WIDE_FLOAT)backEnd.pc.overdrawSum /
                      (WIDE_FLOAT)(glConfig.vidWidth * glConfig.vidHeight)));
-        break;
-    }
-
-    case 2:
+    } else if (r_speeds->integer == 2) {
         ri.Printf(
             R_PRINT_ALL,
             "(patch) %i sin %i sclip  %i sout %i bin %i bclip %i bout\n",
@@ -284,13 +271,9 @@ void R_PerformanceCounters(void)
             tr.pc.patchBoxCullIn,
             tr.pc.patchBoxCullClip,
             tr.pc.patchBoxCullOut);
-        break;
-
-    case 3:
+    } else if (r_speeds->integer == 3) {
         ri.Printf(R_PRINT_ALL, "viewcluster: %i\n", tr.viewCluster);
-        break;
-
-    case 4:
+    } else if (r_speeds->integer == 4) {
         if (backEnd.pc.dlightVertexCount != 0) {
             ri.Printf(R_PRINT_ALL,
                       "dlight srf:%i  culled:%i  verts:%i  tris:%i\n",
@@ -299,17 +282,11 @@ void R_PerformanceCounters(void)
                       backEnd.pc.dlightVertexCount,
                       backEnd.pc.dlightIndexCount / 3);
         }
-        break;
-
-    case 6:
+    } else if (r_speeds->integer == 6) {
         ri.Printf(R_PRINT_ALL, "flare adds:%i tests:%i renders:%i\n",
                   backEnd.pc.flareAddCount,
                   backEnd.pc.flareTestCount,
                   backEnd.pc.flareRenderCount);
-        break;
-
-    default:
-        break;
     }
 
     memset(&tr.pc, 0, sizeof(tr.pc));
@@ -330,9 +307,8 @@ void R_IssueRenderCommands(qboolean runPerformanceCounters)
     if (runPerformanceCounters != qfalse)
         R_PerformanceCounters();
 
-    if (r_skipBackEnd->integer == 0) {
+    if (r_skipBackEnd->integer == 0)
         RB_ExecuteRenderCommands(backEndData->commandBuffer);
-    }
 }
 
 /* Source: CoDUOMP.exe 0x004efff0..0x004f002e.
@@ -344,15 +320,7 @@ void R_SyncRenderThread(void)
     if (tr.registered == qfalse)
         return;
 
-    const int32_t endCommand = RC_END_OF_LIST;
-    memcpy(&backEndData
-                ->commandBuffer[backEndData->commandUsed],
-           &endCommand, sizeof(endCommand));
-    backEndData->commandUsed = 0;
-
-    if (r_skipBackEnd->integer == 0) {
-        RB_ExecuteRenderCommands(backEndData->commandBuffer);
-    }
+    R_IssueRenderCommands(qfalse);
 }
 
 /* Source: CoDUOMP.exe 0x004f04d0..0x004f08ad.
@@ -363,6 +331,8 @@ void R_SyncRenderThread(void)
  * R_GetCommandBuffer call and the three incremental VBO refresh calls. */
 void RE_BeginFrame(stereoFrame_t stereoFrame)
 {
+    drawBufferCommand_t *command;
+
     if (tr.registered == qfalse)
         return;
 
@@ -399,11 +369,14 @@ void RE_BeginFrame(stereoFrame_t stereoFrame)
             qglStencilFunc(GL_ALWAYS, 0, UINT32_MAX);
             qglStencilOp(GL_KEEP, GL_INCR, GL_INCR);
         }
-    } else if (r_measureOverdraw->modified != qfalse) {
-        R_SyncRenderThread();
-        qglDisable(GL_STENCIL_TEST);
+        r_measureOverdraw->modified = qfalse;
+    } else {
+        if (r_measureOverdraw->modified != qfalse) {
+            R_SyncRenderThread();
+            qglDisable(GL_STENCIL_TEST);
+        }
+        r_measureOverdraw->modified = qfalse;
     }
-    r_measureOverdraw->modified = qfalse;
 
     if (r_textureMode->modified != qfalse) {
         R_SyncRenderThread();
@@ -493,17 +466,15 @@ void RE_BeginFrame(stereoFrame_t stereoFrame)
     }
 
     if (r_ignoreGLErrors->integer == 0) {
+        uint32_t error;
+
         R_SyncRenderThread();
-        const uint32_t error = qglGetError();
+        error = qglGetError();
         if (error != GL_NO_ERROR) {
-            ri.Error(
-                ERR_FATAL,
-                "\x15RE_BeginFrame() - glGetError() failed (0x%x)!\n",
-                error);
+            ri.Error(ERR_FATAL, "\x15RE_BeginFrame() - glGetError() failed (0x%x)!\n", error);
         }
     }
-    drawBufferCommand_t *const command =
-        R_GetCommandBuffer((int32_t)sizeof(*command));
+    command = R_GetCommandBuffer((int32_t)sizeof(*command));
     if (command == NULL)
         return;
     command->commandId = RC_DRAW_BUFFER;
@@ -532,10 +503,10 @@ void RE_BeginFrame(stereoFrame_t stereoFrame)
             stereoFrame);
     }
 
-    command->buffer =
-        Q_stricmp(r_drawBuffer->string, "GL_FRONT") == 0
-            ? GL_FRONT
-            : GL_BACK;
+    if (Q_stricmp(r_drawBuffer->string, "GL_FRONT") == 0)
+        command->buffer = GL_FRONT;
+    else
+        command->buffer = GL_BACK;
 }
 
 /* Source: CoDUOMP.exe 0x004f08b0..0x004f0987.

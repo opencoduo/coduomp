@@ -104,11 +104,16 @@ qboolean SV_MapExists(const char *mapName)
 void SV_Map_f(void)
 {
     const char *const argument = Cmd_Argv(1);
+    char mapName[SERVER_MAP_NAME_BUFFER_SIZE];
+    char spawnMapName[SERVER_MAP_NAME_BUFFER_SIZE];
+    const char *cleanMapName;
+    const char *bspPath;
+    qboolean devmap;
+
     if (argument[0] == '\0') {
         return;
     }
 
-    char mapName[SERVER_MAP_NAME_BUFFER_SIZE];
     const size_t argumentLength = strlen(argument);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (argumentLength >= sizeof(mapName)) {
@@ -119,18 +124,17 @@ void SV_Map_f(void)
     memcpy(mapName, argument, argumentLength + 1u);
     Q_strlwr(mapName);
 
-    const char *const cleanMapName = SV_GetMapBaseName(mapName);
+    cleanMapName = SV_GetMapBaseName(mapName);
     if (cleanMapName == NULL) {
         return;
     }
-    const char *const bspPath = va("maps/mp/%s.bsp", cleanMapName);
+    bspPath = va("maps/mp/%s.bsp", cleanMapName);
     if (FS_ReadFile(bspPath, NULL) == -1) {
         Com_Printf("Can't find map %s\n", bspPath);
         return;
     }
 
-    const qboolean devmap =
-        Q_stricmp(Cmd_Argv(0), "devmap") == 0 ? qtrue : qfalse;
+    devmap = Q_stricmp(Cmd_Argv(0), "devmap") == 0 ? qtrue : qfalse;
     if (com_sv_running->integer != 0 && com_timescale->value <= 0.0f) {
         Cvar_SetValue("timescale", 1.0f);
     }
@@ -151,20 +155,26 @@ void SV_Map_f(void)
                          va("exec %s_%s.cfg\n", configMapName, gametype));
     }
 
-    if (com_sv_running->integer != 0 &&
-        Q_stricmp(cleanMapName, sv_mapname->string) == 0) {
+    if (com_sv_running->integer && !Q_stricmp(cleanMapName, sv_mapname->string)) {
         SV_MapRestart_f();
     } else {
-        char spawnMapName[SERVER_MAP_NAME_BUFFER_SIZE];
         Q_strncpyz(spawnMapName, cleanMapName, sizeof(spawnMapName));
         SV_SpawnServer(spawnMapName);
     }
 
-    Cvar_Set("sv_cheats", devmap != qfalse ? "1" : "0");
+    if (devmap) {
+        Cvar_Set("sv_cheats", "1");
+    } else {
+        Cvar_Set("sv_cheats", "0");
+    }
 }
 
 void SV_MapRestart_f(void)
 {
+    qboolean restartGate;
+    int32_t frame;
+    int32_t clientNum;
+
     if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
@@ -177,17 +187,15 @@ void SV_MapRestart_f(void)
     (void)Cvar_Get("g_gametype", "dm", CVAR_SERVERINFO | CVAR_LATCH);
     /* Retail 0x00457958/0x00457ab2 keeps the raw match-state result and
      * passes it unchanged to SV_RestartGameProgs. */
-    const qboolean restartGate = (qboolean)
-        VM_Call(sv_gameVM, GAME_GET_MATCH_STATE,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    restartGate = (qboolean)VM_Call(sv_gameVM, GAME_GET_MATCH_STATE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    if (restartGate == qfalse) {
-        if (Q_stricmp(sv_gametypeNormalizeBuffer,
-                      g_gametype->string) != 0) {
+    if (restartGate) {
+        Cvar_Set("g_gametype", sv_gametypeNormalizeBuffer);
+    } else {
+        if (Q_stricmp(sv_gametypeNormalizeBuffer, g_gametype->string)) {
             char mapName[SERVER_MAP_NAME_BUFFER_SIZE];
             Com_Printf("g_gametype variable change -- restarting.\n");
-            Q_strncpyz(mapName, Cvar_VariableString("mapname"),
-                       sizeof(mapName));
+            Q_strncpyz(mapName, Cvar_VariableString("mapname"), sizeof(mapName));
             SV_SpawnServer(mapName);
             return;
         }
@@ -195,19 +203,16 @@ void SV_MapRestart_f(void)
         if (sv_maxclients->modified != qfalse) {
             char mapName[SERVER_MAP_NAME_BUFFER_SIZE];
             Com_Printf("sv_maxclients variable change -- restarting.\n");
-            Q_strncpyz(mapName, Cvar_VariableString("mapname"),
-                       sizeof(mapName));
+            Q_strncpyz(mapName, Cvar_VariableString("mapname"), sizeof(mapName));
             SV_SpawnServer(mapName);
             return;
         }
-    } else {
-        Cvar_Set("g_gametype", sv_gametypeNormalizeBuffer);
     }
 
     /* Linux 0x08088466 and 0x080884cb use the same 0x0848871c global that
      * Com_Frame fills from Com_EventLoop.  The former separate
      * sv_serverId_source reconstruction was not an original datum. */
-    if (sv.serverId == com_frameTime) {
+    if (com_frameTime == sv.serverId) {
         return;
     }
 
@@ -226,28 +231,22 @@ void SV_MapRestart_f(void)
     XAnimSetUser(XANIM_USER_SERVER);
     SV_RestartGameProgs(restartGate);
 
-    for (int32_t frame = 0;
-         frame < SERVER_RESTART_WARMUP_FRAMES;
-         ++frame) {
+    for (frame = 0; frame < SERVER_RESTART_WARMUP_FRAMES; ++frame) {
         svs.realTime += SERVER_RESTART_WARMUP_MSEC;
         svs.time += SERVER_RESTART_WARMUP_MSEC;
         SV_RunFrame();
     }
 
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
+    for (clientNum = 0; clientNum < sv_maxclients->integer; ++clientNum) {
         client_t *const client = &svs.clients[clientNum];
+        const char *reject;
+
         if (client->state < CS_CONNECTED) {
             continue;
         }
 
-        SV_AddServerCommand(client, qtrue,
-                            restartGate != qfalse ? "n" : "B");
-        const char *const reject = (const char *)VM_Call(
-            sv_gameVM, GAME_CLIENT_CONNECT,
-            clientNum, client->scriptId,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        SV_AddServerCommand(client, qtrue, restartGate != qfalse ? "n" : "B");
+        reject = (const char *)VM_Call(sv_gameVM, GAME_CLIENT_CONNECT, clientNum, client->scriptId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         if (reject != NULL) {
             SV_DropClient(client, reject);
             Com_Printf("SV_MapRestart_f: dropped client %i - denied!\n",

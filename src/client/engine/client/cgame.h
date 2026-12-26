@@ -685,9 +685,7 @@ void CL_DeltaEntity(msg_t *message, clSnapshot_t *frame,
 void CL_DeltaClient(msg_t *message, clSnapshot_t *frame,
                     int32_t newNumber, const clientState_t *oldClient,
                     qboolean unchanged);
-void CL_ParsePacketEntities(msg_t *message,
-                            const clSnapshot_t *oldFrame,
-                            clSnapshot_t *newFrame);
+void CL_ParsePacketEntities(msg_t *msg, const clSnapshot_t *oldframe, clSnapshot_t *newframe);
 void CL_ParsePacketClients(msg_t *message,
                            const clSnapshot_t *oldFrame,
                            clSnapshot_t *newFrame);

@@ -1,26 +1,10 @@
 #include "collision_queries.h"
 
 #include "qcommon/q_shared_types.h"
+#include "collision_map_load.h"
 
 #include <stddef.h>
 #include <stdint.h>
-
-extern int32_t cm_numSubModels;
-extern collisionModel_t *cm_models;
-extern int32_t cm_numClusters;
-extern char *cm_entityString;
-extern collisionLeaf_t *cm_leafs;
-extern collisionNode_t *cm_nodes;
-extern int32_t cm_numBrushes;
-extern collisionBrush_t *cm_brushes;
-extern collisionBrush_t *cm_boxBrush;
-extern collisionModel_t cm_boxModel;
-extern int32_t cm_numLeafBrushes;
-extern int32_t *cm_leafbrushes;
-extern int32_t cm_clusterBytes;
-extern uint8_t *cm_visibility;
-extern qboolean cm_visibilityLoaded;
-extern cplane_t *cm_planes;
 
 void Com_Error(errorParm_t code, const char *format, ...);
 
@@ -43,20 +27,20 @@ const collisionModel_t *CM_ClipHandleToModel(int32_t handle)
                   "\x15" "CM_ClipHandleToModel: bad handle %i", handle);
     }
 
-    if (handle < cm_numSubModels) {
-        return &cm_models[handle];
+    if (handle < cm.numSubModels) {
+        return &cm.cmodels[handle];
     }
 
     if (handle == CM_TEMP_BOX_MODEL_HANDLE ||
         handle == CM_TEMP_CAPSULE_MODEL_HANDLE) {
-        return &cm_boxModel;
+        return &cm.box_model;
     }
 
     if (handle < CM_MAX_CLIP_HANDLE) {
         Com_Error(ERR_DROP,
                   "\x15"
                   "CM_ClipHandleToModel: bad handle %i < %i < %i",
-                  cm_numSubModels, handle, CM_MAX_CLIP_HANDLE);
+                  cm.numSubModels, handle, CM_MAX_CLIP_HANDLE);
     }
 
     Com_Error(ERR_DROP,
@@ -67,7 +51,7 @@ const collisionModel_t *CM_ClipHandleToModel(int32_t handle)
 
 int32_t CM_InlineModel(int32_t modelNum)
 {
-    if (modelNum < 0 || modelNum >= cm_numSubModels) {
+    if (modelNum < 0 || modelNum >= cm.numSubModels) {
         Com_Error(ERR_DROP, "\x15" "CM_InlineModel: bad number");
     }
     return modelNum;
@@ -75,45 +59,45 @@ int32_t CM_InlineModel(int32_t modelNum)
 
 int32_t CM_NumClusters(void)
 {
-    return cm_numClusters;
+    return cm.numClusters;
 }
 
 int32_t CM_NumInlineModels(void)
 {
-    return cm_numSubModels;
+    return cm.numSubModels;
 }
 
 char *CM_EntityString(void)
 {
-    return cm_entityString;
+    return cm.entityString;
 }
 
 int32_t CM_LeafCluster(int32_t leafNum)
 {
-    return cm_leafs[leafNum].cluster;
+    return cm.leafs[leafNum].cluster;
 }
 
 int32_t CM_LeafArea(int32_t leafNum)
 {
-    return cm_leafs[leafNum].area;
+    return cm.leafs[leafNum].area;
 }
 
 void CM_InitBoxHull(void)
 {
-    cm_boxBrush = &cm_brushes[cm_numBrushes];
-    cm_boxBrush->nonAxialSideCount = 0;
-    cm_boxBrush->nonAxialSides = NULL;
-    cm_boxBrush->contents = -1;
-    cm_boxBrush->axialMaterialIndices[0] = -1;
-    cm_boxBrush->axialMaterialIndices[1] = -1;
-    cm_boxBrush->axialMaterialIndices[2] = -1;
-    cm_boxBrush->axialMaterialIndices[3] = -1;
-    cm_boxBrush->axialMaterialIndices[4] = -1;
-    cm_boxBrush->axialMaterialIndices[5] = -1;
+    cm.box_brush = &cm.brushes[cm.numBrushes];
+    cm.box_brush->nonAxialSideCount = 0;
+    cm.box_brush->nonAxialSides = NULL;
+    cm.box_brush->contents = -1;
+    cm.box_brush->axialMaterialIndices[0] = -1;
+    cm.box_brush->axialMaterialIndices[1] = -1;
+    cm.box_brush->axialMaterialIndices[2] = -1;
+    cm.box_brush->axialMaterialIndices[3] = -1;
+    cm.box_brush->axialMaterialIndices[4] = -1;
+    cm.box_brush->axialMaterialIndices[5] = -1;
 
-    cm_boxModel.leaf.numLeafBrushes = 1;
-    cm_boxModel.leaf.firstLeafBrush = cm_numLeafBrushes;
-    cm_leafbrushes[cm_numLeafBrushes] = cm_numBrushes;
+    cm.box_model.leaf.numLeafBrushes = 1;
+    cm.box_model.leaf.firstLeafBrush = cm.numLeafBrushes;
+    cm.leafbrushes[cm.numLeafBrushes] = cm.numBrushes;
 }
 
 int32_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, int32_t contents, qboolean capsule)
@@ -121,19 +105,19 @@ int32_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, int32_t contents, 
     int32_t axis;
 
     for (axis = 0; axis < 3; ++axis) {
-        cm_boxModel.mins[axis] = mins[axis];
-        cm_boxModel.maxs[axis] = maxs[axis];
-        cm_boxBrush->mins[axis] = mins[axis];
-        cm_boxBrush->maxs[axis] = maxs[axis];
+        cm.box_model.mins[axis] = mins[axis];
+        cm.box_model.maxs[axis] = maxs[axis];
+        cm.box_brush->mins[axis] = mins[axis];
+        cm.box_brush->maxs[axis] = maxs[axis];
     }
 
-    cm_boxBrush->contents = contents;
+    cm.box_brush->contents = contents;
     return capsule ? CM_TEMP_CAPSULE_MODEL_HANDLE : CM_TEMP_BOX_MODEL_HANDLE;
 }
 
 int32_t CM_TempBoxModelContents(void)
 {
-    return cm_boxBrush->contents;
+    return cm.box_brush->contents;
 }
 
 void CM_ModelBounds(int32_t modelHandle, vec3_t mins, vec3_t maxs)
@@ -173,7 +157,7 @@ int32_t CM_PointLeafnum_r(const vec3_t point, int32_t nodeNum)
     WIDE_FLOAT distance;
 
     while (nodeNum >= 0) {
-        node = &cm_nodes[nodeNum];
+        node = &cm.nodes[nodeNum];
         plane = node->plane;
         if (plane->type < 3) {
             distance = (WIDE_FLOAT)point[plane->type] - (WIDE_FLOAT)plane->dist;
@@ -200,15 +184,15 @@ const uint8_t *CM_ClusterPVS(int32_t cluster)
 {
     /* CoDUOMP.exe 0x00425b60; coduo_lnxded 0x0805784e.  Invalid clusters and
      * an absent visibility lump both select row zero's base. */
-    if (cluster < 0 || cluster >= cm_numClusters ||
-        cm_visibilityLoaded == qfalse) {
-        return cm_visibility;
+    if (cluster < 0 || cluster >= cm.numClusters ||
+        cm.vised == qfalse) {
+        return cm.visibility;
     }
-    return cm_visibility + cluster * cm_clusterBytes;
+    return cm.visibility + cluster * cm.clusterBytes;
 }
 
 cplane_t *CM_PlaneForIndex(int32_t planeIndex)
 {
     /* CoDUOMP.exe 0x0042bba0; coduo_lnxded 0x0805f986. */
-    return &cm_planes[planeIndex];
+    return &cm.planes[planeIndex];
 }

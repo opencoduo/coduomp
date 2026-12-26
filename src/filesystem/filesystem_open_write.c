@@ -12,6 +12,9 @@
  * initialized-state assertion. */
 int32_t FS_FOpenFileWrite(const char *qpath)
 {
+    char ospath[MAX_OSPATH];
+    int32_t f;
+
     filesystem_compat_check_started();
 
     /* NOT_FROM_ORIGINAL_SOURCE: require a relative virtual path below the
@@ -26,25 +29,22 @@ int32_t FS_FOpenFileWrite(const char *qpath)
     if (strncmp(qpath, "screenshots/", sizeof("screenshots/") - 1u) == 0)
         return coduomp_fs_root_fopen_file_write(fs_homepath->string, qpath);
 
-    const int32_t handle = FS_HandleForFile(qfalse);
-    fileHandleData_t *const fileHandle = &fs_handleFiles[handle];
-    char osPath[MAX_OSPATH];
-
-    fileHandle->zipArchive = NULL;
-    FS_BuildOSPath(
-        filesystem_compat_state_root(fs_homepath->string),
-        fs_gamedir, qpath, osPath);
-
-    if (fs_debug->integer != 0)
-        Com_Printf("FS_FOpenFileWrite: %s\n", osPath);
-
-    if (FS_CreatePath(osPath) != qfalse)
+    f = FS_HandleForFile(qfalse);
+    fs_handleFiles[f].zipArchive = NULL;
+    FS_BuildOSPath(filesystem_compat_state_root(fs_homepath->string), fs_gamedir, qpath, ospath);
+    if (fs_debug->integer) {
+        Com_Printf("FS_FOpenFileWrite: %s\n", ospath);
+    }
+    if (FS_CreatePath(ospath)) {
         return 0;
-
-    fileHandle->ioObject = fopen(osPath, "wb");
-    Q_strncpyz(fileHandle->name, qpath, FS_HANDLE_NAME_SIZE);
-    fileHandle->sync = qfalse;
-    return fileHandle->ioObject != NULL ? handle : 0;
+    }
+    fs_handleFiles[f].ioObject = fopen(ospath, "wb");
+    Q_strncpyz(fs_handleFiles[f].name, qpath, FS_HANDLE_NAME_SIZE);
+    fs_handleFiles[f].sync = qfalse;
+    if (!fs_handleFiles[f].ioObject) {
+        f = 0;
+    }
+    return f;
 }
 
 /* Source: CoDUOMP.exe 0x0042d260..0x0042d34f. Name: exact same-module Mac
@@ -81,40 +81,40 @@ int32_t FS_FOpenTextFileWrite(const char *qpath)
 /* Source: CoDUOMP.exe 0x0042d350..0x0042d439. Name: exact same-module Mac
  * symbol FS_FOpenFileAppend. The Linux dedicated body agrees on the recovered
  * algorithm and its placement of the handle name before path construction. */
-int32_t FS_FOpenFileAppend(const char *qpath)
+int32_t FS_FOpenFileAppend(const char *filename)
 {
+    char ospath[MAX_OSPATH];
+    int32_t f;
+
     filesystem_compat_check_started();
 
-    if (coduo_compat_path_is_safe_relative(qpath) == qfalse)
+    if (coduo_compat_path_is_safe_relative(filename) == qfalse)
         return 0;
 
-    const int32_t handle = FS_HandleForFile(qfalse);
-    fileHandleData_t *const fileHandle = &fs_handleFiles[handle];
-    char osPath[MAX_OSPATH];
-
-    fileHandle->zipArchive = NULL;
-    Q_strncpyz(fileHandle->name, qpath, FS_HANDLE_NAME_SIZE);
-    FS_BuildOSPath(
-        filesystem_compat_state_root(fs_homepath->string),
-        fs_gamedir, qpath, osPath);
-
-    if (fs_debug->integer != 0)
-        Com_Printf("FS_FOpenFileAppend: %s\n", osPath);
-
-    if (FS_CreatePath(osPath) != qfalse)
+    f = FS_HandleForFile(qfalse);
+    fs_handleFiles[f].zipArchive = NULL;
+    Q_strncpyz(fs_handleFiles[f].name, filename, FS_HANDLE_NAME_SIZE);
+    FS_BuildOSPath(filesystem_compat_state_root(fs_homepath->string), fs_gamedir, filename, ospath);
+    if (fs_debug->integer) {
+        Com_Printf("FS_FOpenFileAppend: %s\n", ospath);
+    }
+    if (FS_CreatePath(ospath)) {
         return 0;
-
-    fileHandle->ioObject = fopen(osPath, "ab");
-    fileHandle->sync = qfalse;
-    return fileHandle->ioObject != NULL ? handle : 0;
+    }
+    fs_handleFiles[f].ioObject = fopen(ospath, "ab");
+    fs_handleFiles[f].sync = qfalse;
+    if (!fs_handleFiles[f].ioObject) {
+        f = 0;
+    }
+    return f;
 }
 
 /* Source: CoDUOMP.exe 0x0043f470..0x0043f588. Name and root-path behavior:
  * exact same-module Mac symbol FS_SV_FOpenFileWrite. The Linux dedicated body
  * agrees: this variant writes below fs_homepath, not fs_gamedir. */
-int32_t FS_SV_FOpenFileWrite(const char *qpath)
+int32_t FS_SV_FOpenFileWrite(const char *filename)
 {
-    return coduomp_fs_root_fopen_file_write(fs_homepath->string, qpath);
+    return coduomp_fs_root_fopen_file_write(fs_homepath->string, filename);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit-root form used only by the client
@@ -154,56 +154,56 @@ int32_t coduomp_fs_root_fopen_file_write(const char *root,
 /* Source: CoDUOMP.exe 0x0043f590..0x0043f7c2. Name and search order: exact
  * same-module Mac symbol FS_SV_FOpenFileRead. Both authoritative engines
  * search homepath, a distinct basepath, then cdpath. */
-int32_t FS_SV_FOpenFileRead(const char *qpath, int32_t *handleOut)
+int32_t FS_SV_FOpenFileRead(const char *filename, int32_t *fp)
 {
+    char ospath[MAX_OSPATH];
+    int32_t f;
+    fileHandleData_t *fileHandle;
+
     filesystem_compat_check_started();
 
-    if (coduo_compat_path_is_safe_relative(qpath) == qfalse) {
-        *handleOut = 0;
+    if (coduo_compat_path_is_safe_relative(filename) == qfalse) {
+        *fp = 0;
         return 0;
     }
 
-    int32_t handle = FS_HandleForFile(qfalse);
-    fileHandleData_t *fileHandle = &fs_handleFiles[handle];
-    char osPath[MAX_OSPATH];
-
+    f = FS_HandleForFile(qfalse);
+    fileHandle = &fs_handleFiles[f];
     fileHandle->zipArchive = NULL;
-    Q_strncpyz(fileHandle->name, qpath, FS_HANDLE_NAME_SIZE);
+    Q_strncpyz(fileHandle->name, filename, FS_HANDLE_NAME_SIZE);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    FS_BuildOSPath(fs_homepath->string, qpath, "", osPath);
-    osPath[strlen(osPath) - 1] = '\0';
-    if (fs_debug->integer != 0)
-        Com_Printf("FS_SV_FOpenFileRead (fs_homepath): %s\n", osPath);
-    fileHandle->ioObject = filesystem_compat_fopen_read(
-        fs_homepath->string, osPath);
+    FS_BuildOSPath(fs_homepath->string, filename, "", ospath);
+    ospath[strlen(ospath) - 1] = '\0';
+    if (fs_debug->integer)
+        Com_Printf("FS_SV_FOpenFileRead (fs_homepath): %s\n", ospath);
+    fileHandle->ioObject = filesystem_compat_fopen_read(fs_homepath->string, ospath);
     fileHandle->sync = qfalse;
 
-    if (fileHandle->ioObject == NULL &&
-        Q_stricmp(fs_homepath->string, fs_basepath->string) != 0) {
-        FS_BuildOSPath(fs_basepath->string, qpath, "", osPath);
-        osPath[strlen(osPath) - 1] = '\0';
-        if (fs_debug->integer != 0)
-            Com_Printf("FS_SV_FOpenFileRead (fs_basepath): %s\n", osPath);
-        fileHandle->ioObject = filesystem_compat_fopen_read(
-            fs_basepath->string, osPath);
+    if (!fileHandle->ioObject && Q_stricmp(fs_homepath->string, fs_basepath->string)) {
+        FS_BuildOSPath(fs_basepath->string, filename, "", ospath);
+        ospath[strlen(ospath) - 1] = '\0';
+        if (fs_debug->integer)
+            Com_Printf("FS_SV_FOpenFileRead (fs_basepath): %s\n", ospath);
+        fileHandle->ioObject = filesystem_compat_fopen_read(fs_basepath->string, ospath);
         fileHandle->sync = qfalse;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    fileHandle = &fs_handleFiles[handle];
-    if (fileHandle->ioObject == NULL) {
-        FS_BuildOSPath(fs_cdpath->string, qpath, "", osPath);
-        osPath[strlen(osPath) - 1] = '\0';
-        if (fs_debug->integer != 0)
-            Com_Printf("FS_SV_FOpenFileRead (fs_cdpath) : %s\n", osPath);
-        fileHandle->ioObject = filesystem_compat_fopen_read(
-            fs_cdpath->string, osPath);
+    fileHandle = &fs_handleFiles[f];
+    if (!fileHandle->ioObject) {
+        FS_BuildOSPath(fs_cdpath->string, filename, "", ospath);
+        ospath[strlen(ospath) - 1] = '\0';
+        if (fs_debug->integer)
+            Com_Printf("FS_SV_FOpenFileRead (fs_cdpath) : %s\n", ospath);
+        fileHandle->ioObject = filesystem_compat_fopen_read(fs_cdpath->string, ospath);
         fileHandle->sync = qfalse;
-        if (fileHandle->ioObject == NULL)
-            handle = 0;
+        if (!fileHandle->ioObject)
+            f = 0;
     }
 
-    *handleOut = handle;
-    return handle != 0 ? FS_filelength(handle) : 0;
+    *fp = f;
+    if (f)
+        return FS_filelength(f);
+    return 0;
 }

@@ -32,47 +32,37 @@ void Item_Text_Paint(itemDef_t *item);
  */
 int32_t Item_Multi_CountSettings(itemDef_t *item)
 {
-    multiDef_t *multi;
+    multiDef_t *multiPtr = Item_GetMultiDef(item);
 
-    if (item->typeValidated != ITEM_TYPE_MULTI) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MULTI\n");
+    if (multiPtr == NULL) {
         return 0;
     }
-    multi = (multiDef_t *)item->typeData;
-    return multi != NULL ? multi->count : 0;
+    return multiPtr->count;
 }
 
 int32_t Item_Multi_FindCvarByValue(itemDef_t *item)
 {
-    multiDef_t *multi;
-    char cvarBuffer[MAX_STRING_CHARS];
-    float cvarValue = 0.0f;
-    int32_t index;
+    char buff[MAX_STRING_CHARS];
+    float value = 0.0f;
+    int32_t i;
+    multiDef_t *multiPtr = Item_GetMultiDef(item);
 
-    if (item->typeValidated != ITEM_TYPE_MULTI) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MULTI\n");
-        return 0;
-    }
-    multi = (multiDef_t *)item->typeData;
-    if (multi == NULL) {
-        return 0;
-    }
-
-    if (multi->strDef != 0) {
-        DC->getCVarString(item->cvar, cvarBuffer, sizeof(cvarBuffer));
-    } else {
-        cvarValue = DC->getCVarValue(item->cvar);
-    }
-
-    for (index = 0; index < multi->count; ++index) {
-        if (multi->strDef != 0) {
-            if (multi->cvarStr[index] != NULL &&
-                Q_stricmpn(multi->cvarStr[index], cvarBuffer,
-                           UI_MULTI_COMPARE_LIMIT) == 0) {
-                return index;
+    if (multiPtr) {
+        if (multiPtr->strDef) {
+            DC->getCVarString(item->cvar, buff, sizeof(buff));
+        } else {
+            value = DC->getCVarValue(item->cvar);
+        }
+        for (i = 0; i < multiPtr->count; i++) {
+            if (multiPtr->strDef) {
+                if (multiPtr->cvarStr[i] != NULL && Q_stricmpn(multiPtr->cvarStr[i], buff, UI_MULTI_COMPARE_LIMIT) == 0) {
+                    return i;
+                }
+            } else {
+                if (multiPtr->cvarValue[i] == value) {
+                    return i;
+                }
             }
-        } else if (multi->cvarValue[index] == cvarValue) {
-            return index;
         }
     }
     return 0;
@@ -80,35 +70,27 @@ int32_t Item_Multi_FindCvarByValue(itemDef_t *item)
 
 const char *Item_Multi_Setting(itemDef_t *item)
 {
-    multiDef_t *multi;
-    char cvarBuffer[MAX_STRING_CHARS];
-    float cvarValue = 0.0f;
-    int32_t index;
+    char buff[MAX_STRING_CHARS];
+    float value = 0.0f;
+    int32_t i;
+    multiDef_t *multiPtr = Item_GetMultiDef(item);
 
-    if (item->typeValidated != ITEM_TYPE_MULTI) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MULTI\n");
-        return "";
-    }
-    multi = (multiDef_t *)item->typeData;
-    if (multi == NULL) {
-        return "";
-    }
-
-    if (multi->strDef != 0) {
-        DC->getCVarString(item->cvar, cvarBuffer, sizeof(cvarBuffer));
-    } else {
-        cvarValue = DC->getCVarValue(item->cvar);
-    }
-
-    for (index = 0; index < multi->count; ++index) {
-        if (multi->strDef != 0) {
-            if (multi->cvarStr[index] != NULL &&
-                Q_stricmpn(multi->cvarStr[index], cvarBuffer,
-                           UI_MULTI_COMPARE_LIMIT) == 0) {
-                return multi->cvarList[index];
+    if (multiPtr) {
+        if (multiPtr->strDef) {
+            DC->getCVarString(item->cvar, buff, sizeof(buff));
+        } else {
+            value = DC->getCVarValue(item->cvar);
+        }
+        for (i = 0; i < multiPtr->count; i++) {
+            if (multiPtr->strDef) {
+                if (multiPtr->cvarStr[i] != NULL && Q_stricmpn(multiPtr->cvarStr[i], buff, UI_MULTI_COMPARE_LIMIT) == 0) {
+                    return multiPtr->cvarList[i];
+                }
+            } else {
+                if (multiPtr->cvarValue[i] == value) {
+                    return multiPtr->cvarList[i];
+                }
             }
-        } else if (multi->cvarValue[index] == cvarValue) {
-            return multi->cvarList[index];
         }
     }
     return "";
@@ -116,32 +98,18 @@ const char *Item_Multi_Setting(itemDef_t *item)
 
 qboolean Item_Multi_HandleKey(itemDef_t *item, int32_t key)
 {
-    multiDef_t *multi;
+    multiDef_t *multiPtr = Item_GetMultiDef(item);
     int32_t current;
     int32_t count;
 
-    if (item->typeValidated != ITEM_TYPE_MULTI) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MULTI\n");
+    if (!multiPtr) {
         return qfalse;
     }
-    multi = (multiDef_t *)item->typeData;
-    if (multi == NULL) {
-        return qfalse;
-    }
-
     /* 0x30053d4f..0x30053d7b: the far edges stay wide into FCOM. */
-    if (!((float)DC->cursorx >= item->window.rect.x &&
-          (WIDE_FLOAT)(float)DC->cursorx <=
-              (WIDE_FLOAT)item->window.rect.x + item->window.rect.w &&
-          (float)DC->cursory >= item->window.rect.y &&
-          (WIDE_FLOAT)(float)DC->cursory <=
-              (WIDE_FLOAT)item->window.rect.y + item->window.rect.h) ||
-        (item->window.flags & WINDOW_HASFOCUS) == 0 ||
-        item->cvar == NULL) {
+    if (!Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) || !(item->window.flags & WINDOW_HASFOCUS) || !item->cvar) {
         return qfalse;
     }
-    if (key != K_MOUSE1 && key != K_ENTER &&
-        key != K_MOUSE2 && key != K_MOUSE3) {
+    if (key != K_MOUSE1 && key != K_ENTER && key != K_MOUSE2 && key != K_MOUSE3) {
         return qfalse;
     }
 
@@ -159,10 +127,10 @@ qboolean Item_Multi_HandleKey(itemDef_t *item, int32_t key)
         }
     }
 
-    if (multi->strDef != 0) {
-        DC->setCVar(item->cvar, multi->cvarStr[current]);
+    if (multiPtr->strDef) {
+        DC->setCVar(item->cvar, multiPtr->cvarStr[current]);
     } else {
-        const float value = multi->cvarValue[current];
+        const float value = multiPtr->cvarValue[current];
         const int32_t integerValue =
             coduo_fp_to_i32_extended((WIDE_FLOAT)value);
 
@@ -177,48 +145,36 @@ qboolean Item_Multi_HandleKey(itemDef_t *item, int32_t key)
 
 void Item_Multi_Paint(itemDef_t *item)
 {
-    vec4_t color;
-    const char *setting;
+    vec4_t newColor, lowLight;
+    const char *text = "";
     float x;
-    const uint32_t focusBits =
-        (uint32_t)item->window.flags & WINDOW_HASFOCUS;
+    float fraction;
     menuDef_t *parent = item->parent;
-    displayContextDef_t *display;
 
-    if (focusBits != 0u) {
-        vec4_t dimmed;
-        float fraction;
-        int32_t component;
-        int32_t pulseStep;
-
-        for (component = 0; component < 4; ++component) {
-            dimmed[component] = parent->focusColor[component] * 0.8f;
-        }
-        display = DC;
-        pulseStep = display->realTime / UI_MULTI_PULSE_PERIOD;
-        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)pulseStep) + 1.0L) *
-                           0.5L);
-        LerpColor(color, parent->focusColor, dimmed, fraction);
+    if (item->window.flags & WINDOW_HASFOCUS) {
+        lowLight[0] = parent->focusColor[0] * 0.8f;
+        lowLight[1] = parent->focusColor[1] * 0.8f;
+        lowLight[2] = parent->focusColor[2] * 0.8f;
+        lowLight[3] = parent->focusColor[3] * 0.8f;
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)(DC->realTime / UI_MULTI_PULSE_PERIOD)) + 1.0L) * 0.5L);
+        LerpColor(newColor, parent->focusColor, lowLight, fraction);
     } else {
-        color[0] = item->window.foreColor[0];
-        color[1] = item->window.foreColor[1];
-        color[2] = item->window.foreColor[2];
-        color[3] = item->window.foreColor[3];
+        newColor[0] = item->window.foreColor[0];
+        newColor[1] = item->window.foreColor[1];
+        newColor[2] = item->window.foreColor[2];
+        newColor[3] = item->window.foreColor[3];
     }
 
-    setting = Item_Multi_Setting(item);
-    if (setting[0] == '@') {
-        display = DC;
-        setting = display->getLocalizedString(setting + 1);
+    text = Item_Multi_Setting(item);
+    if (*text == '@') {
+        text = DC->getLocalizedString(text + 1);
     }
-    if (item->text != NULL) {
+
+    if (item->text) {
         Item_Text_Paint(item);
-        x = (float)((WIDE_FLOAT)item->textRect.w +
-                    (WIDE_FLOAT)item->textRect.x + UI_MULTI_VALUE_GAP);
+        x = (float)((WIDE_FLOAT)item->textRect.w + (WIDE_FLOAT)item->textRect.x + UI_MULTI_VALUE_GAP);
     } else {
         x = item->textRect.x;
     }
-    display = DC;
-    display->drawText(x, item->textRect.y, item->font, item->textscale,
-                      color, setting, 0, 0, item->textStyle);
+    DC->drawText(x, item->textRect.y, item->font, item->textscale, newColor, text, 0, 0, item->textStyle);
 }

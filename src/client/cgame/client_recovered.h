@@ -5785,6 +5785,23 @@ void CG_GetEntityOrientation(int32_t effectIndex, vec3_t outOrigin, axis_t outAx
  */
 void CG_ScrollScoreboardDown(void);
 
+/* CG_ScoreboardDisplayed (0x30037e20) reports cg.showScores, and
+ * CG_ScrollScoreboardUp (0x30037e30) scrolls the scoreboard list up by one step,
+ * clamped at 0. CG_NextWeapon_f and CG_PrevWeapon_f call them. */
+qboolean CG_ScoreboardDisplayed(void);
+void CG_ScrollScoreboardUp(void);
+
+/* Small cgame helpers the frame, snapshot and shutdown paths call:
+ * CG_AddLagometerFrameInfo (0x30018a10) records cg.time - latestSnapshotTime in
+ * the lagometer frame ring; CG_SafeDObjFree (0x30016440) releases a client DObj
+ * and clears its cached key and handle; CG_TransitionEntity (0x3003c9a0) copies
+ * nextState to currentState, marks the entity valid and checks its events;
+ * CG_ShutdownFlameChunks (0x30027ab0) frees the flame-chunk pool. */
+void CG_AddLagometerFrameInfo(void);
+void CG_SafeDObjFree(int32_t entityNum);
+void CG_TransitionEntity(centity_t *cent);
+void CG_ShutdownFlameChunks(void);
+
 /*
  * CG_KeyInterceptEvent (0x30032780) — cgame VM key-event handler (dispatched from vmMain
  * at command index 7, called as handler(key, down)). Acts only on key-press

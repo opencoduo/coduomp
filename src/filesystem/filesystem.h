@@ -74,12 +74,12 @@ void FS_BuildOSPath(const char *base, const char *game,
 qboolean FS_DirectoryHasNonDotEntries(const char *path);
 FILE *FS_FileForHandle(int32_t handle);
 qboolean FS_CreatePath(char *osPath);
-void FS_CopyFile(const char *sourceOSPath, char *destOSPath);
+void FS_CopyFile(const char *fromOSPath, char *toOSPath);
 void FS_CopyFileOS(const char *sourceQPath, const char *destQPath);
 void FS_Remove(const char *osPath);
 qboolean FS_FileExists(const char *qpath);
-qboolean FS_SV_FileExists(const char *qpath);
-void FS_SV_Rename(const char *sourceQPath, const char *destQPath);
+qboolean FS_SV_FileExists(const char *file);
+void FS_SV_Rename(const char *from, const char *to);
 /* NOT_FROM_ORIGINAL_SOURCE: explicit-root variants used by the client
  * server-namespace adapter. The original server-facing wrappers below retain
  * fs_homepath as their root. */
@@ -89,7 +89,7 @@ void coduomp_fs_root_rename(const char *root,
                             const char *sourceQPath,
                             const char *destQPath);
 void coduomp_fs_root_remove(const char *root, const char *qpath);
-void FS_Rename(const char *sourceQPath, const char *destQPath);
+void FS_Rename(const char *from, const char *to);
 uint32_t FS_HashFileName(const char *fname, int32_t hashSize);
 qboolean FS_PakIsPure(const pack_t *pack);
 int32_t FS_FileIsInPAK(const char *path, int32_t *checksumOut);
@@ -112,10 +112,10 @@ int32_t FS_filelength(int32_t f);
 void FS_FCloseFile(int32_t f);
 int32_t FS_FOpenFileWrite(const char *qpath);
 int32_t FS_FOpenTextFileWrite(const char *qpath);
-int32_t FS_FOpenFileAppend(const char *qpath);
+int32_t FS_FOpenFileAppend(const char *filename);
 void FS_Printf(int32_t fileHandle, const char *format, ...);
-int32_t FS_SV_FOpenFileRead(const char *qpath, int32_t *handleOut);
-int32_t FS_SV_FOpenFileWrite(const char *qpath);
+int32_t FS_SV_FOpenFileRead(const char *filename, int32_t *fp);
+int32_t FS_SV_FOpenFileWrite(const char *filename);
 int32_t coduomp_fs_root_fopen_file_write(const char *root,
                                          const char *qpath);
 int32_t FS_FilenameCompare(const char *left, const char *right);
@@ -191,10 +191,8 @@ void coduomp_FS_ShutdownPreservingFile(qboolean clearLookupLists,
                                        int32_t preservedHandle);
 void FS_CheckRestrictedDemoPaks(void);
 void FS_ClearPakReferences(qboolean preserveGeneralAndGameReferences);
-void FS_PureServerSetLoadedPaks(
-    const char *checksumText, const char *nameText);
-void FS_PureServerSetReferencedPaks(
-    const char *checksumText, const char *nameText);
+void FS_PureServerSetLoadedPaks(const char *pakSums, const char *pakNames);
+void FS_PureServerSetReferencedPaks(const char *pakSums, const char *pakNames);
 void FS_Dir_f(void);
 void FS_NewDir_f(void);
 void FS_TouchFile_f(void);

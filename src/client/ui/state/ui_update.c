@@ -15,13 +15,12 @@ enum {
 // Exact same-module PPC symbol: UI_Update.
 void UI_Update(const char *name)
 {
-    int32_t value = coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)trap_Cvar_VariableValue(name));
+    int32_t val = coduo_fp_to_i32_extended((WIDE_FLOAT)trap_Cvar_VariableValue(name));
 
     if (name == NULL) {
         return;
     }
-    if (Q_stricmpn("ui_SetName", name, UI_UPDATE_NAME_COMPARE_LIMIT) == 0) {
+    if (Q_stricmp(name, "ui_SetName") == 0) {
         trap_Cvar_Set("name", UI_Cvar_VariableString("ui_Name"));
         return;
     }
@@ -30,35 +29,46 @@ void UI_Update(const char *name)
          * settings at their defaults or the user's explicit cvar values. */
         return;
     }
-    if (Q_stricmpn("ui_GetName", name, UI_UPDATE_NAME_COMPARE_LIMIT) == 0) {
+    if (Q_stricmp(name, "ui_GetName") == 0) {
         trap_Cvar_Set("ui_Name", UI_Cvar_VariableString("name"));
         return;
     }
-    if (Q_stricmpn("r_colorbits", name, UI_UPDATE_NAME_COMPARE_LIMIT) == 0) {
-        if (value == UI_COLOR_BITS_DEFAULT) {
+    if (Q_stricmp(name, "r_colorbits") == 0) {
+        switch (val) {
+        case UI_COLOR_BITS_DEFAULT:
             trap_Cvar_SetValue("r_depthbits", 0.0f);
             trap_Cvar_SetValue("r_stencilbits", 0.0f);
-        } else if (value == UI_COLOR_BITS_16) {
+            break;
+        case UI_COLOR_BITS_16:
             trap_Cvar_SetValue("r_depthbits", 16.0f);
             trap_Cvar_SetValue("r_stencilbits", 0.0f);
-        } else if (value == UI_COLOR_BITS_32) {
+            break;
+        case UI_COLOR_BITS_32:
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
             trap_Cvar_SetValue("r_depthbits", 24.0f);
+            break;
         }
         return;
     }
-    if (Q_stricmpn("r_lodbias", name, UI_UPDATE_NAME_COMPARE_LIMIT) == 0) {
-        if (value == UI_LOD_BIAS_HIGH) {
+    if (Q_stricmp(name, "r_lodbias") == 0) {
+        switch (val) {
+        case UI_LOD_BIAS_HIGH:
             trap_Cvar_SetValue("r_subdivisions", 4.0f);
-        } else if (value == UI_LOD_BIAS_MEDIUM) {
+            break;
+        case UI_LOD_BIAS_MEDIUM:
             trap_Cvar_SetValue("r_subdivisions", 12.0f);
-        } else if (value == UI_LOD_BIAS_LOW) {
+            break;
+        case UI_LOD_BIAS_LOW:
             trap_Cvar_SetValue("r_subdivisions", 20.0f);
+            break;
         }
         return;
     }
-    if (Q_stricmpn("ui_mousePitch", name,
-                   UI_UPDATE_NAME_COMPARE_LIMIT) == 0) {
-        trap_Cvar_SetValue("m_pitch", value == 0 ? 0.022f : -0.022f);
+    if (Q_stricmp(name, "ui_mousePitch") == 0) {
+        if (val == 0) {
+            trap_Cvar_SetValue("m_pitch", 0.022f);
+        } else {
+            trap_Cvar_SetValue("m_pitch", -0.022f);
+        }
     }
 }

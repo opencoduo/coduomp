@@ -51,26 +51,27 @@
 
 void CG_RegisterCvars(void)
 {
+    int32_t i;
+    const cvarTable_t *cv;
+    char var[MAX_STRING_CHARS];
+
     // 3002b1c0..3002b1de: register each cgame cvar from the table.
     // The loop is count-controlled (DEC EDI from 184, JNZ), i.e. a fixed 184-entry
     // walk with stride 0x10.
-    for (int32_t i = 0; i < CG_CVAR_TABLE_COUNT; ++i) {
-        const cvarTable_t *entry = &cg_cvarTable[i];
-        trap_Cvar_Register(entry->vmCvar, entry->cvarName,
-                           entry->defaultString, entry->cvarFlags);
+    for (i = 0, cv = cg_cvarTable; i < CG_CVAR_TABLE_COUNT; i++, cv++) {
+        trap_Cvar_Register(cv->vmCvar, cv->cvarName, cv->defaultString, cv->cvarFlags);
     }
     cgame_compat_register_presentation_cvars();
 
     // 3002b1e0..3002b1fc: read "com_sv_running" into a 0x400 buffer, then Q_atoi it.
-    char svRunning[MAX_STRING_CHARS];
-    trap_Cvar_VariableStringBuffer("sv_running", svRunning, (int32_t)sizeof(svRunning));
+    trap_Cvar_VariableStringBuffer("sv_running", var, (int32_t)sizeof(var));
 
     // 3002b1fc..3002b20d: cgs.localServer = Q_atoi(com_sv_running string).
     // Nonzero when a local server is running; used as the config-values once-guard.
-    cgs.localServer = coduo_crt_atoi(svRunning);
+    cgs.localServer = coduo_crt_atoi(var);
 
     // 3002b201..3002b236: force three per-connection cvars to fixed values.
-    trap_Cvar_Set("cl_stance", "0");        // 3002b201..3002b212
+    trap_Cvar_Set("cl_stance", g_str_zero); // 3002b201..3002b212
     trap_Cvar_Set("cl_run", "1");           // 3002b218..3002b224
     trap_Cvar_Set("cg_objectiveText", "");  // 3002b22a..3002b236
 }

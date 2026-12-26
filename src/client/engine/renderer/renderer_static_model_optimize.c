@@ -182,8 +182,8 @@ qboolean R_OptimizeSModelSurfATI(renderer_static_model_surface_t *surface)
 
     const renderer_static_vertex_memory_base_t bufferBase =
         surface->storageSource == R_STATIC_VERTEX_MEMORY_PRIMARY
-            ? tr.staticVertexMemoryPrimary
-            : tr.staticVertexMemorySecondary;
+            ? tr.staticVertexMemoryPrimary.base
+            : tr.staticVertexMemorySecondary.base;
     surface->optimized.atiObjectBuffer = bufferBase.atiObjectBuffer;
     surface->storageSource = R_STATIC_VERTEX_MEMORY_HUNK;
 

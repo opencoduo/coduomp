@@ -37,6 +37,9 @@ static uint8_t coduomp_contrast_channel(int32_t value)
  * recovered provider. */
 void R_SetColorMappings(void)
 {
+    int32_t i;
+    int32_t j;
+
     tr.overbrightBits = 0;
     if (coduomp_gamma_output_available() != qfalse &&
         glConfig.isFullscreen && r_overBrightBits->integer != 0) {
@@ -98,15 +101,13 @@ void R_SetColorMappings(void)
             coduomp_contrast_channel(gammaOverbrightValue);
     }
 
-    for (int32_t input = 0; input < 256; ++input) {
+    for (i = 0; i < 256; i++) {
         /* 0x0050a801..0x0050a808 truncates the unstored x87 product with
          * _ftol2 and keeps the low dword of its signed-qword result. */
-        int32_t intensityValue =
-            coduo_fp_to_i32_extended((WIDE_FLOAT)input * r_intensity->value);
-
-        if (intensityValue > 255)
-            intensityValue = 255;
-        s_intensitytable[input] = (uint8_t)intensityValue;
+        j = coduo_fp_to_i32_extended((WIDE_FLOAT)i * r_intensity->value);
+        if (j > 255)
+            j = 255;
+        s_intensitytable[i] = (uint8_t)j;
     }
 
     const qboolean nativeGammaBeforeSet =

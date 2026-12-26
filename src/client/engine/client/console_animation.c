@@ -20,14 +20,14 @@ void Con_RunConsole(void)
             (WIDE_FLOAT)cls.realFrametime * con_conspeed->value *
             CON_MSEC_TO_SECONDS;
         con.displayFrac = (float)(con.displayFrac - animationStep);
-        if (con.displayFrac < con.finalFrac)
+        if (con.finalFrac > con.displayFrac)
             con.displayFrac = con.finalFrac;
     } else if (con.finalFrac > con.displayFrac) {
         const WIDE_FLOAT animationStep =
             (WIDE_FLOAT)cls.realFrametime * con_conspeed->value *
             CON_MSEC_TO_SECONDS;
         con.displayFrac = (float)(con.displayFrac + animationStep);
-        if (con.displayFrac > con.finalFrac)
+        if (con.finalFrac < con.displayFrac)
             con.displayFrac = con.finalFrac;
     }
 }

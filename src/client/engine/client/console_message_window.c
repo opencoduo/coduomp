@@ -195,10 +195,12 @@ void Con_UpdateNotifyLine(console_message_destination_t destination,
 void Con_Linefeed(console_message_destination_t destination,
                   int32_t messageTime)
 {
+    int32_t i;
+
     Con_UpdateNotifyLine(destination, qtrue, messageTime);
 
     con.lineCursor = 0;
-    ++con.currentLine;
+    con.currentLine++;
     /* COMPATIBILITY_PATCH (NOT_FROM_ORIGINAL_SOURCE): follow new output until
      * the user explicitly backscrolls. Equality alone cannot express this
      * because the stock error path also offsets displayLine internally. */
@@ -211,8 +213,6 @@ void Con_Linefeed(console_message_destination_t destination,
         con.displayLine = (int32_t)(
             (uint32_t)con.currentLine - (uint32_t)con.totalLines + 1u);
     }
-
-    const int32_t row = con.currentLine % con.totalLines;
-    for (int32_t column = 0; column < con.lineWidth; ++column)
-        con.text[row * con.lineWidth + column] = CON_EMPTY_TEXT_CELL;
+    for (i = 0; i < con.lineWidth; i++)
+        con.text[(con.currentLine % con.totalLines) * con.lineWidth + i] = CON_EMPTY_TEXT_CELL;
 }

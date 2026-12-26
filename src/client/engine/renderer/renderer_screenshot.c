@@ -153,6 +153,8 @@ static void JpegTermDestination(j_compress_ptr compressor)
 static void jpegDest(j_compress_ptr compressor, JOCTET *buffer,
                      size_t capacity)
 {
+    renderer_jpeg_destination_t *destination;
+
     if (compressor->dest == NULL) {
         compressor->dest =
             (struct jpeg_destination_mgr *)(*compressor->mem->alloc_small)(
@@ -160,8 +162,7 @@ static void jpegDest(j_compress_ptr compressor, JOCTET *buffer,
                 sizeof(renderer_jpeg_destination_t));
     }
 
-    renderer_jpeg_destination_t *destination =
-        (renderer_jpeg_destination_t *)compressor->dest;
+    destination = (renderer_jpeg_destination_t *)compressor->dest;
     destination->callbacks.init_destination = JpegInitDestination;
     destination->callbacks.empty_output_buffer = JpegEmptyOutputBuffer;
     destination->callbacks.term_destination = JpegTermDestination;
@@ -929,10 +930,11 @@ void R_TakeScreenshot(int32_t x, int32_t y,
                       const char *fileName)
 {
     uint32_t allocationSize;
-    int32_t fileSize;
-    int32_t byteOffset;
     uint8_t *tga;
     uint8_t *pixels;
+    int32_t i;
+    int32_t c;
+    uint8_t temp;
 
     /* The original reserves a full-screen RGB payload even when the requested
      * rectangle is smaller. Preserve its exact multiply/add ordering. */
@@ -961,16 +963,11 @@ void R_TakeScreenshot(int32_t x, int32_t y,
         qglReadBuffer(GL_BACK);
     }
 
-    fileSize = (int32_t)(
-        ((uint32_t)width * (uint32_t)height +
-         TGA_HEADER_SIZE / TGA_BYTES_PER_PIXEL) * TGA_BYTES_PER_PIXEL);
-    for (byteOffset = TGA_HEADER_SIZE;
-         byteOffset < fileSize;
-         byteOffset += TGA_BYTES_PER_PIXEL) {
-        const uint8_t red = tga[byteOffset];
-
-        tga[byteOffset] = tga[byteOffset + 2];
-        tga[byteOffset + 2] = red;
+    c = (int32_t)(((uint32_t)width * (uint32_t)height + TGA_HEADER_SIZE / TGA_BYTES_PER_PIXEL) * TGA_BYTES_PER_PIXEL);
+    for (i = TGA_HEADER_SIZE; i < c; i += TGA_BYTES_PER_PIXEL) {
+        temp = tga[i];
+        tga[i] = tga[i + 2];
+        tga[i + 2] = temp;
     }
 
     if (tr.overbrightBits > 0 &&
@@ -981,7 +978,7 @@ void R_TakeScreenshot(int32_t x, int32_t y,
         R_GammaCorrect(pixels, gammaByteCount);
     }
 
-    ri.FS_WriteFile(fileName, tga, fileSize);
+    ri.FS_WriteFile(fileName, tga, c);
     ri.Hunk_FreeTempMemory(tga);
 }
 

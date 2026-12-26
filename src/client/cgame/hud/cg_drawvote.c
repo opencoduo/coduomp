@@ -36,39 +36,42 @@ enum {
 
 void CG_DrawVote(void)
 {
-    int32_t initialNow = cg.time;
-    int32_t initialComplaintEnd = cgs.complaintEndTime;
+    const char *s;
+    const char *yes;
+    const char *no;
+    char str1[256];
+    char str2[256];
     float color[4] = {1.0f, 1.0f, 0.0f, 1.0f};
-    char yesKey[256];
-    char noKey[256];
+    int32_t sec;
     char *binding;
+    int32_t voteNo;
+    int32_t voteYes;
 
     /* 0x3001b7f0..0x3001b893 skips only the binding construction when the
-     * entry snapshots say that neither display is active. It does not return:
+     * entry reads say that neither display is active. It does not return:
      * both timing globals are read again at 0x3001b89a. */
-    if (initialComplaintEnd > initialNow || cgs.voteTime != 0) {
+    if (cgs.complaintEndTime > cg.time || cgs.voteTime) {
         /* Both complaint and ordinary vote text can show the current yes/no
          * bindings. The DLL uses CRT strncpy(count=255) followed by an explicit
          * byte-255 NUL. */
-        if (GetKeyBindingLocalizedString("vote yes", &binding) != 0) {
-            strncpy(yesKey, binding, 255);
+        if (GetKeyBindingLocalizedString("vote yes", &binding)) {
+            strncpy(str1, binding, 255);
         } else {
-            strncpy(yesKey, "vote yes", 255);
+            strncpy(str1, "vote yes", 255);
         }
-        yesKey[255] = '\0';
+        str1[255] = '\0';
 
-        if (GetKeyBindingLocalizedString("vote no", &binding) != 0) {
-            strncpy(noKey, binding, 255);
+        if (GetKeyBindingLocalizedString("vote no", &binding)) {
+            strncpy(str2, binding, 255);
         } else {
-            strncpy(noKey, "vote no", 255);
+            strncpy(str2, "vote no", 255);
         }
-        noKey[255] = '\0';
+        str2[255] = '\0';
     }
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (cgs.complaintEndTime > cg.time) {
         const char *statusToken = NULL;
-        const char *text;
 
         switch (cgs.complaintClientNum) {
         case CG_COMPLAINT_STATUS_FILED:
@@ -87,16 +90,13 @@ void CG_DrawVote(void)
             break;
         }
 
-        if (statusToken != NULL) {
-            text = CG_SafeTranslateString_Internal("cgame", statusToken);
-            if (text != NULL) {
+        if (statusToken) {
+            s = CG_SafeTranslateString(statusToken);
+            if (s) {
                 /* This one status leg calls the syscall pointer directly at
                  * 0x3001b92c; the other four draw sites call the wrapper at
                  * 0x3003de30. Preserve the distinct call target. */
-                cgame_syscall(CG_R_TEXT_PAINT,
-                              CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(200.0f), 0,
-                              CG_FloatBits(0.20833333f), (intptr_t)color,
-                              (intptr_t)text, 0, 0, CG_VOTE_TEXT_STYLE);
+                cgame_syscall(CG_R_TEXT_PAINT, CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(200.0f), 0, CG_FloatBits(0.20833333f), (intptr_t)color, (intptr_t)s, 0, 0, CG_VOTE_TEXT_STYLE);
             }
             /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
             return;
@@ -105,63 +105,47 @@ void CG_DrawVote(void)
         int32_t validityClientNum = cgs.complaintClientNum;
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         if ((uint32_t)validityClientNum >= MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_DrawVote: invalid complaint client number "
-                      "%i",
-                      validityClientNum);
+            Com_Error(ERR_DROP, "\x15" "CG_DrawVote: invalid complaint client number " "%i", validityClientNum);
             return;
         }
-        clientInfo_t *validityClient = &bgs.clientinfo[validityClientNum];
-        if (validityClient->infoValid == 0) {
+        if (!bgs.clientinfo[validityClientNum].infoValid) {
             return;
         }
 
         /* 0x3001b960 translates first, then 0x3001b96f reloads the possibly
          * callback-mutated client number and repeats the target-width IMUL. */
-        const char *teamkillFormat =
-            CG_SafeTranslateString_Internal("cgame", "CGAME_COMPLAINTTEAMKILLFILE");
+        const char *teamkillFormat = CG_SafeTranslateString("CGAME_COMPLAINTTEAMKILLFILE");
         int32_t nameClientNum = cgs.complaintClientNum;
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         if ((uint32_t)nameClientNum >= MAX_CLIENTS) {
-            Com_Error(ERR_DROP,
-                      "\x15" "CG_DrawVote: invalid complaint client number "
-                      "%i after localization",
-                      nameClientNum);
+            Com_Error(ERR_DROP, "\x15" "CG_DrawVote: invalid complaint client number " "%i after localization", nameClientNum);
             return;
         }
-        clientInfo_t *nameClient = &bgs.clientinfo[nameClientNum];
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        if (client_compat_validate_format_signature(teamkillFormat, "s") ==
-            qfalse) {
+        if (!client_compat_validate_format_signature(teamkillFormat, "s")) {
             Com_Printf("WARNING: rejected invalid complaint format\n");
-            text = teamkillFormat;
+            s = teamkillFormat;
         } else {
-            text = va(teamkillFormat, nameClient->name);
+            s = va(teamkillFormat, bgs.clientinfo[nameClientNum].name);
         }
-        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(200.0f), 0,
-                  CG_FloatBits(0.20833333f), (intptr_t)color,
-                  (intptr_t)text, 0, 0, CG_VOTE_TEXT_STYLE);
+        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(200.0f), 0, CG_FloatBits(0.20833333f), (intptr_t)color, (intptr_t)s, 0, 0, CG_VOTE_TEXT_STYLE);
 
-        /* 0x3001b9ae/0x3001b9b6: va() receives BOTH yesKey and noKey (PUSH noKey then
-         * yesKey); the format has two %s. A prior pass passed only yesKey. */
-        const char *const pressFormat =
-            CG_SafeTranslateString_Internal("cgame", "CGAME_PRESSYESNO");
-        if (client_compat_validate_format_signature(pressFormat, "ss") ==
-            qfalse) {
+        /* 0x3001b9ae/0x3001b9b6: va() receives BOTH str1 and str2 (PUSH str2 then
+         * str1); the format has two %s. A prior pass passed only str1. */
+        const char *const pressFormat = CG_SafeTranslateString("CGAME_PRESSYESNO");
+        if (!client_compat_validate_format_signature(pressFormat, "ss")) {
             Com_Printf("WARNING: rejected invalid vote-key format\n");
-            text = pressFormat;
+            s = pressFormat;
         } else {
-            text = va(pressFormat, yesKey, noKey);
+            s = va(pressFormat, str1, str2);
         }
-        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(210.0f), 0,
-                  CG_FloatBits(0.20833333f), (intptr_t)color,
-                  (intptr_t)text, 0, 0, CG_VOTE_TEXT_STYLE);
+        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(210.0f), 0, CG_FloatBits(0.20833333f), (intptr_t)color, (intptr_t)s, 0, 0, CG_VOTE_TEXT_STYLE);
         return;
     }
 
     /* 0x3001ba02..0x3001ba08: without an active vote the target returns before
      * clearing voteModified, playing the alert, or querying milliseconds. */
-    if (cgs.voteTime == 0) {
+    if (!cgs.voteTime) {
         return;
     }
 
@@ -176,52 +160,35 @@ void CG_DrawVote(void)
         cgame_compat_play_local_sound_alias(soundClientNum, soundOrigin, talkSound);
     }
 
-    {
-        int32_t milliseconds = coduo_int32_from_bits(
-            (uint32_t)cgame_syscall(CG_MILLISECONDS));
-        int32_t delta = coduo_int32_from_bits(
-            (uint32_t)cgs.voteTime - (uint32_t)milliseconds);
-        int32_t seconds = delta / 1000;
-        qboolean keysHidden;
-        const char *voteLabel;
-        const char *yesLabel;
-        const char *noLabel;
-        const char *text;
-
-        if (seconds < 0) {
-            if (seconds < -2) {
-                return;
-            }
-            seconds = 0;
+    sec = coduo_int32_from_bits((uint32_t)cgs.voteTime - (uint32_t)trap_Milliseconds()) / 1000;
+    if (sec < 0) {
+        if (sec < -2) {
+            return;
         }
+        sec = 0;
+    }
 
-        /* The entity-state flag is tested at 0x3001ba6f, before either path's
-         * translation/format/draw calls. Do not reload cg.snap after them. */
-        keysHidden = (cg.snap->ps.entityStateFlags &
-                      PS_EFLAG_VOTE_KEYS_HIDDEN) != 0;
-        voteLabel = CG_SafeTranslateString_Internal("cgame", "CGAME_VOTE");
-        text = va("%s(%i):%s", voteLabel, seconds, cgs.voteString);
-        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(200.0f), 0,
-                  CG_FloatBits(0.20833333f), (intptr_t)color,
-                  (intptr_t)text, 0, 0, CG_VOTE_TEXT_STYLE);
-
-        noLabel = CG_SafeTranslateString_Internal("cgame", "CGAME_NO");
-        yesLabel = CG_SafeTranslateString_Internal("cgame", "CGAME_YES");
-        /* Both paths read voteNo before voteYes (0x3001badb/0x3001bae1 and
-         * 0x3001bb56/0x3001bb5d), after both translation calls. */
-        {
-            int32_t voteNo = cgs.voteNo;
-            int32_t voteYes = cgs.voteYes;
-
-            if (keysHidden) {
-                text = va("%s:%i, %s:%i", yesLabel, voteYes, noLabel, voteNo);
-            } else {
-                text = va("%s(%s):%i, %s(%s):%i", yesLabel, yesKey, voteYes,
-                          noLabel, noKey, voteNo);
-            }
-        }
-        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(210.0f), 0,
-                  CG_FloatBits(0.20833333f), (intptr_t)color,
-                  (intptr_t)text, 0, 0, CG_VOTE_TEXT_STYLE);
+    /* The entity-state flag is tested at 0x3001ba6f, before either path's
+     * translation/format/draw calls. Do not reload cg.snap after them.
+     * Both paths read voteNo before voteYes (0x3001badb/0x3001bae1 and
+     * 0x3001bb56/0x3001bb5d), after both translation calls. */
+    if (cg.snap->ps.entityStateFlags & PS_EFLAG_VOTE_KEYS_HIDDEN) {
+        s = va("%s(%i):%s", CG_SafeTranslateString("CGAME_VOTE"), sec, cgs.voteString);
+        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(200.0f), 0, CG_FloatBits(0.20833333f), (intptr_t)color, (intptr_t)s, 0, 0, CG_VOTE_TEXT_STYLE);
+        no = CG_SafeTranslateString("CGAME_NO");
+        yes = CG_SafeTranslateString("CGAME_YES");
+        voteNo = cgs.voteNo;
+        voteYes = cgs.voteYes;
+        s = va("%s:%i, %s:%i", yes, voteYes, no, voteNo);
+        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(210.0f), 0, CG_FloatBits(0.20833333f), (intptr_t)color, (intptr_t)s, 0, 0, CG_VOTE_TEXT_STYLE);
+    } else {
+        s = va("%s(%i):%s", CG_SafeTranslateString("CGAME_VOTE"), sec, cgs.voteString);
+        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(200.0f), 0, CG_FloatBits(0.20833333f), (intptr_t)color, (intptr_t)s, 0, 0, CG_VOTE_TEXT_STYLE);
+        no = CG_SafeTranslateString("CGAME_NO");
+        yes = CG_SafeTranslateString("CGAME_YES");
+        voteNo = cgs.voteNo;
+        voteYes = cgs.voteYes;
+        s = va("%s(%s):%i, %s(%s):%i", yes, str1, voteYes, no, str2, voteNo);
+        trap_R_Text_Paint(CG_FloatBits(CG_VOTE_TEXT_X), CG_FloatBits(210.0f), 0, CG_FloatBits(0.20833333f), (intptr_t)color, (intptr_t)s, 0, 0, CG_VOTE_TEXT_STYLE);
     }
 }

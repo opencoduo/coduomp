@@ -222,9 +222,7 @@ void CL_DeltaEntity(msg_t *message, clSnapshot_t *frame,
                     qboolean unchanged)
 {
     entityState_t *const entity =
-        &cl.parseEntities[
-            (uint32_t)cl.parseEntitySequence &
-            (CODUO_PARSE_RING_COUNT - 1)];
+        &cl.parseEntities[(uint32_t)cl.parseEntitySequence & (CODUO_PARSE_RING_COUNT - 1)];
 
     if (unchanged != qfalse) {
         *entity = *oldEntity;
@@ -301,87 +299,66 @@ static const entityState_t *CL_OldPacketEntity(
 /* Source: CoDUOMP.exe 0x00418150..0x004184d3.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00418150_004184d4.mcode.
  * Name and signature: same-module Mac symbol CL_ParsePacketEntities. */
-void CL_ParsePacketEntities(msg_t *message,
-                            const clSnapshot_t *oldFrame,
-                            clSnapshot_t *newFrame)
+void CL_ParsePacketEntities(msg_t *msg,
+                            const clSnapshot_t *oldframe,
+                            clSnapshot_t *newframe)
 {
-    newFrame->firstEntitySequence = cl.parseEntitySequence;
-    newFrame->numEntities = 0;
+    int32_t newnum;
+    const entityState_t *oldstate;
+    int32_t oldindex, oldnum;
 
-    int32_t oldIndex = 0;
-    const entityState_t *oldEntity =
-        CL_OldPacketEntity(oldFrame, oldIndex);
-    int32_t oldNumber = oldEntity != NULL
-        ? oldEntity->number
-        : CL_PARSE_OLD_NUMBER_END;
+    newframe->firstEntitySequence = cl.parseEntitySequence;
+    newframe->numEntities = 0;
 
-    int32_t newNumber =
-        MSG_ReadBits(message, CL_PACKET_ENTITY_NUMBER_BITS);
-    while (newNumber != CL_PACKET_ENTITY_END) {
-        if (message->readcount > message->cursize) {
-            Com_Error(
-                ERR_DROP,
-                "\x15"
-                "CL_ParsePacketEntities: end of message");
+    oldindex = 0;
+    oldstate = CL_OldPacketEntity(oldframe, oldindex);
+    oldnum = oldstate != NULL ? oldstate->number : CL_PARSE_OLD_NUMBER_END;
+
+    while (1) {
+        newnum = MSG_ReadBits(msg, CL_PACKET_ENTITY_NUMBER_BITS);
+        if (newnum == CL_PACKET_ENTITY_END)
+            break;
+
+        if (msg->readcount > msg->cursize)
+            Com_Error(ERR_DROP, "\x15" "CL_ParsePacketEntities: end of message");
+
+        while (oldnum < newnum) {
+            if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS)
+                Com_Printf("%3i:  unchanged: %i\n", msg->readcount, oldnum);
+            CL_DeltaEntity(msg, newframe, oldnum, oldstate, qtrue);
+
+            oldindex++;
+            oldstate = CL_OldPacketEntity(oldframe, oldindex);
+            oldnum = oldstate != NULL ? oldstate->number : CL_PARSE_OLD_NUMBER_END;
         }
 
-        while (oldNumber < newNumber) {
-            if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS) {
-                Com_Printf("%3i:  unchanged: %i\n",
-                           message->readcount, oldNumber);
-            }
-            CL_DeltaEntity(message, newFrame, oldNumber, oldEntity,
-                           qtrue);
+        if (oldnum == newnum) {
+            if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS)
+                Com_Printf("%3i:  delta: %i\n", msg->readcount, newnum);
+            CL_DeltaEntity(msg, newframe, newnum, oldstate, qfalse);
 
-            ++oldIndex;
-            oldEntity = CL_OldPacketEntity(oldFrame, oldIndex);
-            oldNumber = oldEntity != NULL
-                ? oldEntity->number
-                : CL_PARSE_OLD_NUMBER_END;
-        }
-
-        if (oldNumber == newNumber) {
-            if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS) {
-                Com_Printf("%3i:  delta: %i\n",
-                           message->readcount, newNumber);
-            }
-            CL_DeltaEntity(message, newFrame, newNumber, oldEntity,
-                           qfalse);
-
-            ++oldIndex;
-            oldEntity = CL_OldPacketEntity(oldFrame, oldIndex);
-            oldNumber = oldEntity != NULL
-                ? oldEntity->number
-                : CL_PARSE_OLD_NUMBER_END;
+            oldindex++;
+            oldstate = CL_OldPacketEntity(oldframe, oldindex);
+            oldnum = oldstate != NULL ? oldstate->number : CL_PARSE_OLD_NUMBER_END;
         } else {
-            if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS) {
-                Com_Printf("%3i:  baseline: %i\n",
-                           message->readcount, newNumber);
-            }
-            CL_DeltaEntity(message, newFrame, newNumber,
-                           &cl.entityBaselines[newNumber], qfalse);
+            if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS)
+                Com_Printf("%3i:  baseline: %i\n", msg->readcount, newnum);
+            CL_DeltaEntity(msg, newframe, newnum, &cl.entityBaselines[newnum], qfalse);
         }
-
-        newNumber =
-            MSG_ReadBits(message, CL_PACKET_ENTITY_NUMBER_BITS);
     }
 
-    while (oldNumber != CL_PARSE_OLD_NUMBER_END) {
-        if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS) {
-            Com_Printf("%3i:  unchanged: %i\n",
-                       message->readcount, oldNumber);
-        }
-        CL_DeltaEntity(message, newFrame, oldNumber, oldEntity, qtrue);
+    while (oldnum != CL_PARSE_OLD_NUMBER_END) {
+        if (cl_shownet->integer == CL_SHOWNET_PACKET_DELTAS)
+            Com_Printf("%3i:  unchanged: %i\n", msg->readcount, oldnum);
+        CL_DeltaEntity(msg, newframe, oldnum, oldstate, qtrue);
 
-        ++oldIndex;
-        oldEntity = CL_OldPacketEntity(oldFrame, oldIndex);
-        oldNumber = oldEntity != NULL
-            ? oldEntity->number
-            : CL_PARSE_OLD_NUMBER_END;
+        oldindex++;
+        oldstate = CL_OldPacketEntity(oldframe, oldindex);
+        oldnum = oldstate != NULL ? oldstate->number : CL_PARSE_OLD_NUMBER_END;
     }
 
-    if (cl_shownuments->integer != 0)
-        Com_Printf("Entities in packet: %i\n", newFrame->numEntities);
+    if (cl_shownuments->integer)
+        Com_Printf("Entities in packet: %i\n", newframe->numEntities);
 }
 
 static const clientState_t *CL_OldPacketClient(
@@ -489,123 +466,104 @@ void CL_ParsePacketClients(msg_t *message,
  * the 32-entry snapshot ring prove the retained native layout. */
 void CL_ParseSnapshot(msg_t *message)
 {
-    clSnapshot_t newSnapshot = {0};
-    const clSnapshot_t *oldSnapshot = NULL;
+    const clSnapshot_t *old;
+    clSnapshot_t newSnap;
+    int32_t deltaNum;
+    int32_t oldMessageNum;
+    int32_t i;
+    int32_t packetNum;
 
-    newSnapshot.serverCommandSequence = clc.serverCommandSequence;
-    newSnapshot.serverTime = MSG_ReadLong(message);
-    newSnapshot.messageNum = clc.serverMessageSequence;
+    memset(&newSnap, 0, sizeof(newSnap));
 
-    const int32_t deltaDistance = MSG_ReadByte(message);
-    if (deltaDistance == 0) {
-        newSnapshot.deltaNum = -1;
+    newSnap.serverCommandSequence = clc.serverCommandSequence;
+    newSnap.serverTime = MSG_ReadLong(message);
+    newSnap.messageNum = clc.serverMessageSequence;
+
+    deltaNum = MSG_ReadByte(message);
+    if (!deltaNum) {
+        newSnap.deltaNum = -1;
     } else {
-        newSnapshot.deltaNum = (int32_t)(
-            (uint32_t)newSnapshot.messageNum -
-            (uint32_t)deltaDistance);
+        newSnap.deltaNum = (int32_t)((uint32_t)newSnap.messageNum - (uint32_t)deltaNum);
     }
-    newSnapshot.snapFlags = (uint32_t)MSG_ReadByte(message);
+    newSnap.snapFlags = (uint32_t)MSG_ReadByte(message);
 
-    if (newSnapshot.deltaNum <= 0) {
+    if (newSnap.deltaNum <= 0) {
+        old = NULL;
         clc.demoWaiting = qfalse;
-        newSnapshot.valid = qtrue;
+        newSnap.valid = qtrue;
     } else {
-        oldSnapshot =
-            &cl.snapshots[
-                (uint32_t)newSnapshot.deltaNum &
-                CL_SNAPSHOT_BACKUP_MASK];
+        old = &cl.snapshots[(uint32_t)newSnap.deltaNum & CL_SNAPSHOT_BACKUP_MASK];
 
         /* On every failure branch the stale ring entry remains the delta
          * parent so the message stream is still consumed record for record;
          * valid stays qfalse and the finished frame is discarded below
          * (0x0041897a..0x004189eb keep ESI, only the success paths reach the
          * valid store at 0x00418922). */
-        if (oldSnapshot->valid == qfalse) {
-            Com_Printf(
-                "Delta from invalid frame (not supposed to happen!).\n");
-        } else if (oldSnapshot->messageNum != newSnapshot.deltaNum) {
+        if (!old->valid) {
+            Com_Printf("Delta from invalid frame (not supposed to happen!).\n");
+        } else if (old->messageNum != newSnap.deltaNum) {
             Com_DPrintf("Delta frame too old.\n");
-        } else if (
-            (int32_t)((uint32_t)cl.parseEntitySequence -
-                      (uint32_t)oldSnapshot->firstEntitySequence) >
-            CODUO_PARSE_RING_COUNT -
-                CL_SNAPSHOT_PARSE_SAFETY_MARGIN) {
+        } else if ((int32_t)((uint32_t)cl.parseEntitySequence - (uint32_t)old->firstEntitySequence) >
+                   CODUO_PARSE_RING_COUNT - CL_SNAPSHOT_PARSE_SAFETY_MARGIN) {
             Com_DPrintf("Delta parseEntitiesNum too old.\n");
-        } else if (
-            (int32_t)((uint32_t)cl.parseClientSequence -
-                      (uint32_t)oldSnapshot->firstClientSequence) >
-            CODUO_PARSE_RING_COUNT -
-                CL_SNAPSHOT_PARSE_SAFETY_MARGIN) {
+        } else if ((int32_t)((uint32_t)cl.parseClientSequence - (uint32_t)old->firstClientSequence) >
+                   CODUO_PARSE_RING_COUNT - CL_SNAPSHOT_PARSE_SAFETY_MARGIN) {
             Com_DPrintf("Delta parseClientsNum too old.\n");
         } else {
-            newSnapshot.valid = qtrue;
+            newSnap.valid = qtrue;
         }
     }
 
     SHOWNET(message, "playerstate");
-    MSG_ReadDeltaPlayerstate(
-        message,
-        oldSnapshot != NULL ? &oldSnapshot->ps : NULL,
-        &newSnapshot.ps);
+    if (old) {
+        MSG_ReadDeltaPlayerstate(message, &old->ps, &newSnap.ps);
+    } else {
+        MSG_ReadDeltaPlayerstate(message, NULL, &newSnap.ps);
+    }
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if ((uint32_t)newSnapshot.ps.psClientNum >=
+    if ((uint32_t)newSnap.ps.psClientNum >=
         (uint32_t)MAX_CLIENTS) {
         Com_Error(ERR_DROP,
                   "\x15" "CL_ParseSnapshot: invalid player client number %i",
-                  newSnapshot.ps.psClientNum);
+                  newSnap.ps.psClientNum);
         return;
     }
 
     SHOWNET(message, "packet entities");
-    CL_ParsePacketEntities(message, oldSnapshot, &newSnapshot);
+    CL_ParsePacketEntities(message, old, &newSnap);
 
     SHOWNET(message, "packet clients");
-    CL_ParsePacketClients(message, oldSnapshot, &newSnapshot);
+    CL_ParsePacketClients(message, old, &newSnap);
 
     /* 0x00418a62 tests the frame dword at +0x00 (valid) before the argument
      * pop; a frame parsed against a lost or aged delta parent is dropped
      * here without touching cl.snap or the snapshot ring. */
-    if (newSnapshot.valid == qfalse)
+    if (!newSnap.valid)
         return;
 
-    int32_t invalidateMessageNum = cl.snap.messageNum + 1;
-    if ((int32_t)((uint32_t)newSnapshot.messageNum -
-                  (uint32_t)invalidateMessageNum) >=
-        CODUO_SNAPSHOT_BACKUP_COUNT) {
-        invalidateMessageNum =
-            newSnapshot.messageNum -
-            (CODUO_SNAPSHOT_BACKUP_COUNT - 1);
+    oldMessageNum = cl.snap.messageNum + 1;
+    if ((int32_t)((uint32_t)newSnap.messageNum - (uint32_t)oldMessageNum) >= CODUO_SNAPSHOT_BACKUP_COUNT) {
+        oldMessageNum = newSnap.messageNum - (CODUO_SNAPSHOT_BACKUP_COUNT - 1);
     }
-    while (invalidateMessageNum < newSnapshot.messageNum) {
-        cl.snapshots[
-            (uint32_t)invalidateMessageNum &
-            CL_SNAPSHOT_BACKUP_MASK].valid = qfalse;
-        ++invalidateMessageNum;
+    for (; oldMessageNum < newSnap.messageNum; oldMessageNum++) {
+        cl.snapshots[(uint32_t)oldMessageNum & CL_SNAPSHOT_BACKUP_MASK].valid = qfalse;
     }
 
     cl.previousSnapshotServerTime = cl.snap.serverTime;
-    cl.snap = newSnapshot;
+    cl.snap = newSnap;
     cl.snap.ping = CL_SNAPSHOT_DEFAULT_PING;
 
-    int32_t packetSequence = clc.netchan.outgoingSequence - 1;
-    for (int32_t packetAge = 0;
-         packetAge < CODUO_SNAPSHOT_BACKUP_COUNT;
-         ++packetAge, --packetSequence) {
-        const clOutPacket_t *const packet =
-            &cl.outPackets[
-                (uint32_t)packetSequence &
-                CL_SNAPSHOT_BACKUP_MASK];
-        if (cl.snap.ps.commandTime >= packet->lastCommandTime) {
+    for (i = 0; i < CODUO_SNAPSHOT_BACKUP_COUNT; i++) {
+        packetNum = (int32_t)(((uint32_t)clc.netchan.outgoingSequence - 1u - (uint32_t)i) & CL_SNAPSHOT_BACKUP_MASK);
+        if (cl.snap.ps.commandTime >= cl.outPackets[packetNum].lastCommandTime) {
             /* The receive and send timestamps share the unscaled frame clock. */
-            cl.snap.ping = (int32_t)((uint32_t)cls.realTime - (uint32_t)packet->sendRealTime);
+            cl.snap.ping = (int32_t)((uint32_t)cls.realTime - (uint32_t)cl.outPackets[packetNum].sendRealTime);
             break;
         }
     }
 
-    cl.snapshots[
-        (uint32_t)cl.snap.messageNum &
-        CL_SNAPSHOT_BACKUP_MASK] = cl.snap;
+    cl.snapshots[(uint32_t)cl.snap.messageNum & CL_SNAPSHOT_BACKUP_MASK] = cl.snap;
 
     if (cl_shownet->integer == CL_SHOWNET_SNAPSHOT_DETAILS) {
         Com_Printf("   snapshot:%i  delta:%i  ping:%i\n",
@@ -623,8 +581,8 @@ void CL_ParseSnapshot(msg_t *message)
 void CL_ParseGamestate(msg_t *message)
 {
     Con_Close();
-    CL_ClearState();
     clc.connectPacketCount = 0;
+    CL_ClearState();
 
     clc.serverCommandSequence = MSG_ReadLong(message);
     cl.gameState.dataCount = CL_GAMESTATE_STRING_DATA_START;
@@ -759,103 +717,78 @@ void CL_ParseDownload(msg_t *message)
 {
     uint8_t blockData[CL_SERVER_MESSAGE_MAX_BYTES];
     const int32_t blockNumber = MSG_ReadShort(message);
+    int32_t blockLength;
 
     if (blockNumber == -1) {
-        if (clc.wwwDownloadActive != qfalse) {
+        if (!clc.wwwDownloadActive) {
+            char localTempPath[MAX_OSPATH];
+
+            Q_strncpyz(cls.staticDownload.originalDownloadName, cls.staticDownload.downloadName,
+                       (int32_t)sizeof(cls.staticDownload.originalDownloadName));
+            Q_strncpyz(cls.staticDownload.downloadName, MSG_ReadString(message),
+                       (int32_t)sizeof(cls.staticDownload.downloadName));
+            clc.downloadSize = MSG_ReadLong(message);
+            clc.downloadFlags = MSG_ReadLong(message);
+
+            if (clc.downloadFlags & CL_WWW_DOWNLOAD_OPEN_URL) {
+                /* NOT_FROM_ORIGINAL_SOURCE: ordinary package redirects remain
+                 * downloads; only the selected update service may delegate a
+                 * target to the host URL handler. */
+                if (autoupdateStarted == qfalse ||
+                    NET_CompareAdrSigned(
+                        &clc.serverAddress, &cls.autoUpdateServer) != 0) {
+                    Com_Printf(
+                        "Refusing external open for package download\n");
+                    CL_AddReliableCommand("wwwdl fail");
+                    clc.wwwDownloadAborting = qtrue;
+                    return;
+                }
+                Sys_OpenURL(cls.staticDownload.downloadName, qtrue);
+                Cbuf_AddText("quit\n");
+                CL_AddReliableCommand("wwwdl bbl8r");
+                clc.wwwDownloadAborting = qtrue;
+                return;
+            }
+
+            Cvar_SetValue("cl_downloadSize", (float)clc.downloadSize);
+            Com_DPrintf("Server redirected download: %s\n", cls.staticDownload.downloadName);
+            clc.wwwDownloadActive = qtrue;
+            CL_AddReliableCommand("wwwdl ack");
+
+            if (strstr(clc.badChecksumList, va("@%s", cls.staticDownload.originalDownloadName))) {
+                Com_Printf("refusing redirect to %s by server (bad checksum)\n", cls.staticDownload.downloadName);
+                CL_AddReliableCommand("wwwdl fail");
+                clc.wwwDownloadAborting = qtrue;
+                return;
+            }
+
+            if (coduomp_server_namespace_build_download_path(
+                    cls.staticDownload.downloadTempName,
+                    localTempPath, sizeof(localTempPath)) == qfalse) {
+                CL_AddReliableCommand("wwwdl fail");
+                clc.wwwDownloadAborting = qtrue;
+                Com_Printf("Refusing invalid redirected download path\n");
+                return;
+            }
+            Q_strncpyz(cls.staticDownload.downloadTempName, localTempPath,
+                       (int32_t)sizeof(cls.staticDownload.downloadTempName));
+            if (!DL_BeginDownload(cls.staticDownload.downloadTempName, cls.staticDownload.downloadName)) {
+                CL_AddReliableCommand("wwwdl fail");
+                clc.wwwDownloadAborting = qtrue;
+                Com_Printf("Failed to initialize download for '%s'\n", cls.staticDownload.downloadName);
+            }
+
+            if (clc.downloadFlags & CL_WWW_DOWNLOAD_DISCONNECT) {
+                CL_AddReliableCommand("wwwdl bbl8r");
+                cls.wwwDownloadDisconnected = qtrue;
+            }
+            return;
+        } else {
             (void)MSG_ReadString(message);
             (void)MSG_ReadLong(message);
             (void)MSG_ReadLong(message);
             return;
         }
-
-        strncpy(
-            cls.staticDownload.originalDownloadName,
-            cls.staticDownload.downloadName,
-            sizeof(cls.staticDownload.originalDownloadName) - 1);
-        cls.staticDownload.originalDownloadName[
-            sizeof(cls.staticDownload.originalDownloadName) - 1] = '\0';
-
-        const char *const redirectedUrl = MSG_ReadString(message);
-        strncpy(
-            cls.staticDownload.downloadName, redirectedUrl,
-            sizeof(cls.staticDownload.downloadName) - 1);
-        cls.staticDownload.downloadName[
-            sizeof(cls.staticDownload.downloadName) - 1] = '\0';
-
-        clc.downloadSize = MSG_ReadLong(message);
-        clc.downloadFlags = MSG_ReadLong(message);
-
-        if ((clc.downloadFlags & CL_WWW_DOWNLOAD_OPEN_URL) != 0) {
-            /* NOT_FROM_ORIGINAL_SOURCE: ordinary package redirects remain
-             * downloads; only the selected update service may delegate a
-             * target to the host URL handler. */
-            if (autoupdateStarted == qfalse ||
-                NET_CompareAdrSigned(
-                    &clc.serverAddress, &cls.autoUpdateServer) != 0) {
-                Com_Printf(
-                    "Refusing external open for package download\n");
-                CL_AddReliableCommand("wwwdl fail");
-                clc.wwwDownloadAborting = qtrue;
-                return;
-            }
-            Sys_OpenURL(cls.staticDownload.downloadName, qtrue);
-            Cbuf_AddText("quit\n");
-            CL_AddReliableCommand("wwwdl bbl8r");
-            clc.wwwDownloadAborting = qtrue;
-            return;
-        }
-
-        Cvar_SetValue(
-            "cl_downloadSize", (float)clc.downloadSize);
-        Com_DPrintf(
-            "Server redirected download: %s\n",
-            cls.staticDownload.downloadName);
-        clc.wwwDownloadActive = qtrue;
-        CL_AddReliableCommand("wwwdl ack");
-
-        if (strstr(
-                clc.badChecksumList,
-                va("@%s",
-                   cls.staticDownload.originalDownloadName)) != NULL) {
-            Com_Printf(
-                "refusing redirect to %s by server "
-                "(bad checksum)\n",
-                cls.staticDownload.downloadName);
-            CL_AddReliableCommand("wwwdl fail");
-            clc.wwwDownloadAborting = qtrue;
-            return;
-        }
-
-        char localTempPath[MAX_OSPATH];
-        if (coduomp_server_namespace_build_download_path(
-                cls.staticDownload.downloadTempName,
-                localTempPath, sizeof(localTempPath)) == qfalse) {
-            CL_AddReliableCommand("wwwdl fail");
-            clc.wwwDownloadAborting = qtrue;
-            Com_Printf("Refusing invalid redirected download path\n");
-            return;
-        }
-        strncpy(
-            cls.staticDownload.downloadTempName, localTempPath,
-            sizeof(cls.staticDownload.downloadTempName) - 1);
-        cls.staticDownload.downloadTempName[
-            sizeof(cls.staticDownload.downloadTempName) - 1] = '\0';
-        if (DL_BeginDownload(
-                cls.staticDownload.downloadTempName,
-                cls.staticDownload.downloadName) == qfalse) {
-            CL_AddReliableCommand("wwwdl fail");
-            clc.wwwDownloadAborting = qtrue;
-            Com_Printf(
-                "Failed to initialize download for '%s'\n",
-                cls.staticDownload.downloadName);
-        }
-
-        if ((clc.downloadFlags &
-             CL_WWW_DOWNLOAD_DISCONNECT) != 0) {
-            CL_AddReliableCommand("wwwdl bbl8r");
-            cls.wwwDownloadDisconnected = qtrue;
-        }
-        return;
     }
 
     if (blockNumber == 0) {
@@ -869,7 +802,7 @@ void CL_ParseDownload(msg_t *message)
         }
     }
 
-    const int32_t blockLength = MSG_ReadShort(message);
+    blockLength = MSG_ReadShort(message);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if (blockLength < 0) {
         Com_Error(
@@ -924,8 +857,8 @@ void CL_ParseDownload(msg_t *message)
 
     CL_AddReliableCommand(
         va("nextdl %d", clc.downloadBlock));
+    clc.downloadBlock++;
     clc.downloadCount += blockLength;
-    ++clc.downloadBlock;
     Cvar_SetValue(
         "cl_downloadCount", (float)clc.downloadCount);
 
@@ -940,10 +873,8 @@ void CL_ParseDownload(msg_t *message)
             cls.staticDownload.downloadName);
     }
 
-    (void)Cvar_Set2(
-        "cl_downloadName", "", qtrue);
-    cls.staticDownload.downloadName[0] = '\0';
-    cls.staticDownload.downloadTempName[0] = '\0';
+    cls.staticDownload.downloadTempName[0] = cls.staticDownload.downloadName[0] = '\0';
+    Cvar_Set("cl_downloadName", "");
     CL_WritePacket();
     CL_WritePacket();
     CL_NextDownload();
@@ -973,6 +904,10 @@ void CL_SystemInfoChanged(void)
     const char *const systemInfo =
         &cl.gameState.stringData[
             cl.gameState.stringOffsets[CL_SYSTEMINFO_CONFIGSTRING]];
+    const char *loadedPakChecksums;
+    const char *loadedPakNames;
+    const char *referencedPakChecksums;
+    const char *referencedPakNames;
 
     cl.serverId = coduo_crt_atoi(Info_ValueForKey(systemInfo, "sv_serverid"));
     memset(entLastVisible, 0,
@@ -984,15 +919,15 @@ void CL_SystemInfoChanged(void)
     if (coduo_crt_atoi(Info_ValueForKey(systemInfo, "sv_cheats")) == 0)
         Cvar_SetCheatState();
 
-    const char *const loadedPakChecksums =
+    loadedPakChecksums =
         Info_ValueForKey(systemInfo, "sv_paks");
-    const char *const loadedPakNames =
+    loadedPakNames =
         Info_ValueForKey(systemInfo, "sv_pakNames");
     FS_PureServerSetLoadedPaks(loadedPakChecksums, loadedPakNames);
 
-    const char *const referencedPakChecksums =
+    referencedPakChecksums =
         Info_ValueForKey(systemInfo, "sv_referencedPaks");
-    const char *const referencedPakNames =
+    referencedPakNames =
         Info_ValueForKey(systemInfo, "sv_referencedPakNames");
     FS_PureServerSetReferencedPaks(
         referencedPakChecksums, referencedPakNames);
@@ -1040,7 +975,7 @@ void CL_ParseCommandString(msg_t *message)
     const int32_t sequence = MSG_ReadLong(message);
     const char *const command = MSG_ReadString(message);
 
-    if (sequence <= clc.serverCommandSequence)
+    if (clc.serverCommandSequence >= sequence)
         return;
 
     clc.serverCommandSequence = sequence;
@@ -1076,6 +1011,7 @@ void CL_ParseServerMessage(msg_t *message)
     };
     uint8_t decompressedData[CL_SERVER_MESSAGE_MAX_BYTES];
     msg_t decompressed;
+    int32_t command;
 
     if (cl_shownet->integer == 1) {
         Com_Printf("%i ", message->cursize);
@@ -1102,7 +1038,6 @@ void CL_ParseServerMessage(msg_t *message)
                 "CL_ParseServerMessage: read past end of server message");
         }
 
-        int32_t command;
         if (decompressed.readcount < decompressed.cursize) {
             command =
                 decompressed.data[decompressed.readcount++];
@@ -1114,7 +1049,7 @@ void CL_ParseServerMessage(msg_t *message)
 
         if (command == CL_SVC_EOF) {
             SHOWNET(&decompressed, "END OF MESSAGE");
-            return;
+            break;
         }
 
         if (cl_shownet->integer >= 2) {
@@ -1136,30 +1071,26 @@ void CL_ParseServerMessage(msg_t *message)
         }
 
         switch ((clServerMessageCommand_t)command) {
-        case CL_SVC_NOP:
-            break;
-        case CL_SVC_GAMESTATE:
-            CL_ParseGamestate(&decompressed);
-            break;
-        case CL_SVC_SERVER_COMMAND:
-            CL_ParseCommandString(&decompressed);
-            break;
-        case CL_SVC_DOWNLOAD:
-            CL_ParseDownload(&decompressed);
-            break;
-        case CL_SVC_SNAPSHOT:
-            CL_ParseSnapshot(&decompressed);
-            break;
         case CL_SVC_BAD:
         case CL_SVC_CONFIGSTRING:
         case CL_SVC_BASELINE:
         case CL_SVC_EOF:
         default:
-            Com_Error(
-                ERR_DROP,
-                "\x15"
-                "CL_ParseServerMessage: Illegible server message %d\n",
-                command);
+            Com_Error(ERR_DROP, "\x15" "CL_ParseServerMessage: Illegible server message %d\n", command);
+            break;
+        case CL_SVC_NOP:
+            break;
+        case CL_SVC_SERVER_COMMAND:
+            CL_ParseCommandString(&decompressed);
+            break;
+        case CL_SVC_GAMESTATE:
+            CL_ParseGamestate(&decompressed);
+            break;
+        case CL_SVC_SNAPSHOT:
+            CL_ParseSnapshot(&decompressed);
+            break;
+        case CL_SVC_DOWNLOAD:
+            CL_ParseDownload(&decompressed);
             break;
         }
     }

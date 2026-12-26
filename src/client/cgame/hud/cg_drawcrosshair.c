@@ -95,13 +95,9 @@ static float cg_crosshair_reticle_scale_y(void)
 void CG_DrawCrosshair(void)
 {
     weaponInfo_t *weapon;
-    uint32_t entityStateFlags;
-    qboolean zoomScopeView;
-    qboolean thirdPerson;
     int32_t weaponIndex;
-    int32_t weaponState;
     // 0x30019d05..0x30019d1d: color = {1,1,1,0}; alpha rewritten below.
-    vec4_t color;
+    vec4_t color = {1.0f, 1.0f, 1.0f, 0.0f};
     // 0x30019f13/0x30019f17: two adjacent stack floats handed to
     // CG_CalcCrosshairPosition (EDI=&projected[0], ESI=&projected[1]).
     vec2_t projected;
@@ -112,123 +108,93 @@ void CG_DrawCrosshair(void)
     float adsOffset;
 
     adsFraction = cg.predictedPlayerState.adsFraction;
-    thirdPerson = cg.renderingThirdPerson;
-    color[0] = 1.0f;
-    color[1] = 1.0f;
-    color[2] = 1.0f;
-    color[3] = 0.0f;
     sizeScale = 1.0f;
     adsOffset = 0.0f;
 
     // 0x30019cfe/0x30019d03/0x30019d35: no crosshair in third person.
-    if (thirdPerson) {
+    if (cg.renderingThirdPerson) {
         return;
     }
 
-    entityStateFlags = cg.predictedPlayerState.entityStateFlags;
-    zoomScopeView =
-        (entityStateFlags & EF_ZOOM_FOV_MASK) != 0;
     // 0x30019d43/0x30019d49: color[3] starts as the raw cvar value.
     color[3] = cg_crosshairAlpha.value;
-
     // 0x30019d40 TEST AH,0x60 — entityStateFlags & 0x6000 (zoom/scope pair).
-    if (zoomScopeView) {
+    if (cg.predictedPlayerState.entityStateFlags & EF_ZOOM_FOV_MASK) {
         // 0x30019d4f: CMP viewLockedEntityNum,0x3ff (1023).
-        if (cg.predictedPlayerState.viewLockedEntityNum == ENTITYNUM_NONE) {
-            return;
+        if (cg.predictedPlayerState.viewLockedEntityNum != ENTITYNUM_NONE) {
+            CG_DrawTurretCrossHair();  // 0x30019d5f CALL 0x30019ba0
         }
-        CG_DrawTurretCrossHair();  // 0x30019d5f CALL 0x30019ba0
         return;
     }
 
     // 0x30019d6b TEST 0x100000 / 0x30019d76 TEST 0x400000.
-    if ((entityStateFlags & EF_IN_VEHICLE) != 0 &&
-        (entityStateFlags & EF_VEHICLE_ALLOW_WEAPON) == 0) {
-        int32_t vehicleType = cg.predictedPlayerState.vehicleType;
-        qboolean isTypeOne = vehicleType == VEHICLE_TYPE_4_WHEEL;
-        int32_t vehiclePosition = cg.predictedPlayerState.vehiclePosition;
-
-        // 0x30019d81..0x30019d94: vehicle type 1 in position 3 uses the
-        // ordinary weapon reticle below.
-        if (isTypeOne &&
-            vehiclePosition == CG_CROSSHAIR_VEHICLE_POSITION_WEAPON_RETICLE) {
-            /* fall through to the weapon reticle */
-        } else {
-            qboolean isPositionOne =
-                vehiclePosition == CG_CROSSHAIR_VEHICLE_POSITION_LARGE_SIGHT;
-
-            // 0x30019d9d..0x30019db5: fixed black 60% sight color (stored on
-            // every remaining vehicle path, drawn or not, as the machine does).
-            color[2] = 0.0f;
-            color[1] = 0.0f;
-            color[0] = 0.0f;
-            color[3] = 0.6f;  // 0x3f19999a
-            // 0x30019d9a CMP vehiclePosition,1
-            if (isPositionOne) {
-                // 0x30019dbf/0x30019dc1: type-1 vehicles draw nothing here.
-                if (vehicleType == vehiclePosition) {
-                    return;
-                }
-                // 0x30019dc7..0x30019dfe: horizontal bar + vertical stem.
-                CG_FillRect(300.0f, 240.0f, 40.0f, 2.0f, color);
-                CG_FillRect(319.0f, 242.0f, 2.0f, 16.0f, color);
+    // 0x30019d81..0x30019d94: vehicle type 1 in position 3 uses the
+    // ordinary weapon reticle below.
+    if ((cg.predictedPlayerState.entityStateFlags & EF_IN_VEHICLE) && !(cg.predictedPlayerState.entityStateFlags & EF_VEHICLE_ALLOW_WEAPON)
+        && !BG_AllowPlayerWeaponAtVehiclePos(cg.predictedPlayerState.vehicleType, cg.predictedPlayerState.vehiclePosition)) {
+        // 0x30019d9d..0x30019db5: fixed black 60% sight color (stored on
+        // every remaining vehicle path, drawn or not, as the machine does).
+        color[0] = color[1] = color[2] = 0.0f;
+        color[3] = 0.6f;  // 0x3f19999a
+        // 0x30019d9a CMP vehiclePosition,1
+        if (cg.predictedPlayerState.vehiclePosition == CG_CROSSHAIR_VEHICLE_POSITION_LARGE_SIGHT) {
+            // 0x30019dbf/0x30019dc1: type-1 vehicles draw nothing here.
+            if ((int32_t)cg.predictedPlayerState.vehicleType == cg.predictedPlayerState.vehiclePosition) {
                 return;
             }
-            // 0x30019e0d CMP vehiclePosition,2 (anything else returns bare).
-            if (vehiclePosition == CG_CROSSHAIR_VEHICLE_POSITION_SMALL_SIGHT) {
-                // 0x30019e16..0x30019e4d: smaller sight.
-                CG_FillRect(310.0f, 240.0f, 20.0f, 2.0f, color);
-                CG_FillRect(319.0f, 242.0f, 2.0f, 8.0f, color);
-            }
+            // 0x30019dc7..0x30019dfe: horizontal bar + vertical stem.
+            CG_FillRect(300.0f, 240.0f, 40.0f, 2.0f, color);
+            CG_FillRect(319.0f, 242.0f, 2.0f, 16.0f, color);
             return;
         }
+        // 0x30019e0d CMP vehiclePosition,2 (anything else returns bare).
+        if (cg.predictedPlayerState.vehiclePosition == CG_CROSSHAIR_VEHICLE_POSITION_SMALL_SIGHT) {
+            // 0x30019e16..0x30019e4d: smaller sight.
+            CG_FillRect(310.0f, 240.0f, 20.0f, 2.0f, color);
+            CG_FillRect(319.0f, 242.0f, 2.0f, 8.0f, color);
+        }
+        return;
     }
 
     // 0x30019e5c..0x30019e6d: the friendly-player cursor hint (value 10, the
     // "hintFriendly" hint kind) tints the reticle green {0.25, 1.0, 0.25}.
     if (cg.predictedPlayerState.serverCursorHint == CURSOR_HINT_FRIENDLY) {
-        color[2] = 0.25f;  // 0x3e800000
-        color[0] = 0.25f;
+        color[0] = color[2] = 0.25f;  // 0x3e800000
     }
 
     // 0x30019e75/0x30019e7b: the pointer is dereferenced with no NULL guard.
     weapon = cg.currentWeaponInfo;
-    weaponIndex = weapon->weaponIndex;
-    if (weaponIndex == 0) {  // 0x30019e7d/0x30019e7f
+    weaponIndex = BG_GetWeaponForInfo(weapon);
+    if (!weaponIndex) {  // 0x30019e7d/0x30019e7f
         return;
     }
 
     // 0x30019e85..0x30019e90: alpha = reticle fade * cvar, stored to color[3]
     // even on the early-out paths below (FST keeps it for the compare).
-    WIDE_FLOAT alphaRaw =
-        CG_DrawWeapReticle() *
-        (WIDE_FLOAT)cg_crosshairAlpha.value;
+    WIDE_FLOAT alphaRaw = CG_DrawWeapReticle() * (WIDE_FLOAT)cg_crosshairAlpha.value;
     color[3] = (float)alphaRaw;
     // 0x30019e94..0x30019e9f: FCOMP vs 0.01f (0x3007bdb4), JNP on less.
     if (alphaRaw < (WIDE_FLOAT)0.01f) {
         return;
     }
-    if (cg_drawCrosshair.integer == 0) {  // 0x30019ea5
+    if (!cg_drawCrosshair.integer) {  // 0x30019ea5
         return;
     }
-    if (cg_paused.integer != 0) {  // 0x30019eb2
+    if (cg_paused.integer) {  // 0x30019eb2
         return;
     }
 
     // 0x30019ebf..0x30019ed9: at full ADS (adsFraction == 1.0) the crosshair
     // is suppressed entirely unless the gun model is hidden (cg_drawGun 0).
-    if (adsFraction == 1.0f && cg_drawGun.integer != 0) {
+    if (adsFraction == 1.0f && cg_drawGun.integer) {
         return;
     }
 
     // 0x30019edf..0x30019f0b: no crosshair in these weapon states (compared
     // in machine order 10, 11, 5, 1, 2).
-    weaponState = cg.predictedPlayerState.weaponState;
-    if (weaponState == WEAPON_STATE_MELEE_WINDUP ||
-        weaponState == WEAPON_STATE_MELEE_RELAX ||
-        weaponState == WEAPON_STATE_RELOADING ||
-        weaponState == WEAPON_STATE_RAISING ||
-        weaponState == WEAPON_STATE_DROPPING) {
+    if (cg.predictedPlayerState.weaponState == WEAPON_STATE_MELEE_WINDUP || cg.predictedPlayerState.weaponState == WEAPON_STATE_MELEE_RELAX
+        || cg.predictedPlayerState.weaponState == WEAPON_STATE_RELOADING || cg.predictedPlayerState.weaponState == WEAPON_STATE_RAISING
+        || cg.predictedPlayerState.weaponState == WEAPON_STATE_DROPPING) {
         return;
     }
 
@@ -236,7 +202,7 @@ void CG_DrawCrosshair(void)
     CG_CalcCrosshairPosition(&projected[0], &projected[1]);
     // 0x30019f20..0x30019f27: the draw color is installed HERE, before the
     // ADS and grenade blocks.
-    cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+    trap_R_SetColor(color);
 
     /* 0x30019f37 reloads the global weapon pointer after both draw calls and
      * before the ADS-zero comparison. */
@@ -269,25 +235,24 @@ void CG_DrawCrosshair(void)
         // 0x30019fcf..0x30019fd8: with the gun model drawn, skip the overlay
         // AND the full-ADS suppression below (the ordinary reticle keeps
         // drawing, shrunk by sizeScale).
-        if (cg_drawGun.integer == 0) {
+        if (!cg_drawGun.integer) {
             // 0x30019fde..0x30019fed: overlay only while actually shrunk.
             if (sizeScale < 1.0f) {
                 // 0x30019ff3..0x3001a001: registered center-reticle shader.
                 int32_t hShader = (int32_t)cg_weapons[weaponIndex].reticleCenterShader;
 
-                if (hShader == 0) {
+                if (!hShader) {
                     // 0x3001a005..0x3001a01c: register the fallback material on
                     // the fly from the cg_crosshairNoGun cvar string (0x3048c030
                     // = cg_crosshairNoGun.string, engine-filled; default
                     // "gfx/reticle/hud@center_ads.tga"); skip the draw if that
                     // fails too.
-                    hShader = (int32_t)trap_R_RegisterShader(
-                        cg_crosshairNoGun.string, R_IMAGE_TRACK_HUD);
+                    hShader = (int32_t)trap_R_RegisterShader(cg_crosshairNoGun.string, R_IMAGE_TRACK_HUD);
                     /* 0x3001a011 reloads the pointer even when registration
                      * returns zero. */
                     weapon = cg.currentWeaponInfo;
                 }
-                if (hShader != 0) {
+                if (hShader) {
                     // 0x3001a022..0x3001a043: size grows as the ordinary
                     // reticle shrinks: centerSize * (1.5 - sizeScale).
                     float size = (float)((WIDE_FLOAT)weapon->reticleCenterSize *
@@ -326,7 +291,9 @@ void CG_DrawCrosshair(void)
             // drawn; mid-transition frames fall through and also draw the
             // ordinary reticle, shrunk by sizeScale and shifted by adsOffset.
             if (adsFraction == 1.0f) {
-                goto resetColor;
+                // 0x3001a4af..0x3001a4b3: cgame_syscall(72, NULL).
+                trap_R_SetColor(NULL);
+                return;
             }
         }
     }
@@ -334,14 +301,14 @@ void CG_DrawCrosshair(void)
     // 0x3001a0c0..0x3001a0d5: unless the dynamic crosshair is enabled, the
     // projected impact point is replaced by {0, adsOffset} (adsOffset is 0
     // outside the ADS transition, so this normally re-centers the reticle).
-    if (cg_crosshairDynamic_vmCvar.integer == 0) {
+    if (!cg_crosshairDynamic_vmCvar.integer) {
         projected[0] = 0.0f;
         projected[1] = adsOffset;
     }
 
     // 0x3001a0d9..0x3001a0e2: center reticle only with a non-empty name (the
     // shader handle itself is NOT checked; handle 0 is passed through).
-    if (weapon->reticleCenter[0] != '\0') {
+    if (weapon->reticleCenter[0]) {
         // 0x3001a0e8..0x3001a106: projected point scaled to real pixels.
         WIDE_FLOAT screenXScaleRaw = (WIDE_FLOAT)cgs.screenXScale;
         int32_t weaponType = weapon->weaponType;
@@ -359,7 +326,7 @@ void CG_DrawCrosshair(void)
         if (weaponType == WEAPTYPE_GRENADE) {
             int32_t grenadeTimeLeft = cg.predictedPlayerState.grenadeTimeLeft;
 
-            if (grenadeTimeLeft != 0 && weapon->specialTimeEnabled != 0) {
+            if (grenadeTimeLeft && weapon->specialTimeEnabled) {
                 int32_t seconds = grenadeTimeLeft / 1000;
                 int32_t remainder = grenadeTimeLeft % 1000;
                 int32_t previousRemainder = cg.grenadePulseLastSpecialTime % 1000;
@@ -417,7 +384,7 @@ void CG_DrawCrosshair(void)
 
     // 0x3001a207..0x3001a210: side reticle only with a non-empty name (again
     // no shader-zero check; handle 0 is passed through).
-    if (weapon->reticleSide[0] != '\0') {
+    if (weapon->reticleSide[0]) {
         float spreadX;
         float minSpread;
         WIDE_FLOAT reticleFade;
@@ -444,7 +411,7 @@ void CG_DrawCrosshair(void)
             color[3] = cg_crosshairAlphaMin.value;
         }
         // 0x3001a250..0x3001a257.
-        cgame_syscall(CG_R_SETCOLOR, (intptr_t)color);
+        trap_R_SetColor(color);
 
         // 0x3001a25d..0x3001a26f: custom ABI (ECX=ps, EDX=weaponIndex,
         // EAX=cg.snap->serverTime, stack ads=0).
@@ -597,7 +564,6 @@ void CG_DrawCrosshair(void)
         }
     }
 
-resetColor:
     // 0x3001a4af..0x3001a4b3: cgame_syscall(72, NULL).
-    cgame_syscall(CG_R_SETCOLOR, 0);
+    trap_R_SetColor(NULL);
 }

@@ -50,7 +50,7 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     cgs.serverCommandSequence = serverCommandSequence;
 
     cgs.media.whiteShader =
-        trap_R_RegisterShader("white", R_IMAGE_TRACK_HUD);
+        trap_R_RegisterShader(cg_whiteMaterialName, R_IMAGE_TRACK_HUD);
     cgs.media.hudSoftLineShader =
         trap_R_RegisterShader("hudSoftLine", R_IMAGE_TRACK_HUD);
     cgs.media.hudSoftLineHShader =
@@ -59,7 +59,7 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     CG_RegisterCvars();
     CG_InitConsoleCommands();
 
-    cgame_syscall(CG_GET_GLCONFIG, &cgs.glconfig);
+    trap_GetGlconfig(&cgs.glconfig);
     cgs.screenXScale = (float)(
         (WIDE_FLOAT)cgs.glconfig.vidWidth * (WIDE_FLOAT)(1.0f / 640.0f));
     cgs.screenYScale = (float)(
@@ -72,17 +72,16 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     trap_GetGameState(&cgs.gameState);
 
     {
-        const char *serverGame =
-            &cgs.gameState.stringData[cgs.gameState.stringOffsets[2]];
-        if (memcmp("cod", serverGame, CG_INIT_GAME_VERSION_BYTES) != 0) {
-            CG_Error("Client/Server game mismatch: %s/%s",
-                             "cod", serverGame);
-        }
-    }
+        const char *s;
 
-    cgs.levelStartTime = coduo_crt_atoi(
-        &cgs.gameState.stringData[
-            cgs.gameState.stringOffsets[CG_INIT_HUD_STAT_CONFIGSTRING]]);
+        s = CG_ConfigString(2);
+        if (strcmp(s, "cod")) {
+            CG_Error("Client/Server game mismatch: %s/%s", "cod", s);
+        }
+
+        s = CG_ConfigString(CG_INIT_HUD_STAT_CONFIGSTRING);
+        cgs.levelStartTime = coduo_crt_atoi(s);
+    }
 
     /* 0x3002e080..0x3002e09b: MSVC rand returns 0..32767. The x87 code
      * multiplies by 1/32768, doubles, then subtracts 1. */
@@ -102,7 +101,7 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
 
     CG_LoadingString("graphics");
     memset(&cg.refdef, 0, sizeof(cg.refdef));
-    cgame_syscall(CG_R_CLEAR_SCENE);
+    trap_R_ClearScene();
 
     CG_LoadingString(cgs.mapname);
     trap_R_LoadWorldMap(cgs.mapname);
@@ -130,8 +129,7 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
 
     CG_LoadingString("");
 
-    cg.hudSpinBaseTime = (float)coduo_compat_atof(
-        &cgs.gameState.stringData[cgs.gameState.stringOffsets[11]]);
+    CG_NorthDirectionChanged();
 
     trap_R_FinishLoadingModels();
     trap_MSS_StopSounds(0);

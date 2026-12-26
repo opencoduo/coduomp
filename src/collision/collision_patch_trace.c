@@ -87,120 +87,80 @@ qboolean CM_PositionTestInPatchCollide(
     traceWork_t *traceWork,
     const patchCollide_t *patchCollide)
 {
+    int32_t i, j;
+    int32_t axis;
+    WIDE_FLOAT offset, t;
+    WIDE_FLOAT distance;
+    const patchPlane_t *planes;
+    const facet_t *facet;
+    vec4_t plane;
+    qboolean inward;
+
     if (traceWork->isPoint != qfalse)
         return qfalse;
 
     if (traceWork->sphere.use != qfalse)
         return coduomp_position_test_sphere_patch(traceWork, patchCollide);
 
-    for (int32_t facetIndex = 0;
-         facetIndex < patchCollide->numFacets;
-         ++facetIndex) {
-        const facet_t *const facet =
-            &patchCollide->facets[facetIndex];
-        qboolean outside = qfalse;
-
-        for (int32_t facetPlaneIndex = -1;
-             facetPlaneIndex <
-                 facet->numBorders;
-             ++facetPlaneIndex) {
-            int32_t planeIndex;
-            qboolean inward;
-            if (facetPlaneIndex < 0) {
-                planeIndex = facet->surfacePlane;
+    facet = patchCollide->facets;
+    for (i = 0; i < patchCollide->numFacets; i++, facet++) {
+        for (j = -1; j < facet->numBorders; j++) {
+            if (j < 0) {
+                planes = &patchCollide->planes[facet->surfacePlane];
                 inward = qfalse;
             } else {
-                planeIndex =
-                    facet->borderPlanes[facetPlaneIndex];
-                inward =
-                    facet->borderInward[facetPlaneIndex];
+                planes = &patchCollide->planes[facet->borderPlanes[j]];
+                inward = facet->borderInward[j];
             }
 
-            const patchPlane_t *const sourcePlane =
-                &patchCollide->planes[planeIndex];
-            vec4_t plane;
-            if (inward != qfalse) {
-                plane[0] = -sourcePlane->normal[0];
-                plane[1] = -sourcePlane->normal[1];
-                plane[2] = -sourcePlane->normal[2];
-                plane[3] = -sourcePlane->dist;
+            if (inward) {
+                plane[0] = -planes->normal[0];
+                plane[1] = -planes->normal[1];
+                plane[2] = -planes->normal[2];
+                plane[3] = -planes->dist;
             } else {
-                plane[0] = sourcePlane->normal[0];
-                plane[1] = sourcePlane->normal[1];
-                plane[2] = sourcePlane->normal[2];
-                plane[3] = sourcePlane->dist;
+                plane[0] = planes->normal[0];
+                plane[1] = planes->normal[1];
+                plane[2] = planes->normal[2];
+                plane[3] = planes->dist;
             }
 
-            WIDE_FLOAT distance;
-            if (traceWork->sphere.use != qfalse) {
-                const WIDE_FLOAT offsetDistance =
-                    ((WIDE_FLOAT)plane[0] *
-                         traceWork->sphere.offset[0] +
-                     (WIDE_FLOAT)plane[2] *
-                         traceWork->sphere.offset[2]) +
-                    (WIDE_FLOAT)plane[1] *
-                        traceWork->sphere.offset[1];
+            if (traceWork->sphere.use) {
+                t = ((WIDE_FLOAT)plane[0] * traceWork->sphere.offset[0] +
+                     (WIDE_FLOAT)plane[2] * traceWork->sphere.offset[2]) +
+                    (WIDE_FLOAT)plane[1] * traceWork->sphere.offset[1];
                 /* Windows 0x004215a7..0x004215da and 0x004216c2..0x004216f5
                  * keep the start +/- sphere-offset point on the x87 stack. */
-                WIDE_FLOAT supportPoint[3];
-                for (int32_t axis = 0; axis < 3;
-                     ++axis) {
-                    supportPoint[axis] =
-                        offsetDistance > 0.0L
-                            ? (WIDE_FLOAT)traceWork->start[axis] -
-                                  traceWork->sphere.offset[axis]
-                            : (WIDE_FLOAT)traceWork->start[axis] +
-                                  traceWork->sphere.offset[axis];
+                WIDE_FLOAT startp[3];
+                for (axis = 0; axis < 3; axis++) {
+                    startp[axis] = t > 0.0L ? (WIDE_FLOAT)traceWork->start[axis] - traceWork->sphere.offset[axis]
+                                            : (WIDE_FLOAT)traceWork->start[axis] + traceWork->sphere.offset[axis];
                 }
-                distance =
-                    ((WIDE_FLOAT)plane[2] *
-                         supportPoint[2] +
-                     (WIDE_FLOAT)plane[1] *
-                         supportPoint[1]) +
-                    (WIDE_FLOAT)plane[0] *
-                        supportPoint[0] -
-                    ((WIDE_FLOAT)plane[3] +
-                     traceWork->sphere.radius);
+                distance = ((WIDE_FLOAT)plane[2] * startp[2] + (WIDE_FLOAT)plane[1] * startp[1]) +
+                           (WIDE_FLOAT)plane[0] * startp[0] - ((WIDE_FLOAT)plane[3] + traceWork->sphere.radius);
             } else {
                 const vec3_t supportOffset = {
-                    traceWork
-                        ->offsets[sourcePlane->signbits][0],
-                    traceWork
-                        ->offsets[sourcePlane->signbits][1],
-                    traceWork
-                        ->offsets[sourcePlane->signbits][2]
+                    traceWork->offsets[planes->signbits][0],
+                    traceWork->offsets[planes->signbits][1],
+                    traceWork->offsets[planes->signbits][2]
                 };
-                const WIDE_FLOAT supportDistance =
-                    ((WIDE_FLOAT)plane[2] *
-                         supportOffset[2] +
-                     (WIDE_FLOAT)plane[1] *
-                         supportOffset[1]) +
-                    (WIDE_FLOAT)plane[0] *
-                        supportOffset[0];
+                offset = ((WIDE_FLOAT)plane[2] * supportOffset[2] + (WIDE_FLOAT)plane[1] * supportOffset[1]) +
+                         (WIDE_FLOAT)plane[0] * supportOffset[0];
                 const WIDE_FLOAT expandedDistance =
-                    facetPlaneIndex < 0
-                        ? (WIDE_FLOAT)plane[3] -
-                              supportDistance
-                        : (WIDE_FLOAT)plane[3] +
-                              fabsl(supportDistance);
-                distance =
-                    ((WIDE_FLOAT)plane[2] *
-                         traceWork->start[2] +
-                     (WIDE_FLOAT)plane[1] *
-                         traceWork->start[1]) +
-                    (WIDE_FLOAT)plane[0] *
-                        traceWork->start[0] -
-                    expandedDistance;
+                    j < 0 ? (WIDE_FLOAT)plane[3] - offset : (WIDE_FLOAT)plane[3] + fabsl(offset);
+                distance = ((WIDE_FLOAT)plane[2] * traceWork->start[2] + (WIDE_FLOAT)plane[1] * traceWork->start[1]) +
+                           (WIDE_FLOAT)plane[0] * traceWork->start[0] - expandedDistance;
             }
 
             if (distance > 0.0L) {
-                outside = qtrue;
                 break;
             }
         }
+        if (j < facet->numBorders) {
+            continue;
+        }
 
-        if (outside == qfalse)
-            return qtrue;
+        return qtrue;
     }
 
     return qfalse;
@@ -212,172 +172,97 @@ qboolean CM_PositionTestInPatchCollide(
  * CM_TraceThroughPatchCollide. It precomputes every patch-plane crossing,
  * then accepts a surface crossing only when all oriented facet borders
  * contain the same point on the segment. */
-void CM_TracePointThroughPatchCollide(
-    traceWork_t *traceWork,
-    const patchCollide_t *patchCollide)
+void CM_TracePointThroughPatchCollide(traceWork_t *tw, const patchCollide_t *pc)
 {
-    if (cm_playerCurveClip->integer == 0 ||
-        traceWork->isPoint == qfalse) {
+    qboolean frontFacing[CM_PATCH_PLANE_LIMIT];
+    float intersection[CM_PATCH_PLANE_LIMIT];
+    float intersect;
+    const patchPlane_t *planes;
+    const facet_t *facet;
+    int32_t i, j, k;
+
+    if (!cm_playerCurveClip->integer || !tw->isPoint) {
         return;
     }
 
-    float planeIntersections[CM_PATCH_PLANE_LIMIT];
-    qboolean planeFrontFacing[CM_PATCH_PLANE_LIMIT];
-
-    for (int32_t planeIndex = 0;
-         planeIndex < patchCollide->numPlanes;
-         ++planeIndex) {
-        const patchPlane_t *const plane =
-            &patchCollide->planes[planeIndex];
+    planes = pc->planes;
+    for (i = 0; i < pc->numPlanes; i++, planes++) {
         const vec3_t supportOffset = {
-            traceWork->offsets[plane->signbits][0],
-            traceWork->offsets[plane->signbits][1],
-            traceWork->offsets[plane->signbits][2]
+            tw->offsets[planes->signbits][0],
+            tw->offsets[planes->signbits][1],
+            tw->offsets[planes->signbits][2]
         };
-        const WIDE_FLOAT offsetDistance =
-            ((WIDE_FLOAT)plane->normal[2] *
-                 supportOffset[2] +
-             (WIDE_FLOAT)plane->normal[0] *
-                 supportOffset[0]) +
-            (WIDE_FLOAT)plane->normal[1] *
-                supportOffset[1];
-        const float startDistance = (float)(
-            ((WIDE_FLOAT)plane->normal[0] *
-                 traceWork->start[0] +
-             (WIDE_FLOAT)plane->normal[1] *
-                 traceWork->start[1]) +
-            (WIDE_FLOAT)plane->normal[2] *
-                traceWork->start[2] -
-            plane->dist +
-            offsetDistance);
-        const WIDE_FLOAT endDistance =
-            ((WIDE_FLOAT)plane->normal[2] *
-                 traceWork->end[2] +
-             (WIDE_FLOAT)plane->normal[0] *
-                 traceWork->end[0]) +
-            (WIDE_FLOAT)plane->normal[1] *
-                traceWork->end[1] -
-            plane->dist +
-            offsetDistance;
+        const WIDE_FLOAT offset = ((WIDE_FLOAT)planes->normal[2] * supportOffset[2] +
+                                   (WIDE_FLOAT)planes->normal[0] * supportOffset[0]) +
+                                  (WIDE_FLOAT)planes->normal[1] * supportOffset[1];
+        const float d1 = (float)(((WIDE_FLOAT)planes->normal[0] * tw->start[0] +
+                                  (WIDE_FLOAT)planes->normal[1] * tw->start[1]) +
+                                 (WIDE_FLOAT)planes->normal[2] * tw->start[2] - planes->dist + offset);
+        const WIDE_FLOAT d2 = ((WIDE_FLOAT)planes->normal[2] * tw->end[2] + (WIDE_FLOAT)planes->normal[0] * tw->end[0]) +
+                              (WIDE_FLOAT)planes->normal[1] * tw->end[1] - planes->dist + offset;
 
-        planeFrontFacing[planeIndex] =
-            startDistance > 0.0f ||
-            isunordered(startDistance, 0.0f);
-        if ((WIDE_FLOAT)startDistance ==
-            endDistance) {
-            planeIntersections[planeIndex] =
-                99999.0f;
+        if (d1 <= 0.0f) {
+            frontFacing[i] = qfalse;
         } else {
-            const WIDE_FLOAT intersection =
-                (WIDE_FLOAT)startDistance /
-                ((WIDE_FLOAT)startDistance -
-                 endDistance);
-            planeIntersections[planeIndex] =
-                intersection > 0.0L ||
-                        isunordered(intersection, 0.0L)
-                    ? (float)intersection
-                    : 99999.0f;
+            frontFacing[i] = qtrue;
+        }
+        if ((WIDE_FLOAT)d1 == d2) {
+            intersection[i] = 99999.0f;
+        } else {
+            const WIDE_FLOAT t = (WIDE_FLOAT)d1 / ((WIDE_FLOAT)d1 - d2);
+            intersection[i] = t > 0.0L || isunordered(t, 0.0L) ? (float)t : 99999.0f;
         }
     }
 
-    for (int32_t facetIndex = 0;
-         facetIndex < patchCollide->numFacets;
-         ++facetIndex) {
-        const facet_t *const facet =
-            &patchCollide->facets[facetIndex];
-        const int32_t surfacePlaneIndex =
-            facet->surfacePlane;
-        if (planeFrontFacing[surfacePlaneIndex] ==
-            qfalse) {
+    facet = pc->facets;
+    for (i = 0; i < pc->numFacets; i++, facet++) {
+        if (!frontFacing[facet->surfacePlane]) {
             continue;
         }
-
-        const float surfaceIntersection =
-            planeIntersections[surfacePlaneIndex];
+        intersect = intersection[facet->surfacePlane];
         /* Windows 0x004204d4..0x004204fc skips only a negative stored
          * intersection; an underflowed +0 proceeds to the border tests. */
-        if (surfaceIntersection < 0.0f ||
-            surfaceIntersection >
-                traceWork->trace.fraction) {
+        if (intersect < 0.0f) {
             continue;
         }
-
-        qboolean inside = qtrue;
-        for (int32_t borderIndex = 0;
-             borderIndex <
-                 facet->numBorders;
-             ++borderIndex) {
-            const int32_t borderPlaneIndex =
-                facet->borderPlanes[borderIndex];
-            const qboolean facesInward =
-                planeFrontFacing[borderPlaneIndex] ^
-                facet->borderInward[borderIndex];
-            const float borderIntersection =
-                planeIntersections[borderPlaneIndex];
-            if ((facesInward != qfalse &&
-                 borderIntersection >
-                     surfaceIntersection) ||
-                (facesInward == qfalse &&
-                 borderIntersection <
-                     surfaceIntersection)) {
-                inside = qfalse;
-                break;
+        if (intersect > tw->trace.fraction) {
+            continue;
+        }
+        for (j = 0; j < facet->numBorders; j++) {
+            k = facet->borderPlanes[j];
+            if (frontFacing[k] ^ facet->borderInward[j]) {
+                if (intersection[k] > intersect) {
+                    break;
+                }
+            } else {
+                if (intersection[k] < intersect) {
+                    break;
+                }
             }
         }
-        if (inside == qfalse)
-            continue;
+        if (j >= facet->numBorders) {
+            planes = &pc->planes[facet->surfacePlane];
 
-        const patchPlane_t *const surfacePlane =
-            &patchCollide
-                 ->planes[surfacePlaneIndex];
-        const vec3_t supportOffset = {
-            traceWork
-                ->offsets[surfacePlane->signbits][0],
-            traceWork
-                ->offsets[surfacePlane->signbits][1],
-            traceWork
-                ->offsets[surfacePlane->signbits][2]
-        };
-        const WIDE_FLOAT offsetDistance =
-            ((WIDE_FLOAT)surfacePlane->normal[2] *
-                 supportOffset[2] +
-             (WIDE_FLOAT)surfacePlane->normal[0] *
-                 supportOffset[0]) +
-            (WIDE_FLOAT)surfacePlane->normal[1] *
-                supportOffset[1];
-        const WIDE_FLOAT startDistance =
-            ((WIDE_FLOAT)surfacePlane->normal[1] *
-                 traceWork->start[1] +
-             (WIDE_FLOAT)surfacePlane->normal[2] *
-                 traceWork->start[2]) +
-            (WIDE_FLOAT)surfacePlane->normal[0] *
-                traceWork->start[0] -
-            surfacePlane->dist +
-            offsetDistance;
-        const WIDE_FLOAT endDistance =
-            ((WIDE_FLOAT)surfacePlane->normal[0] *
-                 traceWork->end[0] +
-             (WIDE_FLOAT)surfacePlane->normal[1] *
-                 traceWork->end[1]) +
-            (WIDE_FLOAT)surfacePlane->normal[2] *
-                traceWork->end[2] -
-            surfacePlane->dist +
-            offsetDistance;
-        const WIDE_FLOAT fraction =
-            (startDistance - 0.125f) /
-            (startDistance - endDistance);
+            const vec3_t supportOffset = {
+                tw->offsets[planes->signbits][0],
+                tw->offsets[planes->signbits][1],
+                tw->offsets[planes->signbits][2]
+            };
+            const WIDE_FLOAT offset = ((WIDE_FLOAT)planes->normal[2] * supportOffset[2] +
+                                       (WIDE_FLOAT)planes->normal[0] * supportOffset[0]) +
+                                      (WIDE_FLOAT)planes->normal[1] * supportOffset[1];
+            const WIDE_FLOAT d1 = ((WIDE_FLOAT)planes->normal[1] * tw->start[1] +
+                                   (WIDE_FLOAT)planes->normal[2] * tw->start[2]) +
+                                  (WIDE_FLOAT)planes->normal[0] * tw->start[0] - planes->dist + offset;
+            const WIDE_FLOAT d2 = ((WIDE_FLOAT)planes->normal[0] * tw->end[0] + (WIDE_FLOAT)planes->normal[1] * tw->end[1]) +
+                                  (WIDE_FLOAT)planes->normal[2] * tw->end[2] - planes->dist + offset;
+            const WIDE_FLOAT fraction = (d1 - 0.125f) / (d1 - d2);
 
-        traceWork->trace.fraction =
-            fraction >= 0.0L ||
-                    isunordered(fraction, 0.0L)
-                ? (float)fraction
-                : 0.0f;
-        traceWork->trace.normal[0] =
-            surfacePlane->normal[0];
-        traceWork->trace.normal[1] =
-            surfacePlane->normal[1];
-        traceWork->trace.normal[2] =
-            surfacePlane->normal[2];
+            tw->trace.fraction = fraction >= 0.0L || isunordered(fraction, 0.0L) ? (float)fraction : 0.0f;
+            tw->trace.normal[0] = planes->normal[0];
+            tw->trace.normal[1] = planes->normal[1];
+            tw->trace.normal[2] = planes->normal[2];
+        }
     }
 }
 
@@ -556,160 +441,112 @@ qboolean CM_SightTracePointThroughPatchCollide(
  * non-point facet is clipped as an expanded convex volume. The final border
  * is its back plane, so entering through that plane is not a visible surface
  * collision. */
-void CM_TraceThroughPatchCollide(
-    traceWork_t *traceWork,
-    const patchCollide_t *patchCollide)
+void CM_TraceThroughPatchCollide(traceWork_t *tw, const patchCollide_t *pc)
 {
-    if (traceWork->isPoint != qfalse) {
-        CM_TracePointThroughPatchCollide(
-            traceWork, patchCollide);
+    int32_t i, j;
+    int32_t axis;
+    WIDE_FLOAT offset, t;
+    float enterFrac, leaveFrac;
+    const patchPlane_t *planes;
+    const facet_t *facet;
+    vec4_t plane;
+    vec3_t startp, endp;
+    int32_t hitnum;
+    qboolean hit;
+    qboolean inward;
+
+    if (tw->isPoint) {
+        CM_TracePointThroughPatchCollide(tw, pc);
         return;
     }
 
-    for (int32_t facetIndex = 0;
-         facetIndex < patchCollide->numFacets;
-         ++facetIndex) {
-        const facet_t *const facet =
-            &patchCollide->facets[facetIndex];
-        float enterFraction = -1.0f;
-        float leaveFraction =
-            traceWork->trace.fraction;
-        int32_t hitBorder = -1;
+    facet = pc->facets;
+    for (i = 0; i < pc->numFacets; i++, facet++) {
+        enterFrac = -1.0f;
+        leaveFrac = tw->trace.fraction;
+        hitnum = -1;
         /* ORIGINAL_SOURCE_DIFFERENCE: the retail machine code leaves these
          * stack slots unwritten until CM_CheckFacetPlane reports an entering
          * hit, and reaches the final copy only after such a report. GCC emits
-         * -Wmaybe-uninitialized for the final hitNormal[0..2] reads below
+         * -Wmaybe-uninitialized for the final bestplane[0..2] reads below
          * because it cannot prove that a hit branch executed in this loop.
          * Zero-initializing the candidate eliminates the warning; every
          * accepted trace overwrites all three values before they are read. */
-        vec3_t hitNormal = {0.0f, 0.0f, 0.0f};
-        qboolean facetAccepted = qtrue;
+        vec3_t bestplane = {0.0f, 0.0f, 0.0f};
 
-        for (int32_t facetPlaneIndex = -1;
-             facetPlaneIndex <
-                 facet->numBorders;
-             ++facetPlaneIndex) {
-            int32_t planeIndex;
-            qboolean inward;
-            if (facetPlaneIndex < 0) {
-                planeIndex = facet->surfacePlane;
+        for (j = -1; j < facet->numBorders; j++) {
+            if (j < 0) {
+                planes = &pc->planes[facet->surfacePlane];
                 inward = qfalse;
             } else {
-                planeIndex =
-                    facet->borderPlanes[facetPlaneIndex];
-                inward =
-                    facet->borderInward[facetPlaneIndex];
+                planes = &pc->planes[facet->borderPlanes[j]];
+                inward = facet->borderInward[j];
             }
 
-            const patchPlane_t *const sourcePlane =
-                &patchCollide->planes[planeIndex];
-            vec4_t plane;
-            if (inward != qfalse) {
-                plane[0] = -sourcePlane->normal[0];
-                plane[1] = -sourcePlane->normal[1];
-                plane[2] = -sourcePlane->normal[2];
-                plane[3] = -sourcePlane->dist;
+            if (inward) {
+                plane[0] = -planes->normal[0];
+                plane[1] = -planes->normal[1];
+                plane[2] = -planes->normal[2];
+                plane[3] = -planes->dist;
             } else {
-                plane[0] = sourcePlane->normal[0];
-                plane[1] = sourcePlane->normal[1];
-                plane[2] = sourcePlane->normal[2];
-                plane[3] = sourcePlane->dist;
+                plane[0] = planes->normal[0];
+                plane[1] = planes->normal[1];
+                plane[2] = planes->normal[2];
+                plane[3] = planes->dist;
             }
 
-            vec3_t expandedStart;
-            vec3_t expandedEnd;
-            if (traceWork->sphere.use != qfalse) {
-                plane[3] =
-                    (float)((WIDE_FLOAT)plane[3] +
-                            traceWork->sphere.radius);
-                const WIDE_FLOAT offsetDistance =
-                    ((WIDE_FLOAT)plane[0] *
-                         traceWork->sphere.offset[0] +
-                     (WIDE_FLOAT)plane[2] *
-                         traceWork->sphere.offset[2]) +
-                    (WIDE_FLOAT)plane[1] *
-                        traceWork->sphere.offset[1];
-                for (int32_t axis = 0; axis < 3;
-                     ++axis) {
-                    if (offsetDistance > 0.0L) {
-                        expandedStart[axis] =
-                            traceWork->start[axis] -
-                            traceWork->sphere.offset[axis];
-                        expandedEnd[axis] =
-                            traceWork->end[axis] -
-                            traceWork->sphere.offset[axis];
+            if (tw->sphere.use) {
+                plane[3] = (float)((WIDE_FLOAT)plane[3] + tw->sphere.radius);
+                t = ((WIDE_FLOAT)plane[0] * tw->sphere.offset[0] + (WIDE_FLOAT)plane[2] * tw->sphere.offset[2]) +
+                    (WIDE_FLOAT)plane[1] * tw->sphere.offset[1];
+                for (axis = 0; axis < 3; axis++) {
+                    if (t > 0.0L) {
+                        startp[axis] = tw->start[axis] - tw->sphere.offset[axis];
+                        endp[axis] = tw->end[axis] - tw->sphere.offset[axis];
                     } else {
-                        expandedStart[axis] =
-                            traceWork->start[axis] +
-                            traceWork->sphere.offset[axis];
-                        expandedEnd[axis] =
-                            traceWork->end[axis] +
-                            traceWork->sphere.offset[axis];
+                        startp[axis] = tw->start[axis] + tw->sphere.offset[axis];
+                        endp[axis] = tw->end[axis] + tw->sphere.offset[axis];
                     }
                 }
             } else {
                 const vec3_t supportOffset = {
-                    traceWork
-                        ->offsets[sourcePlane->signbits][0],
-                    traceWork
-                        ->offsets[sourcePlane->signbits][1],
-                    traceWork
-                        ->offsets[sourcePlane->signbits][2]
+                    tw->offsets[planes->signbits][0],
+                    tw->offsets[planes->signbits][1],
+                    tw->offsets[planes->signbits][2]
                 };
-                const WIDE_FLOAT supportDistance =
-                    ((WIDE_FLOAT)plane[2] *
-                         supportOffset[2] +
-                     (WIDE_FLOAT)plane[1] *
-                         supportOffset[1]) +
-                    (WIDE_FLOAT)plane[0] *
-                        supportOffset[0];
-                plane[3] = (float)(
-                    facetPlaneIndex < 0
-                        ? (WIDE_FLOAT)plane[3] -
-                              supportDistance
-                        : (WIDE_FLOAT)plane[3] +
-                              fabsl(supportDistance));
-                memcpy(expandedStart, traceWork->start,
-                       sizeof(expandedStart));
-                memcpy(expandedEnd, traceWork->end,
-                       sizeof(expandedEnd));
+                offset = ((WIDE_FLOAT)plane[2] * supportOffset[2] + (WIDE_FLOAT)plane[1] * supportOffset[1]) +
+                         (WIDE_FLOAT)plane[0] * supportOffset[0];
+                plane[3] = (float)(j < 0 ? (WIDE_FLOAT)plane[3] - offset : (WIDE_FLOAT)plane[3] + fabsl(offset));
+                memcpy(startp, tw->start, sizeof(startp));
+                memcpy(endp, tw->end, sizeof(endp));
             }
 
-            qboolean hit;
-            if (CM_CheckFacetPlane(
-                    plane, expandedStart, expandedEnd,
-                    &enterFraction, &leaveFraction,
-                    &hit) == qfalse) {
-                facetAccepted = qfalse;
+            if (!CM_CheckFacetPlane(plane, startp, endp, &enterFrac, &leaveFrac, &hit)) {
                 break;
             }
-            if (hit != qfalse) {
-                hitNormal[0] = plane[0];
-                hitNormal[1] = plane[1];
-                hitNormal[2] = plane[2];
-                if (facetPlaneIndex >= 0)
-                    hitBorder = facetPlaneIndex;
+            if (hit) {
+                bestplane[0] = plane[0];
+                bestplane[1] = plane[1];
+                bestplane[2] = plane[2];
+                if (j >= 0)
+                    hitnum = j;
             }
         }
-
-        if (facetAccepted == qfalse ||
-            hitBorder ==
-                facet->numBorders - 1 ||
-            !(enterFraction < leaveFraction) ||
-            enterFraction < 0.0f ||
-            !(enterFraction <
-              traceWork->trace.fraction)) {
+        if (j < facet->numBorders) {
+            continue;
+        }
+        if (hitnum == facet->numBorders - 1) {
             continue;
         }
 
-        traceWork->trace.fraction =
-            enterFraction;
-        traceWork->trace.normal[0] =
-            hitNormal[0];
-        traceWork->trace.normal[1] =
-            hitNormal[1];
-        traceWork->trace.normal[2] =
-            hitNormal[2];
+        if (enterFrac < leaveFrac && enterFrac >= 0.0f) {
+            if (enterFrac < tw->trace.fraction) {
+                tw->trace.fraction = enterFrac;
+                tw->trace.normal[0] = bestplane[0];
+                tw->trace.normal[1] = bestplane[1];
+                tw->trace.normal[2] = bestplane[2];
+            }
+        }
     }
 }
 
@@ -863,34 +700,27 @@ qboolean CM_CheckFacetPlane(
     const vec3_t end, float *enterFraction,
     float *leaveFraction, qboolean *hit)
 {
+    float startDistance;
+    float endDistance;
+    WIDE_FLOAT fraction;
+
     *hit = qfalse;
 
-    const float startDistance = (float)(
-        ((WIDE_FLOAT)plane[2] * start[2] +
-         (WIDE_FLOAT)plane[1] * start[1]) +
-        (WIDE_FLOAT)plane[0] * start[0] -
-        plane[3]);
-    const float endDistance = (float)(
-        ((WIDE_FLOAT)plane[2] * end[2] +
-         (WIDE_FLOAT)plane[1] * end[1]) +
-        (WIDE_FLOAT)plane[0] * end[0] -
-        plane[3]);
+    startDistance = (float)(((WIDE_FLOAT)plane[2] * start[2] + (WIDE_FLOAT)plane[1] * start[1]) +
+                            (WIDE_FLOAT)plane[0] * start[0] - plane[3]);
+    endDistance = (float)(((WIDE_FLOAT)plane[2] * end[2] + (WIDE_FLOAT)plane[1] * end[1]) +
+                          (WIDE_FLOAT)plane[0] * end[0] - plane[3]);
 
-    if (startDistance > 0.0f &&
-        (endDistance >= 0.125f ||
-         endDistance >= startDistance)) {
+    if (startDistance > 0.0f && (endDistance >= 0.125f || endDistance >= startDistance)) {
         return qfalse;
     }
 
-    if (startDistance <= 0.0f &&
-        endDistance <= 0.0f) {
+    if (startDistance <= 0.0f && endDistance <= 0.0f) {
         return qtrue;
     }
 
     if (startDistance > endDistance) {
-        WIDE_FLOAT fraction =
-            ((WIDE_FLOAT)startDistance - 0.125f) /
-            ((WIDE_FLOAT)startDistance - endDistance);
+        fraction = ((WIDE_FLOAT)startDistance - 0.125f) / ((WIDE_FLOAT)startDistance - endDistance);
         if (fraction < 0.0L)
             fraction = 0.0L;
         if (fraction > *enterFraction) {
@@ -898,9 +728,7 @@ qboolean CM_CheckFacetPlane(
             *hit = qtrue;
         }
     } else {
-        WIDE_FLOAT fraction =
-            ((WIDE_FLOAT)startDistance + 0.125f) /
-            ((WIDE_FLOAT)startDistance - endDistance);
+        fraction = ((WIDE_FLOAT)startDistance + 0.125f) / ((WIDE_FLOAT)startDistance - endDistance);
         if (fraction > 1.0L)
             fraction = 1.0L;
         if (fraction < *leaveFraction)

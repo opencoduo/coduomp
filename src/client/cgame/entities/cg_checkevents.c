@@ -35,6 +35,9 @@
 
 void CG_CheckEvents(centity_t *cent)
 {
+    uint32_t eventSequenceBits;
+    int32_t eventSequence;
+
     // 0x300238e1 CMP [ESI+0x4],0x10 / 0x300238e7 JLE regular_events:
     // signed compare of currentState.eType against ET_EVENTS.
     if (cent->currentState.eType > ET_EVENTS) {
@@ -55,8 +58,8 @@ void CG_CheckEvents(centity_t *cent)
     // --- queued event ring ---
     // 0x30023920 EAX = eventSequence; 0x30023928 JNZ process. eventSequence == 0
     // means no events ever queued: clear previousEvent and return.
-    uint32_t eventSequenceBits = (uint32_t)cent->currentState.eventSequence;
-    int32_t eventSequence = coduo_int32_from_bits(eventSequenceBits);
+    eventSequenceBits = (uint32_t)cent->currentState.eventSequence;
+    eventSequence = coduo_int32_from_bits(eventSequenceBits);
     if (eventSequenceBits == 0u) {
         // 0x3002392a previousEvent = EAX (== 0).
         cent->previousEvent = 0;
@@ -84,15 +87,18 @@ void CG_CheckEvents(centity_t *cent)
 
     // 0x30023962 CMP [ESI+0x1f0],EAX / 0x30023968 JGE done: nothing new to fire.
     if (cent->previousEvent < eventSequence) {
+        uint32_t seqBits;
+        uint8_t savedEventParm;
+
         // 0x3002396b CALL CG_CalcEntityLerpPositions(cent) — lerp position/angles
         // once before running this entity's events.
         CG_CalcEntityLerpPositions(cent);
 
         // 0x30023970 EDI = previousEvent; 0x30023976 EAX = eventSequence (reloaded);
         // 0x3002397c BL = (byte)eventParm — save the original event parm (low byte only).
-        uint32_t seqBits = (uint32_t)cent->previousEvent;
+        seqBits = (uint32_t)cent->previousEvent;
         eventSequenceBits = (uint32_t)cent->currentState.eventSequence;
-        uint8_t savedEventParm = (uint8_t)cent->currentState.eventParm;
+        savedEventParm = (uint8_t)cent->currentState.eventParm;
 
         // 0x30023985 CMP EDI,EAX / 0x30023987 JZ 0x300239c0 skips the loop when the
         // clamped previousEvent already equals eventSequence.

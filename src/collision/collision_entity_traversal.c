@@ -177,7 +177,7 @@ void CM_ClipMoveToEntities_r(
 void CM_ClipMoveToEntities(cmClipMoveWork_t *work)
 {
     CM_ClipMoveToEntities_r(
-        work, &cm_worldSectorRoot,
+        work, &cm.worldSectorRoot,
         0.0f, work->bestTrace.fraction,
         work->start, work->end);
 }
@@ -341,7 +341,7 @@ int32_t CM_ClipSightTraceToEntities_r(
 int32_t CM_ClipSightTraceToEntities(cmClipSightTraceWork_t *work)
 {
     return CM_ClipSightTraceToEntities_r(
-        work, &cm_worldSectorRoot,
+        work, &cm.worldSectorRoot,
         0.0f, 1.0f, work->start, work->end);
 }
 
@@ -434,7 +434,7 @@ void CM_PointTraceToEntities_r(
 void CM_PointTraceToEntities(cmPointTraceWork_t *work)
 {
     CM_PointTraceToEntities_r(
-        work, &cm_worldSectorRoot,
+        work, &cm.worldSectorRoot,
         0.0f, work->bestTrace.fraction,
         work->start, work->end);
 }
@@ -537,6 +537,6 @@ int32_t CM_PointSightTraceToEntities_r(
 int32_t CM_PointSightTraceToEntities(cmPointSightTraceWork_t *work)
 {
     return CM_PointSightTraceToEntities_r(
-        work, &cm_worldSectorRoot,
+        work, &cm.worldSectorRoot,
         0.0f, 1.0f, work->start, work->end);
 }

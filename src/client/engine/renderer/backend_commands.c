@@ -253,25 +253,24 @@ void RB_ShowImages(void)
     const float columnScale = 0.03125f;
     const float rowScale = 0.0416666679084301f;
     const float imageSizeScale = 0.0009765625f;
-    int32_t startTime;
+    int32_t i;
+    int32_t start;
 
     if (!backEnd.projection2D)
         RB_SetGL2D();
 
     qglClear(GL_COLOR_BUFFER_BIT);
     qglFinish();
-    startTime = ri.Milliseconds();
+    start = ri.Milliseconds();
 
     GL_Bind(tr.screenImage);
-    qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
-                         glConfig.vidWidth, glConfig.vidHeight);
+    qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight);
 
-    for (int32_t imageIndex = 0; imageIndex < tr.imageCount; ++imageIndex) {
-        image_t *image = tr.images[imageIndex];
-        if (image->link.textureSheet != NULL)
+    for (i = 0; i < tr.imageCount; i++) {
+        if (tr.images[i]->link.textureSheet)
             continue;
 
-        tr.showImagesShader->stages[0]->bundle[0].image[0] = image;
+        tr.showImagesShader->stages[0]->bundle[0].image[0] = tr.images[i];
         RB_BeginSurface(tr.showImagesShader, 3);
 
         /* 0x004c0aad begins these dimensions only after the sheet-image
@@ -282,8 +281,8 @@ void RB_ShowImages(void)
         WIDE_FLOAT heightRaw =
             (WIDE_FLOAT)glConfig.vidHeight *
             (WIDE_FLOAT)rowScale;
-        const int32_t column = imageIndex % 32;
-        const int32_t row = imageIndex / 32;
+        const int32_t column = i % 32;
+        const int32_t row = i / 32;
         const float x = (float)(
             (WIDE_FLOAT)column * widthRaw);
         const WIDE_FLOAT yRaw =
@@ -292,10 +291,10 @@ void RB_ShowImages(void)
 
         if (r_showImages->integer == 2) {
             widthRaw =
-                (widthRaw * (WIDE_FLOAT)image->uploadWidth) *
+                (widthRaw * (WIDE_FLOAT)tr.images[i]->uploadWidth) *
                 (WIDE_FLOAT)imageSizeScale;
             heightRaw =
-                (heightRaw * (WIDE_FLOAT)image->uploadHeight) *
+                (heightRaw * (WIDE_FLOAT)tr.images[i]->uploadHeight) *
                 (WIDE_FLOAT)imageSizeScale;
         }
 
@@ -306,27 +305,29 @@ void RB_ShowImages(void)
         const float bottom = (float)(
             yRaw + heightRaw);
 
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][0][0] = 0.0f;
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][0][1] = 0.0f;
         tess.xyz[0] = x;
         tess.xyz[1] = y;
         tess.xyz[2] = 0.0f;
+
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][1][0] = 1.0f;
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][1][1] = 0.0f;
         tess.xyz[3] = right;
         tess.xyz[4] = y;
         tess.xyz[5] = 0.0f;
+
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][2][0] = 1.0f;
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][2][1] = 1.0f;
         tess.xyz[6] = right;
         tess.xyz[7] = bottom;
         tess.xyz[8] = 0.0f;
+
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][3][0] = 0.0f;
+        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][3][1] = 1.0f;
         tess.xyz[9] = x;
         tess.xyz[10] = bottom;
         tess.xyz[11] = 0.0f;
-
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][0][0] = 0.0f;
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][0][1] = 0.0f;
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][1][0] = 1.0f;
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][1][1] = 0.0f;
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][2][0] = 1.0f;
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][2][1] = 1.0f;
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][3][0] = 0.0f;
-        tess.texCoords[R_TESS_BASE_TEXCOORD_SET][3][1] = 1.0f;
 
         tess.indexes[0] = 0;
         tess.indexes[1] = 1;
@@ -340,8 +341,7 @@ void RB_ShowImages(void)
     }
 
     qglFinish();
-    ri.Printf(R_PRINT_ALL, "%i msec to draw all images\n",
-              ri.Milliseconds() - startTime);
+    ri.Printf(R_PRINT_ALL, "%i msec to draw all images\n", ri.Milliseconds() - start);
 }
 
 /* Source: CoDUOMP.exe 0x004c0df0..0x004c1109.

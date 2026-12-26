@@ -1,7 +1,6 @@
 #include "collision_brush_traces.h"
+#include "collision_map_load.h"
 
-
-extern dshader_t *cm_materials;
 
 
 /*
@@ -202,6 +201,6 @@ void CM_TraceThroughBrush(traceWork_t *tw, const collisionBrush_t *brush)
     for (i = 0; i < 3; i++) {
         tw->trace.normal[i] = leadside->plane->normal[i];
     }
-    tw->trace.surfaceFlags = cm_materials[leadside->materialIndex].surfaceFlags;
-    tw->trace.material = cm_materials[leadside->materialIndex].shader;
+    tw->trace.surfaceFlags = cm.materials[leadside->materialIndex].surfaceFlags;
+    tw->trace.material = cm.materials[leadside->materialIndex].shader;
 }

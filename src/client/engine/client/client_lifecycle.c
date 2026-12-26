@@ -430,22 +430,21 @@ void CL_Disconnect(qboolean showMainMenu)
  * CL_ForwardCommandToServer. */
 void CL_ForwardCommandToServer(const char *command)
 {
-    const int32_t argumentCount = Cmd_Argc();
-    const char *const commandName =
-        argumentCount > 0 ? Cmd_Argv(0) : "";
+    const char *cmd;
 
-    if (commandName[0] == '-')
+    cmd = Cmd_Argc() > 0 ? Cmd_Argv(0) : "";
+    if (cmd[0] == '-')
         return;
 
-    if (clc.demoPlayback != qfalse ||
-        cls.state < CA_CONNECTED ||
-        commandName[0] == '+') {
-        Com_Printf("Unknown command \"%s\"\n", commandName);
+    if (clc.demoPlayback || cls.state < CA_CONNECTED || cmd[0] == '+') {
+        Com_Printf("Unknown command \"%s\"\n", cmd);
         return;
     }
 
-    CL_AddReliableCommand(
-        argumentCount > 1 ? command : commandName);
+    if (Cmd_Argc() > 1)
+        CL_AddReliableCommand(command);
+    else
+        CL_AddReliableCommand(cmd);
 }
 
 /* Source: CoDUOMP.exe 0x00410da0..0x00410ddb.
@@ -472,51 +471,44 @@ void CL_ForwardToServer_f(void)
  * multi-word value and uses the MSVC _putenv copying contract. */
 void CL_Setenv_f(void)
 {
-    const int32_t argumentCount = Cmd_Argc();
-
-    if (argumentCount > CL_SETENV_FIRST_VALUE_ARGUMENT) {
-        char assignment[CL_SETENV_ASSIGNMENT_CAPACITY];
+    if (Cmd_Argc() > CL_SETENV_FIRST_VALUE_ARGUMENT) {
+        char buffer[CL_SETENV_ASSIGNMENT_CAPACITY];
+        int32_t i;
         const char *const name = Cmd_Argv(CL_SETENV_NAME_ARGUMENT);
         const size_t nameLength = strlen(name);
         size_t assignmentLength;
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-        if (nameLength > sizeof(assignment) - 2u) {
+        if (nameLength > sizeof(buffer) - 2u) {
             Com_Printf("setenv: assignment exceeds command capacity\n");
             return;
         }
-        memcpy(assignment, name, nameLength);
+        memcpy(buffer, name, nameLength);
         assignmentLength = nameLength;
-        assignment[assignmentLength++] = '=';
-        for (int32_t argumentIndex = CL_SETENV_FIRST_VALUE_ARGUMENT;
-             argumentIndex < argumentCount;
-             ++argumentIndex) {
-            const char *const value = Cmd_Argv(argumentIndex);
+        buffer[assignmentLength++] = '=';
+        for (i = CL_SETENV_FIRST_VALUE_ARGUMENT; i < Cmd_Argc(); i++) {
+            const char *const value = Cmd_Argv(i);
             const size_t valueLength = strlen(value);
-            const size_t remainingCapacity = sizeof(assignment) - assignmentLength;
+            const size_t remainingCapacity = sizeof(buffer) - assignmentLength;
 
             if (remainingCapacity < 2u || valueLength > remainingCapacity - 2u) {
                 Com_Printf("setenv: assignment exceeds command capacity\n");
                 return;
             }
-            memcpy(&assignment[assignmentLength], value, valueLength);
+            memcpy(&buffer[assignmentLength], value, valueLength);
             assignmentLength += valueLength;
-            assignment[assignmentLength++] = ' ';
+            buffer[assignmentLength++] = ' ';
         }
-        assignment[assignmentLength] = '\0';
+        buffer[assignmentLength] = '\0';
 
-        (void)coduomp_crt_putenv_copy(assignment);
-        return;
-    }
+        (void)coduomp_crt_putenv_copy(buffer);
+    } else if (Cmd_Argc() == CL_SETENV_FIRST_VALUE_ARGUMENT) {
+        const char *const env = getenv(Cmd_Argv(CL_SETENV_NAME_ARGUMENT));
 
-    if (argumentCount == CL_SETENV_FIRST_VALUE_ARGUMENT) {
-        const char *const name = Cmd_Argv(CL_SETENV_NAME_ARGUMENT);
-        const char *const value = getenv(name);
-
-        if (value != NULL)
-            Com_Printf("%s=%s\n", name, value);
+        if (env)
+            Com_Printf("%s=%s\n", Cmd_Argv(CL_SETENV_NAME_ARGUMENT), env);
         else
-            Com_Printf("%s undefined\n", name);
+            Com_Printf("%s undefined\n", Cmd_Argv(CL_SETENV_NAME_ARGUMENT));
     }
 }
 
@@ -544,13 +536,12 @@ void CL_Disconnect_f(void)
  * all other remembered server names are requeued through the command buffer. */
 void CL_Reconnect_f(void)
 {
-    if (cls.serverName[0] != '\0' &&
-        strcmp(cls.serverName, "localhost") != 0) {
-        Cbuf_AddText(va("connect %s\n", cls.serverName));
+    if (!strlen(cls.serverName) || !strcmp(cls.serverName, "localhost")) {
+        Com_Printf("Can't reconnect to localhost.\n");
         return;
     }
 
-    Com_Printf("Can't reconnect to localhost.\n");
+    Cbuf_AddText(va("connect %s\n", cls.serverName));
 }
 
 /* Source: CoDUOMP.exe 0x00410fe0..0x004111b8.
@@ -564,6 +555,8 @@ void CL_Reconnect_f(void)
  * to accept clients without a locally valid key. */
 void CL_Connect_f(void)
 {
+    const char *server;
+
     if (Cmd_Argc() != CL_CONNECT_ARGUMENT_COUNT) {
         Com_Printf("usage: connect [server]\n");
         return;
@@ -581,7 +574,7 @@ void CL_Connect_f(void)
     Q_strncpyz(serverAfterModTeardown,
                Cmd_Argv(CL_CONNECT_SERVER_ARGUMENT),
                sizeof(serverAfterModTeardown));
-    const char *const server = serverAfterModTeardown;
+    server = serverAfterModTeardown;
     if (com_sv_running->integer != 0 &&
         strcmp(server, "localhost") == 0) {
         Com_Shutdown("EXE_SERVERQUIT");
@@ -639,8 +632,10 @@ void CL_Connect_f(void)
 void CL_Rcon_f(void)
 {
     char message[CL_RCON_PACKET_CAPACITY];
-    int32_t messageLength = CL_RCON_CONNECTIONLESS_MARKER_SIZE;
+    int32_t messageLength;
     netadr_t destination;
+    const char *source;
+    int32_t argumentIndex;
 
     /* An empty cvar still permits the password as the first command argument. */
     if (rcon_client_password->string == NULL) {
@@ -651,42 +646,50 @@ void CL_Rcon_f(void)
     }
 
     memset(message, UINT8_MAX, CL_RCON_CONNECTIONLESS_MARKER_SIZE);
-    message[messageLength] = '\0';
+    message[CL_RCON_CONNECTIONLESS_MARKER_SIZE] = '\0';
+    messageLength = CL_RCON_CONNECTIONLESS_MARKER_SIZE;
 
-    const char *source = "rcon ";
-    while (*source != '\0' &&
-           messageLength < CL_RCON_PACKET_CAPACITY) {
+    source = "rcon ";
+    while (messageLength < CL_RCON_PACKET_CAPACITY &&
+           *source != '\0') {
         message[messageLength++] = *source++;
     }
 
     source = rcon_client_password->string;
-    while (*source != '\0' &&
-           messageLength < CL_RCON_PACKET_CAPACITY) {
+    while (messageLength < CL_RCON_PACKET_CAPACITY &&
+           *source != '\0') {
         message[messageLength++] = *source++;
     }
 
-    for (int32_t argumentIndex = CL_FIRST_COMMAND_ARGUMENT;
+    for (argumentIndex = CL_FIRST_COMMAND_ARGUMENT;
          argumentIndex < Cmd_Argc();
          ++argumentIndex) {
-        source = " ";
-        while (*source != '\0' &&
-               messageLength < CL_RCON_PACKET_CAPACITY) {
-            message[messageLength++] = *source++;
+        const char *argument;
+        qboolean quoteArgument;
+        int32_t offset;
+
+        if (messageLength < CL_RCON_PACKET_CAPACITY) {
+            source = " ";
+            do {
+                if (*source == '\0')
+                    break;
+                message[messageLength++] = *source++;
+            } while (messageLength < CL_RCON_PACKET_CAPACITY);
         }
 
-        const char *const argument = Cmd_Argv(argumentIndex);
-        const int32_t remainingCapacity =
-            CL_RCON_PACKET_CAPACITY - messageLength;
-        qboolean quoteArgument =
-            argument[0] == '\0' ? qtrue : qfalse;
-
-        for (int32_t offset = 0;
-             quoteArgument == qfalse &&
-             offset < remainingCapacity &&
-             argument[offset] != '\0';
-             ++offset) {
-            if ((int8_t)(uint8_t)argument[offset] <= ' ')
-                quoteArgument = qtrue;
+        argument = Cmd_Argv(argumentIndex);
+        quoteArgument = qfalse;
+        if (argument[0] == '\0') {
+            quoteArgument = qtrue;
+        } else {
+            for (offset = 0; offset < CL_RCON_PACKET_CAPACITY - messageLength; ++offset) {
+                if (argument[offset] == '\0')
+                    break;
+                if ((int8_t)(uint8_t)argument[offset] <= ' ') {
+                    quoteArgument = qtrue;
+                    break;
+                }
+            }
         }
 
         if (quoteArgument != qfalse &&
@@ -694,10 +697,13 @@ void CL_Rcon_f(void)
             message[messageLength++] = '"';
         }
 
-        source = argument;
-        while (*source != '\0' &&
-               messageLength < CL_RCON_PACKET_CAPACITY) {
-            message[messageLength++] = *source++;
+        if (messageLength < CL_RCON_PACKET_CAPACITY) {
+            source = argument;
+            do {
+                if (*source == '\0')
+                    break;
+                message[messageLength++] = *source++;
+            } while (messageLength < CL_RCON_PACKET_CAPACITY);
         }
 
         if (quoteArgument != qfalse &&
@@ -715,7 +721,7 @@ void CL_Rcon_f(void)
     if (cls.state >= CA_CONNECTED) {
         destination = clc.netchan.remoteAddress;
     } else {
-        if (rconAddress->string[0] == '\0') {
+        if (strlen(rconAddress->string) == 0) {
             Com_Printf(
                 "You must either be connected,\n"
                 "or set the 'rconAddress' cvar\n"
@@ -749,19 +755,17 @@ void CL_Rcon_f(void)
  * before the inlined CL_AddReliableCommand. */
 void CL_SendPureChecksums(void)
 {
-    const char *const checksums = FS_ReferencedPakPureChecksums();
-    char command[MAX_STRING_CHARS];
+    const char *pChecksums;
+    char cMsg[MAX_STRING_CHARS];
 
-    Com_sprintf(command, sizeof(command), "Va ");
+    pChecksums = FS_ReferencedPakPureChecksums();
+    Com_sprintf(cMsg, sizeof(cMsg), "Va ");
+    Q_strcat(cMsg, sizeof(cMsg), pChecksums);
 
-    const size_t prefixLength = strlen(command);
-    Q_strncpyz(command + prefixLength, checksums,
-               (int32_t)(sizeof(command) - prefixLength));
+    cMsg[0] += CL_PURE_COMMAND_FIRST_CHAR_DELTA;
+    cMsg[1] += CL_PURE_COMMAND_SECOND_CHAR_DELTA;
 
-    command[0] += CL_PURE_COMMAND_FIRST_CHAR_DELTA;
-    command[1] += CL_PURE_COMMAND_SECOND_CHAR_DELTA;
-
-    CL_AddReliableCommand(command);
+    CL_AddReliableCommand(cMsg);
 }
 
 /* Source: CoDUOMP.exe 0x00411540..0x00411553, recovered from an exporter
@@ -816,16 +820,12 @@ void CL_RefPrintf(int32_t printLevel, const char *format, ...)
     va_end(arguments);
     message[sizeof(message) - 1] = '\0';
 
-    switch (printLevel) {
-    case R_PRINT_ALL:
+    if (printLevel == R_PRINT_ALL) {
         Com_Printf("%s", message);
-        break;
-    case R_PRINT_DEVELOPER:
-        Com_DPrintf("^1%s", message);
-        break;
-    case R_PRINT_WARNING:
+    } else if (printLevel == R_PRINT_WARNING) {
         Com_Printf("^3%s", message);
-        break;
+    } else if (printLevel == R_PRINT_DEVELOPER) {
+        Com_DPrintf("^1%s", message);
     }
 }
 
@@ -885,7 +885,7 @@ fontInfo_t *CL_GetFontInfo(int32_t fontHandle, float scale)
  * 59 returned exports into the client-owned renderer table. */
 void CL_InitRef(void)
 {
-    refimport_t imports = {
+    refimport_t ri = {
         .Printf = CL_RefPrintf,
         .Error = Com_Error,
         .Milliseconds = CL_ScaledMilliseconds,
@@ -925,16 +925,16 @@ void CL_InitRef(void)
         .AdjustFrom640 = coduomp_scr_adjust_from_640_compat,
         .CL_GetFontInfo = CL_GetFontInfo
     };
+    refexport_t *ret;
 
     Com_Printf("----- Initializing Renderer ----\n");
-    refexport_t *const exports =
-        GetRefAPI(RENDERER_API_VERSION, &imports);
+    ret = GetRefAPI(RENDERER_API_VERSION, &ri);
     Com_Printf("-------------------------------\n");
 
-    if (exports == NULL)
+    if (!ret)
         Com_Error(0, "EXE_ERR_COULDNT_INIT_REFRESH");
 
-    memcpy(&re, exports, sizeof(re));
+    re = *ret;
     (void)Cvar_Set2("cl_paused", "0", qtrue);
 }
 
@@ -1199,17 +1199,21 @@ void CL_StartHunkUsers(void)
  * copied to zone memory across the full sound/video restart, then restored. */
 void CL_Snd_Restart_f(void)
 {
+    uint8_t *temporarySave;
+    int32_t saveSize;
+    uint8_t *retainedSave;
+
     if (com_sv_running->integer != 0) {
         Com_Printf("Listen server cannot sound restart.\n");
         return;
     }
 
-    uint8_t *const temporarySave =
+    temporarySave =
         Hunk_AllocateTempMemoryInternal(0);
-    const int32_t saveSize =
+    saveSize =
         MSS_Save(temporarySave, (int32_t)Hunk_MemoryRemaining());
 
-    uint8_t *const retainedSave = Z_MallocInternal((size_t)saveSize);
+    retainedSave = Z_MallocInternal((size_t)saveSize);
     memset(retainedSave, 0, (size_t)saveSize);
     memcpy(retainedSave, temporarySave, (size_t)saveSize);
     Hunk_FreeTempMemory(temporarySave);
@@ -1247,14 +1251,14 @@ void CL_ReferencedPK3List_f(void)
  * CL_Configstrings_f. */
 void CL_Configstrings_f(void)
 {
+    int32_t index;
+
     if (cls.state != CA_ACTIVE) {
         Com_Printf("Not connected to a server.\n");
         return;
     }
 
-    for (int32_t index = 0;
-         index < MAX_CONFIGSTRINGS;
-         ++index) {
+    for (index = 0; index < MAX_CONFIGSTRINGS; ++index) {
         const int32_t offset = cl.gameState.stringOffsets[index];
         if (offset != 0) {
             Com_Printf("%4i: %s\n", index,
@@ -1285,29 +1289,24 @@ void CL_Clientinfo_f(void)
 qboolean CL_CDKeyValidate(const char *key, const char *checksum)
 {
     uint32_t value = 0;
+    int32_t keyIndex;
+    int32_t bit;
+    char calculatedChecksum[CL_CDKEY_CHECKSUM_LENGTH + 1];
 
-    for (int32_t keyIndex = 0;
-         keyIndex < CL_CDKEY_CHECKED_LENGTH;
-         ++keyIndex) {
+    for (keyIndex = 0; keyIndex < CL_CDKEY_CHECKED_LENGTH; keyIndex++) {
         value ^= (uint32_t)(int32_t)(int8_t)key[keyIndex];
-
-        for (int32_t bit = 0; bit < 8; ++bit) {
-            if ((value & 1u) != 0)
-                value ^= 0x14002u;
-            value >>= 1;
-        }
+        for (bit = 8; bit; bit--)
+            value = (value & 1u) ? (value ^ 0x14002u) >> 1 : value >> 1;
     }
 
-    char calculatedChecksum[CL_CDKEY_CHECKSUM_LENGTH + 1];
     coduo_crt_snprintf(calculatedChecksum, sizeof(calculatedChecksum),
                          "%04x", value);
 
-    if (checksum != NULL &&
-        Q_stricmpn(calculatedChecksum, checksum,
-                   CL_CDKEY_CHECKSUM_LENGTH) != 0) {
-        return qfalse;
-    }
-    return qtrue;
+    if (checksum && !Q_stricmpn(calculatedChecksum, checksum, CL_CDKEY_CHECKSUM_LENGTH))
+        return qtrue;
+    if (!checksum)
+        return qtrue;
+    return qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x00410bb0..0x00410d9e.
@@ -1393,6 +1392,13 @@ void CL_RequestAuthorization(void)
  * PbClientConnecting notifications retained behind the modern PB boundary. */
 void CL_CheckForResend(void)
 {
+    int32_t port;
+    size_t i;
+    char data[CL_CONNECT_PACKET_CAPACITY];
+    char pkt[CL_CONNECT_PACKET_CAPACITY];
+    char info[CL_CONNECT_PACKET_CAPACITY];
+    int32_t pktlen;
+
     if (clc.demoPlayback != qfalse)
         return;
 
@@ -1402,85 +1408,45 @@ void CL_CheckForResend(void)
     }
 
     /* Retail 0x00411e9b reads cls.realTime (+0x124), not cls.realtime. */
-    if ((int32_t)((uint32_t)cls.realTime -
-                  (uint32_t)clc.connectTime) <
-        CL_CONNECT_RESEND_MSEC) {
+    if ((int32_t)((uint32_t)cls.realTime - (uint32_t)clc.connectTime) < CL_CONNECT_RESEND_MSEC)
         return;
-    }
 
     clc.connectTime = cls.realTime;
-    clc.connectPacketCount = (int32_t)(
-        (uint32_t)clc.connectPacketCount + 1u);
+    clc.connectPacketCount = (int32_t)((uint32_t)clc.connectPacketCount + 1u);
 
     switch (cls.state) {
-    case CA_CONNECTING: {
+    case CA_CONNECTING:
         if (net_lanauthorize->integer != 0 ||
             Sys_IsLANAddress(clc.serverAddress) == qfalse) {
             CL_RequestAuthorization();
         }
-
-        char challengePacket[CL_CONNECT_PACKET_CAPACITY];
-        strcpy(challengePacket, "getchallenge");
-        int32_t challengeLength =
-            (int32_t)strlen(challengePacket);
-        PbClientConnecting(
-            PB_CLIENT_CONNECTING_CHALLENGE,
-            challengePacket, &challengeLength);
+        strcpy(pkt, "getchallenge");
+        pktlen = (int32_t)strlen(pkt);
+        PbClientConnecting(PB_CLIENT_CONNECTING_CHALLENGE, pkt, &pktlen);
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-        NET_OutOfBandPrint(
-            NS_CLIENT, clc.serverAddress, "%s", challengePacket);
-        return;
-    }
-
-    case CA_CHALLENGING: {
+        NET_OutOfBandPrint(NS_CLIENT, clc.serverAddress, "%s", pkt);
+        break;
+    case CA_CHALLENGING:
         /* _ftol2 low dword (0x00411f58..0x00411f61). */
-        const int32_t qport =
-            coduo_fp_to_i32_extended(Cvar_VariableValue("net_qport"));
-
-        char info[CL_CONNECT_PACKET_CAPACITY];
-        Q_strncpyz(
-            info, Cvar_InfoString(CVAR_USERINFO),
-            sizeof(info));
-        Info_SetValueForKey(
-            info, "protocol",
-            va("%i", CL_NETWORK_PROTOCOL_VERSION));
-        Info_SetValueForKey(info, "qport", va("%i", qport));
-        Info_SetValueForKey(
-            info, "challenge", va("%i", clc.challenge));
-
-        char connectPacket[CL_CONNECT_PACKET_CAPACITY];
-        strcpy(connectPacket, "connect ");
-        connectPacket[8] = '"';
-
-        const size_t infoLength = strlen(info);
-        for (size_t index = 0; index < infoLength; ++index)
-            connectPacket[index + 9] = info[index];
-        connectPacket[infoLength + 9] = '"';
-        connectPacket[infoLength + 10] = '\0';
-
-        const int32_t connectLength =
-            (int32_t)infoLength + 10;
-        char punkBusterPacket[CL_CONNECT_PACKET_CAPACITY];
-        memcpy(
-            punkBusterPacket, connectPacket,
-            (size_t)connectLength);
-        int32_t punkBusterLength = connectLength;
-        PbClientConnecting(
-            PB_CLIENT_CONNECTING_REQUEST,
-            punkBusterPacket, &punkBusterLength);
-
-        NET_OutOfBandData(
-            NS_CLIENT, clc.serverAddress,
-            (const uint8_t *)connectPacket, connectLength);
+        port = coduo_fp_to_i32_extended(Cvar_VariableValue("net_qport"));
+        Q_strncpyz(info, Cvar_InfoString(CVAR_USERINFO), sizeof(info));
+        Info_SetValueForKey(info, "protocol", va("%i", CL_NETWORK_PROTOCOL_VERSION));
+        Info_SetValueForKey(info, "qport", va("%i", port));
+        Info_SetValueForKey(info, "challenge", va("%i", clc.challenge));
+        strcpy(data, "connect ");
+        data[8] = '"';
+        for (i = 0; i < strlen(info); i++)
+            data[9 + i] = info[i];
+        data[9 + i] = '"';
+        data[10 + i] = '\0';
+        pktlen = (int32_t)i + 10;
+        memcpy(pkt, data, (size_t)pktlen);
+        PbClientConnecting(PB_CLIENT_CONNECTING_REQUEST, pkt, &pktlen);
+        NET_OutOfBandData(NS_CLIENT, clc.serverAddress, (const uint8_t *)data, (int32_t)i + 10);
         cvar_modifiedFlags &= ~((uint32_t)CVAR_USERINFO);
-        return;
-    }
-
+        break;
     default:
-        Com_Error(
-            ERR_FATAL,
-            "\x15" "CL_CheckForResend: bad cls.state");
-        return;
+        Com_Error(ERR_FATAL, "\x15" "CL_CheckForResend: bad cls.state");
     }
 }
 
@@ -1879,8 +1845,8 @@ void CL_MapLoading(void)
         cls.keyCatchers = 0;
         SCR_UpdateScreen();
 
-        (void)NET_StringToAdr(cls.serverName, &clc.serverAddress);
         clc.connectTime = CL_LOCAL_CONNECT_RESEND_TIME;
+        (void)NET_StringToAdr(cls.serverName, &clc.serverAddress);
         CL_CheckForResend();
     }
 

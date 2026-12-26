@@ -72,7 +72,7 @@ enum {
 void CG_DrawActive(int32_t stereoView)
 {
     /* ---- LOADING/CONNECT screen: no snapshot installed yet ---- */
-    if (cg.snap == NULL) {                                /* 0x3001c12c TEST/JNZ */
+    if (!cg.snap) {                                       /* 0x3001c12c TEST/JNZ */
         char hunkUsageStr[64];                            /* [ESP+0x30], CvarVariableStringBuffer dst */
         int32_t expectedHunkUsage;
         const char *mapName;
@@ -225,39 +225,38 @@ void CG_DrawActive(int32_t stereoView)
 
     /* ---- Normal 3D view: a snapshot is installed ---- */
     {
-        float stereoSep;
-        vec3_t savedOrigin;   /* [ESP+0xc..0x14]: saved cg.refdef.vieworg before the eye shift */
-        uint32_t refFlags;
+        float separation;
+        vec3_t baseOrg;       /* [ESP+0xc..0x14]: saved cg.refdef.vieworg before the eye shift */
 
         /* Eye separation from the stereo frame selector. */
         switch (stereoView) {                              /* 0x3001c339..0x3001c346 */
         case STEREO_CENTER:                                /* 0x3001c383 */
-            stereoSep = 0.0f;
+            separation = 0.0f;
             break;
         case STEREO_LEFT:                                  /* 0x3001c371 */
-            stereoSep = cg_stereoSeparation.value * -0.5f;       /* FMUL -0.5 (0x3007bf50) */
+            separation = cg_stereoSeparation.value * -0.5f;       /* FMUL -0.5 (0x3007bf50) */
             break;
         case STEREO_RIGHT:                                 /* 0x3001c35f */
-            stereoSep = cg_stereoSeparation.value * 0.5f;        /* FMUL 0.5 (0x3007bce8) */
+            separation = cg_stereoSeparation.value * 0.5f;        /* FMUL 0.5 (0x3007bce8) */
             break;
         default:                                           /* 0x3001c348 */
             /* PUSHing the diagnostic moves the local from pre-push [ESP+8]
              * to [ESP+0xc]; the store at 0x3001c34d therefore clears the
              * separation before the call, even if the fatal routine returns. */
-            stereoSep = 0.0f;
+            separation = 0.0f;
             CG_Error("CG_DrawActive: Undefined stereoView"); /* 0x3001c355 CALL CG_Error */
             break;
         }
 
         /* Snapshot the current view origin with the three raw dword moves at
          * 0x3001c391/39a/3a0; this also preserves NaN payload bits exactly. */
-        memcpy(&savedOrigin[0], &cg.refdef.vieworg[0], 4);
-        memcpy(&savedOrigin[1], &cg.refdef.vieworg[1], 4);
-        memcpy(&savedOrigin[2], &cg.refdef.vieworg[2], 4);
+        memcpy(&baseOrg[0], &cg.refdef.vieworg[0], 4);
+        memcpy(&baseOrg[1], &cg.refdef.vieworg[1], 4);
+        memcpy(&baseOrg[2], &cg.refdef.vieworg[2], 4);
 
         /* If there is a separation, shift the origin along viewaxis[1] by -sep. */
-        if (stereoSep != 0.0f) {                           /* 0x3001c38b..0x3001c3b9 FUCOMPP 0.0 / JNP */
-            WIDE_FLOAT negSep = -(WIDE_FLOAT)stereoSep;  /* 0x3001c3bb FLD [ESP+8]; FCHS */
+        if (separation != 0.0f) {                           /* 0x3001c38b..0x3001c3b9 FUCOMPP 0.0 / JNP */
+            WIDE_FLOAT negSep = -(WIDE_FLOAT)separation;  /* 0x3001c3bb FLD [ESP+8]; FCHS */
             cg.refdef.vieworg[0] = (float)(
                 (WIDE_FLOAT)cg.refdef.viewaxis[1][0] *
                     negSep +
@@ -277,26 +276,19 @@ void CG_DrawActive(int32_t stereoView)
          * when integer != 0, so the AND ~0x10 runs on the fall-through (integer==0)
          * path: the bit is KEPT when the cvar is nonzero, CLEARED when zero. (A
          * prior pass inverted this to `!= 0`, contradicting globals.h:5404.) */
-        refFlags = cg.refdef.rdflags;                           /* 0x3001c3fb MOV ECX */
-        {
-            int32_t skyboxEnabled = cg_skybox_vmCvar.integer;   /* 0x3001c401 MOV EAX */
-            refFlags |= RDF_SKYBOX_PORTAL_ACTIVE;               /* 0x3001c406 OR 0x10 */
-            cg.refdef.rdflags = refFlags;                       /* 0x3001c40b store */
-            if (skyboxEnabled == 0) {                           /* 0x3001c409 TEST/JNZ-skip */
-                cg.refdef.rdflags =
-                    refFlags & ~(uint32_t)RDF_SKYBOX_PORTAL_ACTIVE; /* 0x3001c413..0x3001c418 */
-            }
+        cg.refdef.rdflags |= RDF_SKYBOX_PORTAL_ACTIVE;          /* 0x3001c3fb..0x3001c40b OR 0x10, store */
+        if (!cg_skybox_vmCvar.integer) {                        /* 0x3001c401 MOV EAX; 0x3001c409 TEST/JNZ-skip */
+            cg.refdef.rdflags &= ~RDF_SKYBOX_PORTAL_ACTIVE;     /* 0x3001c413..0x3001c418 */
         }
 
         /* Submit the scene to the engine renderer. */
-        cgame_syscall(CG_R_RENDER_SCENE,
-                      (intptr_t)&cg.refdef.x);  /* 0x3001c41d..0x3001c424 trap(0x45,&refdef) */
+        trap_R_RenderScene(&cg.refdef);                         /* 0x3001c41d..0x3001c424 trap(0x45,&refdef) */
 
         /* Restore the pre-shift origin when a separation was applied. */
-        if (stereoSep != 0.0f) {                            /* 0x3001c42a..0x3001c43e FUCOMPP 0.0 / JNP */
-            memcpy(&cg.refdef.vieworg[0], &savedOrigin[0], 4); /* 0x3001c440..0x3001c44c */
-            memcpy(&cg.refdef.vieworg[1], &savedOrigin[1], 4); /* 0x3001c451 */
-            memcpy(&cg.refdef.vieworg[2], &savedOrigin[2], 4); /* 0x3001c457 */
+        if (separation != 0.0f) {                            /* 0x3001c42a..0x3001c43e FUCOMPP 0.0 / JNP */
+            memcpy(&cg.refdef.vieworg[0], &baseOrg[0], 4); /* 0x3001c440..0x3001c44c */
+            memcpy(&cg.refdef.vieworg[1], &baseOrg[1], 4); /* 0x3001c451 */
+            memcpy(&cg.refdef.vieworg[2], &baseOrg[2], 4); /* 0x3001c457 */
         }
 
         /*

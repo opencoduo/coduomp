@@ -250,13 +250,13 @@ const char *GL_MemoryPointerToString(const void *pointerOrOffset)
 
     if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
         const uintptr_t secondaryBegin =
-            (uintptr_t)tr.staticVertexMemorySecondary.address;
+            (uintptr_t)tr.staticVertexMemorySecondary.base.address;
         const uintptr_t secondaryEnd =
-            secondaryBegin + tr.staticVertexMemorySecondaryLimit;
+            secondaryBegin + tr.staticVertexMemorySecondary.limit;
         const uintptr_t primaryBegin =
-            (uintptr_t)tr.staticVertexMemoryPrimary.address;
+            (uintptr_t)tr.staticVertexMemoryPrimary.base.address;
         const uintptr_t primaryEnd =
-            primaryBegin + tr.staticVertexMemoryPrimaryLimit;
+            primaryBegin + tr.staticVertexMemoryPrimary.limit;
 
         if (value >= secondaryBegin && value < secondaryEnd)
             return "AGP_MEM";
