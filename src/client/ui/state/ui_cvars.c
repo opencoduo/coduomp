@@ -6,11 +6,12 @@
 // Same-module PPC symbol: UI_RegisterCvars.
 void UI_RegisterCvars(void)
 {
-    for (int32_t index = 0; index < ui_cvarCount; ++index) {
+    int32_t index;
+
+    for (index = 0; index < ui_cvarCount; ++index) {
         cvarTable_t *entry = &ui_cvarTable[index];
 
-        trap_Cvar_Register(entry->vmCvar, entry->cvarName,
-                           entry->defaultString, entry->cvarFlags);
+        trap_Cvar_Register(entry->vmCvar, entry->cvarName, entry->defaultString, entry->cvarFlags);
     }
 }
 
@@ -19,7 +20,10 @@ void UI_RegisterCvars(void)
 // Same-module PPC symbol: UI_UpdateCvars.
 void UI_UpdateCvars(void)
 {
-    for (int32_t index = 0; index < ui_cvarCount; ++index) {
-        trap_Cvar_Update(ui_cvarTable[index].vmCvar);
+    int32_t i;
+    cvarTable_t *cv;
+
+    for (i = 0, cv = ui_cvarTable; i < ui_cvarCount; i++, cv++) {
+        trap_Cvar_Update(cv->vmCvar);
     }
 }

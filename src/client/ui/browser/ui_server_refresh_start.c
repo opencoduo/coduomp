@@ -35,61 +35,42 @@ static const char *const ui_monthReferences[12] = {
 void UI_StartServerRefresh(qboolean full)
 {
     qtime_t time;
-    const char *command;
     const char *refreshDate;
     const char *refreshCvar;
+    const char *debugProtocol;
 
     trap_RealTime(&time);
-    refreshDate = va("%s %i, %i   %i:%02i",
-                     UI_SafeTranslateString(
-                         ui_monthReferences[time.tm_mon]),
-                     time.tm_mday, time.tm_year + UI_CALENDAR_YEAR_BASE,
-                     time.tm_hour, time.tm_min);
+    refreshDate = va("%s %i, %i   %i:%02i", UI_SafeTranslateString(ui_monthReferences[time.tm_mon]), time.tm_mday, time.tm_year + UI_CALENDAR_YEAR_BASE, time.tm_hour, time.tm_min);
     refreshCvar = va("ui_lastServerRefresh_%i", ui_netSource);
     trap_Cvar_Set(refreshCvar, refreshDate);
 
     if (!full) {
-        trap_LAN_ResetPings(ui_netSource);
-        ui_serverRefreshActive = qtrue;
-        ui_serverRefreshTime =
-            uiInfo.context.realTime +
-            UI_SERVER_REFRESH_SHORT_MILLISECONDS;
+        UI_UpdatePendingPings();
         return;
     }
 
     ui_serverRefreshActive = qtrue;
-    ui_nextDisplayRefresh =
-        uiInfo.context.realTime +
-        UI_SERVER_REFRESH_SHORT_MILLISECONDS;
-    ui_displayServerCount = 0;
-    ui_numPlayers = 0;
-    ui_serverCount = trap_LAN_GetServerCount(ui_netSource);
+    ui_nextDisplayRefresh = uiInfo.context.realTime + UI_SERVER_REFRESH_SHORT_MILLISECONDS;
+    UI_ClearDisplayedServers();
     trap_LAN_MarkServerDirty(ui_netSource, UI_ALL_SERVERS, qtrue);
     trap_LAN_ResetPings(ui_netSource);
 
     if (ui_netSource == LAN_SERVER_SOURCE_LOCAL) {
         trap_Cmd_ExecuteText(EXEC_NOW, "localservers\n");
-        ui_serverRefreshTime =
-            uiInfo.context.realTime +
-            UI_SERVER_REFRESH_SHORT_MILLISECONDS;
+        ui_serverRefreshTime = uiInfo.context.realTime + UI_SERVER_REFRESH_SHORT_MILLISECONDS;
         return;
     }
 
-    ui_serverRefreshTime =
-        uiInfo.context.realTime +
-        UI_SERVER_REFRESH_LONG_MILLISECONDS;
+    ui_serverRefreshTime = uiInfo.context.realTime + UI_SERVER_REFRESH_LONG_MILLISECONDS;
     if (ui_netSource != LAN_SERVER_SOURCE_GLOBAL) {
         return;
     }
 
-    const char *debugProtocol = UI_Cvar_VariableString("debug_protocol");
+    debugProtocol = UI_Cvar_VariableString("debug_protocol");
 
-    if (strlen(debugProtocol) != 0) {
-        command = va("globalservers %d %s full empty\n", 0,
-                     debugProtocol);
+    if (strlen(debugProtocol)) {
+        trap_Cmd_ExecuteText(EXEC_NOW, va("globalservers %d %s full empty\n", 0, debugProtocol));
     } else {
-        command = va("globalservers %d %d full empty\n", 0,
-                     UI_DEFAULT_PROTOCOL);
+        trap_Cmd_ExecuteText(EXEC_NOW, va("globalservers %d %d full empty\n", 0, UI_DEFAULT_PROTOCOL));
     }
-    trap_Cmd_ExecuteText(EXEC_NOW, command);
 }

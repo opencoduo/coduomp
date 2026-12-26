@@ -11,10 +11,8 @@ qboolean Asset_Parse(int32_t sourceHandle, int32_t loadMode)
 {
     pc_token_t token;
     const char *name;
-    int32_t pointSize;
 
-    if (!trap_PC_ReadToken(sourceHandle, &token) ||
-        Q_stricmpn("{", token.string, ASSET_TOKEN_COMPARE_LIMIT) != 0) {
+    if (!trap_PC_ReadToken(sourceHandle, &token) || Q_stricmpn("{", token.string, ASSET_TOKEN_COMPARE_LIMIT) != 0) {
         return qfalse;
     }
 
@@ -28,127 +26,152 @@ qboolean Asset_Parse(int32_t sourceHandle, int32_t loadMode)
         }
 
         if (Q_stricmpn("font", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            int32_t pointSize;
+
+            if (!PC_String_Parse(sourceHandle, &name) || !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            trap_R_RegisterFont(name, pointSize, &DC->textFont,
-                                (intptr_t)loadMode);
+            trap_R_RegisterFont(name, pointSize, &DC->textFont, (intptr_t)loadMode);
             DC->textFontRegistered = qtrue;
-        } else if (Q_stricmpn("smallFont", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            continue;
+        }
+
+        if (Q_stricmpn("smallFont", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            int32_t pointSize;
+
+            if (!PC_String_Parse(sourceHandle, &name) || !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            trap_R_RegisterFont(name, pointSize, &DC->smallFont,
-                                (intptr_t)loadMode);
-        } else if (Q_stricmpn("bigFont", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            trap_R_RegisterFont(name, pointSize, &DC->smallFont, (intptr_t)loadMode);
+            continue;
+        }
+
+        if (Q_stricmpn("bigFont", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            int32_t pointSize;
+
+            if (!PC_String_Parse(sourceHandle, &name) || !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            trap_R_RegisterFont(name, pointSize, &DC->bigFont,
-                                (intptr_t)loadMode);
-        } else if (Q_stricmpn("extraBigFont", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            trap_R_RegisterFont(name, pointSize, &DC->bigFont, (intptr_t)loadMode);
+            continue;
+        }
+
+        if (Q_stricmpn("extraBigFont", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            int32_t pointSize;
+
+            if (!PC_String_Parse(sourceHandle, &name) || !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            trap_R_RegisterFont(name, pointSize,
-                                &DC->extraBigFont,
-                                (intptr_t)loadMode);
-        } else if (Q_stricmpn("boldFont", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            trap_R_RegisterFont(name, pointSize, &DC->extraBigFont, (intptr_t)loadMode);
+            continue;
+        }
+
+        if (Q_stricmpn("boldFont", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            int32_t pointSize;
+
+            if (!PC_String_Parse(sourceHandle, &name) || !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            trap_R_RegisterFont(name, pointSize, &DC->boldFont,
-                                (intptr_t)loadMode);
-        } else if (Q_stricmpn("consoleFont", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_String_Parse(sourceHandle, &name) ||
-                !PC_Int_Parse(sourceHandle, &pointSize)) {
+            trap_R_RegisterFont(name, pointSize, &DC->boldFont, (intptr_t)loadMode);
+            continue;
+        }
+
+        if (Q_stricmpn("consoleFont", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            int32_t pointSize;
+
+            if (!PC_String_Parse(sourceHandle, &name) || !PC_Int_Parse(sourceHandle, &pointSize)) {
                 return qfalse;
             }
-            trap_R_RegisterFont(name, pointSize,
-                                &DC->consoleFont,
-                                (intptr_t)loadMode);
-        } else if (Q_stricmpn("gradientbar", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            trap_R_RegisterFont(name, pointSize, &DC->consoleFont, (intptr_t)loadMode);
+            continue;
+        }
+
+        if (Q_stricmpn("gradientbar", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
             if (!PC_String_Parse(sourceHandle, &name)) return qfalse;
-            DC->gradientBar =
-                trap_R_RegisterShaderNoMip(name, loadMode);
-        } else if (Q_stricmpn("menuEnterSound", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            DC->gradientBar = trap_R_RegisterShaderNoMip(name, loadMode);
+            continue;
+        }
+
+        if (Q_stricmpn("menuEnterSound", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
             if (!PC_String_Parse(sourceHandle, &name)) return qfalse;
             DC->menuEnterSound = trap_S_RegisterSound(name);
-        } else if (Q_stricmpn("menuExitSound", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            continue;
+        }
+
+        if (Q_stricmpn("menuExitSound", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
             if (!PC_String_Parse(sourceHandle, &name)) return qfalse;
             DC->menuExitSound = trap_S_RegisterSound(name);
-        } else if (Q_stricmpn("itemFocusSound", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            continue;
+        }
+
+        if (Q_stricmpn("itemFocusSound", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
             if (!PC_String_Parse(sourceHandle, &name)) return qfalse;
             DC->itemFocusSound = trap_S_RegisterSound(name);
-        } else if (Q_stricmpn("menuBuzzSound", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            continue;
+        }
+
+        if (Q_stricmpn("menuBuzzSound", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
             if (!PC_String_Parse(sourceHandle, &name)) return qfalse;
             DC->menuBuzzSound = trap_S_RegisterSound(name);
-        } else if (Q_stricmpn("cursor", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_String_Parse(sourceHandle,
-                                 &DC->cursorName)) {
+            continue;
+        }
+
+        if (Q_stricmpn("cursor", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            if (!PC_String_Parse(sourceHandle, &DC->cursorName)) {
                 return qfalse;
             }
-            DC->cursor =
-                trap_R_RegisterShaderNoMip(DC->cursorName,
-                                           loadMode);
-        } else if (Q_stricmpn("fadeClamp", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_Float_Parse(sourceHandle,
-                                &DC->menuFadeClamp)) {
+            DC->cursor = trap_R_RegisterShaderNoMip(DC->cursorName, loadMode);
+            continue;
+        }
+
+        if (Q_stricmpn("fadeClamp", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            if (!PC_Float_Parse(sourceHandle, &DC->menuFadeClamp)) {
                 return qfalse;
             }
-        } else if (Q_stricmpn("fadeCycle", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_Int_Parse(sourceHandle,
-                              &DC->menuFadeCycle)) {
+            continue;
+        }
+
+        if (Q_stricmpn("fadeCycle", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            if (!PC_Int_Parse(sourceHandle, &DC->menuFadeCycle)) {
                 return qfalse;
             }
-        } else if (Q_stricmpn("fadeAmount", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_Float_Parse(sourceHandle,
-                                &DC->menuFadeAmountOut)) {
+            continue;
+        }
+
+        if (Q_stricmpn("fadeAmount", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            if (!PC_Float_Parse(sourceHandle, &DC->menuFadeAmountOut)) {
                 return qfalse;
             }
-        } else if (Q_stricmpn("fadeInAmount", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_Float_Parse(sourceHandle,
-                                &DC->menuFadeAmountIn)) {
+            continue;
+        }
+
+        if (Q_stricmpn("fadeInAmount", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            if (!PC_Float_Parse(sourceHandle, &DC->menuFadeAmountIn)) {
                 return qfalse;
             }
-        } else if (Q_stricmpn("shadowX", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            continue;
+        }
+
+        if (Q_stricmpn("shadowX", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
             if (!PC_Float_Parse(sourceHandle, &DC->shadowX)) {
                 return qfalse;
             }
-        } else if (Q_stricmpn("shadowY", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            continue;
+        }
+
+        if (Q_stricmpn("shadowY", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
             if (!PC_Float_Parse(sourceHandle, &DC->shadowY)) {
                 return qfalse;
             }
-        } else if (Q_stricmpn("shadowColor", token.string,
-                              ASSET_TOKEN_COMPARE_LIMIT) == 0) {
-            if (!PC_Color_Parse(sourceHandle,
-                                DC->shadowColor)) {
+            continue;
+        }
+
+        if (Q_stricmpn("shadowColor", token.string, ASSET_TOKEN_COMPARE_LIMIT) == 0) {
+            if (!PC_Color_Parse(sourceHandle, DC->shadowColor)) {
                 return qfalse;
             }
-            DC->shadowFadeClamp =
-                DC->shadowColor[3];
+            DC->shadowFadeClamp = DC->shadowColor[3];
+            continue;
         }
     }
 }

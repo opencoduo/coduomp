@@ -41,16 +41,12 @@ static const char *client_menu_compat_format_game_type(
 void Script_Open(itemDef_t *item, char **arguments)
 {
     const char *name;
-    menuDef_t *menu;
 
     (void)item;
     if (!String_Parse(arguments, &name)) {
         return;
     }
-    menu = Menus_FindByName(name);
-    if (menu != NULL) {
-        Menus_Open(menu);
-    }
+    Menus_OpenByName(name);
 }
 
 void Script_OpenForGameType(itemDef_t *item, char **arguments)
@@ -97,44 +93,31 @@ void Script_CloseForGameType(itemDef_t *item, char **arguments)
     }
 }
 
-void Script_ConditionalOpen(itemDef_t *item, char **arguments)
+void Script_ConditionalOpen(itemDef_t *item, char **args)
 {
-    const char *cvarName;
-    const char *menuIfNonzero;
-    const char *menuIfZero;
-    const char *menuName;
-    menuDef_t *menu;
+    const char *cvar;
+    const char *name1;
+    const char *name2;
 
     (void)item;
-    if (!String_Parse(arguments, &cvarName) ||
-        !String_Parse(arguments, &menuIfNonzero) ||
-        !String_Parse(arguments, &menuIfZero)) {
-        return;
-    }
-
-    menuName = menuIfZero;
-    if (DC->getCVarValue(cvarName) != 0.0f) {
-        menuName = menuIfNonzero;
-    }
-    menu = Menus_FindByName(menuName);
-    if (menu != NULL) {
-        Menus_Open(menu);
+    if (String_Parse(args, &cvar) && String_Parse(args, &name1) && String_Parse(args, &name2)) {
+        if (DC->getCVarValue(cvar) == 0.0f) {
+            Menus_OpenByName(name2);
+        } else {
+            Menus_OpenByName(name1);
+        }
     }
 }
 
 void Script_Close(itemDef_t *item, char **arguments)
 {
     const char *name;
-    menuDef_t *menu;
 
     (void)item;
     if (!String_Parse(arguments, &name)) {
         return;
     }
-    menu = Menus_FindByName(name);
-    if (menu != NULL) {
-        Menus_Close(menu);
-    }
+    Menus_CloseByName(name);
 }
 
 void Script_InGameOpen(itemDef_t *item, char **arguments)

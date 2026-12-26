@@ -25,34 +25,30 @@ enum { UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT = 99999 };
  * return with String_Parse's otherwise ignored value still in EAX.
  */
 
-void Script_SetColor(itemDef_t *item, char **arguments)
+void Script_SetColor(itemDef_t *item, char **args)
 {
-    const char *fieldName;
-    vec4_t *target = NULL;
-    int32_t component;
+    const char *name;
+    int32_t i;
+    vec4_t *out;
 
-    if (!String_Parse(arguments, &fieldName) || fieldName == NULL) {
-        return;
-    }
-    if (Q_stricmpn("backcolor", fieldName,
-                   UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
-        item->window.flags |= WINDOW_BACKCOLOR_SET;
-        target = &item->window.backColor;
-    } else if (Q_stricmpn("forecolor", fieldName,
-                          UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
-        item->window.flags |= WINDOW_FORECOLORSET;
-        target = &item->window.foreColor;
-    } else if (Q_stricmpn("bordercolor", fieldName,
-                          UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
-        target = &item->window.borderColor;
-    }
-    if (target == NULL) {
-        return;
-    }
+    if (String_Parse(args, &name) && name) {
+        out = NULL;
+        if (Q_stricmpn("backcolor", name, UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
+            out = &item->window.backColor;
+            item->window.flags |= WINDOW_BACKCOLOR_SET;
+        } else if (Q_stricmpn("forecolor", name, UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
+            out = &item->window.foreColor;
+            item->window.flags |= WINDOW_FORECOLORSET;
+        } else if (Q_stricmpn("bordercolor", name, UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
+            out = &item->window.borderColor;
+        }
 
-    for (component = 0; component < 4; ++component) {
-        if (!Float_Parse(arguments, &(*target)[component])) {
-            return;
+        if (out) {
+            for (i = 0; i < 4; i++) {
+                if (!Float_Parse(args, &(*out)[i])) {
+                    return;
+                }
+            }
         }
     }
 }
@@ -76,63 +72,55 @@ void Script_SetBackground(itemDef_t *item, char **arguments)
         DC->registerShaderNoMip(background, item->loadMode);
 }
 
-void Script_SetTeamColor(itemDef_t *item, char **arguments)
+void Script_SetTeamColor(itemDef_t *item, char **args)
 {
-    ui_getTeamColor_t getTeamColor = DC->getTeamColor;
-
-    (void)arguments;
-    if (getTeamColor != NULL) {
+    (void)args;
+    if (DC->getTeamColor) {
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         vec4_t color = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-        getTeamColor(color);
+        DC->getTeamColor(color);
         item->window.backColor[0] = color[0];
-        memcpy(&item->window.backColor[1], &color[1],
-               3u * sizeof(color[0]));
+        memcpy(&item->window.backColor[1], &color[1], 3u * sizeof(color[0]));
     }
 }
 
-void Script_SetItemColor(itemDef_t *item, char **arguments)
+void Script_SetItemColor(itemDef_t *item, char **args)
 {
+    const char *itemname;
     const char *name;
-    const char *fieldName;
     vec4_t color;
-    int32_t count;
-    int32_t index;
+    int32_t i;
+    vec4_t *out;
 
-    if (!String_Parse(arguments, &name) ||
-        !String_Parse(arguments, &fieldName)) {
-        return;
-    }
-    count = Menu_ItemsMatchingGroup(item->parent, name);
-    if (!Color_Parse(arguments, color)) {
-        return;
-    }
+    if (String_Parse(args, &itemname) && String_Parse(args, &name)) {
+        itemDef_t *item2;
+        int32_t j;
+        int32_t count = Menu_ItemsMatchingGroup(item->parent, itemname);
 
-    for (index = 0; index < count; ++index) {
-        itemDef_t *matched = Menu_GetMatchingItemByNumber(
-            item->parent, name, index);
-        vec4_t *target = NULL;
-
-        if (matched == NULL || fieldName == NULL) {
-            continue;
+        if (!Color_Parse(args, color)) {
+            return;
         }
-        if (Q_stricmpn("backcolor", fieldName,
-                       UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
-            target = &matched->window.backColor;
-        } else if (Q_stricmpn("forecolor", fieldName,
-                              UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
-            matched->window.flags |= WINDOW_FORECOLORSET;
-            target = &matched->window.foreColor;
-        } else if (Q_stricmpn("bordercolor", fieldName,
-                              UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
-            target = &matched->window.borderColor;
-        }
-        if (target != NULL) {
-            (*target)[0] = color[0];
-            (*target)[1] = color[1];
-            (*target)[2] = color[2];
-            (*target)[3] = color[3];
+
+        for (j = 0; j < count; j++) {
+            item2 = Menu_GetMatchingItemByNumber(item->parent, itemname, j);
+            if (item2 != NULL && name) {
+                out = NULL;
+                if (Q_stricmpn("backcolor", name, UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
+                    out = &item2->window.backColor;
+                } else if (Q_stricmpn("forecolor", name, UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
+                    out = &item2->window.foreColor;
+                    item2->window.flags |= WINDOW_FORECOLORSET;
+                } else if (Q_stricmpn("bordercolor", name, UI_SCRIPT_COLOR_FIELD_COMPARE_LIMIT) == 0) {
+                    out = &item2->window.borderColor;
+                }
+
+                if (out) {
+                    for (i = 0; i < 4; i++) {
+                        (*out)[i] = color[i];
+                    }
+                }
+            }
         }
     }
 }

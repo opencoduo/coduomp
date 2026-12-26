@@ -12,25 +12,25 @@ enum {
 void UI_Load(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    char savedMenuName[UI_SAVED_MENU_NAME_SIZE] = {0};
+    char lastName[UI_SAVED_MENU_NAME_SIZE] = {0};
     qboolean reopenFocusedMenu = qfalse;
-    menuDef_t *focusedMenu = Menu_GetFocused();
-    const char *menuFile = UI_Cvar_VariableString("ui_menuFiles");
+    menuDef_t *menu = Menu_GetFocused();
+    const char *menuSet = UI_Cvar_VariableString("ui_menuFiles");
 
-    if (focusedMenu != NULL && focusedMenu->window.name != NULL) {
-        coduo_client_crt_strcpy(savedMenuName, focusedMenu->window.name);
+    if (menu && menu->window.name) {
+        coduo_client_crt_strcpy(lastName, menu->window.name);
         reopenFocusedMenu = qtrue;
     }
-    if (*menuFile == '\0') {
-        menuFile = "ui_mp/menus.txt";
+    if (menuSet[0] == '\0') {
+        menuSet = "ui_mp/menus.txt";
     }
 
     String_Init();
     UI_GetGameTypesList();
     UI_LoadArenas();
-    UI_LoadMenus(menuFile, qtrue, UI_MENU_LOAD_ALL);
+    UI_LoadMenus(menuSet, qtrue, UI_MENU_LOAD_ALL);
     Menus_CloseAll();
-    if (reopenFocusedMenu != qfalse) {
-        Menus_OpenByName(savedMenuName);
+    if (reopenFocusedMenu) {
+        Menus_OpenByName(lastName);
     }
 }

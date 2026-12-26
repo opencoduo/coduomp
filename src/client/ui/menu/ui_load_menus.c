@@ -26,7 +26,7 @@ void UI_LoadMenus(const char *menuFile, qboolean reset, int32_t loadMode)
 
     ui_menuLoadActive = qtrue;
     if (reset) {
-        menuCount = 0;
+        Menu_Reset();
     }
 
     while (trap_PC_ReadToken(sourceHandle, &token)) {
@@ -40,7 +40,6 @@ void UI_LoadMenus(const char *menuFile, qboolean reset, int32_t loadMode)
         }
     }
 
-    Com_DPrintf("UI menu load time = %d milli seconds\n",
-                trap_Milliseconds() - startTime);
+    Com_DPrintf("UI menu load time = %d milli seconds\n", trap_Milliseconds() - startTime);
     trap_PC_FreeSource(sourceHandle);
 }

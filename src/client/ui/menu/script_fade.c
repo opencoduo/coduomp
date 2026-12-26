@@ -9,8 +9,9 @@ void Script_FadeIn(itemDef_t *item, char **arguments)
 {
     const char *name;
     menuDef_t *menu;
+    itemDef_t *matchingItem;
+    int32_t i;
     int32_t count;
-    int32_t index;
 
     if (!String_Parse(arguments, &name)) {
         return;
@@ -18,14 +19,11 @@ void Script_FadeIn(itemDef_t *item, char **arguments)
 
     menu = item->parent;
     count = Menu_ItemsMatchingGroup(menu, name);
-    for (index = 0; index < count; ++index) {
-        itemDef_t *matchingItem =
-            Menu_GetMatchingItemByNumber(menu, name, index);
-
+    for (i = 0; i < count; i++) {
+        matchingItem = Menu_GetMatchingItemByNumber(menu, name, i);
         if (matchingItem != NULL) {
-            matchingItem->window.flags =
-                (matchingItem->window.flags & ~WINDOW_FADINGOUT) |
-                WINDOW_FADINGIN | WINDOW_VISIBLE;
+            matchingItem->window.flags |= (WINDOW_VISIBLE | WINDOW_FADINGIN);
+            matchingItem->window.flags &= ~WINDOW_FADINGOUT;
         }
     }
 }

@@ -23,10 +23,8 @@ void UI_BuildPlayerList(void)
     trap_GetClientState(&state);
     ui_myClientNum = state.clientNum;
 
-    trap_GetConfigString(UI_SERVERINFO_CONFIG_STRING, serverInfo,
-                         sizeof(serverInfo));
-    maxClients =
-        coduo_crt_atoi(Info_ValueForKey(serverInfo, "sv_maxclients"));
+    trap_GetConfigString(UI_SERVERINFO_CONFIG_STRING, serverInfo, sizeof(serverInfo));
+    maxClients = coduo_crt_atoi(Info_ValueForKey(serverInfo, "sv_maxclients"));
     /* NOT_FROM_ORIGINAL_SOURCE: snapshot client numbers stay below MAX_CLIENTS,
      * so no later number can have a name; stop there for any server count. */
     if (maxClients > MAX_CLIENTS) {
@@ -35,16 +33,13 @@ void UI_BuildPlayerList(void)
     ui_playerCount = 0;
 
     for (clientNum = 0; clientNum < maxClients; ++clientNum) {
-        char *playerName;
-
         if (!trap_GetClientName(clientNum, clientName, sizeof(clientName))) {
             continue;
         }
 
-        playerName = ui_playerNames[ui_playerCount];
         /* strncpy(dst, src, 0x1f) + dst[0x1f] = 0: 31 characters survive. */
-        Q_strncpyz(playerName, clientName, UI_PLAYER_NAME_COPY_SIZE + 1);
-        Q_CleanStr(playerName);
-        ++ui_playerCount;
+        Q_strncpyz(ui_playerNames[ui_playerCount], clientName, UI_PLAYER_NAME_COPY_SIZE + 1);
+        Q_CleanStr(ui_playerNames[ui_playerCount]);
+        ui_playerCount++;
     }
 }
