@@ -157,20 +157,20 @@ qboolean CL_FindServerInfo(netadr_t address)
  * the retained info string and user-visible MOTD cvar. */
 void CL_MotdPacket(netadr_t address)
 {
-    if (NET_CompareAdrSigned(&address, &cls.updateServer) != 0)
+    const char *challenge;
+    const char *info;
+
+    if (!NET_CompareAdr(address, cls.updateServer))
         return;
 
-    const char *info = Cmd_Argc() > 1 ? Cmd_Argv(1) : "";
-    if (strcmp(Info_ValueForKey(info, "challenge"),
-               cls.updateChallenge) != 0) {
+    info = Cmd_Argc() > 1 ? Cmd_Argv(1) : "";
+    challenge = Info_ValueForKey(info, "challenge");
+    if (strcmp(challenge, cls.updateChallenge))
         return;
-    }
 
-    const char *motd = Info_ValueForKey(info, "motd");
-    strncpy(cls.updateInfoString, info,
-            sizeof(cls.updateInfoString) - 1);
-    cls.updateInfoString[sizeof(cls.updateInfoString) - 1] = '\0';
-    (void)Cvar_Set2("cl_motdString", motd, qtrue);
+    challenge = Info_ValueForKey(info, "motd");
+    Q_strncpyz(cls.updateInfoString, info, (int32_t)sizeof(cls.updateInfoString));
+    Cvar_Set("cl_motdString", challenge);
 }
 
 /* Source: CoDUOMP.exe 0x00412280..0x004122b9.
@@ -263,17 +263,15 @@ void PBget_cl_cdkey(char *destination)
 void CL_DisconnectPacket(netadr_t address)
 {
     enum {
-        CL_DISCONNECT_PACKET_GRACE_MSEC = 3000,
+        CL_DISCONNECT_PACKET_GRACE_MSEC = 3000
     };
 
     if (cls.state == CA_DISCONNECTED)
         return;
-    if (NET_CompareAdrSigned(&address, &clc.netchan.remoteAddress) != 0)
+    if (!NET_CompareAdr(address, clc.netchan.remoteAddress))
         return;
-    if (cls.realTime - clc.lastPacketTime <
-            CL_DISCONNECT_PACKET_GRACE_MSEC) {
+    if (cls.realTime - clc.lastPacketTime < CL_DISCONNECT_PACKET_GRACE_MSEC)
         return;
-    }
 
     if (cls.wwwDownloadDisconnected == 0) {
         Com_Error(ERR_DROP, "EXE_SERVER_DISCONNECTED");
@@ -282,7 +280,7 @@ void CL_DisconnectPacket(netadr_t address)
     }
 
     CL_Disconnect(qfalse);
-    (void)Cvar_Set2("ui_dl_running", "1", qtrue);
+    Cvar_Set("ui_dl_running", "1");
 }
 
 /* Source: CoDUOMP.exe 0x00412610..0x00412875.
@@ -312,14 +310,19 @@ void CL_ServersResponsePacket(msg_t *message)
 #endif
 
     master_server_address_t parsedAddresses[MAX_MASTER_SERVERS_PER_PACKET];
-    int32_t parsedCount = 0;
+    int32_t parsedCount;
+    uint8_t *cursor;
+    uint8_t *end;
+    int32_t globalServerCount;
+    int32_t index;
 
     Com_PumpMessageLoop();
     Com_Printf("CL_ServersResponsePacket\n");
     cls.waitingForMasterResponse = qfalse;
 
-    uint8_t *cursor = message->data;
-    uint8_t *const end = message->data + message->cursize;
+    parsedCount = 0;
+    cursor = message->data;
+    end = message->data + message->cursize;
     /* 0x0041263f..0x00412657 uses data + 1 only for this initial
      * minimum-length gate; the scan at 0x00412667 starts from data itself. */
     if (cursor + 1 < end) {
@@ -361,20 +364,19 @@ void CL_ServersResponsePacket(msg_t *message)
      * binary-searches the published, sorted prefix; 0x00412721 snapshots that
      * count, 0x004127b4 increments only the stack-local copy, and 0x00412841
      * publishes it immediately before the final qsort. */
-    int32_t globalServerCount = cls.numGlobalServers;
-    for (int32_t index = 0;
-         index < parsedCount &&
-             globalServerCount < LAN_GLOBAL_SERVER_CAPACITY;
-         ++index) {
+    globalServerCount = cls.numGlobalServers;
+    for (index = 0; index < parsedCount && globalServerCount < LAN_GLOBAL_SERVER_CAPACITY; ++index) {
         netadr_t address;
+        master_server_address_t *parsed = &parsedAddresses[index];
+
         address.type = NA_IP;
-        memcpy(address.ip, parsedAddresses[index].ip, sizeof(address.ip));
-        address.port = parsedAddresses[index].port;
+        memcpy(address.ip, parsed->ip, sizeof(address.ip));
+        address.port = parsed->port;
 
         if (CL_FindServerInfo(address) == qfalse) {
-            CL_InitServerInfo(&cls.globalServers[globalServerCount],
-                              address);
+            lan_server_info_t *server = &cls.globalServers[globalServerCount];
             ++globalServerCount;
+            CL_InitServerInfo(server, address);
         }
     }
 
@@ -400,20 +402,14 @@ void CL_SetServerInfo(lan_server_info_t *server, const char *info,
     if (info != NULL) {
         server->clients = (uint8_t)coduo_crt_atoi(Info_ValueForKey(info, "clients"));
 
-        strncpy(server->hostName, Info_ValueForKey(info, "hostname"),
-                sizeof(server->hostName) - 1);
-        server->hostName[sizeof(server->hostName) - 1] = '\0';
+        Q_strncpyz(server->hostName, Info_ValueForKey(info, "hostname"), (int32_t)sizeof(server->hostName));
 
-        strncpy(server->mapName, Info_ValueForKey(info, "mapname"),
-                sizeof(server->mapName) - 1);
-        server->mapName[sizeof(server->mapName) - 1] = '\0';
+        Q_strncpyz(server->mapName, Info_ValueForKey(info, "mapname"), (int32_t)sizeof(server->mapName));
 
         server->maxClients =
             (uint8_t)coduo_crt_atoi(Info_ValueForKey(info, "sv_maxclients"));
 
-        strncpy(server->game, Info_ValueForKey(info, "game"),
-                sizeof(server->game) - 1);
-        server->game[sizeof(server->game) - 1] = '\0';
+        Q_strncpyz(server->game, Info_ValueForKey(info, "game"), (int32_t)sizeof(server->game));
 
         /* The original copies 15 bytes although the containing record reserves
          * 18 bytes for gameType; bytes 16 and 17 retain their prior values. */
@@ -488,11 +484,16 @@ static void CL_UpdateServerTotals(lan_server_info_t *servers,
 void CL_SetServerInfoByAddress(netadr_t address, const char *info,
                                int32_t pingTime)
 {
+    int32_t index;
+    int32_t lower;
+    int32_t upper;
+    int32_t middle;
+    int32_t comparison;
+
     Com_PumpMessageLoop();
 
-    for (int32_t index = 0; index < LAN_LOCAL_SERVER_CAPACITY; ++index) {
-        if (NET_CompareAdrSigned(&address,
-                                 &cls.localServers[index].address) == 0) {
+    for (index = 0; index < LAN_LOCAL_SERVER_CAPACITY; ++index) {
+        if (NET_CompareAdr(address, cls.localServers[index].address)) {
             CL_SetServerInfo(&cls.localServers[index], info, pingTime);
             CL_UpdateServerTotals(
                 cls.localServers, cls.numLocalServers,
@@ -500,43 +501,32 @@ void CL_SetServerInfoByAddress(netadr_t address, const char *info,
         }
     }
 
-    int32_t lower = 0;
-    int32_t upper = cls.numGlobalServers;
+    lower = 0;
+    upper = cls.numGlobalServers;
     while (lower < upper) {
-        const int32_t middle = (lower + upper) / 2;
-        const int32_t comparison = NET_CompareAdrSigned(
-            &address, &cls.globalServers[middle].address);
-
+        middle = (lower + upper) / 2;
+        comparison = NET_CompareAdrSigned(&address, &cls.globalServers[middle].address);
         if (comparison < 0) {
             upper = middle;
-            continue;
-        }
-        if (comparison > 0) {
+        } else if (comparison > 0) {
             lower = middle + 1;
-            continue;
+        } else {
+            while (--middle >= 0 && !NET_CompareAdrSigned(&address, &cls.globalServers[middle].address))
+                ;
+            middle++;
+            do {
+                CL_SetServerInfo(&cls.globalServers[middle], info, pingTime);
+                CL_UpdateServerTotals(
+                    cls.globalServers, cls.numGlobalServers,
+                    LAN_SERVER_SOURCE_GLOBAL);
+                middle++;
+            } while (middle < cls.numGlobalServers &&
+                     !NET_CompareAdrSigned(&address, &cls.globalServers[middle].address));
+            break;
         }
-
-        int32_t first = middle;
-        while (first > 0 &&
-               NET_CompareAdrSigned(
-                   &address, &cls.globalServers[first - 1].address) == 0) {
-            --first;
-        }
-
-        for (int32_t index = first; index < cls.numGlobalServers; ++index) {
-            if (NET_CompareAdrSigned(
-                    &address, &cls.globalServers[index].address) != 0) {
-                break;
-            }
-            CL_SetServerInfo(&cls.globalServers[index], info, pingTime);
-            CL_UpdateServerTotals(
-                cls.globalServers, cls.numGlobalServers,
-                LAN_SERVER_SOURCE_GLOBAL);
-        }
-        break;
     }
 
-    for (int32_t index = 0; index < LAN_FAVORITE_SERVER_CAPACITY; ++index) {
+    for (index = 0; index < LAN_FAVORITE_SERVER_CAPACITY; ++index) {
         if (NET_CompareAdr(address,
                            cls.favoriteServers[index].address) != qfalse) {
             CL_SetServerInfo(&cls.favoriteServers[index], info, pingTime);
@@ -560,8 +550,13 @@ void CL_ServerInfoPacket(netadr_t address, msg_t *message,
     const char *const info = MSG_ReadString(message);
     const int32_t packetProtocol =
         coduo_crt_atoi(Info_ValueForKey(info, "protocol"));
+    float expectedProtocol;
+    int32_t index;
+    int32_t serverIndex;
+    char printMessage[LAN_SERVER_PRINT_MESSAGE_CAPACITY];
+    size_t messageLength;
 
-    const float expectedProtocol =
+    expectedProtocol =
         Cvar_VariableString("debug_protocol")[0] == '\0'
             ? (float)CL_NETWORK_PROTOCOL_VERSION
             : Cvar_VariableValue("debug_protocol");
@@ -572,66 +567,43 @@ void CL_ServerInfoPacket(netadr_t address, msg_t *message,
         return;
     }
 
-    cl_ping_t *ping = NULL;
-    for (int32_t index = 0;
-         index < CL_MAX_PING_REQUESTS;
-         ++index) {
-        cl_ping_t *const candidate = &cl_pinglist[index];
-        if (candidate->address.port != 0 &&
-            candidate->pingMsec == 0 &&
-            NET_CompareAdrSigned(
-                &candidate->address, &address) == 0) {
-            ping = candidate;
-            break;
+    for (index = 0; index < CL_MAX_PING_REQUESTS; index++) {
+        if (cl_pinglist[index].address.port && !cl_pinglist[index].pingMsec &&
+            NET_CompareAdr(address, cl_pinglist[index].address)) {
+            int32_t netType;
+
+            cl_pinglist[index].pingMsec = packetTime - cl_pinglist[index].requestStartTime + 1;
+            Com_DPrintf("ping time %dms from %s\n", cl_pinglist[index].pingMsec, NET_AdrToString(address));
+
+            Q_strncpyz(cl_pinglist[index].serverInfo, info, (int32_t)sizeof(cl_pinglist[index].serverInfo));
+
+            switch (address.type) {
+            case NA_BROADCAST:
+            case NA_IP:
+                netType = 1;
+                break;
+            case NA_IPX:
+            case NA_BROADCAST_IPX:
+                netType = 2;
+                break;
+            default:
+                netType = 0;
+                break;
+            }
+            Info_SetValueForKey(cl_pinglist[index].serverInfo, "nettype", va("%d", netType));
+            CL_SetServerInfoByAddress(address, info, cl_pinglist[index].pingMsec);
+            return;
         }
-    }
-
-    if (ping != NULL) {
-        ping->pingMsec =
-            packetTime - ping->requestStartTime + 1;
-        Com_DPrintf(
-            "ping time %dms from %s\n",
-            ping->pingMsec, NET_AdrToString(address));
-
-        Q_strncpyz(
-            ping->serverInfo, info, (int32_t)sizeof(ping->serverInfo));
-
-        int32_t netType;
-        switch (address.type) {
-        case NA_BROADCAST:
-        case NA_IP:
-            netType = 1;
-            break;
-        case NA_IPX:
-        case NA_BROADCAST_IPX:
-            netType = 2;
-            break;
-        default:
-            netType = 0;
-            break;
-        }
-        Info_SetValueForKey(
-            ping->serverInfo, "nettype", va("%d", netType));
-        CL_SetServerInfoByAddress(
-            address, info, ping->pingMsec);
-        return;
     }
 
     if (cls.pingUpdateSource != LAN_SERVER_SOURCE_LOCAL)
         return;
 
-    int32_t serverIndex;
-    for (serverIndex = 0;
-         serverIndex < LAN_LOCAL_SERVER_CAPACITY;
-         ++serverIndex) {
-        lan_server_info_t *const server =
-            &cls.localServers[serverIndex];
-        if (server->address.port == 0)
+    for (serverIndex = 0; serverIndex < LAN_LOCAL_SERVER_CAPACITY; serverIndex++) {
+        if (cls.localServers[serverIndex].address.port == 0)
             break;
-        if (NET_CompareAdrSigned(
-                &server->address, &address) == 0) {
+        if (NET_CompareAdr(address, cls.localServers[serverIndex].address))
             return;
-        }
     }
 
     if (serverIndex == LAN_LOCAL_SERVER_CAPACITY) {
@@ -641,39 +613,31 @@ void CL_ServerInfoPacket(netadr_t address, msg_t *message,
     }
 
     cls.numLocalServers = serverIndex + 1;
-    lan_server_info_t *const server =
-        &cls.localServers[serverIndex];
-    server->address = address;
-    server->clients = 0;
-    server->hostName[0] = '\0';
-    server->mapName[0] = '\0';
-    server->maxClients = 0;
-    server->maxPing = 0;
-    server->minPing = 0;
-    server->ping = -1;
-    server->game[0] = '\0';
-    server->gameType[0] = '\0';
-    server->netType = (uint8_t)address.type;
-    server->allowAnonymous = 0;
-    server->punkBuster = 0;
+    cls.localServers[serverIndex].address = address;
+    cls.localServers[serverIndex].clients = 0;
+    cls.localServers[serverIndex].hostName[0] = '\0';
+    cls.localServers[serverIndex].mapName[0] = '\0';
+    cls.localServers[serverIndex].maxClients = 0;
+    cls.localServers[serverIndex].maxPing = 0;
+    cls.localServers[serverIndex].minPing = 0;
+    cls.localServers[serverIndex].ping = -1;
+    cls.localServers[serverIndex].game[0] = '\0';
+    cls.localServers[serverIndex].gameType[0] = '\0';
+    cls.localServers[serverIndex].netType = (uint8_t)address.type;
+    cls.localServers[serverIndex].allowAnonymous = 0;
+    cls.localServers[serverIndex].punkBuster = 0;
 
-    char printMessage[LAN_SERVER_PRINT_MESSAGE_CAPACITY];
-    Q_strncpyz(
-        printMessage, MSG_ReadString(message),
-        (int32_t)sizeof(printMessage));
-    if (printMessage[0] == '\0')
-        return;
-
-    const size_t messageLength = strlen(printMessage);
-    /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if (printMessage[messageLength - 1] != '\n' &&
-        messageLength + LAN_SERVER_PRINT_NEWLINE_SUFFIX_SIZE <= sizeof(printMessage)) {
-        printMessage[messageLength] = '\n';
-        printMessage[messageLength + 1] = '\0';
+    Q_strncpyz(printMessage, MSG_ReadString(message), (int32_t)sizeof(printMessage));
+    if (strlen(printMessage)) {
+        messageLength = strlen(printMessage);
+        /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
+        if (printMessage[messageLength - 1] != '\n' &&
+            messageLength + LAN_SERVER_PRINT_NEWLINE_SUFFIX_SIZE <= sizeof(printMessage)) {
+            printMessage[messageLength] = '\n';
+            printMessage[messageLength + 1] = '\0';
+        }
+        Com_Printf("%s: %s", NET_AdrToString(address), printMessage);
     }
-
-    Com_Printf(
-        "%s: %s", NET_AdrToString(address), printMessage);
 }
 
 /* Source: CoDUOMP.exe 0x0041a4e0..0x0041a5a3.
@@ -756,24 +720,20 @@ qboolean LAN_LoadCachedServersInternal(int32_t fileHandle)
 void LAN_LoadCachedServers(void)
 {
     int32_t fileHandle;
+    qboolean loaded;
 
-    if (FS_SV_FOpenFileRead(
-            lan_serverCacheFileName, &fileHandle) == 0) {
-        cls.numGlobalServers = 0;
-        cls.numFavoriteServers = 0;
-        return;
+    if (FS_SV_FOpenFileRead(lan_serverCacheFileName, &fileHandle)) {
+        loaded = LAN_LoadCachedServersInternal(fileHandle);
+        FS_FCloseFile(fileHandle);
+        if (loaded) {
+            coduo_crt_qsort(cls.globalServers, (size_t)cls.numGlobalServers,
+                                sizeof(cls.globalServers[0]), CL_CompareAdrSigned);
+            return;
+        }
     }
 
-    const qboolean loaded = LAN_LoadCachedServersInternal(fileHandle);
-    FS_FCloseFile(fileHandle);
-    if (loaded == qfalse) {
-        cls.numGlobalServers = 0;
-        cls.numFavoriteServers = 0;
-        return;
-    }
-
-    coduo_crt_qsort(cls.globalServers, (size_t)cls.numGlobalServers,
-                        sizeof(cls.globalServers[0]), CL_CompareAdrSigned);
+    cls.numGlobalServers = 0;
+    cls.numFavoriteServers = 0;
 }
 
 /* Source: CoDUOMP.exe 0x0041a620..0x0041a73a.
@@ -787,30 +747,22 @@ void LAN_SaveServersToCache(void)
     const int32_t fileHandle =
         FS_SV_FOpenFileWrite(lan_serverCacheFileName);
     int32_t cacheVersion = LAN_SERVER_CACHE_VERSION;
-    int32_t serializedArrayBytes = lan_serverCacheArrayBytes;
+    int32_t serializedArrayBytes;
+    int32_t serverIndex;
 
     (void)FS_Write(&cacheVersion, (int32_t)sizeof(cacheVersion), fileHandle);
 
-    for (int32_t serverIndex = cls.numGlobalServers - 1;
+    for (serverIndex = cls.numGlobalServers - 1;
          serverIndex >= 0; --serverIndex) {
-        lan_server_info_t *server = &cls.globalServers[serverIndex];
-        const qboolean stale =
-            server->masterResponseAge >=
-                    LAN_SERVER_RECENT_MASTER_RESPONSE_AGE_LIMIT
-                ? qtrue
-                : qfalse;
-        const qboolean duplicate =
-            serverIndex > 0 &&
-                    NET_CompareAdrSigned(
-                        &server->address,
-                        &cls.globalServers[serverIndex - 1].address) == 0
-                ? qtrue
-                : qfalse;
-
-        if (stale != qfalse || duplicate != qfalse) {
-            --cls.numGlobalServers;
-            *server = cls.globalServers[cls.numGlobalServers];
+        if (cls.globalServers[serverIndex].masterResponseAge < LAN_SERVER_RECENT_MASTER_RESPONSE_AGE_LIMIT) {
+            if (!serverIndex)
+                break;
+            if (NET_CompareAdrSigned(&cls.globalServers[serverIndex].address,
+                                     &cls.globalServers[serverIndex - 1].address))
+                continue;
         }
+        --cls.numGlobalServers;
+        cls.globalServers[serverIndex] = cls.globalServers[cls.numGlobalServers];
     }
 
     coduo_crt_qsort(cls.globalServers, (size_t)cls.numGlobalServers,
@@ -819,6 +771,7 @@ void LAN_SaveServersToCache(void)
                    (int32_t)sizeof(cls.numGlobalServers), fileHandle);
     (void)FS_Write(&cls.numFavoriteServers,
                    (int32_t)sizeof(cls.numFavoriteServers), fileHandle);
+    serializedArrayBytes = lan_serverCacheArrayBytes;
     (void)FS_Write(&serializedArrayBytes,
                    (int32_t)sizeof(serializedArrayBytes), fileHandle);
     (void)FS_Write(cls.globalServers, (int32_t)sizeof(cls.globalServers),
@@ -865,10 +818,15 @@ qboolean LAN_WaitServerResponse(lan_server_source_t source)
  * network-address port. */
 int32_t CL_GetPingQueueCount(void)
 {
-    int32_t count = 0;
-    for (int32_t index = 0; index < CL_MAX_PING_REQUESTS; ++index) {
-        if (cl_pinglist[index].address.port != 0)
-            ++count;
+    int32_t index;
+    int32_t count;
+    cl_ping_t *ping;
+
+    count = 0;
+    ping = cl_pinglist;
+    for (index = 0; index < CL_MAX_PING_REQUESTS; index++, ping++) {
+        if (ping->address.port)
+            count++;
     }
     return count;
 }
@@ -917,34 +875,41 @@ cl_ping_t *CL_GetFreePing(void)
     enum {
         CL_PING_SLOT_TIMEOUT_MSEC = 500
     };
-    const int32_t now = (int32_t)Sys_Milliseconds();
+    cl_ping_t *pingptr;
+    cl_ping_t *best;
+    int32_t oldest;
+    int32_t i;
+    int32_t time;
+    int32_t now;
 
-    for (int32_t index = 0; index < CL_MAX_PING_REQUESTS; ++index) {
-        cl_ping_t *ping = &cl_pinglist[index];
-        if (ping->address.port == 0) {
-            ping->address.port = 0;
-            return ping;
+    now = (int32_t)Sys_Milliseconds();
+
+    pingptr = cl_pinglist;
+    for (i = 0; i < CL_MAX_PING_REQUESTS; i++, pingptr++) {
+        if (pingptr->address.port) {
+            if (!pingptr->pingMsec) {
+                if (now - pingptr->requestStartTime < CL_PING_SLOT_TIMEOUT_MSEC)
+                    continue;
+            } else if (pingptr->pingMsec < CL_PING_SLOT_TIMEOUT_MSEC) {
+                continue;
+            }
         }
-        int32_t age = ping->pingMsec;
-        if (age == 0)
-            age = now - ping->requestStartTime;
-        if (age >= CL_PING_SLOT_TIMEOUT_MSEC) {
-            ping->address.port = 0;
-            return ping;
+        pingptr->address.port = 0;
+        return pingptr;
+    }
+
+    pingptr = cl_pinglist;
+    best = cl_pinglist;
+    oldest = INT32_MIN;
+    for (i = 0; i < CL_MAX_PING_REQUESTS; i++, pingptr++) {
+        time = now - pingptr->requestStartTime;
+        if (time > oldest) {
+            oldest = time;
+            best = pingptr;
         }
     }
 
-    cl_ping_t *oldestPing = &cl_pinglist[0];
-    int32_t oldestAge = INT32_MIN;
-    for (int32_t index = 0; index < CL_MAX_PING_REQUESTS; ++index) {
-        const int32_t age = now - cl_pinglist[index].requestStartTime;
-        if (age > oldestAge) {
-            oldestAge = age;
-            oldestPing = &cl_pinglist[index];
-        }
-    }
-
-    return oldestPing;
+    return best;
 }
 
 /* Source: CoDUOMP.exe 0x00416950..0x00416a80.
@@ -955,21 +920,26 @@ cl_ping_t *CL_GetFreePing(void)
  * replaces them. */
 void CL_Ping_f(void)
 {
+    netadr_t to;
+    cl_ping_t *pingptr;
+    const char *server;
+
     if (Cmd_Argc() != 2) {
         Com_Printf("usage: ping [server]\n");
         return;
     }
 
-    netadr_t address = {0};
-    if (NET_StringToAdr(Cmd_Argv(1), &address) == qfalse)
+    memset(&to, 0, sizeof(netadr_t));
+    server = Cmd_Argv(1);
+    if (!NET_StringToAdr(server, &to))
         return;
 
-    cl_ping_t *ping = CL_GetFreePing();
-    ping->address = address;
-    ping->requestStartTime = (int32_t)Sys_Milliseconds();
-    ping->pingMsec = 0;
-    CL_SetServerInfoByAddress(ping->address, NULL, 0);
-    NET_OutOfBandPrint(NS_CLIENT, ping->address, "getinfo xxx");
+    pingptr = CL_GetFreePing();
+    memcpy(&pingptr->address, &to, sizeof(netadr_t));
+    pingptr->requestStartTime = (int32_t)Sys_Milliseconds();
+    pingptr->pingMsec = 0;
+    CL_SetServerInfoByAddress(pingptr->address, NULL, 0);
+    NET_OutOfBandPrint(NS_CLIENT, to, "getinfo xxx");
 }
 
 /* Source: CoDUOMP.exe 0x00416640..0x00416751.
@@ -1150,21 +1120,23 @@ qboolean CL_UpdateDirtyPings(lan_server_source_t source)
  * slot array normally makes the oldest-slot selection conclusive. */
 cl_server_status_t *CL_GetServerStatus(netadr_t address)
 {
-    for (int32_t index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
-        if (NET_CompareAdrSigned(
-                &address, &cl_serverStatusList[index].address) == 0) {
+    int32_t index;
+    int32_t oldestIndex;
+    int32_t oldestStartTime;
+
+    for (index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
+        if (NET_CompareAdr(address, cl_serverStatusList[index].address))
             return &cl_serverStatusList[index];
-        }
     }
 
-    for (int32_t index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
+    for (index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
         if (cl_serverStatusList[index].responseRetrieved != qfalse)
             return &cl_serverStatusList[index];
     }
 
-    int32_t oldestIndex = -1;
-    int32_t oldestStartTime = 0;
-    for (int32_t index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
+    oldestIndex = -1;
+    oldestStartTime = 0;
+    for (index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
         if (oldestIndex == -1 ||
             cl_serverStatusList[index].requestStartTime < oldestStartTime) {
             oldestIndex = index;
@@ -1189,19 +1161,22 @@ cl_server_status_t *CL_GetServerStatus(netadr_t address)
 qboolean CL_ServerStatus(const char *address, char *status,
                          int32_t statusSize)
 {
+    netadr_t serverAddress;
+    cl_server_status_t *serverStatus;
+
     if (address == NULL) {
-        for (int32_t index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
+        int32_t index;
+        for (index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
             cl_serverStatusList[index].address.port = 0;
             cl_serverStatusList[index].responseRetrieved = qtrue;
         }
         return qfalse;
     }
 
-    netadr_t serverAddress;
     if (NET_StringToAdr(address, &serverAddress) == qfalse)
         return qfalse;
 
-    cl_server_status_t *serverStatus =
+    serverStatus =
         CL_GetServerStatus(serverAddress);
     if (status == NULL) {
         serverStatus->responseRetrieved = qtrue;
@@ -1211,9 +1186,8 @@ qboolean CL_ServerStatus(const char *address, char *status,
     if (statusSize <= 0)
         return qfalse;
 
-    if (NET_CompareAdrSigned(
-            &serverAddress, &serverStatus->address) == 0) {
-        if (serverStatus->requestPending == qfalse) {
+    if (NET_CompareAdr(serverAddress, serverStatus->address)) {
+        if (!serverStatus->requestPending) {
             const int32_t copySize =
                 statusSize < CL_SERVER_STATUS_TEXT_SIZE
                     ? statusSize : CL_SERVER_STATUS_TEXT_SIZE;
@@ -1223,33 +1197,25 @@ qboolean CL_ServerStatus(const char *address, char *status,
             serverStatus->responseRetrieved = qtrue;
             serverStatus->requestStartTime = 0;
             return qtrue;
-        }
-
-        const int32_t now = (int32_t)Sys_Milliseconds();
-        if (serverStatus->requestStartTime >=
-            now - cl_serverStatusResendTime->integer) {
+        } else if (serverStatus->requestStartTime < (int32_t)Sys_Milliseconds() - cl_serverStatusResendTime->integer) {
+            serverStatus->printResponse = qfalse;
+            serverStatus->requestPending = qtrue;
+            serverStatus->responseRetrieved = qfalse;
+            serverStatus->responseReceivedTime = 0;
+            serverStatus->requestStartTime = (int32_t)Sys_Milliseconds();
+            NET_OutOfBandPrint(NS_CLIENT, serverAddress, "getstatus");
             return qfalse;
         }
-
-        serverStatus->printResponse = qfalse;
-        serverStatus->requestPending = qtrue;
-        serverStatus->responseRetrieved = qfalse;
-        serverStatus->responseReceivedTime = 0;
-        serverStatus->requestStartTime = (int32_t)Sys_Milliseconds();
-    } else {
-        if (serverStatus->responseRetrieved == qfalse)
-            return qfalse;
-
+    } else if (serverStatus->responseRetrieved) {
         serverStatus->address = serverAddress;
         serverStatus->printResponse = qfalse;
         serverStatus->requestPending = qtrue;
         serverStatus->responseRetrieved = qfalse;
-        const int32_t now = (int32_t)Sys_Milliseconds();
+        serverStatus->requestStartTime = (int32_t)Sys_Milliseconds();
         serverStatus->responseReceivedTime = 0;
-        serverStatus->requestStartTime = now;
+        NET_OutOfBandPrint(NS_CLIENT, serverAddress, "getstatus");
+        return qfalse;
     }
-
-    NET_OutOfBandPrint(NS_CLIENT, serverAddress, "getstatus");
     return qfalse;
 }
 
@@ -1262,103 +1228,90 @@ qboolean CL_ServerStatus(const char *address, char *status,
  * pairs and players as number/score/ping/name. */
 void CL_ServerStatusResponse(netadr_t address, msg_t *message)
 {
+    const char *s;
+    char info[MAX_TOKEN_CHARS];
+    int32_t i, l, score, ping;
+    size_t len;
+    cl_server_status_t *serverStatus;
 
-    cl_server_status_t *serverStatus = NULL;
-    for (int32_t index = 0; index < CL_SERVER_STATUS_SLOT_COUNT; ++index) {
-        if (NET_CompareAdrSigned(
-                &address, &cl_serverStatusList[index].address) == 0) {
-            serverStatus = &cl_serverStatusList[index];
+    serverStatus = NULL;
+    for (i = 0; i < CL_SERVER_STATUS_SLOT_COUNT; i++) {
+        if (NET_CompareAdr(address, cl_serverStatusList[i].address)) {
+            serverStatus = &cl_serverStatusList[i];
             break;
         }
     }
-    if (serverStatus == NULL)
+    if (!serverStatus)
         return;
 
-    const char *settings = MSG_ReadStringLine(message);
-    Com_sprintf(serverStatus->responseText, CL_SERVER_STATUS_TEXT_SIZE,
-                "%s", settings);
+    s = MSG_ReadStringLine(message);
+    Com_sprintf(serverStatus->responseText, CL_SERVER_STATUS_TEXT_SIZE, "%s", s);
 
-    if (serverStatus->printResponse != qfalse) {
+    if (serverStatus->printResponse) {
         Com_Printf("Server settings:\n");
-        const char *cursor = settings;
-        while (*cursor != '\0') {
+        while (*s) {
             /* Retail stops the pair at the end of the text and copies the
              * first character before testing for a separator
              * (0x00416097..0x004160c7). */
-            for (int32_t column = 0; column < 2 && *cursor != '\0';
-                 ++column) {
-                char token[MAX_TOKEN_CHARS];
-                int32_t length = 0;
-
-                if (*cursor == '\\')
-                    ++cursor;
-                while (*cursor != '\0') {
-                    token[length++] = *cursor;
-                    if (length >= (int32_t)sizeof(token) - 1)
+            for (i = 0; i < 2 && *s; i++) {
+                if (*s == '\\')
+                    s++;
+                l = 0;
+                while (*s) {
+                    info[l++] = *s;
+                    if (l >= (int32_t)sizeof(info) - 1)
                         break;
-                    ++cursor;
-                    if (*cursor == '\\')
+                    s++;
+                    if (*s == '\\')
                         break;
                 }
-                token[length] = '\0';
-
-                if (column == 0)
-                    Com_Printf("%-24s", token);
+                info[l] = '\0';
+                if (i)
+                    Com_Printf("%s\n", info);
                 else
-                    Com_Printf("%s\n", token);
+                    Com_Printf("%-24s", info);
             }
         }
     }
 
-    size_t textLength = strlen(serverStatus->responseText);
-    Com_sprintf(serverStatus->responseText + textLength,
-                CL_SERVER_STATUS_TEXT_SIZE - (int32_t)textLength, "\\");
+    len = strlen(serverStatus->responseText);
+    Com_sprintf(&serverStatus->responseText[len], CL_SERVER_STATUS_TEXT_SIZE - (int32_t)len, "\\");
 
-    if (serverStatus->printResponse != qfalse) {
+    if (serverStatus->printResponse) {
         Com_Printf("\nPlayers:\n");
         Com_Printf("num: score: ping: name:\n");
     }
 
-    int32_t playerNumber = 0;
-    const char *player = MSG_ReadStringLine(message);
-    while (*player != '\0') {
-        textLength = strlen(serverStatus->responseText);
-        Com_sprintf(serverStatus->responseText + textLength,
-                    CL_SERVER_STATUS_TEXT_SIZE - (int32_t)textLength,
-                    "\\%s", player);
+    for (i = 0, s = MSG_ReadStringLine(message); *s; s = MSG_ReadStringLine(message), i++) {
+        len = strlen(serverStatus->responseText);
+        Com_sprintf(&serverStatus->responseText[len], CL_SERVER_STATUS_TEXT_SIZE - (int32_t)len, "\\%s", s);
 
-        if (serverStatus->printResponse != qfalse) {
+        if (serverStatus->printResponse) {
             enum { CL_SERVER_STATUS_PLAYER_FIELDS = 2 };
             /* Retail zeroes both fields, then ignores the "%d %d" count. */
             int32_t scoreAndPing[CL_SERVER_STATUS_PLAYER_FIELDS] = {0, 0};
-            (void)coduo_crt_scan_ints(player, scoreAndPing, CL_SERVER_STATUS_PLAYER_FIELDS);
-            const int32_t score = scoreAndPing[0];
-            const int32_t ping = scoreAndPing[1];
+            (void)coduo_crt_scan_ints(s, scoreAndPing, CL_SERVER_STATUS_PLAYER_FIELDS);
+            score = scoreAndPing[0];
+            ping = scoreAndPing[1];
 
-            const char *name = strchr(player, ' ');
-            if (name != NULL) {
-                name = strchr(name + 1, ' ');
-                if (name != NULL)
-                    ++name;
-            }
-            if (name == NULL)
-                name = "unknown";
+            s = strchr(s, ' ');
+            if (s)
+                s = strchr(s + 1, ' ');
+            if (s)
+                s++;
+            else
+                s = "unknown";
 
-            Com_Printf("%-2d   %-3d    %-3d   %s\n",
-                       playerNumber, score, ping, name);
+            Com_Printf("%-2d   %-3d    %-3d   %s\n", i, score, ping, s);
         }
-
-        player = MSG_ReadStringLine(message);
-        ++playerNumber;
     }
 
-    textLength = strlen(serverStatus->responseText);
-    Com_sprintf(serverStatus->responseText + textLength,
-                CL_SERVER_STATUS_TEXT_SIZE - (int32_t)textLength, "\\");
+    len = strlen(serverStatus->responseText);
+    Com_sprintf(&serverStatus->responseText[len], CL_SERVER_STATUS_TEXT_SIZE - (int32_t)len, "\\");
     serverStatus->responseReceivedTime = (int32_t)Sys_Milliseconds();
     serverStatus->address = address;
     serverStatus->requestPending = qfalse;
-    if (serverStatus->printResponse != qfalse)
+    if (serverStatus->printResponse)
         serverStatus->responseRetrieved = qtrue;
 }
 
@@ -1369,26 +1322,29 @@ void CL_ServerStatusResponse(netadr_t address, msg_t *message)
  * its response is marked for immediate console formatting. */
 void CL_ServerStatus_f(void)
 {
-    const char *serverName;
+    netadr_t to;
+    const char *server;
+    cl_server_status_t *serverStatus;
 
-    if (Cmd_Argc() == 2) {
-        serverName = Cmd_Argv(1);
-    } else if (cls.state == CA_ACTIVE && clc.demoPlayback == qfalse) {
-        serverName = cls.serverName;
+    memset(&to, 0, sizeof(netadr_t));
+
+    if (Cmd_Argc() != 2) {
+        if (cls.state != CA_ACTIVE || clc.demoPlayback) {
+            Com_Printf("Not connected to a server.\n");
+            Com_Printf("Usage: serverstatus [server]\n");
+            return;
+        }
+        server = cls.serverName;
     } else {
-        Com_Printf("Not connected to a server.\n");
-        Com_Printf("Usage: serverstatus [server]\n");
-        return;
+        server = Cmd_Argv(1);
     }
 
-    netadr_t serverAddress = {0};
-    if (NET_StringToAdr(serverName, &serverAddress) == qfalse)
+    if (!NET_StringToAdr(server, &to))
         return;
 
-    NET_OutOfBandPrint(NS_CLIENT, serverAddress, "getstatus");
-    cl_server_status_t *serverStatus =
-        CL_GetServerStatus(serverAddress);
-    serverStatus->address = serverAddress;
+    NET_OutOfBandPrint(NS_CLIENT, to, "getstatus");
+    serverStatus = CL_GetServerStatus(to);
+    serverStatus->address = to;
     serverStatus->printResponse = qtrue;
     serverStatus->requestPending = qtrue;
 }
@@ -1419,30 +1375,26 @@ void CL_LocalServers_f(void)
                    "local-info OOB packet storage extent changed");
     _Static_assert(sizeof(localInfoPacket) - 1 == 15,
                    "local-info OOB transmitted extent changed");
+    int32_t i, j;
+    netadr_t to;
 
     Com_Printf("Scanning for servers on the local network...\n");
     cls.numLocalServers = 0;
     cls.pingUpdateSource = LAN_SERVER_SOURCE_LOCAL;
     cls.numGlobalServerAddresses = 0;
 
-    for (int32_t index = 0; index < LAN_LOCAL_SERVER_CAPACITY; ++index) {
-        const uint8_t dirty = cls.localServers[index].dirty;
-        memset(&cls.localServers[index], 0,
-               sizeof(cls.localServers[index]));
-        cls.localServers[index].dirty = dirty;
+    for (i = 0; i < LAN_LOCAL_SERVER_CAPACITY; i++) {
+        const uint8_t dirty = cls.localServers[i].dirty;
+        memset(&cls.localServers[i], 0, sizeof(cls.localServers[i]));
+        cls.localServers[i].dirty = dirty;
     }
 
-    netadr_t broadcastAddress = {0};
-    broadcastAddress.type = NA_BROADCAST;
-
-    for (int32_t pass = 0; pass < LAN_LOCAL_SCAN_PASSES; ++pass) {
-        for (int32_t portOffset = 0;
-             portOffset < LAN_LOCAL_SCAN_PORT_COUNT; ++portOffset) {
-            broadcastAddress.port = (uint16_t)BigShort(
-                (int16_t)(LAN_LOCAL_SCAN_FIRST_PORT + portOffset));
-            CL_Netchan_SendOOBPacket(
-                broadcastAddress, &localInfoPacket,
-                (int32_t)(sizeof(localInfoPacket) - 1));
+    memset(&to, 0, sizeof(to));
+    for (j = 0; j < LAN_LOCAL_SCAN_PASSES; j++) {
+        for (i = 0; i < LAN_LOCAL_SCAN_PORT_COUNT; i++) {
+            to.port = (uint16_t)BigShort((int16_t)(LAN_LOCAL_SCAN_FIRST_PORT + i));
+            to.type = NA_BROADCAST;
+            CL_Netchan_SendOOBPacket(to, &localInfoPacket, (int32_t)(sizeof(localInfoPacket) - 1));
         }
     }
 }
@@ -1461,6 +1413,13 @@ void CL_GlobalServers_f(void)
         LAN_MASTER_PORT = 20610,
         LAN_MASTER_QUERY_SIZE = 1024
     };
+    int32_t index;
+    netadr_t masterAddress;
+    char query[LAN_MASTER_QUERY_SIZE];
+    int32_t queryLength;
+    int32_t count;
+    int32_t argument;
+    const cvar_t *restrictFilesystem;
 
     if (Cmd_Argc() < 3) {
         Com_Printf(
@@ -1468,7 +1427,7 @@ void CL_GlobalServers_f(void)
         return;
     }
 
-    for (int32_t index = 0; index < cls.numGlobalServers; ++index) {
+    for (index = 0; index < cls.numGlobalServers; ++index) {
         ++cls.globalServers[index].masterResponseAge;
         if (cls.globalServers[index].masterResponseAge == 0)
             cls.globalServers[index].masterResponseAge = UINT8_MAX;
@@ -1476,26 +1435,23 @@ void CL_GlobalServers_f(void)
     }
 
     Com_Printf("Requesting servers from the master...\n");
-
-    netadr_t masterAddress;
     (void)NET_StringToAdr("coduomaster.activision.com", &masterAddress);
     cls.waitingForMasterResponse = qtrue;
     cls.pingUpdateSource = LAN_SERVER_SOURCE_GLOBAL;
     cls.numGlobalServerAddresses = 0;
-    masterAddress.port = (uint16_t)BigShort(LAN_MASTER_PORT);
     masterAddress.type = NA_IP;
+    masterAddress.port = (uint16_t)BigShort(LAN_MASTER_PORT);
 
-    char query[LAN_MASTER_QUERY_SIZE];
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    int32_t queryLength =
-        snprintf(query, sizeof(query), "getservers %s", Cmd_Argv(2));
+    queryLength = snprintf(query, sizeof(query), "getservers %s", Cmd_Argv(2));
     if (queryLength < 0 || (size_t)queryLength >= sizeof(query)) {
         Com_Printf("globalservers: query exceeds %i bytes\n",
                    LAN_MASTER_QUERY_SIZE - 1);
         return;
     }
 
-    for (int32_t argument = 3; argument < Cmd_Argc(); ++argument) {
+    count = Cmd_Argc();
+    for (argument = 3; argument < count; ++argument) {
         const size_t remaining = sizeof(query) - (size_t)queryLength;
         const int32_t appended = snprintf(
             query + queryLength, remaining, " %s", Cmd_Argv(argument));
@@ -1507,7 +1463,7 @@ void CL_GlobalServers_f(void)
         queryLength += appended;
     }
 
-    const cvar_t *restrictFilesystem = Cvar_FindVar("fs_restrict");
+    restrictFilesystem = Cvar_FindVar("fs_restrict");
     /* 0x004165d2..0x004165f2 appends this filter only when the x87
      * comparison proves the cvar value differs from zero. */
     if (restrictFilesystem != NULL && restrictFilesystem->value != 0.0f) {
@@ -1584,37 +1540,37 @@ qboolean LAN_GetServerStatus(const char *address, char *status,
  * Name: exact same-module Mac symbol LAN_ResetPings. */
 void LAN_ResetPings(lan_server_source_t source)
 {
-    lan_server_info_t *servers;
-    int32_t serverCount;
+    int32_t count, i;
+    lan_server_info_t *servers = NULL;
 
+    count = 0;
     switch (source) {
     case LAN_SERVER_SOURCE_LOCAL:
-        servers = cls.localServers;
-        serverCount = LAN_LOCAL_SERVER_CAPACITY;
+        servers = &cls.localServers[0];
+        count = LAN_LOCAL_SERVER_CAPACITY;
         break;
     case LAN_SERVER_SOURCE_GLOBAL:
-        servers = cls.globalServers;
-        serverCount = cls.numGlobalServers;
+        servers = &cls.globalServers[0];
+        count = cls.numGlobalServers;
         break;
     case LAN_SERVER_SOURCE_FAVORITES:
-        servers = cls.favoriteServers;
-        serverCount = LAN_FAVORITE_SERVER_CAPACITY;
+        servers = &cls.favoriteServers[0];
+        count = LAN_FAVORITE_SERVER_CAPACITY;
         break;
-    default:
-        return;
     }
 
-    /* NOT_FROM_ORIGINAL_SOURCE: also drop outstanding ping requests. The
-     * original only marks each listed server's ping unknown (-1), so replies
-     * to requests sent before the reset still fill in the refreshed list
-     * with stale times. */
-    for (int32_t pingIndex = 0; pingIndex < CL_MAX_PING_REQUESTS; ++pingIndex) {
-        cl_pinglist[pingIndex].address.port = 0;
+    if (servers) {
+        /* NOT_FROM_ORIGINAL_SOURCE: also drop outstanding ping requests. The
+         * original only marks each listed server's ping unknown (-1), so replies
+         * to requests sent before the reset still fill in the refreshed list
+         * with stale times. */
+        for (i = 0; i < CL_MAX_PING_REQUESTS; i++) {
+            cl_pinglist[i].address.port = 0;
+        }
+
+        for (i = 0; i < count; i++)
+            servers[i].ping = -1;
     }
-
-
-    for (int32_t index = 0; index < serverCount; ++index)
-        servers[index].ping = -1;
 }
 
 /* Source: CoDUOMP.exe 0x0041a780..0x0041a941.
@@ -1626,57 +1582,49 @@ void LAN_ResetPings(lan_server_source_t source)
 int32_t LAN_AddServer(lan_server_source_t source, const char *name,
                       const char *address)
 {
-    lan_server_info_t *servers;
-    int32_t *serverCount;
-    int32_t capacity;
-    netadr_t parsedAddress;
+    int32_t max, *count, i;
+    netadr_t adr;
+    lan_server_info_t *servers = NULL;
 
+    max = LAN_LOCAL_SERVER_CAPACITY;
+    count = NULL;
     switch (source) {
     case LAN_SERVER_SOURCE_LOCAL:
-        servers = cls.localServers;
-        serverCount = &cls.numLocalServers;
-        capacity = LAN_LOCAL_SERVER_CAPACITY;
+        count = &cls.numLocalServers;
+        servers = &cls.localServers[0];
         break;
     case LAN_SERVER_SOURCE_GLOBAL:
-        servers = cls.globalServers;
-        serverCount = &cls.numGlobalServers;
-        capacity = LAN_GLOBAL_SERVER_CAPACITY;
+        max = LAN_GLOBAL_SERVER_CAPACITY;
+        count = &cls.numGlobalServers;
+        servers = &cls.globalServers[0];
         break;
     case LAN_SERVER_SOURCE_FAVORITES:
-        servers = cls.favoriteServers;
-        serverCount = &cls.numFavoriteServers;
-        capacity = LAN_FAVORITE_SERVER_CAPACITY;
+        max = LAN_FAVORITE_SERVER_CAPACITY;
+        count = &cls.numFavoriteServers;
+        servers = &cls.favoriteServers[0];
         break;
-    default:
-        return LAN_ADD_SERVER_LIST_FULL;
     }
 
-    if (*serverCount >= capacity)
-        return LAN_ADD_SERVER_LIST_FULL;
-    if (NET_StringToAdr(address, &parsedAddress) == qfalse)
-        return LAN_ADD_SERVER_BAD_ADDRESS;
-
-    for (int32_t index = 0; index < *serverCount; ++index) {
-        if (NET_CompareAdrSigned(&parsedAddress,
-                                 &servers[index].address) == 0) {
-            return LAN_ADD_SERVER_DUPLICATE;
+    if (servers && *count < max) {
+        if (!NET_StringToAdr(address, &adr))
+            return LAN_ADD_SERVER_BAD_ADDRESS;
+        for (i = 0; i < *count; i++) {
+            if (NET_CompareAdr(servers[i].address, adr))
+                break;
         }
+        if (i >= *count) {
+            servers[*count].address = adr;
+            Q_strncpyz(servers[*count].hostName, name, (int32_t)sizeof(servers[*count].hostName));
+            servers[*count].dirty = 1;
+            (*count)++;
+            if (source == LAN_SERVER_SOURCE_GLOBAL)
+                coduo_crt_qsort(cls.globalServers, (size_t)cls.numGlobalServers, sizeof(cls.globalServers[0]),
+                                CL_CompareAdrSigned);
+            return LAN_ADD_SERVER_ADDED;
+        }
+        return LAN_ADD_SERVER_DUPLICATE;
     }
-
-    lan_server_info_t *server = &servers[*serverCount];
-    server->address = parsedAddress;
-    strncpy(server->hostName, name, sizeof(server->hostName) - 1);
-    server->hostName[sizeof(server->hostName) - 1] = '\0';
-    server->dirty = 1;
-    ++*serverCount;
-
-    if (source == LAN_SERVER_SOURCE_GLOBAL) {
-        coduo_crt_qsort(cls.globalServers,
-                            (size_t)cls.numGlobalServers,
-                            sizeof(cls.globalServers[0]),
-                            CL_CompareAdrSigned);
-    }
-    return LAN_ADD_SERVER_ADDED;
+    return LAN_ADD_SERVER_LIST_FULL;
 }
 
 /* Source: CoDUOMP.exe 0x0041a950..0x0041aa85.
@@ -1686,38 +1634,40 @@ int32_t LAN_AddServer(lan_server_source_t source, const char *name,
  * comparison scan, matching the original. */
 void LAN_RemoveServer(lan_server_source_t source, const char *address)
 {
-    lan_server_info_t *servers;
-    int32_t *serverCount;
-    netadr_t parsedAddress;
+    int32_t *count;
+    int32_t i;
+    lan_server_info_t *servers = NULL;
 
+    count = NULL;
     switch (source) {
     case LAN_SERVER_SOURCE_LOCAL:
-        servers = cls.localServers;
-        serverCount = &cls.numLocalServers;
+        count = &cls.numLocalServers;
+        servers = &cls.localServers[0];
         break;
     case LAN_SERVER_SOURCE_GLOBAL:
-        servers = cls.globalServers;
-        serverCount = &cls.numGlobalServers;
+        count = &cls.numGlobalServers;
+        servers = &cls.globalServers[0];
         break;
     case LAN_SERVER_SOURCE_FAVORITES:
-        servers = cls.favoriteServers;
-        serverCount = &cls.numFavoriteServers;
+        count = &cls.numFavoriteServers;
+        servers = &cls.favoriteServers[0];
         break;
-    default:
-        return;
     }
 
-    (void)NET_StringToAdr(address, &parsedAddress);
-    for (int32_t index = 0; index < *serverCount; ++index) {
-        if (NET_CompareAdrSigned(&parsedAddress,
-                                 &servers[index].address) != 0) {
-            continue;
+    if (servers) {
+        netadr_t comp;
+        (void)NET_StringToAdr(address, &comp);
+        for (i = 0; i < *count; i++) {
+            if (NET_CompareAdr(comp, servers[i].address)) {
+                int32_t j = i;
+                while (j < *count - 1) {
+                    memmove(&servers[j], &servers[j + 1], sizeof(servers[j]));
+                    j++;
+                }
+                (*count)--;
+                break;
+            }
         }
-        for (; index < *serverCount - 1; ++index) {
-            memmove(&servers[index], &servers[index + 1], sizeof(servers[0]));
-        }
-        --*serverCount;
-        return;
     }
 }
 
@@ -1807,20 +1757,17 @@ void LAN_GetServerInfo(lan_server_source_t source, int32_t serverIndex,
 lan_server_info_t *LAN_GetServerPtr(lan_server_source_t source,
                                      int32_t serverIndex)
 {
-    if (serverIndex < 0)
-        return NULL;
-
     switch (source) {
     case LAN_SERVER_SOURCE_LOCAL:
-        if (serverIndex < LAN_LOCAL_SERVER_CAPACITY)
+        if (serverIndex >= 0 && serverIndex < LAN_LOCAL_SERVER_CAPACITY)
             return &cls.localServers[serverIndex];
         break;
     case LAN_SERVER_SOURCE_GLOBAL:
-        if (serverIndex < cls.numGlobalServers)
+        if (serverIndex >= 0 && serverIndex < cls.numGlobalServers)
             return &cls.globalServers[serverIndex];
         break;
     case LAN_SERVER_SOURCE_FAVORITES:
-        if (serverIndex < LAN_FAVORITE_SERVER_CAPACITY)
+        if (serverIndex >= 0 && serverIndex < LAN_FAVORITE_SERVER_CAPACITY)
             return &cls.favoriteServers[serverIndex];
         break;
     }
@@ -1887,15 +1834,16 @@ int32_t LAN_CompareServers(lan_server_source_t source,
                            qboolean sortDescending, int32_t firstServerIndex,
                            int32_t secondServerIndex)
 {
-    const lan_server_info_t *first =
-        LAN_GetServerPtr(source, firstServerIndex);
-    const lan_server_info_t *second =
-        LAN_GetServerPtr(source, secondServerIndex);
-    int32_t comparison = 0;
+    const lan_server_info_t *first;
+    const lan_server_info_t *second;
+    int32_t comparison;
 
-    if (first == NULL || second == NULL)
+    first = LAN_GetServerPtr(source, firstServerIndex);
+    second = LAN_GetServerPtr(source, secondServerIndex);
+    if (!first || !second)
         return 0;
 
+    comparison = 0;
     switch (sortKey) {
     case LAN_SERVER_SORT_PASSWORD:
         comparison = (int32_t)first->passwordRequired -
@@ -1953,8 +1901,25 @@ int32_t LAN_CompareServers(lan_server_source_t source,
  * Name: exact same-module Mac symbol LAN_GetServerPing. */
 int32_t LAN_GetServerPing(lan_server_source_t source, int32_t serverIndex)
 {
-    const lan_server_info_t *server = LAN_GetServerPtr(source, serverIndex);
-    return server != NULL ? server->ping : -1;
+    lan_server_info_t *server = NULL;
+
+    switch (source) {
+    case LAN_SERVER_SOURCE_LOCAL:
+        if (serverIndex >= 0 && serverIndex < LAN_LOCAL_SERVER_CAPACITY)
+            server = &cls.localServers[serverIndex];
+        break;
+    case LAN_SERVER_SOURCE_GLOBAL:
+        if (serverIndex >= 0 && serverIndex < cls.numGlobalServers)
+            server = &cls.globalServers[serverIndex];
+        break;
+    case LAN_SERVER_SOURCE_FAVORITES:
+        if (serverIndex >= 0 && serverIndex < LAN_FAVORITE_SERVER_CAPACITY)
+            server = &cls.favoriteServers[serverIndex];
+        break;
+    }
+    if (server)
+        return server->ping;
+    return -1;
 }
 
 /* Source: CoDUOMP.exe 0x0041afa0..0x0041affe.

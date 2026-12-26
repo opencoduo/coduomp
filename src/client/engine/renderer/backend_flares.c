@@ -151,12 +151,7 @@ void RB_AddFlare(const renderer_flare_source_t *source,
                  const vec3_t direction)
 {
     vec4_t eye;
-    vec4_t sourcePosition = {
-        source->origin[0],
-        source->origin[1],
-        source->origin[2],
-        source->depthOffset
-    };
+    vec4_t sourcePosition;
     vec4_t clip;
     vec4_t normalized;
     vec4_t window;
@@ -174,25 +169,26 @@ void RB_AddFlare(const renderer_flare_source_t *source,
         }
     }
 
-    if (source->depthOffset != 0.0f) {
+    sourcePosition[0] = source->origin[0];
+    sourcePosition[1] = source->origin[1];
+    sourcePosition[2] = source->origin[2];
+    sourcePosition[3] = source->depthOffset;
+    if (sourcePosition[3] != 0.0f) {
+        vec3_t offsetDirection;
+        WIDE_FLOAT displacement;
+
         /* 0x004eee54..0x004eee88 and 0x004eee91..0x004eeebf: each product,
          * and the -12 displacement itself, stays on the x87 stack until the
          * component store. */
-        vec3_t offsetDirection = {
-            (float)((WIDE_FLOAT)source->origin[0] -
-                    (WIDE_FLOAT)source->depthOffset *
-                        backEnd.viewParms.orientation.origin[0]),
-            (float)((WIDE_FLOAT)source->origin[1] -
-                    (WIDE_FLOAT)source->depthOffset *
-                        backEnd.viewParms.orientation.origin[1]),
-            (float)((WIDE_FLOAT)source->origin[2] -
-                    (WIDE_FLOAT)source->depthOffset *
-                        backEnd.viewParms.orientation.origin[2])
-        };
+        offsetDirection[0] = (float)((WIDE_FLOAT)source->origin[0] -
+                                     (WIDE_FLOAT)source->depthOffset * backEnd.viewParms.orientation.origin[0]);
+        offsetDirection[1] = (float)((WIDE_FLOAT)source->origin[1] -
+                                     (WIDE_FLOAT)source->depthOffset * backEnd.viewParms.orientation.origin[1]);
+        offsetDirection[2] = (float)((WIDE_FLOAT)source->origin[2] -
+                                     (WIDE_FLOAT)source->depthOffset * backEnd.viewParms.orientation.origin[2]);
         VectorNormalizeFast(offsetDirection);
 
-        const WIDE_FLOAT displacement =
-            (WIDE_FLOAT)source->depthOffset * -12.0L;
+        displacement = (WIDE_FLOAT)source->depthOffset * -12.0L;
         sourcePosition[0] = (float)(displacement * offsetDirection[0] + sourcePosition[0]);
         sourcePosition[1] = (float)(displacement * offsetDirection[1] + sourcePosition[1]);
         sourcePosition[2] = (float)(displacement * offsetDirection[2] + sourcePosition[2]);
@@ -203,7 +199,9 @@ void RB_AddFlare(const renderer_flare_source_t *source,
         backEnd.viewParms.projectionMatrix, eye, clip);
 
     if (flare == NULL && source->screenRadius == 0) {
-        for (int32_t component = 0; component < 3; ++component) {
+        int32_t component;
+
+        for (component = 0; component < 3; ++component) {
             if (clip[component] >= clip[3] ||
                 clip[component] <= -clip[3]) {
                 return;
@@ -261,19 +259,17 @@ void RB_AddFlare(const renderer_flare_source_t *source,
     flare->screenRadius = source->screenRadius;
 
     if (direction != NULL) {
-        vec3_t viewDirection = {
-            backEnd.viewParms.orientation.origin[0] -
-                source->origin[0],
-            backEnd.viewParms.orientation.origin[1] -
-                source->origin[1],
-            backEnd.viewParms.orientation.origin[2] -
-                source->origin[2]
-        };
+        vec3_t viewDirection;
+        WIDE_FLOAT facing;
+
+        viewDirection[0] = backEnd.viewParms.orientation.origin[0] - source->origin[0];
+        viewDirection[1] = backEnd.viewParms.orientation.origin[1] - source->origin[1];
+        viewDirection[2] = backEnd.viewParms.orientation.origin[2] - source->origin[2];
         VectorNormalizeFast(viewDirection);
 
         /* 0x004ef079..0x004ef0a4 sums Z, Y, then X and scales all three
          * colour lanes by the unstored dot product. */
-        const WIDE_FLOAT facing =
+        facing =
             ((WIDE_FLOAT)viewDirection[2] * direction[2] +
              (WIDE_FLOAT)viewDirection[1] * direction[1]) +
             (WIDE_FLOAT)viewDirection[0] * direction[0];
@@ -305,27 +301,24 @@ void RB_AddDlightFlares(void)
     enum {
         R_DLIGHT_FLARE_FIRST_ID = 1024
     };
+    renderer_flare_source_t source;
+    const renderer_light_t *light;
+    int32_t lightIndex;
 
     if (r_flares->integer < 2)
         return;
 
-    renderer_flare_source_t source = {
-        .id = R_DLIGHT_FLARE_FIRST_ID,
-        .shader = tr.flareShader,
-        .color = { 0.0f, 0.0f, 0.0f, 1.0f },
-        .size = r_flareSize->value,
-        .screenRadius = 0,
-        .fadeInMsec = FastRound(r_flareFadeIn->value * 1000.0f),
-        .fadeOutMsec = FastRound(r_flareFadeOut->value * 1000.0f),
-        .active = qtrue
-    };
+    source.id = R_DLIGHT_FLARE_FIRST_ID;
+    source.shader = tr.flareShader;
+    source.color[3] = 1.0f;
+    source.size = r_flareSize->value;
+    source.screenRadius = 0;
+    source.fadeInMsec = FastRound(r_flareFadeIn->value * 1000.0f);
+    source.fadeOutMsec = FastRound(r_flareFadeOut->value * 1000.0f);
+    source.active = qtrue;
 
-    for (int32_t lightIndex = 0;
-         lightIndex < backEnd.refdef.num_dlights;
-         ++lightIndex, ++source.id) {
-        const renderer_light_t *light =
-            &backEnd.refdef.dlights[lightIndex];
-
+    light = backEnd.refdef.dlights;
+    for (lightIndex = 0; lightIndex < backEnd.refdef.num_dlights; lightIndex++, light++) {
         source.origin[0] = light->position[0];
         source.origin[1] = light->position[1];
         source.origin[2] = light->position[2];
@@ -334,6 +327,7 @@ void RB_AddDlightFlares(void)
         source.color[1] = light->color[1];
         source.color[2] = light->color[2];
         RB_AddFlare(&source, NULL);
+        source.id++;
     }
 }
 
@@ -481,40 +475,35 @@ static void RB_RenderFlare(renderer_flare_t *flare)
 {
     /* Exact 0x005b9cf4 float; semantically 1.0f / 640.0f. */
     const float viewportScale = 0.0015625000232830644f;
-    const float halfSize = (float)(
-        (WIDE_FLOAT)flare->size * (WIDE_FLOAT)viewportScale *
-        (WIDE_FLOAT)backEnd.viewParms.viewportWidth);
-    const WIDE_FLOAT redRaw =
-        (WIDE_FLOAT)tr.identityLight * (WIDE_FLOAT)flare->color[0];
-    const float green = (float)(
-        (WIDE_FLOAT)tr.identityLight * (WIDE_FLOAT)flare->color[1]);
-    const float blue = (float)(
-        (WIDE_FLOAT)tr.identityLight * (WIDE_FLOAT)flare->color[2]);
-    uint8_t colorBytes[4];
-    uint32_t packedColor;
+    float size;
+    WIDE_FLOAT redRaw;
+    float green;
+    float blue;
+    uint8_t c[4];
+    uint32_t packed;
 
-    ++backEnd.pc.flareRenderCount;
+    backEnd.pc.flareRenderCount++;
 
-    colorBytes[0] = coduo_fp_to_u8_extended(
-        redRaw * 255.0L);
-    colorBytes[1] = coduo_fp_to_u8_extended(
-        (WIDE_FLOAT)green * 255.0L);
-    colorBytes[2] = coduo_fp_to_u8_extended(
-        (WIDE_FLOAT)blue * 255.0L);
-    colorBytes[3] = coduo_fp_to_u8_extended(
-        (WIDE_FLOAT)flare->drawIntensity * 255.0L);
-    memcpy(&packedColor, colorBytes, sizeof(packedColor));
+    redRaw = (WIDE_FLOAT)tr.identityLight * (WIDE_FLOAT)flare->color[0];
+    green = (float)((WIDE_FLOAT)tr.identityLight * (WIDE_FLOAT)flare->color[1]);
+    blue = (float)((WIDE_FLOAT)tr.identityLight * (WIDE_FLOAT)flare->color[2]);
+    c[0] = coduo_fp_to_u8_extended(redRaw * 255.0L);
+    c[1] = coduo_fp_to_u8_extended((WIDE_FLOAT)green * 255.0L);
+    c[2] = coduo_fp_to_u8_extended((WIDE_FLOAT)blue * 255.0L);
+    c[3] = coduo_fp_to_u8_extended((WIDE_FLOAT)flare->drawIntensity * 255.0L);
+    size = (float)((WIDE_FLOAT)flare->size * (WIDE_FLOAT)viewportScale * (WIDE_FLOAT)backEnd.viewParms.viewportWidth);
 
     backEnd.currentEntity = &tr.worldEntity;
     RB_SelectStorage(tr.defaultStorageMode);
     RB_BeginSurface(flare->shader, 3);
+    memcpy(&packed, c, sizeof(packed));
 
     const int32_t firstVertex = tess.vertexCount;
     const int32_t firstIndex = tess.indexCount;
-    const float left = (float)flare->windowX - halfSize;
-    const float right = (float)flare->windowX + halfSize;
-    const float bottom = (float)flare->windowY - halfSize;
-    const float top = (float)flare->windowY + halfSize;
+    const float left = (float)flare->windowX - size;
+    const float right = (float)flare->windowX + size;
+    const float bottom = (float)flare->windowY - size;
+    const float top = (float)flare->windowY + size;
     const float depth = r_znear->value;
     const vec2_t texCoords[4] = {
         { 0.0f, 0.0f },
@@ -541,7 +530,7 @@ static void RB_RenderFlare(renderer_flare_t *flare)
             texCoords[vertexOffset][0];
         tess.texCoords[0][vertexIndex][1] =
             texCoords[vertexOffset][1];
-        tess.vertexColors[vertexIndex] = packedColor;
+        tess.vertexColors[vertexIndex] = packed;
     }
 
     tess.indexes[firstIndex + 0] = (uint16_t)(firstVertex + 0);
@@ -563,8 +552,9 @@ static void RB_RenderFlare(renderer_flare_t *flare)
  * and the final per-view flare draw pass. */
 void RB_RenderFlares(void)
 {
-    renderer_flare_t **link;
-    qboolean renderAnyFlares = qfalse;
+    renderer_flare_t *f;
+    renderer_flare_t **prev;
+    qboolean draw;
     float blindFraction;
     float glareFraction;
 
@@ -575,40 +565,39 @@ void RB_RenderFlares(void)
     RB_AddCoronaFlares();
     rendererSunFlareVisibility = 0.0f;
 
-    link = &r_activeFlares;
-    while (*link != NULL) {
-        renderer_flare_t *flare = *link;
-
-        if (flare->addedFrame < backEnd.viewParms.frameCount) {
-            if (flare->drawIntensity <= 0.0f) {
-                *link = flare->next;
-                flare->next = rendererFreeFlares;
-                rendererFreeFlares = flare;
+    draw = qfalse;
+    prev = &r_activeFlares;
+    while ((f = *prev) != NULL) {
+        if (f->addedFrame < backEnd.viewParms.frameCount) {
+            if (f->drawIntensity <= 0.0f) {
+                *prev = f->next;
+                f->next = rendererFreeFlares;
+                rendererFreeFlares = f;
                 continue;
             }
-            flare->active = qfalse;
-            flare->eyeZ = 2.0f;
+            f->active = qfalse;
+            f->eyeZ = 2.0f;
         }
 
-        if (flare->frameSceneNum ==
-                backEnd.viewParms.frameSceneNum &&
-            flare->portalView == backEnd.viewParms.isPortal) {
-            RB_TestFlare(flare);
-            if (flare->drawIntensity == 0.0f) {
-                *link = flare->next;
-                flare->next = rendererFreeFlares;
-                rendererFreeFlares = flare;
+        if (f->frameSceneNum == backEnd.viewParms.frameSceneNum &&
+            f->portalView == backEnd.viewParms.isPortal) {
+            RB_TestFlare(f);
+            if (f->drawIntensity) {
+                draw = qtrue;
+            } else {
+                *prev = f->next;
+                f->next = rendererFreeFlares;
+                rendererFreeFlares = f;
                 continue;
             }
-            renderAnyFlares = qtrue;
         }
 
-        link = &flare->next;
+        prev = &f->next;
     }
 
     RB_CalcSunBlind(rendererSunFlareVisibility,
                     &blindFraction, &glareFraction);
-    if (renderAnyFlares == qfalse &&
+    if (draw == qfalse &&
         blindFraction <= 0.0f &&
         glareFraction <= 0.0f) {
         return;
@@ -661,8 +650,10 @@ void RB_RenderFlares(void)
         RB_EndImmediateMode();
     }
 
-    if (renderAnyFlares != qfalse) {
-        for (renderer_flare_t *flare = r_activeFlares;
+    if (draw != qfalse) {
+        renderer_flare_t *flare;
+
+        for (flare = r_activeFlares;
              flare != NULL;
              flare = flare->next) {
             if (flare->frameSceneNum ==

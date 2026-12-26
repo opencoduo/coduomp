@@ -990,21 +990,29 @@ void RB_SurfaceTriangles(renderer_surface_t *surfaceData)
 {
     renderer_world_mesh_surface_t *surface =
         (renderer_world_mesh_surface_t *)surfaceData;
+    int32_t baseVertex;
+    uint16_t *indexes;
+    const uint16_t *srcIndexes;
+    int32_t numVerts;
+    int32_t i;
+
     RB_CheckOverflow(surface->vertexCount, surface->indexCount);
-    const int32_t baseVertex = tess.vertexCount;
     tess.dlightBits |= surface->dlightBits;
 
-    for (int32_t index = surface->indexCount - 1; index >= 0; --index) {
-        tess.indexes[tess.indexCount + index] =
-            (uint16_t)(surface->indices[index] + tess.vertexCount);
-    }
+    srcIndexes = surface->indices;
+    indexes = &tess.indexes[tess.indexCount];
+    baseVertex = tess.vertexCount;
+    for (i = surface->indexCount - 1; i >= 0; i--)
+        indexes[i] = (uint16_t)(srcIndexes[i] + baseVertex);
     tess.indexCount += surface->indexCount;
+
+    numVerts = surface->vertexCount;
 
     if ((tess.shader->surfaceFlags &
          SHADER_SURFACE_REQUIRES_VERTEX_BASIS) != 0 ||
         (r_dlightQuality->integer != 0 && tess.dlightBits != 0)) {
         memcpy(&tess.stageNormals[tess.vertexCount], surface->normals,
-               (size_t)surface->vertexCount * sizeof(*surface->normals));
+               (size_t)numVerts * sizeof(*surface->normals));
         tess.requiresVertexBasis = qtrue;
 
         if ((tess.shader->surfaceFlags &
@@ -1012,14 +1020,14 @@ void RB_SurfaceTriangles(renderer_surface_t *surfaceData)
             if (surface->tangents != NULL) {
                 memcpy(&tess.stageTangents[tess.vertexCount],
                        surface->tangents,
-                       (size_t)surface->vertexCount *
+                       (size_t)numVerts *
                            sizeof(*surface->tangents));
                 tess.stageTangentsValid = qtrue;
             }
             if (surface->bitangents != NULL) {
                 memcpy(&tess.stageBitangents[tess.vertexCount],
                        surface->bitangents,
-                       (size_t)surface->vertexCount *
+                       (size_t)numVerts *
                            sizeof(*surface->bitangents));
                 tess.stageBitangentsValid = qtrue;
             }
@@ -1027,17 +1035,17 @@ void RB_SurfaceTriangles(renderer_surface_t *surfaceData)
     }
 
     memcpy(&tess.xyz[tess.vertexCount * 3], surface->positions,
-           (size_t)surface->vertexCount * sizeof(*surface->positions));
+           (size_t)numVerts * sizeof(*surface->positions));
     memcpy(&tess.texCoords[R_TESS_BASE_TEXCOORD_SET][tess.vertexCount],
            surface->texCoords,
-           (size_t)surface->vertexCount * sizeof(*surface->texCoords));
+           (size_t)numVerts * sizeof(*surface->texCoords));
     memcpy(&tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][tess.vertexCount],
            surface->lightmapCoords,
-           (size_t)surface->vertexCount * sizeof(*surface->lightmapCoords));
+           (size_t)numVerts * sizeof(*surface->lightmapCoords));
     memcpy(&tess.vertexColors[tess.vertexCount], surface->colors,
-           (size_t)surface->vertexCount * sizeof(*surface->colors));
+           (size_t)numVerts * sizeof(*surface->colors));
 
-    tess.vertexCount = baseVertex + surface->vertexCount;
+    tess.vertexCount += surface->vertexCount;
 }
 
 /* Source: CoDUOMP.exe 0x004f3730..0x004f38f7.
@@ -1286,6 +1294,7 @@ void RB_AddQuadStampExt(const vec3_t origin, const vec3_t left,
                         const vec3_t up, const uint8_t color[4],
                         float s1, float t1, float s2, float t2)
 {
+    vec3_t normal;
     int32_t baseVertex;
     uint32_t xyzOffset;
     uint32_t packedColor;
@@ -1339,57 +1348,24 @@ void RB_AddQuadStampExt(const vec3_t origin, const vec3_t left,
     tess.xyz[xyzOffset + 1] = (float)(((WIDE_FLOAT)left[1] + origin[1]) - up[1]);
     tess.xyz[xyzOffset + 2] = (float)(((WIDE_FLOAT)left[2] + origin[2]) - up[2]);
 
-    for (uint32_t vertexOffset = 0; vertexOffset < 4; ++vertexOffset) {
-        const uint32_t vertexIndex =
-            firstVertexArrayIndex + vertexOffset;
+    normal[0] = -backEnd.viewParms.orientation.axis[0][0];
+    normal[1] = -backEnd.viewParms.orientation.axis[0][1];
+    normal[2] = -backEnd.viewParms.orientation.axis[0][2];
+    tess.stageNormals[firstVertexArrayIndex][0] = tess.stageNormals[firstVertexArrayIndex + 1][0] = tess.stageNormals[firstVertexArrayIndex + 2][0] = tess.stageNormals[firstVertexArrayIndex + 3][0] = normal[0];
+    tess.stageNormals[firstVertexArrayIndex][1] = tess.stageNormals[firstVertexArrayIndex + 1][1] = tess.stageNormals[firstVertexArrayIndex + 2][1] = tess.stageNormals[firstVertexArrayIndex + 3][1] = normal[1];
+    tess.stageNormals[firstVertexArrayIndex][2] = tess.stageNormals[firstVertexArrayIndex + 1][2] = tess.stageNormals[firstVertexArrayIndex + 2][2] = tess.stageNormals[firstVertexArrayIndex + 3][2] = normal[2];
 
-        tess.stageNormals[vertexIndex][0] =
-            -backEnd.viewParms.orientation.axis[0][0];
-        tess.stageNormals[vertexIndex][1] =
-            -backEnd.viewParms.orientation.axis[0][1];
-        tess.stageNormals[vertexIndex][2] =
-            -backEnd.viewParms.orientation.axis[0][2];
-    }
-
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 0][0] = s1;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 0][1] = t1;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 1][0] = s2;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 1][1] = t1;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 2][0] = s2;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 2][1] = t2;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 3][0] = s1;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 3][1] = t2;
-
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 0][0] = s1;
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 0][1] = t1;
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 1][0] = s2;
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 1][1] = t1;
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 2][0] = s2;
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 2][1] = t2;
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 3][0] = s1;
-    tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                  [firstVertexArrayIndex + 3][1] = t2;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 0][0] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 0][0] = s1;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 0][1] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 0][1] = t1;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 1][0] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 1][0] = s2;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 1][1] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 1][1] = t1;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 2][0] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 2][0] = s2;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 2][1] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 2][1] = t2;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 3][0] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 3][0] = s1;
+    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][firstVertexArrayIndex + 3][1] = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][firstVertexArrayIndex + 3][1] = t2;
 
     memcpy(&packedColor, color, sizeof(packedColor));
-    tess.vertexColors[firstVertexArrayIndex + 0] = packedColor;
-    tess.vertexColors[firstVertexArrayIndex + 1] = packedColor;
-    tess.vertexColors[firstVertexArrayIndex + 2] = packedColor;
-    tess.vertexColors[firstVertexArrayIndex + 3] = packedColor;
+    tess.vertexColors[firstVertexArrayIndex] = tess.vertexColors[firstVertexArrayIndex + 1] = tess.vertexColors[firstVertexArrayIndex + 2] = tess.vertexColors[firstVertexArrayIndex + 3] = packedColor;
 
     tess.vertexCount = (int32_t)(
         (uint32_t)tess.vertexCount + 4u);

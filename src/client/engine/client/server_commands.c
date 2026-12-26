@@ -68,31 +68,38 @@ qboolean CL_GetUserCmd(int32_t commandNumber, usercmd_t *command)
 void CL_ConfigstringModified(void)
 {
     const int32_t index = coduo_crt_atoi(Cmd_Argv(1));
+    const char *newString;
+    const char *oldString;
+    gameState_t oldState;
+    int32_t configString;
+
     if (index < 0 || index >= MAX_CONFIGSTRINGS) {
         Com_Error(ERR_DROP,
                   "\x15" "configstring > MAX_CONFIGSTRINGS");
     }
 
-    const char *const newString = Cmd_Argv(2);
+    newString = Cmd_Argv(2);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if (index >= CS_EFFECTS && index < CS_FX &&
         strcspn(newString, ".") >= FX_EFFECT_TEMPLATE_NAME_CAPACITY) {
         Com_Error(ERR_DROP, "\x15" "CL_ConfigstringModified: effect name is too long");
     }
 
-    const char *const oldString =
+    oldString =
         &cl.gameState.stringData[cl.gameState.stringOffsets[index]];
     if (strcmp(oldString, newString) == 0)
         return;
 
-    const gameState_t oldState = cl.gameState;
+    oldState = cl.gameState;
     memset(&cl.gameState, 0, sizeof(cl.gameState));
     cl.gameState.dataCount = 1;
 
-    for (int32_t configString = 0;
+    for (configString = 0;
          configString < MAX_CONFIGSTRINGS;
          ++configString) {
         const char *value;
+        int32_t len;
+
         if (configString == index) {
             value = newString;
         } else {
@@ -100,12 +107,11 @@ void CL_ConfigstringModified(void)
                 oldState.stringOffsets[configString]];
         }
 
-        if (*value == '\0')
+        if (!value[0])
             continue;
 
-        const int32_t valueBytes = (int32_t)strlen(value) + 1;
-        if (cl.gameState.dataCount + valueBytes >
-            (int32_t)sizeof(cl.gameState.stringData)) {
+        len = (int32_t)strlen(value);
+        if (len + 1 + cl.gameState.dataCount > (int32_t)sizeof(cl.gameState.stringData)) {
             Com_Error(ERR_DROP,
                       "\x15" "MAX_GAMESTATE_CHARS exceeded");
         }
@@ -113,8 +119,8 @@ void CL_ConfigstringModified(void)
         cl.gameState.stringOffsets[configString] =
             cl.gameState.dataCount;
         memcpy(&cl.gameState.stringData[cl.gameState.dataCount],
-               value, (size_t)valueBytes);
-        cl.gameState.dataCount += valueBytes;
+               value, (size_t)(len + 1));
+        cl.gameState.dataCount += len + 1;
     }
 
     if (index == CL_CONFIGSTRING_SYSTEMINFO)
@@ -130,6 +136,8 @@ void CL_ConfigstringModified(void)
 qboolean CL_GetServerCommand(int32_t serverCommandNumber)
 {
     const char *command;
+    const char *commandName;
+    int32_t commandIndex;
 
     if (serverCommandNumber <=
         clc.serverCommandSequence - CODUO_RELIABLE_COMMAND_COUNT) {
@@ -139,7 +147,7 @@ qboolean CL_GetServerCommand(int32_t serverCommandNumber)
         Com_Printf("===== CL_GetServerCommand =====\n");
         Com_Printf("serverCommandNumber: %d\n",
                    serverCommandNumber & CL_RELIABLE_COMMAND_MASK);
-        for (int32_t commandIndex = 0;
+        for (commandIndex = 0;
              commandIndex < CODUO_RELIABLE_COMMAND_COUNT;
              ++commandIndex) {
             Com_Printf(
@@ -172,8 +180,7 @@ process_command:
     }
 
     Cmd_TokenizeString(command);
-    const char *const commandName =
-        Cmd_Argc() > 0 ? Cmd_Argv(0) : "";
+    commandName = Cmd_Argc() > 0 ? Cmd_Argv(0) : "";
 
     switch ((uint8_t)commandName[0]) {
     case CL_SERVER_COMMAND_DISCONNECT: {
@@ -206,30 +213,37 @@ process_command:
     }
 
     case CL_SERVER_COMMAND_BIG_CONFIG_START: {
+        const char *value;
+        const char *index;
+
         Cmd_TokenizeString2(command, 3);
-        const char *const value = Cmd_Argv(2);
-        const char *const index = Cmd_Argv(1);
+        value = Cmd_Argv(2);
+        index = Cmd_Argv(1);
         Com_sprintf(
             bigConfigString, sizeof(bigConfigString),
             "d %s %s", index, value);
-        return qfalse;
+        break;
     }
 
     case CL_SERVER_COMMAND_BIG_CONFIG_CONTINUE: {
+        const char *fragment;
+
         Cmd_TokenizeString2(command, 3);
-        const char *const fragment = Cmd_Argv(2);
+        fragment = Cmd_Argv(2);
         if (strlen(bigConfigString) + strlen(fragment) >=
             sizeof(bigConfigString)) {
             Com_Error(ERR_DROP,
                       "\x15" "bcs exceeded BIG_INFO_STRING");
         }
         strcat(bigConfigString, fragment);
-        return qfalse;
+        break;
     }
 
     case CL_SERVER_COMMAND_BIG_CONFIG_END: {
+        const char *fragment;
+
         Cmd_TokenizeString2(command, 3);
-        const char *const fragment = Cmd_Argv(2);
+        fragment = Cmd_Argv(2);
         if (strlen(bigConfigString) + strlen(fragment) + 1 >=
             sizeof(bigConfigString)) {
             Com_Error(ERR_DROP,
@@ -258,4 +272,5 @@ process_command:
     default:
         return qtrue;
     }
+    return qfalse;
 }

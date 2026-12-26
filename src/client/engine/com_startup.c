@@ -392,6 +392,8 @@ parsing_complete:
  * intentionally consecutive: the Windows executable performs both. */
 void Com_Init(char *commandLine)
 {
+    char *s;
+
     Com_Printf("%s %s build %s %s\n",
                CODUOMP_DISPLAY_PRODUCT, CODUOMP_DISPLAY_VERSION, "win-x86",
                CODUOMP_DISPLAY_BUILD_DATE);
@@ -423,7 +425,7 @@ void Com_Init(char *commandLine)
     Cbuf_AddText("exec language.cfg\n");
     Cbuf_AddText("exec uoconfig_mp.cfg\n");
     Cbuf_AddText("exec autoexec_mp.cfg\n");
-    if (Com_SafeMode() != qfalse) {
+    if (Com_SafeMode()) {
         Cbuf_AddText("exec safemode_mp.cfg\n");
         /* NOT_FROM_ORIGINAL_SOURCE: safe-mode retail settings also select
          * Miles; retain the executable's default in that reset path. */
@@ -436,7 +438,7 @@ void Com_Init(char *commandLine)
     if (com_recommendedSet->integer == 0 ||
         Com_ConfigureFileChanged() != qfalse) {
         Com_SetRecommended(qfalse);
-        (void)Cvar_Set2("com_recommendedSet", "1", qtrue);
+        Cvar_Set("com_recommendedSet", "1");
     }
 
     if (Sys_InfoChanged() != qfalse)
@@ -485,9 +487,9 @@ void Com_Init(char *commandLine)
     hunk_used = 0;
 
     if (dedicated->integer != 0 && com_viewlog->integer == 0)
-        (void)Cvar_Set2("viewlog", "1", qtrue);
+        Cvar_Set("viewlog", "1");
 
-    if (com_developer->integer != 0) {
+    if (com_developer && com_developer->integer) {
         Cmd_AddCommand("error", Com_Error_f);
         Cmd_AddCommand("crash", Com_Crash_f);
         Cmd_AddCommand("freeze", Com_Freeze_f);
@@ -496,12 +498,10 @@ void Com_Init(char *commandLine)
     Cmd_AddCommand("writeconfig", Com_WriteConfig_f);
     Cmd_AddCommand("writedefaults", Com_WriteDefaults_f);
 
-    com_version =
-        Cvar_Get("version",
-                 va("%s %s build %s %s",
-                    CODUOMP_DISPLAY_PRODUCT, CODUOMP_DISPLAY_VERSION,
-                    Com_GetBuildVersion(), "win-x86"),
-                 CVAR_ROM);
+    s = va("%s %s build %s %s",
+           CODUOMP_DISPLAY_PRODUCT, CODUOMP_DISPLAY_VERSION,
+           Com_GetBuildVersion(), "win-x86");
+    com_version = Cvar_Get("version", s, CVAR_ROM);
     com_shortversion =
         Cvar_Get("shortversion", "1.51",
                  CVAR_ROM | CVAR_SERVERINFO);
@@ -523,25 +523,24 @@ void Com_Init(char *commandLine)
 
     com_frameTime = (int32_t)Com_Milliseconds();
     (void)Com_AddStartupCommands();
-    (void)Cvar_Set2("r_uiFullScreen", "1", qtrue);
+    Cvar_Set("r_uiFullScreen", "1");
     CL_StartHunkUsers();
 
-    if (dedicated->integer == 0) {
+    if (dedicated->integer == 0)
         Sys_ShowConsole(com_viewlog->integer, qfalse);
-        (void)Cvar_Set2("cl_movieplaying", "0", qtrue);
+
+    if (dedicated->integer == 0) {
+        Cvar_Set("cl_movieplaying", "0");
 
         if (com_introPlayed->integer == 0) {
-            (void)Cvar_Set2(
-                com_introPlayed->name, "1", qtrue);
+            Cvar_Set(com_introPlayed->name, "1");
             Cbuf_AddText("cinematic atvi.bik\n");
-            (void)Cvar_Set2(
-                "nextmap", "cinematic gmi_logo.roq", qtrue);
-            (void)Cvar_Set2(
-                "nextmap", "cinematic iw_logo.roq", qtrue);
+            Cvar_Set("nextmap", "cinematic gmi_logo.roq");
+            Cvar_Set("nextmap", "cinematic iw_logo.roq");
         }
     }
 
-    (void)Cvar_Set2("com_statmon", "0", qtrue);
+    Cvar_Set("com_statmon", "0");
     com_configAutowriteEnabled = qtrue;
     Com_Printf("--- Common Initialization Complete ---\n");
 }

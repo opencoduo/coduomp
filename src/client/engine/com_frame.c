@@ -34,18 +34,26 @@ static int32_t com_frameNumber;              /* original 0x049290a0 */
  * their recovered APIs. */
 void Com_Frame(void)
 {
-    int32_t frameStartTime = 0;
-    int32_t serverStartTime = 0;
-    int32_t clientStartTime = 0;
-    int32_t frameEndTime = 0;
-    int32_t postServerTime = 0;
-    int32_t minimumMsec = 1;
+    int32_t frameStartTime;
+    int32_t serverStartTime;
+    int32_t clientStartTime;
+    int32_t frameEndTime;
+    int32_t postServerTime;
+    int32_t minimumMsec;
     int32_t msec;
+    int32_t realMsec;
+    int32_t scaledMsec;
 
     if (setjmp(abortframe) != 0) {
         Com_ErrorCleanup();
         return;
     }
+
+    frameStartTime = 0;
+    serverStartTime = 0;
+    postServerTime = 0;
+    clientStartTime = 0;
+    frameEndTime = 0;
 
     Com_WriteConfiguration();
 
@@ -67,6 +75,7 @@ void Com_Frame(void)
     if (com_speeds->integer != 0)
         frameStartTime = (int32_t)Sys_Milliseconds();
 
+    minimumMsec = 1;
     if (com_maxfps->integer > 0 && dedicated->integer == 0)
         minimumMsec = 1000 / com_maxfps->integer;
 
@@ -80,8 +89,8 @@ void Com_Frame(void)
     Cbuf_Execute();
     comPreviousEventTime = com_frameTime;
 
-    const int32_t realMsec = Com_ClampMsec(msec);
-    const int32_t scaledMsec = Com_ModifyMsec(realMsec);
+    realMsec = Com_ClampMsec(msec);
+    scaledMsec = Com_ModifyMsec(realMsec);
 
     if (com_speeds->integer != 0)
         serverStartTime = (int32_t)Sys_Milliseconds();
@@ -102,8 +111,7 @@ void Com_Frame(void)
                 Com_Printf(
                     "cannot become non-dedicated, since a non-dedicated "
                     "game is already running\n");
-                (void)Cvar_Set2("dedicated",
-                                va("%i", previousDedicated), qtrue);
+                Cvar_Set("dedicated", va("%i", previousDedicated));
                 (void)Cvar_Get("dedicated", "1", 0);
                 dedicated->modified = qfalse;
             } else {
@@ -118,8 +126,7 @@ void Com_Frame(void)
 #if defined(_WIN32)
             Sys_DeleteProcessLockFile();
 #endif
-            Cmd_AddCommand("say", SV_ConSay_f);
-            Cmd_AddCommand("tell", SV_ConTell_f);
+            SV_AddDedicatedCommands();
         }
     }
 
@@ -135,25 +142,19 @@ void Com_Frame(void)
 
         CL_Frame(scaledMsec, realMsec);
 
-        if (com_statmon->integer != 0 ||
-            com_speeds->integer != 0) {
-            const int32_t previousFrameTime =
-                prevFrameTime;
-            const int32_t currentFrameTime =
-                (int32_t)Sys_Milliseconds();
-            prevFrameTime = currentFrameTime;
+        if (com_statmon->integer || com_speeds->integer) {
+            const int32_t previousFrameTime = prevFrameTime;
+            prevFrameTime = (int32_t)Sys_Milliseconds();
 
-            if (com_statmon->integer != 0 &&
-                currentFrameTime - previousFrameTime >
-                    COM_STATMON_SLOW_FRAME_MSEC &&
-                previousFrameTime != 0) {
+            if (com_statmon->integer && prevFrameTime - previousFrameTime > COM_STATMON_SLOW_FRAME_MSEC &&
+                previousFrameTime) {
                 StatMon_Warning(COM_STATMON_FPS_ENTRY,
                                 COM_STATMON_WARNING_DURATION_MSEC,
                                 "gfx/2d/warning@fps.jpg");
             }
 
-            if (com_speeds->integer != 0)
-                frameEndTime = currentFrameTime;
+            if (com_speeds->integer)
+                frameEndTime = prevFrameTime;
         }
     } else if (com_speeds->integer != 0) {
         frameEndTime = (int32_t)Sys_Milliseconds();
@@ -161,21 +162,21 @@ void Com_Frame(void)
     }
 
     if (com_speeds->integer != 0) {
+        int32_t all, sv, ev, cl;
+
+        all = frameEndTime - serverStartTime;
+        sv = postServerTime - serverStartTime;
+        ev = serverStartTime - frameStartTime + clientStartTime - postServerTime;
+        cl = frameEndTime - clientStartTime;
         /* The three renderer/game counters are subtracted from their owning
          * frame phases exactly as in the original instruction sequence. */
+        sv -= time_game;
+        cl -= time_frontend + time_backend;
         Com_Printf(
             "frame:%i all:%3i sv:%3i ev:%3i cl:%3i "
             "gm:%3i rf:%3i bk:%3i\n",
-            com_frameNumber,
-            frameEndTime - serverStartTime,
-            postServerTime - time_game - serverStartTime,
-            clientStartTime - postServerTime -
-                frameStartTime + serverStartTime,
-            frameEndTime - time_backend -
-                time_frontend - clientStartTime,
-            time_game,
-            time_frontend,
-            time_backend);
+            com_frameNumber, all, sv, ev, cl,
+            time_game, time_frontend, time_backend);
     }
 
     ++com_frameNumber;
