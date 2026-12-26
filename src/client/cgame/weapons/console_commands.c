@@ -37,13 +37,8 @@ void CG_AltWeapon_f(void) /* 0x30047400 */
 
 void CG_NextWeapon_f(void) /* 0x300474c0 */
 {
-    if (cg.showScores) {
-        if (cg.scoreboardScrollPos > 0) {
-            cg.scoreboardScrollPos = coduo_int32_from_bits(
-                (uint32_t)cg.scoreboardScrollPos -
-                (uint32_t)cg_scoreboardScrollStep.integer);
-            if (cg.scoreboardScrollPos < 0) cg.scoreboardScrollPos = 0;
-        }
+    if (CG_ScoreboardDisplayed()) {
+        CG_ScrollScoreboardUp();
         return;
     }
     /* The binary SPLITS CG_WeaponCommandReady's gates around the vehicle branch: only
@@ -69,16 +64,8 @@ void CG_NextWeapon_f(void) /* 0x300474c0 */
 
 void CG_PrevWeapon_f(void) /* 0x30047550 */
 {
-    if (cg.showScores) {
-        if (cg.scoreboardOverflowed) {
-            cg.scoreboardScrollPos = coduo_int32_from_bits(
-                (uint32_t)cg.scoreboardScrollPos +
-                (uint32_t)cg_scoreboardScrollStep.integer);
-            const int32_t limit = coduo_int32_from_bits(
-                (uint32_t)cg.numScores - 1u);
-            if (cg.scoreboardScrollPos > limit)
-                cg.scoreboardScrollPos = limit;
-        }
+    if (CG_ScoreboardDisplayed()) {
+        CG_ScrollScoreboardDown();
         return;
     }
     /* Same split as CG_NextWeapon_f: cg.snap!=NULL (0x30047588) and !PMF_FOLLOW

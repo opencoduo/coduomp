@@ -5711,6 +5711,12 @@ void CG_GetEntityOrientation(int32_t effectIndex, vec3_t outOrigin, axis_t outAx
  */
 void CG_ScrollScoreboardDown(void);
 
+/* CG_ScoreboardDisplayed (0x30037e20) reports cg.showScores, and
+ * CG_ScrollScoreboardUp (0x30037e30) scrolls the scoreboard list up by one step,
+ * clamped at 0. CG_NextWeapon_f and CG_PrevWeapon_f call them. */
+qboolean CG_ScoreboardDisplayed(void);
+void CG_ScrollScoreboardUp(void);
+
 /*
  * CG_KeyInterceptEvent (0x30032780) — cgame VM key-event handler (dispatched from vmMain
  * at command index 7, called as handler(key, down)). Acts only on key-press
