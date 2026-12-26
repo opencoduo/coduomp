@@ -414,7 +414,6 @@ extern char ui_cachedServerInfo[MAX_STRING_CHARS];
 extern char ui_serverClientText[32];
 extern int32_t ui_findPlayerCompletedCount;
 extern int32_t ui_findPlayerRequestCount;
-extern int32_t ui_teamLeader;
 
 enum {
     UI_DOWNLOAD_ESTIMATE_SAMPLES = 80
@@ -525,6 +524,7 @@ typedef struct {
     int32_t playerRefresh;              /* Source: uo_ui_mp_x86.dll 0x4021cbc0; player-list refresh deadline. */
     int32_t playerIndex;                /* Source: uo_ui_mp_x86.dll 0x4021cbc4. */
     int32_t playerNumber;               /* Source: uo_ui_mp_x86.dll 0x4021cbc8. */
+    qboolean teamLeader;                /* Source: uo_ui_mp_x86.dll 0x4021cbcc. */
     char playerNames[UI_MAX_PLAYER_NAMES][UI_PLAYER_NAME_SIZE]; /* Source: uo_ui_mp_x86.dll 0x4021cbd0..0x4021d3cf. */
     char teamNames[UI_MAX_TEAM_PLAYER_NAMES][UI_PLAYER_NAME_SIZE]; /* Source: uo_ui_mp_x86.dll 0x4021d3d0..0x4021dbcf. */
     int32_t teamClientNums[UI_MAX_PLAYER_NAMES]; /* Source: uo_ui_mp_x86.dll 0x4021dbd0..0x4021dccf. */
@@ -568,6 +568,10 @@ _Static_assert(offsetof(uiInfo_t, numGameTypes) == 0x1f608,
                "original uiInfo_t gametype-count offset is 0x1f608");
 _Static_assert(offsetof(uiInfo_t, playerCount) == 0x1f814,
                "original uiInfo_t player-count offset is 0x1f814");
+_Static_assert(offsetof(uiInfo_t, teamLeader) == 0x1f82c,
+               "original uiInfo_t team-leader offset is 0x1f82c");
+_Static_assert(offsetof(uiInfo_t, mapCount) == 0x20930,
+               "original uiInfo_t map-count offset is 0x20930");
 #endif
 
 extern uiInfo_t uiInfo;

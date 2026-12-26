@@ -103,8 +103,6 @@ char ui_serverClientText[32];
 int32_t ui_findPlayerCompletedCount;
 // Source: uo_ui_mp_x86.dll 0x40060454.
 int32_t ui_findPlayerRequestCount;
-// Source: uo_ui_mp_x86.dll 0x4021cbcc.
-int32_t ui_teamLeader;
 // Source: uo_ui_mp_x86.dll 0x401c46b4/0x40040470..0x400405af.
 int32_t ui_downloadEstimateIndex;
 // Source: uo_ui_mp_x86.dll 0x40040470..0x400405af.
