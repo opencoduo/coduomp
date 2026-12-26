@@ -159,16 +159,20 @@ void SetClientViewAngle(gentity_t *ent, const float *angle)
 /* VERIFIED_DECOMPILER(0x44692, 54692_FUN_00054692.c, VERIFY-WAVE4-CLIENT-TRANSFORM-2026-06-17): DATAFLOW_VERIFIED - leading-space skip, color escape handling, visible-character count, space run limit, buffer gates, terminator, and fallback copy checked. */
 void ClientCleanName(const char *source, char *dest, int destSize)
 {
-    char *start = dest;
-    int written = 0;
-    int visibleChars = 0;
-    int consecutiveSpaces = 0;
+    char *start;
+    int written;
+    int visibleChars;
+    int consecutiveSpaces;
+    char ch;
 
+    destSize--;
     *dest = '\0';
+    written = 0;
+    visibleChars = 0;
+    start = dest;
+    consecutiveSpaces = 0;
 
-    while (*source != '\0') {
-        char ch = *source++;
-
+    for (ch = *source++; ch != '\0'; ch = *source++) {
         if (*start == '\0' && ch == ' ') {
             continue;
         }
@@ -178,17 +182,18 @@ void ClientCleanName(const char *source, char *dest, int destSize)
                 break;
             }
 
-            if (ColorIndex((unsigned char)*source) == 0) {
+            ch = ColorIndex((unsigned char)*source);
+            if (ch == 0) {
                 source++;
                 continue;
             }
 
             /* VERIFIED_DECOMPILER(0x44692, 54692_FUN_00054692.c, VERIFY-WAVE4-CLIENT-TRANSFORM-2026-06-17): DATAFLOW_VERIFIED - two-byte color-code capacity gate. */
-            if (destSize - 3 < written) {
+            if (written > destSize - 2) {
                 break;
             }
 
-            *dest++ = ch;
+            *dest++ = '^';
             *dest++ = *source++;
             written += 2;
             continue;
@@ -204,7 +209,7 @@ void ClientCleanName(const char *source, char *dest, int destSize)
         }
 
         /* VERIFIED_DECOMPILER(0x44692, 54692_FUN_00054692.c, VERIFY-WAVE4-CLIENT-TRANSFORM-2026-06-17): DATAFLOW_VERIFIED - one-byte character capacity gate. */
-        if (destSize - 2 < written) {
+        if (written > destSize - 1) {
             break;
         }
 
@@ -216,8 +221,8 @@ void ClientCleanName(const char *source, char *dest, int destSize)
     *dest = '\0';
 
     if (*start == '\0' || visibleChars == 0) {
-        /* VERIFIED_DECOMPILER(0x44692, 54692_FUN_00054692.c, VERIFY-WAVE4-CLIENT-TRANSFORM-2026-06-17): DATAFLOW_VERIFIED - fallback copy uses destSize - 1. */
-        Q_strncpyz(start, CLIENT_NAME_DEFAULT, destSize - 1);
+        /* VERIFIED_DECOMPILER(0x44692, 54692_FUN_00054692.c, VERIFY-WAVE4-CLIENT-TRANSFORM-2026-06-17): DATAFLOW_VERIFIED - fallback copy uses the caller's destSize - 1 (destSize was decremented on entry). */
+        Q_strncpyz(start, CLIENT_NAME_DEFAULT, destSize);
     }
 }
 
@@ -226,7 +231,8 @@ void ClientUserinfoChanged(int clientNum)
 {
     gentity_t *ent = &g_entities[clientNum];
     gclient_t *client = ent->client;
-    clientInfo_t *clientInfo = &bgs.clientinfo[clientNum];
+    clientInfo_t *clientInfo;
+    const char *value;
     char userinfo[CLIENT_USERINFO_BUFFER_SIZE];
     char oldName[CLIENT_USERINFO_BUFFER_SIZE];
 
@@ -238,35 +244,33 @@ void ClientUserinfoChanged(int clientNum)
     client->complaintDisabled = trap_IsLocalClient(clientNum);
 
     /* Windows game 0x1da33 and 0x1dada call the module CRT atoi (0x5974e). */
-    client->predictItems =
-        coduo_compat_atoi(Info_ValueForKey(userinfo, "cg_predictItems")) != 0;
+    value = Info_ValueForKey(userinfo, "cg_predictItems");
+    client->predictItems = coduo_compat_atoi(value) != 0;
 
-    if (client->connectedState == CON_CONNECTED &&
-        level.clientNameMode == SCRIPT_CLIENT_NAME_MODE_MANUAL) {
-        ClientCleanName(Info_ValueForKey(userinfo, "name"),
-                        client->cleanName,
-                        CLIENT_NAME_SIZE);
+    if (client->connectedState == CON_CONNECTED && level.clientNameMode == SCRIPT_CLIENT_NAME_MODE_MANUAL) {
+        value = Info_ValueForKey(userinfo, "name");
+        ClientCleanName(value, client->cleanName, CLIENT_NAME_SIZE);
     } else {
         Q_strncpyz(oldName, client->clientState.name, sizeof(oldName));
-        ClientCleanName(Info_ValueForKey(userinfo, "name"),
-                        client->clientState.name,
-                        CLIENT_NAME_SIZE);
-        Q_strncpyz(client->cleanName, client->clientState.name,
-                   CLIENT_NAME_SIZE);
+        value = Info_ValueForKey(userinfo, "name");
+        ClientCleanName(value, client->clientState.name, CLIENT_NAME_SIZE);
+        Q_strncpyz(client->cleanName, client->clientState.name, CLIENT_NAME_SIZE);
     }
 
-    client->handicap = coduo_compat_atoi(Info_ValueForKey(userinfo, "handicap"));
+    value = Info_ValueForKey(userinfo, "handicap");
+    client->handicap = coduo_compat_atoi(value);
     if (client->handicap < 1 || client->handicap > 100) {
         client->handicap = 100;
     }
 
+    clientInfo = &bgs.clientinfo[clientNum];
     clientInfo->clientNum = clientNum;
-    Q_strncpyz(clientInfo->name, client->clientState.name,
-               CLIENT_NAME_SIZE);
+    Q_strncpyz(clientInfo->name, client->clientState.name, CLIENT_NAME_SIZE);
 
-    if (clientInfo->team != client->clientState.team &&
-        (client->ps.entityStateFlags & EF_IN_VEHICLE) != 0) {
-        VEH_UnlinkPlayer(ent, 0);
+    if (clientInfo->team != client->clientState.team) {
+        if ((client->ps.entityStateFlags & EF_IN_VEHICLE) != 0) {
+            VEH_UnlinkPlayer(ent, 0);
+        }
     }
 
     clientInfo->team = client->clientState.team;

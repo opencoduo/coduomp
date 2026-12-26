@@ -314,11 +314,13 @@ void G_MoverTeam(gentity_t *ent);
 /* VERIFIED_DECOMPILER(0x616c5, 716c5_G_RunMover.c, VERIFY-ENTITY-DISPATCH-FRAME-LINK-MOVER-2026-06-17): DATAFLOW_VERIFIED - linkInfo split, flag-4 unlink/return paths, func_tramcar and func_rotating const-string compares, trajectory mover-team gate, linked transform path, think fallthrough, and early returns checked. */
 void G_RunMover(gentity_t *ent)
 {
-    if (ent->linkInfo == NULL) {
+    if (ent->linkInfo) {
+        /* Linked mover: apply link transform */
+        G_GeneralLink(ent);
+    } else {
         /* Special case: flag at +0x18c bit 2 with model/index checks */
         if ((ent->flags & FUNC_ROTATING_UNLINKED_FLAG) != 0) {
-            if (ent->linkedState != 0 &&
-                ent->scriptClassname == scr_const_func_tramcar) {
+            if (ent->linkedState != 0 && ent->scriptClassname == scr_const_func_tramcar) {
                 trap_UnlinkEntity(ent);
                 return;
             }
@@ -335,9 +337,6 @@ void G_RunMover(gentity_t *ent)
         if (ent->s.pos.trType != TR_STATIONARY || ent->s.apos.trType != TR_STATIONARY) {
             G_MoverTeam(ent);
         }
-    } else {
-        /* Linked mover: apply link transform */
-        G_GeneralLink(ent);
     }
     G_RunThink(ent);
 }
@@ -720,16 +719,15 @@ void Touch_Multi(gentity_t *ent, gentity_t *other, int traceMode)
 void SP_trigger_multiple(gentity_t *ent)
 {
     double random;
-
-    G_SpawnFloat("wait", TRIGGER_DEFAULT_WAIT, &ent->itemWait);
     const char *randomText;
 
+    G_SpawnFloat("wait", TRIGGER_DEFAULT_WAIT, &ent->itemWait);
     G_SpawnString("random", TRIGGER_DEFAULT_RANDOM, &randomText);
     random = coduo_compat_atof(randomText);
     ent->itemRandom = (float)random;
     /* The Windows clamp compares the parsed value before float rounding. */
 
-    if (ent->itemWait >= 0.0f && ent->itemWait <= random) {
+    if (random >= ent->itemWait && ent->itemWait >= 0.0f) {
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         ent->itemRandom = ent->itemWait - 100.0f;
         G_Printf("trigger_multiple has random >= wait\n");
@@ -884,8 +882,11 @@ void G_CreateRotationMatrix(const float *angles, float matrix[3][3])
 /* VERIFIED_DECOMPILER(0x604d3, 704d3_G_TransposeMatrix.c, VERIFY-WAVE2-ENTITY-DISPATCH-COLLISION-2026-06-17): DATAFLOW_VERIFIED - 3x3 loop bounds and transposed store indexing checked. */
 void G_TransposeMatrix(float matrix[3][3], float transpose[3][3])
 {
-    for (int column = 0; column < 3; column++) {
-        for (int row = 0; row < 3; row++) {
+    int column;
+    int row;
+
+    for (column = 0; column < 3; column++) {
+        for (row = 0; row < 3; row++) {
             transpose[column][row] = matrix[row][column];
         }
     }
@@ -1030,6 +1031,7 @@ void G_KillBox(gentity_t *ent)
     vec3_t mins;
     vec3_t maxs;
     int count;
+    int i;
 
     mins[0] = ent->client->ps.psOrigin[0] + ent->mins[0];
     mins[1] = ent->client->ps.psOrigin[1] + ent->mins[1];
@@ -1038,14 +1040,12 @@ void G_KillBox(gentity_t *ent)
     maxs[1] = ent->client->ps.psOrigin[1] + ent->maxs[1];
     maxs[2] = ent->client->ps.psOrigin[2] + ent->maxs[2];
 
-    count = trap_EntitiesInBox(mins, maxs, entityNums, KILLBOX_MAX_ENTITIES,
-                               CONTENTS_BODY);
-    for (int i = 0; i < count; i++) {
+    count = trap_EntitiesInBox(mins, maxs, entityNums, KILLBOX_MAX_ENTITIES, CONTENTS_BODY);
+    for (i = 0; i < count; i++) {
         gentity_t *hit = &g_entities[entityNums[i]];
 
         if (hit->client != NULL && hit->linkedState != 0) {
-            G_Damage(hit, ent, ent, NULL, NULL, KILLBOX_DAMAGE,
-                     DAMAGE_NO_PROTECTION, MOD_TELEFRAG, HITLOC_NONE);
+            G_Damage(hit, ent, ent, NULL, NULL, KILLBOX_DAMAGE, DAMAGE_NO_PROTECTION, MOD_TELEFRAG, HITLOC_NONE);
         }
     }
 }
@@ -1093,9 +1093,10 @@ static void game_compat_g_mover_push_record(gentity_t *ent, const float *angDelt
 }
 
 /* VERIFIED_DECOMPILER(0x60c1b, 70c1b_FUN_00070c1b.c, VERIFY-WAVE2-ENTITY-DISPATCH-COLLISION-2026-06-17): DATAFLOW_VERIFIED - blocker clear, rotating/swept bounds, mover unlink/link ordering, candidate filtering, push-stack record writes, TryPushing result paths, item relink, sine crush damage, blocker return, and final relink checked. */
-int G_MoverPush(gentity_t *mover, float *posDelta, float *angDelta,
-                gentity_t **blocker)
+int G_MoverPush(gentity_t *mover, float *posDelta, float *angDelta, gentity_t **blocker)
 {
+    int axis, index;
+    gentity_t *check;
     int entityList[MOVER_PUSH_MAX_ENTITIES];
     int pushList[MOVER_PUSH_MAX_ENTITIES];
     int listedEntities;
@@ -1104,21 +1105,18 @@ int G_MoverPush(gentity_t *mover, float *posDelta, float *angDelta,
     vec3_t finalMaxs;
     vec3_t queryMins;
     vec3_t queryMaxs;
-    int rotates;
 
     *blocker = 0;
 
-    rotates = mover->currentAngles[0] != 0.0f ||
-              mover->currentAngles[1] != 0.0f ||
-              mover->currentAngles[2] != 0.0f ||
-              angDelta[0] != 0.0f ||
-              angDelta[1] != 0.0f ||
-              angDelta[2] != 0.0f;
-
-    if (rotates) {
+    if (mover->currentAngles[0] != 0.0f ||
+        mover->currentAngles[1] != 0.0f ||
+        mover->currentAngles[2] != 0.0f ||
+        angDelta[0] != 0.0f ||
+        angDelta[1] != 0.0f ||
+        angDelta[2] != 0.0f) {
         float radius = RadiusFromBounds(mover->mins, mover->maxs);
 
-        for (int axis = 0; axis < 3; axis++) {
+        for (axis = 0; axis < 3; axis++) {
             /* Keep each two-operation expression wide until its bounds store.
              * Windows adds the translation before the other positive term;
              * Linux adds the radius to the origin first. */
@@ -1132,15 +1130,19 @@ int G_MoverPush(gentity_t *mover, float *posDelta, float *angDelta,
             queryMaxs[axis] = mover->currentOrigin[axis] + radius;
         }
     } else {
-        for (int axis = 0; axis < 3; axis++) {
+        for (axis = 0; axis < 3; axis++) {
             finalMins[axis] = mover->absMin[axis] + posDelta[axis];
             finalMaxs[axis] = mover->absMax[axis] + posDelta[axis];
-            queryMins[axis] = mover->absMin[axis];
-            queryMaxs[axis] = mover->absMax[axis];
         }
+        queryMins[0] = mover->absMin[0];
+        queryMins[1] = mover->absMin[1];
+        queryMins[2] = mover->absMin[2];
+        queryMaxs[0] = mover->absMax[0];
+        queryMaxs[1] = mover->absMax[1];
+        queryMaxs[2] = mover->absMax[2];
     }
 
-    for (int axis = 0; axis < 3; axis++) {
+    for (axis = 0; axis < 3; axis++) {
         if (posDelta[axis] > 0.0f) {
             queryMaxs[axis] += posDelta[axis];
         } else {
@@ -1149,19 +1151,19 @@ int G_MoverPush(gentity_t *mover, float *posDelta, float *angDelta,
     }
 
     trap_UnlinkEntity(mover);
-    listedEntities = trap_EntitiesInBox(queryMins, queryMaxs, entityList,
-                                        MOVER_PUSH_MAX_ENTITIES,
-                                        MOVER_PUSH_QUERY_MASK);
+    listedEntities = trap_EntitiesInBox(queryMins, queryMaxs, entityList, MOVER_PUSH_MAX_ENTITIES, MOVER_PUSH_QUERY_MASK);
 
-    for (int axis = 0; axis < 3; axis++) {
-        mover->currentOrigin[axis] += posDelta[axis];
-        mover->currentAngles[axis] += angDelta[axis];
-    }
+    mover->currentOrigin[0] += posDelta[0];
+    mover->currentOrigin[1] += posDelta[1];
+    mover->currentOrigin[2] += posDelta[2];
+    mover->currentAngles[0] += angDelta[0];
+    mover->currentAngles[1] += angDelta[1];
+    mover->currentAngles[2] += angDelta[2];
     trap_LinkEntity(mover);
 
     pushCount = 0;
-    for (int index = 0; index < listedEntities; index++) {
-        gentity_t *check = &g_entities[entityList[index]];
+    for (index = 0; index < listedEntities; index++) {
+        check = &g_entities[entityList[index]];
 
         if (!game_compat_g_mover_push_entity_type(check)) {
             continue;
@@ -1180,31 +1182,29 @@ int G_MoverPush(gentity_t *mover, float *posDelta, float *angDelta,
         pushCount++;
     }
 
-    for (int index = 0; index < pushCount; index++) {
+    for (index = 0; index < pushCount; index++) {
         trap_UnlinkEntity(&g_entities[pushList[index]]);
     }
 
-    for (int index = 0; index < pushCount; index++) {
-        gentity_t *check = &g_entities[pushList[index]];
+    for (index = 0; index < pushCount; index++) {
+        check = &g_entities[pushList[index]];
 
         game_compat_g_mover_push_record(check, angDelta);
-        if (G_TryPushingEntity(check, mover, posDelta, angDelta) == 0) {
+        if (G_TryPushingEntity(check, mover, posDelta, angDelta)) {
+            trap_LinkEntity(check);
+        } else {
             if (check->s.eType == ET_ITEM) {
                 trap_LinkEntity(check);
-            } else if (mover->s.pos.trType != TR_SINE &&
-                       mover->s.apos.trType != TR_SINE) {
+            } else if (mover->s.pos.trType != TR_SINE && mover->s.apos.trType != TR_SINE) {
                 *blocker = check;
                 return 0;
             } else {
-                G_Damage(check, mover, mover, NULL, NULL, MOVER_CRUSH_DAMAGE,
-                         0, MOD_CRUSH, 0);
+                G_Damage(check, mover, mover, NULL, NULL, MOVER_CRUSH_DAMAGE, 0, MOD_CRUSH, 0);
             }
-        } else {
-            trap_LinkEntity(check);
         }
     }
 
-    for (int index = 0; index < pushCount; index++) {
+    for (index = 0; index < pushCount; index++) {
         trap_LinkEntity(&g_entities[pushList[index]]);
     }
 
@@ -1221,34 +1221,10 @@ void G_MoverTeam(gentity_t *ent)
     vec3_t angEval;
     vec3_t posDelta;
     vec3_t angDelta;
-    int result;
 
     blocker = NULL;
     moverPushStackCursor = pushed;
-    current = ent;
-
-    while (1) {
-        if (current == NULL) {
-            for (current = ent; current != NULL; current = current->teamChain) {
-                /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                if (current->s.pos.trType != TR_STATIONARY &&
-                    coduo_int32_from_bits((uint32_t)current->s.pos.trTime +
-                                          (uint32_t)current->s.pos.trDuration) <=
-                        level.time &&
-                    current->moverReached != NULL) {
-                    current->moverReached(current);
-                }
-                if (current->s.apos.trType != TR_STATIONARY &&
-                    coduo_int32_from_bits((uint32_t)current->s.apos.trTime +
-                                          (uint32_t)current->s.apos.trDuration) <=
-                        level.time &&
-                    current->moverReached != NULL) {
-                    current->moverReached(current);
-                }
-            }
-            return;
-        }
-
+    for (current = ent; current != NULL; current = current->teamChain) {
         BG_EvaluateTrajectory(&current->s.pos, level.time, posEval);
         BG_EvaluateTrajectory(&current->s.apos, level.time, angEval);
 
@@ -1259,51 +1235,60 @@ void G_MoverTeam(gentity_t *ent)
         angDelta[1] = angEval[1] - current->currentAngles[1];
         angDelta[2] = angEval[2] - current->currentAngles[2];
 
-        result = G_MoverPush(current, posDelta, angDelta, &blocker);
-        if (result == 0) break;
+        if (G_MoverPush(current, posDelta, angDelta, &blocker) == 0) {
+            /* Roll back the saved records without changing the shared push cursor. */
+            for (record = moverPushStackCursor; record > pushed;) {
+                gentity_t *pushed;
 
-        current = current->teamChain;
-    }
+                --record;
+                pushed = record->ent;
 
-    /* Roll back the saved records without changing the shared push cursor. */
-    for (record = moverPushStackCursor; record > pushed;) {
-        gentity_t *pushed;
+                pushed->currentOrigin[0] = record->origin[0];
+                pushed->currentOrigin[1] = record->origin[1];
+                pushed->currentOrigin[2] = record->origin[2];
+                pushed->s.pos.trBase[0] = record->origin[0];
+                pushed->s.pos.trBase[1] = record->origin[1];
+                pushed->s.pos.trBase[2] = record->origin[2];
 
-        --record;
-        pushed = record->ent;
+                if (pushed->client != NULL) {
+                    pushed->client->ps.deltaAngles[1] -= game_compat_g_mover_angle_to_short(record->yawDelta);
+                    pushed->client->ps.psOrigin[0] = record->origin[0];
+                    pushed->client->ps.psOrigin[1] = record->origin[1];
+                    pushed->client->ps.psOrigin[2] = record->origin[2];
+                }
 
-        pushed->currentOrigin[0] = record->origin[0];
-        pushed->currentOrigin[1] = record->origin[1];
-        pushed->currentOrigin[2] = record->origin[2];
-        pushed->s.pos.trBase[0] = record->origin[0];
-        pushed->s.pos.trBase[1] = record->origin[1];
-        pushed->s.pos.trBase[2] = record->origin[2];
+                trap_LinkEntity(pushed);
+            }
 
-        if (pushed->client != NULL) {
-            pushed->client->ps.deltaAngles[1] -= game_compat_g_mover_angle_to_short(record->yawDelta);
-            pushed->client->ps.psOrigin[0] = record->origin[0];
-            pushed->client->ps.psOrigin[1] = record->origin[1];
-            pushed->client->ps.psOrigin[2] = record->origin[2];
+            for (current = ent; current != NULL; current = current->teamChain) {
+                uint32_t frameDelta = (uint32_t)level.time - (uint32_t)level.previousTime;
+
+                current->s.pos.trTime = coduo_int32_from_bits((uint32_t)current->s.pos.trTime + frameDelta);
+                current->s.apos.trTime = coduo_int32_from_bits((uint32_t)current->s.apos.trTime + frameDelta);
+                BG_EvaluateTrajectory(&current->s.pos, level.time, current->currentOrigin);
+                BG_EvaluateTrajectory(&current->s.apos, level.time, current->currentAngles);
+                trap_LinkEntity(current);
+            }
+
+            if (ent->moverBlocked != NULL) {
+                ent->moverBlocked(ent, blocker);
+            }
+            return;
         }
-
-        trap_LinkEntity(pushed);
     }
 
     for (current = ent; current != NULL; current = current->teamChain) {
-        uint32_t frameDelta =
-            (uint32_t)level.time - (uint32_t)level.previousTime;
-
-        current->s.pos.trTime = coduo_int32_from_bits(
-            (uint32_t)current->s.pos.trTime + frameDelta);
-        current->s.apos.trTime = coduo_int32_from_bits(
-            (uint32_t)current->s.apos.trTime + frameDelta);
-        BG_EvaluateTrajectory(&current->s.pos, level.time, current->currentOrigin);
-        BG_EvaluateTrajectory(&current->s.apos, level.time, current->currentAngles);
-        trap_LinkEntity(current);
-    }
-
-    if (ent->moverBlocked != NULL) {
-        ent->moverBlocked(ent, blocker);
+        /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
+        if (current->s.pos.trType != TR_STATIONARY &&
+            level.time >= coduo_int32_from_bits((uint32_t)current->s.pos.trTime + (uint32_t)current->s.pos.trDuration) &&
+            current->moverReached != NULL) {
+            current->moverReached(current);
+        }
+        if (current->s.apos.trType != TR_STATIONARY &&
+            level.time >= coduo_int32_from_bits((uint32_t)current->s.apos.trTime + (uint32_t)current->s.apos.trDuration) &&
+            current->moverReached != NULL) {
+            current->moverReached(current);
+        }
     }
 }
 
@@ -1466,23 +1451,19 @@ void SetMoverState(gentity_t *ent, int moverState, int time)
         game_compat_g_copy_vector3(ent->damagePoint, ent->s.pos.trBase);
         ent->s.pos.trType = TR_STATIONARY;
         break;
+    case MOVER_STATE_DOOR_MOVING_TO_POS3:
+        game_compat_g_binary_mover_set_pos_move(ent, ent->moverPos2, ent->damagePoint, ent->s.pos.trDuration, MOVER_STATE_DOOR_MOVING_TO_POS3);
+        break;
+    case MOVER_STATE_DOOR_MOVING_TO_POS2_FROM_POS3:
+        game_compat_g_binary_mover_set_pos_move(ent, ent->damagePoint, ent->moverPos2, ent->s.pos.trDuration, MOVER_STATE_DOOR_MOVING_TO_POS2_FROM_POS3);
+        break;
     case MOVER_STATE_DOOR_MOVING_TO_POS2:
-        game_compat_g_binary_mover_set_pos_move(ent, ent->moverPos1, ent->moverPos2,
-                                ent->moverDuration, MOVER_STATE_DOOR_MOVING_TO_POS2);
+        game_compat_g_binary_mover_set_pos_move(ent, ent->moverPos1, ent->moverPos2, ent->moverDuration, MOVER_STATE_DOOR_MOVING_TO_POS2);
         break;
     case MOVER_STATE_DOOR_MOVING_TO_POS1:
         game_compat_g_binary_mover_set_pos_move(ent, ent->moverPos2, ent->moverPos1,
-                                game_compat_g_binary_mover_has_alt_speed(ent)
-                                    ? ent->moverAltDuration
-                                    : ent->moverDuration, MOVER_STATE_DOOR_MOVING_TO_POS1);
-        break;
-    case MOVER_STATE_DOOR_MOVING_TO_POS3:
-        game_compat_g_binary_mover_set_pos_move(ent, ent->moverPos2, ent->damagePoint,
-                                ent->s.pos.trDuration, MOVER_STATE_DOOR_MOVING_TO_POS3);
-        break;
-    case MOVER_STATE_DOOR_MOVING_TO_POS2_FROM_POS3:
-        game_compat_g_binary_mover_set_pos_move(ent, ent->damagePoint, ent->moverPos2,
-                                ent->s.pos.trDuration, MOVER_STATE_DOOR_MOVING_TO_POS2_FROM_POS3);
+                                                game_compat_g_binary_mover_has_alt_speed(ent) ? ent->moverAltDuration : ent->moverDuration,
+                                                MOVER_STATE_DOOR_MOVING_TO_POS1);
         break;
     case MOVER_STATE_ROTATE_POS1:
     case MOVER_STATE_ROTATE_POS2:
@@ -1498,8 +1479,7 @@ void SetMoverState(gentity_t *ent, int moverState, int time)
     }
 
     BG_EvaluateTrajectory(&ent->s.pos, level.time, ent->currentOrigin);
-    if ((ent->svFlags & BINARY_MOVER_SKIP_LINK_FLAG) == 0 ||
-        ent->scriptContents != 0) {
+    if ((ent->svFlags & BINARY_MOVER_SKIP_LINK_FLAG) == 0 || ent->scriptContents != 0) {
         trap_LinkEntity(ent);
     }
 }
@@ -1511,11 +1491,10 @@ void SetMoverState(gentity_t *ent, int moverState, int time)
 /* VERIFIED_DECOMPILER(0x61e5f, 71e5f_MatchTeam.c, VERIFY-ENTITY-DISPATCH-MOVER-PACKET-2026-06-17): DATAFLOW_VERIFIED - team-chain loop, original-entity quiet flag propagation, SetMoverState argument order, and void return checked. */
 void MatchTeam(gentity_t *ent, int moverState, int time)
 {
-    int propagateQuiet = (ent->flags & BINARY_MOVER_QUIET_FLAG) != 0;
+    gentity_t *current;
 
-    for (gentity_t *current = ent; current != NULL;
-         current = current->teamChain) {
-        if (propagateQuiet != 0) {
+    for (current = ent; current != NULL; current = current->teamChain) {
+        if (ent->flags & BINARY_MOVER_QUIET_FLAG) {
             current->flags |= BINARY_MOVER_QUIET_FLAG;
         }
         SetMoverState(current, moverState, time);
@@ -1642,27 +1621,40 @@ static void game_compat_g_binary_mover_schedule_return(gentity_t *ent,
 /* VERIFIED_DECOMPILER(0x621ae, 721ae_Reached_BinaryMover.c, VERIFY-ENTITY-DISPATCH-MOVER-PACKET-2026-06-17): DATAFLOW_VERIFIED - clientSound clear, four mover-state branches, sound aliases, triggerActivator defaulting, auto-return scheduling including NaN wait behavior, quiet flag clear, portal guard, and error path checked. */
 void Reached_BinaryMover(gentity_t *ent)
 {
-    int normalSound = (ent->flags & BINARY_MOVER_QUIET_FLAG) == 0;
+    qboolean quiet = qfalse;
 
     ent->s.clientSound = 0;
 
+    if (ent->flags & BINARY_MOVER_QUIET_FLAG) {
+        quiet = qtrue;
+    }
+
     if (ent->moverState == MOVER_STATE_DOOR_MOVING_TO_POS2) {
         SetMoverState(ent, MOVER_STATE_DOOR_POS2, level.time);
-        G_PlaySoundAlias(ent, normalSound ? ent->doorSoundOpenEnd
-                                          : ent->doorSoundOpenQuietEnd);
+        if (quiet) {
+            G_PlaySoundAlias(ent, ent->doorSoundOpenQuietEnd);
+        } else {
+            G_PlaySoundAlias(ent, ent->doorSoundOpenEnd);
+        }
         if (ent->triggerActivator == NULL) {
             ent->triggerActivator = ent;
         }
         game_compat_g_binary_mover_schedule_return(ent, ReturnToPos1);
     } else if (ent->moverState == MOVER_STATE_DOOR_MOVING_TO_POS1) {
         SetMoverState(ent, MOVER_STATE_DOOR_POS1, level.time);
-        G_PlaySoundAlias(ent, normalSound ? ent->doorSoundCloseEnd
-                                          : ent->doorSoundCloseQuietEnd);
+        if (quiet) {
+            G_PlaySoundAlias(ent, ent->doorSoundCloseQuietEnd);
+        } else {
+            G_PlaySoundAlias(ent, ent->doorSoundCloseEnd);
+        }
         game_compat_g_binary_mover_adjust_area_portal(ent, qfalse);
     } else if (ent->moverState == MOVER_STATE_ROTATE_MOVING_TO_POS2) {
         SetMoverState(ent, MOVER_STATE_ROTATE_POS2, level.time);
-        G_PlaySoundAlias(ent, normalSound ? ent->doorSoundOpenEnd
-                                          : ent->doorSoundOpenQuietEnd);
+        if (quiet) {
+            G_PlaySoundAlias(ent, ent->doorSoundOpenQuietEnd);
+        } else {
+            G_PlaySoundAlias(ent, ent->doorSoundOpenEnd);
+        }
         if (ent->triggerActivator == NULL) {
             ent->triggerActivator = ent;
         }
@@ -1670,8 +1662,11 @@ void Reached_BinaryMover(gentity_t *ent)
     } else if (ent->moverState == MOVER_STATE_ROTATE_MOVING_TO_POS1) {
         SetMoverState(ent, MOVER_STATE_ROTATE_POS1, level.time);
         if (game_compat_g_binary_mover_first_player_in_pvs(ent) != 0) {
-            G_PlaySoundAlias(ent, normalSound ? ent->doorSoundCloseEnd
-                                              : ent->doorSoundCloseQuietEnd);
+            if (quiet) {
+                G_PlaySoundAlias(ent, ent->doorSoundCloseQuietEnd);
+            } else {
+                G_PlaySoundAlias(ent, ent->doorSoundCloseEnd);
+            }
         }
         ent->flags &= ~BINARY_MOVER_QUIET_FLAG;
         game_compat_g_binary_mover_adjust_area_portal(ent, qfalse);
@@ -1776,10 +1771,17 @@ static void game_compat_g_binary_mover_start_open_loop(gentity_t *ent, int playS
 /* VERIFIED_DECOMPILER(0x6282e, 7282e_Use_BinaryMover.c, VERIFY-WAVE3-ENTITY-DISPATCH-C08-2026-06-17): DATAFLOW_VERIFIED - slave recursion/quiet propagation, blocked rotate opening path, target-location sentinel clear, state-specific MatchTeam/Blocked calls, wait scheduling, sound aliases, loop sound, portal adjustment helper, and toggle branches checked. */
 void Use_BinaryMover(gentity_t *ent, gentity_t *other, gentity_t *activator)
 {
-    int quiet = (ent->flags & BINARY_MOVER_QUIET_FLAG) != 0;
+    qboolean quiet = qfalse;
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    int playSounds = level.time > BINARY_MOVER_SOUND_STARTUP_MS;
+    qboolean suppressSounds = qfalse;
     int blocked = 0;
+
+    if ((ent->flags & BINARY_MOVER_QUIET_FLAG) != 0) {
+        quiet = qtrue;
+    }
+    if (level.time <= BINARY_MOVER_SOUND_STARTUP_MS) {
+        suppressSounds = qtrue;
+    }
 
     if ((ent->flags & BINARY_MOVER_TEAM_SLAVE_FLAG) != 0) {
         if (quiet != 0) {
@@ -1789,20 +1791,16 @@ void Use_BinaryMover(gentity_t *ent, gentity_t *other, gentity_t *activator)
         return;
     }
 
-    if (ent->moverState == MOVER_STATE_DOOR_POS1 ||
-        ent->moverState == MOVER_STATE_ROTATE_POS1) {
+    if (ent->moverState == MOVER_STATE_DOOR_POS1 || ent->moverState == MOVER_STATE_ROTATE_POS1) {
         blocked = IsBinaryMoverBlocked(ent, other, activator);
     }
 
     if (blocked != 0) {
-        MatchTeamReverseAngleOnSlaves(ent, MOVER_STATE_ROTATE_MOVING_TO_POS2,
-                                      coduo_int32_from_bits(
-                                          (uint32_t)level.time +
-                                          BINARY_MOVER_START_DELAY_MS));
-        if (playSounds != 0) {
+        MatchTeamReverseAngleOnSlaves(ent, MOVER_STATE_ROTATE_MOVING_TO_POS2, coduo_int32_from_bits((uint32_t)level.time + BINARY_MOVER_START_DELAY_MS));
+        if (!suppressSounds) {
             game_compat_g_binary_mover_start_opening_sound(ent, quiet);
         }
-        game_compat_g_binary_mover_start_open_loop(ent, playSounds);
+        game_compat_g_binary_mover_start_open_loop(ent, !suppressSounds);
         return;
     }
 
@@ -1815,61 +1813,51 @@ void Use_BinaryMover(gentity_t *ent, gentity_t *other, gentity_t *activator)
     }
 
     if (ent->moverState == MOVER_STATE_DOOR_POS1) {
-        MatchTeam(ent, MOVER_STATE_DOOR_MOVING_TO_POS2,
-                  coduo_int32_from_bits((uint32_t)level.time +
-                                        BINARY_MOVER_START_DELAY_MS));
-        if (playSounds != 0) {
+        MatchTeam(ent, MOVER_STATE_DOOR_MOVING_TO_POS2, coduo_int32_from_bits((uint32_t)level.time + BINARY_MOVER_START_DELAY_MS));
+        if (!suppressSounds) {
             G_PlaySoundAlias(ent, ent->doorSoundOpening);
         }
-        game_compat_g_binary_mover_start_open_loop(ent, playSounds);
+        game_compat_g_binary_mover_start_open_loop(ent, !suppressSounds);
     } else if (ent->moverState == MOVER_STATE_ROTATE_POS1) {
-        MatchTeam(ent, MOVER_STATE_ROTATE_MOVING_TO_POS2,
-                  coduo_int32_from_bits((uint32_t)level.time +
-                                        BINARY_MOVER_START_DELAY_MS));
-        if (playSounds != 0) {
+        MatchTeam(ent, MOVER_STATE_ROTATE_MOVING_TO_POS2, coduo_int32_from_bits((uint32_t)level.time + BINARY_MOVER_START_DELAY_MS));
+        if (!suppressSounds) {
             game_compat_g_binary_mover_start_opening_sound(ent, quiet);
         }
-        game_compat_g_binary_mover_start_open_loop(ent, playSounds);
+        game_compat_g_binary_mover_start_open_loop(ent, !suppressSounds);
     } else if (ent->moverState == MOVER_STATE_DOOR_POS2) {
-        if ((ent->flags & BINARY_MOVER_TOGGLE_FLAG) == 0) {
-            if (ent->itemWait != BINARY_MOVER_NO_AUTORETURN_WAIT) {
-                int32_t wait = coduo_fp_to_i32_extended((WIDE_FLOAT)ent->itemWait);
+        if (ent->flags & BINARY_MOVER_TOGGLE_FLAG) {
+            ent->nextthink = coduo_int32_from_bits((uint32_t)level.time + BINARY_MOVER_START_DELAY_MS);
+        } else if (ent->itemWait != BINARY_MOVER_NO_AUTORETURN_WAIT) {
+            int32_t wait = coduo_fp_to_i32_extended((WIDE_FLOAT)ent->itemWait);
 
-                ent->nextthink = coduo_int32_from_bits(
-                    (uint32_t)level.time + (uint32_t)wait);
-            }
-        } else {
-            ent->nextthink = coduo_int32_from_bits(
-                (uint32_t)level.time + BINARY_MOVER_START_DELAY_MS);
+            ent->nextthink = coduo_int32_from_bits((uint32_t)level.time + (uint32_t)wait);
         }
     } else if (ent->moverState == MOVER_STATE_ROTATE_POS2) {
         if ((ent->flags & BINARY_MOVER_TOGGLE_FLAG) == 0) {
             int32_t wait = coduo_fp_to_i32_extended((WIDE_FLOAT)ent->itemWait);
 
-            ent->nextthink = coduo_int32_from_bits(
-                (uint32_t)level.time + (uint32_t)wait);
+            ent->nextthink = coduo_int32_from_bits((uint32_t)level.time + (uint32_t)wait);
         } else {
-            ent->nextthink = coduo_int32_from_bits(
-                (uint32_t)level.time + BINARY_MOVER_START_DELAY_MS);
+            ent->nextthink = coduo_int32_from_bits((uint32_t)level.time + BINARY_MOVER_START_DELAY_MS);
         }
     } else if (ent->moverState == MOVER_STATE_DOOR_MOVING_TO_POS1) {
         Blocked_Door(ent, NULL);
-        if (playSounds != 0) {
+        if (!suppressSounds) {
             G_PlaySoundAlias(ent, ent->doorSoundOpening);
         }
     } else if (ent->moverState == MOVER_STATE_DOOR_MOVING_TO_POS2) {
         Blocked_Door(ent, NULL);
-        if (playSounds != 0) {
+        if (!suppressSounds) {
             G_PlaySoundAlias(ent, ent->doorSoundClosing);
         }
     } else if (ent->moverState == MOVER_STATE_ROTATE_MOVING_TO_POS1) {
         Blocked_DoorRotate(ent, NULL);
-        if (playSounds != 0) {
+        if (!suppressSounds) {
             G_PlaySoundAlias(ent, ent->doorSoundOpening);
         }
     } else if (ent->moverState == MOVER_STATE_ROTATE_MOVING_TO_POS2) {
         Blocked_DoorRotate(ent, NULL);
-        if (playSounds != 0) {
+        if (!suppressSounds) {
             if (quiet != 0) {
                 G_PlaySoundAlias(ent, ent->doorSoundClosingQuiet);
             } else {
@@ -2031,6 +2019,8 @@ void InitMoverRotate(gentity_t *ent)
 /* VERIFIED_DECOMPILER(0x633f9, 733f9_Blocked_Door.c, VERIFY-WAVE3-ENTITY-DISPATCH-C08-2026-06-17): DATAFLOW_VERIFIED - zero-client blocker temp event/free, crush damage tuple, crusher spawnflag guard, team-chain reverse time, state flip, and relink checked. */
 void Blocked_Door(gentity_t *ent, gentity_t *blocker)
 {
+    gentity_t *current;
+
     if (blocker != NULL) {
         if (blocker->client == NULL) {
             G_TempEntity(blocker->currentOrigin, DOOR_BLOCKED_TEMP_EVENT);
@@ -2039,26 +2029,18 @@ void Blocked_Door(gentity_t *ent, gentity_t *blocker)
         }
 
         if (ent->damage != 0) {
-            G_Damage(blocker, ent, ent, NULL, NULL, ent->damage, 0, MOD_CRUSH,
-                     HITLOC_NONE);
+            G_Damage(blocker, ent, ent, NULL, NULL, ent->damage, 0, MOD_CRUSH, HITLOC_NONE);
         }
     }
 
     if ((ent->spawnflags & DOOR_SPAWNFLAG_CRUSHER) == 0) {
-        for (gentity_t *current = ent; current != NULL;
-             current = current->teamChain) {
-            int reverseTime = coduo_int32_from_bits(
-                (uint32_t)level.time * UINT32_C(2) -
-                (uint32_t)current->s.pos.trTime -
-                (uint32_t)current->s.pos.trDuration);
+        for (current = ent; current != NULL; current = current->teamChain) {
+            int reverseTime = coduo_int32_from_bits((uint32_t)level.time * UINT32_C(2) - (uint32_t)current->s.pos.trTime - (uint32_t)current->s.pos.trDuration);
 
-            if (current->moverState ==
-                MOVER_STATE_DOOR_MOVING_TO_POS2) {
-                SetMoverState(current, MOVER_STATE_DOOR_MOVING_TO_POS1,
-                              reverseTime);
+            if (current->moverState == MOVER_STATE_DOOR_MOVING_TO_POS2) {
+                SetMoverState(current, MOVER_STATE_DOOR_MOVING_TO_POS1, reverseTime);
             } else {
-                SetMoverState(current, MOVER_STATE_DOOR_MOVING_TO_POS2,
-                              reverseTime);
+                SetMoverState(current, MOVER_STATE_DOOR_MOVING_TO_POS2, reverseTime);
             }
             trap_LinkEntity(current);
         }
@@ -2413,8 +2395,7 @@ void SP_func_door(gentity_t *ent)
     ent->moverBlocked = Blocked_Door;
 
     if ((*game_compat_g_binary_mover_speed(ent)) == 0.0f) {
-        (*game_compat_g_binary_mover_speed(ent)) =
-            DOOR_DEFAULT_SPEED;
+        (*game_compat_g_binary_mover_speed(ent)) = DOOR_DEFAULT_SPEED;
     }
     if (ent->itemWait == 0.0f) {
         ent->itemWait = DOOR_DEFAULT_WAIT_SECONDS;
@@ -2433,8 +2414,7 @@ void SP_func_door(gentity_t *ent)
     game_compat_door_copy_vector_to_ent(ent->moverPos1, ent->currentOrigin);
 
     trap_SetBrushModel(ent);
-    G_SetMovedir(ent->currentAngles,
-                 ent->moverDir);
+    G_SetMovedir(ent->currentAngles, ent->moverDir);
 
     absDirection[0] = fabsf(ent->moverDir[0]);
     absDirection[1] = fabsf(ent->moverDir[1]);
@@ -2455,35 +2435,29 @@ void SP_func_door(gentity_t *ent)
         game_compat_door_copy_vector_to_ent(ent->moverPos2, ent->currentOrigin);
         game_compat_door_copy_vector_to_ent(ent->moverPos1, temp);
 
-        if (ent->doorAltSpeed != 0.0f ||
-            isnan(ent->doorAltSpeed)) {
-            float speed =
-                (*game_compat_g_binary_mover_speed(ent));
+        if (ent->doorAltSpeed != 0.0f || isnan(ent->doorAltSpeed)) {
+            float speed = (*game_compat_g_binary_mover_speed(ent));
 
-            (*game_compat_g_binary_mover_speed(ent)) =
-                ent->doorAltSpeed;
+            (*game_compat_g_binary_mover_speed(ent)) = ent->doorAltSpeed;
             ent->doorAltSpeed = speed;
         }
         Door_reverse_sounds(ent);
     }
 
     if ((ent->spawnflags & DOOR_SPAWNFLAG_TOGGLE) != 0) {
-        ent->flags |=
-            DOOR_MOVER_HINT_FLAG;
+        ent->flags |= DOOR_MOVER_HINT_FLAG;
     }
 
     InitMover(ent);
 
-    if ((ent->flags &
-         KEYED_MOVER_COMMAND_BLOCKED_FLAG) == 0) {
+    if ((ent->flags & KEYED_MOVER_COMMAND_BLOCKED_FLAG) == 0) {
         G_SpawnInt("health", DOOR_HEALTH_DEFAULT, &health);
         if (health != 0) {
             ent->takeDamage = 1;
         }
     }
 
-    ent->nextthink = coduo_int32_from_bits(
-        (uint32_t)level.time + KEYED_MOVER_FINISH_DELAY_MS);
+    ent->nextthink = coduo_int32_from_bits((uint32_t)level.time + KEYED_MOVER_FINISH_DELAY_MS);
     ent->think = finishSpawningKeyedMover;
 }
 
@@ -2582,11 +2556,8 @@ void SP_func_static(gentity_t *ent)
         }
     }
 
-    if ((ent->spawnflags &
-         (STATIC_SPAWNFLAG_PAIN_TIMER |
-          STATIC_PAIN_DAMAGE_POINT_FLAG)) != 0) {
-        float *painDelay =
-            &ent->concussiveFxEndTime;
+    if ((ent->spawnflags & (STATIC_SPAWNFLAG_PAIN_TIMER | STATIC_PAIN_DAMAGE_POINT_FLAG)) != 0) {
+        float *painDelay = &ent->concussiveFxEndTime;
 
         ent->pain = Static_Pain;
         if (*painDelay == 0.0f) {
@@ -2636,8 +2607,7 @@ void Use_Func_Rotate(gentity_t *ent, gentity_t *other, gentity_t *activator)
 void SP_func_rotating(gentity_t *ent)
 {
     if ((*game_compat_g_binary_mover_speed(ent)) == 0.0f) {
-        (*game_compat_g_binary_mover_speed(ent)) =
-            FUNC_ROTATING_DEFAULT_SPEED;
+        (*game_compat_g_binary_mover_speed(ent)) = FUNC_ROTATING_DEFAULT_SPEED;
     }
 
     ent->s.apos.trType = TR_LINEAR;
@@ -2645,8 +2615,7 @@ void SP_func_rotating(gentity_t *ent)
     if ((ent->spawnflags & FUNC_ROTATING_SPAWNFLAG_START_ON) != 0) {
         if ((ent->spawnflags & FUNC_ROTATING_SPAWNFLAG_Z_AXIS) != 0) {
             ent->s.apos.trDelta[2] = *game_compat_g_binary_mover_speed(ent);
-        } else if ((ent->spawnflags &
-                    FUNC_ROTATING_SPAWNFLAG_X_AXIS) != 0) {
+        } else if ((ent->spawnflags & FUNC_ROTATING_SPAWNFLAG_X_AXIS) != 0) {
             ent->s.apos.trDelta[0] = *game_compat_g_binary_mover_speed(ent);
         } else {
             ent->s.apos.trDelta[1] = *game_compat_g_binary_mover_speed(ent);
@@ -2661,12 +2630,11 @@ void SP_func_rotating(gentity_t *ent)
     InitMover(ent);
     game_compat_g_copy_vector3(ent->currentOrigin, ent->s.pos.trBase);
 
-    if ((ent->spawnflags & FUNC_ROTATING_SPAWNFLAG_START_UNLINKED) == 0) {
-        trap_LinkEntity(ent);
-    } else {
-        ent->flags |=
-            FUNC_ROTATING_UNLINKED_FLAG;
+    if ((ent->spawnflags & FUNC_ROTATING_SPAWNFLAG_START_UNLINKED) != 0) {
+        ent->flags |= FUNC_ROTATING_UNLINKED_FLAG;
         trap_UnlinkEntity(ent);
+    } else {
+        trap_LinkEntity(ent);
     }
 }
 
@@ -2680,8 +2648,7 @@ void SP_func_bobbing(gentity_t *ent)
     float height;
     float phase;
 
-    G_SpawnFloat("speed", FUNC_BOBBING_DEFAULT_SPEED,
-                 game_compat_g_binary_mover_speed(ent));
+    G_SpawnFloat("speed", FUNC_BOBBING_DEFAULT_SPEED, game_compat_g_binary_mover_speed(ent));
     G_SpawnFloat("height", FUNC_BOBBING_DEFAULT_HEIGHT, &height);
     G_SpawnInt("dmg", FUNC_BOBBING_DEFAULT_DAMAGE, &ent->damage);
     G_SpawnFloat("phase", FUNC_BOBBING_DEFAULT_PHASE, &phase);
@@ -2692,8 +2659,7 @@ void SP_func_bobbing(gentity_t *ent)
 
     /* Both live products use the low dword of the original CRT's signed-qword
      * conversion, including its invalid-result behavior. */
-    ent->s.pos.trDuration = coduo_fp_to_i32_extended(
-        (WIDE_FLOAT)*game_compat_g_binary_mover_speed(ent) * 1000.0f);
+    ent->s.pos.trDuration = coduo_fp_to_i32_extended((WIDE_FLOAT)*game_compat_g_binary_mover_speed(ent) * 1000.0f);
     ent->s.pos.trTime = coduo_fp_to_i32_extended((WIDE_FLOAT)ent->s.pos.trDuration * phase);
     ent->s.pos.trType = TR_SINE;
 

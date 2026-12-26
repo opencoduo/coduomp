@@ -100,11 +100,13 @@ char *ClientConnect(int clientNum, uint16_t persistentValue)
 {
     gentity_t *ent = &g_entities[clientNum];
     gclient_t *client = &level.clients[clientNum];
-    clientInfo_t *clientInfo = &bgs.clientinfo[clientNum];
-    XAnimTree *preservedAnimTree = clientInfo->animTree;
+    clientInfo_t *clientInfo;
+    XAnimTree *preservedAnimTree;
     char userinfo[USERINFO_BUFFER_SIZE];
 
     memset(client, 0, sizeof(*client));
+    clientInfo = &bgs.clientinfo[clientNum];
+    preservedAnimTree = clientInfo->animTree;
     memset(clientInfo, 0, sizeof(*clientInfo));
     clientInfo->animTree = preservedAnimTree;
     clientInfo->infoValid = 1;
@@ -139,9 +141,7 @@ char *ClientConnect(int clientNum, uint16_t persistentValue)
         const char *password = Info_ValueForKey(userinfo, "password");
         const char *requiredPassword = g_password.string;
 
-        if (requiredPassword[0] != '\0' &&
-            Q_stricmp(requiredPassword, PASSWORD_NONE) != 0 &&
-            strcmp(requiredPassword, password) != 0) {
+        if (requiredPassword[0] != '\0' && Q_stricmp(requiredPassword, PASSWORD_NONE) != 0 && strcmp(requiredPassword, password) != 0) {
             G_FreeEntity(ent);
             return INVALID_PASSWORD_MESSAGE;
         }
@@ -172,8 +172,7 @@ void ClientSpawn(gentity_t *ent, const float *origin, const float *angles)
 
     if ((client->ps.playerStateFlags & PSF_ACTIVE_PLAYER) != 0 &&
         (client->ps.entityStateFlags & CLIENT_SPAWN_TURRET_FLAGS) != 0) {
-        G_ClientStopUsingTurret(
-            &level.gentities[client->ps.viewLockedEntityNum]);
+        G_ClientStopUsingTurret(&level.gentities[client->ps.viewLockedEntityNum]);
     }
 
     if ((client->ps.playerStateFlags & PSF_ACTIVE_PLAYER) != 0 &&
@@ -193,26 +192,25 @@ void ClientSpawn(gentity_t *ent, const float *origin, const float *angles)
     ent->takeDamage = 0;
     G_SetClientContents(ent);
     ent->die = player_die;
-    ent->clientSpawnStateByte = 0;
     ent->clientSpawnResetByte = 0;
+    ent->clientSpawnStateByte = 0;
     ent->flags = CLIENT_SPAWN_ENTITY_FLAGS;
     memcpy(ent->mins, playerMins, 3 * sizeof(float));
     memcpy(ent->maxs, playerMaxs, 3 * sizeof(float));
 
     /* Capture preserved state after the teardown callbacks. */
-    preservedPsFlags = client->ps.entityStateFlags & CLIENT_SPAWN_PRESERVED_PS_FLAGS;
+    preservedPsFlags = client->ps.entityStateFlags;
     memcpy(savedSession, &client->sessionState, sizeof(savedSession));
     preservedSpawnCount = client->ps.stats[STAT_SPAWN_COUNT];
+    preservedPsFlags &= CLIENT_SPAWN_PRESERVED_PS_FLAGS;
     memset(client, 0, sizeof(*client));
+    client->ps.stats[STAT_SPAWN_COUNT] = coduo_int32_from_bits((uint32_t)preservedSpawnCount + UINT32_C(1));
+    client->ps.psClientNum = clientNum;
     memcpy(&client->sessionState, savedSession, sizeof(savedSession));
-
-    client->archiveClient = CLIENT_ARCHIVE_NONE;
-    client->ps.stats[STAT_SPAWN_COUNT] = coduo_int32_from_bits(
-        (uint32_t)preservedSpawnCount + UINT32_C(1));
+    client->clientState.clientNum = clientNum;
     client->ps.stats[STAT_MAX_HEALTH] = client->normalMaxHealth;
     client->ps.entityStateFlags = preservedPsFlags | CLIENT_SPAWN_ACTIVE_PS_FLAG;
-    client->clientState.clientNum = clientNum;
-    client->ps.psClientNum = clientNum;
+    client->archiveClient = CLIENT_ARCHIVE_NONE;
 
     /* 0x45149..0x45162 recomputes this index from the client-array base,
      * rather than reusing the entity-array index captured at entry. */
@@ -251,22 +249,14 @@ void ClientSpawn(gentity_t *ent, const float *origin, const float *angles)
     SetClientViewAngle(ent, angles);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    client->inactivityTime = coduo_int32_from_bits(
-        (uint32_t)g_inactivity.integer *
-            (uint32_t)CLIENT_SECONDS_TO_MS +
-        (uint32_t)level.time);
-    client->spectatorInactivityTime = coduo_int32_from_bits(
-        (uint32_t)g_inactivityspectator.integer *
-            (uint32_t)CLIENT_SECONDS_TO_MS +
-        (uint32_t)level.time);
+    client->inactivityTime = coduo_int32_from_bits((uint32_t)g_inactivity.integer * (uint32_t)CLIENT_SECONDS_TO_MS + (uint32_t)level.time);
+    client->spectatorInactivityTime = coduo_int32_from_bits((uint32_t)g_inactivityspectator.integer * (uint32_t)CLIENT_SECONDS_TO_MS + (uint32_t)level.time);
     client->inactivityWarningSent = 0;
     client->spectatorInactivityWarning = 0;
     client->latchedButtons = 0;
     client->latchedWbuttons = 0;
     client->command.commandTime = level.time;
-    client->ps.commandTime = coduo_int32_from_bits(
-        (uint32_t)level.time -
-        (uint32_t)CLIENT_SPAWN_LEVELTIME_BACKDATE_MS);
+    client->ps.commandTime = coduo_int32_from_bits((uint32_t)level.time - (uint32_t)CLIENT_SPAWN_LEVELTIME_BACKDATE_MS);
 
     ClientEndFrame(ent);
     ClientThink_real(ent, &client->command);
