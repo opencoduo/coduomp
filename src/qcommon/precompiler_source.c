@@ -21,9 +21,12 @@ source_t *sourceFiles[PC_SOURCE_HANDLE_COUNT];
  * Name: same-module Mac symbol LoadSourceFile. */
 source_t *LoadSourceFile(const char *filename)
 {
+    script_t *script;
+    source_t *source;
+
     PC_InitTokenHeap();
 
-    script_t *script = LoadScriptFile(filename);
+    script = LoadScriptFile(filename);
     if (script == NULL)
         return NULL;
 
@@ -32,15 +35,17 @@ source_t *LoadSourceFile(const char *filename)
     /* Windows GetMemory adds its four-byte marker, producing the PE's total
      * 0x65c-byte allocation for the 0x658-byte payload.  Linux allocates its
      * ABI-specific 0x4c8-byte payload directly. */
-    source_t *source;
     source = GetMemory(sizeof(*source));
     memset(source, 0, sizeof(*source));
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     strncpy(source->filename, filename, sizeof(source->filename) - 1u);
     source->filename[sizeof(source->filename) - 1u] = '\0';
     source->scriptStack = script;
-    source->defineHash = GetClearedMemory(
-        PC_DEFINE_HASH_BUCKET_COUNT * sizeof(*source->defineHash));
+    source->tokens = NULL;
+    source->defines = NULL;
+    source->indentStack = NULL;
+    source->skip = 0;
+    source->defineHash = GetClearedMemory(PC_DEFINE_HASH_BUCKET_COUNT * sizeof(*source->defineHash));
     PC_AddGlobalDefinesToSource(source);
     return source;
 }
@@ -49,12 +54,14 @@ source_t *LoadSourceFile(const char *filename)
  * Evidence: repaired executable-gap record
  * coduomp/mcode/CoDUOMP/FUN_00446cb0_00446d5f.mcode.
  * Name: same-module family name LoadSourceMemory. */
-source_t *LoadSourceMemory(const char *buffer, size_t length,
-                           const char *name)
+source_t *LoadSourceMemory(const char *buffer, size_t length, const char *name)
 {
+    script_t *script;
+    source_t *source;
+
     PC_InitTokenHeap();
 
-    script_t *script = LoadScriptMemory(buffer, length, name);
+    script = LoadScriptMemory(buffer, length, name);
     if (script == NULL)
         return NULL;
 
@@ -62,15 +69,17 @@ source_t *LoadSourceMemory(const char *buffer, size_t length,
 
     /* The file and memory loaders use the same platform-sized source
      * allocation described above. */
-    source_t *source;
     source = GetMemory(sizeof(*source));
     memset(source, 0, sizeof(*source));
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     strncpy(source->filename, name, sizeof(source->filename) - 1u);
     source->filename[sizeof(source->filename) - 1u] = '\0';
     source->scriptStack = script;
-    source->defineHash = GetClearedMemory(
-        PC_DEFINE_HASH_BUCKET_COUNT * sizeof(*source->defineHash));
+    source->tokens = NULL;
+    source->defines = NULL;
+    source->indentStack = NULL;
+    source->skip = 0;
+    source->defineHash = GetClearedMemory(PC_DEFINE_HASH_BUCKET_COUNT * sizeof(*source->defineHash));
     PC_AddGlobalDefinesToSource(source);
     return source;
 }
@@ -80,6 +89,8 @@ source_t *LoadSourceMemory(const char *buffer, size_t length,
  * Name: same-module Mac symbol FreeSource. */
 void FreeSource(source_t *source)
 {
+    int32_t bucket;
+
     while (source->scriptStack != NULL) {
         script_t *script = source->scriptStack;
         source->scriptStack = script->next;
@@ -92,8 +103,7 @@ void FreeSource(source_t *source)
         PC_FreeToken(token);
     }
 
-    for (int32_t bucket = 0; bucket < PC_DEFINE_HASH_BUCKET_COUNT;
-         ++bucket) {
+    for (bucket = 0; bucket < PC_DEFINE_HASH_BUCKET_COUNT; ++bucket) {
         while (source->defineHash[bucket] != NULL) {
             define_t *define = source->defineHash[bucket];
             source->defineHash[bucket] = define->hashNext;
@@ -119,18 +129,17 @@ void FreeSource(source_t *source)
 int32_t PC_LoadSourceHandle(const char *filename)
 {
     int32_t handle;
-    for (handle = 1; handle < PC_SOURCE_HANDLE_COUNT; ++handle) {
-        if (sourceFiles[handle] == NULL)
+    source_t *source;
+
+    for (handle = 1; handle < PC_SOURCE_HANDLE_COUNT; handle++) {
+        if (!sourceFiles[handle])
             break;
     }
-
-    if (handle == PC_SOURCE_HANDLE_COUNT)
+    if (handle >= PC_SOURCE_HANDLE_COUNT)
         return 0;
-
     PS_SetBaseFolder("");
-
-    source_t *source = LoadSourceFile(filename);
-    if (source == NULL)
+    source = LoadSourceFile(filename);
+    if (!source)
         return 0;
 
     sourceFiles[handle] = source;
@@ -155,56 +164,53 @@ qboolean PC_FreeSourceHandle(int32_t handle)
 /* Source: CoDUOMP.exe 0x00446f90..0x00447048.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00446f90_00447048.mcode.
  * Name: exact same-module Mac symbol PC_ReadTokenHandle. */
-qboolean PC_ReadTokenHandle(int32_t handle, pc_token_t *token)
+qboolean PC_ReadTokenHandle(int32_t handle, pc_token_t *pc_token)
 {
+    token_t token;
+    qboolean ret;
+
     if (handle < 1 || handle >= PC_SOURCE_HANDLE_COUNT)
         return qfalse;
-
-    source_t *source = sourceFiles[handle];
-    if (source == NULL)
+    if (!sourceFiles[handle])
         return qfalse;
 
-    token_t readToken;
-    const qboolean readStatus = PC_ReadToken(source, &readToken);
+    ret = PC_ReadToken(sourceFiles[handle], &token);
 
     /* NOT_FROM_ORIGINAL_SOURCE: publish a public token only after the internal
      * parser reports a complete successful result. */
-    if (readStatus == qfalse) {
+    if (!ret) {
         return qfalse;
     }
 
-    strcpy(token->string, readToken.string);
-    token->type = readToken.type;
-    token->subtype = readToken.subtype;
-    token->intValue = readToken.intValue;
+    strcpy(pc_token->string, token.string);
+    pc_token->type = token.type;
+    pc_token->subtype = token.subtype;
+    pc_token->intValue = token.intValue;
     /* CoDUOMP.exe 0x00447026..0x0044702e: FLD QWORD, FSTP DWORD. */
-    token->floatValue = (float)readToken.floatValue;
-
-    if (token->type == PC_TOKEN_TYPE_STRING)
-        StripDoubleQuotes(token->string);
-
+    pc_token->floatValue = (float)token.floatValue;
+    if (pc_token->type == PC_TOKEN_TYPE_STRING)
+        StripDoubleQuotes(pc_token->string);
     return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00447050..0x004470aa.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00447050_004470aa.mcode.
  * Name: exact same-module Mac symbol PC_SourceFileAndLine. */
-qboolean PC_SourceFileAndLine(int32_t handle, char *filename,
-                              int32_t *line)
+qboolean PC_SourceFileAndLine(int32_t handle, char *filename, int32_t *line)
 {
+    script_t *script;
+
     if (handle < 1 || handle >= PC_SOURCE_HANDLE_COUNT)
         return qfalse;
-
-    source_t *source = sourceFiles[handle];
-    if (source == NULL)
+    if (!sourceFiles[handle])
         return qfalse;
 
-    script_t *script = source->scriptStack;
-    if (script != NULL) {
+    script = sourceFiles[handle]->scriptStack;
+    if (script) {
         strcpy(filename, script->filename);
         *line = script->line;
     } else {
-        strcpy(filename, source->filename);
+        strcpy(filename, sourceFiles[handle]->filename);
         *line = 0;
     }
     return qtrue;
@@ -225,11 +231,12 @@ void PC_SetBaseFolder(const char *path)
  * Name: same-module family name PC_CheckOpenSourceHandles. */
 void PC_CheckOpenSourceHandles(void)
 {
-    for (int32_t handle = 1; handle < PC_SOURCE_HANDLE_COUNT; ++handle) {
+    int32_t handle;
+
+    for (handle = 1; handle < PC_SOURCE_HANDLE_COUNT; ++handle) {
         source_t *source = sourceFiles[handle];
         if (source != NULL) {
-            Com_Printf("^1Error: file %s still open in precompiler\n",
-                       source->scriptStack->filename);
+            Com_Printf("^1Error: file %s still open in precompiler\n", source->scriptStack->filename);
         }
     }
 }

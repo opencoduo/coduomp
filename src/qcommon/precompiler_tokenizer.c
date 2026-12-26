@@ -78,39 +78,40 @@ static punctuation_t default_punctuations[] = {
 /* Source: CoDUOMP.exe 0x00447100..0x00447209.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00447100_00447209.mcode.
  * Name: exact same-module Mac symbol SetScriptPunctuations. */
-void SetScriptPunctuations(script_t *script,
-                           punctuation_t *punctuations)
+void SetScriptPunctuations(script_t *script, punctuation_t *punctuations)
 {
-    if (script->punctuationTable == NULL) {
-        script->punctuationTable = GetMemory(
-            PC_PUNCTUATION_BUCKET_COUNT *
-            sizeof(*script->punctuationTable));
-    }
+    int32_t i;
+    punctuation_t *p, *lastp, *newp;
+    uint32_t bucket;
 
-    memset(script->punctuationTable, 0,
-           PC_PUNCTUATION_BUCKET_COUNT *
-           sizeof(*script->punctuationTable));
+    if (!script->punctuationTable)
+        script->punctuationTable = GetMemory(PC_PUNCTUATION_BUCKET_COUNT * sizeof(*script->punctuationTable));
+    memset(script->punctuationTable, 0, PC_PUNCTUATION_BUCKET_COUNT * sizeof(*script->punctuationTable));
 
-    for (punctuation_t *punctuation = punctuations;
-         punctuation->text != NULL; ++punctuation) {
+    for (i = 0; punctuations[i].text; i++) {
+        newp = &punctuations[i];
         /* NOT_FROM_ORIGINAL_SOURCE: punctuation buckets cover the complete
          * unsigned-byte domain. */
-        const uint32_t bucket = (uint8_t)punctuation->text[0];
-        punctuation_t *previous = NULL;
-        punctuation_t *scan = script->punctuationTable[bucket];
-
-        while (scan != NULL) {
-            if (strlen(scan->text) < strlen(punctuation->text))
+        bucket = (uint8_t)newp->text[0];
+        lastp = NULL;
+        for (p = script->punctuationTable[bucket]; p; p = p->next) {
+            if (strlen(p->text) < strlen(newp->text)) {
+                newp->next = p;
+                if (lastp)
+                    lastp->next = newp;
+                else
+                    script->punctuationTable[bucket] = newp;
                 break;
-            previous = scan;
-            scan = scan->next;
+            }
+            lastp = p;
         }
-
-        punctuation->next = scan;
-        if (previous == NULL)
-            script->punctuationTable[bucket] = punctuation;
-        else
-            previous->next = punctuation;
+        if (!p) {
+            newp->next = NULL;
+            if (lastp)
+                lastp->next = newp;
+            else
+                script->punctuationTable[bucket] = newp;
+        }
     }
 }
 
@@ -134,11 +135,12 @@ const char *PS_PunctuationStringForSubtype(script_t *script,
  * Name: exact same-module Mac symbol ScriptError. */
 void ScriptError(script_t *script, const char *format, ...)
 {
+    char message[PC_DIAGNOSTIC_CAPACITY];
+    va_list args;
+
     if ((script->flags & PC_SCRIPT_FLAG_NO_ERRORS) != 0)
         return;
 
-    char message[PC_DIAGNOSTIC_CAPACITY];
-    va_list args;
     va_start(args, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
      * destination. CoDUOMP.exe 0x00447280 calls the CRT vsprintf
@@ -147,8 +149,7 @@ void ScriptError(script_t *script, const char *format, ...)
     va_end(args);
     message[sizeof(message) - 1] = '\0';
 
-    Com_Printf("^1Error: file %s, line %d: %s\n",
-               script->filename, script->line, message);
+    Com_Printf("^1Error: file %s, line %d: %s\n", script->filename, script->line, message);
 }
 
 /* Source: CoDUOMP.exe 0x004472c0..0x00447322.
@@ -156,11 +157,12 @@ void ScriptError(script_t *script, const char *format, ...)
  * Name: exact same-module Mac symbol ScriptWarning. */
 void ScriptWarning(script_t *script, const char *format, ...)
 {
+    char message[PC_DIAGNOSTIC_CAPACITY];
+    va_list args;
+
     if ((script->flags & PC_SCRIPT_FLAG_NO_WARNINGS) != 0)
         return;
 
-    char message[PC_DIAGNOSTIC_CAPACITY];
-    va_list args;
     va_start(args, format);
     /* NOT_FROM_ORIGINAL_SOURCE: bound the formatted text to its fixed
      * destination. CoDUOMP.exe 0x004472f0 calls the CRT vsprintf
@@ -169,25 +171,23 @@ void ScriptWarning(script_t *script, const char *format, ...)
     va_end(args);
     message[sizeof(message) - 1] = '\0';
 
-    Com_Printf("file %s, line %d: %s\n",
-               script->filename, script->line, message);
+    Com_Printf("file %s, line %d: %s\n", script->filename, script->line, message);
 }
 
 /* Source: CoDUOMP.exe 0x00447330..0x0044735e.
  * Evidence: repaired executable-gap record
  * coduomp/mcode/CoDUOMP/FUN_00447330_0044735e.mcode.
  * Name: exact same-module Mac symbol PS_CreatePunctuationTable. */
-void PS_CreatePunctuationTable(script_t *script,
-                               punctuation_t *punctuations)
+void PS_CreatePunctuationTable(script_t *script, punctuation_t *punctuations)
 {
-    if (punctuations != NULL) {
+    if (punctuations)
         SetScriptPunctuations(script, punctuations);
+    else
+        SetScriptPunctuations(script, default_punctuations);
+    if (punctuations)
         script->punctuations = punctuations;
-        return;
-    }
-
-    SetScriptPunctuations(script, default_punctuations);
-    script->punctuations = default_punctuations;
+    else
+        script->punctuations = default_punctuations;
 }
 
 /* Source: CoDUOMP.exe 0x00447360..0x0044741e.
@@ -195,54 +195,49 @@ void PS_CreatePunctuationTable(script_t *script,
  * Name: exact same-module Mac symbol PS_ReadWhiteSpace. */
 qboolean PS_ReadWhiteSpace(script_t *script)
 {
-    while (*script->scriptCursor != '\0') {
+    while (1) {
         /* 0x00447369/0x00447391 use signed JG/JLE byte ordering. */
         while ((int8_t)*script->scriptCursor <= ' ') {
-            if (*script->scriptCursor == '\0')
+            if (!*script->scriptCursor)
                 return qfalse;
             if (*script->scriptCursor == '\n')
-                ++script->line;
-            ++script->scriptCursor;
+                script->line++;
+            script->scriptCursor++;
         }
-
-        if (*script->scriptCursor != '/')
-            return qtrue;
-
-        if (script->scriptCursor[1] == '/') {
-            ++script->scriptCursor;
-            do {
-                ++script->scriptCursor;
-                if (*script->scriptCursor == '\0')
+        if (*script->scriptCursor == '/') {
+            if (script->scriptCursor[1] == '/') {
+                script->scriptCursor++;
+                do {
+                    script->scriptCursor++;
+                    if (!*script->scriptCursor)
+                        return qfalse;
+                } while (*script->scriptCursor != '\n');
+                script->line++;
+                script->scriptCursor++;
+                if (!*script->scriptCursor)
                     return qfalse;
-            } while (*script->scriptCursor != '\n');
-
-            ++script->line;
-            ++script->scriptCursor;
-            continue;
+                continue;
+            } else if (script->scriptCursor[1] == '*') {
+                script->scriptCursor++;
+                do {
+                    script->scriptCursor++;
+                    if (!*script->scriptCursor)
+                        return qfalse;
+                    if (*script->scriptCursor == '\n')
+                        script->line++;
+                } while (!(*script->scriptCursor == '*' && script->scriptCursor[1] == '/'));
+                script->scriptCursor++;
+                if (!*script->scriptCursor)
+                    return qfalse;
+                script->scriptCursor++;
+                if (!*script->scriptCursor)
+                    return qfalse;
+                continue;
+            }
         }
-
-        if (script->scriptCursor[1] != '*')
-            return qtrue;
-
-        ++script->scriptCursor;
-        do {
-            ++script->scriptCursor;
-            if (*script->scriptCursor == '\0')
-                return qfalse;
-            if (*script->scriptCursor == '\n')
-                ++script->line;
-        } while (*script->scriptCursor != '*' ||
-                 script->scriptCursor[1] != '/');
-
-        ++script->scriptCursor;
-        if (*script->scriptCursor == '\0')
-            return qfalse;
-        ++script->scriptCursor;
-        if (*script->scriptCursor == '\0')
-            return qfalse;
+        break;
     }
-
-    return qfalse;
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00447420..0x004475ad.
@@ -251,128 +246,130 @@ qboolean PS_ReadWhiteSpace(script_t *script)
  * Name: exact same-module Mac symbol PS_ReadEscapeCharacter. */
 qboolean PS_ReadEscapeCharacter(script_t *script, char *out)
 {
-    uint32_t value = 0;
-    ++script->scriptCursor;
+    int32_t c;
+    uint32_t val;
 
+    script->scriptCursor++;
     switch (*script->scriptCursor) {
-    case '"': value = '"'; break;
-    case '\'': value = '\''; break;
-    case '?': value = '?'; break;
-    case '\\': value = '\\'; break;
-    case 'a': value = '\a'; break;
-    case 'b': value = '\b'; break;
-    case 'f': value = '\f'; break;
-    case 'n': value = '\n'; break;
-    case 'r': value = '\r'; break;
-    case 't': value = '\t'; break;
-    case 'v': value = '\v'; break;
+    case '\\': c = '\\'; break;
+    case 'n': c = '\n'; break;
+    case 'r': c = '\r'; break;
+    case 't': c = '\t'; break;
+    case 'v': c = '\v'; break;
+    case 'b': c = '\b'; break;
+    case 'f': c = '\f'; break;
+    case 'a': c = '\a'; break;
+    case '\'': c = '\''; break;
+    case '"': c = '"'; break;
+    case '?': c = '?'; break;
     case 'x':
-        ++script->scriptCursor;
+        script->scriptCursor++;
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        for (;;) {
-            const int32_t character = *script->scriptCursor;
-            uint32_t digit;
-            if (character >= '0' && character <= '9')
-                digit = character - '0';
-            else if (character >= 'A' && character <= 'Z')
-                digit = character - 'A' + 10;
-            else if (character >= 'a' && character <= 'z')
-                digit = character - 'a' + 10;
+        for (val = 0;; script->scriptCursor++) {
+            c = *script->scriptCursor;
+            if (c >= '0' && c <= '9')
+                c = c - '0';
+            else if (c >= 'A' && c <= 'Z')
+                c = c - 'A' + 10;
+            else if (c >= 'a' && c <= 'z')
+                c = c - 'a' + 10;
             else
                 break;
-
-            value = value * 16 + digit;
-            ++script->scriptCursor;
+            val = (val << 4) + (uint32_t)c;
         }
-        --script->scriptCursor;
+        script->scriptCursor--;
+        /* The PE accumulates in a 32-bit register and performs a signed compare
+         * against 255, so overflow wraps before this clamp decision. */
+        if ((int32_t)val > 255) {
+            ScriptWarning(script, "too large value in escape character");
+            val = 255;
+        }
+        c = (int32_t)val;
         break;
     default:
-        if (*script->scriptCursor < '0' ||
-            *script->scriptCursor > '9') {
+        if (*script->scriptCursor < '0' || *script->scriptCursor > '9')
             ScriptError(script, "unknown escape char");
+        for (val = 0;; script->scriptCursor++) {
+            c = *script->scriptCursor;
+            if (c >= '0' && c <= '9')
+                c = c - '0';
+            else
+                break;
+            val = val * 10 + (uint32_t)c;
         }
-
-        while (*script->scriptCursor >= '0' &&
-               *script->scriptCursor <= '9') {
-            value = value * 10 + *script->scriptCursor - '0';
-            ++script->scriptCursor;
+        script->scriptCursor--;
+        if ((int32_t)val > 255) {
+            ScriptWarning(script, "too large value in escape character");
+            val = 255;
         }
-        --script->scriptCursor;
+        c = (int32_t)val;
         break;
     }
-
-    /* The PE accumulates in a 32-bit register and performs a signed compare
-     * against 255, so overflow wraps before this clamp decision. */
-    if ((int32_t)value > 255) {
-        ScriptWarning(script, "too large value in escape character");
-        value = 255;
-    }
-
-    ++script->scriptCursor;
-    *out = (char)value;
+    script->scriptCursor++;
+    *out = (char)c;
     return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00447640..0x0044779b.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00447640_0044779b.mcode.
  * Name: exact same-module Mac symbol PS_ReadString. */
-qboolean PS_ReadString(script_t *script, token_t *token,
-                       int32_t quote)
+qboolean PS_ReadString(script_t *script, token_t *token, int32_t quote)
 {
-    token->type = quote == '"' ? PC_TOKEN_TYPE_STRING
-                               : PC_TOKEN_TYPE_LITERAL;
-    token->string[0] = *script->scriptCursor;
-    ++script->scriptCursor;
+    int32_t len, tmpline;
+    char *tmpscript_p;
 
-    int32_t length = 1;
-    for (;;) {
-        if (*script->scriptCursor == '\\' &&
-            (script->flags & PC_SCRIPT_FLAG_NO_STRING_ESCAPE_CHARS) == 0) {
-            if (PS_ReadEscapeCharacter(script, &token->string[length]) ==
-                qfalse) {
-                token->string[length] = '\0';
+    if (quote == '"')
+        token->type = PC_TOKEN_TYPE_STRING;
+    else
+        token->type = PC_TOKEN_TYPE_LITERAL;
+
+    len = 0;
+    token->string[len++] = *script->scriptCursor++;
+    while (1) {
+        if (len >= MAX_TOKEN_CHARS - 2) {
+            ScriptError(script, "string longer than MAX_TOKEN = %d", MAX_TOKEN_CHARS);
+            return qfalse;
+        }
+        if (*script->scriptCursor == '\\' && !(script->flags & PC_SCRIPT_FLAG_NO_STRING_ESCAPE_CHARS)) {
+            if (!PS_ReadEscapeCharacter(script, &token->string[len])) {
+                token->string[len] = '\0';
                 return qfalse;
             }
-            ++length;
+            len++;
         } else if (*script->scriptCursor == quote) {
-            ++script->scriptCursor;
-            if ((script->flags & PC_SCRIPT_FLAG_NO_STRING_CONCAT) != 0)
+            script->scriptCursor++;
+            if (script->flags & PC_SCRIPT_FLAG_NO_STRING_CONCAT)
                 break;
-
-            char *savedCursor = script->scriptCursor;
-            const int32_t savedLine = script->line;
-            if (PS_ReadWhiteSpace(script) == qfalse ||
-                *script->scriptCursor != quote) {
-                script->scriptCursor = savedCursor;
-                script->line = savedLine;
+            tmpscript_p = script->scriptCursor;
+            tmpline = script->line;
+            if (!PS_ReadWhiteSpace(script)) {
+                script->scriptCursor = tmpscript_p;
+                script->line = tmpline;
                 break;
             }
-
-            ++script->scriptCursor;
-        } else if (*script->scriptCursor == '\0') {
-            token->string[length] = '\0';
-            ScriptError(script, "missing trailing quote");
-            return qfalse;
-        } else if (*script->scriptCursor == '\n') {
-            token->string[length] = '\0';
-            ScriptError(script, "newline inside string %s", token->string);
-            return qfalse;
+            if (*script->scriptCursor != quote) {
+                script->scriptCursor = tmpscript_p;
+                script->line = tmpline;
+                break;
+            }
+            script->scriptCursor++;
         } else {
-            token->string[length] = *script->scriptCursor;
-            ++script->scriptCursor;
-            ++length;
-        }
-
-        if (length >= MAX_TOKEN_CHARS - 2) {
-            ScriptError(script, "string longer than MAX_TOKEN = %d",
-                        MAX_TOKEN_CHARS);
-            return qfalse;
+            if (*script->scriptCursor == '\0') {
+                token->string[len] = '\0';
+                ScriptError(script, "missing trailing quote");
+                return qfalse;
+            }
+            if (*script->scriptCursor == '\n') {
+                token->string[len] = '\0';
+                ScriptError(script, "newline inside string %s", token->string);
+                return qfalse;
+            }
+            token->string[len++] = *script->scriptCursor++;
         }
     }
-
-    token->string[length++] = (char)quote;
-    token->string[length] = '\0';
-    token->subtype = length;
+    token->string[len++] = (char)quote;
+    token->string[len] = '\0';
+    token->subtype = len;
     return qtrue;
 }
 
@@ -382,26 +379,20 @@ qboolean PS_ReadString(script_t *script, token_t *token,
 qboolean PS_ReadName(script_t *script, token_t *token)
 {
     int32_t length = 0;
-    token->type = PC_TOKEN_TYPE_NAME;
+    char c;
 
+    token->type = PC_TOKEN_TYPE_NAME;
     do {
         /* NOT_FROM_ORIGINAL_SOURCE: reserve the token field's final byte for
          * its NUL before copying another name byte. */
         if (length >= MAX_TOKEN_CHARS - 1) {
             token->string[MAX_TOKEN_CHARS - 1] = '\0';
-            ScriptError(script, "name longer than MAX_TOKEN = %d",
-                        MAX_TOKEN_CHARS);
+            ScriptError(script, "name longer than MAX_TOKEN = %d", MAX_TOKEN_CHARS);
             return qfalse;
         }
-        token->string[length++] = *script->scriptCursor;
-        ++script->scriptCursor;
-    } while ((*script->scriptCursor >= 'a' &&
-              *script->scriptCursor <= 'z') ||
-             (*script->scriptCursor >= 'A' &&
-              *script->scriptCursor <= 'Z') ||
-             (*script->scriptCursor >= '0' &&
-              *script->scriptCursor <= '9') ||
-             *script->scriptCursor == '_');
+        token->string[length++] = *script->scriptCursor++;
+        c = *script->scriptCursor;
+    } while ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_');
 
     token->string[length] = '\0';
     token->subtype = length;
@@ -411,53 +402,49 @@ qboolean PS_ReadName(script_t *script, token_t *token)
 /* Source: CoDUOMP.exe 0x00447820..0x00447977.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00447820_00447977.mcode.
  * Name: exact same-module Mac symbol NumberValue. */
-void NumberValue(const char *string, int32_t subtype,
-                 int32_t *intValue, double *floatValue)
+void NumberValue(const char *string, int32_t subtype, int32_t *intvalue, double *floatvalue)
 {
-    *intValue = 0;
-    *floatValue = 0.0;
+    uint32_t dotfound = 0;
+    uint32_t value = 0;
 
-    if ((subtype & PC_TOKEN_SUBTYPE_FLOAT) != 0) {
+    *intvalue = 0;
+    *floatvalue = 0.0;
+    if (subtype & PC_TOKEN_SUBTYPE_FLOAT) {
         double numberValue = 0.0;
-        uint32_t divisor = 0;
 
-        for (; *string != '\0'; ++string) {
+        while (*string) {
             if (*string == '.') {
-                if (divisor != 0) {
-                    *floatValue = numberValue;
+                if (dotfound) {
+                    *floatvalue = numberValue;
                     return;
                 }
-                divisor = 10;
+                dotfound = 10;
                 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                ++string;
+                string++;
             }
 
             /* 0x00447851..0x0044788f: the scaled digit stays on the x87
              * stack through the add, and each step is stored as binary64. */
             volatile double storedValue;
-            if (divisor == 0) {
-                storedValue = (double)((WIDE_FLOAT)numberValue * 10.0L +
-                                       (WIDE_FLOAT)(*string - '0'));
+            if (dotfound) {
+                storedValue = (double)((WIDE_FLOAT)(*string - '0') / (WIDE_FLOAT)dotfound + (WIDE_FLOAT)numberValue);
+                dotfound *= 10;
             } else {
-                storedValue = (double)((WIDE_FLOAT)(*string - '0') /
-                                           (WIDE_FLOAT)divisor +
-                                       (WIDE_FLOAT)numberValue);
-                divisor *= 10;
+                storedValue = (double)((WIDE_FLOAT)numberValue * 10.0L + (WIDE_FLOAT)(*string - '0'));
             }
             numberValue = storedValue;
+            string++;
         }
-
-        *intValue = coduo_fp_to_i32_f64(numberValue);
-        *floatValue = numberValue;
-        return;
-    }
-
-    uint32_t value = 0;
-    if ((subtype & PC_TOKEN_SUBTYPE_DECIMAL) != 0) {
-        for (; *string != '\0'; ++string)
-            value = value * 10 + (uint32_t)(*string - '0');
-    } else if ((subtype & PC_TOKEN_SUBTYPE_HEX) != 0) {
-        for (string += 2; *string != '\0'; ++string) {
+        *intvalue = coduo_fp_to_i32_f64(numberValue);
+        *floatvalue = numberValue;
+    } else if (subtype & PC_TOKEN_SUBTYPE_DECIMAL) {
+        while (*string)
+            value = value * 10 + (uint32_t)(*string++ - '0');
+        *intvalue = (int32_t)value;
+        *floatvalue = (double)value;
+    } else if (subtype & PC_TOKEN_SUBTYPE_HEX) {
+        string += 2;
+        while (*string) {
             value <<= 4;
             if (*string >= 'a' && *string <= 'f')
                 value += (uint32_t)(*string - 'a' + 10);
@@ -465,19 +452,23 @@ void NumberValue(const char *string, int32_t subtype,
                 value += (uint32_t)(*string - 'A' + 10);
             else
                 value += (uint32_t)(*string - '0');
+            string++;
         }
-    } else if ((subtype & PC_TOKEN_SUBTYPE_OCTAL) != 0) {
-        while (*++string != '\0')
-            value = value * 8 + (uint32_t)(*string - '0');
-    } else if ((subtype & PC_TOKEN_SUBTYPE_BINARY) != 0) {
-        for (string += 2; *string != '\0'; ++string)
-            value = value * 2 + (uint32_t)(*string - '0');
-    } else {
-        return;
+        *intvalue = (int32_t)value;
+        *floatvalue = (double)value;
+    } else if (subtype & PC_TOKEN_SUBTYPE_OCTAL) {
+        string += 1;
+        while (*string)
+            value = (value << 3) + (uint32_t)(*string++ - '0');
+        *intvalue = (int32_t)value;
+        *floatvalue = (double)value;
+    } else if (subtype & PC_TOKEN_SUBTYPE_BINARY) {
+        string += 2;
+        while (*string)
+            value = (value << 1) + (uint32_t)(*string++ - '0');
+        *intvalue = (int32_t)value;
+        *floatvalue = (double)value;
     }
-
-    *intValue = (int32_t)value;
-    *floatValue = (double)value;
 }
 
 
@@ -486,105 +477,88 @@ void NumberValue(const char *string, int32_t subtype,
  * Name: exact same-module Mac symbol PS_ReadNumber. */
 qboolean PS_ReadNumber(script_t *script, token_t *token)
 {
-    int32_t length = 0;
+    int32_t len = 0, i;
+    qboolean octal, dot;
+    char c;
+
     token->type = PC_TOKEN_TYPE_NUMBER;
     /* CoDUOMP.exe 0x00447983 and coduo_lnxded 0x0807e0e5 write only type.
      * PS_ReadToken's full-record clear is the normal initializer; this body
      * ORs its result into the incoming subtype exactly as both retail helpers
      * do.  The former Linux reconstruction's explicit subtype clear was not
      * present in the machine code. */
-
-    if (script->scriptCursor[0] == '0' &&
-        (script->scriptCursor[1] == 'x' ||
-         script->scriptCursor[1] == 'X')) {
-        token->string[length++] = *script->scriptCursor++;
-        token->string[length++] = *script->scriptCursor++;
-
+    if (*script->scriptCursor == '0' && (script->scriptCursor[1] == 'x' || script->scriptCursor[1] == 'X')) {
+        token->string[len++] = *script->scriptCursor++;
+        token->string[len++] = *script->scriptCursor++;
+        c = *script->scriptCursor;
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        while ((*script->scriptCursor >= '0' &&
-                *script->scriptCursor <= '9') ||
-               (*script->scriptCursor >= 'a' &&
-                *script->scriptCursor <= 'f') ||
-               *script->scriptCursor == 'A') {
+        while ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == 'A') {
             /* NOT_FROM_ORIGINAL_SOURCE: reserve the token field's final byte
              * for its NUL before copying another hexadecimal digit. */
-            if (length >= MAX_TOKEN_CHARS - 1) {
+            if (len >= MAX_TOKEN_CHARS - 1) {
                 token->string[MAX_TOKEN_CHARS - 1] = '\0';
-                ScriptError(script,
-                            "hexadecimal number longer than MAX_TOKEN = %d",
-                            MAX_TOKEN_CHARS);
+                ScriptError(script, "hexadecimal number longer than MAX_TOKEN = %d", MAX_TOKEN_CHARS);
                 return qfalse;
             }
-            token->string[length++] = *script->scriptCursor++;
+            token->string[len++] = *script->scriptCursor++;
+            c = *script->scriptCursor;
         }
         token->subtype |= PC_TOKEN_SUBTYPE_HEX;
-    } else if (script->scriptCursor[0] == '0' &&
-               (script->scriptCursor[1] == 'b' ||
-                script->scriptCursor[1] == 'B')) {
-        token->string[length++] = *script->scriptCursor++;
-        token->string[length++] = *script->scriptCursor++;
-
-        while (*script->scriptCursor == '0' ||
-               *script->scriptCursor == '1') {
+    } else if (*script->scriptCursor == '0' && (script->scriptCursor[1] == 'b' || script->scriptCursor[1] == 'B')) {
+        token->string[len++] = *script->scriptCursor++;
+        token->string[len++] = *script->scriptCursor++;
+        c = *script->scriptCursor;
+        while (c == '0' || c == '1') {
             /* NOT_FROM_ORIGINAL_SOURCE: reserve the token field's final byte
              * for its NUL before copying another binary digit. */
-            if (length >= MAX_TOKEN_CHARS - 1) {
+            if (len >= MAX_TOKEN_CHARS - 1) {
                 token->string[MAX_TOKEN_CHARS - 1] = '\0';
-                ScriptError(script,
-                            "binary number longer than MAX_TOKEN = %d",
-                            MAX_TOKEN_CHARS);
+                ScriptError(script, "binary number longer than MAX_TOKEN = %d", MAX_TOKEN_CHARS);
                 return qfalse;
             }
-            token->string[length++] = *script->scriptCursor++;
+            token->string[len++] = *script->scriptCursor++;
+            c = *script->scriptCursor;
         }
         token->subtype |= PC_TOKEN_SUBTYPE_BINARY;
     } else {
-        qboolean octal = *script->scriptCursor == '0' ? qtrue : qfalse;
-        qboolean hasDot = qfalse;
-
-        for (;;) {
-            const char character = *script->scriptCursor;
-            if (character == '.') {
-                hasDot = qtrue;
-            } else if (character == '8' || character == '9') {
+        octal = qfalse;
+        dot = qfalse;
+        if (*script->scriptCursor == '0')
+            octal = qtrue;
+        while (1) {
+            c = *script->scriptCursor;
+            if (c == '.')
+                dot = qtrue;
+            else if (c == '8' || c == '9')
                 octal = qfalse;
-            } else if (character < '0' || character > '9') {
-                token->subtype |= octal != qfalse
-                    ? PC_TOKEN_SUBTYPE_OCTAL
-                    : PC_TOKEN_SUBTYPE_DECIMAL;
-                if (hasDot != qfalse)
-                    token->subtype |= PC_TOKEN_SUBTYPE_FLOAT;
+            else if (c < '0' || c > '9')
                 break;
-            }
-
-            token->string[length++] = *script->scriptCursor++;
-            if (length >= MAX_TOKEN_CHARS - 1) {
-                ScriptError(script, "number longer than MAX_TOKEN = %d",
-                            MAX_TOKEN_CHARS);
+            token->string[len++] = *script->scriptCursor++;
+            if (len >= MAX_TOKEN_CHARS - 1) {
+                ScriptError(script, "number longer than MAX_TOKEN = %d", MAX_TOKEN_CHARS);
                 return qfalse;
             }
         }
+        if (octal)
+            token->subtype |= PC_TOKEN_SUBTYPE_OCTAL;
+        else
+            token->subtype |= PC_TOKEN_SUBTYPE_DECIMAL;
+        if (dot)
+            token->subtype |= PC_TOKEN_SUBTYPE_FLOAT;
     }
-
-    for (int32_t suffix = 0; suffix < PC_NUMBER_SUFFIX_CHECK_COUNT;
-         ++suffix) {
-        const char character = *script->scriptCursor;
-        if ((character == 'l' || character == 'L') &&
-            (token->subtype & PC_TOKEN_SUBTYPE_LONG) == 0) {
-            ++script->scriptCursor;
+    for (i = 0; i < PC_NUMBER_SUFFIX_CHECK_COUNT; i++) {
+        c = *script->scriptCursor;
+        if ((c == 'l' || c == 'L') && !(token->subtype & PC_TOKEN_SUBTYPE_LONG)) {
+            script->scriptCursor++;
             token->subtype |= PC_TOKEN_SUBTYPE_LONG;
-        } else if ((character == 'u' || character == 'U') &&
-                   (token->subtype & (PC_TOKEN_SUBTYPE_UNSIGNED |
-                                      PC_TOKEN_SUBTYPE_FLOAT)) == 0) {
-            ++script->scriptCursor;
+        } else if ((c == 'u' || c == 'U') && !(token->subtype & (PC_TOKEN_SUBTYPE_UNSIGNED | PC_TOKEN_SUBTYPE_FLOAT))) {
+            script->scriptCursor++;
             token->subtype |= PC_TOKEN_SUBTYPE_UNSIGNED;
         }
     }
-
-    token->string[length] = '\0';
-    NumberValue(token->string, token->subtype, &token->intValue,
-                &token->floatValue);
-    if ((token->subtype & PC_TOKEN_SUBTYPE_FLOAT) == 0)
+    token->string[len] = '\0';
+    NumberValue(token->string, token->subtype, &token->intValue, &token->floatValue);
+    if (!(token->subtype & PC_TOKEN_SUBTYPE_FLOAT))
         token->subtype |= PC_TOKEN_SUBTYPE_INTEGER;
     return qtrue;
 }
@@ -634,29 +608,27 @@ qboolean PS_ReadLiteral(script_t *script, token_t *token)
 /* Source: CoDUOMP.exe 0x00447d30..0x00447dc6.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00447d30_00447dc6.mcode.
  * Name: exact same-module Mac symbol PS_ReadPunctuation. */
-qboolean PS_ReadPunctuation(script_t *script,
-                            token_t *token)
+qboolean PS_ReadPunctuation(script_t *script, token_t *token)
 {
+    size_t len;
+    const char *p;
+    punctuation_t *punc;
     /* NOT_FROM_ORIGINAL_SOURCE: punctuation lookup uses the same complete
      * unsigned-byte bucket domain as table construction. */
     const uint32_t bucket = (uint8_t)*script->scriptCursor;
-    for (punctuation_t *punctuation =
-             script->punctuationTable[bucket];
-         punctuation != NULL; punctuation = punctuation->next) {
-        const size_t length = strlen(punctuation->text);
-        const size_t remaining =
-            (size_t)(script->endCursor - script->scriptCursor);
-        if (length > remaining ||
-            strncmp(script->scriptCursor, punctuation->text, length) != 0) {
-            continue;
-        }
 
-        strncpy(token->string, punctuation->text,
-                MAX_TOKEN_CHARS);
-        script->scriptCursor += length;
-        token->type = PC_TOKEN_TYPE_PUNCTUATION;
-        token->subtype = punctuation->subtype;
-        return qtrue;
+    for (punc = script->punctuationTable[bucket]; punc; punc = punc->next) {
+        p = punc->text;
+        len = strlen(p);
+        if (len <= (size_t)(script->endCursor - script->scriptCursor)) {
+            if (!strncmp(script->scriptCursor, p, len)) {
+                strncpy(token->string, p, MAX_TOKEN_CHARS);
+                script->scriptCursor += len;
+                token->type = PC_TOKEN_TYPE_PUNCTUATION;
+                token->subtype = punc->subtype;
+                return qtrue;
+            }
+        }
     }
     return qfalse;
 }
@@ -665,25 +637,22 @@ qboolean PS_ReadPunctuation(script_t *script,
  * Evidence: repaired Ghidra function-boundary record
  * coduomp/mcode/CoDUOMP/FUN_00447dd0_00447e42.mcode.
  * Name: exact same-module Mac symbol PS_ReadPrimitive. */
-qboolean PS_ReadPrimitive(script_t *script,
-                          token_t *token)
+qboolean PS_ReadPrimitive(script_t *script, token_t *token)
 {
-    int32_t length = 0;
-    while ((int8_t)*script->scriptCursor > ' ' &&
-           *script->scriptCursor != ';') {
+    int32_t len;
+
+    len = 0;
+    while ((int8_t)*script->scriptCursor > ' ' && *script->scriptCursor != ';') {
         /* NOT_FROM_ORIGINAL_SOURCE: reserve the token field's final byte for
          * its NUL before copying another primitive byte. */
-        if (length >= MAX_TOKEN_CHARS - 1) {
+        if (len >= MAX_TOKEN_CHARS - 1) {
             token->string[MAX_TOKEN_CHARS - 1] = '\0';
-            ScriptError(script,
-                        "primitive token longer than MAX_TOKEN = %d",
-                        MAX_TOKEN_CHARS);
+            ScriptError(script, "primitive token longer than MAX_TOKEN = %d", MAX_TOKEN_CHARS);
             return qfalse;
         }
-        token->string[length++] = *script->scriptCursor++;
+        token->string[len++] = *script->scriptCursor++;
     }
-
-    token->string[length] = '\0';
+    token->string[len] = '\0';
     memcpy(&script->token, token, sizeof(script->token));
     return qtrue;
 }
@@ -694,7 +663,7 @@ qboolean PS_ReadPrimitive(script_t *script,
  * Name: exact same-module Mac symbol PS_ReadToken. */
 qboolean PS_ReadToken(script_t *script, token_t *token)
 {
-    if (script->tokenAvailable != qfalse) {
+    if (script->tokenAvailable) {
         script->tokenAvailable = qfalse;
         memcpy(token, &script->token, sizeof(*token));
         return qtrue;
@@ -706,7 +675,7 @@ qboolean PS_ReadToken(script_t *script, token_t *token)
 
     script->whitespaceStart = script->scriptCursor;
     token->whitespaceStart = script->scriptCursor;
-    if (PS_ReadWhiteSpace(script) == qfalse)
+    if (!PS_ReadWhiteSpace(script))
         return qfalse;
 
     script->whitespaceEnd = script->scriptCursor;
@@ -714,30 +683,26 @@ qboolean PS_ReadToken(script_t *script, token_t *token)
     token->line = script->line;
     token->linesCrossed = script->line - script->lastLine;
 
-    const char character = *script->scriptCursor;
-    qboolean read;
-    if (character == '"') {
-        read = PS_ReadString(script, token, '"');
-    } else if (character == '\'') {
-        read = PS_ReadString(script, token, '\'');
-    } else if ((character >= '0' && character <= '9') ||
-               (character == '.' && script->scriptCursor[1] >= '0' &&
-                script->scriptCursor[1] <= '9')) {
-        read = PS_ReadNumber(script, token);
-    } else if ((script->flags & PC_SCRIPT_FLAG_PRIMITIVE) != 0) {
+    if (*script->scriptCursor == '"') {
+        if (!PS_ReadString(script, token, '"'))
+            return qfalse;
+    } else if (*script->scriptCursor == '\'') {
+        if (!PS_ReadString(script, token, '\''))
+            return qfalse;
+    } else if ((*script->scriptCursor >= '0' && *script->scriptCursor <= '9') ||
+               (*script->scriptCursor == '.' && (script->scriptCursor[1] >= '0' && script->scriptCursor[1] <= '9'))) {
+        if (!PS_ReadNumber(script, token))
+            return qfalse;
+    } else if (script->flags & PC_SCRIPT_FLAG_PRIMITIVE) {
         return PS_ReadPrimitive(script, token);
-    } else if ((character >= 'a' && character <= 'z') ||
-               (character >= 'A' && character <= 'Z') ||
-               character == '_') {
-        read = PS_ReadName(script, token);
-    } else {
-        read = PS_ReadPunctuation(script, token);
-        if (read == qfalse)
-            ScriptError(script, "can't read token");
-    }
-
-    if (read == qfalse)
+    } else if ((*script->scriptCursor >= 'a' && *script->scriptCursor <= 'z') ||
+               (*script->scriptCursor >= 'A' && *script->scriptCursor <= 'Z') || *script->scriptCursor == '_') {
+        if (!PS_ReadName(script, token))
+            return qfalse;
+    } else if (!PS_ReadPunctuation(script, token)) {
+        ScriptError(script, "can't read token");
         return qfalse;
+    }
 
     memcpy(&script->token, token, sizeof(script->token));
     return qtrue;
@@ -750,29 +715,28 @@ qboolean PS_ReadToken(script_t *script, token_t *token)
 qboolean PS_ExpectTokenString(script_t *script, const char *string)
 {
     token_t token;
-    if (PS_ReadToken(script, &token) == qfalse) {
+
+    if (!PS_ReadToken(script, &token)) {
         ScriptError(script, "couldn't find expected %s", string);
         return qfalse;
     }
 
-    if (strcmp(token.string, string) == 0)
-        return qtrue;
-
-    ScriptError(script, "expected %s, found %s", string, token.string);
-    return qfalse;
+    if (strcmp(token.string, string)) {
+        ScriptError(script, "expected %s, found %s", string, token.string);
+        return qfalse;
+    }
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00448090..0x004483aa.
  * Evidence: repaired executable-gap record
  * coduomp/mcode/CoDUOMP/FUN_00448090_004483aa.mcode.
  * Name: exact same-module Mac symbol PS_ExpectTokenType. */
-qboolean PS_ExpectTokenType(script_t *script, int32_t type,
-                            int32_t subtype,
-                            token_t *token)
+qboolean PS_ExpectTokenType(script_t *script, int32_t type, int32_t subtype, token_t *token)
 {
-    char expected[MAX_TOKEN_CHARS];
+    char str[MAX_TOKEN_CHARS];
 
-    if (PS_ReadToken(script, token) == qfalse) {
+    if (!PS_ReadToken(script, token)) {
         ScriptError(script, "couldn't read expected token");
         return qfalse;
     }
@@ -781,61 +745,55 @@ qboolean PS_ExpectTokenType(script_t *script, int32_t type,
         /* The PE does not initialize this buffer for an invalid type outside
          * the parser's five token kinds. Valid callers always select one. */
         if (type == PC_TOKEN_TYPE_STRING)
-            strcpy(expected, "string");
-        if (type == PC_TOKEN_TYPE_LITERAL)
-            strcpy(expected, "literal");
-        if (type == PC_TOKEN_TYPE_NUMBER)
-            strcpy(expected, "number");
-        if (type == PC_TOKEN_TYPE_NAME)
-            strcpy(expected, "name");
-        if (type == PC_TOKEN_TYPE_PUNCTUATION)
-            strcpy(expected, "punctuation");
-
-        ScriptError(script, "expected a %s, found %s", expected,
-                    token->string);
+            strcpy(str, "string");
+        else if (type == PC_TOKEN_TYPE_LITERAL)
+            strcpy(str, "literal");
+        else if (type == PC_TOKEN_TYPE_NUMBER)
+            strcpy(str, "number");
+        else if (type == PC_TOKEN_TYPE_NAME)
+            strcpy(str, "name");
+        else if (type == PC_TOKEN_TYPE_PUNCTUATION)
+            strcpy(str, "punctuation");
+        ScriptError(script, "expected a %s, found %s", str, token->string);
         return qfalse;
     }
-
-    if (token->type == PC_TOKEN_TYPE_NUMBER &&
-        (token->subtype & subtype) != subtype) {
-        /* NOT_FROM_ORIGINAL_SOURCE: initialize the expected-description text
-         * before appending requested subtype labels in their established order. */
-        expected[0] = '\0';
-        if ((subtype & PC_TOKEN_SUBTYPE_DECIMAL) != 0)
-            strcpy(expected, "decimal");
-        if ((subtype & PC_TOKEN_SUBTYPE_HEX) != 0)
-            strcpy(expected, "hex");
-        if ((subtype & PC_TOKEN_SUBTYPE_OCTAL) != 0)
-            strcpy(expected, "octal");
-        if ((subtype & PC_TOKEN_SUBTYPE_BINARY) != 0)
-            strcpy(expected, "binary");
-        if ((subtype & PC_TOKEN_SUBTYPE_LONG) != 0) {
-            if (expected[0] != '\0')
-                strcat(expected, " ");
-            strcat(expected, "long");
+    if (token->type == PC_TOKEN_TYPE_NUMBER) {
+        if ((token->subtype & subtype) != subtype) {
+            /* NOT_FROM_ORIGINAL_SOURCE: initialize the expected-description text
+             * before appending requested subtype labels in their established order. */
+            str[0] = '\0';
+            if (subtype & PC_TOKEN_SUBTYPE_DECIMAL)
+                strcpy(str, "decimal");
+            if (subtype & PC_TOKEN_SUBTYPE_HEX)
+                strcpy(str, "hex");
+            if (subtype & PC_TOKEN_SUBTYPE_OCTAL)
+                strcpy(str, "octal");
+            if (subtype & PC_TOKEN_SUBTYPE_BINARY)
+                strcpy(str, "binary");
+            if (subtype & PC_TOKEN_SUBTYPE_LONG) {
+                if (str[0] != '\0')
+                    strcat(str, " ");
+                strcat(str, "long");
+            }
+            if (subtype & PC_TOKEN_SUBTYPE_UNSIGNED) {
+                if (str[0] != '\0')
+                    strcat(str, " ");
+                strcat(str, "unsigned");
+            }
+            if (subtype & PC_TOKEN_SUBTYPE_FLOAT) {
+                if (str[0] != '\0')
+                    strcat(str, " ");
+                strcat(str, "float");
+            }
+            if (subtype & PC_TOKEN_SUBTYPE_INTEGER) {
+                if (str[0] != '\0')
+                    strcat(str, " ");
+                strcat(str, "integer");
+            }
+            ScriptError(script, "expected %s, found %s", str, token->string);
+            return qfalse;
         }
-        if ((subtype & PC_TOKEN_SUBTYPE_UNSIGNED) != 0) {
-            if (expected[0] != '\0')
-                strcat(expected, " ");
-            strcat(expected, "unsigned");
-        }
-        if ((subtype & PC_TOKEN_SUBTYPE_FLOAT) != 0) {
-            if (expected[0] != '\0')
-                strcat(expected, " ");
-            strcat(expected, "float");
-        }
-        if ((subtype & PC_TOKEN_SUBTYPE_INTEGER) != 0) {
-            if (expected[0] != '\0')
-                strcat(expected, " ");
-            strcat(expected, "integer");
-        }
-
-        ScriptError(script, "expected %s, found %s", expected,
-                    token->string);
-        return qfalse;
-    }
-
-    if (token->type == PC_TOKEN_TYPE_PUNCTUATION) {
+    } else if (token->type == PC_TOKEN_TYPE_PUNCTUATION) {
         if (subtype <= 0 || subtype >= PC_DEFAULT_PUNCTUATION_COUNT) {
             ScriptError(script, "BUG: wrong punctuation subtype");
             return qfalse;
@@ -843,14 +801,11 @@ qboolean PS_ExpectTokenType(script_t *script, int32_t type,
         if (token->subtype != subtype) {
             /* NOT_FROM_ORIGINAL_SOURCE: punctuation subtypes are one-based;
              * select the matching zero-based row and pass only its text. */
-            const punctuation_t punctuation =
-                script->punctuations[subtype - 1];
-            ScriptError(script, "expected %s, found %s",
-                        punctuation.text, token->string);
+            const punctuation_t punctuation = script->punctuations[subtype - 1];
+            ScriptError(script, "expected %s, found %s", punctuation.text, token->string);
             return qfalse;
         }
     }
-
     return qtrue;
 }
 
@@ -915,11 +870,12 @@ qboolean PS_CheckTokenType(script_t *script, int32_t type,
 qboolean PS_SkipUntilString(script_t *script, const char *string)
 {
     token_t token;
-    do {
-        if (PS_ReadToken(script, &token) == qfalse)
-            return qfalse;
-    } while (strcmp(token.string, string) != 0);
-    return qtrue;
+
+    while (PS_ReadToken(script, &token)) {
+        if (!strcmp(token.string, string))
+            return qtrue;
+    }
+    return qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x004485d0..0x004485db.
@@ -959,13 +915,14 @@ char PS_ReadWhitespaceChar(script_t *script)
  * Name: exact same-module Mac symbol StripDoubleQuotes. */
 void StripDoubleQuotes(char *string)
 {
-    if (string[0] == '"') {
+    size_t length;
+
+    if (*string == '"') {
         /* The PE's inline forward copy includes the terminator. memmove keeps
          * that proven overlapping-copy behavior portable. */
         memmove(string, string + 1, strlen(string));
     }
-
-    const size_t length = strlen(string);
+    length = strlen(string);
     /* NOT_FROM_ORIGINAL_SOURCE: an empty string has no trailing quote slot. */
     if (length != 0 && string[length - 1] == '"')
         string[length - 1] = '\0';
@@ -977,10 +934,11 @@ void StripDoubleQuotes(char *string)
  * Name: same-family symbol StripSingleQuotes. */
 void StripSingleQuotes(char *string)
 {
-    if (string[0] == '\'')
-        memmove(string, string + 1, strlen(string));
+    size_t length;
 
-    const size_t length = strlen(string);
+    if (*string == '\'')
+        memmove(string, string + 1, strlen(string));
+    length = strlen(string);
     /* NOT_FROM_ORIGINAL_SOURCE: an empty string has no trailing quote slot. */
     if (length != 0 && string[length - 1] == '\'')
         string[length - 1] = '\0';

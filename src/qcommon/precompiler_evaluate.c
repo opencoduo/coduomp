@@ -90,21 +90,6 @@ _Static_assert(sizeof(operator_t) == 0x14,
 int32_t PC_OperatorPriority(int32_t operatorSubtype)
 {
     switch (operatorSubtype) {
-    case PC_OPERATOR_LOGICAL_AND:
-        return PC_OPERATOR_PRIORITY_LOGICAL_AND;
-    case PC_OPERATOR_LOGICAL_OR:
-        return PC_OPERATOR_PRIORITY_LOGICAL_OR;
-    case PC_OPERATOR_GREATER_OR_EQUAL:
-    case PC_OPERATOR_LESS_OR_EQUAL:
-    case PC_OPERATOR_GREATER:
-    case PC_OPERATOR_LESS:
-        return PC_OPERATOR_PRIORITY_RELATIONAL;
-    case PC_OPERATOR_EQUAL:
-    case PC_OPERATOR_NOT_EQUAL:
-        return PC_OPERATOR_PRIORITY_EQUALITY;
-    case PC_OPERATOR_SHIFT_RIGHT:
-    case PC_OPERATOR_SHIFT_LEFT:
-        return PC_OPERATOR_PRIORITY_SHIFT;
     case PC_OPERATOR_MULTIPLY:
     case PC_OPERATOR_DIVIDE:
     case PC_OPERATOR_MODULO:
@@ -112,6 +97,21 @@ int32_t PC_OperatorPriority(int32_t operatorSubtype)
     case PC_OPERATOR_ADD:
     case PC_OPERATOR_SUBTRACT:
         return PC_OPERATOR_PRIORITY_ADDITIVE;
+    case PC_OPERATOR_LOGICAL_AND:
+        return PC_OPERATOR_PRIORITY_LOGICAL_AND;
+    case PC_OPERATOR_LOGICAL_OR:
+        return PC_OPERATOR_PRIORITY_LOGICAL_OR;
+    case PC_OPERATOR_EQUAL:
+    case PC_OPERATOR_NOT_EQUAL:
+        return PC_OPERATOR_PRIORITY_EQUALITY;
+    case PC_OPERATOR_GREATER_OR_EQUAL:
+    case PC_OPERATOR_LESS_OR_EQUAL:
+    case PC_OPERATOR_GREATER:
+    case PC_OPERATOR_LESS:
+        return PC_OPERATOR_PRIORITY_RELATIONAL;
+    case PC_OPERATOR_SHIFT_RIGHT:
+    case PC_OPERATOR_SHIFT_LEFT:
+        return PC_OPERATOR_PRIORITY_SHIFT;
     case PC_OPERATOR_BITWISE_AND:
         return PC_OPERATOR_PRIORITY_BITWISE_AND;
     case PC_OPERATOR_BITWISE_OR:
@@ -135,672 +135,617 @@ int32_t PC_OperatorPriority(int32_t operatorSubtype)
  * The Linux body at 0x0807a7db..0x0807b789 retains the same evaluator and
  * differs only at the proved local-row layout and token-float load boundary.
  * Name: exact same-module Mac symbol PC_EvaluateTokens. */
-qboolean PC_EvaluateTokens(source_t *source,
-                           token_t *tokens,
-                           int32_t *intValue, double *floatValue,
-                           qboolean integerEval)
+qboolean PC_EvaluateTokens(source_t *source, token_t *tokens, int32_t *intvalue, double *floatvalue, qboolean integer)
 {
-    value_t values[PC_EVAL_MAX_VALUES];
-    operator_t operators[PC_EVAL_MAX_OPERATORS];
-    int32_t valueCount = 0;
-    int32_t operatorCount = 0;
+    operator_t *o, *firstoperator, *lastoperator;
+    value_t *v, *firstvalue, *lastvalue, *v1, *v2;
+    token_t *t;
+    qboolean brace = qfalse;
     int32_t parentheses = 0;
-    qboolean hasValue = qfalse;
-    qboolean negative = qfalse;
-    qboolean parseError = qfalse;
-    value_t *firstValue = NULL;
-    value_t *lastValue = NULL;
-    operator_t *firstOperator = NULL;
-    operator_t *lastOperator = NULL;
-    qboolean ternaryActive = qfalse;
-    int32_t ternaryIntValue = 0;
-    double ternaryFloatValue = 0.0;
+    qboolean error = qfalse;
+    qboolean lastwasvalue = qfalse;
+    qboolean negativevalue = qfalse;
+    int32_t questmarkintvalue = 0;
+    double questmarkfloatvalue = 0.0;
+    qboolean gotquestmarkvalue = qfalse;
+    operator_t operator_heap[PC_EVAL_MAX_OPERATORS];
+    int32_t numoperators = 0;
+    value_t value_heap[PC_EVAL_MAX_VALUES];
+    int32_t numvalues = 0;
 
-    if (intValue != NULL)
-        *intValue = 0;
-    if (floatValue != NULL)
-        *floatValue = 0.0;
-
-    for (token_t *token = tokens; token != NULL;
-         token = token->next) {
-        if (token->type == PC_TOKEN_TYPE_NAME) {
-            if (hasValue != qfalse || negative != qfalse) {
+    firstoperator = lastoperator = NULL;
+    firstvalue = lastvalue = NULL;
+    if (intvalue)
+        *intvalue = 0;
+    if (floatvalue)
+        *floatvalue = 0.0;
+    for (t = tokens; t; t = t->next) {
+        switch (t->type) {
+        case PC_TOKEN_TYPE_NAME: {
+            if (lastwasvalue || negativevalue) {
                 SourceError(source, "syntax error in #if/#elif");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-
-            if (strcmp(token->string, "defined") != 0) {
-                SourceError(source, "undefined name %s in #if/#elif",
-                            token->string);
-                parseError = qtrue;
+            if (strcmp(t->string, "defined")) {
+                SourceError(source, "undefined name %s in #if/#elif", t->string);
+                error = qtrue;
                 break;
             }
-
-            qboolean parenthesized = qfalse;
-            token = token->next;
+            t = t->next;
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (token == NULL) {
+            if (!t) {
                 SourceError(source, "defined without name in #if/#elif");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-            if (strcmp(token->string, "(") == 0) {
-                parenthesized = qtrue;
-                token = token->next;
+            if (!strcmp(t->string, "(")) {
+                brace = qtrue;
+                t = t->next;
             }
-
-            if (token == NULL || token->type != PC_TOKEN_TYPE_NAME) {
+            if (!t || t->type != PC_TOKEN_TYPE_NAME) {
                 SourceError(source, "defined without name in #if/#elif");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-
-            if (valueCount >= PC_EVAL_MAX_VALUES) {
+            if (numvalues >= PC_EVAL_MAX_VALUES) {
                 SourceError(source, "out of value space\n");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-
-            value_t *value = &values[valueCount++];
-            memset(value, 0, sizeof(*value));
-            value->intValue =
-                PC_FindHashedDefine(source->defineHash, token->string) != NULL
-                    ? 1
-                    : 0;
-            value->floatValue = value->intValue != 0 ? 1.0 : 0.0;
-            value->parentheses = parentheses;
-            value->prev = lastValue;
-            if (lastValue == NULL)
-                firstValue = value;
+            v = &value_heap[numvalues++];
+            memset(v, 0, sizeof(*v));
+            if (PC_FindHashedDefine(source->defineHash, t->string)) {
+                v->intValue = 1;
+                v->floatValue = 1.0;
+            } else {
+                v->intValue = 0;
+                v->floatValue = 0.0;
+            }
+            v->parentheses = parentheses;
+            v->next = NULL;
+            v->prev = lastvalue;
+            if (lastvalue)
+                lastvalue->next = v;
             else
-                lastValue->next = value;
-            lastValue = value;
-
-            if (parenthesized != qfalse) {
-                token = token->next;
-                if (token == NULL || strcmp(token->string, ")") != 0) {
-                    SourceError(source,
-                                "defined without ) in #if/#elif");
-                    parseError = qtrue;
+                firstvalue = v;
+            lastvalue = v;
+            if (brace) {
+                t = t->next;
+                if (!t || strcmp(t->string, ")")) {
+                    SourceError(source, "defined without ) in #if/#elif");
+                    error = qtrue;
                     break;
                 }
             }
-
-            hasValue = qtrue;
-            continue;
+            brace = qfalse;
+            lastwasvalue = qtrue;
+            break;
         }
-
-        if (token->type == PC_TOKEN_TYPE_NUMBER) {
-            if (hasValue != qfalse) {
+        case PC_TOKEN_TYPE_NUMBER: {
+            if (lastwasvalue) {
                 SourceError(source, "syntax error in #if/#elif");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-
-            if (valueCount >= PC_EVAL_MAX_VALUES) {
+            if (numvalues >= PC_EVAL_MAX_VALUES) {
                 SourceError(source, "out of value space\n");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-
-            value_t *value = &values[valueCount++];
-            memset(value, 0, sizeof(*value));
-            value->intValue = token->intValue;
-            value->floatValue = token->floatValue;
-            if (negative != qfalse) {
-                value->intValue = -value->intValue;
-                value->floatValue = -value->floatValue;
+            v = &value_heap[numvalues++];
+            memset(v, 0, sizeof(*v));
+            v->intValue = t->intValue;
+            v->floatValue = t->floatValue;
+            if (negativevalue) {
+                v->intValue = -v->intValue;
+                v->floatValue = -v->floatValue;
             }
-            value->parentheses = parentheses;
-            value->prev = lastValue;
-            if (lastValue == NULL)
-                firstValue = value;
+            v->parentheses = parentheses;
+            v->next = NULL;
+            v->prev = lastvalue;
+            if (lastvalue)
+                lastvalue->next = v;
             else
-                lastValue->next = value;
-            lastValue = value;
-            hasValue = qtrue;
-            negative = qfalse;
-            continue;
-        }
-
-        if (token->type != PC_TOKEN_TYPE_PUNCTUATION) {
-            SourceError(source, "unknown %s in #if/#elif", token->string);
-            parseError = qtrue;
+                firstvalue = v;
+            lastvalue = v;
+            lastwasvalue = qtrue;
+            negativevalue = qfalse;
             break;
         }
-
-        if (negative != qfalse) {
-            SourceError(source, "misplaced minus sign in #if/#elif");
-            parseError = qtrue;
-            break;
-        }
-
-        if (token->subtype == PC_OPERATOR_OPEN_PARENTHESIS) {
-            ++parentheses;
-            continue;
-        }
-        if (token->subtype == PC_OPERATOR_CLOSE_PARENTHESIS) {
-            --parentheses;
-            if (parentheses < 0) {
-                SourceError(source, "too many ) in #if/#elsif");
-                parseError = qtrue;
+        case PC_TOKEN_TYPE_PUNCTUATION: {
+            if (negativevalue) {
+                SourceError(source, "misplaced minus sign in #if/#elif");
+                error = qtrue;
                 break;
             }
-            continue;
-        }
-
-        if (integerEval == qfalse &&
-            (token->subtype == PC_OPERATOR_BITWISE_NOT ||
-             token->subtype == PC_OPERATOR_MODULO ||
-             token->subtype == PC_OPERATOR_SHIFT_RIGHT ||
-             token->subtype == PC_OPERATOR_SHIFT_LEFT ||
-             token->subtype == PC_OPERATOR_BITWISE_AND ||
-             token->subtype == PC_OPERATOR_BITWISE_OR ||
-             token->subtype == PC_OPERATOR_BITWISE_XOR)) {
-            SourceError(source,
-                        "illigal operator %s on floating point operands\n",
-                        token->string);
-            parseError = qtrue;
-            break;
-        }
-
-        qboolean binaryOperator = qfalse;
-        switch (token->subtype) {
-        case PC_OPERATOR_LOGICAL_AND:
-        case PC_OPERATOR_LOGICAL_OR:
-        case PC_OPERATOR_GREATER_OR_EQUAL:
-        case PC_OPERATOR_LESS_OR_EQUAL:
-        case PC_OPERATOR_EQUAL:
-        case PC_OPERATOR_NOT_EQUAL:
-        case PC_OPERATOR_SHIFT_RIGHT:
-        case PC_OPERATOR_SHIFT_LEFT:
-        case PC_OPERATOR_MULTIPLY:
-        case PC_OPERATOR_DIVIDE:
-        case PC_OPERATOR_MODULO:
-        case PC_OPERATOR_ADD:
-        case PC_OPERATOR_SUBTRACT:
-        case PC_OPERATOR_BITWISE_AND:
-        case PC_OPERATOR_BITWISE_OR:
-        case PC_OPERATOR_BITWISE_XOR:
-        case PC_OPERATOR_GREATER:
-        case PC_OPERATOR_LESS:
-        case PC_OPERATOR_TERNARY_COLON:
-        case PC_OPERATOR_TERNARY_QUESTION:
-            binaryOperator = qtrue;
-            break;
-        default:
-            break;
-        }
-
-        if (binaryOperator != qfalse) {
-            if (hasValue == qfalse) {
-                if (token->subtype == PC_OPERATOR_SUBTRACT) {
-                    negative = qtrue;
-                    continue;
+            if (t->subtype == PC_OPERATOR_OPEN_PARENTHESIS) {
+                parentheses++;
+                break;
+            } else if (t->subtype == PC_OPERATOR_CLOSE_PARENTHESIS) {
+                parentheses--;
+                if (parentheses < 0) {
+                    SourceError(source, "too many ) in #if/#elsif");
+                    error = qtrue;
                 }
-                SourceError(source,
-                            "operator %s after operator in #if/#elif",
-                            token->string);
-                parseError = qtrue;
                 break;
             }
-        } else if (token->subtype == PC_OPERATOR_INCREMENT ||
-                   token->subtype == PC_OPERATOR_DECREMENT) {
-            /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            SourceError(source, "++ or -- used in #if/#elif");
-            parseError = qtrue;
-            break;
-        } else if (token->subtype == PC_OPERATOR_BITWISE_NOT ||
-                   token->subtype == PC_OPERATOR_LOGICAL_NOT) {
-            if (hasValue != qfalse) {
-                SourceError(source, "! or ~ after value in #if/#elif");
-                parseError = qtrue;
+            if (!integer) {
+                if (t->subtype == PC_OPERATOR_BITWISE_NOT || t->subtype == PC_OPERATOR_MODULO ||
+                    t->subtype == PC_OPERATOR_SHIFT_RIGHT || t->subtype == PC_OPERATOR_SHIFT_LEFT ||
+                    t->subtype == PC_OPERATOR_BITWISE_AND || t->subtype == PC_OPERATOR_BITWISE_OR ||
+                    t->subtype == PC_OPERATOR_BITWISE_XOR) {
+                    SourceError(source, "illigal operator %s on floating point operands\n", t->string);
+                    error = qtrue;
+                    break;
+                }
+            }
+            switch (t->subtype) {
+            case PC_OPERATOR_LOGICAL_NOT:
+            case PC_OPERATOR_BITWISE_NOT: {
+                if (lastwasvalue) {
+                    SourceError(source, "! or ~ after value in #if/#elif");
+                    error = qtrue;
+                    break;
+                }
                 break;
             }
-        } else {
-            SourceError(source, "invalid operator %s in #if/#elif",
-                        token->string);
-            parseError = qtrue;
+            case PC_OPERATOR_INCREMENT:
+            case PC_OPERATOR_DECREMENT: {
+                /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+                SourceError(source, "++ or -- used in #if/#elif");
+                error = qtrue;
+                break;
+            }
+            case PC_OPERATOR_SUBTRACT: {
+                if (!lastwasvalue) {
+                    negativevalue = qtrue;
+                    break;
+                }
+            }
+            /* fall through */
+            case PC_OPERATOR_MULTIPLY:
+            case PC_OPERATOR_DIVIDE:
+            case PC_OPERATOR_MODULO:
+            case PC_OPERATOR_ADD:
+
+            case PC_OPERATOR_LOGICAL_AND:
+            case PC_OPERATOR_LOGICAL_OR:
+            case PC_OPERATOR_GREATER_OR_EQUAL:
+            case PC_OPERATOR_LESS_OR_EQUAL:
+            case PC_OPERATOR_EQUAL:
+            case PC_OPERATOR_NOT_EQUAL:
+
+            case PC_OPERATOR_GREATER:
+            case PC_OPERATOR_LESS:
+
+            case PC_OPERATOR_SHIFT_RIGHT:
+            case PC_OPERATOR_SHIFT_LEFT:
+
+            case PC_OPERATOR_BITWISE_AND:
+            case PC_OPERATOR_BITWISE_OR:
+            case PC_OPERATOR_BITWISE_XOR:
+
+            case PC_OPERATOR_TERNARY_COLON:
+            case PC_OPERATOR_TERNARY_QUESTION: {
+                if (!lastwasvalue) {
+                    SourceError(source, "operator %s after operator in #if/#elif", t->string);
+                    error = qtrue;
+                    break;
+                }
+                break;
+            }
+            default: {
+                SourceError(source, "invalid operator %s in #if/#elif", t->string);
+                error = qtrue;
+                break;
+            }
+            }
+            if (!error && !negativevalue) {
+                if (numoperators >= PC_EVAL_MAX_OPERATORS) {
+                    SourceError(source, "out of operator space\n");
+                    error = qtrue;
+                    break;
+                }
+                o = &operator_heap[numoperators++];
+                memset(o, 0, sizeof(*o));
+                o->operator = t->subtype;
+                o->priority = PC_OperatorPriority(t->subtype);
+                o->parentheses = parentheses;
+                o->next = NULL;
+                o->prev = lastoperator;
+                if (lastoperator)
+                    lastoperator->next = o;
+                else
+                    firstoperator = o;
+                lastoperator = o;
+                lastwasvalue = qfalse;
+            }
             break;
         }
-
-        if (operatorCount >= PC_EVAL_MAX_OPERATORS) {
-            SourceError(source, "out of operator space\n");
-            parseError = qtrue;
+        default: {
+            SourceError(source, "unknown %s in #if/#elif", t->string);
+            error = qtrue;
             break;
         }
-
-        operator_t *op = &operators[operatorCount++];
-        memset(op, 0, sizeof(*op));
-        op->operator = token->subtype;
-        op->priority = PC_OperatorPriority(token->subtype);
-        op->parentheses = parentheses;
-        op->prev = lastOperator;
-        if (lastOperator == NULL)
-            firstOperator = op;
-        else
-            lastOperator->next = op;
-        lastOperator = op;
-        hasValue = qfalse;
+        }
+        if (error)
+            break;
     }
-
-    if (parseError == qfalse) {
-        if (hasValue == qfalse) {
+    if (!error) {
+        if (!lastwasvalue) {
             SourceError(source, "trailing operator in #if/#elif");
-            parseError = qtrue;
-        } else if (parentheses != 0) {
+            error = qtrue;
+        } else if (parentheses) {
             SourceError(source, "too many ( in #if/#elif");
-            parseError = qtrue;
+            error = qtrue;
         }
     }
-
-    while (parseError == qfalse && firstOperator != NULL) {
-        value_t *value = firstValue;
-        operator_t *op = firstOperator;
-
-        while (op->next != NULL &&
-               (op->next->parentheses > op->parentheses ||
-                (op->next->parentheses == op->parentheses &&
-                 op->next->priority > op->priority))) {
-            if (op->operator != PC_OPERATOR_LOGICAL_NOT &&
-                op->operator != PC_OPERATOR_BITWISE_NOT)
-                value = value->next;
-            op = op->next;
-            if (value == NULL)
+    gotquestmarkvalue = qfalse;
+    questmarkintvalue = 0;
+    questmarkfloatvalue = 0.0;
+    while (!error && firstoperator) {
+        v = firstvalue;
+        for (o = firstoperator; o->next; o = o->next) {
+            if (o->parentheses > o->next->parentheses)
                 break;
+            if (o->parentheses == o->next->parentheses) {
+                if (o->priority >= o->next->priority)
+                    break;
+            }
+            if (o->operator != PC_OPERATOR_LOGICAL_NOT && o->operator != PC_OPERATOR_BITWISE_NOT)
+                v = v->next;
+            if (!v) {
+                SourceError(source, "mising values in #if/#elif");
+                error = qtrue;
+                break;
+            }
         }
-
-        if (value == NULL) {
+        if (error)
+            break;
+        if (!v) {
             SourceError(source, "mising values in #if/#elif");
-            parseError = qtrue;
+            error = qtrue;
             break;
         }
-
-        value_t *rhs = value->next;
-        if (rhs == NULL && op->operator != PC_OPERATOR_LOGICAL_NOT &&
-            op->operator != PC_OPERATOR_BITWISE_NOT) {
+        v1 = v;
+        v2 = v->next;
+        if (!v2 && o->operator != PC_OPERATOR_LOGICAL_NOT && o->operator != PC_OPERATOR_BITWISE_NOT) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             SourceError(source, "mising values in #if/#elif");
-            parseError = qtrue;
+            error = qtrue;
             break;
         }
-        switch (op->operator) {
-        case PC_OPERATOR_LOGICAL_AND:
-            value->intValue =
-                value->intValue != 0 && rhs->intValue != 0 ? 1 : 0;
-            value->floatValue =
-                value->floatValue != 0.0 && rhs->floatValue != 0.0
-                    ? 1.0
-                    : 0.0;
-            break;
-        case PC_OPERATOR_LOGICAL_OR:
-            value->intValue =
-                value->intValue != 0 || rhs->intValue != 0 ? 1 : 0;
-            value->floatValue =
-                value->floatValue != 0.0 || rhs->floatValue != 0.0
-                    ? 1.0
-                    : 0.0;
-            break;
-        case PC_OPERATOR_GREATER_OR_EQUAL:
-            value->intValue = value->intValue >= rhs->intValue ? 1 : 0;
-            value->floatValue =
-                value->floatValue >= rhs->floatValue ? 1.0 : 0.0;
-            break;
-        case PC_OPERATOR_LESS_OR_EQUAL:
-            value->intValue = value->intValue <= rhs->intValue ? 1 : 0;
-            value->floatValue =
-                value->floatValue <= rhs->floatValue ? 1.0 : 0.0;
-            break;
-        case PC_OPERATOR_EQUAL:
-            value->intValue = value->intValue == rhs->intValue ? 1 : 0;
-            value->floatValue =
-                value->floatValue == rhs->floatValue ? 1.0 : 0.0;
-            break;
-        case PC_OPERATOR_NOT_EQUAL:
-            value->intValue = value->intValue != rhs->intValue ? 1 : 0;
-            value->floatValue =
-                value->floatValue != rhs->floatValue ? 1.0 : 0.0;
-            break;
-        case PC_OPERATOR_SHIFT_RIGHT:
-            value->intValue = coduo_int32_from_bits(coduo_int32_sar_bits(
-                coduo_int32_bits(value->intValue),
-                (uint32_t)rhs->intValue & 31u));
-            break;
-        case PC_OPERATOR_SHIFT_LEFT:
-            value->intValue = coduo_int32_from_bits(
-                coduo_int32_bits(value->intValue) <<
-                ((uint32_t)rhs->intValue & 31u));
-            break;
-        case PC_OPERATOR_MULTIPLY:
-            value->intValue = (int32_t)(
-                (uint32_t)value->intValue * (uint32_t)rhs->intValue);
-            value->floatValue *= rhs->floatValue;
-            break;
-        case PC_OPERATOR_DIVIDE:
-            if (rhs->intValue == 0 || rhs->floatValue == 0.0) {
-                SourceError(source, "divide by zero in #if/#elif\n");
-                parseError = qtrue;
-                break;
-            }
-            if (value->intValue == INT32_MIN &&
-                rhs->intValue == -1) {
-                /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                SourceError(source, "integer divide overflow in #if/#elif\n");
-                parseError = qtrue;
-                break;
-            }
-            value->intValue /= rhs->intValue;
-            value->floatValue /= rhs->floatValue;
-            break;
-        case PC_OPERATOR_MODULO:
-            if (rhs->intValue == 0) {
-                SourceError(source, "divide by zero in #if/#elif\n");
-                parseError = qtrue;
-                break;
-            }
-            if (value->intValue == INT32_MIN &&
-                rhs->intValue == -1) {
-                /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                SourceError(source, "integer divide overflow in #if/#elif\n");
-                parseError = qtrue;
-                break;
-            }
-            value->intValue %= rhs->intValue;
-            break;
-        case PC_OPERATOR_ADD:
-            value->intValue = (int32_t)(
-                (uint32_t)value->intValue + (uint32_t)rhs->intValue);
-            value->floatValue += rhs->floatValue;
-            break;
-        case PC_OPERATOR_SUBTRACT:
-            value->intValue = (int32_t)(
-                (uint32_t)value->intValue - (uint32_t)rhs->intValue);
-            value->floatValue -= rhs->floatValue;
-            break;
-        case PC_OPERATOR_BITWISE_AND:
-            value->intValue &= rhs->intValue;
-            break;
-        case PC_OPERATOR_BITWISE_OR:
-            value->intValue |= rhs->intValue;
-            break;
-        case PC_OPERATOR_BITWISE_XOR:
-            value->intValue ^= rhs->intValue;
+        switch (o->operator) {
+        case PC_OPERATOR_LOGICAL_NOT:
+            v1->intValue = !v1->intValue;
+            v1->floatValue = !v1->floatValue;
             break;
         case PC_OPERATOR_BITWISE_NOT:
-            value->intValue = ~value->intValue;
+            v1->intValue = ~v1->intValue;
             break;
-        case PC_OPERATOR_LOGICAL_NOT:
-            value->intValue = value->intValue == 0 ? 1 : 0;
-            value->floatValue = value->floatValue == 0.0 ? 1.0 : 0.0;
+        case PC_OPERATOR_MULTIPLY:
+            v1->intValue = (int32_t)((uint32_t)v1->intValue * (uint32_t)v2->intValue);
+            v1->floatValue *= v2->floatValue;
+            break;
+        case PC_OPERATOR_DIVIDE:
+            if (!v2->intValue || !v2->floatValue) {
+                SourceError(source, "divide by zero in #if/#elif\n");
+                error = qtrue;
+                break;
+            }
+            if (v1->intValue == INT32_MIN && v2->intValue == -1) {
+                /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+                SourceError(source, "integer divide overflow in #if/#elif\n");
+                error = qtrue;
+                break;
+            }
+            v1->intValue /= v2->intValue;
+            v1->floatValue /= v2->floatValue;
+            break;
+        case PC_OPERATOR_MODULO:
+            if (!v2->intValue) {
+                SourceError(source, "divide by zero in #if/#elif\n");
+                error = qtrue;
+                break;
+            }
+            if (v1->intValue == INT32_MIN && v2->intValue == -1) {
+                /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
+                SourceError(source, "integer divide overflow in #if/#elif\n");
+                error = qtrue;
+                break;
+            }
+            v1->intValue %= v2->intValue;
+            break;
+        case PC_OPERATOR_ADD:
+            v1->intValue = (int32_t)((uint32_t)v1->intValue + (uint32_t)v2->intValue);
+            v1->floatValue += v2->floatValue;
+            break;
+        case PC_OPERATOR_SUBTRACT:
+            v1->intValue = (int32_t)((uint32_t)v1->intValue - (uint32_t)v2->intValue);
+            v1->floatValue -= v2->floatValue;
+            break;
+        case PC_OPERATOR_LOGICAL_AND:
+            v1->intValue = v1->intValue && v2->intValue;
+            v1->floatValue = v1->floatValue && v2->floatValue;
+            break;
+        case PC_OPERATOR_LOGICAL_OR:
+            v1->intValue = v1->intValue || v2->intValue;
+            v1->floatValue = v1->floatValue || v2->floatValue;
+            break;
+        case PC_OPERATOR_GREATER_OR_EQUAL:
+            v1->intValue = v1->intValue >= v2->intValue;
+            v1->floatValue = v1->floatValue >= v2->floatValue;
+            break;
+        case PC_OPERATOR_LESS_OR_EQUAL:
+            v1->intValue = v1->intValue <= v2->intValue;
+            v1->floatValue = v1->floatValue <= v2->floatValue;
+            break;
+        case PC_OPERATOR_EQUAL:
+            v1->intValue = v1->intValue == v2->intValue;
+            v1->floatValue = v1->floatValue == v2->floatValue;
+            break;
+        case PC_OPERATOR_NOT_EQUAL:
+            v1->intValue = v1->intValue != v2->intValue;
+            v1->floatValue = v1->floatValue != v2->floatValue;
             break;
         case PC_OPERATOR_GREATER:
-            value->intValue = value->intValue > rhs->intValue ? 1 : 0;
-            value->floatValue =
-                value->floatValue > rhs->floatValue ? 1.0 : 0.0;
+            v1->intValue = v1->intValue > v2->intValue;
+            v1->floatValue = v1->floatValue > v2->floatValue;
             break;
         case PC_OPERATOR_LESS:
-            value->intValue = value->intValue < rhs->intValue ? 1 : 0;
-            value->floatValue =
-                value->floatValue < rhs->floatValue ? 1.0 : 0.0;
+            v1->intValue = v1->intValue < v2->intValue;
+            v1->floatValue = v1->floatValue < v2->floatValue;
             break;
-        case PC_OPERATOR_TERNARY_COLON:
-            if (ternaryActive == qfalse) {
+        case PC_OPERATOR_SHIFT_RIGHT:
+            v1->intValue = coduo_int32_from_bits(coduo_int32_sar_bits(coduo_int32_bits(v1->intValue), (uint32_t)v2->intValue & 31u));
+            break;
+        case PC_OPERATOR_SHIFT_LEFT:
+            v1->intValue = coduo_int32_from_bits(coduo_int32_bits(v1->intValue) << ((uint32_t)v2->intValue & 31u));
+            break;
+        case PC_OPERATOR_BITWISE_AND:
+            v1->intValue &= v2->intValue;
+            break;
+        case PC_OPERATOR_BITWISE_OR:
+            v1->intValue |= v2->intValue;
+            break;
+        case PC_OPERATOR_BITWISE_XOR:
+            v1->intValue ^= v2->intValue;
+            break;
+        case PC_OPERATOR_TERNARY_COLON: {
+            if (!gotquestmarkvalue) {
                 SourceError(source, ": without ? in #if/#elif");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-            if (integerEval == qfalse) {
-                if (ternaryFloatValue == 0.0)
-                    value->floatValue = rhs->floatValue;
-            } else if (ternaryIntValue == 0) {
-                value->intValue = rhs->intValue;
+            if (integer) {
+                if (!questmarkintvalue)
+                    v1->intValue = v2->intValue;
+            } else {
+                if (!questmarkfloatvalue)
+                    v1->floatValue = v2->floatValue;
             }
-            ternaryActive = qfalse;
+            gotquestmarkvalue = qfalse;
             break;
-        case PC_OPERATOR_TERNARY_QUESTION:
-            if (ternaryActive != qfalse) {
+        }
+        case PC_OPERATOR_TERNARY_QUESTION: {
+            if (gotquestmarkvalue) {
                 SourceError(source, "? after ? in #if/#elif");
-                parseError = qtrue;
+                error = qtrue;
                 break;
             }
-            ternaryIntValue = value->intValue;
-            ternaryFloatValue = value->floatValue;
-            ternaryActive = qtrue;
-            break;
-        default:
+            questmarkintvalue = v1->intValue;
+            questmarkfloatvalue = v1->floatValue;
+            gotquestmarkvalue = qtrue;
             break;
         }
-
-        if (parseError != qfalse)
-            break;
-
-        if (op->operator != PC_OPERATOR_LOGICAL_NOT &&
-            op->operator != PC_OPERATOR_BITWISE_NOT) {
-            value_t *removeValue =
-                op->operator == PC_OPERATOR_TERNARY_QUESTION ? value : rhs;
-            if (removeValue->prev == NULL)
-                firstValue = removeValue->next;
-            else
-                removeValue->prev->next = removeValue->next;
-            if (removeValue->next == NULL)
-                lastValue = removeValue->prev;
-            else
-                removeValue->next->prev = removeValue->prev;
         }
-
-        if (op->prev == NULL)
-            firstOperator = op->next;
+        if (error)
+            break;
+        if (o->operator != PC_OPERATOR_LOGICAL_NOT && o->operator != PC_OPERATOR_BITWISE_NOT) {
+            if (o->operator != PC_OPERATOR_TERNARY_QUESTION)
+                v = v->next;
+            if (v->prev)
+                v->prev->next = v->next;
+            else
+                firstvalue = v->next;
+            if (v->next)
+                v->next->prev = v->prev;
+            else
+                lastvalue = v->prev;
+        }
+        if (o->prev)
+            o->prev->next = o->next;
         else
-            op->prev->next = op->next;
-        if (op->next == NULL)
-            lastOperator = op->prev;
+            firstoperator = o->next;
+        if (o->next)
+            o->next->prev = o->prev;
         else
-            op->next->prev = op->prev;
+            lastoperator = o->prev;
     }
-
-    (void)lastValue;
-    (void)lastOperator;
-    if (parseError == qfalse) {
-        if (intValue != NULL && firstValue != NULL)
-            *intValue = firstValue->intValue;
-        if (floatValue != NULL && firstValue != NULL)
-            *floatValue = firstValue->floatValue;
+    (void)lastvalue;
+    (void)lastoperator;
+    if (firstvalue) {
+        if (intvalue)
+            *intvalue = firstvalue->intValue;
+        if (floatvalue)
+            *floatvalue = firstvalue->floatValue;
+    }
+    if (!error)
         return qtrue;
-    }
-
-    if (intValue != NULL)
-        *intValue = 0;
-    if (floatValue != NULL)
-        *floatValue = 0.0;
+    if (intvalue)
+        *intvalue = 0;
+    if (floatvalue)
+        *floatvalue = 0.0;
     return qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x00445570..0x004457bb.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00445570_004457bc.mcode.
  * Name: exact same-module Mac symbol PC_Evaluate. */
-qboolean PC_Evaluate(source_t *source, int32_t *intValue,
-                     double *floatValue, qboolean integerEval)
+qboolean PC_Evaluate(source_t *source, int32_t *intvalue, double *floatvalue, qboolean integer)
 {
-    token_t token;
-    token_t *firstToken = NULL;
-    token_t *lastToken = NULL;
-    qboolean definedName = qfalse;
+    token_t token, *firsttoken, *lasttoken;
+    token_t *t;
+    define_t *define;
+    qboolean defined = qfalse;
     qboolean evaluated = qfalse;
 
-    if (intValue != NULL)
-        *intValue = 0;
-    if (floatValue != NULL)
-        *floatValue = 0.0;
-
-    if (PC_ReadLine(source, &token) == qfalse) {
+    if (intvalue)
+        *intvalue = 0;
+    if (floatvalue)
+        *floatvalue = 0.0;
+    if (!PC_ReadLine(source, &token)) {
         SourceError(source, "no value after #if/#elif");
         return qfalse;
     }
-
+    firsttoken = NULL;
+    lasttoken = NULL;
     do {
         if (token.type == PC_TOKEN_TYPE_NAME) {
-            if (definedName != qfalse) {
-                definedName = qfalse;
-                token_t *copy = PC_CopyToken(&token);
-                copy->next = NULL;
-                if (lastToken == NULL)
-                    firstToken = copy;
+            if (defined) {
+                defined = qfalse;
+                t = PC_CopyToken(&token);
+                t->next = NULL;
+                if (lasttoken)
+                    lasttoken->next = t;
                 else
-                    lastToken->next = copy;
-                lastToken = copy;
-            } else if (strcmp(token.string, "defined") == 0) {
-                definedName = qtrue;
-                token_t *copy = PC_CopyToken(&token);
-                copy->next = NULL;
-                if (lastToken == NULL)
-                    firstToken = copy;
+                    firsttoken = t;
+                lasttoken = t;
+            } else if (!strcmp(token.string, "defined")) {
+                defined = qtrue;
+                t = PC_CopyToken(&token);
+                t->next = NULL;
+                if (lasttoken)
+                    lasttoken->next = t;
                 else
-                    lastToken->next = copy;
-                lastToken = copy;
+                    firsttoken = t;
+                lasttoken = t;
             } else {
-                define_t *define =
-                    PC_FindHashedDefine(source->defineHash, token.string);
-                if (define == NULL) {
-                    SourceError(source, "can't evaluate %s, not defined",
-                                token.string);
+                define = PC_FindHashedDefine(source->defineHash, token.string);
+                if (!define) {
+                    SourceError(source, "can't evaluate %s, not defined", token.string);
                     goto cleanup;
                 }
-                if (PC_ExpandDefineIntoSource(source, &token, define) ==
-                    qfalse)
+                if (!PC_ExpandDefineIntoSource(source, &token, define))
                     goto cleanup;
             }
-        } else if (token.type == PC_TOKEN_TYPE_NUMBER ||
-                   token.type == PC_TOKEN_TYPE_PUNCTUATION) {
-            token_t *copy = PC_CopyToken(&token);
-            copy->next = NULL;
-            if (lastToken == NULL)
-                firstToken = copy;
+        } else if (token.type == PC_TOKEN_TYPE_NUMBER || token.type == PC_TOKEN_TYPE_PUNCTUATION) {
+            t = PC_CopyToken(&token);
+            t->next = NULL;
+            if (lasttoken)
+                lasttoken->next = t;
             else
-                lastToken->next = copy;
-            lastToken = copy;
+                firsttoken = t;
+            lasttoken = t;
         } else {
             SourceError(source, "can't evaluate %s", token.string);
             goto cleanup;
         }
-    } while (PC_ReadLine(source, &token) != qfalse);
-
-    if (PC_EvaluateTokens(source, firstToken, intValue, floatValue,
-                          integerEval) == qfalse)
+    } while (PC_ReadLine(source, &token));
+    if (!PC_EvaluateTokens(source, firsttoken, intvalue, floatvalue, integer))
         goto cleanup;
     evaluated = qtrue;
 
 cleanup:
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    coduo_pc_free_evaluation_tokens(&firstToken);
+    coduo_pc_free_evaluation_tokens(&firsttoken);
     return evaluated;
 }
 
 /* Source: CoDUOMP.exe 0x004457c0..0x00445a57.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004457c0_00445a58.mcode.
  * Name: exact same-module Mac symbol PC_DollarEvaluate. */
-qboolean PC_DollarEvaluate(source_t *source, int32_t *intValue,
-                           double *floatValue, qboolean integerEval)
+qboolean PC_DollarEvaluate(source_t *source, int32_t *intvalue, double *floatvalue, qboolean integer)
 {
-    token_t token;
-    token_t *firstToken = NULL;
-    token_t *lastToken = NULL;
-    int32_t parentheses = 1;
-    qboolean definedName = qfalse;
+    int32_t indent;
+    qboolean defined = qfalse;
+    token_t token, *firsttoken, *lasttoken;
+    token_t *t;
+    define_t *define;
     qboolean evaluated = qfalse;
 
-    if (intValue != NULL)
-        *intValue = 0;
-    if (floatValue != NULL)
-        *floatValue = 0.0;
-
-    if (PC_ReadSourceToken(source, &token) == qfalse) {
+    if (intvalue)
+        *intvalue = 0;
+    if (floatvalue)
+        *floatvalue = 0.0;
+    if (!PC_ReadSourceToken(source, &token)) {
         SourceError(source, "no leading ( after $evalint/$evalfloat");
         return qfalse;
     }
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (strcmp(token.string, "(") != 0) {
+    if (strcmp(token.string, "(")) {
         SourceError(source, "no leading ( after $evalint/$evalfloat");
         return qfalse;
     }
-    if (PC_ReadSourceToken(source, &token) == qfalse) {
+    if (!PC_ReadSourceToken(source, &token)) {
         SourceError(source, "nothing to evaluate");
         return qfalse;
     }
-
+    indent = 1;
+    firsttoken = NULL;
+    lasttoken = NULL;
     do {
         if (token.type == PC_TOKEN_TYPE_NAME) {
-            if (definedName == qfalse) {
-                if (strcmp(token.string, "defined") == 0) {
-                    definedName = qtrue;
-                    token_t *copy = PC_CopyToken(&token);
-                    copy->next = NULL;
-                    if (lastToken == NULL)
-                        firstToken = copy;
-                    else
-                        lastToken->next = copy;
-                    lastToken = copy;
-                } else {
-                    define_t *define = PC_FindHashedDefine(
-                        source->defineHash, token.string);
-                    if (define == NULL) {
-                        SourceError(source,
-                                    "can't evaluate %s, not defined",
-                                    token.string);
-                        goto cleanup;
-                    }
-                    if (PC_ExpandDefineIntoSource(source, &token, define) ==
-                        qfalse)
-                        goto cleanup;
-                }
-            } else {
-                definedName = qfalse;
-                token_t *copy = PC_CopyToken(&token);
-                copy->next = NULL;
-                if (lastToken == NULL)
-                    firstToken = copy;
+            if (defined) {
+                defined = qfalse;
+                t = PC_CopyToken(&token);
+                t->next = NULL;
+                if (lasttoken)
+                    lasttoken->next = t;
                 else
-                    lastToken->next = copy;
-                lastToken = copy;
+                    firsttoken = t;
+                lasttoken = t;
+            } else if (!strcmp(token.string, "defined")) {
+                defined = qtrue;
+                t = PC_CopyToken(&token);
+                t->next = NULL;
+                if (lasttoken)
+                    lasttoken->next = t;
+                else
+                    firsttoken = t;
+                lasttoken = t;
+            } else {
+                define = PC_FindHashedDefine(source->defineHash, token.string);
+                if (!define) {
+                    SourceError(source, "can't evaluate %s, not defined", token.string);
+                    goto cleanup;
+                }
+                if (!PC_ExpandDefineIntoSource(source, &token, define))
+                    goto cleanup;
             }
-        } else {
-            if (token.type != PC_TOKEN_TYPE_NUMBER &&
-                token.type != PC_TOKEN_TYPE_PUNCTUATION) {
-                SourceError(source, "can't evaluate %s", token.string);
-                goto cleanup;
-            }
-
-            if (strcmp(token.string, "(") == 0)
-                ++parentheses;
-            else if (strcmp(token.string, ")") == 0)
-                --parentheses;
-
-            if (parentheses < 1)
+        } else if (token.type == PC_TOKEN_TYPE_NUMBER || token.type == PC_TOKEN_TYPE_PUNCTUATION) {
+            if (!strcmp(token.string, "("))
+                indent++;
+            else if (!strcmp(token.string, ")"))
+                indent--;
+            if (indent <= 0)
                 break;
-
-            token_t *copy = PC_CopyToken(&token);
-            copy->next = NULL;
-            if (lastToken == NULL)
-                firstToken = copy;
+            t = PC_CopyToken(&token);
+            t->next = NULL;
+            if (lasttoken)
+                lasttoken->next = t;
             else
-                lastToken->next = copy;
-            lastToken = copy;
+                firsttoken = t;
+            lasttoken = t;
+        } else {
+            SourceError(source, "can't evaluate %s", token.string);
+            goto cleanup;
         }
-    } while (PC_ReadSourceToken(source, &token) != qfalse);
+    } while (PC_ReadSourceToken(source, &token));
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (parentheses != 0) {
+    if (indent != 0) {
         SourceError(source, "missing ) after $evalint/$evalfloat");
         goto cleanup;
     }
 
-    if (PC_EvaluateTokens(source, firstToken, intValue, floatValue,
-                          integerEval) == qfalse)
+    if (!PC_EvaluateTokens(source, firsttoken, intvalue, floatvalue, integer))
         goto cleanup;
     evaluated = qtrue;
 
 cleanup:
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    coduo_pc_free_evaluation_tokens(&firstToken);
+    coduo_pc_free_evaluation_tokens(&firsttoken);
     return evaluated;
 }
