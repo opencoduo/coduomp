@@ -65,7 +65,7 @@ typedef enum clServerMessageCommand_e {
 
 /* Original Win32 storage at 0x04957f60. The visibility filter records the
  * server time at which each player entity was last trace-visible. */
-int32_t cl_entityLastVisibleTime[MAX_CLIENTS];
+int32_t entLastVisible[MAX_CLIENTS];
 
 /* Source: CoDUOMP.exe 0x00417ba0..0x00417bc2.
  * Name: exact same-module Mac symbol SHOWNET. */
@@ -246,10 +246,10 @@ void CL_DeltaEntity(msg_t *message, clSnapshot_t *frame,
     if (clc.onlyVisibleClients != qfalse &&
         entity->number < MAX_CLIENTS) {
         if (isEntVisible(entity) != qfalse) {
-            cl_entityLastVisibleTime[entity->number] = frame->serverTime;
+            entLastVisible[entity->number] = frame->serverTime;
             entity->eFlags &= ~CL_ENTITY_FLAG_NODRAW;
         } else if (
-            cl_entityLastVisibleTime[entity->number] <
+            entLastVisible[entity->number] <
             (int32_t)((uint32_t)frame->serverTime -
                       CL_ENTITY_RECENTLY_VISIBLE_MSEC)) {
             entity->eFlags |= CL_ENTITY_FLAG_NODRAW;
@@ -709,7 +709,7 @@ void CL_ParseGamestate(msg_t *message)
             &clc.serverAddress, serverDisplayName,
             com_sv_running->integer == 0 &&
                     clc.demoPlayback == qfalse &&
-                    cl_updateStarted == qfalse
+                    autoupdateStarted == qfalse
                 ? qtrue
                 : qfalse);
 
@@ -777,7 +777,7 @@ void CL_ParseDownload(msg_t *message)
             /* NOT_FROM_ORIGINAL_SOURCE: ordinary package redirects remain
              * downloads; only the selected update service may delegate a
              * target to the host URL handler. */
-            if (cl_updateStarted == qfalse ||
+            if (autoupdateStarted == qfalse ||
                 NET_CompareAdrSigned(
                     &clc.serverAddress, &cls.autoUpdateServer) != 0) {
                 Com_Printf(
@@ -963,8 +963,8 @@ void CL_SystemInfoChanged(void)
             cl.gameState.stringOffsets[CL_SYSTEMINFO_CONFIGSTRING]];
 
     cl.serverId = coduo_crt_atoi(Info_ValueForKey(systemInfo, "sv_serverid"));
-    memset(cl_entityLastVisibleTime, 0,
-           sizeof(cl_entityLastVisibleTime));
+    memset(entLastVisible, 0,
+           sizeof(entLastVisible));
 
     if (clc.demoPlayback != qfalse)
         return;

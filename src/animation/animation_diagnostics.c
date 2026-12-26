@@ -25,8 +25,8 @@ void XAnimDisplay(XAnimTree *tree, uint32_t animIndex, int32_t depth)
         return;
     }
 
-    XAnimInfo *node = &xanim_pool[handle];
-    XAnimState *payload = &node->states[xanim_activePoolPayloadSlot];
+    XAnimInfo *node = &xanim_infoPoolNodes[handle];
+    XAnimState *payload = &node->states[xanim_poolPayloadSlot];
 
     if (payload->currentWeight == 0.0f) {
         return;
@@ -50,7 +50,7 @@ void XAnimDisplay(XAnimTree *tree, uint32_t animIndex, int32_t depth)
             realTimeDelta = (WIDE_FLOAT)0.0f;
         }
 
-        if (xanim_activePoolPayloadSlot == 0 || node->notifyName == 0) {
+        if (xanim_poolPayloadSlot == 0 || node->notifyName == 0) {
             Com_Printf("(name) %s: (weight) %f -> %f, "
                        "(time) %f -> %f, (realtimedelta) %f\n",
                        entry->payload.leafAsset->name,
@@ -80,7 +80,7 @@ void XAnimDisplay(XAnimTree *tree, uint32_t animIndex, int32_t depth)
         return;
     }
 
-    if (xanim_activePoolPayloadSlot == 0 || node->notifyName == 0) {
+    if (xanim_poolPayloadSlot == 0 || node->notifyName == 0) {
         if (XAnimHasTime(sourceTree, animIndex) == qfalse) {
             Com_Printf("(index) %d: (weight) %f -> %f\n", animIndex,
                        (double)payload->currentWeight,

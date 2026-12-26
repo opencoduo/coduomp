@@ -159,10 +159,10 @@ void BG_ParseConditionBits(char **text_pp, bg_indexed_string_t *stringTable,
  * `reference` and return a pointer to the static result buffer cg_translatedString
  * (0x300d9888). It asks the engine via cgame_syscall(CG_SE_TRANSLATE_REFERENCE / 0x38,
  * reference); a nonzero return is the engine-owned translated string and is
- * returned directly. On a miss the behavior is gated by cl_languagewarnings_vmCvar.integer:
+ * returned directly. On a miss the behavior is gated by cg_languagewarnings.integer:
  *   - flag == 0: silently return a plain copy of `reference` in cg_translatedString.
  *   - flag != 0: emit a diagnostic (fatal BG_AnimParseError(7,...) when
- *     cl_languagewarningsaserrors_vmCvar.integer is set, else a Com_Printf "^3WARNING: Could not
+ *     cg_languagewarningsaserrors.integer is set, else a Com_Printf "^3WARNING: Could not
  *     translate %s string \"%s\"\n" — %s = domain, %s = reference) and return an
  *     "^1UNLOCALIZED(^7" + reference + "^1)^7" placeholder built in cg_translatedString.
  * `domain` is used only as the first %s of the diagnostics (every call site passes
@@ -178,7 +178,7 @@ void BG_ParseConditionBits(char **text_pp, bg_indexed_string_t *stringTable,
  * voice-chat string reference. Tries cgame_syscall(CG_SE_TRANSLATE_REFERENCE, string); on a hit
  * returns the engine string, on a miss returns either a plain copy of the input or
  * an "^1UNLOCALIZED(^7...^1)^7" placeholder (in cg_translatedVoiceChatString),
- * gated by cl_languagewarnings_vmCvar.integer / cl_languagewarningsaserrors_vmCvar.integer. Reconstructed
+ * gated by cg_languagewarnings.integer / cg_languagewarningsaserrors.integer. Reconstructed
  * from its .mcode; name from the same-module PPC bank and the "voice chat string"
  * .rdata diagnostics. Input string arrives in EAX at the call site.
  */
@@ -224,7 +224,7 @@ WIDE_FLOAT CG_Cvar_Get(const char *name);
  * when the config slot is empty), then tries cgame_syscall(CG_SE_TRANSLATE_REFERENCE, raw); on a
  * hit returns the engine string, on a miss returns either a plain copy of the raw
  * string or an "^1UNLOCALIZED(^7...^1)^7" placeholder in cg_translatedLocationString,
- * gated by cl_languagewarnings_vmCvar.integer / cl_languagewarningsaserrors_vmCvar.integer. Reconstructed
+ * gated by cg_languagewarnings.integer / cg_languagewarningsaserrors.integer. Reconstructed
  * from its .mcode; name from the same-module PPC bank and the "map location string"
  * .rdata diagnostics. Location index arrives in EAX at the call site; the mechanical
  * size-guess "Menus_RemoveFromStack" is rejected. */
@@ -1472,7 +1472,7 @@ static inline int32_t trap_Argc(void)
  * localEntity_t.leFlags value distinguishing the two moving-tracer parameter sets.
  * CG_AddMovingTracer (0x3002ab00) does `CMP dword [le+0xc], 0x20` (an exact
  * full-dword compare of leFlags against 32); == selects the mode-A width/length
- * pair (cg_tracerwidthlmg_vmCvar.value/cg_tracerlengthlmg_vmCvar.value), != selects the mode-B pair.
+ * pair (cg_tracerwidthLmg.value/cg_tracerLengthLMG.value), != selects the mode-B pair.
  * Exact original LEF_* symbol unresolved; named by proven role. */
 #define LEF_TRACER_MODE_A  ((uint32_t)0x20)
 
@@ -2238,7 +2238,7 @@ void CG_ParseFog(void);
 /*
  * CG_BoldGameMessage (0x3002b370) — thin __fastcall wrapper for cgame trap id 3 (CG_BOLD_GAME_MESSAGE).
  * It forwards its single ECX register argument plus the fixed module global at
- * 0x3048c14c (cg_gameBoldMessageWidth_vmCvar.integer) to cgame_syscall(CG_BOLD_GAME_MESSAGE, arg,
+ * 0x3048c14c (cg_gameBoldMessageWidth.integer) to cgame_syscall(CG_BOLD_GAME_MESSAGE, arg,
  * global) and returns the syscall's int32 result. Proven from the wrapper body:
  * MOV EAX,
  * [0x3048c14c]; PUSH EAX; PUSH ECX; PUSH 3; CALL [0x30085e9c]; ADD ESP,0xc; RET —
@@ -2997,7 +2997,7 @@ void CG_DrawFlashDamage(void);
  * ring, the directional companion of CG_DrawFlashDamage's red flash. No-ops unless a
  * snapshot is installed (cg.snap != NULL). It first anchors the ring on screen: if the
  * ADS/scope overlay is active (CG_GetWeapReticleZoom != 0) it requires the ADS anchor
- * gate cg_hudDamageIconInScope_vmCvar.integer and projects the aim point to screen
+ * gate cg_hudDamageIconInScope.integer and projects the aim point to screen
  * (CG_CalcCrosshairPosition), offsetting by the (320,240) screen center; otherwise
  * it anchors at plain screen center (320,240) in virtual 640x480 space. It then walks
  * cg.damageDirIndicators[8]; for each slot still within its lifetime
@@ -3523,7 +3523,7 @@ void CG_RegisterWeaponInfo(int index, const char *configString);
  * cvar. Reconstructed in functions/FUN_30047390_300473f6.c.
  *
  * Non-default register ABI (proven from all five call sites, e.g. 0x30047820
- * sets EAX=weaponIndex, ECX=cg_weaponSelect_vmCvar.integer before the plain CALL): the
+ * sets EAX=weaponIndex, ECX=cg_weaponSelect.integer before the plain CALL): the
  * requested weapon index arrives in EAX and the current weapon index in ECX,
  * with no stack arguments. Expressed as (weapon, currentWeapon) to match the
  * reconstructed definition. */
@@ -3556,7 +3556,7 @@ qboolean CG_SelectFirstWeaponNotInSlot(int32_t forward, int32_t requireAmmo);
  * and then the held loose-weapon list; when the current weapon is not slotted, it
  * scans held loose weapons first and then slots. Selections are committed through
  * CG_FinishWeaponChange; the final reconcile path re-stamps cg_weaponSelect when
- * cg_weaponSelect_vmCvar.integer is no longer held.
+ * cg_weaponSelect.integer is no longer held.
  *
  * ABI: two caller-cleaned stack arguments, no register args:
  *   forward      nonzero -> next/forward scan, zero -> previous/backward scan
@@ -3579,7 +3579,7 @@ void CG_OutOfAmmoChange(void);
  * Reconstructed in functions/FUN_30022660_300226b9.c. Latches the requested
  * weapon index (cg.lastRequestedWeapon) and cg.time snapshots, then, only when
  * bg_itemlist[weaponIndex].type == IT_WEAPON and no weapon is yet
- * selected (cg_weaponSelect_vmCvar.integer == 0), sets trap_Cvar_Set("cg_weaponSelect",
+ * selected (cg_weaponSelect.integer == 0), sets trap_Cvar_Set("cg_weaponSelect",
  * va("%i", bg_itemlist[weaponIndex].weapon)). Distinct from CG_FinishWeaponChange
  * (0x30047390), which commits unconditionally and also asserts cl_run.
  *
@@ -3624,7 +3624,7 @@ void Script_FadeIn(itemDef_t *item, char **args);
  * emits it verbatim through CG_Printf("%s", buffer) (0x3002b2b0 ->
  * cgame_syscall(CG_PRINT, buffer), trap id 0). The adjacent 0x3002b470 is the
  * developer-gated sibling (Com_DPrintf: identical body but guarded on
- * developer_vmCvar.integer [0x3052f8ec] before formatting) and is NOT this symbol.
+ * cg_developer.integer [0x3052f8ec] before formatting) and is NOT this symbol.
  * ABI discriminant vs the error sibling Com_Error (0x3002b3d0): this
  * reads the format from arg0 ([ESP+0x408]) and va_starts from [ESP+0x40c], so it
  * has NO leading level argument, whereas Com_Error reads the format one
@@ -3636,7 +3636,7 @@ void Com_Printf(const char *format, ...);
 /*
  * Com_DPrintf (0x3002b470) — developer-gated variadic printer. Reconstructed from
  * its machine code (see functions/FUN_3002b470_3002b4ca.c): snapshots the /GS
- * cookie, reads developer_vmCvar.integer (global 0x3052f8ec) and returns immediately
+ * cookie, reads cg_developer.integer (global 0x3052f8ec) and returns immediately
  * (skipping all formatting and printing) when it is zero; otherwise formats
  * (format, ...) into a 0x400 stack buffer via vsprintf (0x3005b538) and
  * emits it through CG_Printf("%s", buffer) (0x3002b2b0), then runs the
@@ -5696,7 +5696,7 @@ void CG_GetEntityOrientation(int32_t effectIndex, vec3_t outOrigin, axis_t outAx
  * CG_ScrollScoreboardDown (0x30037e60) — scroll the scoreboard list down by one
  * step. Reads only globals: if the scoreboard-active companion flag
  * (cg.scoreboardOverflowed, 0x3048a564) is nonzero it computes
- * cg.scoreboardScrollPos + cg_scoreboardScrollStep_vmCvar.integer, clamps that to
+ * cg.scoreboardScrollPos + cg_scoreboardScrollStep.integer, clamps that to
  * (cg.numScores - 1), and stores it back. Takes no arguments
  * and returns void (`RET`, no stack cleanup). Name adopted by proven behavior
  * from the cgame_mp bank (CG_ScrollScoreboardDown); the sibling
@@ -6232,7 +6232,7 @@ void CG_UpdateCompassOrientation(void);
  * handler that draws one HUD-scaled 2D pic (`rect` = {x,y,w,h}, shader `hShader`)
  * rotated by a time-animated spin angle, modulated by `color`. Called by the
  * cgame HUD-command dispatcher (0x300320e0, sole call site 0x3003249f). Scales
- * the rect into virtual-screen space with cg_hudCompassSize_vmCvar.value (0x3048c4a8) and
+ * the rect into virtual-screen space with cg_hudCompassSize.value (0x3048c4a8) and
  * fixed anchor constants, advances/reads the spin angle via CG_UpdateCompassOrientation
  * / cg.hudSpinAngle, and draws it via trap_R_SetColor(color) / CG_DrawRotatedPic
  * / trap_R_SetColor(NULL). ABI (proven from the call site): EAX = pointer to the

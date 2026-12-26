@@ -91,9 +91,9 @@ image_t *imageHashTable[R_IMAGE_HASH_SIZE];
 uint32_t rendererTextureMinFilter = GL_LINEAR_MIPMAP_NEAREST;
 uint32_t rendererTextureMagFilter = GL_LINEAR;
 uint8_t s_gammatable[256];
-uint8_t rendererGammaOverbrightTable[256];
-uint8_t rendererOverbrightTable[256];
-uint8_t rendererInverseOverbrightTable[256];
+uint8_t s_gammaOverbrightTable[256];
+uint8_t s_overbrighttable[256];
+uint8_t s_inverseoverbrighttable[256];
 uint8_t s_intensitytable[256];
 
 /* Original 0x04884dac..0x04884dd3. R_Init clears the complete scene-frame
@@ -103,16 +103,16 @@ renderer_scene_frame_state_t rendererSceneFrameState;
 /* Original 0x0389feb0/0x0389feb4. RE_RegisterFont owns the eight-entry font
  * count, while R_LoadAsianFont and R_Init own the Asian-page loaded flag. */
 int32_t registeredFontCount;
-qboolean rendererAsianFontLoaded;
+qboolean asianFontLoaded;
 
 /* R_ClearLightVisCache storage. The four statistics are discontiguous in the
  * original image (0x00d92e9c, 0x00d92ea0, 0x00d92fb8, and 0x00d92fbc). The
  * typed cache begins at 0x00d92fc0 and is exactly 2 MiB. R_GetCachedVisibility
  * proves each statistic's role and the cache's 8192x32x8 layout. */
-int32_t rendererLightVisMaxAssociativity;
-int32_t rendererLightVisUsedEntryCount;
+int32_t rendererLightVisMaxAssoc;
+int32_t rendererLightVisFilledEntryCount;
 int32_t rendererLightVisFlushedEntryCount;
-int32_t rendererLightVisRuntimeFillCount;
+int32_t rendererLightVisRuntimeCount;
 renderer_light_vis_cache_entry_t
     rendererLightVisCache[R_LIGHT_VIS_BUCKET_COUNT]
                          [R_LIGHT_VIS_ENTRIES_PER_BUCKET]; /* 0x00d92fc0 */
@@ -133,10 +133,10 @@ int32_t rendererLightVisSortedHistoryCount;
 void R_ClearLightVisCache(void)
 {
     memset(rendererLightVisCache, 0, sizeof(rendererLightVisCache));
-    rendererLightVisMaxAssociativity = 0;
-    rendererLightVisUsedEntryCount = 0;
+    rendererLightVisMaxAssoc = 0;
+    rendererLightVisFilledEntryCount = 0;
     rendererLightVisFlushedEntryCount = 0;
-    rendererLightVisRuntimeFillCount = 0;
+    rendererLightVisRuntimeCount = 0;
 }
 
 /* Source: CoDUOMP.exe 0x004c55e0..0x004c56a7.

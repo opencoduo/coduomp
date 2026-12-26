@@ -903,7 +903,7 @@ void R_GammaCorrect(uint8_t *buffer, int32_t byteCount)
 
     for (byteIndex = 0; byteIndex < byteCount; ++byteIndex)
         buffer[byteIndex] =
-            rendererGammaOverbrightTable[buffer[byteIndex]];
+            s_gammaOverbrightTable[buffer[byteIndex]];
 }
 
 /* Source: CoDUOMP.exe 0x004c1800..0x004c191e.

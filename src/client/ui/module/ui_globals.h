@@ -296,7 +296,7 @@ extern uiMapInfo_t ui_maps[UI_MAX_MAPS];
 extern char ui_argvBuffer[MAX_STRING_CHARS];
 extern char ui_menuFilesBuffer[MAX_STRING_CHARS];
 extern qboolean ui_bypassMouseInput;
-extern int32_t ui_activeFont;
+extern int32_t activeFontIdx;
 
 /*
  * The UI DLL extends the common displayContextDef_t storage with six

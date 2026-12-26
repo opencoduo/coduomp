@@ -15,7 +15,7 @@
 // REJECTED. This function plays no animation and looks up nothing by name; it
 // computes a float sum from the argument object and forwards a fixed argument
 // vector to trap 54. Its byte-for-byte twin at 0x30031940 is identical except it
-// targets the sibling buffer cg_trapStringBufferA (0x30538600) instead of B, and
+// targets the sibling buffer cg_trapStringBuffer1 (0x30538600) instead of B, and
 // the third sibling at 0x30031a90 wraps the same trap-54 call with a gated
 // trap-52 preamble; together they are one small trap-54 emitter family. The exact
 // original identity is established by retail UO's CG_AREA_CHAT owner-draw id and

@@ -52,7 +52,7 @@ void CG_FakeTrajectoryEffects(int32_t entityNum, int32_t weaponIndex,
         (weapon->ammoType == WEAPON_AMMO_TYPE_LMG ||
          weapon->ammoType == WEAPON_AMMO_TYPE_HMG ||
          weapon->ammoType == WEAPON_AMMO_TYPE_UMG)) {
-        tracerChance = cg_tracerchancelmg_vmCvar.value;
+        tracerChance = cg_tracerChanceLMG.value;
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */

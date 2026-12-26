@@ -1,7 +1,7 @@
 /* Mutable cgame objects whose retail initial state is supplied by mapping a
  * fresh uo_cgame_mp_x86.dll image rather than by CG_Init's six REP-STOS clears.
  * Included only by cgame_compat_reset_module_load_state. */
-CG_ZERO_LOAD_OBJECT(cg_trapStringBufferA);
+CG_ZERO_LOAD_OBJECT(cg_trapStringBuffer1);
 CG_ZERO_LOAD_OBJECT(cg_trapStringBufferB);
 CG_ZERO_LOAD_OBJECT(com_parseSessions);
 CG_ZERO_LOAD_OBJECT(com_numParseSessions);

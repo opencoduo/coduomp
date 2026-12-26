@@ -52,7 +52,7 @@
  * (cg_entities modeled through the existing centity_t view of that base array).
  *
  * ---- slidX float chain (0x30031ecc..0x30031ee5), the shared HUD slide idiom ----
- *   FLD cg_hudCompassSize_vmCvar.value(0x3048c4a8); FSUB 1.0f(0x3007bce0);
+ *   FLD cg_hudCompassSize.value(0x3048c4a8); FSUB 1.0f(0x3007bce0);
  *   FMUL 112.0f(0x3007c1e0); FADD rect[0]([EDI]) -> slidX (stored at E+0x8).
  *
  * ---- corner-offset quad (0x30031ee9..0x30031f30) ----
@@ -139,9 +139,9 @@ void CG_DrawTankBarrel(const rectDef_t *rect, int32_t stateFilter,
     float angleResult = AngleSubtract(cg.refdefViewAngles[1], tagAngles[1]);
 
     /* 0x30031ecc..0x30031ee5: slid X, the shared HUD slide idiom, computed from
-     * cg_hudCompassSize_vmCvar.value (0x3048c4a8), 1.0f (0x3007bce0), 112.0f (0x3007c1e0). */
+     * cg_hudCompassSize.value (0x3048c4a8), 1.0f (0x3007bce0), 112.0f (0x3007c1e0). */
     float slidX = (float)(
-        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) * 112.0L +
+        ((WIDE_FLOAT)cg_hudCompassSize.value - 1.0L) * 112.0L +
         (WIDE_FLOAT)rect->x);
 
     /* 0x30031ee9..0x30031f30: build the icon quad's four {x,y} corner offsets from

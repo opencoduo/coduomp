@@ -23,7 +23,7 @@
 // GLOBALS consumed (resolved and renamed at their definitions):
 //   cg.nextSnap            [0x30459164]  snapshot_t* : ps.pmType at +0x10
 //   cg_viewsize        [0x3052eec0]  vmCvar_t      : .integer at +0xc
-//   cg_letterbox_vmCvar.integer   [0x304567ac]  qboolean gate : scale height to 85%
+//   cg_letterbox.integer   [0x304567ac]  qboolean gate : scale height to 85%
 //   cgs.glconfig.vidWidth  [0x30447a88]  backbuffer width
 //   cgs.glconfig.vidHeight [0x30447a8c]  backbuffer height
 //   cg.refdef.x/Y/Width/Height [0x30487a78..0x30487a84]  output rectangle
@@ -42,7 +42,7 @@
 //   set is trap(0xa, &cg_viewsize, string) with ADD ESP,0xc (three dwords,
 //   caller-cleaned) — the vmCvar-handle cvar-set (trap_Cvar_SetVar, id 10).
 //
-// LETTERBOX (0x3003f576..0x3003f592): heightSize = viewsize; if (cg_letterbox_vmCvar.integer)
+// LETTERBOX (0x3003f576..0x3003f592): heightSize = viewsize; if (cg_letterbox.integer)
 //   heightSize = Q_rint((float)viewsize * 0.85f). The float const at 0x3007be84 is
 //   0.85000002 (== 0.85f). Q_rint (0x3006be3c) rounds ST0 to int in EAX; the
 //   FILD [ESP+0xc]/FMUL/CALL sequence pushes viewsize as the x87 argument.
@@ -97,7 +97,7 @@ void CG_CalcVrect(void)
 
     /* Vertical size follows the horizontal size, optionally letterboxed to 85%. */
     heightSize = widthSize;
-    if (cg_letterbox_vmCvar.integer) {
+    if (cg_letterbox.integer) {
         /* 0x3003f583: FILD widthSize; FMUL 0.85f with no intervening FSTP -- the
          * integer feeds the multiply directly (Class 4), so no (float) cast. */
         heightSize = coduo_fp_to_i32_extended(widthSize * 0.85f);

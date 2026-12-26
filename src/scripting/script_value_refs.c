@@ -48,7 +48,7 @@ float *AllocVectorCopy(const vec3_t value)
 void AddRefToVector(const float *vector)
 {
     if ((uintptr_t)vector - (uintptr_t)script_vectorLocalPoolBase >=
-        script_vectorLocalPoolByteCount) {
+        script_vectorPoolByteCount) {
         script_vector_storage_t *storage =
             SCRIPT_VECTOR_STORAGE_FROM_VALUE(vector);
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
@@ -67,7 +67,7 @@ void RemoveRefToVector(const float *vector)
     uintptr_t vectorPayload = (uintptr_t)vector;
 
     if (vectorPayload - (uintptr_t)script_vectorLocalPoolBase <
-        script_vectorLocalPoolByteCount) {
+        script_vectorPoolByteCount) {
         return;
     }
 

@@ -94,8 +94,8 @@ orientation_t *CFxBoltFrame_GetOrientation(cfx_bolt_frame_t *frame)
     if (frame->boltInfo.entityNum < 0) {
         return NULL;
     }
-    if (frame->lastSkeletonCacheKey != dobj_skelCacheKey) {
-        frame->lastSkeletonCacheKey = dobj_skelCacheKey;
+    if (frame->lastSkeletonCacheKey != com_skelTimeStamp) {
+        frame->lastSkeletonCacheKey = com_skelTimeStamp;
         if (FX_GetBoneOrientation(&frame->boltInfo,
                                   &frame->orientation) == qfalse) {
             frame->boltInfo.entityNum = FX_BOLT_UNBOUND;

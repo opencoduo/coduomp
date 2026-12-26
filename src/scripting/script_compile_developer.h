@@ -12,7 +12,7 @@ extern "C" {
 extern int32_t script_developerOpcodePatchCapacity;
 extern uint8_t **script_developerOpcodePatchTable;
 extern script_codepos_t
-    script_frameBackupCodepos[SCRIPT_FRAME_BACKUP_COUNT];
+    script_vmFrameBackup[SCRIPT_FRAME_BACKUP_COUNT];
 extern uint8_t script_frameBackupOpcode[SCRIPT_FRAME_BACKUP_COUNT];
 
 void EmitStatementList(scr_ast_list_t *block);

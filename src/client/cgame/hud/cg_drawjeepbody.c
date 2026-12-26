@@ -13,7 +13,7 @@
 //
 // This is the plainest member of the 0x30031cb0..0x30032042 HUD-tag draw family
 // (0x30031d50, 0x30031e20, 0x30031f70 are the siblings): same predicted-player and
-// entity gates, same cg_entities[] indexing, same `(cg_hudCompassSize_vmCvar.value-1)*112+rect.x`
+// entity gates, same cg_entities[] indexing, same `(cg_hudCompassSize.value-1)*112+rect.x`
 // horizontal slide, same trap_R_SetColor(color) / draw / trap_R_SetColor(NULL) bracket.
 // Where the siblings draw a rotated name string over a bone, this one draws a single
 // non-rotated quad (angle 0) with the caller's shader handle.
@@ -46,7 +46,7 @@
 //   PUSH slidX  =>  CG_DrawRotatedPic(slidX, rect[1], rect[2], rect[3], 0.0f, hShader).
 //
 // slidX float chain (0x30031cf1..0x30031d0c):
-//   FLD cg_hudCompassSize_vmCvar.value; FSUB 1.0f; FMUL 112.0f; FADD rect[0]; FSTP -> scratch(E-4)
+//   FLD cg_hudCompassSize.value; FSUB 1.0f; FMUL 112.0f; FADD rect[0]; FSTP -> scratch(E-4)
 //   0x3007bce0 = 1.0f, 0x3007c1e0 = 112.0f (verified from .rdata).
 //
 // Gate (all must hold, else the plain POP ECX; RET at 0x30031d4c):
@@ -96,7 +96,7 @@ void CG_DrawJeepBody(const rectDef_t *rect, int32_t hShader,
      * The slid X (0x3007bce0 = 1.0f, 0x3007c1e0 = 112.0f) is evaluated before the
      * color call in the machine code but is only consumed by the draw below. */
     float slidX = (float)(
-        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) * 112.0L +
+        ((WIDE_FLOAT)cg_hudCompassSize.value - 1.0L) * 112.0L +
         (WIDE_FLOAT)rect->x);
     trap_R_SetColor(color);
 

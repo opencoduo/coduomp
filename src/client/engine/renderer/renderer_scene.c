@@ -40,7 +40,7 @@ int32_t rendererVisibleModelWarningView;
 /* Original 0x04884da8. RE_RenderScene derives this persistent frame marker
  * from refdef bit 0x10; the backend clear path consumes it together with a
  * skybox-portal view. */
-qboolean rendererSkyboxPortalActive;
+qboolean drawskyboxportal;
 
 /* Source: CoDUOMP.exe 0x004e5c70..0x004e5cb0.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e5c70_004e5cb1.mcode.
@@ -284,8 +284,8 @@ void RE_RenderScene(const refdef_t *refdef)
 
     memcpy(&tr.refdef, refdef, sizeof(*refdef));
     if ((refdef->rdflags & RDF_SKYBOX_PORTAL) != 0)
-        rendererFogCount = 1;
-    rendererSkyboxPortalActive =
+        skyboxportal = 1;
+    drawskyboxportal =
         (refdef->rdflags & RDF_SKYBOX_PORTAL_ACTIVE) != 0;
 
     tr.refdef.floatTime =

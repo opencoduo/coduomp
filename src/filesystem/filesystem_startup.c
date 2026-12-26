@@ -63,7 +63,7 @@ void FS_Startup(const char *gameName)
     /* The misspelled cvar name is stock behavior: CoDUOMP.exe RVA 0x308ee
      * registers the string at RVA 0x194644. Preserve the spelling for
      * compatibility with existing commands and configurations. */
-    fs_ignoreLocalized = Cvar_Get(
+    fs_skipLocalized = Cvar_Get(
         "fs_ignoreLozalized", "0",
         CVAR_LATCH | CVAR_CHEAT);
 
@@ -147,7 +147,7 @@ void FS_InitFilesystem(void)
                sizeof(lastValidBase));
     Q_strncpyz(lastValidGame, fs_game->string,
                sizeof(lastValidGame));
-    memset(fs_gameDirVar, 0, sizeof(fs_gameDirVar));
+    memset(fs_levelgamedir, 0, sizeof(fs_levelgamedir));
 }
 
 /* Source: CoDUOMP.exe 0x00430cf0..0x00430e40.

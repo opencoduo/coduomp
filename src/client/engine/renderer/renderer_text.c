@@ -38,7 +38,7 @@ static const float r_textColorByteScale = 255.0f; /* 0x437f0000 */
 
 /* Original 0x0387ba90..0x0387be8f. R_Text_GetConsoleString deliberately
  * returns this shared scratch buffer rather than caller-owned storage. */
-static char rendererConsoleTextBuffer[MAX_STRING_CHARS];
+static char consoleTextBuffer[MAX_STRING_CHARS];
 
 /* Source: CoDUOMP.exe 0x004e9470..0x004e9735.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e9470_004e9736.mcode.
@@ -183,10 +183,10 @@ static qboolean R_Text_GetConsoleString(const uint16_t *encoded,
     qboolean stoppedAtIcon = qfalse;
     qboolean outputFull = qfalse;
 
-    *outText = rendererConsoleTextBuffer;
+    *outText = consoleTextBuffer;
     if (*remainingCount > MAX_STRING_CHARS - 1)
         *remainingCount = MAX_STRING_CHARS - 1;
-    rendererConsoleTextBuffer[0] = '\0';
+    consoleTextBuffer[0] = '\0';
 
     while (sourceIndex < *remainingCount) {
         const uint16_t codeUnit = encoded[sourceIndex];
@@ -199,7 +199,7 @@ static qboolean R_Text_GetConsoleString(const uint16_t *encoded,
                 ++sourceIndex;
                 continue;
             }
-            rendererConsoleTextBuffer[outputIndex] = (char)value;
+            consoleTextBuffer[outputIndex] = (char)value;
         } else if (control == R_CONSOLE_ICON_RED ||
                    control == R_CONSOLE_ICON_WIDTH ||
                    control == R_CONSOLE_ICON_HEIGHT ||
@@ -230,11 +230,11 @@ static qboolean R_Text_GetConsoleString(const uint16_t *encoded,
                 ++sourceIndex;
                 continue;
             }
-            rendererConsoleTextBuffer[outputIndex++] = '^';
-            rendererConsoleTextBuffer[outputIndex++] =
+            consoleTextBuffer[outputIndex++] = '^';
+            consoleTextBuffer[outputIndex++] =
                 (char)(control + '0');
             currentColorCode = control;
-            rendererConsoleTextBuffer[outputIndex] = (char)value;
+            consoleTextBuffer[outputIndex] = (char)value;
         }
 
         if (value == ' ') {
@@ -247,9 +247,9 @@ static qboolean R_Text_GetConsoleString(const uint16_t *encoded,
         ++sourceIndex;
     }
 
-    rendererConsoleTextBuffer[outputIndex] = '\0';
+    consoleTextBuffer[outputIndex] = '\0';
     if (trailingSpaceStart >= 0)
-        rendererConsoleTextBuffer[trailingSpaceStart] = '\0';
+        consoleTextBuffer[trailingSpaceStart] = '\0';
 
     if (sourceIndex == *remainingCount)
         *outNext = NULL;

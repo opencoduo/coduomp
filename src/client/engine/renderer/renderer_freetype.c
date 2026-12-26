@@ -15,11 +15,11 @@
 void R_DoneFreeType(void)
 {
     registeredFontCount = 0;
-    rendererAsianFontLoaded = qfalse;
+    asianFontLoaded = qfalse;
 }
 
 void R_InitFreeType(void)
 {
     registeredFontCount = 0;
-    rendererAsianFontLoaded = qfalse;
+    asianFontLoaded = qfalse;
 }

@@ -11,14 +11,14 @@ extern "C" {
 #endif
 
 extern uint16_t *script_variableToObjectId;
-extern uint16_t *script_objectIdToVariable;
+extern uint16_t *script_idMap;
 extern uint16_t script_savedObjectCount;
 extern uint8_t *script_serializationCursor;
 
-extern uint16_t script_levelHandle;
-extern uint16_t script_gameHandle;
+extern uint16_t script_levelObject;
+extern uint16_t script_gameObject;
 /* Variable whose value is the script language's special `anim` array. */
-extern uint16_t script_animArrayHandle;
+extern uint16_t script_animObject;
 extern uint16_t script_pauseArrayHandle;
 
 void WriteByte(uint8_t value);

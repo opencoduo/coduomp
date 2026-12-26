@@ -48,5 +48,5 @@ fontInfo_t *Text_GetFont(int32_t font, float scale)
 // Exact same-module PPC symbol: Text_SetActiveFont.
 void Text_SetActiveFont(int32_t font)
 {
-    ui_activeFont = font;
+    activeFontIdx = font;
 }

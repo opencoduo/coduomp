@@ -14,15 +14,15 @@ enum {
     SCRIPT_SAVED_SOURCE_FILE_COUNT_NONE = -1
 };
 
-extern int32_t script_runtimeDebugReportFlag;
-extern int32_t script_codegenMode;
+extern int32_t script_debugReportMode;
+extern int32_t script_codegenState;
 extern uint8_t *script_codeLastOpcodePos;
 extern uint8_t *script_codeBase;
 extern size_t script_codeSize;
 extern uint8_t *script_codeEnd;
 extern uint8_t *script_developerOpBuffer;
-extern uint8_t *script_codeRelocationStart;
-extern uint8_t *script_codeRelocationEnd;
+extern uint8_t *script_codeTransferBase;
+extern uint8_t *script_codeTransferEnd;
 
 extern const char *script_sourcePos;
 extern const char *script_sourceFilename;
@@ -31,7 +31,7 @@ extern uint32_t script_sourceFileCapacity;
 extern script_source_file_record_t *script_sourceFiles;
 extern int32_t script_savedSourceFileCount;
 extern script_saved_source_file_t *script_savedSourceFiles;
-extern uint32_t script_sourcePosCountForLastCodePos;
+extern uint32_t script_sourceCodePosCount;
 extern uint8_t *script_sourcePosLastCodePos;
 extern uint32_t *script_sourcePosPool;
 extern uint32_t script_sourcePosPoolCapacity;
@@ -40,7 +40,7 @@ extern uint32_t
     script_sourcePosTableCapacity[SCRIPT_SOURCE_POS_TABLE_COUNT];
 extern uint32_t script_sourcePosTableCount[SCRIPT_SOURCE_POS_TABLE_COUNT];
 extern script_source_pos_record_t
-    *script_sourcePosTables[SCRIPT_SOURCE_POS_TABLE_COUNT];
+    *script_sourcePosTableBuffers[SCRIPT_SOURCE_POS_TABLE_COUNT];
 
 qboolean ScriptCode_IsLoadedCodePos(const uint8_t *codePos);
 qboolean Scr_IsInDeveloperOpcodeMemory(const uint8_t *codePos);

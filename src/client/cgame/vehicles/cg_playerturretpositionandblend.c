@@ -81,7 +81,7 @@ _Static_assert(offsetof(weaponInfo_t, animHorRotateInc) == 0x48c, "weaponInfo_t.
  * not the 10-bit "none" sentinel. Proven at 0x30033b7e/0x30033b87. */
 enum { CG_TURRET_FIRST_VEHICLE_ENTITYNUM = MAX_CLIENTS_IN_SNAPSHOT };
 
-/* cg_debuganim_vmCvar.integer (0x3052efec) exact verbosity at which the blended
+/* cg_debuganims.integer (0x3052efec) exact verbosity at which the blended
  * barrel angles are NOT written back (a debug freeze). Proven at 0x30034323
  * (CMP,0x5; JZ skip). */
 enum { CG_ANIMDEBUG_FREEZE_TURRET = 5 };
@@ -626,7 +626,7 @@ void CG_PlayerTurretPositionAndBlend(centity_t *player)
             MatrixMultiply43(&barrelAxis, &aimTransform, &composedAxis);
             AxisToAngles(composedAxis.axis, player->lerpAngles);
 
-            if (cg_debuganim_vmCvar.integer == CG_ANIMDEBUG_FREEZE_TURRET) {
+            if (cg_debuganims.integer == CG_ANIMDEBUG_FREEZE_TURRET) {
                 return;
             }
 

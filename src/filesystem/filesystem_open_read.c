@@ -164,10 +164,10 @@ int32_t FS_FOpenFileRead_Internal(const char *qpath, int32_t *handle,
             fileInPack_t *const firstPackFile =
                 pack != NULL ? pack->hashTable[hash] : NULL;
             if (pack != NULL && firstPackFile != NULL) {
-                Q_strncpyz(fs_gameDirVar, pack->pakGamename,
+                Q_strncpyz(fs_levelgamedir, pack->pakGamename,
                            FS_PACK_NAME_SIZE);
             } else if (search->dir != NULL) {
-                Q_strncpyz(fs_gameDirVar, search->dir->gamedir,
+                Q_strncpyz(fs_levelgamedir, search->dir->gamedir,
                            FS_PACK_NAME_SIZE);
             }
         }

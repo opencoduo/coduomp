@@ -6,9 +6,9 @@
 #include "xanim_compat.h"
 
 extern int32_t xanim_evalPartCount;
-extern uint32_t xanim_evalPartBits[DOBJ_PART_BITSET_WORD_COUNT];
-extern uint32_t xanim_evalSkipBits[DOBJ_PART_BITSET_WORD_COUNT];
-extern uint8_t xanim_evalLeafOutputMode;
+extern uint32_t xanim_usedBits[DOBJ_PART_BITSET_WORD_COUNT];
+extern uint32_t xanim_ignoreBits[DOBJ_PART_BITSET_WORD_COUNT];
+extern uint8_t xanim_leafOutputMode;
 extern int32_t xanim_evalPoolWeightSelector;
 
 void TransformToQuatRefFrame(const vec2_t rotation, vec2_t vector);

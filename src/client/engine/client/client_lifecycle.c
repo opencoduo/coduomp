@@ -118,10 +118,10 @@ cvar_t *m_filter;                   /* 0x04e1996c */
 cvar_t *cl_motdString;              /* 0x04df96a4 */
 cvar_t *cl_ingame;                  /* 0x04e19954 */
 cvar_t *cl_waitForFire;             /* 0x04dc882c */
-cvar_t *cl_updateAvailable;         /* 0x04e1997c */
-cvar_t *cl_updateFiles;             /* 0x04dc8828 */
-cvar_t *cl_updateOldVersion;        /* 0x04e19988 */
-cvar_t *cl_updateVersion;           /* 0x04e19970 */
+cvar_t *cl_updateavailable;         /* 0x04e1997c */
+cvar_t *cl_updatefiles;             /* 0x04dc8828 */
+cvar_t *cl_updateoldversion;        /* 0x04e19988 */
+cvar_t *cl_updateversion;           /* 0x04e19970 */
 cvar_t *cl_serverLoadMap;           /* 0x04958190 */
 cvar_t *cl_serverLoadGameType;      /* 0x04e19940 */
 cvar_t *cl_serverLoadWaiting;       /* 0x04e19944 */
@@ -301,11 +301,11 @@ void CL_Disconnect(qboolean showMainMenu)
         (void)Cvar_Set2("cl_downloadName", "", qtrue);
     }
 
-    cl_updateStarted = qfalse;
+    autoupdateStarted = qfalse;
     /* 0x00410a78 clears the standalone update filename at 0x04ad3d00.
      * Preserve cls.serverName so a disconnected WWW download can reconnect
      * to the server that supplied it. */
-    cl_updateFileName[0] = '\0';
+    autoupdateFilename[0] = '\0';
 
     if (clc.demoFile != 0) {
         FS_FCloseFile(clc.demoFile);
@@ -1560,12 +1560,12 @@ void CL_Init(void)
     fx_debugBolt = Cvar_Get("fx_debugBolt", "0", CVAR_CHEAT);
     fx_count = Cvar_Get("fx_count", "0", CVAR_CHEAT);
 
-    cl_updateAvailable =
+    cl_updateavailable =
         Cvar_Get("cl_updateavailable", "0", CVAR_ROM);
-    cl_updateFiles = Cvar_Get("cl_updatefiles", "", CVAR_ROM);
-    cl_updateOldVersion =
+    cl_updatefiles = Cvar_Get("cl_updatefiles", "", CVAR_ROM);
+    cl_updateoldversion =
         Cvar_Get("cl_updateoldversion", "", CVAR_ROM);
-    cl_updateVersion =
+    cl_updateversion =
         Cvar_Get("cl_updateversion", "", CVAR_ROM);
     cl_serverLoadMap =
         Cvar_Get("cl_serverloadmap", "", CVAR_ROM);
@@ -1634,8 +1634,8 @@ void CL_Init(void)
         "localizeSoundAliasFiles", Com_WriteLocalizedSoundAliasFiles);
     Cmd_AddCommand("vsay", CL_Vsay_f);
 
-    cls_autoupdateServerResolved = qfalse;
-    cl_updateStarted = qfalse;
+    autoupdateChecked = qfalse;
+    autoupdateStarted = qfalse;
     (void)Cvar_Get("cl_noautoupdate", CL_NOAUTOUPDATE_DEFAULT_TEXT,
                    CVAR_ROM);
     cvar_t *const noAutoUpdate = Cvar_FindVar("cl_noautoupdate");

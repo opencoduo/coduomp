@@ -536,7 +536,7 @@ extern cgame_syscall_t cgame_syscall_vector;
 #endif
 
 /*
- * cg_trapStringBufferA/B (0x30538600 / 0x30538700) — two adjacent global string
+ * cg_trapStringBuffer1/B (0x30538600 / 0x30538700) — two adjacent global string
  * buffers filled by strcpy in FUN_30002470 (0x3002ea34 copies into A, 0x3002ea56
  * copies into B) and passed by address to the CG_R_TEXT_PAINT emitter family: the twin
  * at 0x30031940 forwards A, the twin at 0x30031a00 forwards B. Sized 0x100 (256)
@@ -545,7 +545,7 @@ extern cgame_syscall_t cgame_syscall_vector;
  * unresolved; named by their proven role as the trap-54 string arguments.
  */
 enum { CG_HUD_STRING_BUFFER_SIZE = 256 };
-extern char cg_trapStringBufferA[CG_HUD_STRING_BUFFER_SIZE]; /* 0x30538600 */
+extern char cg_trapStringBuffer1[CG_HUD_STRING_BUFFER_SIZE]; /* 0x30538600 */
 extern char cg_trapStringBufferB[CG_HUD_STRING_BUFFER_SIZE]; /* 0x30538700 */
 
 /* Code-referenced owned data. */
@@ -2300,7 +2300,7 @@ extern cgWeaponInfo_t cg_weapons[MAX_WEAPONS];
  * nonzero, insult/taunt/praise/gauntlet voice-chat categories are suppressed. The old
  * owner-tag bg_canitembegrabbed came from a rejected size-match name. */
 
-/* 0x30421d2c is cg_scoreboardScrollStep_vmCvar.integer. The cvar table registers
+/* 0x30421d2c is cg_scoreboardScrollStep.integer. The cvar table registers
  * `cg_scoreboardScrollStep` with default "3" and the engine updates this mirror
  * through the registered vmCvar_t pointer. CG_KeyEvent/CG_NextWeapon_f subtract
  * it from cg.scoreboardScrollPos; CG_ScrollScoreboardDown/CG_PrevWeapon_f add it.
@@ -2311,7 +2311,7 @@ extern cgWeaponInfo_t cg_weapons[MAX_WEAPONS];
 /* 0x30422064..0x3044028b are fields of cgDC (+0x104..+0x1e32b), not independent globals. */
 /* 0x3044034c .data refs=21: the local player's currently-selected weapon index,
  * used engine-wide as an index into bg_weaponInfos (e.g. CG_FinishWeaponChange
- * 0x30047390 reads bg_weaponInfos[cg_weaponSelect_vmCvar.integer]->altWeapon; the weapon-select
+ * 0x30047390 reads bg_weaponInfos[cg_weaponSelect.integer]->altWeapon; the weapon-select
  * iterators 0x30046bb0/0x30047820/0x300478a0/0x30047960 read it likewise). The
  * mechanical owner=vectordistance2d label is a first-touch artifact and wrong.
  * Name provisional-by-role; no cgame writer is visible in this DLL (engine- or
@@ -3355,7 +3355,7 @@ extern vmCvar_t pmove_msec;
  * by any weapon-rechamber code); corrected here. Exact original cvar name inferred
  * from the paired CG_DrawSnapshot behavior; modeled as an int gate. */
 
-/* 0x30450dac .data refs=3 width=4. cg_voiceSpriteTime_vmCvar.integer: the voice-chat icon
+/* 0x30450dac .data refs=3 width=4. cg_voiceSpriteTime.integer: the voice-chat icon
  * display duration CG_PlayVoiceChat (0x30039ff0) adds to cg.time (added once for the
  * default icon, doubled otherwise). Engine/externally initialized; exact CoD source
  * symbol unresolved so the address suffix is retained. (owner label
@@ -3383,7 +3383,7 @@ extern vmCvar_t pmove_msec;
  * (TEST EAX,EAX / JZ) when this is zero, otherwise issues the trap-0x1d draw at
  * screen (135,425). Referenced by exactly one site (0x3001b0f1, this read) and
  * never written anywhere in this DLL, so its value is engine/loader-provided (a
- * cached cvar/visibility flag, sibling to developer_vmCvar.integer used by the adjacent
+ * cached cvar/visibility flag, sibling to cg_developer.integer used by the adjacent
  * debug-draw cluster). Exact source name unresolved; named by proven boolean-gate
  * role. The mechanical owner=sp_script_origin label is a size-match artifact
  * (rejected). Retyped uint32_t -> int32_t: tested as a plain boolean int. */
@@ -3398,12 +3398,12 @@ extern vmCvar_t pmove_msec;
  * nonzero enables change detection, zero forces cg_stanceHintChangeTime=-1. No writer
  * in exported code; role name, exact source name unresolved. Old owner label wrong. */
 
-/* 0x30451b2c .data — cl_languagewarningsaserrors_vmCvar.integer: when nonzero, a failed string
+/* 0x30451b2c .data — cg_languagewarningsaserrors.integer: when nonzero, a failed string
  * translation is a fatal BG_AnimParseError(7, ...) rather than a Com_Printf warning. Read
  * (never written) by all four cgame translate helpers — CG_GetTranslatedVoiceChat-
  * String (0x3003a174), CG_SafeTranslateString_Internal (0x3002d707), FUN_300310b0 (0x30031108),
  * FUN_300435d0 (0x30044773) — inside the branch already gated by
- * cl_languagewarnings_vmCvar.integer. It is a cvar-integer snapshot initialized elsewhere;
+ * cg_languagewarnings.integer. It is a cvar-integer snapshot initialized elsewhere;
  * the exact cvar name is unresolved, so this is a provisional role name. */
 
 /* 0x30451c48 .data — cg_hudDamageIconWidth_vmCvar.value: the full width (in virtual 640x480 units)
@@ -3434,7 +3434,7 @@ extern vmCvar_t pmove_msec;
  * the name "cg_objectiveText"; CG_DrawObjectiveInfo reads its string
  * field at +0x10 (0x30452310). */
 extern vmCvar_t cg_objectiveText;
-/* 0x30452428: cg_crosshairAlpha_vmCvar.value (vmCvar_t at 0x30452420,
+/* 0x30452428: cg_crosshairAlpha.value (vmCvar_t at 0x30452420,
  * cg_cvarTable[42] "cg_crosshairAlpha"). Read across the 0x30019xxx HUD/3D-view
  * cluster: CG_DrawTurretCrossHair (0x30019c21) FLDs it and skips the icon draw when
  * it is < 0.01f (FCOMP against 0.01f, JNP-on-less), and CG_DrawCrosshair
@@ -3455,7 +3455,7 @@ extern vmCvar_t cg_objectiveText;
  * Supersedes the mechanical g_data_cg_interpolateentityposition_3045266c (whose
  * owner label was the exporter's wrong size-guess first-toucher). */
 /* View-weapon draw mode: 0 hides, 2 forces, 1 hides behind an active ADS overlay. */
-/* 0x30452aec .data — cl_languagewarnings_vmCvar.integer: when zero, a failed string
+/* 0x30452aec .data — cg_languagewarnings.integer: when zero, a failed string
  * translation is silently returned as a plain copy of the input; when nonzero, the
  * translate helpers emit a "Could not translate ..." warning/error and return an
  * "^1UNLOCALIZED(^7...^1)^7" decorated placeholder. Read (never written) by all
@@ -3551,13 +3551,13 @@ extern itemInfo_t cg_items[256];
  * .text. Type repaired uint32_t->float; the mechanical owner=menus_open label was a
  * first-toucher/size-guess artifact (0x30048260 is a tracer builder, not a menu
  * opener). Exact source cvar name unresolved; role name kept. */
-/* 0x30455908 .data refs=2 — cg_tracerchancelmg_vmCvar.value: per-shot tracer spawn probability
+/* 0x30455908 .data refs=2 — cg_tracerChanceLMG.value: per-shot tracer spawn probability
  * [0..1] for the "mode A" ammo types (LMG/HMG/UMG). CG_BulletTrajectoryEffects
  * (0x30048d60) overrides its default chance with this when
  * bg_weaponInfos[weapon]->ammoType is 3/4/5. Read (never written) as a float; type
  * repaired uint32_t->float. owner=cg_drawplayerstance was only its first toucher.
  * Exact CoD source name unproven; role name from CG_BulletTrajectoryEffects. */
-/* 0x30455fc8: cg_crosshairAlphaMin_vmCvar.value (vmCvar_t at 0x30455fc0,
+/* 0x30455fc8: cg_crosshairAlphaMin.value (vmCvar_t at 0x30455fc0,
  * cg_cvarTable[43] "cg_crosshairAlphaMin"). CG_DrawCrosshair (0x3001a239) clamps
  * the side-reticle alpha up to it. The old owner=veh_playercollision label was
  * that consumer's size-guess mislabel; not a standalone global. */
@@ -3568,8 +3568,8 @@ extern itemInfo_t cg_items[256];
  * owner=cg_drawplayerstance was only its first toucher. Exact CoD source name unproven;
  * role name from CG_BulletTrajectoryEffects. */
 
-/* 0x3045632c: cg_norender_vmCvar.integer.integer. Proven by the cvar-table entry at
- * 0x30085880 (vmCvar 0x30456320, name 0x30078f60 "cg_norender_vmCvar.integer"). It trims
+/* 0x3045632c: cg_norender.integer.integer. Proven by the cvar-table entry at
+ * 0x30085880 (vmCvar 0x30456320, name 0x30078f60 "cg_norender.integer"). It trims
  * prediction input in CG_PredictPlayerState_Internal and suppresses scene work
  * in CG_DrawActiveFrame. */
 
@@ -3582,9 +3582,9 @@ extern itemInfo_t cg_items[256];
 
 /* 0x30456568 .data refs=6 width=4 first=0x30016a70 owner=cg_asset_parse.
  * Type repaired uint32_t->float. CG_DrawPlayerCompassPointers (0x3002fe70) reads it as the
- * objective-pointer size scale at the max-size distance (cg_hudCompassMinRange_vmCvar.value). */
+ * objective-pointer size scale at the max-size distance (cg_hudCompassMinRange.value). */
 
-/* 0x304567ac (.data): cg_letterbox_vmCvar.integer - a boolean gate that, when nonzero,
+/* 0x304567ac (.data): cg_letterbox.integer - a boolean gate that, when nonzero,
  * shrinks the vertical view size to 85% of the horizontal size, producing a
  * letterbox/cinematic crop. Read (only, refs=1) by CG_CalcVrect (0x3003f510):
  * if set, height uses Q_rint(viewsize * 0.85) instead of viewsize. Its writer is
@@ -3630,7 +3630,7 @@ extern itemInfo_t cg_items[256];
  * reticle is re-centered (x=0) at the ADS vertical offset. The old
  * owner=veh_playercollision label was that consumer's size-guess mislabel. */
 
-/* 0x3045776c .data — cg_hudDamageIconInScope_vmCvar.integer: a gate consulted by
+/* 0x3045776c .data — cg_hudDamageIconInScope.integer: a gate consulted by
  * CG_DrawDamageDirectionIndicators (0x3001a9bf) only when the ADS/scope overlay is active. If
  * the aim-down-sight overlay is up (CG_GetWeapReticleZoom != 0) but this is zero, the
  * function bails without drawing; otherwise it projects the aim point to screen
@@ -3692,7 +3692,7 @@ extern vmCvar_t cg_debugProneCheck;
 extern vmCvar_t cl_serverloadgametype;
 /* 0x30458bac .data refs=4 width=4 first=0x30018ff3 owner=cmd_veh_fireturret */
 
-/* 0x30458ccc .data refs=1: cg_dumpAnims_vmCvar.integer — a special entity/client index
+/* 0x30458ccc .data refs=1: cg_dumpAnims.integer — a special entity/client index
  * whose DObj CG_AddPacketEntities (0x3001f810) finalizes once per frame after the
  * main entity loops. It reads the index, requires 0 <= index < 0x400 (MAX_GENTITIES)
  * and the draw-inhibit gate cg_paused.integer == 0, then fetches its DObj handle via
@@ -4408,7 +4408,7 @@ typedef struct cg_s {
     int32_t scoreFadeTime;
     /* 0x3048a560 .data refs=13 width=4 first=0x300327c3; resolved as the scoreboard
      * scroll position (top line offset). CG_KeyEvent (0x30032780) decrements it by
-     * cg_scoreboardScrollStep_vmCvar.integer on scroll-up (clamped to >= 0); the scroll-down helper
+     * cg_scoreboardScrollStep.integer on scroll-up (clamped to >= 0); the scroll-down helper
      * (0x30037e60) increments it (clamped to line-count-1). Signed int. */
     int32_t scoreboardScrollPos;
     /* 0x3048a564 .data refs=6 width=4 first=0x300370a2 — cg.scoreboardOverflowed: the
@@ -5014,7 +5014,7 @@ _Static_assert(offsetof(cg_t, shellShockDuration) == 0x32ec0, "cg.shellShockDura
 _Static_assert(offsetof(cg_t, adsViewErrorLatched) == 0x32ec4, "cg.adsViewErrorLatched at 0x3048c004");
 #endif
 
-/* 0x3048c030 RESOLVED: cg_crosshairNoGun_vmCvar.string (+0x10 of the vmCvar at
+/* 0x3048c030 RESOLVED: cg_crosshairNoGun.string (+0x10 of the vmCvar at
  * 0x3048c020, cg_cvarTable entry 45 "cg_crosshairNoGun", default
  * "gfx/reticle/hud@center_ads.tga"). CG_DrawCrosshair (0x3001a007,
  * PUSH 0x3048c030) registers that cvar's string as the ADS-transition overlay
@@ -5024,7 +5024,7 @@ _Static_assert(offsetof(cg_t, adsViewErrorLatched) == 0x32ec4, "cg.adsViewErrorL
 /* 0x3048c14c .data refs=1 width=4 first=0x3002b370 owner=trap_syscall_3 */
 /* 0x3048c268 .data — moving-tracer width/scale for tracer mode B (the default,
  * selected when localEntity_t.leFlags != LEF_TRACER_MODE_A). Float twin of
- * cg_tracerwidthlmg_vmCvar.value; read (never written) by CG_AddMovingTracer
+ * cg_tracerwidthLmg.value; read (never written) by CG_AddMovingTracer
  * (0x3002ab00) and the sibling builders 0x30048460 / 0x30048a00 as the tracer
  * poly width multiplier. No observed writer in this DLL (cvar-like). Type
  * repaired uint32_t->float; owner=pm_switchifempty size-guess dropped; exact
@@ -5033,10 +5033,10 @@ _Static_assert(offsetof(cg_t, adsViewErrorLatched) == 0x32ec4, "cg.adsViewErrorL
 /* 0x3048c458 .data refs=1 width=4 first=0x30048eda owner=registeritem */
 
 /* 0x3048c4a8 .data refs=31 width=4 first=0x300167e5.
- * RESOLVED (role): cg_hudCompassSize_vmCvar.value — a float animation fraction in the HUD/cursor
+ * RESOLVED (role): cg_hudCompassSize.value — a float animation fraction in the HUD/cursor
  * draw cluster. Read-only in the exported code (FLD/FMUL only, never stored here) and
  * used as a normalized slide/scale factor: the tag/render family and the weapon-select
- * draws compute a horizontal screen offset with the idiom `(cg_hudCompassSize_vmCvar.value - 1.0f)
+ * draws compute a horizontal screen offset with the idiom `(cg_hudCompassSize.value - 1.0f)
  * * 112.0f + rect.x` (0x30031cf1, 0x30031db4, 0x30031ecc, 0x30031feb, 0x3002fe82) and
  * FMUL by it as a scale elsewhere (0x30016a7e, 0x3002f91b, 0x300302db). Set by the
  * asset/init path (owner=cg_asset_parse, its first toucher; no writer in the exported
@@ -5109,7 +5109,7 @@ _Static_assert(offsetof(cg_t, adsViewErrorLatched) == 0x32ec4, "cg.adsViewErrorL
  * handler). The shared vmCvar_t definition is included above, so the typed
  * object can be declared here; storage is defined in globals.c. */
 extern vmCvar_t cg_viewsize;
-/* 0x3052efec .data: cg_debuganim_vmCvar.integer -- integer debug level for the animation
+/* 0x3052efec .data: cg_debuganims.integer -- integer debug level for the animation
  * subsystem (a cvar mirror). BG_SetNewAnimation (0x30003a90) prints its
  * "Anim-%s: %i, %s, (blend time) %i" trace when this == 1; sibling sites compare
  * it against 2 (0x3000421f) and 5 (0x30034323) for higher verbosity. Supersedes
@@ -5153,7 +5153,7 @@ extern vmCvar_t cg_viewsize;
  * readers test it as a plain boolean int and skip developer-only work when zero:
  * Com_DPrintf (0x3002b482: TEST EAX,EAX / JZ skips the whole format+print) and a
  * debug-draw path at 0x3001b07c. This is the cached integer value of the Quake3
- * `developer` cvar (developer->integer). Named developer_vmCvar.integer; the exact cvar
+ * `developer` cvar (developer->integer). Named cg_developer.integer; the exact cvar
  * registration string is not reconstructed here but the dev-gate role is proven. */
 /* 0x3052fb28 .data refs=1 width=4 first=0x30044e31 owner=setclientviewangle */
 /* 0x3052fc4c .data refs=1 width=4 first=0x3001a5ce owner=pm_jumpforsurface */
@@ -5185,7 +5185,7 @@ extern vmCvar_t cg_viewsize;
 /* 0x30530428 .data refs=1 width=4 first=0x30044eb5 owner=setclientviewangle */
 /* 0x30530668 .data — moving-tracer length for tracer mode B (the default,
  * selected when localEntity_t.leFlags != LEF_TRACER_MODE_A). Float twin of
- * cg_tracerlengthlmg_vmCvar.value; read (never written) by CG_AddMovingTracer
+ * cg_tracerLengthLMG.value; read (never written) by CG_AddMovingTracer
  * (0x3002ab00) as the VectorMA march distance, and by the sibling builders
  * 0x300482f1 / 0x30048a3e. No observed writer in this DLL (cvar-like). Type
  * repaired uint32_t->float; owner=pm_switchifempty size-guess dropped; exact
@@ -5235,7 +5235,7 @@ extern char cg_hudEmitScratch[CG_HUD_STRING_BUFFER_SIZE];
  * Supersedes the mechanical owner=script_func_precacheheadicon label. Exact source
  * name unresolved; named by proven bound role. */
 extern int32_t cg_hudEmitCount; /* 0x305385e0 */
-/* 0x30538600 is cg_trapStringBufferA[256], declared above near cgame_syscall;
+/* 0x30538600 is cg_trapStringBuffer1[256], declared above near cgame_syscall;
  * the mechanical uint32_t alias here was superseded (the datum is a NUL-terminated
  * strcpy destination, not a 4-byte immediate) — do not re-add a second symbol. */
 /* 0x30538700 .data refs=1 width=imm first=0x30031a28 owner=bg_playanimname */
@@ -5648,38 +5648,38 @@ extern vmCvar_t cg_drawGun;
 extern vmCvar_t cg_cursorHints_vmCvar;
 extern vmCvar_t cg_hintFadeTime_vmCvar;
 extern vmCvar_t cg_fov;
-extern vmCvar_t cg_letterbox_vmCvar;
+extern vmCvar_t cg_letterbox;
 extern vmCvar_t cg_stereoSeparation;
 extern vmCvar_t cg_shadows;
 extern vmCvar_t cg_draw2D;
 extern vmCvar_t cg_drawStatus;
 extern vmCvar_t cg_drawFPS;
-extern vmCvar_t cg_drawSoundOverlay_vmCvar;
-extern vmCvar_t cg_drawScriptUsage_vmCvar;
-extern vmCvar_t cg_drawShader_vmCvar;
+extern vmCvar_t cg_drawSoundOverlay;
+extern vmCvar_t cg_drawScriptUsage;
+extern vmCvar_t cg_drawShader;
 extern vmCvar_t cg_drawSnapshot;
 extern vmCvar_t cg_drawCrosshair;
 extern vmCvar_t cg_drawCrosshairNames_vmCvar;
-extern vmCvar_t sv_night_vmCvar;
+extern vmCvar_t cg_night;
 extern vmCvar_t cg_hudAlpha_vmCvar;
-extern vmCvar_t cg_hudCompassSize_vmCvar;
-extern vmCvar_t cg_hudCompassMaxRange_vmCvar;
-extern vmCvar_t cg_hudCompassMinRange_vmCvar;
+extern vmCvar_t cg_hudCompassSize;
+extern vmCvar_t cg_hudCompassMaxRange;
+extern vmCvar_t cg_hudCompassMinRange;
 extern vmCvar_t cg_hudCompassMinRadius_vmCvar;
 extern vmCvar_t cg_hudCompassSpringyPointers_vmCvar;
 extern vmCvar_t cg_hudObjectiveMinHeight_vmCvar;
 extern vmCvar_t cg_hudObjectiveMaxHeight_vmCvar;
-extern vmCvar_t cg_hudObjectiveMaxRange_vmCvar;
+extern vmCvar_t cg_hudObjectiveMaxRange;
 extern vmCvar_t cg_hudObjectiveMinAlpha_vmCvar;
 extern vmCvar_t cg_hudStanceHintPrints_vmCvar;
 extern vmCvar_t cg_hudDamageIconWidth_vmCvar;
 extern vmCvar_t cg_hudDamageIconHeight_vmCvar;
 extern vmCvar_t cg_hudDamageIconOffset_vmCvar;
 extern vmCvar_t cg_hudDamageIconTime_vmCvar;
-extern vmCvar_t cg_hudDamageIconInScope_vmCvar;
-extern vmCvar_t cg_weaponSelect_vmCvar;
-extern vmCvar_t cg_crosshairAlpha_vmCvar;
-extern vmCvar_t cg_crosshairAlphaMin_vmCvar;
+extern vmCvar_t cg_hudDamageIconInScope;
+extern vmCvar_t cg_weaponSelect;
+extern vmCvar_t cg_crosshairAlpha;
+extern vmCvar_t cg_crosshairAlphaMin;
 extern vmCvar_t cg_crosshairDynamic_vmCvar;
 extern vmCvar_t cg_brass_vmCvar;
 extern vmCvar_t cg_marks_vmCvar;
@@ -5704,12 +5704,12 @@ extern vmCvar_t cg_nopredict;
 extern vmCvar_t cg_showmiss;
 extern vmCvar_t cg_footsteps_vmCvar;
 extern vmCvar_t cg_tracerChance;
-extern vmCvar_t cg_tracerchancelmg_vmCvar;
-extern vmCvar_t cg_tracerSpeed_vmCvar;
+extern vmCvar_t cg_tracerChanceLMG;
+extern vmCvar_t cg_tracerSpeed;
 extern vmCvar_t cg_tracerLength;
 extern vmCvar_t cg_tracerWidth;
-extern vmCvar_t cg_tracerlengthlmg_vmCvar;
-extern vmCvar_t cg_tracerwidthlmg_vmCvar;
+extern vmCvar_t cg_tracerLengthLMG;
+extern vmCvar_t cg_tracerwidthLmg;
 extern vmCvar_t cg_thirdPersonRange;
 extern vmCvar_t cg_thirdPersonAngle;
 extern vmCvar_t cg_thirdPerson_vmCvar;
@@ -5719,24 +5719,24 @@ extern vmCvar_t cg_stats;
 extern vmCvar_t pmove_fixed;
 extern vmCvar_t cl_stanceTemp_vmCvar;
 extern vmCvar_t cg_noTaunt;
-extern vmCvar_t cg_voiceSpriteTime_vmCvar;
+extern vmCvar_t cg_voiceSpriteTime;
 extern vmCvar_t cg_teamChatsOnly;
 extern vmCvar_t cg_noVoiceChats_vmCvar;
 extern vmCvar_t cg_noVoiceText_vmCvar;
 extern vmCvar_t cg_paused;
 extern vmCvar_t cg_synchronousClients;
-extern vmCvar_t cg_norender_vmCvar;
-extern vmCvar_t cg_dumpAnims_vmCvar;
-extern vmCvar_t developer_vmCvar;
+extern vmCvar_t cg_norender;
+extern vmCvar_t cg_dumpAnims;
+extern vmCvar_t cg_developer;
 extern vmCvar_t con_minicon_vmCvar;
 extern vmCvar_t cg_subtitles_vmCvar;
 extern vmCvar_t cg_subtitleMinTime_vmCvar;
 extern vmCvar_t cg_subtitleWidth_vmCvar;
-extern vmCvar_t cg_gameMessageWidth_vmCvar;
-extern vmCvar_t cg_gameBoldMessageWidth_vmCvar;
-extern vmCvar_t cl_languagewarnings_vmCvar;
-extern vmCvar_t cl_languagewarningsaserrors_vmCvar;
-extern vmCvar_t cg_scoreboardScrollStep_vmCvar;
+extern vmCvar_t cg_gameMessageWidth;
+extern vmCvar_t cg_gameBoldMessageWidth;
+extern vmCvar_t cg_languagewarnings;
+extern vmCvar_t cg_languagewarningsaserrors;
+extern vmCvar_t cg_scoreboardScrollStep;
 extern vmCvar_t cg_descriptiveText_vmCvar;
 extern vmCvar_t bg_viewheight_crouched_vmCvar;
 extern vmCvar_t bg_viewheight_prone_vmCvar;
@@ -5749,7 +5749,7 @@ extern vmCvar_t cg_bobAmplitudeStanding_vmCvar;
 extern vmCvar_t cg_bobAmplitudeDucked_vmCvar;
 extern vmCvar_t cg_bobAmplitudeProne_vmCvar;
 extern vmCvar_t cg_bobMax_vmCvar;
-extern vmCvar_t cg_debuganim_vmCvar;
+extern vmCvar_t cg_debuganims;
 extern vmCvar_t bg_swingSpeed_vmCvar;
 extern vmCvar_t cg_blood_vmCvar;
 extern vmCvar_t cg_announcerSounds_vmCvar;
@@ -5758,7 +5758,7 @@ extern vmCvar_t cg_vehicletrails_vmCvar;
 /* Additional consolidated cg_cvarTable objects. */
 
 /* These entries were identified after the main contiguous table pass. */
-extern vmCvar_t cg_crosshairNoGun_vmCvar;
+extern vmCvar_t cg_crosshairNoGun;
 extern vmCvar_t cg_errorDecay;
 extern vmCvar_t cg_tracernightscale_vmCvar;
 extern vmCvar_t cg_chatTime_vmCvar;

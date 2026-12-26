@@ -1874,7 +1874,7 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     renderer_lightmap_placement_t
         lightmapPlacements[R_MAX_LIGHTMAPS];
 
-    rendererFogCount = 0;
+    skyboxportal = 0;
     if (tr.worldMapLoaded != qfalse) {
         ri.Error(ERR_DROP,
                  "\x15" "ERROR: attempted to redundantly load world map\n");
@@ -1886,12 +1886,12 @@ void RE_LoadWorldMap(const char *name, int32_t *checksum)
     tr.sunDirection[2] = 0.89999997615814209f; /* 0x3f666666 */
     R_FlushSun();
     tr.sunName[0] = '\0';
-    rendererFogs[R_FOG_SKYBOX_VIEW].registered = qfalse;
-    rendererFogs[R_FOG_PORTAL_VIEW].registered = qfalse;
-    rendererFogs[R_FOG_RESET_SLOT].registered = qfalse;
-    rendererFogs[R_FOG_WORLD_VIEW].registered = qfalse;
-    rendererFogs[R_FOG_TRANSITION_TO].registered = qfalse;
-    rendererFogs[R_FOG_CONFIG_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_SKYBOX_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_PORTAL_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_RESET_SLOT].registered = qfalse;
+    glfogsettings[R_FOG_WORLD_VIEW].registered = qfalse;
+    glfogsettings[R_FOG_TRANSITION_TO].registered = qfalse;
+    glfogsettings[R_FOG_CONFIG_VIEW].registered = qfalse;
     (void)VectorNormalize(tr.sunDirection);
 
     tr.worldMapLoaded = qtrue;

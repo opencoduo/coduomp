@@ -15,11 +15,11 @@
 //   1. 0x3002d6e0..0x3002d6f4: EAX = cgame_syscall(CG_SE_TRANSLATE_REFERENCE /* 0x38 */, reference).
 //      Only the reference is pushed (ESI); on a nonzero return (JNZ 0x3002d7df ->
 //      POP EDI; POP ESI; RET) the engine translation is returned directly.
-//   2. 0x3002d6fa..0x3002d701: on a miss, read cl_languagewarnings_vmCvar.integer
+//   2. 0x3002d6fa..0x3002d701: on a miss, read cg_languagewarnings.integer
 //      (0x30452aec). If zero (JZ 0x3002d7c2) skip the diagnostic and just copy the
 //      reference into the static buffer.
 //   3. 0x3002d707..0x3002d72d: reporting enabled — select the diagnostic by
-//      cl_languagewarningsaserrors_vmCvar.integer (0x30451b2c). Both messages are printed with
+//      cg_languagewarningsaserrors.integer (0x30451b2c). Both messages are printed with
 //      (domain, reference) as their two %s arguments (PUSH ESI=reference,
 //      PUSH EDI=domain before the call):
 //        - flag != 0 (JNZ falls through at 0x3002d710): fatal
@@ -43,8 +43,8 @@
 // char *. Callee-saved ESI/EDI restored on both RET paths; plain RET (no stack
 // args). This is the domain-tagged sibling of CG_GetTranslatedVoiceChatString
 // (0x3003a150) and CG_GetTranslatedLocationString (0x300310b0); they share the
-// gating globals cl_languagewarnings_vmCvar.integer (0x30452aec) and
-// cl_languagewarningsaserrors_vmCvar.integer (0x30451b2c). The mechanical size-guess name
+// gating globals cg_languagewarnings.integer (0x30452aec) and
+// cg_languagewarningsaserrors.integer (0x30451b2c). The mechanical size-guess name
 // script_method_scriptbuiltin_sethintstring is REJECTED: it is a size-only corpus
 // match with no behavioral basis — this function parses no script arguments and
 // sets no hint string; it performs a string-editor localization lookup and builds
@@ -68,11 +68,11 @@ char *CG_SafeTranslateString_Internal(const char *domain, const char *reference)
         return translated;
     }
 
-    /* 0x3002d6fa..0x3002d701: if cl_languagewarnings_vmCvar.integer is 0, skip the
+    /* 0x3002d6fa..0x3002d701: if cg_languagewarnings.integer is 0, skip the
      * diagnostic and just copy the reference into the static buffer. */
-    if (cl_languagewarnings_vmCvar.integer != 0) {
+    if (cg_languagewarnings.integer != 0) {
         /* 0x3002d707..0x3002d72d: reporting enabled — pick the diagnostic. */
-        if (cl_languagewarningsaserrors_vmCvar.integer != 0) {
+        if (cg_languagewarningsaserrors.integer != 0) {
             /* 0x3002d712..0x3002d71e: localization error; PUSH 0x7 at
              * 0x3002d717 is the shared ERR_LOCALIZATION value. */
             Com_Error(ERR_LOCALIZATION,

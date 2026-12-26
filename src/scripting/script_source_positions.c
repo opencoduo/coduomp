@@ -42,7 +42,7 @@ qboolean Scr_IsInDeveloperOpcodeMemory(const uint8_t *codePos)
 {
     const uintptr_t address = (uintptr_t)codePos;
     return (uintptr_t)script_developerOpBuffer <= address &&
-                   address < (uintptr_t)script_codeRelocationEnd
+                   address < (uintptr_t)script_codeTransferEnd
                ? qtrue
                : qfalse;
 }
@@ -63,7 +63,7 @@ qboolean Scr_IsInOpcodeMemory(const uint8_t *codePos)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00481080_00481184.mcode. */
 void InitOpcodeLookup(void)
 {
-    if (script_runtimeDebugReportFlag == qfalse) {
+    if (script_debugReportMode == qfalse) {
         return;
     }
 
@@ -72,12 +72,12 @@ void InitOpcodeLookup(void)
         script_sourcePosTableCapacity[tableIndex] =
             SCRIPT_SOURCE_POS_INITIAL_CAPACITY;
         script_sourcePosTableCount[tableIndex] = 0;
-        script_sourcePosTables[tableIndex] =
+        script_sourcePosTableBuffers[tableIndex] =
             Z_MallocInternal(script_sourcePosTableCapacity[tableIndex] *
-                     sizeof(script_sourcePosTables[tableIndex][0]));
-        memset(script_sourcePosTables[tableIndex], 0,
+                     sizeof(script_sourcePosTableBuffers[tableIndex][0]));
+        memset(script_sourcePosTableBuffers[tableIndex], 0,
                script_sourcePosTableCapacity[tableIndex] *
-                   sizeof(script_sourcePosTables[tableIndex][0]));
+                   sizeof(script_sourcePosTableBuffers[tableIndex][0]));
     }
 
     script_sourcePosPoolCapacity = SCRIPT_SOURCE_POS_INITIAL_CAPACITY;
@@ -87,7 +87,7 @@ void InitOpcodeLookup(void)
     memset(script_sourcePosPool, 0,
            script_sourcePosPoolCapacity * sizeof(script_sourcePosPool[0]));
     script_sourcePosLastCodePos = NULL;
-    script_sourcePosCountForLastCodePos = 0;
+    script_sourceCodePosCount = 0;
 
     script_sourceFileCapacity = SCRIPT_SOURCE_FILE_INITIAL_CAPACITY;
     script_sourceFileCount = 0;
@@ -103,9 +103,9 @@ void ShutdownOpcodeLookup(void)
 {
     for (int32_t tableIndex = 0;
          tableIndex < SCRIPT_SOURCE_POS_TABLE_COUNT; ++tableIndex) {
-        if (script_sourcePosTables[tableIndex] != NULL) {
-            Z_FreeInternal(script_sourcePosTables[tableIndex]);
-            script_sourcePosTables[tableIndex] = NULL;
+        if (script_sourcePosTableBuffers[tableIndex] != NULL) {
+            Z_FreeInternal(script_sourcePosTableBuffers[tableIndex]);
+            script_sourcePosTableBuffers[tableIndex] = NULL;
         }
     }
 
@@ -138,7 +138,7 @@ void ShutdownOpcodeLookup(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004814b0_004814b6.mcode. */
 qboolean Scr_HasSourceFiles(void)
 {
-    return script_runtimeDebugReportFlag;
+    return script_debugReportMode;
 }
 
 /* Source: CoDUOMP.exe 0x004814c0..0x00481521.
@@ -332,13 +332,13 @@ missing_source:
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00481280_00481418.mcode. */
 void AddOpcodePos(uint32_t sourcePos)
 {
-    if (script_runtimeDebugReportFlag == qfalse ||
-        script_codegenMode == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
+    if (script_debugReportMode == qfalse ||
+        script_codegenState == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
         return;
     }
 
     uint32_t tableIndex =
-        script_codegenMode == SCRIPT_CODEGEN_MODE_RELOCATED ? 1U : 0U;
+        script_codegenState == SCRIPT_CODEGEN_MODE_RELOCATED ? 1U : 0U;
 
     if (script_sourcePosTableCapacity[tableIndex] <=
         script_sourcePosTableCount[tableIndex]) {
@@ -349,11 +349,11 @@ void AddOpcodePos(uint32_t sourcePos)
         memset(newTable, 0,
                script_sourcePosTableCapacity[tableIndex] *
                    sizeof(newTable[0]));
-        Com_Memcpy(newTable, script_sourcePosTables[tableIndex],
+        Com_Memcpy(newTable, script_sourcePosTableBuffers[tableIndex],
                    script_sourcePosTableCount[tableIndex] *
                        sizeof(newTable[0]));
-        Z_FreeInternal(script_sourcePosTables[tableIndex]);
-        script_sourcePosTables[tableIndex] = newTable;
+        Z_FreeInternal(script_sourcePosTableBuffers[tableIndex]);
+        script_sourcePosTableBuffers[tableIndex] = newTable;
     }
 
     if (script_sourcePosPoolCapacity <= script_sourcePosPoolCount) {
@@ -369,32 +369,32 @@ void AddOpcodePos(uint32_t sourcePos)
     if (script_codeLastOpcodePos == script_sourcePosLastCodePos) {
         script_sourcePosTableCount[tableIndex]--;
     } else {
-        script_sourcePosCountForLastCodePos = 0;
+        script_sourceCodePosCount = 0;
         script_sourcePosLastCodePos = script_codeLastOpcodePos;
-        script_sourcePosTables[tableIndex]
+        script_sourcePosTableBuffers[tableIndex]
                               [script_sourcePosTableCount[tableIndex]]
                                   .sourcePosIndex = script_sourcePosPoolCount;
     }
 
     script_source_pos_record_t *record =
-        &script_sourcePosTables[tableIndex]
+        &script_sourcePosTableBuffers[tableIndex]
                                [script_sourcePosTableCount[tableIndex]];
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RELOCATED) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RELOCATED) {
         /* The original performs two target-dword address operations. Integer
          * addresses retain that relocation graph when the buffers are
          * separate native allocations. */
         record->codePos = (uint8_t *)(
             (uintptr_t)script_codeLastOpcodePos +
-            ((uintptr_t)script_codeRelocationEnd -
-             (uintptr_t)script_codeRelocationStart));
+            ((uintptr_t)script_codeTransferEnd -
+             (uintptr_t)script_codeTransferBase));
     } else {
         record->codePos = script_codeLastOpcodePos;
     }
 
     script_sourcePosPool[record->sourcePosIndex +
-                         script_sourcePosCountForLastCodePos] = sourcePos;
+                         script_sourceCodePosCount] = sourcePos;
     script_sourcePosTableCount[tableIndex]++;
-    script_sourcePosCountForLastCodePos++;
+    script_sourceCodePosCount++;
     script_sourcePosPoolCount++;
 }
 
@@ -413,14 +413,14 @@ uint32_t GetPrevSourcePos(uint8_t *codePos, int32_t sourcePosOffset)
 
     while (low <= high) {
         int32_t middle = (low + high) / 2;
-        if ((uintptr_t)script_sourcePosTables[tableIndex][middle].codePos <
+        if ((uintptr_t)script_sourcePosTableBuffers[tableIndex][middle].codePos <
             address) {
             low = middle + 1;
             if (low == (int32_t)script_sourcePosTableCount[tableIndex] ||
-                address <= (uintptr_t)script_sourcePosTables[tableIndex][low]
+                address <= (uintptr_t)script_sourcePosTableBuffers[tableIndex][low]
                                .codePos) {
                 return script_sourcePosPool
-                    [script_sourcePosTables[tableIndex][middle]
+                    [script_sourcePosTableBuffers[tableIndex][middle]
                          .sourcePosIndex +
                      sourcePosOffset];
             }

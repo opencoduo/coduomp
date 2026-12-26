@@ -10,11 +10,11 @@
 extern "C" {
 #endif
 
-extern uint16_t *script_stringCanonicalMap;
+extern uint16_t *script_canonicalStrMap;
 extern uint16_t script_stringCanonicalCount;
 extern script_string_hash_slot_t
     script_stringHashSlots[SCRIPT_STRING_HASH_SLOT_COUNT];
-extern script_string_hash_slot_t *script_stringFreedHashSlot;
+extern script_string_hash_slot_t *script_stringFreeHashSlot;
 
 uint16_t SL_ConvertFromString(const char *text);
 const char *SL_ConvertToString(uint16_t string);

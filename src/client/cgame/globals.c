@@ -121,7 +121,7 @@ cgame_syscall_t cgame_syscall_vector =
 #endif
 
 /* Source: uo_cgame_mp_x86.dll 0x30538600: first 0x100-byte trap string buffer. */
-char cg_trapStringBufferA[CG_HUD_STRING_BUFFER_SIZE];
+char cg_trapStringBuffer1[CG_HUD_STRING_BUFFER_SIZE];
 /* Source: uo_cgame_mp_x86.dll 0x30538700: adjacent second trap string buffer. */
 char cg_trapStringBufferB[CG_HUD_STRING_BUFFER_SIZE];
 
@@ -3099,7 +3099,7 @@ vmCvar_t pmove_msec = {0};
 /* Source: uo_cgame_mp_x86.dll 0x30450dac (.data); refs=3 width=4; first=0x3003a048; owner=item_enableshowviacvar.
  * Example: 3003a048   8b 15 ac 0d 45 30            MOV EDX,dword ptr [0x30450dac] | 3003a060   8b 0d ac 0d 45 30            MOV ECX,dword ptr [0x30450dac] | 3003a0c7   8b 0d ac 0d 45 30            MOV ECX,dword ptr [0x30450dac]
  */
-/* cg_voiceSpriteTime_vmCvar.integer: runtime dword read only by CG_PlayVoiceChat
+/* cg_voiceSpriteTime.integer: runtime dword read only by CG_PlayVoiceChat
  * (0x30039ff0) as the voice-chat icon display duration added to cg.time (added once
  * for the default icon, doubled otherwise). Uninitialized in the image and not
  * written by .text in this DLL, so it is engine/externally initialized. Exact CoD
@@ -3141,7 +3141,7 @@ vmCvar_t pmove_msec = {0};
  * (set by an unrecovered snapshot path); role name, exact source name unresolved.
  * Old owner label "bullet_fire_extended" was a wrong size-guess. */
 
-/* Source: uo_cgame_mp_x86.dll 0x30451b2c (.data). cl_languagewarningsaserrors_vmCvar.integer:
+/* Source: uo_cgame_mp_x86.dll 0x30451b2c (.data). cg_languagewarningsaserrors.integer:
  * when nonzero, a failed string translation is a fatal BG_AnimParseError(7,...) instead of
  * a Com_Printf warning. Read-only in the four cgame translate helpers (first=
  * 0x3002d707); cvar-integer snapshot; provisional role name (exact cvar name
@@ -3169,7 +3169,7 @@ vmCvar_t pmove_msec = {0};
  * 0x30452310. cg_cvarTable[122] identifies the object as cg_objectiveText. */
 vmCvar_t cg_objectiveText;
 /* Source: uo_cgame_mp_x86.dll 0x30452428 (.data); refs=4 width=4; first=0x30019c21.
- * cg_crosshairAlpha_vmCvar.value: externally-set view/HUD fade or blend fraction,
+ * cg_crosshairAlpha.value: externally-set view/HUD fade or blend fraction,
  * gated < 0.01f by CG_DrawTurretCrossHair and scaled by sibling view draws; see
  * globals.h. Mechanical owner=pm_viewheighttablelerp was a first-touch mislabel. */
 
@@ -3192,7 +3192,7 @@ vmCvar_t cg_objectiveText;
  * Example: 30019ed2   a1 8c 27 45 30               MOV EAX,[0x3045278c]
  */
 
-/* Source: uo_cgame_mp_x86.dll 0x30452aec (.data). cl_languagewarnings_vmCvar.integer:
+/* Source: uo_cgame_mp_x86.dll 0x30452aec (.data). cg_languagewarnings.integer:
  * when zero, a failed string translation is silently returned as a plain copy of
  * the input; when nonzero, the translate helpers emit a "Could not translate ..."
  * warning/error and return an "^1UNLOCALIZED(^7...^1)^7" decorated placeholder.
@@ -3246,7 +3246,7 @@ itemInfo_t cg_items[256];
  */
 
 /* Source: uo_cgame_mp_x86.dll 0x30455908 (.data); refs=2 width=4; first=0x300455f3.
- * cg_tracerchancelmg_vmCvar.value — the per-shot tracer spawn probability [0..1] used for the
+ * cg_tracerChanceLMG.value — the per-shot tracer spawn probability [0..1] used for the
  * "mode A" ammo types (ammoType 3/4/5: LMG/HMG/UMG). CG_BulletTrajectoryEffects
  * (0x30048d60) overrides its default chance (cg_tracerChance.value, 0x30456208) with this
  * value when bg_weaponInfos[weapon]->ammoType is 3, 4, or 5, then draws the tracer
@@ -3256,7 +3256,7 @@ itemInfo_t cg_items[256];
  * same twin pair). Exact CoD source name unproven; role name from CG_BulletTrajectoryEffects.
  * Example: 30048dee   8b 0d 08 59 45 30   MOV ECX,dword ptr [0x30455908] */
 
-/* Source: uo_cgame_mp_x86.dll 0x30455fc8 (.data): cg_crosshairAlphaMin_vmCvar.value —
+/* Source: uo_cgame_mp_x86.dll 0x30455fc8 (.data): cg_crosshairAlphaMin.value —
  * field +0x8 of the vmCvar_t at 0x30455fc0 (cg_cvarTable[43] "cg_crosshairAlphaMin"),
  * not a standalone global. CG_DrawCrosshair (0x3001a239/0x3001a246) clamps the
  * side-reticle alpha up to it. The owner=veh_playercollision label was the
@@ -3274,7 +3274,7 @@ itemInfo_t cg_items[256];
  * label was only the first toucher (0x30045550 reads the same twin pair). Exact CoD
  * source name unproven; role name from CG_BulletTrajectoryEffects.
  * Example: 30048d60   d9 05 08 62 45 30   FLD float ptr [0x30456208] */
-/* 0x3045632c: cg_norender_vmCvar.integer.integer; cvar-table entry 0x30085880. */
+/* 0x3045632c: cg_norender.integer.integer; cvar-table entry 0x30085880. */
 
 /* Source: uo_cgame_mp_x86.dll 0x30456448 (.data); refs=1 width=4; first=0x300301f3; owner=clientendframe.
  * Example: 300301f3   d8 1d 48 64 45 30            FCOMP float ptr [0x30456448]
@@ -3284,7 +3284,7 @@ itemInfo_t cg_items[256];
  * Example: 30016a70   d8 25 68 65 45 30            FSUB float ptr [0x30456568] | 30016a78   d8 05 68 65 45 30            FADD float ptr [0x30456568] | 30017093   d8 25 68 65 45 30            FSUB float ptr [0x30456568]
  */
 
-/* Source: uo_cgame_mp_x86.dll 0x304567ac (.data); the cg_letterbox_vmCvar.integer gate.
+/* Source: uo_cgame_mp_x86.dll 0x304567ac (.data); the cg_letterbox.integer gate.
  * Read (only) by CG_CalcVrect (3003f576 MOV EAX,[0x304567ac]) and TESTed: when
  * nonzero the vertical view size is scaled to 85%. Proven-by-role name; exact
  * source identity unresolved (writer not in the reconstructed set). Zero in the
@@ -3401,7 +3401,7 @@ vmCvar_t cl_serverloadgametype;
  */
 
 /* Source: uo_cgame_mp_x86.dll 0x30458ccc (.data); refs=1; first=0x3001fb2f.
- * cg_dumpAnims_vmCvar.integer — special DObj index finalized once per frame by
+ * cg_dumpAnims.integer — special DObj index finalized once per frame by
  * CG_AddPacketEntities (0x3001f810). See globals.h. owner=finishspawningitem was a
  * first-touch size-guess; retyped from uint32_t to the signed index the code reads. */
 
@@ -4198,7 +4198,7 @@ cg_t cg;
  * [0x3048c004],EDX with EDX==0). Modeled int32 boolean; the owner=cg_addscalefade
  * label was the first toucher, not the identity.
  */
-/* 0x3048c030 RESOLVED: cg_crosshairNoGun_vmCvar.string (+0x10 of the vmCvar at
+/* 0x3048c030 RESOLVED: cg_crosshairNoGun.string (+0x10 of the vmCvar at
  * 0x3048c020); no separate object exists at this address. See globals.h. */
 
 /* Source: uo_cgame_mp_x86.dll 0x3048c14c (.data); refs=1 width=4; first=0x3002b370; owner=trap_syscall_3.
@@ -4220,9 +4220,9 @@ cg_t cg;
  */
 
 /* Source: uo_cgame_mp_x86.dll 0x3048c4a8 (.data); refs=31 width=4; first=0x300167e5.
- * RESOLVED (role): cg_hudCompassSize_vmCvar.value — a float animation fraction, read-only in the
+ * RESOLVED (role): cg_hudCompassSize.value — a float animation fraction, read-only in the
  * exported code (FLD/FMUL only). The tag/render family and weapon-select draws slide a
- * screen element with `(cg_hudCompassSize_vmCvar.value - 1.0f)*112.0f + rect.x` (0x30031cf1,
+ * screen element with `(cg_hudCompassSize.value - 1.0f)*112.0f + rect.x` (0x30031cf1,
  * 0x30031db4, 0x30031ecc, 0x30031feb, 0x3002fe82) and FMUL by it as a scale elsewhere
  * (0x30016a7e, 0x3002f91b, 0x300302db). Set by the asset/init path (owner=cg_asset_parse,
  * its first toucher; no writer in the exported set). Exact CoD source name unproven.
@@ -4399,7 +4399,7 @@ char cg_hudEmitScratch[CG_HUD_STRING_BUFFER_SIZE] = {0};
  * Example: 30030f2d   3b 05 e0 85 53 30            CMP EAX,dword ptr [0x305385e0] | 3003102c   3b 05 e0 85 53 30            CMP EAX,dword ptr [0x305385e0] | 300311fc   3b 05 e0 85 53 30            CMP EAX,dword ptr [0x305385e0]
  */
 int32_t cg_hudEmitCount = 0;
-/* 0x30538600 is cg_trapStringBufferA[256] (defined near the top of this file);
+/* 0x30538600 is cg_trapStringBuffer1[256] (defined near the top of this file);
  * the mechanical uint32_t alias for this address was removed as a duplicate. */
 /* 0x30538700 is cg_trapStringBufferB[0], passed by address at 0x30031a28; the
  * mechanical bg_playanimname dword alias was a false first-touch name. */
@@ -4854,7 +4854,7 @@ vmCvar_t cg_hintFadeTime_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x3052f7c0 (.data); cg_cvarTable[4] "cg_fov". */
 vmCvar_t cg_fov;
 /* Source: uo_cgame_mp_x86.dll 0x304567a0 (.data); cg_cvarTable[6] "cg_letterbox". */
-vmCvar_t cg_letterbox_vmCvar;
+vmCvar_t cg_letterbox;
 /* Source: uo_cgame_mp_x86.dll 0x304570a0 (.data); cg_cvarTable[7] "cg_stereoSeparation.value". */
 vmCvar_t cg_stereoSeparation;
 /* Source: uo_cgame_mp_x86.dll 0x3044fde0 (.data); cg_cvarTable[8] "cg_shadows". */
@@ -4866,11 +4866,11 @@ vmCvar_t cg_drawStatus;
 /* Source: uo_cgame_mp_x86.dll 0x3044f180 (.data); cg_cvarTable[11] "cg_drawFPS". */
 vmCvar_t cg_drawFPS;
 /* Source: uo_cgame_mp_x86.dll 0x30456b00 (.data); cg_cvarTable[12] "cg_drawSoundOverlay". */
-vmCvar_t cg_drawSoundOverlay_vmCvar;
+vmCvar_t cg_drawSoundOverlay;
 /* Source: uo_cgame_mp_x86.dll 0x304571c0 (.data); cg_cvarTable[13] "cg_drawScriptUsage". */
-vmCvar_t cg_drawScriptUsage_vmCvar;
+vmCvar_t cg_drawScriptUsage;
 /* Source: uo_cgame_mp_x86.dll 0x30459020 (.data); cg_cvarTable[14] "cg_drawShader". */
-vmCvar_t cg_drawShader_vmCvar;
+vmCvar_t cg_drawShader;
 /* Source: uo_cgame_mp_x86.dll 0x30450b60 (.data); cg_cvarTable[15] "cg_drawSnapshot.integer". */
 vmCvar_t cg_drawSnapshot;
 /* Source: uo_cgame_mp_x86.dll 0x3044fa80 (.data); cg_cvarTable[16] "cg_drawCrosshair". */
@@ -4878,15 +4878,15 @@ vmCvar_t cg_drawCrosshair;
 /* Source: uo_cgame_mp_x86.dll 0x30457880 (.data); cg_cvarTable[17] "cg_drawCrosshairNames_vmCvar.integer". */
 vmCvar_t cg_drawCrosshairNames_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30421e40 (.data); cg_cvarTable[19] "sv_night". */
-vmCvar_t sv_night_vmCvar;
+vmCvar_t cg_night;
 /* Source: uo_cgame_mp_x86.dll 0x304583c0 (.data); cg_cvarTable[21] "cg_hudAlpha". */
 vmCvar_t cg_hudAlpha_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x3048c4a0 (.data); cg_cvarTable[22] "cg_hudCompassSize". */
-vmCvar_t cg_hudCompassSize_vmCvar;
+vmCvar_t cg_hudCompassSize;
 /* Source: uo_cgame_mp_x86.dll 0x304219c0 (.data); cg_cvarTable[23] "cg_hudCompassMaxRange". */
-vmCvar_t cg_hudCompassMaxRange_vmCvar;
+vmCvar_t cg_hudCompassMaxRange;
 /* Source: uo_cgame_mp_x86.dll 0x30452540 (.data); cg_cvarTable[24] "cg_hudCompassMinRange". */
-vmCvar_t cg_hudCompassMinRange_vmCvar;
+vmCvar_t cg_hudCompassMinRange;
 /* Source: uo_cgame_mp_x86.dll 0x30456560 (.data); cg_cvarTable[25] "cg_hudCompassMinRadius". */
 vmCvar_t cg_hudCompassMinRadius_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30450fe0 (.data); cg_cvarTable[26] "cg_hudCompassSpringyPointers". */
@@ -4896,7 +4896,7 @@ vmCvar_t cg_hudObjectiveMinHeight_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30456440 (.data); cg_cvarTable[28] "cg_hudObjectiveMaxHeight". */
 vmCvar_t cg_hudObjectiveMaxHeight_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x304517c0 (.data); cg_cvarTable[29] "cg_hudObjectiveMaxRange". */
-vmCvar_t cg_hudObjectiveMaxRange_vmCvar;
+vmCvar_t cg_hudObjectiveMaxRange;
 /* Source: uo_cgame_mp_x86.dll 0x3044fcc0 (.data); cg_cvarTable[30] "cg_hudObjectiveMinAlpha". */
 vmCvar_t cg_hudObjectiveMinAlpha_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x304518e0 (.data); cg_cvarTable[34] "cg_hudStanceHintPrints". */
@@ -4910,13 +4910,13 @@ vmCvar_t cg_hudDamageIconOffset_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x3052ea40 (.data); cg_cvarTable[38] "cg_hudDamageIconTime". */
 vmCvar_t cg_hudDamageIconTime_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30457760 (.data); cg_cvarTable[39] "cg_hudDamageIconInScope". */
-vmCvar_t cg_hudDamageIconInScope_vmCvar;
+vmCvar_t cg_hudDamageIconInScope;
 /* Source: uo_cgame_mp_x86.dll 0x30440340 (.data); cg_cvarTable[41] "cg_weaponSelect". */
-vmCvar_t cg_weaponSelect_vmCvar;
+vmCvar_t cg_weaponSelect;
 /* Source: uo_cgame_mp_x86.dll 0x30452420 (.data); cg_cvarTable[42] "cg_crosshairAlpha". */
-vmCvar_t cg_crosshairAlpha_vmCvar;
+vmCvar_t cg_crosshairAlpha;
 /* Source: uo_cgame_mp_x86.dll 0x30455fc0 (.data); cg_cvarTable[43] "cg_crosshairAlphaMin". */
-vmCvar_t cg_crosshairAlphaMin_vmCvar;
+vmCvar_t cg_crosshairAlphaMin;
 /* Source: uo_cgame_mp_x86.dll 0x30457640 (.data); cg_cvarTable[44] "cg_crosshairDynamic". */
 vmCvar_t cg_crosshairDynamic_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x3044f3c0 (.data); cg_cvarTable[46] "cg_brass". */
@@ -4966,17 +4966,17 @@ vmCvar_t cg_footsteps_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30456200 (.data); cg_cvarTable[72] "cg_tracerchance". */
 vmCvar_t cg_tracerChance;
 /* Source: uo_cgame_mp_x86.dll 0x30455900 (.data); cg_cvarTable[73] "cg_tracerchancelmg". */
-vmCvar_t cg_tracerchancelmg_vmCvar;
+vmCvar_t cg_tracerChanceLMG;
 /* Source: uo_cgame_mp_x86.dll 0x304556c0 (.data); cg_cvarTable[74] "cg_tracerSpeed". */
-vmCvar_t cg_tracerSpeed_vmCvar;
+vmCvar_t cg_tracerSpeed;
 /* Source: uo_cgame_mp_x86.dll 0x30530660 (.data); cg_cvarTable[75] "cg_tracerlength". */
 vmCvar_t cg_tracerLength;
 /* Source: uo_cgame_mp_x86.dll 0x3048c260 (.data); cg_cvarTable[76] "cg_tracerwidth". */
 vmCvar_t cg_tracerWidth;
 /* Source: uo_cgame_mp_x86.dll 0x304506e0 (.data); cg_cvarTable[77] "cg_tracerlengthlmg". */
-vmCvar_t cg_tracerlengthlmg_vmCvar;
+vmCvar_t cg_tracerLengthLMG;
 /* Source: uo_cgame_mp_x86.dll 0x304407c0 (.data); cg_cvarTable[78] "cg_tracerwidthlmg". */
-vmCvar_t cg_tracerwidthlmg_vmCvar;
+vmCvar_t cg_tracerwidthLmg;
 /* Source: uo_cgame_mp_x86.dll 0x304569e0 (.data); cg_cvarTable[80] "cg_thirdPersonRange.value". */
 vmCvar_t cg_thirdPersonRange;
 /* Source: uo_cgame_mp_x86.dll 0x30530300 (.data); cg_cvarTable[81] "cg_thirdPersonAngle.value". */
@@ -4996,7 +4996,7 @@ vmCvar_t cl_stanceTemp_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30421c00 (.data); cg_cvarTable[94] "cg_noTaunt". */
 vmCvar_t cg_noTaunt;
 /* Source: uo_cgame_mp_x86.dll 0x30450da0 (.data); cg_cvarTable[95] "cg_voiceSpriteTime". */
-vmCvar_t cg_voiceSpriteTime_vmCvar;
+vmCvar_t cg_voiceSpriteTime;
 /* Source: uo_cgame_mp_x86.dll 0x3052eda0 (.data); cg_cvarTable[96] "cg_teamChatsOnly.integer". */
 vmCvar_t cg_teamChatsOnly;
 /* Source: uo_cgame_mp_x86.dll 0x30458180 (.data); cg_cvarTable[97] "cg_noVoiceChats". */
@@ -5007,12 +5007,12 @@ vmCvar_t cg_noVoiceText_vmCvar;
 vmCvar_t cg_paused;
 /* Source: uo_cgame_mp_x86.dll 0x30458ba0 (.data); cg_cvarTable[100] "g_synchronousClients". */
 vmCvar_t cg_synchronousClients;
-/* Source: uo_cgame_mp_x86.dll 0x30456320 (.data); cg_cvarTable[105] "cg_norender_vmCvar.integer". */
-vmCvar_t cg_norender_vmCvar;
+/* Source: uo_cgame_mp_x86.dll 0x30456320 (.data); cg_cvarTable[105] "cg_norender.integer". */
+vmCvar_t cg_norender;
 /* Source: uo_cgame_mp_x86.dll 0x30458cc0 (.data); cg_cvarTable[108] "cg_dumpAnims". */
-vmCvar_t cg_dumpAnims_vmCvar;
+vmCvar_t cg_dumpAnims;
 /* Source: uo_cgame_mp_x86.dll 0x3052f8e0 (.data); cg_cvarTable[112] "developer". */
-vmCvar_t developer_vmCvar;
+vmCvar_t cg_developer;
 /* Source: uo_cgame_mp_x86.dll 0x30452f60 (.data); cg_cvarTable[113] "con_minicon". */
 vmCvar_t con_minicon_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x304516a0 (.data); cg_cvarTable[115] "cg_subtitles". */
@@ -5022,15 +5022,15 @@ vmCvar_t cg_subtitleMinTime_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x3048c5c0 (.data); cg_cvarTable[117] "cg_subtitleWidth". */
 vmCvar_t cg_subtitleWidth_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x304568c0 (.data); cg_cvarTable[118] "cg_gameMessageWidth". */
-vmCvar_t cg_gameMessageWidth_vmCvar;
+vmCvar_t cg_gameMessageWidth;
 /* Source: uo_cgame_mp_x86.dll 0x3048c140 (.data); cg_cvarTable[119] "cg_gameBoldMessageWidth". */
-vmCvar_t cg_gameBoldMessageWidth_vmCvar;
+vmCvar_t cg_gameBoldMessageWidth;
 /* Source: uo_cgame_mp_x86.dll 0x30452ae0 (.data); cg_cvarTable[120] "cl_languagewarnings". */
-vmCvar_t cl_languagewarnings_vmCvar;
+vmCvar_t cg_languagewarnings;
 /* Source: uo_cgame_mp_x86.dll 0x30451b20 (.data); cg_cvarTable[121] "cl_languagewarningsaserrors". */
-vmCvar_t cl_languagewarningsaserrors_vmCvar;
-/* Source: uo_cgame_mp_x86.dll 0x30421d20 (.data); cg_cvarTable[123] "cg_scoreboardScrollStep_vmCvar.integer". */
-vmCvar_t cg_scoreboardScrollStep_vmCvar;
+vmCvar_t cg_languagewarningsaserrors;
+/* Source: uo_cgame_mp_x86.dll 0x30421d20 (.data); cg_cvarTable[123] "cg_scoreboardScrollStep.integer". */
+vmCvar_t cg_scoreboardScrollStep;
 /* Source: uo_cgame_mp_x86.dll 0x3052f6a0 (.data); cg_cvarTable[124] "cg_descriptiveText". */
 vmCvar_t cg_descriptiveText_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30539aa0 (.data); cg_cvarTable[127] "bg_viewheight_standing". */
@@ -5072,7 +5072,7 @@ vmCvar_t cg_bobAmplitudeProne_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x30538a40 (.data); cg_cvarTable[146] "cg_bobMax_vmCvar.value". */
 vmCvar_t cg_bobMax_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x3052efe0 (.data); cg_cvarTable[174] "cg_debuganim". */
-vmCvar_t cg_debuganim_vmCvar;
+vmCvar_t cg_debuganims;
 /* Source: uo_cgame_mp_x86.dll 0x3044ff00 (.data); cg_cvarTable[175] "bg_swingSpeed". */
 vmCvar_t bg_swingSpeed_vmCvar;
 /* Source: uo_cgame_mp_x86.dll 0x3052ec80 (.data); cg_cvarTable[176] "cg_blood_vmCvar.integer". */
@@ -5086,7 +5086,7 @@ vmCvar_t cg_vehicletrails_vmCvar;
 
 /* Remaining cg_cvarTable objects with consolidated field fragments. */
 /* Source: uo_cgame_mp_x86.dll 0x3048c020 (.data); cg_cvarTable[45] "cg_crosshairNoGun". */
-vmCvar_t cg_crosshairNoGun_vmCvar;
+vmCvar_t cg_crosshairNoGun;
 /* Source: uo_cgame_mp_x86.dll 0x30458f00 (.data); cg_cvarTable[67] "cg_errordecay". */
 vmCvar_t cg_errorDecay;
 /* Source: uo_cgame_mp_x86.dll 0x3048c380 (.data); cg_cvarTable[79] "cg_tracernightscale". */

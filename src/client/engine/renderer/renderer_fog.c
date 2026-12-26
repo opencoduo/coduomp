@@ -11,9 +11,9 @@
  * 0x04884de0, and the selected fog index at 0x0389feac. RE_SaveFogState's
  * 0x240-byte copy proves that the storage is nine complete fog records; index
  * 8 is interpreted specially by R_SetFog rather than populated normally. */
-int32_t rendererFogCount;
-renderer_fog_t rendererFogs[R_FOG_SLOT_COUNT];
-int32_t rendererCurrentFogIndex;
+int32_t skyboxportal;
+renderer_fog_t glfogsettings[R_FOG_SLOT_COUNT];
+int32_t glfogNum;
 
 /* Source: CoDUOMP.exe 0x004e2dd0..0x004e2f4e.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e2dd0_004e2f4e.mcode.
@@ -93,9 +93,9 @@ void R_FogOn(void)
     }
 
     if ((backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) != 0) {
-        if (rendererFogs[R_FOG_PORTAL_VIEW].registered == qfalse)
+        if (glfogsettings[R_FOG_PORTAL_VIEW].registered == qfalse)
             return;
-    } else if (rendererCurrentFogIndex == 0) {
+    } else if (glfogNum == 0) {
         return;
     }
 
@@ -117,7 +117,7 @@ void RB_SetIteratorFog(void)
     }
 
     if ((backEnd.refdef.rdflags & RDF_DRAWING_SKYBOX) != 0) {
-        fog = &rendererFogs[R_FOG_SKYBOX_VIEW];
+        fog = &glfogsettings[R_FOG_SKYBOX_VIEW];
         if (fog->registered != qfalse)
             R_Fog(fog);
         else
@@ -125,9 +125,9 @@ void RB_SetIteratorFog(void)
         return;
     }
 
-    if (rendererFogCount != 0 &&
+    if (skyboxportal != 0 &&
         (backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) != 0) {
-        fog = &rendererFogs[R_FOG_PORTAL_VIEW];
+        fog = &glfogsettings[R_FOG_PORTAL_VIEW];
         if (fog->registered != qfalse)
             R_Fog(fog);
         else
@@ -135,8 +135,8 @@ void RB_SetIteratorFog(void)
         return;
     }
 
-    if (rendererCurrentFogIndex > 0)
-        R_Fog(&rendererFogs[R_FOG_WORLD_VIEW]);
+    if (glfogNum > 0)
+        R_Fog(&glfogsettings[R_FOG_WORLD_VIEW]);
     else
         R_FogOff();
 }
@@ -148,7 +148,7 @@ void R_SetFogColor(void)
 {
     vec4_t color;
 
-    if (rendererCurrentFogIndex == 0)
+    if (glfogNum == 0)
         return;
 
     if ((glState.glStateBits & GLS_DSTBLEND_BITS) == GLS_DSTBLEND_ONE) {
@@ -171,7 +171,7 @@ void R_SetFog(int32_t fogIndex, int32_t fogStart, int32_t fogEnd,
     renderer_fog_t *fog;
 
     if (fogIndex != R_FOG_SWITCH_COMMAND) {
-        fog = &rendererFogs[fogIndex];
+        fog = &glfogsettings[fogIndex];
         if (fogStart == 0 && fogEnd == 0) {
             fog->registered = qfalse;
             return;
@@ -202,42 +202,42 @@ void R_SetFog(int32_t fogIndex, int32_t fogStart, int32_t fogEnd,
     }
 
     if (fogStart == R_FOG_RESET_SLOT) {
-        if (rendererFogs[R_FOG_WORLD_VIEW].registered != qfalse) {
-            rendererFogs[R_FOG_TRANSITION_FROM] =
-                rendererFogs[R_FOG_WORLD_VIEW];
+        if (glfogsettings[R_FOG_WORLD_VIEW].registered != qfalse) {
+            glfogsettings[R_FOG_TRANSITION_FROM] =
+                glfogsettings[R_FOG_WORLD_VIEW];
         }
-        memset(&rendererFogs[R_FOG_RESET_SLOT], 0,
-               sizeof(rendererFogs[R_FOG_RESET_SLOT]));
-        memset(&rendererFogs[R_FOG_TRANSITION_TO], 0,
-               sizeof(rendererFogs[R_FOG_TRANSITION_TO]));
-        rendererCurrentFogIndex = 0;
+        memset(&glfogsettings[R_FOG_RESET_SLOT], 0,
+               sizeof(glfogsettings[R_FOG_RESET_SLOT]));
+        memset(&glfogsettings[R_FOG_TRANSITION_TO], 0,
+               sizeof(glfogsettings[R_FOG_TRANSITION_TO]));
+        glfogNum = 0;
         return;
     }
 
-    fog = &rendererFogs[fogStart];
+    fog = &glfogsettings[fogStart];
     if (fog->registered != qtrue)
         return;
 
-    rendererCurrentFogIndex = fogStart;
-    if (rendererFogs[R_FOG_WORLD_VIEW].registered != qfalse) {
-        rendererFogs[R_FOG_TRANSITION_FROM] =
-            rendererFogs[R_FOG_WORLD_VIEW];
+    glfogNum = fogStart;
+    if (glfogsettings[R_FOG_WORLD_VIEW].registered != qfalse) {
+        glfogsettings[R_FOG_TRANSITION_FROM] =
+            glfogsettings[R_FOG_WORLD_VIEW];
     } else {
-        rendererFogs[R_FOG_TRANSITION_FROM] = *fog;
+        glfogsettings[R_FOG_TRANSITION_FROM] = *fog;
     }
-    rendererFogs[R_FOG_TRANSITION_TO] = *fog;
+    glfogsettings[R_FOG_TRANSITION_TO] = *fog;
 
     if (fogEnd == 0) {
-        rendererFogs[R_FOG_TRANSITION_TO].dirty = qtrue;
-        rendererFogs[R_FOG_WORLD_VIEW].dirty = qtrue;
-        rendererFogs[R_FOG_TRANSITION_TO].startTime = 0;
-        rendererFogs[R_FOG_TRANSITION_TO].finishTime = 0;
+        glfogsettings[R_FOG_TRANSITION_TO].dirty = qtrue;
+        glfogsettings[R_FOG_WORLD_VIEW].dirty = qtrue;
+        glfogsettings[R_FOG_TRANSITION_TO].startTime = 0;
+        glfogsettings[R_FOG_TRANSITION_TO].finishTime = 0;
     } else {
-        rendererFogs[R_FOG_TRANSITION_TO].startTime =
+        glfogsettings[R_FOG_TRANSITION_TO].startTime =
             tr.refdef.time;
         /* NOT_FROM_ORIGINAL_SOURCE: the transition time comes from server fog
          * text; sum it with the original 32-bit wrap. */
-        rendererFogs[R_FOG_TRANSITION_TO].finishTime =
+        glfogsettings[R_FOG_TRANSITION_TO].finishTime =
             coduo_wrap_add_i32(tr.refdef.time, fogEnd);
     }
 }
@@ -255,8 +255,8 @@ int32_t RE_SaveFogState(void *buffer, uint32_t bufferSize)
                  (int32_t)bufferSize, (int32_t)sizeof(*state));
     }
 
-    memcpy(state->fogs, rendererFogs, sizeof(state->fogs));
-    state->currentFogIndex = rendererCurrentFogIndex;
+    memcpy(state->fogs, glfogsettings, sizeof(state->fogs));
+    state->currentFogIndex = glfogNum;
     return (int32_t)sizeof(*state);
 }
 
@@ -272,8 +272,8 @@ int32_t RE_RestoreFogState(const void *buffer, uint32_t bufferSize)
                  "couldn't restore fog settings (savegame is probably corrupt or an old version)\n");
     }
 
-    memcpy(rendererFogs, state->fogs, sizeof(state->fogs));
-    rendererCurrentFogIndex = state->currentFogIndex;
+    memcpy(glfogsettings, state->fogs, sizeof(state->fogs));
+    glfogNum = state->currentFogIndex;
     return (int32_t)sizeof(*state);
 }
 
@@ -285,9 +285,9 @@ int32_t RE_RestoreFogState(const void *buffer, uint32_t bufferSize)
  * incompatible parameterizations. */
 void R_SetFrameFog(void)
 {
-    renderer_fog_t *current = &rendererFogs[R_FOG_WORLD_VIEW];
-    renderer_fog_t *from = &rendererFogs[R_FOG_TRANSITION_FROM];
-    renderer_fog_t *to = &rendererFogs[R_FOG_TRANSITION_TO];
+    renderer_fog_t *current = &glfogsettings[R_FOG_WORLD_VIEW];
+    renderer_fog_t *from = &glfogsettings[R_FOG_TRANSITION_FROM];
+    renderer_fog_t *to = &glfogsettings[R_FOG_TRANSITION_TO];
     const int32_t currentTime = tr.refdef.time;
 
     if (r_speeds->integer == 5 && to->registered == qfalse) {

@@ -47,7 +47,7 @@
  * two adjacent status bits (bits 0x40000 | 0x80000). Only the combined mask is
  * proven-consumed here (nonzero -> the local player has a live first-person DObj to
  * animate); the individual bit meanings are not resolved by this function. */
-/* cg_dumpAnims_vmCvar.integer must be in [0, MAX_GENTITIES) (0x400); MAX_GENTITIES is the
+/* cg_dumpAnims.integer must be in [0, MAX_GENTITIES) (0x400); MAX_GENTITIES is the
  * shared macro from client_recovered.h. */
 
 void CG_AddPacketEntities(void)
@@ -231,12 +231,12 @@ void CG_AddPacketEntities(void)
     /* 3001fb2f: finalize the special view/local DObj. Requires the index in
      * [0, MAX_GENTITIES) and the draw-inhibit gate clear; then fetch its handle and
      * commit it if valid. The signed compares JL/JGE prove a signed index range. */
-    if (cg_dumpAnims_vmCvar.integer >= 0 &&
-        cg_dumpAnims_vmCvar.integer < MAX_GENTITIES &&
+    if (cg_dumpAnims.integer >= 0 &&
+        cg_dumpAnims.integer < MAX_GENTITIES &&
         cg_paused.integer == 0) {
-        /* 3001fb47: handle = trap(0xa5, cg_dumpAnims_vmCvar.integer). */
+        /* 3001fb47: handle = trap(0xa5, cg_dumpAnims.integer). */
         struct DObj_s *dObjHandle =
-            trap_GetDObj(cg_dumpAnims_vmCvar.integer);
+            trap_GetDObj(cg_dumpAnims.integer);
         if (dObjHandle != 0) {
             /* 3001fb5a: trap(0x9b, handle) — display the selected DObj's
              * animation diagnostics. */

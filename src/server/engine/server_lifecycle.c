@@ -21,8 +21,8 @@ enum { SV_FINAL_MESSAGE_PASSES = 2 };
 extern serverStatic_t svs;
 extern cvar_t *com_sv_running;
 extern cvar_t *g_gametype;
-extern cvar_t *scr_allow_jeeps;
-extern cvar_t *scr_allow_tanks;
+extern cvar_t *sv_allow_jeeps;
+extern cvar_t *sv_allow_tanks;
 extern cvar_t *sv_mapname;
 extern cvar_t *sv_privateClients;
 extern cvar_t *sv_hostname;
@@ -82,9 +82,9 @@ void SV_Init(void)
 
     g_gametype = Cvar_Get("g_gametype", "dm",
                           CVAR_LATCH | CVAR_SERVERINFO);
-    scr_allow_jeeps = Cvar_Get("scr_allow_jeeps", "1",
+    sv_allow_jeeps = Cvar_Get("scr_allow_jeeps", "1",
                                CVAR_LATCH | CVAR_SERVERINFO);
-    scr_allow_tanks = Cvar_Get("scr_allow_tanks", "1",
+    sv_allow_tanks = Cvar_Get("scr_allow_tanks", "1",
                                CVAR_LATCH | CVAR_SERVERINFO);
     (void)Cvar_Get("sv_keywords", "", CVAR_SERVERINFO);
 

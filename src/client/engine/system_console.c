@@ -66,25 +66,25 @@ static char sysConsoleInputLine[SYS_CONSOLE_INPUT_CAPACITY];
 static char sysConsoleReturnedLine[SYS_CONSOLE_INPUT_CAPACITY];
 #if defined(_WIN32)
 static console_input_field_t
-    sysConsoleHistory[SYS_CONSOLE_HISTORY_COUNT]; /* original 0x009d0920 */
+    win_historyEditLines[SYS_CONSOLE_HISTORY_COUNT]; /* original 0x009d0920 */
 static int32_t
-    sysConsoleHistoryHead; /* original 0x0389fde4 */
+    win_nextHistoryLine; /* original 0x0389fde4 */
 static int32_t
-    sysConsoleHistoryLine; /* original 0x0389fde8 */
+    win_historyLine; /* original 0x0389fde8 */
 static int32_t
-    sysConsoleCompletionMatchCount; /* original 0x009d5020 */
+    win_matchCount; /* original 0x009d5020 */
 static char
-    sysConsoleCompletionShortestMatch[CON_COMPLETION_MATCH_SIZE];
+    win_currentMatch[CON_COMPLETION_MATCH_SIZE];
     /* original 0x009d5028 */
 static uint32_t sysConsoleTextLength; /* original 0x009d5428 */
 static int32_t
-    sysConsoleCompletionEnumerationIndex; /* original 0x009d542c */
+    win_findMatchIndex; /* original 0x009d542c */
 static console_input_field_t
-    sysConsoleField; /* original 0x009d5430 */
+    win_consoleField; /* original 0x009d5430 */
 static int32_t
-    sysConsoleCompletionMatchIndex; /* original 0x009d554c */
+    win_matchIndex; /* original 0x009d554c */
 static char
-    sysConsoleCompletionString[CON_COMPLETION_MATCH_SIZE];
+    win_completionString[CON_COMPLETION_MATCH_SIZE];
     /* original 0x009d5550 */
 static HWND sysConsoleClearButton;   /* original 0x009d5958 */
 static HWND sysConsoleCopyButton;    /* original 0x009d595c */
@@ -97,10 +97,10 @@ static WNDPROC
     sysConsoleInputWndProc;          /* original 0x009d5f98 */
 static qboolean sysConsoleErrorFlash; /* original 0x009d5f9c */
 static int32_t
-    sysConsoleCompletionPrefixLength; /* original 0x009d5fa0 */
+    win_acLength; /* original 0x009d5fa0 */
 static cvar_t *vid_xpos;             /* original 0x0489bc38 */
 static cvar_t *vid_ypos;             /* original 0x0489bc30 */
-static cvar_t *win_allowAltTab;      /* original 0x0489bc34 */
+static cvar_t *win_allowalttab;      /* original 0x0489bc34 */
 static UINT MSH_MOUSEWHEEL; /* original 0x009d5fa4 */
 #endif
 
@@ -301,19 +301,19 @@ LRESULT CALLBACK ConWndProc(HWND window, UINT message,
 static void Sys_ConsoleSelectMatch(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(sysConsoleCompletionString);
+        (int32_t)strlen(win_completionString);
 
-    if (Q_stricmpn(sysConsoleCompletionString, candidate,
+    if (Q_stricmpn(win_completionString, candidate,
                    prefixLength) != 0) {
         return;
     }
 
-    if (sysConsoleCompletionEnumerationIndex ==
-        sysConsoleCompletionMatchIndex) {
-        Q_strncpyz(sysConsoleCompletionShortestMatch, candidate,
+    if (win_findMatchIndex ==
+        win_matchIndex) {
+        Q_strncpyz(win_currentMatch, candidate,
                    CON_COMPLETION_MATCH_SIZE);
     }
-    ++sysConsoleCompletionEnumerationIndex;
+    ++win_findMatchIndex;
 }
 
 /* Source: CoDUOMP.exe 0x0046e9a0..0x0046ea38.
@@ -324,16 +324,16 @@ static void Sys_ConsoleSelectMatch(const char *candidate)
 static void Sys_ConsoleFindMatches(const char *candidate)
 {
     const int32_t prefixLength =
-        (int32_t)strlen(sysConsoleCompletionString);
+        (int32_t)strlen(win_completionString);
 
-    if (Q_stricmpn(sysConsoleCompletionString, candidate,
+    if (Q_stricmpn(win_completionString, candidate,
                    prefixLength) != 0) {
         return;
     }
 
-    ++sysConsoleCompletionMatchCount;
-    if (sysConsoleCompletionMatchCount == 1) {
-        Q_strncpyz(sysConsoleCompletionShortestMatch, candidate,
+    ++win_matchCount;
+    if (win_matchCount == 1) {
+        Q_strncpyz(win_currentMatch, candidate,
                    CON_COMPLETION_MATCH_SIZE);
         return;
     }
@@ -344,14 +344,14 @@ static void Sys_ConsoleFindMatches(const char *candidate)
            candidate[index] != '\0') {
         if (coduo_crt_tolower(
                 (int32_t)(int8_t)
-                    sysConsoleCompletionShortestMatch[index]) !=
+                    win_currentMatch[index]) !=
             coduo_crt_tolower(
                 (int32_t)(int8_t)candidate[index])) {
-            sysConsoleCompletionShortestMatch[index] = '\0';
+            win_currentMatch[index] = '\0';
         }
         ++index;
     }
-    sysConsoleCompletionShortestMatch[index] = '\0';
+    win_currentMatch[index] = '\0';
 }
 
 /* Source: CoDUOMP.exe 0x0046ea40..0x0046ec07.
@@ -369,13 +369,13 @@ static void Sys_ConsoleConcatArgs(void)
         const qboolean quoteArgument =
             strchr(argument, ' ') != NULL ? qtrue : qfalse;
 
-        Q_strcat(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE, " ");
+        Q_strcat(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE, " ");
         if (quoteArgument != qfalse) {
-            Q_strcat(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE, "\"");
+            Q_strcat(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE, "\"");
         }
-        Q_strcat(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE, argument);
+        Q_strcat(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE, argument);
         if (quoteArgument != qfalse) {
-            Q_strcat(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE, "\"");
+            Q_strcat(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE, "\"");
         }
     }
 }
@@ -394,7 +394,7 @@ static void Sys_ConsoleConcatRemaining(const char *source,
         return;
     }
 
-    Q_strcat(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE,
+    Q_strcat(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
              remaining + strlen(separator));
 }
 
@@ -404,8 +404,8 @@ static void Sys_ConsoleConcatRemaining(const char *source,
  * Provisional role name: prints command-name completion matches. */
 static void Sys_ConsolePrintMatches(const char *candidate)
 {
-    if (Q_stricmpn(sysConsoleCompletionShortestMatch, candidate,
-                   sysConsoleCompletionPrefixLength) == 0) {
+    if (Q_stricmpn(win_currentMatch, candidate,
+                   win_acLength) == 0) {
         Sys_Print(va("  ^9%s^0\n", candidate));
     }
 }
@@ -416,8 +416,8 @@ static void Sys_ConsolePrintMatches(const char *candidate)
  * Provisional role name: prints cvar completion matches with their values. */
 static void Sys_ConsolePrintCvarMatches(const char *candidate)
 {
-    if (Q_stricmpn(sysConsoleCompletionShortestMatch, candidate,
-                   sysConsoleCompletionPrefixLength) == 0) {
+    if (Q_stricmpn(win_currentMatch, candidate,
+                   win_acLength) == 0) {
         const cvar_t *const cvar = Cvar_FindVar(candidate);
         Sys_Print(va("  ^9%s = ^5%s^0\n", candidate,
                      cvar != NULL ? cvar->string : ""));
@@ -430,7 +430,7 @@ static void Sys_ConsolePrintCvarMatches(const char *candidate)
  * cycling individual matches on later Tab presses. */
 static void Sys_ConsoleCompleteCommand(qboolean showMatches)
 {
-    char *command = sysConsoleField.buffer;
+    char *command = win_consoleField.buffer;
     if (*command == '/' || *command == '\\')
         ++command;
 
@@ -448,96 +448,96 @@ static void Sys_ConsoleCompleteCommand(qboolean showMatches)
                 punkBusterCommand, CON_INPUT_BUFFER_SIZE - 1);
         }
 
-        Com_sprintf(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE,
+        Com_sprintf(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
                     "%s", punkBusterCommand);
-        sysConsoleField.cursor =
-            (int32_t)strlen(sysConsoleField.buffer);
+        win_consoleField.cursor =
+            (int32_t)strlen(win_consoleField.buffer);
         return;
     }
 
-    if (sysConsoleCompletionPrefixLength == 0) {
-        Cmd_TokenizeString(sysConsoleField.buffer);
-        Q_strncpyz(sysConsoleCompletionString, Cmd_Argv(0),
+    if (win_acLength == 0) {
+        Cmd_TokenizeString(win_consoleField.buffer);
+        Q_strncpyz(win_completionString, Cmd_Argv(0),
                    CON_COMPLETION_MATCH_SIZE);
-        if (sysConsoleCompletionString[0] == '/' ||
-            sysConsoleCompletionString[0] == '\\') {
+        if (win_completionString[0] == '/' ||
+            win_completionString[0] == '\\') {
             const size_t shiftedLength =
-                strlen(sysConsoleCompletionString);
-            memmove(sysConsoleCompletionString,
-                    &sysConsoleCompletionString[1], shiftedLength);
+                strlen(win_completionString);
+            memmove(win_completionString,
+                    &win_completionString[1], shiftedLength);
         }
 
-        sysConsoleCompletionMatchCount = 0;
-        sysConsoleCompletionMatchIndex = 0;
-        sysConsoleCompletionShortestMatch[0] = '\0';
-        if (sysConsoleCompletionString[0] == '\0')
+        win_matchCount = 0;
+        win_matchIndex = 0;
+        win_currentMatch[0] = '\0';
+        if (win_completionString[0] == '\0')
             return;
 
         Cmd_CommandCompletion(Sys_ConsoleFindMatches);
         Cvar_CommandCompletion(Sys_ConsoleFindMatches);
-        if (sysConsoleCompletionMatchCount == 0)
+        if (win_matchCount == 0)
             return;
 
-        const console_input_field_t originalField = sysConsoleField;
-        Com_sprintf(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE,
-                    "%s", sysConsoleCompletionShortestMatch);
+        const console_input_field_t originalField = win_consoleField;
+        Com_sprintf(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
+                    "%s", win_currentMatch);
 
-        if (sysConsoleCompletionMatchCount == 1) {
+        if (win_matchCount == 1) {
             if (Cmd_Argc() == 1) {
-                Q_strcat(sysConsoleField.buffer,
+                Q_strcat(win_consoleField.buffer,
                          CON_INPUT_BUFFER_SIZE, " ");
             } else {
                 Sys_ConsoleConcatRemaining(
                     originalField.buffer,
-                    sysConsoleCompletionString);
+                    win_completionString);
             }
-            sysConsoleField.cursor =
-                (int32_t)strlen(sysConsoleField.buffer);
+            win_consoleField.cursor =
+                (int32_t)strlen(win_consoleField.buffer);
         } else {
-            sysConsoleField.cursor =
-                (int32_t)strlen(sysConsoleField.buffer);
-            sysConsoleCompletionPrefixLength =
-                sysConsoleField.cursor;
+            win_consoleField.cursor =
+                (int32_t)strlen(win_consoleField.buffer);
+            win_acLength =
+                win_consoleField.cursor;
             Sys_ConsoleConcatRemaining(
                 originalField.buffer,
-                sysConsoleCompletionString);
+                win_completionString);
             showMatches = qtrue;
         }
-    } else if (sysConsoleCompletionMatchCount != 1) {
+    } else if (win_matchCount != 1) {
         char previousMatch[CON_COMPLETION_MATCH_SIZE];
         Q_strncpyz(previousMatch,
-                   sysConsoleCompletionShortestMatch,
+                   win_currentMatch,
                    CON_COMPLETION_MATCH_SIZE);
 
-        ++sysConsoleCompletionMatchIndex;
-        if (sysConsoleCompletionMatchIndex ==
-            sysConsoleCompletionMatchCount) {
-            sysConsoleCompletionMatchIndex = 0;
+        ++win_matchIndex;
+        if (win_matchIndex ==
+            win_matchCount) {
+            win_matchIndex = 0;
         }
 
-        sysConsoleCompletionEnumerationIndex = 0;
+        win_findMatchIndex = 0;
         Cmd_CommandCompletion(Sys_ConsoleSelectMatch);
         Cvar_CommandCompletion(Sys_ConsoleSelectMatch);
 
-        const console_input_field_t originalField = sysConsoleField;
-        Com_sprintf(sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE,
-                    "%s", sysConsoleCompletionShortestMatch);
-        sysConsoleField.cursor =
-            (int32_t)strlen(sysConsoleField.buffer);
+        const console_input_field_t originalField = win_consoleField;
+        Com_sprintf(win_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
+                    "%s", win_currentMatch);
+        win_consoleField.cursor =
+            (int32_t)strlen(win_consoleField.buffer);
         Sys_ConsoleConcatRemaining(
             originalField.buffer, previousMatch);
     }
 
-    if (sysConsoleCompletionMatchCount == 1) {
-        sysConsoleCompletionPrefixLength =
-            (int32_t)strlen(sysConsoleCompletionShortestMatch);
+    if (win_matchCount == 1) {
+        win_acLength =
+            (int32_t)strlen(win_currentMatch);
     }
 
     if (showMatches != qfalse &&
-        sysConsoleCompletionMatchCount > 0) {
-        console_input_field_t displayedField = sysConsoleField;
+        win_matchCount > 0) {
+        console_input_field_t displayedField = win_consoleField;
         displayedField.buffer[
-            sysConsoleCompletionPrefixLength] = '\0';
+            win_acLength] = '\0';
         Sys_Print(va("] %s\n", displayedField.buffer));
         Cmd_CommandCompletion(Sys_ConsolePrintMatches);
         Cvar_CommandCompletion(Sys_ConsolePrintCvarMatches);
@@ -555,23 +555,23 @@ LRESULT CALLBACK InputLineWndProc(HWND window, UINT message,
     case WM_CHAR:
         (void)GetWindowTextA(
             (HWND)sysConsoleInputWindow,
-            sysConsoleField.buffer, CON_INPUT_BUFFER_SIZE);
+            win_consoleField.buffer, CON_INPUT_BUFFER_SIZE);
         (void)SendMessageA(
             (HWND)sysConsoleInputWindow, EM_GETSEL, 0,
-            (LPARAM)&sysConsoleField.cursor);
-        sysConsoleField.scroll = 0;
+            (LPARAM)&win_consoleField.cursor);
+        win_consoleField.scroll = 0;
 
         if (wParam == '\r') {
             const size_t queuedLength =
                 strlen(sysConsoleInputLine);
             /* NOT_FROM_ORIGINAL_SOURCE: when the append count wraps, the complete field, newline, and terminator must fit. */
             if (queuedLength > SYS_CONSOLE_INPUT_APPEND_LIMIT &&
-                queuedLength + strlen(sysConsoleField.buffer) + sizeof("\n") > sizeof(sysConsoleInputLine)) {
+                queuedLength + strlen(win_consoleField.buffer) + sizeof("\n") > sizeof(sysConsoleInputLine)) {
                 Sys_Print("WARNING: console input queue is full\n");
                 return 0;
             }
             strncat(
-                sysConsoleInputLine, sysConsoleField.buffer,
+                sysConsoleInputLine, win_consoleField.buffer,
                 (size_t)SYS_CONSOLE_INPUT_APPEND_LIMIT -
                     queuedLength);
 
@@ -583,18 +583,18 @@ LRESULT CALLBACK InputLineWndProc(HWND window, UINT message,
 
             (void)SetWindowTextA(
                 (HWND)sysConsoleInputWindow, "");
-            Sys_Print(va("]%s\n", sysConsoleField.buffer));
-            sysConsoleCompletionPrefixLength = 0;
+            Sys_Print(va("]%s\n", win_consoleField.buffer));
+            win_acLength = 0;
 
-            if (sysConsoleField.buffer[0] == '\0')
+            if (win_consoleField.buffer[0] == '\0')
                 return 0;
 
-            sysConsoleHistory[
-                sysConsoleHistoryHead %
+            win_historyEditLines[
+                win_nextHistoryLine %
                     SYS_CONSOLE_HISTORY_COUNT] =
-                sysConsoleField;
-            ++sysConsoleHistoryHead;
-            sysConsoleHistoryLine = sysConsoleHistoryHead;
+                win_consoleField;
+            ++win_nextHistoryLine;
+            win_historyLine = win_nextHistoryLine;
             return 0;
         }
 
@@ -602,48 +602,48 @@ LRESULT CALLBACK InputLineWndProc(HWND window, UINT message,
             Sys_ConsoleCompleteCommand(qfalse);
             (void)SetWindowTextA(
                 (HWND)sysConsoleInputWindow,
-                sysConsoleField.buffer);
+                win_consoleField.buffer);
             (void)SendMessageA(
                 (HWND)sysConsoleInputWindow, EM_SETSEL,
-                (WPARAM)sysConsoleField.cursor,
-                (LPARAM)sysConsoleField.cursor);
+                (WPARAM)win_consoleField.cursor,
+                (LPARAM)win_consoleField.cursor);
             return 0;
         }
 
-        sysConsoleCompletionPrefixLength = 0;
+        win_acLength = 0;
         break;
 
     case WM_KEYDOWN:
         if (wParam == VK_UP) {
-            if (sysConsoleHistoryHead - sysConsoleHistoryLine <
+            if (win_nextHistoryLine - win_historyLine <
                     SYS_CONSOLE_HISTORY_COUNT &&
-                sysConsoleHistoryLine > 0) {
-                --sysConsoleHistoryLine;
+                win_historyLine > 0) {
+                --win_historyLine;
             }
         } else if (wParam == VK_DOWN) {
             /* Retail 0x0046f244..0x0046f24a: at the newest line the field is
              * left as typed; only the completion prefix is cleared. */
-            if (sysConsoleHistoryLine >= sysConsoleHistoryHead) {
-                sysConsoleCompletionPrefixLength = 0;
+            if (win_historyLine >= win_nextHistoryLine) {
+                win_acLength = 0;
                 return 0;
             }
-            ++sysConsoleHistoryLine;
+            ++win_historyLine;
         } else {
             break;
         }
 
-        sysConsoleField =
-            sysConsoleHistory[
-                sysConsoleHistoryLine %
+        win_consoleField =
+            win_historyEditLines[
+                win_historyLine %
                     SYS_CONSOLE_HISTORY_COUNT];
         (void)SetWindowTextA(
             (HWND)sysConsoleInputWindow,
-            sysConsoleField.buffer);
+            win_consoleField.buffer);
         (void)SendMessageA(
             (HWND)sysConsoleInputWindow, EM_SETSEL,
-            (WPARAM)sysConsoleField.cursor,
-            (LPARAM)sysConsoleField.cursor);
-        sysConsoleCompletionPrefixLength = 0;
+            (WPARAM)win_consoleField.cursor,
+            (LPARAM)win_consoleField.cursor);
+        win_acLength = 0;
         return 0;
 
     case WM_KILLFOCUS:
@@ -1215,14 +1215,14 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message,
         vid_ypos = Cvar_Get("vid_ypos", "22", CVAR_ARCHIVE);
         r_fullscreen = Cvar_Get(
             "r_fullscreen", "1", CVAR_ARCHIVE | CVAR_LATCH);
-        win_allowAltTab = Cvar_Get(
+        win_allowalttab = Cvar_Get(
             "win_allowalttab", CODUOMP_WIN_ALLOW_ALT_TAB_DEFAULT,
             CVAR_ARCHIVE | CVAR_LATCH);
         MSH_MOUSEWHEEL =
             RegisterWindowMessageA("MSWHEEL_ROLLMSG");
 
         if (r_fullscreen->integer != 0 &&
-            win_allowAltTab->integer == 0) {
+            win_allowalttab->integer == 0) {
             WIN_DisableAltTab();
         } else {
             WIN_EnableAltTab();

@@ -327,13 +327,13 @@ void Con_DrawBoldMessages(int32_t x, int32_t y, float alpha,
 void Con_DrawMiniConsole(int32_t x, int32_t y, float alpha)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if (con_miniconLines->integer < CON_MINICON_MIN_LINES) {
+    if (con_miniconlines->integer < CON_MINICON_MIN_LINES) {
         Cvar_Set("con_miniconlines", "0");
-    } else if (con_miniconLines->integer > CON_MINICON_MAX_LINES) {
+    } else if (con_miniconlines->integer > CON_MINICON_MAX_LINES) {
         Cvar_Set("con_miniconlines", va("%d", CON_MINICON_MAX_LINES));
     }
 
-    con_miniConsoleWindow.lineCapacity = con_miniconLines->integer;
+    con_miniConsoleWindow.lineCapacity = con_miniconlines->integer;
     Con_DrawMessageWindow(
         &con_miniConsoleWindow, x, y, alpha,
         CON_DRAW_MESSAGE_DEFAULT_MODE);

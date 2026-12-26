@@ -61,8 +61,8 @@ void R_SetColorMappings(void)
             overbrightValue = 0;
         else if (overbrightValue > 255)
             overbrightValue = 255;
-        rendererOverbrightTable[input] = (uint8_t)overbrightValue;
-        rendererInverseOverbrightTable[input] =
+        s_overbrighttable[input] = (uint8_t)overbrightValue;
+        s_inverseoverbrighttable[input] =
             (uint8_t)(input >> tr.overbrightBits);
 
         int32_t gammaOverbrightValue =
@@ -71,7 +71,7 @@ void R_SetColorMappings(void)
             gammaOverbrightValue = 0;
         else if (gammaOverbrightValue > 255)
             gammaOverbrightValue = 255;
-        rendererGammaOverbrightTable[input] =
+        s_gammaOverbrightTable[input] =
             (uint8_t)gammaOverbrightValue;
     }
 
@@ -87,8 +87,8 @@ void R_SetColorMappings(void)
     }
 
     if (glConfig.deviceSupportsGamma) {
-        GLimp_SetGamma(rendererGammaOverbrightTable,
-                       rendererGammaOverbrightTable,
-                       rendererGammaOverbrightTable);
+        GLimp_SetGamma(s_gammaOverbrightTable,
+                       s_gammaOverbrightTable,
+                       s_gammaOverbrightTable);
     }
 }

@@ -609,7 +609,7 @@ void SL_FreeString(uint16_t string, const char *text, uint32_t size)
                             SCRIPT_STRING_HASH_LINK_MASK) |
                            SCRIPT_STRING_HASH_OCCUPIED);
             head->stringHandle = replacement->stringHandle;
-            script_stringFreedHashSlot = head;
+            script_stringFreeHashSlot = head;
             freeSlot = replacement;
             freeSlotIndex = replacementSlot;
         }
@@ -671,9 +671,9 @@ void SL_ShutdownSystem(uint8_t usage)
             }
 
             entry[offsetof(script_string_header_t, flags)] &= (uint8_t)~usage;
-            script_stringFreedHashSlot = NULL;
+            script_stringFreeHashSlot = NULL;
             SL_RemoveRefToString(hashSlot->stringHandle);
-            if (script_stringFreedHashSlot == NULL) {
+            if (script_stringFreeHashSlot == NULL) {
                 break;
             }
         }
@@ -795,9 +795,9 @@ uint16_t SL_GetStringForVector(const float *vector)
 void SL_BeginLoadScripts(void)
 {
     Hunk_SetHighTempMark();
-    script_stringCanonicalMap =
+    script_canonicalStrMap =
         SCRIPT_HUNK_ALLOC(SCRIPT_STRING_TEMP_HASH_ENTRY_COUNT *
-                          sizeof(script_stringCanonicalMap[0]));
+                          sizeof(script_canonicalStrMap[0]));
     script_stringCanonicalCount = 0;
 }
 
@@ -814,10 +814,10 @@ uint16_t SL_TransferToCanonicalString(uint16_t handle)
 {
     coduomp_script_string_mark_usage(handle, 2);
 
-    uint16_t canonical = script_stringCanonicalMap[handle];
+    uint16_t canonical = script_canonicalStrMap[handle];
     if (canonical == 0) {
         script_stringCanonicalCount++;
-        script_stringCanonicalMap[handle] = script_stringCanonicalCount;
+        script_canonicalStrMap[handle] = script_stringCanonicalCount;
         canonical = script_stringCanonicalCount;
     }
 
@@ -830,5 +830,5 @@ uint16_t SL_FindCanonicalString(const char *text)
 {
     uint16_t hash = SL_FindString(text);
 
-    return script_stringCanonicalMap[hash];
+    return script_canonicalStrMap[hash];
 }

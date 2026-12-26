@@ -35,7 +35,7 @@ qboolean FS_UseSearchPath(const searchpath_t *searchpath)
     }
     if (searchpath->localized == qfalse)
         return qtrue;
-    if (fs_ignoreLocalized->integer != 0)
+    if (fs_skipLocalized->integer != 0)
         return qfalse;
     return searchpath->language == cl_language->integer ? qtrue : qfalse;
 }

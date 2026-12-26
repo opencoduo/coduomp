@@ -11,10 +11,10 @@
 uint16_t VM_ExecuteThread(uint16_t parent, script_codepos_t codePos,
                           uint32_t paramCount)
 {
-    while (script_parameterCount != 0) {
+    while (script_vmParamNum != 0) {
         RemoveRefToValue(script_valueStackTop);
         script_valueStackTop--;
-        script_parameterCount--;
+        script_vmParamNum--;
     }
 
     VariableValue *stackBase =
@@ -25,7 +25,7 @@ uint16_t VM_ExecuteThread(uint16_t parent, script_codepos_t codePos,
     uint16_t thread = AllocThread(parent);
 
     if (script_callStackDepth < SCRIPT_CALL_STACK_COUNT) {
-        script_callStackCodepos[script_callStackDepth] = codePos;
+        script_returnStack[script_callStackDepth] = codePos;
         script_callStackDepth++;
 
         script_variable_type_t savedType = stackBase->type;
@@ -71,7 +71,7 @@ void Scr_AddExecThread(uint32_t codeOffset, uint32_t paramCount)
 
     script_codepos_t codePos = script_codeBase + codeOffset;
     uint16_t thread = VM_ExecuteThread(
-        script_levelHandle,
+        script_levelObject,
         codePos,
         paramCount);
     RemoveRefToObject(thread);
@@ -102,7 +102,7 @@ uint16_t Scr_ExecThread(uint32_t codeOffset, uint32_t paramCount)
 
     script_codepos_t codePos = script_codeBase + codeOffset;
     uint16_t thread = VM_ExecuteThread(
-        script_levelHandle,
+        script_levelObject,
         codePos,
         paramCount);
 
@@ -165,10 +165,10 @@ void VM_SetTime(void)
 void Scr_NotifyId(uint16_t objectHandle, uint16_t notifyName,
                   uint32_t paramCount)
 {
-    while (script_parameterCount != 0) {
+    while (script_vmParamNum != 0) {
         RemoveRefToValue(script_valueStackTop);
         script_valueStackTop--;
-        script_parameterCount--;
+        script_vmParamNum--;
     }
 
     VariableValue *stackBase =
@@ -194,10 +194,10 @@ void Scr_NotifyId(uint16_t objectHandle, uint16_t notifyName,
 void Scr_NotifyNum(int32_t entityNum, int32_t classNum,
                    uint16_t notifyName, uint32_t paramCount)
 {
-    while (script_parameterCount != 0) {
+    while (script_vmParamNum != 0) {
         RemoveRefToValue(script_valueStackTop);
         script_valueStackTop--;
-        script_parameterCount--;
+        script_vmParamNum--;
     }
 
     VariableValue *stackBase =

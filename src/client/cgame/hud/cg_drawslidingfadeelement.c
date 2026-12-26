@@ -16,7 +16,7 @@
  * trap 0x1a, with a trailing mode/count constant 2.
  *
  * Unlike the constant-coordinate siblings, this emitter's X coordinate SLIDES with
- * the HUD slide fraction: X = 357.0 - (cg_hudCompassSize_vmCvar.value - 1.0) * 160.0, computed
+ * the HUD slide fraction: X = 357.0 - (cg_hudCompassSize.value - 1.0) * 160.0, computed
  * on the x87 stack before the scoreboard branch. The Y coordinate is the constant
  * 6.0f. Like CG_DrawScoreboardFadeElement it fades: when the scoreboard is showing
  * it multiplies cg_hudAlpha_vmCvar.value by the alpha component (color[3]) of
@@ -32,8 +32,8 @@
  * was recovered to bind trap 0x1a to its engine name).
  *
  * Behaviour, proven instruction-by-instruction (0x3001af10..0x3001afc0):
- *   - x87: FLD cg_hudCompassSize_vmCvar.value; FSUB 1.0; FMUL 160.0; FSUBR 345.0; FADD 12.0
- *          -> X = 345.0 - (cg_hudCompassSize_vmCvar.value - 1.0)*160.0 + 12.0, spilled to
+ *   - x87: FLD cg_hudCompassSize.value; FSUB 1.0; FMUL 160.0; FSUBR 345.0; FADD 12.0
+ *          -> X = 345.0 - (cg_hudCompassSize.value - 1.0)*160.0 + 12.0, spilled to
  *          [ESP+4] as a float (0x3001af13..0x3001af40).
  *   - [ESP+8] = 6.0f (0x40c00000), the Y coordinate constant (0x3001af26).
  *   - EAX = cg.showScores; if != 0:                        (MOV/TEST/JZ)
@@ -64,10 +64,10 @@ void CG_DrawGameMessages(void)
 
     /*
      * 0x3001af13..0x3001af40: the sliding X screen coordinate, computed on the x87
-     * stack. FLD cg_hudCompassSize_vmCvar.value / FSUB 1.0 / FMUL 160.0 / FSUBR 345.0 (reverse
+     * stack. FLD cg_hudCompassSize.value / FSUB 1.0 / FMUL 160.0 / FSUBR 345.0 (reverse
      * subtract: 345.0 - st0) / FADD 12.0, spilled to [ESP+4] as a float.
      */
-    WIDE_FLOAT xRaw = (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value;
+    WIDE_FLOAT xRaw = (WIDE_FLOAT)cg_hudCompassSize.value;
     qboolean scoreboardShowing = cg.showScores != 0;
     xRaw -= (WIDE_FLOAT)1.0f;
     float y_coord = 6.0f;

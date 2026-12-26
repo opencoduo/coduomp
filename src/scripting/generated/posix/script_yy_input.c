@@ -14,48 +14,48 @@ enum {
  * the Linux parser while the common Flex runtime remains shared. */
 int32_t yyinput(void)
 {
-    *script_yyCBufferPosition = (char)script_yyHoldChar;
+    *yy_c_buf_p = (char)yy_hold_char;
 
-    char *yyText = script_yyText;
-    char *bufferPosition = script_yyCBufferPosition;
-    if (*script_yyCBufferPosition == '\0') {
-        if (script_yyCBufferPosition <
-            script_yyCurrentBuffer->chBuf + script_yyNChars) {
-            *script_yyCBufferPosition = '\0';
+    char *yyText = yytext;
+    char *bufferPosition = yy_c_buf_p;
+    if (*yy_c_buf_p == '\0') {
+        if (yy_c_buf_p <
+            yy_current_buffer->chBuf + yy_n_chars) {
+            *yy_c_buf_p = '\0';
         } else {
-            ++script_yyCBufferPosition;
+            ++yy_c_buf_p;
             int32_t action = yy_get_next_buffer();
 
             if (action == SCRIPT_YY_EOB_ACT_END_OF_FILE) {
                 if (yywrap() != 0) {
                     return SCRIPT_YY_INPUT_EOF;
                 }
-                if (script_yyDidBufferSwitchOnEof == qfalse) {
-                    yyrestart(script_yyInputFile);
+                if (yy_did_buffer_switch_on_eof == qfalse) {
+                    yyrestart(yyin);
                 }
                 return yyinput();
             }
 
             if (action == SCRIPT_YY_EOB_ACT_CONTINUE_SCAN) {
-                script_yyCBufferPosition =
-                    script_yyText + (bufferPosition - yyText);
+                yy_c_buf_p =
+                    yytext + (bufferPosition - yyText);
             } else if (action == SCRIPT_YY_EOB_ACT_LAST_MATCH) {
-                yyrestart(script_yyInputFile);
+                yyrestart(yyin);
                 if (yywrap() != 0) {
                     return SCRIPT_YY_INPUT_EOF;
                 }
-                if (script_yyDidBufferSwitchOnEof == qfalse) {
-                    yyrestart(script_yyInputFile);
+                if (yy_did_buffer_switch_on_eof == qfalse) {
+                    yyrestart(yyin);
                 }
                 return yyinput();
             }
         }
     }
 
-    uint8_t c = (uint8_t)*script_yyCBufferPosition;
-    *script_yyCBufferPosition = '\0';
-    ++script_yyCBufferPosition;
-    script_yyHoldChar = (uint8_t)*script_yyCBufferPosition;
+    uint8_t c = (uint8_t)*yy_c_buf_p;
+    *yy_c_buf_p = '\0';
+    ++yy_c_buf_p;
+    yy_hold_char = (uint8_t)*yy_c_buf_p;
 
     return c;
 }

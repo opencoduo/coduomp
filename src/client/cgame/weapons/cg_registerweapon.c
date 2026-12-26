@@ -534,8 +534,8 @@ void CG_RegisterWeapon(int weaponIndex)
             CG_SE_TRANSLATE_REFERENCE, (intptr_t)reference);
 
         if (translated == NULL) {
-            if (cl_languagewarnings_vmCvar.integer != 0) {
-                if (cl_languagewarningsaserrors_vmCvar.integer != 0) {
+            if (cg_languagewarnings.integer != 0) {
+                if (cg_languagewarningsaserrors.integer != 0) {
                     Com_Error(ERR_LOCALIZATION,
                                        cg_registerWeaponErrorDisplayName,
                                        weapon->pickupName, reference);
@@ -555,8 +555,8 @@ void CG_RegisterWeapon(int weaponIndex)
             CG_SE_TRANSLATE_REFERENCE, (intptr_t)reference);
 
         if (translated == NULL) {
-            if (cl_languagewarnings_vmCvar.integer != 0) {
-                if (cl_languagewarningsaserrors_vmCvar.integer != 0) {
+            if (cg_languagewarnings.integer != 0) {
+                if (cg_languagewarningsaserrors.integer != 0) {
                     Com_Error(ERR_LOCALIZATION,
                                        cg_registerWeaponErrorModeName,
                                        weapon->pickupName, reference);
@@ -576,8 +576,8 @@ void CG_RegisterWeapon(int weaponIndex)
             CG_SE_TRANSLATE_REFERENCE, (intptr_t)reference);
 
         if (translated == NULL) {
-            if (cl_languagewarnings_vmCvar.integer != 0) {
-                if (cl_languagewarningsaserrors_vmCvar.integer != 0) {
+            if (cg_languagewarnings.integer != 0) {
+                if (cg_languagewarningsaserrors.integer != 0) {
                     Com_Error(ERR_LOCALIZATION,
                                        cg_registerWeaponErrorAiOverlay,
                                        weapon->pickupName, reference);

@@ -19,7 +19,7 @@ UI_ZERO_LOAD_OBJECT(ui_serverMapPreviewShader);
 UI_ZERO_LOAD_OBJECT(ui_serverMapCinematic);
 UI_ZERO_LOAD_OBJECT(ui_serverFilterType);
 UI_ZERO_LOAD_OBJECT(ui_ownerDrawWidthBuffer);
-UI_ZERO_LOAD_OBJECT(ui_activeFont);
+UI_ZERO_LOAD_OBJECT(activeFontIdx);
 UI_ZERO_LOAD_OBJECT(ui_mapCount);
 UI_ZERO_LOAD_OBJECT(ui_maps);
 UI_ZERO_LOAD_OBJECT(ui_argvBuffer);

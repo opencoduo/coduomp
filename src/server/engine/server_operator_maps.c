@@ -30,9 +30,9 @@ extern cvar_t *sv_maxclients;
 extern cvar_t *g_gametype;
 extern cvar_t *sv_mapname;
 extern cvar_t *sv_mapRotationCurrent;
-extern cvar_t *scr_allow_tanks;
+extern cvar_t *sv_allow_tanks;
 extern cvar_t *sv_mapRotation;
-extern cvar_t *scr_allow_jeeps;
+extern cvar_t *sv_allow_jeeps;
 extern char sv_gametypeNormalizeBuffer[MAX_QPATH];
 extern int32_t com_frameTime;
 extern int32_t sv_serverId;
@@ -324,7 +324,7 @@ void SV_MapRotate_f(void)
             }
             Com_Printf("Setting scr_allow_jeeps: %s.\n", token);
             if (com_sv_running->integer != 0 &&
-                Q_stricmp(scr_allow_jeeps->string, token) != 0) {
+                Q_stricmp(sv_allow_jeeps->string, token) != 0) {
                 (void)VM_Call(sv_gameVM, GAME_SET_MATCH_STATE,
                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             }
@@ -340,7 +340,7 @@ void SV_MapRotate_f(void)
             }
             Com_Printf("Setting scr_allow_tanks: %s.\n", token);
             if (com_sv_running->integer != 0 &&
-                Q_stricmp(scr_allow_tanks->string, token) != 0) {
+                Q_stricmp(sv_allow_tanks->string, token) != 0) {
                 (void)VM_Call(sv_gameVM, GAME_SET_MATCH_STATE,
                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             }

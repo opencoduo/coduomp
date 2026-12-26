@@ -31,7 +31,7 @@
  *   RET) are i386 calling-convention artifacts and are not modeled as source behavior.
  *
  * Constants (all read as float ptr / double ptr from .rdata; decoded from the exact
- * addresses, not inferred): 0x3048c4a8 = cg_hudCompassSize_vmCvar.value (a HUD slide/scale float);
+ * addresses, not inferred): 0x3048c4a8 = cg_hudCompassSize.value (a HUD slide/scale float);
  * 0.5f (0x3007bce8), 1.0f (0x3007bce0), 160.0f (0x3007be90), 20.0f (0x3007be04),
  * 182.04444885f = 65536/360 ANGLE2SHORT scale (0x3007bd60), 0.0054931640625f =
  * 360/65536 SHORT2ANGLE scale (0x3007bd5c), 0.0f (0x3007bcec), pi 3.14159274f
@@ -70,18 +70,18 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
 
     /* 0x3002fe82..0x3002fed7: compass ring center in virtual screen space, derived
      * from the HUD rect and the current slide fraction.
-     *   centerX = cg_hudCompassSize_vmCvar.value * rect->w * 0.5f + rect->x
-     *   centerY = cg_hudCompassSize_vmCvar.value * rect->h * 0.5f + rect->y
-     *   centerYBiased = centerY - (cg_hudCompassSize_vmCvar.value - 1.0f) * 160.0f
+     *   centerX = cg_hudCompassSize.value * rect->w * 0.5f + rect->x
+     *   centerY = cg_hudCompassSize.value * rect->h * 0.5f + rect->y
+     *   centerYBiased = centerY - (cg_hudCompassSize.value - 1.0f) * 160.0f
      * (the FSUBP at 0x3002fed5 subtracts the (slide-1)*160 term from centerY). */
     const float centerX = (float)(
-        (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+        (WIDE_FLOAT)cg_hudCompassSize.value *
         (WIDE_FLOAT)rect->w * 0.5L + (WIDE_FLOAT)rect->x);
     const WIDE_FLOAT centerYAnchor =
-        (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+        (WIDE_FLOAT)cg_hudCompassSize.value *
         (WIDE_FLOAT)rect->h * 0.5L + (WIDE_FLOAT)rect->y;
     const WIDE_FLOAT centerYSlide =
-        ((WIDE_FLOAT)cg_hudCompassSize_vmCvar.value - 1.0L) *
+        ((WIDE_FLOAT)cg_hudCompassSize.value - 1.0L) *
         (WIDE_FLOAT)OBJPTR_CENTER_BIAS;
     const float centerY = (float)(centerYAnchor - centerYSlide);
 
@@ -191,8 +191,8 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
         drawColor[1] = color[1]; /* [EBP+4] */
         drawColor[2] = color[2]; /* [EBP+8] */
 
-        const float nearDist = cg_hudCompassMaxRange_vmCvar.value;
-        const float farDist  = cg_hudObjectiveMaxRange_vmCvar.value;
+        const float nearDist = cg_hudCompassMaxRange.value;
+        const float farDist  = cg_hudObjectiveMaxRange.value;
         const float minAlpha = cg_hudObjectiveMinAlpha_vmCvar.value;
         if (distance <= nearDist) {
             drawColor[3] = 1.0f; /* 0x30030049 */
@@ -215,7 +215,7 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
          * cg_objectivePointerMaxSizeDist (0x30452548) the scale is
          * cg_objectivePointerMaxSize (0x30456568); at/below nearDist it is 1.0; between,
          * interpolated. */
-        const float maxSizeDist = cg_hudCompassMinRange_vmCvar.value;
+        const float maxSizeDist = cg_hudCompassMinRange.value;
         const float maxSize     = cg_hudCompassMinRadius_vmCvar.value;
         float size;
         if (distance <= maxSizeDist) {
@@ -240,7 +240,7 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
          * chain widens to double before the single FSTP DWORD [0x14] @0x3003016d.
          * Do NOT narrow the constant to float -- the operand width is load-bearing. */
         float iconSize = (float)(
-            (WIDE_FLOAT)cg_hudCompassSize_vmCvar.value *
+            (WIDE_FLOAT)cg_hudCompassSize.value *
             (WIDE_FLOAT)size * (WIDE_FLOAT)OBJPTR_ICON_SIZE_SCALE);
 
         /* 0x30030171..0x30030197: sin/cos of the bearing (converted to radians). The
@@ -255,7 +255,7 @@ void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec3_t color)
          * is slide*20; the icon quad's top-left corner sits at
          *   iconX = (centerX  - R*0.5f) - sinB * iconSize
          *   iconY = (centerYB - R*0.5f) - cosB * iconSize   */
-        float ringRadius = cg_hudCompassSize_vmCvar.value *
+        float ringRadius = cg_hudCompassSize.value *
                            OBJPTR_RING_RADIUS_SCALE;
         float iconX = (float)(
             ((WIDE_FLOAT)centerX - (WIDE_FLOAT)ringRadius * 0.5L) -

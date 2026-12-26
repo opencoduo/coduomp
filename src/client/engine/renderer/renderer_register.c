@@ -117,7 +117,7 @@ cvar_t *r_drawSModels;
 cvar_t *r_drawXModels;
 cvar_t *r_ignore;
 cvar_t *r_nocull;
-cvar_t *outsideMapEnts;
+cvar_t *r_outsideMapEnts;
 cvar_t *r_speeds;
 cvar_t *r_verbose;
 cvar_t *r_logFile;
@@ -384,7 +384,7 @@ void R_Register(void)
     r_drawXModels = ri.Cvar_Get("r_drawXModels", "1", CVAR_CHEAT);
     r_ignore = ri.Cvar_Get("r_ignore", "1", CVAR_NONE);
     r_nocull = ri.Cvar_Get("r_nocull", "0", CVAR_CHEAT);
-    outsideMapEnts = ri.Cvar_Get("outsideMapEnts", "0", CVAR_CHEAT);
+    r_outsideMapEnts = ri.Cvar_Get("outsideMapEnts", "0", CVAR_CHEAT);
     r_speeds = ri.Cvar_Get("r_speeds", "0", CVAR_CHEAT);
     r_verbose = ri.Cvar_Get("r_verbose", "0", CVAR_NONE);
     r_logFile = ri.Cvar_Get("r_logFile", "0", CVAR_NONE);

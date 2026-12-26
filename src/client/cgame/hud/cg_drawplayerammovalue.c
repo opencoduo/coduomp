@@ -106,7 +106,7 @@ void CG_DrawPlayerAmmoValue(int32_t viewMode /*ECX*/,
 
         weapon = ent->currentState.weapon; /* default: [ent+0xcc] */
         if ((psFlags & PSF_ACTIVE_PLAYER) != 0) {
-            int32_t localSel = cg_weaponSelect_vmCvar.integer; /* 0x3044034c */
+            int32_t localSel = cg_weaponSelect.integer; /* 0x3044034c */
             if (localSel >= 0 && localSel < bg_numWeapons) {
                 weapon = localSel;
             }

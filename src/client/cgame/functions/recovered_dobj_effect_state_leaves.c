@@ -99,7 +99,7 @@ void CG_ScrollScoreboardUp(void)
     if (cg.scoreboardScrollPos > 0) {
         cg.scoreboardScrollPos = coduo_int32_from_bits(
             (uint32_t)cg.scoreboardScrollPos -
-            (uint32_t)cg_scoreboardScrollStep_vmCvar.integer);
+            (uint32_t)cg_scoreboardScrollStep.integer);
         if (cg.scoreboardScrollPos < 0)
             cg.scoreboardScrollPos = 0;
     }

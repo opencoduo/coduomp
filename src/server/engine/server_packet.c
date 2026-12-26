@@ -594,10 +594,10 @@ void SV_PacketEvent(netadr_t from, msg_t *message)
         }
     }
 
-    dobj_skelCacheKey = (int32_t)(
-        (uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0)
-        ++dobj_skelCacheKey;
+    com_skelTimeStamp = (int32_t)(
+        (uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0)
+        ++com_skelTimeStamp;
 
     sv_frameRunning = qtrue;
     message->readcount = 0;

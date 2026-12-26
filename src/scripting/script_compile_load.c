@@ -61,7 +61,7 @@ uint32_t Scr_GetFunctionHandle(const char *scriptName,
 {
     uint16_t canonicalScript = Scr_CreateCanonicalFilename(scriptName);
     uint16_t scriptHandle =
-        FindVariable(script_loadScriptHandleRoot,
+        FindVariable(script_scriptHandles,
                                  canonicalScript);
     SL_RemoveRefToString(canonicalScript);
 
@@ -97,11 +97,11 @@ uint32_t Scr_GetFunctionHandle(const char *scriptName,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00480020_004800e5.mcode. */
 void Scr_BeginLoadScripts(void)
 {
-    script_loadScriptsActive = qtrue;
+    script_scriptsLoading = qtrue;
     InitOpcodeLookup();
     Scr_InitDeveloperOpcodes();
-    script_loadScriptHandleRoot = Scr_AllocArray();
-    script_loadScriptCodeRoot = Scr_AllocArray();
+    script_scriptHandles = Scr_AllocArray();
+    script_codeObject = Scr_AllocArray();
     script_codeBase = SCRIPT_HUNK_ALLOC_LOW(0);
     script_codeSize = 0;
     script_codeEnd = NULL;
@@ -114,10 +114,10 @@ void Scr_BeginLoadScripts(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004800f0_00480148.mcode. */
 void CODUO_SCRIPT_CDECL Scr_BeginLoadAnimTrees(void)
 {
-    int32_t slot = xanim_activePoolPayloadSlot;
+    int32_t slot = xanim_poolPayloadSlot;
 
     coduo_script_compat_anim_release_unresolved_ref_sidecars();
-    script_loadAnimTreesActive = qtrue;
+    script_loadingAnimTree = qtrue;
     script_animTreeCounts[slot] = 0;
     script_animTrees[slot][0] = NULL;
     script_animTreeRoot = Scr_AllocArray();
@@ -136,8 +136,8 @@ void ScriptImport_ParseSource(char *source, scr_ast_script_root_t **out)
     char scannerBuffer[SCRIPT_PARSE_BUFFER_SIZE + SCRIPT_PARSE_TRAILING_NUL_COUNT];
 
     in_ptr = source;
-    script_yyCurrentSourcePos = 0;
-    script_yyPreviousSourcePos = 0;
+    g_out_pos = 0;
+    g_last_out_pos = 0;
     script_yyInit = qtrue;
 
     buffer.bufSize = SCRIPT_PARSE_BUFFER_SIZE;
@@ -147,10 +147,10 @@ void ScriptImport_ParseSource(char *source, scr_ast_script_root_t **out)
     buffer.inputFile = NULL;
     yy_init_buffer(&buffer, NULL);
 
-    script_yyCurrentBuffer = &buffer;
-    script_yyStart = SCRIPT_PARSE_INITIAL_START_STATE;
+    yy_current_buffer = &buffer;
+    yy_start = SCRIPT_PARSE_INITIAL_START_STATE;
     yyparse();
-    *out = script_parseRoot;
+    *out = yaccResult;
 }
 
 /* Source: CoDUOMP.exe 0x00480150..0x00480324.
@@ -162,11 +162,11 @@ qboolean Scr_LoadScript(const char *filename)
 
     uint16_t canonicalFilename = Scr_CreateCanonicalFilename(filename);
     uint16_t scriptHandle =
-        FindVariable(script_loadScriptCodeRoot,
+        FindVariable(script_codeObject,
                                  canonicalFilename);
     if (scriptHandle != 0) {
         SL_RemoveRefToString(canonicalFilename);
-        return FindVariable(script_loadScriptHandleRoot,
+        return FindVariable(script_scriptHandles,
                                         canonicalFilename) != 0
                    ? qtrue
                    : qfalse;
@@ -181,14 +181,14 @@ qboolean Scr_LoadScript(const char *filename)
         return qfalse;
     }
 
-    GetVariable(script_loadScriptCodeRoot, canonicalFilename);
+    GetVariable(script_codeObject, canonicalFilename);
     SL_RemoveRefToString(canonicalFilename);
     TempMemoryReset();
     Com_sprintf(scriptPath, sizeof(scriptPath), "%s.gsc", canonicalName);
 
     const char *savedSourcePos = script_sourcePos;
     char *source = Scr_AddSourceBuffer(
-        scriptPath, SCRIPT_HUNK_ALLOC_LOW(0), script_codeRelocationEnd);
+        scriptPath, SCRIPT_HUNK_ALLOC_LOW(0), script_codeTransferEnd);
     const char *savedSourceFilename = script_sourceFilename;
     if (source == NULL) {
         script_sourceFilename = savedSourceFilename;
@@ -198,13 +198,13 @@ qboolean Scr_LoadScript(const char *filename)
     /* Both original loaders reset the per-script using-tree handle here:
      * CoDUOMP.exe 0x004802b8 and coduo_lnxded 0x080a23a8. Its omission from
      * the former Linux recovery was a transcription error. */
-    script_animCurrentUsingTree = 0;
-    script_pendingScriptLoadCount = 0;
+    script_currentTreeIndex = 0;
+    script_pendingLoadCount = 0;
     script_sourceFilename = scriptPath;
     ScriptImport_ParseSource(source, &scriptRoot);
 
     uint16_t functionRoot = GetObject(
-        GetVariable(script_loadScriptHandleRoot,
+        GetVariable(script_scriptHandles,
                                 canonicalFilename));
     ScriptCompile(scriptRoot, functionRoot);
 
@@ -217,14 +217,14 @@ qboolean Scr_LoadScript(const char *filename)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00480330_004804a3.mcode. */
 void Scr_EndLoadScripts(void)
 {
-    script_loadScriptsActive = qfalse;
+    script_scriptsLoading = qfalse;
     SL_EndLoadScripts();
-    ClearObject(script_loadScriptCodeRoot);
-    RemoveRefToObject(script_loadScriptCodeRoot);
-    script_loadScriptCodeRoot = 0;
-    ClearObject(script_loadScriptHandleRoot);
-    RemoveRefToObject(script_loadScriptHandleRoot);
-    script_loadScriptHandleRoot = 0;
+    ClearObject(script_codeObject);
+    RemoveRefToObject(script_codeObject);
+    script_codeObject = 0;
+    ClearObject(script_scriptHandles);
+    RemoveRefToObject(script_scriptHandles);
+    script_scriptHandles = 0;
     Scr_InsertDeveloperOpcodes();
     SL_ShutdownSystem(SCRIPT_STRING_USAGE_FUNCTION);
 }
@@ -235,7 +235,7 @@ void CODUO_SCRIPT_CDECL Scr_PrecacheAnimTrees(
     script_anim_tree_alloc_t allocCallback)
 {
     for (int32_t treeIndex = 1;
-         treeIndex <= script_animTreeCounts[xanim_activePoolPayloadSlot];
+         treeIndex <= script_animTreeCounts[xanim_poolPayloadSlot];
          ++treeIndex) {
         Scr_LoadAnimTreeAtIndex(treeIndex, allocCallback);
     }
@@ -245,7 +245,7 @@ void CODUO_SCRIPT_CDECL Scr_PrecacheAnimTrees(
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004804f0_004805bd.mcode. */
 void CODUO_SCRIPT_CDECL Scr_EndLoadAnimTrees(void)
 {
-    script_loadAnimTreesActive = qfalse;
+    script_loadingAnimTree = qfalse;
     coduo_script_compat_anim_release_unresolved_ref_sidecars();
     ClearObject(script_animTreeRoot);
     RemoveRefToObject(script_animTreeRoot);
@@ -265,10 +265,10 @@ void CODUO_SCRIPT_CDECL Scr_EndLoadAnimTrees(void)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004805c0_0048064b.mcode. */
 void Scr_FreeScripts(void)
 {
-    if (script_loadScriptsActive != qfalse) {
+    if (script_scriptsLoading != qfalse) {
         Scr_EndLoadScripts();
     }
-    if (script_loadAnimTreesActive != qfalse) {
+    if (script_loadingAnimTree != qfalse) {
         Scr_EndLoadAnimTrees();
     }
 
@@ -276,7 +276,7 @@ void Scr_FreeScripts(void)
     script_codeSize = 0;
     script_codeEnd = NULL;
     script_codeChecksum = 0;
-    script_loadScriptsActive = qfalse;
+    script_scriptsLoading = qfalse;
     SL_ShutdownSystem(SCRIPT_STRING_USAGE_RUNTIME);
     ShutdownOpcodeLookup();
     Scr_ShutdownDeveloperOpcodes();
@@ -287,7 +287,7 @@ void Scr_FreeScripts(void)
 void EmitThreadInternal(scr_ast_node_t *node, uint32_t sourcePos)
 {
     AddOpcodePos(sourcePos);
-    script_codeStackDepth = 0;
+    script_codeDepth = 0;
     script_codeMaxStackDepth = 0;
     script_codeMaxLocalDepth = 0;
     CompileTransferRefToString(
@@ -302,7 +302,7 @@ void EmitThreadInternal(scr_ast_node_t *node, uint32_t sourcePos)
      * 0x080a163e..0x080a16f2 proceeds directly from the statement-list call to
      * END. This is an original behavior difference, not recovery latitude. */
     if (script_codeNeedsDeferredCheck != qfalse &&
-        script_codegenMode == SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
+        script_codegenState == SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
         script_codeNeedsDeferredCheck = qfalse;
         Scr_TransferStatementListToDeveloperBuffer();
     }
@@ -335,18 +335,18 @@ void EmitNormalThread(scr_ast_node_t *node, uint32_t sourcePos)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0047f590_0047f688.mcode. */
 void EmitDeveloperThread(scr_ast_node_t *node, uint32_t sourcePos)
 {
-    if (script_codegenMode != SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
+    if (script_codegenState != SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
         CompileError(sourcePos, "cannot recurse /#");
     }
 
-    script_codeRelocationStart = TempMalloc(0);
+    script_codeTransferBase = TempMalloc(0);
     uint32_t savedChecksum = script_codeChecksum;
 
     if (script_runtimeDeveloperScriptFlag == qfalse) {
-        script_codegenMode = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
+        script_codegenState = SCRIPT_CODEGEN_MODE_RELEASE_STRINGS;
         EmitThreadInternal(node, sourcePos);
     } else {
-        script_codegenMode = SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS;
+        script_codegenState = SCRIPT_CODEGEN_MODE_RECORD_STRING_FIXUPS;
         uint16_t functionName =
             SCR_AST_STRING_HANDLE(
                 node->payload.functionDefinition.nameHandle);
@@ -359,8 +359,8 @@ void EmitDeveloperThread(scr_ast_node_t *node, uint32_t sourcePos)
         Scr_TransferToDeveloperBuffer();
     }
 
-    script_codegenMode = SCRIPT_CODEGEN_MODE_INTERN_STRINGS;
-    TempMemorySetPos(script_codeRelocationStart);
+    script_codegenState = SCRIPT_CODEGEN_MODE_INTERN_STRINGS;
+    TempMemorySetPos(script_codeTransferBase);
     script_codeChecksum = savedChecksum;
 }
 
@@ -410,16 +410,16 @@ void ScriptCompile(scr_ast_script_root_t *script,
                    uint16_t currentFunctionRoot)
 {
     script_currentFunctionRoot = currentFunctionRoot;
-    script_codeEmitCursor = TempMalloc(0);
-    script_codeOwnsStrings = qfalse;
+    script_codeEmitPos = TempMalloc(0);
+    script_codeAddStringRefs = qfalse;
     script_activeAnimTreeHandle = 0;
-    script_codegenMode = SCRIPT_CODEGEN_MODE_INTERN_STRINGS;
+    script_codegenState = SCRIPT_CODEGEN_MODE_INTERN_STRINGS;
     script_codeNeedsDeferredCheck = qfalse;
     /* NOT_FROM_ORIGINAL_SOURCE: a compile error leaves the expression nesting
      * count of the aborted compile behind. */
     scr_compat_reset_expression_depth();
 
-    int32_t pendingLoadCapacity = script_pendingScriptLoadCount;
+    int32_t pendingLoadCapacity = script_pendingLoadCount;
     scr_script_load_record_t *pendingLoads = NULL;
     if (pendingLoadCapacity != 0) {
         /* NOT_FROM_ORIGINAL_SOURCE: recursive compilation keeps pending-load
@@ -440,7 +440,7 @@ void ScriptCompile(scr_ast_script_root_t *script,
             (uint32_t)sizeof(*pendingLoads);
         pendingLoads = SCRIPT_HOST_ALLOCA((size_t)pendingLoadBytes);
     }
-    script_pendingScriptLoadCursor = pendingLoads;
+    script_precacheScriptList = pendingLoads;
     scr_compat_pendingScriptLoadEnd =
         pendingLoads != NULL ? pendingLoads + pendingLoadCapacity : NULL;
 
@@ -453,13 +453,13 @@ void ScriptCompile(scr_ast_script_root_t *script,
     SCRIPT_HUNK_CLEAR_TEMP_HIGH();
 
     /* NOT_FROM_ORIGINAL_SOURCE: load every record AddFilePrecache wrote.
-     * script_pendingScriptLoadCount is the parse count minus release-mode
+     * script_pendingLoadCount is the parse count minus release-mode
      * developer-block emissions, and a compound-assignment target in a
      * developer block is emitted twice, so that count can drop below the
      * number of records written outside developer blocks. */
     const int32_t pendingLoadCount =
         pendingLoads != NULL
-            ? (int32_t)(script_pendingScriptLoadCursor - pendingLoads)
+            ? (int32_t)(script_precacheScriptList - pendingLoads)
             : 0;
     for (int32_t index = 0; index < pendingLoadCount; ++index) {
         const char *filename =

@@ -629,7 +629,7 @@ int32_t RB_Text_PaintWithCursor(int32_t fontHandle, const char *text,
     if (rendererMultibyteTextEnabled != qfalse) {
         asianScale = R_GetAsianScale(font, scale);
         asianTopOffset =
-            ((float)rendererAsianGlyph.height * asianScale * scale -
+            ((float)asianGlyph.height * asianScale * scale -
              scale * font->lineHeight) * 0.125f;
     }
 

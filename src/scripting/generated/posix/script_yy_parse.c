@@ -35,14 +35,14 @@ static qboolean coduomp_script_yy_stack_can_push(void)
 /* NOT_FROM_ORIGINAL_SOURCE: names the generated yacc lookahead load path. */
 static int32_t coduomp_script_yy_load_lookahead(void)
 {
-    if (script_yychar < 0) {
-        script_yychar = yylex();
-        if (script_yychar < 0) {
-            script_yychar = SCRIPT_YY_EOF_TOKEN;
+    if (yychar < 0) {
+        yychar = yylex();
+        if (yychar < 0) {
+            yychar = SCRIPT_YY_EOF_TOKEN;
         }
     }
 
-    return script_yychar;
+    return yychar;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: names the generated state/value stack push. */
@@ -232,7 +232,7 @@ static void coduomp_script_yy_run_reduction(int32_t rule)
     case 1:
         coduomp_script_ast_new_script_root(
             &script_parseRootValue, (scr_ast_list_t *)script_yyval.words[0], (scr_ast_list_t *)script_yyvsp[0].words[0]);
-        script_parseRoot =
+        yaccResult =
             (scr_ast_script_root_t *)script_parseRootValue.words[0];
         break;
     case 2:
@@ -382,7 +382,7 @@ static void coduomp_script_yy_run_reduction(int32_t rule)
     case 0x1f:
         node_pos(&local_c4, script_yyval.words[1]);
         node3(&script_yyval, SCR_AST_KIND_SCRIPT_FUNCTION_REF, script_yyval.words[0], script_yyvsp[0].words[0], local_c4.words[0]);
-        script_pendingScriptLoadCount++;
+        script_pendingLoadCount++;
         break;
     case 0x20:
         node_pos(&local_c8, script_yyval.words[1]);
@@ -392,7 +392,7 @@ static void coduomp_script_yy_run_reduction(int32_t rule)
         node_pos(&local_cc, script_yyval.words[1]);
         node3(&script_yyval, SCR_AST_KIND_SCRIPT_FUNCTION_REF, script_yyval.words[0], script_yyvsp[0].words[0], local_cc.words[0]);
         script_yyval.words[1] = script_yyvsp[-1].words[1];
-        script_pendingScriptLoadCount++;
+        script_pendingLoadCount++;
         break;
     case 0x22:
         node_pos(&local_d0, script_yyval.words[1]);
@@ -792,7 +792,7 @@ int32_t yyparse(void)
 
     script_yynerrs = 0;
     script_yyerrflag = 0;
-    script_yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
+    yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
     script_yyssp = script_yyss;
     script_yyvsp = script_yyvs;
     script_yyss[0] = SCRIPT_YY_INITIAL_STATE;
@@ -816,8 +816,8 @@ int32_t yyparse(void)
                     }
 
                     state = nextState;
-                    coduomp_script_yy_push_value(nextState, script_yylval);
-                    script_yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
+                    coduomp_script_yy_push_value(nextState, yylval);
+                    yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
                     if (script_yyerrflag > 0) {
                         script_yyerrflag--;
                     }
@@ -864,12 +864,12 @@ int32_t yyparse(void)
                     tableIndex += SCRIPT_YY_ERROR_TOKEN;
                     state = script_yytable[tableIndex];
                     coduomp_script_yy_push_value((int16_t)state,
-                                                 script_yylval);
+                                                 yylval);
                 } else {
-                    if (script_yychar == SCRIPT_YY_EOF_TOKEN) {
+                    if (yychar == SCRIPT_YY_EOF_TOKEN) {
                         return SCRIPT_YY_PARSE_ERROR;
                     }
-                    script_yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
+                    yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
                 }
                 continue;
             }
@@ -896,7 +896,7 @@ int32_t yyparse(void)
             coduomp_script_yy_push_value(SCRIPT_YY_ACCEPT_STATE,
                                          script_yyval);
             coduomp_script_yy_load_lookahead();
-            if (script_yychar == SCRIPT_YY_EOF_TOKEN) {
+            if (yychar == SCRIPT_YY_EOF_TOKEN) {
                 return SCRIPT_YY_PARSE_ACCEPT;
             }
             continue;

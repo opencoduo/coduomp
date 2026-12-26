@@ -53,10 +53,10 @@
  *   0x3002ec54..ec72 params.origin[0..2] = origin[0..2]; params.alpha = fade[3];
  *
  *   // Select the weaponInfo_t record for the currently-selected weapon. Prefer
- *   // bg_weaponInfos[cg_weaponSelect_vmCvar.integer] when the index is in range AND the weapon's
+ *   // bg_weaponInfos[cg_weaponSelect.integer] when the index is in range AND the weapon's
  *   // held bit is set; otherwise fall back to cg.currentWeaponInfo.
  *   0x3002ec6b..ecab:
- *     int w = cg_weaponSelect_vmCvar.integer;
+ *     int w = cg_weaponSelect.integer;
  *     if (w >= 0 && w < bg_numWeapons &&
  *         (cg.predictedPlayerState.weaponBits[w >> 5] & (1u << (w & 31))))
  *         wi = bg_weaponInfos[w];
@@ -144,10 +144,10 @@ void CG_DrawPlayerWeaponName(const vec3_t color, rectDef_t *obj,
 
     /*
      * 0x3002ec6b..ecab: choose the weaponInfo_t record for the selected weapon.
-     * bg_weaponInfos[cg_weaponSelect_vmCvar.integer] is used only when the index is in range and
+     * bg_weaponInfos[cg_weaponSelect.integer] is used only when the index is in range and
      * the weapon's held bit is set; otherwise the cached cg.currentWeaponInfo.
      */
-    w = cg_weaponSelect_vmCvar.integer;
+    w = cg_weaponSelect.integer;
     if (w >= 0 && w < bg_numWeapons &&
         (cg.predictedPlayerState.weaponBits[(uint32_t)w >> 5] & (1u << ((uint32_t)w & 31)))) {
         wi = bg_weaponInfos[w];

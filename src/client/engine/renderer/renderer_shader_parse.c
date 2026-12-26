@@ -44,7 +44,7 @@ enum {
  * eight-stage bank before GeneratePermanentShader consumes it. */
 shader_t shader; /* 0x038802d0 */
 uint8_t
-    rendererShaderRequirements[SHADER_REQUIREMENT_COUNT]; /* 0x03880468 */
+    rendererPrerequisites[SHADER_REQUIREMENT_COUNT]; /* 0x03880468 */
 shaderStage_t
     stages[R_MAX_SHADER_STAGES]; /* 0x03880478 */
 static texModInfo_t texMods
@@ -77,9 +77,9 @@ static char *s_shaderText;
 /* Original collision-node bank 0x038b71c0..0x0397a6c0. The 0xc3500-byte
  * i386 range contains exactly 100000 two-pointer records. */
 static shader_text_hash_node_t
-    rendererShaderTextHashNodes[R_MAX_SHADER_STRING_POINTERS];
+    shaderStringPointerList[R_MAX_SHADER_STRING_POINTERS];
 static shader_text_hash_node_t
-    rendererShaderTextHashTable[R_SHADER_HASH_SIZE]; /* 0x0397a6c0 */
+    shaderChecksumLookup[R_SHADER_HASH_SIZE]; /* 0x0397a6c0 */
 
 typedef struct shader_multitexture_collapse_rule_s {
     uint32_t firstBlendBits;
@@ -190,8 +190,8 @@ void BuildShaderChecksumLookup(void)
     size_t collisionNodeCount = 0;
     qboolean excessiveBraceDepth = qfalse;
 
-    memset(rendererShaderTextHashTable, 0,
-           sizeof(rendererShaderTextHashTable));
+    memset(shaderChecksumLookup, 0,
+           sizeof(shaderChecksumLookup));
     if (s_shaderText == NULL)
         return;
 
@@ -226,7 +226,7 @@ void BuildShaderChecksumLookup(void)
             excessiveBraceDepth = qfalse;
         }
 
-        bucket = &rendererShaderTextHashTable[
+        bucket = &shaderChecksumLookup[
             R_GenerateShaderHashValue(token)];
         if (bucket->definitionText == NULL) {
             bucket->definitionText = definitionText;
@@ -241,7 +241,7 @@ void BuildShaderChecksumLookup(void)
                     "too many shaders");
             }
 
-            node = &rendererShaderTextHashNodes[
+            node = &shaderStringPointerList[
                 collisionNodeCount++];
             node->definitionText = definitionText;
             node->next = bucket->next;
@@ -544,7 +544,7 @@ void CreateExternalShaders(void)
  * same-module Mac symbols prove the original source-level factoring. */
 void R_InitShaders(void)
 {
-    rendererCurrentFogIndex = 0;
+    glfogNum = 0;
     ri.Printf(R_PRINT_ALL, "Initializing Shaders\n");
     memset(hashTable, 0,
            sizeof(hashTable));
@@ -569,7 +569,7 @@ char *FindShaderInShaderText(const char *shaderName)
     if (s_shaderText == NULL)
         return NULL;
 
-    node = &rendererShaderTextHashTable[
+    node = &shaderChecksumLookup[
         R_GenerateShaderHashValue(shaderName)];
     while (node != NULL && node->definitionText != NULL) {
         char *parseCursor = node->definitionText;
@@ -2791,7 +2791,7 @@ qboolean ParseTexEnvCombineFunction(
         arguments->operation = GL_INTERPOLATE_EXT;
         argumentCount = 3;
     } else if (Q_stricmp(token, "DOT3_RGB_ARB") == 0) {
-        if (rendererShaderRequirements[
+        if (rendererPrerequisites[
                 SHADER_REQUIREMENT_TEXTURE_ENV_DOT3_ARB] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
@@ -2808,7 +2808,7 @@ qboolean ParseTexEnvCombineFunction(
         arguments->operation = GL_DOT3_RGB_ARB;
         argumentCount = 2;
     } else if (Q_stricmp(token, "DOT3_RGBA_ARB") == 0) {
-        if (rendererShaderRequirements[
+        if (rendererPrerequisites[
                 SHADER_REQUIREMENT_TEXTURE_ENV_DOT3_ARB] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
@@ -3814,7 +3814,7 @@ qboolean ParseNVTexShader(
     shader_texture_shader_t *textureShader;
     const char *operationName;
 
-    if (rendererShaderRequirements[
+    if (rendererPrerequisites[
             SHADER_REQUIREMENT_TEXTURE_SHADER_NV] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
@@ -3998,7 +3998,7 @@ qboolean ParseNVRC_ConstColors(
     while (ParseNVRC_ConstColor(
                text, constantColors, &finished) != qfalse) {
         if (perStageConstants != qfalse &&
-            rendererShaderRequirements[
+            rendererPrerequisites[
                 SHADER_REQUIREMENT_REGISTER_COMBINERS2_NV] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
@@ -4102,9 +4102,9 @@ qboolean ParseNVRC_ReadWriteRegister(
     }
 
     if (*registerName == GL_TEXTURE0_ARB + 2 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_3] == 0 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_4] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
@@ -4116,7 +4116,7 @@ qboolean ParseNVRC_ReadWriteRegister(
     }
 
     if (*registerName == GL_TEXTURE0_ARB + 3 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_4] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
@@ -5136,9 +5136,9 @@ qboolean ParseNVRegCombiners(shaderStage_t *stage, char **text)
 {
     renderer_register_combiners_t combiners;
 
-    if (rendererShaderRequirements[
+    if (rendererPrerequisites[
             SHADER_REQUIREMENT_REGISTER_COMBINERS_NV] == 0 &&
-        rendererShaderRequirements[
+        rendererPrerequisites[
             SHADER_REQUIREMENT_REGISTER_COMBINERS2_NV] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
@@ -5202,7 +5202,7 @@ qboolean ParseNVRegCombiners(shaderStage_t *stage, char **text)
 
         if (combiners.generalCombinerCount ==
                 R_NV_REGISTER_COMBINERS1_GENERAL_LIMIT &&
-            rendererShaderRequirements[
+            rendererPrerequisites[
                 SHADER_REQUIREMENT_REGISTER_COMBINERS2_NV] == 0) {
             ri.Printf(
                 R_PRINT_WARNING,
@@ -6336,7 +6336,7 @@ qboolean ParseATIFragmentShader(
     qboolean usesPrimaryOrSecondaryColor = qfalse;
     int32_t phaseCount;
 
-    if (rendererShaderRequirements[
+    if (rendererPrerequisites[
             SHADER_REQUIREMENT_FRAGMENT_SHADER_ATI] == 0) {
         ri.Printf(
             R_PRINT_WARNING,
@@ -6713,7 +6713,7 @@ void UpdateRequiresCondition(
         }
 
         if (recordDependency != qfalse) {
-            rendererShaderRequirements[
+            rendererPrerequisites[
                 dependencyOperand->dependency] = 1;
         }
         return;
@@ -6730,7 +6730,7 @@ void UpdateRequiresCondition(
         return;
 
     if (integerValue >= 3 && integerValue <= R_MAX_TEXTURE_UNITS) {
-        rendererShaderRequirements[integerValue - 3] = 1;
+        rendererPrerequisites[integerValue - 3] = 1;
     }
 }
 
@@ -6843,7 +6843,7 @@ evaluate_single_operand:
         first.dependency !=
             SHADER_REQUIREMENT_MAX_TEXTURE_UNITS_4 &&
         (first.leadingNotCount & 1) == 0) {
-        rendererShaderRequirements[first.dependency] = 1;
+        rendererPrerequisites[first.dependency] = 1;
     }
     return result;
 }
@@ -6881,8 +6881,8 @@ qboolean ParseStage(
     stage->flags |= SHADER_STAGE_ACTIVE;
     stage->bundle[0].texCoordComponentCount = 2;
     stage->bundle[0].textureEnvMode = GL_MODULATE;
-    memset(rendererShaderRequirements, 0,
-           sizeof(rendererShaderRequirements));
+    memset(rendererPrerequisites, 0,
+           sizeof(rendererPrerequisites));
 
     for (;;) {
         textureBundle_t *bundle =
@@ -7096,7 +7096,7 @@ qboolean ParseStage(
                 imageFlags &= ~IMAGE_FLAG_ALLOW_PICMIP;
             }
 
-            if (rendererShaderRequirements[
+            if (rendererPrerequisites[
                     SHADER_REQUIREMENT_TEXTURE_CUBE_MAP_ARB] == 0) {
                 ri.Printf(
                     R_PRINT_WARNING,
@@ -7376,7 +7376,7 @@ qboolean ParseStage(
             if (bundleIndex != 0) {
                 if (parsedSrcBlend == GLS_SRCBLEND_ONE &&
                     parsedDstBlend == GLS_DSTBLEND_ONE) {
-                    if (rendererShaderRequirements[
+                    if (rendererPrerequisites[
                             SHADER_REQUIREMENT_TEXTURE_ENV_ADD_ARB] ==
                         0) {
                         ri.Printf(
@@ -7823,7 +7823,7 @@ qboolean ParseStage(
                 for (int32_t requiredUnits = bundleIndex + 1;
                      requiredUnits <= R_MAX_TEXTURE_UNITS;
                      ++requiredUnits) {
-                    if (rendererShaderRequirements[
+                    if (rendererPrerequisites[
                             requiredUnits - 3] != 0) {
                         hasSuitableRequirement = qtrue;
                         break;
@@ -7876,7 +7876,7 @@ qboolean ParseStage(
 
         if (Q_stricmp(token, "texEnvCombine") == 0) {
             qboolean parsed;
-            if (rendererShaderRequirements[
+            if (rendererPrerequisites[
                     SHADER_REQUIREMENT_TEXTURE_ENV_COMBINE_ARB] ==
                 0) {
                 ri.Printf(
@@ -7903,7 +7903,7 @@ qboolean ParseStage(
                     shader.name);
                 return qfalse;
             }
-            if (rendererShaderRequirements[
+            if (rendererPrerequisites[
                     SHADER_REQUIREMENT_VERTEX_PROGRAM_ARB] == 0) {
                 ri.Printf(
                     R_PRINT_WARNING,

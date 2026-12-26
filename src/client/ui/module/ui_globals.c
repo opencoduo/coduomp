@@ -48,7 +48,7 @@ char ui_ownerDrawWidthBuffer[64];
  * from cgame's retail data layout. */
 char pc_sourceWarningMessage[4096];
 // Source: uo_ui_mp_x86.dll 0x40239c50.
-int32_t ui_activeFont;
+int32_t activeFontIdx;
 // Source: uo_ui_mp_x86.dll 0x4021dcd0.
 int32_t ui_mapCount;
 // Source: uo_ui_mp_x86.dll 0x4021dcd4..0x40222ed3.

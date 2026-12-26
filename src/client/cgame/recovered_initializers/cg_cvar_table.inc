@@ -4,30 +4,30 @@
     { &cg_hintFadeTime_vmCvar, "cg_hintFadeTime", "100", 0x1 }, /* 3: object 0x3052fc40 */
     { &cg_fov, "cg_fov", "80", 0x201 }, /* 4: object 0x3052f7c0 */
     { &cg_viewsize, "cg_viewsize", "100", 0x1 }, /* 5: object 0x3052eec0 */
-    { &cg_letterbox_vmCvar, "cg_letterbox", "0", 0x100 }, /* 6: object 0x304567a0 */
+    { &cg_letterbox, "cg_letterbox", "0", 0x100 }, /* 6: object 0x304567a0 */
     { &cg_stereoSeparation, "cg_stereoSeparation", "0.4", 0x1 }, /* 7: object 0x304570a0 */
     { &cg_shadows, "cg_shadows", "0", 0x201 }, /* 8: object 0x3044fde0 */
     { &cg_draw2D, "cg_draw2D", "1", 0x200 }, /* 9: object 0x304520c0 */
     { &cg_drawStatus, "cg_drawStatus", "1", 0x1 }, /* 10: object 0x30450a40 */
     { &cg_drawFPS, "cg_drawFPS", "0", 0x1 }, /* 11: object 0x3044f180 */
-    { &cg_drawSoundOverlay_vmCvar, "cg_drawSoundOverlay", "0", 0x0 }, /* 12: object 0x30456b00 */
-    { &cg_drawScriptUsage_vmCvar, "cg_drawScriptUsage", "0", 0x0 }, /* 13: object 0x304571c0 */
-    { &cg_drawShader_vmCvar, "cg_drawShader", "0", 0x200 }, /* 14: object 0x30459020 */
+    { &cg_drawSoundOverlay, "cg_drawSoundOverlay", "0", 0x0 }, /* 12: object 0x30456b00 */
+    { &cg_drawScriptUsage, "cg_drawScriptUsage", "0", 0x0 }, /* 13: object 0x304571c0 */
+    { &cg_drawShader, "cg_drawShader", "0", 0x200 }, /* 14: object 0x30459020 */
     { &cg_drawSnapshot, "cg_drawSnapshot", "0", 0x1 }, /* 15: object 0x30450b60 */
     { &cg_drawCrosshair, "cg_drawCrosshair", "1", 0x1 }, /* 16: object 0x3044fa80 */
     { &cg_drawCrosshairNames_vmCvar, "cg_drawCrosshairNames", "1", 0x1 }, /* 17: object 0x30457880 */
     { &cg_drawCrosshairPickups, "cg_drawCrosshairPickups", "1", 0x1 }, /* 18: object 0x304584e0 */
-    { &sv_night_vmCvar, "sv_night", "0", 0x48 }, /* 19: object 0x30421e40 */
+    { &cg_night, "sv_night", "0", 0x48 }, /* 19: object 0x30421e40 */
     { &cg_drawRewards, "cg_drawRewards", "1", 0x1 }, /* 20: object 0x304406a0 */
     { &cg_hudAlpha_vmCvar, "cg_hudAlpha", "1.0", 0x1 }, /* 21: object 0x304583c0 */
-    { &cg_hudCompassSize_vmCvar, "cg_hudCompassSize", "1.0", 0x1 }, /* 22: object 0x3048c4a0 */
-    { &cg_hudCompassMaxRange_vmCvar, "cg_hudCompassMaxRange", "1024", 0x48 }, /* 23: object 0x304219c0 */
-    { &cg_hudCompassMinRange_vmCvar, "cg_hudCompassMinRange", "0", 0x1 }, /* 24: object 0x30452540 */
+    { &cg_hudCompassSize, "cg_hudCompassSize", "1.0", 0x1 }, /* 22: object 0x3048c4a0 */
+    { &cg_hudCompassMaxRange, "cg_hudCompassMaxRange", "1024", 0x48 }, /* 23: object 0x304219c0 */
+    { &cg_hudCompassMinRange, "cg_hudCompassMinRange", "0", 0x1 }, /* 24: object 0x30452540 */
     { &cg_hudCompassMinRadius_vmCvar, "cg_hudCompassMinRadius", "0", 0x1 }, /* 25: object 0x30456560 */
     { &cg_hudCompassSpringyPointers_vmCvar, "cg_hudCompassSpringyPointers", "0", 0x1 }, /* 26: object 0x30450fe0 */
     { &cg_hudObjectiveMinHeight_vmCvar, "cg_hudObjectiveMinHeight", "-70", 0x1 }, /* 27: object 0x3044fba0 */
     { &cg_hudObjectiveMaxHeight_vmCvar, "cg_hudObjectiveMaxHeight", "70", 0x1 }, /* 28: object 0x30456440 */
-    { &cg_hudObjectiveMaxRange_vmCvar, "cg_hudObjectiveMaxRange", "2048", 0x1 }, /* 29: object 0x304517c0 */
+    { &cg_hudObjectiveMaxRange, "cg_hudObjectiveMaxRange", "2048", 0x1 }, /* 29: object 0x304517c0 */
     { &cg_hudObjectiveMinAlpha_vmCvar, "cg_hudObjectiveMinAlpha", "1", 0x1 }, /* 30: object 0x3044fcc0 */
     { &cg_hudStanceFlash_r, "cg_hudStanceFlash_r", "1.0", 0x0 }, /* 31: object 0x304529c0 */
     { &cg_hudStanceFlash_g, "cg_hudStanceFlash_g", "1.0", 0x0 }, /* 32: object 0x3052eb60 */
@@ -37,13 +37,13 @@
     { &cg_hudDamageIconHeight_vmCvar, "cg_hudDamageIconHeight", "64", 0x1 }, /* 36: object 0x30450920 */
     { &cg_hudDamageIconOffset_vmCvar, "cg_hudDamageIconOffset", "32", 0x1 }, /* 37: object 0x30450380 */
     { &cg_hudDamageIconTime_vmCvar, "cg_hudDamageIconTime", "2000", 0x1 }, /* 38: object 0x3052ea40 */
-    { &cg_hudDamageIconInScope_vmCvar, "cg_hudDamageIconInScope", "0", 0x201 }, /* 39: object 0x30457760 */
+    { &cg_hudDamageIconInScope, "cg_hudDamageIconInScope", "0", 0x201 }, /* 39: object 0x30457760 */
     { &cg_weaponCycleDelay, "cg_weaponCycleDelay", "0", 0x1 }, /* 40: object 0x30456680 */
-    { &cg_weaponSelect_vmCvar, "cg_weaponSelect", "0", 0x40 }, /* 41: object 0x30440340 */
-    { &cg_crosshairAlpha_vmCvar, "cg_crosshairAlpha", "1.0", 0x1 }, /* 42: object 0x30452420 */
-    { &cg_crosshairAlphaMin_vmCvar, "cg_crosshairAlphaMin", "0.7", 0x1 }, /* 43: object 0x30455fc0 */
+    { &cg_weaponSelect, "cg_weaponSelect", "0", 0x40 }, /* 41: object 0x30440340 */
+    { &cg_crosshairAlpha, "cg_crosshairAlpha", "1.0", 0x1 }, /* 42: object 0x30452420 */
+    { &cg_crosshairAlphaMin, "cg_crosshairAlphaMin", "0.7", 0x1 }, /* 43: object 0x30455fc0 */
     { &cg_crosshairDynamic_vmCvar, "cg_crosshairDynamic", "0", 0x1 }, /* 44: object 0x30457640 */
-    { &cg_crosshairNoGun_vmCvar, "cg_crosshairNoGun", "gfx/reticle/hud@center_ads.tga", 0x1 }, /* 45: object 0x3048c020 */
+    { &cg_crosshairNoGun, "cg_crosshairNoGun", "gfx/reticle/hud@center_ads.tga", 0x1 }, /* 45: object 0x3048c020 */
     { &cg_brass_vmCvar, "cg_brass", "1", 0x1 }, /* 46: object 0x3044f3c0 */
     { &cg_marks_vmCvar, "cg_marks", "1", 0x1 }, /* 47: object 0x30412ec0 */
     { &cg_lagometer_vmCvar, "cg_lagometer", "0", 0x1 }, /* 48: object 0x30458de0 */
@@ -71,12 +71,12 @@
     { &cg_showmiss, "cg_showmiss", "0", 0x0 }, /* 70: object 0x3052f100 */
     { &cg_footsteps_vmCvar, "cg_footsteps", "1", 0x200 }, /* 71: object 0x30457d00 */
     { &cg_tracerChance, "cg_tracerchance", "0.4", 0x200 }, /* 72: object 0x30456200 */
-    { &cg_tracerchancelmg_vmCvar, "cg_tracerchancelmg", "0.7", 0x200 }, /* 73: object 0x30455900 */
-    { &cg_tracerSpeed_vmCvar, "cg_tracerSpeed", "4500", 0x200 }, /* 74: object 0x304556c0 */
+    { &cg_tracerChanceLMG, "cg_tracerchancelmg", "0.7", 0x200 }, /* 73: object 0x30455900 */
+    { &cg_tracerSpeed, "cg_tracerSpeed", "4500", 0x200 }, /* 74: object 0x304556c0 */
     { &cg_tracerLength, "cg_tracerlength", "160", 0x200 }, /* 75: object 0x30530660 */
     { &cg_tracerWidth, "cg_tracerwidth", "0.8", 0x200 }, /* 76: object 0x3048c260 */
-    { &cg_tracerlengthlmg_vmCvar, "cg_tracerlengthlmg", "220", 0x200 }, /* 77: object 0x304506e0 */
-    { &cg_tracerwidthlmg_vmCvar, "cg_tracerwidthlmg", "1.6", 0x200 }, /* 78: object 0x304407c0 */
+    { &cg_tracerLengthLMG, "cg_tracerlengthlmg", "220", 0x200 }, /* 77: object 0x304506e0 */
+    { &cg_tracerwidthLmg, "cg_tracerwidthlmg", "1.6", 0x200 }, /* 78: object 0x304407c0 */
     { &cg_tracernightscale_vmCvar, "cg_tracernightscale", "5.0", 0x200 }, /* 79: object 0x3048c380 */
     { &cg_thirdPersonRange, "cg_thirdPersonRange", "120", 0x200 }, /* 80: object 0x304569e0 */
     { &cg_thirdPersonAngle, "cg_thirdPersonAngle", "0", 0x200 }, /* 81: object 0x30530300 */
@@ -93,7 +93,7 @@
     { &cl_stance_vmCvar, "cl_stance", "0", 0x100 }, /* 92: object 0x30413100 */
     { &cl_stanceTemp_vmCvar, "cl_stanceTemp", "0", 0x100 }, /* 93: object 0x3044f960 */
     { &cg_noTaunt, "cg_noTaunt", "0", 0x1 }, /* 94: object 0x30421c00 */
-    { &cg_voiceSpriteTime_vmCvar, "cg_voiceSpriteTime", "6000", 0x1 }, /* 95: object 0x30450da0 */
+    { &cg_voiceSpriteTime, "cg_voiceSpriteTime", "6000", 0x1 }, /* 95: object 0x30450da0 */
     { &cg_teamChatsOnly, "cg_teamChatsOnly", "0", 0x1 }, /* 96: object 0x3052eda0 */
     { &cg_noVoiceChats_vmCvar, "cg_noVoiceChats", "0", 0x1 }, /* 97: object 0x30458180 */
     { &cg_noVoiceText_vmCvar, "cg_noVoiceText", "0", 0x1 }, /* 98: object 0x304505c0 */
@@ -103,25 +103,25 @@
     { &cg_currentSelectedPlayerName, "cg_currentSelectedPlayerName", "", 0x1 }, /* 102: object 0x30530540 */
     { &cg_deadbodyque, "cg_deadbodyque", "32", 0x1 }, /* 103: object 0x30413340 */
     { &g_gametype, "g_gametype", "dm", 0x0 }, /* 104: object 0x30451580 */
-    { &cg_norender_vmCvar, "cg_norender", "0", 0x0 }, /* 105: object 0x30456320 */
+    { &cg_norender, "cg_norender", "0", 0x0 }, /* 105: object 0x30456320 */
     { &cg_animState, "cg_animState", "0", 0x200 }, /* 106: object 0x30451fa0 */
     { &cl_waitForFire, "cl_waitForFire", "0", 0x40 }, /* 107: object 0x30450ec0 */
-    { &cg_dumpAnims_vmCvar, "cg_dumpAnims", "-1", 0x200 }, /* 108: object 0x30458cc0 */
+    { &cg_dumpAnims, "cg_dumpAnims", "-1", 0x200 }, /* 108: object 0x30458cc0 */
     { &cg_autoscreenshot, "cg_autoscreenshot", "0", 0x1 }, /* 109: object 0x30457ac0 */
     { &cg_autodemo, "cg_autodemo", "0", 0x1 }, /* 110: object 0x3052fa00 */
     { &cg_showdemoname, "cg_showdemoname", "1", 0x1 }, /* 111: object 0x30451220 */
-    { &developer_vmCvar, "developer", "0", 0x100 }, /* 112: object 0x3052f8e0 */
+    { &cg_developer, "developer", "0", 0x100 }, /* 112: object 0x3052f8e0 */
     { &con_minicon_vmCvar, "con_minicon", "0", 0x1 }, /* 113: object 0x30452f60 */
     { &version, "version", "0", 0x100 }, /* 114: object 0x30458720 */
     { &cg_subtitles_vmCvar, "cg_subtitles", "1", 0x1 }, /* 115: object 0x304516a0 */
     { &cg_subtitleMinTime_vmCvar, "cg_subtitleMinTime", "3", 0x1 }, /* 116: object 0x3052ffa0 */
     { &cg_subtitleWidth_vmCvar, "cg_subtitleWidth", "80", 0x1 }, /* 117: object 0x3048c5c0 */
-    { &cg_gameMessageWidth_vmCvar, "cg_gameMessageWidth", "70", 0x1 }, /* 118: object 0x304568c0 */
-    { &cg_gameBoldMessageWidth_vmCvar, "cg_gameBoldMessageWidth", "60", 0x1 }, /* 119: object 0x3048c140 */
-    { &cl_languagewarnings_vmCvar, "cl_languagewarnings", "0", 0x0 }, /* 120: object 0x30452ae0 */
-    { &cl_languagewarningsaserrors_vmCvar, "cl_languagewarningsaserrors", "0", 0x0 }, /* 121: object 0x30451b20 */
+    { &cg_gameMessageWidth, "cg_gameMessageWidth", "70", 0x1 }, /* 118: object 0x304568c0 */
+    { &cg_gameBoldMessageWidth, "cg_gameBoldMessageWidth", "60", 0x1 }, /* 119: object 0x3048c140 */
+    { &cg_languagewarnings, "cl_languagewarnings", "0", 0x0 }, /* 120: object 0x30452ae0 */
+    { &cg_languagewarningsaserrors, "cl_languagewarningsaserrors", "0", 0x0 }, /* 121: object 0x30451b20 */
     { &cg_objectiveText, "cg_objectiveText", "", 0x0 }, /* 122: object 0x30452300 */
-    { &cg_scoreboardScrollStep_vmCvar, "cg_scoreboardScrollStep", "3", 0x1 }, /* 123: object 0x30421d20 */
+    { &cg_scoreboardScrollStep, "cg_scoreboardScrollStep", "3", 0x1 }, /* 123: object 0x30421d20 */
     { &cg_descriptiveText_vmCvar, "cg_descriptiveText", "1", 0x1 }, /* 124: object 0x3052f6a0 */
     { &r_optimize, "r_optimize", "1", 0x20 }, /* 125: object 0x30455d80 */
     { &r_optimizeXModels, "r_optimizeXModels", "1", 0x20 }, /* 126: object 0x3044f840 */
@@ -172,7 +172,7 @@
     { &cg_shockMouseMaxYawSpeed, "cg_shock_mouse_maxyawspeed", "90", 0x200 }, /* 171: object 0x30412fe0 */
     { &cg_shockMouseSensitivityScale, "cg_shock_mouse_sensitivityscale", "0.5", 0x200 }, /* 172: object 0x3052fe80 */
     { &cg_shockMouseFadeTime, "cg_shock_mouse_fadeTime", "2", 0x200 }, /* 173: object 0x30450800 */
-    { &cg_debuganim_vmCvar, "cg_debuganim", "0", 0x200 }, /* 174: object 0x3052efe0 */
+    { &cg_debuganims, "cg_debuganim", "0", 0x200 }, /* 174: object 0x3052efe0 */
     { &bg_swingSpeed_vmCvar, "bg_swingSpeed", "0.2", 0x200 }, /* 175: object 0x3044ff00 */
     { &cg_blood_vmCvar, "cg_blood", "1", 0x1 }, /* 176: object 0x3052ec80 */
     { &cl_serverloadmap, "cl_serverloadmap", "", 0x40 }, /* 177: object 0x30450020 */

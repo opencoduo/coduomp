@@ -299,10 +299,10 @@ void SCR_UpdateScreen(void)
 
     scr_updateScreenRecursionGuard = qtrue;
     if (cls.state == CA_ACTIVE) {
-        dobj_skelCacheKey =
-            (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-        if (dobj_skelCacheKey == 0)
-            dobj_skelCacheKey = 1;
+        com_skelTimeStamp =
+            (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+        if (com_skelTimeStamp == 0)
+            com_skelTimeStamp = 1;
         cl_frameRunning = qtrue;
     }
 
@@ -458,10 +458,10 @@ void CL_CubemapShot_f(void)
         return;
     }
 
-    dobj_skelCacheKey =
-        (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0)
-        dobj_skelCacheKey = 1;
+    com_skelTimeStamp =
+        (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0)
+        com_skelTimeStamp = 1;
     cl_frameRunning = qtrue;
 
     for (int32_t faceIndex = CUBEMAP_FACE_UP;

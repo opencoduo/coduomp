@@ -11,23 +11,23 @@
 #include "animation/xanim_compat.h"
 #include "animation/xanim_eval.h"
 
-extern XAnimTree *xanim_currentTree;
-extern int32_t xanim_deferredNotifyCount;
+extern XAnimTree *xanim_curTree;
+extern int32_t xanim_clientNotifyCount;
 extern xanim_deferred_notify_t
-    xanim_deferredNotifies[XANIM_DEFERRED_NOTIFY_CAPACITY];
+    xanim_notifyList[XANIM_DEFERRED_NOTIFY_CAPACITY];
 extern uint16_t xanim_endNotifyHandle;
-extern int16_t xanim_evalCurrentFrame;
+extern int16_t xanim_serverNowFrame;
 extern float xanim_evalCurrentTime;
-extern uint16_t xanim_evalRootHandle;
-extern int16_t xanim_evalStartFrame;
-extern float xanim_evalStartTime;
-extern float xanim_evalTime;
+extern uint16_t xanim_evalRootName;
+extern int16_t xanim_evalFromFrame;
+extern float xanim_evalBaseTime;
+extern float xanim_noteTime;
 extern float xanim_evalTimeStep;
-extern int16_t xanim_evalWindowFrame;
-extern float xanim_evalWindowTime;
-extern XAnimInfo xanim_pool[XANIM_POOL_NODE_COUNT];
-extern int32_t xanim_poolHighWaterCount;
-extern int32_t xanim_poolUsedCount;
+extern int16_t xanim_serverLastFrame;
+extern float xanim_notifyEndTime;
+extern XAnimInfo xanim_infoPoolNodes[XANIM_POOL_NODE_COUNT];
+extern int32_t xanim_highWater;
+extern int32_t xanim_inUse;
 XAnim *Scr_GetAnims(uint32_t treeIndex);
 const char *XAnimGetAnimTreeDebugName(XAnim *tree);
 

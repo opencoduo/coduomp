@@ -502,7 +502,7 @@ void Com_Init(char *commandLine)
                     CODUOMP_DISPLAY_PRODUCT, CODUOMP_DISPLAY_VERSION,
                     Com_GetBuildVersion(), "win-x86"),
                  CVAR_ROM);
-    com_shortVersion =
+    com_shortversion =
         Cvar_Get("shortversion", "1.51",
                  CVAR_ROM | CVAR_SERVERINFO);
 

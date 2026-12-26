@@ -12,10 +12,10 @@ extern "C" {
 #endif
 
 extern uint8_t *script_vectorLocalPoolBase;
-extern uint32_t script_parameterCount;
+extern uint32_t script_vmParamNum;
 extern VariableValue script_valueStack[SCRIPT_VALUE_STACK_COUNT];
 extern VariableValue *script_valueStackTop;
-extern VariableValue *script_valueStackLimit;
+extern VariableValue *script_stackTop;
 extern uint32_t script_valueStackDepth;
 extern const char *script_errorMessage;
 extern const char *script_errorSource;

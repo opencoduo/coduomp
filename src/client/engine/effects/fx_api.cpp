@@ -204,7 +204,7 @@ cvar_t *fx_debug;
 cvar_t *fx_freeze;
 
 /* 0x0389fe90: FX_Init's one-time slot-storage initialization guard. */
-static qboolean fxEffectSlotsInitialized;
+static qboolean fxInitialized;
 
 /* Source: CoDUOMP.exe 0x004aa5a0..0x004aa5ae.
  * Name and field ownership: same-module Mac symbol SFxHelper::SFxHelper.
@@ -609,8 +609,8 @@ fx_effect_slot_t *FX_GetValidEffect(void)
                 FX_STATMON_SHADER_LOAD_MODE);
         }
 
-        if (statmonEntryCount < FX_STATMON_MAX_EFFECTS_ENTRY_COUNT) {
-            statmonEntryCount = FX_STATMON_MAX_EFFECTS_ENTRY_COUNT;
+        if (numStats < FX_STATMON_MAX_EFFECTS_ENTRY_COUNT) {
+            numStats = FX_STATMON_MAX_EFFECTS_ENTRY_COUNT;
         }
     }
 
@@ -650,7 +650,7 @@ void FX_AddPrimitive(cfx_effect_t **effect, int32_t lifetime)
  * Name: same-module Mac symbol FX_Add. */
 void FX_Add(void)
 {
-    fxDrawnEffectCount = 0;
+    drawnFx = 0;
 
     for (int32_t slotIndex = 0;
          slotIndex < FX_EFFECT_SLOT_COUNT;
@@ -683,13 +683,13 @@ void FX_Add(void)
             continue;
         }
 
-        ++fxDrawnEffectCount;
+        ++drawnFx;
         slot->effect->Draw();
     }
 
     if (fx_debug->integer != 0) {
         SFxHelper_Print("Active    FX: %i\n", fxActiveEffectCount);
-        SFxHelper_Print("Drawn     FX: %i\n", fxDrawnEffectCount);
+        SFxHelper_Print("Drawn     FX: %i\n", drawnFx);
         SFxHelper_Print("Scheduled FX: %i\n",
                         fxScheduler.NumScheduledFx());
     }
@@ -775,8 +775,8 @@ void FX_Stop(void)
  * SFxHelper singleton resets its renderer accounting and wind state. */
 qboolean FX_Init(void)
 {
-    if (fxEffectSlotsInitialized == qfalse) {
-        fxEffectSlotsInitialized = qtrue;
+    if (fxInitialized == qfalse) {
+        fxInitialized = qtrue;
         for (int32_t slotIndex = 0;
              slotIndex < FX_EFFECT_SLOT_COUNT;
              ++slotIndex) {

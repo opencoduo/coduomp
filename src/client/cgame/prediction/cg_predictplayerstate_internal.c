@@ -293,7 +293,7 @@ void CG_PredictPlayerState_Internal(void)
                 (uint32_t)quotient * (uint32_t)pmoveMsec);
         }
 
-        if (cg_norender_vmCvar.integer != 0) {
+        if (cg_norender.integer != 0) {
             cmd->angles[0] = oldCmd->angles[0];
             cmd->angles[1] = oldCmd->angles[1];
             cmd->angles[2] = oldCmd->angles[2];

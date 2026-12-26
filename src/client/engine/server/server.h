@@ -556,9 +556,9 @@ extern cvar_t *sv_maxclients;       /* original 0x0491ccd0 */
 extern cvar_t *g_gametype;          /* original 0x0491ccf4 */
 extern cvar_t *sv_mapname;          /* original 0x0491ccf8 */
 extern cvar_t *sv_mapRotationCurrent; /* original 0x0491cd0c */
-extern cvar_t *scr_allow_tanks;     /* original 0x0491cd14 */
+extern cvar_t *sv_allow_tanks;     /* original 0x0491cd14 */
 extern cvar_t *sv_mapRotation;      /* original 0x0491cd44 */
-extern cvar_t *scr_allow_jeeps;     /* original 0x0491cd4c */
+extern cvar_t *sv_allow_jeeps;     /* original 0x0491cd4c */
 extern cvar_t *dedicated;           /* original 0x049290a4 */
 extern cvar_t *sv_onlyVisibleClients; /* original 0x0491cd24 */
 extern cvar_t *sv_kickBanTime;        /* original 0x0491cce4 */

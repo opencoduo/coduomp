@@ -124,7 +124,7 @@ extern cvar_t *r_drawSModels;
 extern cvar_t *r_drawXModels;
 extern cvar_t *r_ignore;
 extern cvar_t *r_nocull;
-extern cvar_t *outsideMapEnts;
+extern cvar_t *r_outsideMapEnts;
 extern cvar_t *r_speeds;
 extern cvar_t *r_verbose;
 extern cvar_t *r_logFile;

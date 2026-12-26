@@ -624,9 +624,9 @@ float mss_reverbLevel;                    /* original 0x009cbf9c */
 float mss_reverbTarget;                   /* original 0x009cbfa0 */
 float mss_reverbRate;                     /* original 0x009cbfa4 */
 qboolean mss_underwaterEffectActive;      /* original 0x0389fdb0 */
-eax_manager_t *mss_eaxManager;            /* original 0x0491cd60 */
-void *mss_eaxLibrary;                     /* original 0x0491cd70 */
-qboolean mss_eaxEnvironmentLoaded;        /* original 0x0491cd74 */
+eax_manager_t *mss_eaxObject;            /* original 0x0491cd60 */
+void *mss_eaxLib;                     /* original 0x0491cd70 */
+qboolean mss_eaxEnvironmentSet;        /* original 0x0491cd74 */
 int32_t mss_eaxRoomId;                    /* original 0x0491cd6c */
 static qboolean mss_eaxApplyObstruction = qtrue; /* original 0x005ca2dc */
 static qboolean mss_eaxApplyOcclusion = qtrue;   /* original 0x005ca2e0 */
@@ -635,7 +635,7 @@ int32_t mss_2dChannelCount;               /* original 0x009cd2c4 */
 int32_t mss_streamChannelCount;           /* original 0x009cd2cc */
 audio_provider_t mss_3dProvider;       /* original 0x009cbebc */
 int32_t mss_max3DChannels;                /* original 0x009cd2c8 */
-qboolean mss_eaxAvailable;                /* original 0x0491cd84 */
+qboolean mss_eaxSupported;                /* original 0x0491cd84 */
 char mss_eaxMapName[MAX_QPATH];           /* original 0x0389fd70 */
 /* NOT_FROM_ORIGINAL_SOURCE: distinguishes a safely truncated rejected map
  * name from a valid 63-byte name so later map changes are compared correctly. */
@@ -1582,9 +1582,9 @@ void MSS_Shutdown(void)
 
     audio_close_3D_provider(mss_3dProvider);
     mss_3dProvider = 0;
-    if (mss_eaxAvailable) {
+    if (mss_eaxSupported) {
         ReleaseEAXManager();
-        mss_eaxAvailable = qfalse;
+        mss_eaxSupported = qfalse;
     }
 
     audio_shutdown();
@@ -2481,17 +2481,17 @@ int32_t MSS_GetSoundOverlay(mssSoundOverlayType_t overlayType,
  * rather than making EAXMan a required link dependency. */
 void InitEAXManager(void)
 {
-    mss_eaxEnvironmentLoaded = qfalse;
+    mss_eaxEnvironmentSet = qfalse;
 
-    if (mss_eaxAvailable) {
-        mss_eaxLibrary = coduomp_library_open("EAXMan.dll");
-        if (mss_eaxLibrary != NULL) {
+    if (mss_eaxSupported) {
+        mss_eaxLib = coduomp_library_open("EAXMan.dll");
+        if (mss_eaxLib != NULL) {
             eax_manager_create_t createManager = NULL;
-            coduomp_library_symbol(mss_eaxLibrary, "EaxManagerCreate",
+            coduomp_library_symbol(mss_eaxLib, "EaxManagerCreate",
                                    &createManager,
                                    sizeof(createManager));
             if (createManager != NULL &&
-                createManager(&mss_eaxManager) == MSS_EAX_RESULT_OK) {
+                createManager(&mss_eaxObject) == MSS_EAX_RESULT_OK) {
                 const cvar_t *const mapNameCvar = Cvar_FindVar("mapname");
                 const char *const mapName =
                     mapNameCvar != NULL ? mapNameCvar->string : "";
@@ -2514,12 +2514,12 @@ void InitEAXManager(void)
         }
     }
 
-    if (mss_eaxLibrary != NULL) {
-        coduomp_library_close(mss_eaxLibrary);
-        mss_eaxLibrary = NULL;
+    if (mss_eaxLib != NULL) {
+        coduomp_library_close(mss_eaxLib);
+        mss_eaxLib = NULL;
     }
-    mss_eaxManager = NULL;
-    mss_eaxAvailable = qfalse;
+    mss_eaxObject = NULL;
+    mss_eaxSupported = qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x00456f50..0x00456fd1.
@@ -2527,28 +2527,28 @@ void InitEAXManager(void)
  * use the external object's stdcall vtable; the Mac symbol is an empty stub. */
 void ReleaseEAXManager(void)
 {
-    mss_eaxAvailable = qfalse;
+    mss_eaxSupported = qfalse;
     mss_eaxMapName[0] = '\0';
     mss_eaxMapNameWasTruncated = qfalse;
     mss_eaxRoomId = MSS_EAX_ROOM_ID_INVALID;
 
-    if (mss_eaxEnvironmentLoaded) {
-        (void)mss_eaxManager->vtable->clearEnvironment(
-            mss_eaxManager, MSS_EAX_ENVIRONMENT_NONE);
-        mss_eaxEnvironmentLoaded = qfalse;
+    if (mss_eaxEnvironmentSet) {
+        (void)mss_eaxObject->vtable->clearEnvironment(
+            mss_eaxObject, MSS_EAX_ENVIRONMENT_NONE);
+        mss_eaxEnvironmentSet = qfalse;
     }
 
     int32_t dryRoomLevel = MSS_EAX_DRY_ROOM_LEVEL;
     (void)audio_set_3D_provider_preference(
         mss_3dProvider, "EAX2 room", &dryRoomLevel);
 
-    if (mss_eaxManager != NULL) {
-        (void)mss_eaxManager->vtable->release(mss_eaxManager);
-        mss_eaxManager = NULL;
+    if (mss_eaxObject != NULL) {
+        (void)mss_eaxObject->vtable->release(mss_eaxObject);
+        mss_eaxObject = NULL;
     }
-    if (mss_eaxLibrary != NULL) {
-        coduomp_library_close(mss_eaxLibrary);
-        mss_eaxLibrary = NULL;
+    if (mss_eaxLib != NULL) {
+        coduomp_library_close(mss_eaxLib);
+        mss_eaxLib = NULL;
     }
 }
 
@@ -2559,7 +2559,7 @@ void ReleaseEAXManager(void)
  * the Windows stack offsets. */
 void EALFileInit(const char *mapName)
 {
-    if (mss_eaxEnvironmentLoaded)
+    if (mss_eaxEnvironmentSet)
         UnloadEALFile();
 
     char strippedMapName[MAX_QPATH];
@@ -2567,21 +2567,21 @@ void EALFileInit(const char *mapName)
     /* NOT_FROM_ORIGINAL_SOURCE: validate the loaded audio data and playback state before crossing the Miles boundary. */
     if (strlen(mapName) >= sizeof(strippedMapName)) {
         Com_Printf("WARNING: ignoring overlong EAX map name\n");
-        mss_eaxEnvironmentLoaded = qfalse;
+        mss_eaxEnvironmentSet = qfalse;
         return;
     }
     StripExtension(mapName, strippedMapName);
     if (strlen(strippedMapName) >
         sizeof(ealPath) - sizeof("eagle/") - sizeof(".eal") + 1) {
         Com_Printf("WARNING: ignoring overlong EAX environment path\n");
-        mss_eaxEnvironmentLoaded = qfalse;
+        mss_eaxEnvironmentSet = qfalse;
         return;
     }
     Com_sprintf(ealPath, sizeof(ealPath), "eagle/%s.eal",
                 strippedMapName);
 
-    mss_eaxEnvironmentLoaded = LoadEALFile(ealPath);
-    if (!mss_eaxEnvironmentLoaded) {
+    mss_eaxEnvironmentSet = LoadEALFile(ealPath);
+    if (!mss_eaxEnvironmentSet) {
         int32_t dryRoomLevel = MSS_EAX_DRY_ROOM_LEVEL;
         (void)audio_set_3D_provider_preference(
             mss_3dProvider, "EAX2 room", &dryRoomLevel);
@@ -2598,7 +2598,7 @@ qboolean LoadEALFile(const char *path)
 {
     void *fileData = NULL;
 
-    if (mss_eaxManager == NULL || !mss_eaxAvailable)
+    if (mss_eaxObject == NULL || !mss_eaxSupported)
         return qfalse;
     if (strstr(path, "nomap") != NULL)
         return qfalse;
@@ -2613,14 +2613,14 @@ qboolean LoadEALFile(const char *path)
             FS_FreeFile(fileData);
             return qfalse;
         }
-        const int32_t result = mss_eaxManager->vtable->loadEnvironment(
-            mss_eaxManager, fileData, MSS_EAL_SOURCE_MEMORY);
+        const int32_t result = mss_eaxObject->vtable->loadEnvironment(
+            mss_eaxObject, fileData, MSS_EAL_SOURCE_MEMORY);
         FS_FreeFile(fileData);
         return result == MSS_EAX_RESULT_OK ? qtrue : qfalse;
     }
 
-    const int32_t result = mss_eaxManager->vtable->loadEnvironment(
-        mss_eaxManager, path, MSS_EAL_SOURCE_PATH);
+    const int32_t result = mss_eaxObject->vtable->loadEnvironment(
+        mss_eaxObject, path, MSS_EAL_SOURCE_PATH);
     return result < MSS_EAX_RESULT_OK ? qfalse : qtrue;
 }
 
@@ -2629,12 +2629,12 @@ qboolean LoadEALFile(const char *path)
  * same-module Mac symbol UnloadEALFile. */
 void UnloadEALFile(void)
 {
-    if (!mss_eaxEnvironmentLoaded)
+    if (!mss_eaxEnvironmentSet)
         return;
 
-    (void)mss_eaxManager->vtable->clearEnvironment(
-        mss_eaxManager, MSS_EAX_ENVIRONMENT_NONE);
-    mss_eaxEnvironmentLoaded = qfalse;
+    (void)mss_eaxObject->vtable->clearEnvironment(
+        mss_eaxObject, MSS_EAX_ENVIRONMENT_NONE);
+    mss_eaxEnvironmentSet = qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x00457180..0x0045722d.
@@ -2644,13 +2644,13 @@ void UnloadEALFile(void)
  * cached when either EAXMan query or the listener-application gate fails. */
 void UpdateEAXListener(const vec3_t origin)
 {
-    if (!mss_eaxEnvironmentLoaded || mss_underwaterEffectActive)
+    if (!mss_eaxEnvironmentSet || mss_underwaterEffectActive)
         return;
 
     const vec3_t eaxPosition = {origin[0], origin[2], origin[1]};
     int32_t environmentId;
-    if (mss_eaxManager->vtable->queryListener(
-            mss_eaxManager, MSS_EAX_LISTENER_ID, eaxPosition,
+    if (mss_eaxObject->vtable->queryListener(
+            mss_eaxObject, MSS_EAX_LISTENER_ID, eaxPosition,
             &environmentId, qtrue) < MSS_EAX_RESULT_OK) {
         return;
     }
@@ -2658,8 +2658,8 @@ void UpdateEAXListener(const vec3_t origin)
         return;
 
     eax_listener_properties_t properties;
-    if (mss_eaxManager->vtable->getEnvironment(
-            mss_eaxManager, environmentId,
+    if (mss_eaxObject->vtable->getEnvironment(
+            mss_eaxObject, environmentId,
             &properties) < MSS_EAX_RESULT_OK) {
         return;
     }
@@ -2679,7 +2679,7 @@ void UpdateEAXListener(const vec3_t origin)
 void UpdateEAXBuffer(audio_3d_sample_handle_t sample,
                      const vec3_t position)
 {
-    if (!mss_eaxEnvironmentLoaded || mss_underwaterEffectActive)
+    if (!mss_eaxEnvironmentSet || mss_underwaterEffectActive)
         return;
 
     const vec3_t eaxPosition = {position[0], position[2], position[1]};
@@ -2691,8 +2691,8 @@ void UpdateEAXBuffer(audio_3d_sample_handle_t sample,
     eax_source_query_workspace_t workspace;
     workspace.scale = 1.0f;
 
-    if (mss_eaxManager->vtable->querySource(
-            mss_eaxManager, MSS_EAX_SOURCE_ID, eaxPosition,
+    if (mss_eaxObject->vtable->querySource(
+            mss_eaxObject, MSS_EAX_SOURCE_ID, eaxPosition,
             &obstruction, &obstructionLFRatio,
             &occlusion, &occlusionLFRatio, &occlusionRoomRatio,
             &workspace, qfalse) != MSS_EAX_RESULT_OK) {
@@ -2893,8 +2893,8 @@ qboolean MSS_Init3DProvider(const char *preferredProviderName,
     (void)audio_3D_provider_attribute(
         mss_3dProvider, "EAX3 room LF", &eaxRoomLowFrequency);
     if (eaxRoomLowFrequency != -1)
-        mss_eaxAvailable = qtrue;
-    if (mss_eaxAvailable)
+        mss_eaxSupported = qtrue;
+    if (mss_eaxSupported)
         InitEAXManager();
     return qtrue;
 }
@@ -2909,7 +2909,7 @@ void MSS_SetListener(int32_t time, const vec3_t origin, const axis_t axis)
     if (mss_digitalDriver == NULL)
         return;
 
-    if (mss_eaxAvailable) {
+    if (mss_eaxSupported) {
         const cvar_t *const mapNameCvar = Cvar_FindVar("mapname");
         const char *const mapName =
             mapNameCvar != NULL ? mapNameCvar->string : "";
@@ -3749,7 +3749,7 @@ int32_t MSS_StartAlias3DSample(int32_t *outChannelIndex,
     MSS_Set3DPosition(sample, position);
     audio_set_3D_sample_loop_count(sample, alias->loop == 0);
     audio_set_3D_sample_effects_level(
-        sample, mss_eaxEnvironmentLoaded ? 1.0f : mss_reverbLevel);
+        sample, mss_eaxEnvironmentSet ? 1.0f : mss_reverbLevel);
 
     const uint32_t scaledSampleCount = soundFile->sampleCount * 1000u;
     const float scaledSampleCountFloat = (float)scaledSampleCount;
@@ -5282,7 +5282,7 @@ void MSS_SetEnvironmentEffects(const char *roomType, float reverbLevel,
 {
     qboolean applyRoomType = qfalse;
 
-    if (mss_eaxAvailable) {
+    if (mss_eaxSupported) {
         if (strcmp(roomType, "underwater") == 0) {
             mss_underwaterEffectActive = qtrue;
             applyRoomType = qtrue;

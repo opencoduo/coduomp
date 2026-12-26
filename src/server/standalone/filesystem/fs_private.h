@@ -203,10 +203,10 @@ extern cvar_t *fs_debug;
 extern fs_dir_file_list_t *fs_dirFileLists;
 extern int32_t fs_fakeChkSum;
 extern cvar_t *fs_game;
-extern char fs_gameDirVar[FS_PACK_NAME_SIZE];
+extern char fs_levelgamedir[FS_PACK_NAME_SIZE];
 extern char fs_gamedir[FS_PACK_NAME_SIZE];
 extern cvar_t *fs_homepath;
-extern cvar_t *fs_ignoreLocalized;
+extern cvar_t *fs_skipLocalized;
 extern int fs_languageNameBufferIndex;
 extern char fs_languageNameBuffers[FS_LANGUAGE_NAME_BUFFER_COUNT]
                                    [FS_LANGUAGE_NAME_BUFFER_SIZE];

@@ -52,9 +52,9 @@ void CG_PlayVoiceChat(cgVoiceChatMsg_t *msg)
             /* 0x3003a02c..0x3003a072: local player — stamp the cg.* voice-chat state. */
             cg.predictedPlayerEntity.voiceChatIcon = msg->icon;
             if ((uint32_t)msg->icon == cgs.media.voiceChatIcon) {
-                cg.predictedPlayerEntity.voiceChatTime = coduo_wrap_add_i32(cg.time, cg_voiceSpriteTime_vmCvar.integer);
+                cg.predictedPlayerEntity.voiceChatTime = coduo_wrap_add_i32(cg.time, cg_voiceSpriteTime.integer);
             } else {
-                const int32_t spriteTime = cg_voiceSpriteTime_vmCvar.integer;
+                const int32_t spriteTime = cg_voiceSpriteTime.integer;
                 cg.predictedPlayerEntity.voiceChatTime =
                     coduo_wrap_add_i32(cg.time, coduo_wrap_add_i32(spriteTime, spriteTime));
             }
@@ -69,9 +69,9 @@ void CG_PlayVoiceChat(cgVoiceChatMsg_t *msg)
             cent->lerpOrigin[2] = msg->spriteOrigin[2];
 
             if ((uint32_t)msg->icon == cgs.media.voiceChatIcon) {
-                cent->voiceChatTime = coduo_wrap_add_i32(cg.time, cg_voiceSpriteTime_vmCvar.integer);
+                cent->voiceChatTime = coduo_wrap_add_i32(cg.time, cg_voiceSpriteTime.integer);
             } else {
-                const int32_t spriteTime = cg_voiceSpriteTime_vmCvar.integer;
+                const int32_t spriteTime = cg_voiceSpriteTime.integer;
                 cent->voiceChatTime = coduo_wrap_add_i32(cg.time, coduo_wrap_add_i32(spriteTime, spriteTime));
             }
         }

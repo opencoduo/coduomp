@@ -10,11 +10,11 @@
 // chat string reference. It first asks the engine to translate the reference via
 // cgame_syscall(CG_SE_TRANSLATE_REFERENCE /* 0x38 */, string); if the engine returns a non-null
 // pointer that translated string is returned directly. On a miss (return 0) the
-// behavior depends on the cl_languagewarnings_vmCvar.integer flag:
+// behavior depends on the cg_languagewarnings.integer flag:
 //   - flag == 0: silently return a plain strcpy of the input in the static result
 //     buffer cg_translatedVoiceChatString.
 //   - flag != 0: emit a diagnostic — fatal BG_AnimParseError(7,...) when
-//     cl_languagewarningsaserrors_vmCvar.integer is set, otherwise a Com_Printf warning — and
+//     cg_languagewarningsaserrors.integer is set, otherwise a Com_Printf warning — and
 //     return an "^1UNLOCALIZED(^7" + input + "^1)^7" decorated placeholder built in
 //     the same static buffer.
 //
@@ -27,7 +27,7 @@
 // string-editor localization lookup and builds an UNLOCALIZED placeholder, it does
 // not activate any game entity/mover. This is the voice-chat sibling of
 // CG_SafeTranslateString_Internal (0x3002d6e0): same structure and shared gating globals
-// (cl_languagewarnings_vmCvar.integer 0x30452aec, cl_languagewarningsaserrors_vmCvar.integer 0x30451b2c),
+// (cg_languagewarnings.integer 0x30452aec, cg_languagewarningsaserrors.integer 0x30451b2c),
 // but the domain here is fixed to voice chat and there is no format/domain argument.
 //
 // ABI: input string arrives in EAX (register calling convention). Returns a char *
@@ -60,9 +60,9 @@ const char *CG_GetTranslatedVoiceChatString(const char *string)
         return translated;
     }
 
-    /* 0x3003a167..0x3003a16e: if cl_languagewarnings_vmCvar.integer is 0, just copy the
+    /* 0x3003a167..0x3003a16e: if cg_languagewarnings.integer is 0, just copy the
      * input into the static buffer and return it (JZ 0x3003a228). */
-    if (cl_languagewarnings_vmCvar.integer == 0) {
+    if (cg_languagewarnings.integer == 0) {
         /* 0x3003a228..0x3003a239: inlined strcpy(cg_translatedVoiceChatString, string). */
         strcpy(cg_translatedVoiceChatString, string);
         /* 0x3003a23b: EAX = &cg_translatedVoiceChatString. */
@@ -70,7 +70,7 @@ const char *CG_GetTranslatedVoiceChatString(const char *string)
     }
 
     /* 0x3003a174..0x3003a199: reporting enabled — emit the diagnostic. */
-    if (cl_languagewarningsaserrors_vmCvar.integer != 0) {
+    if (cg_languagewarningsaserrors.integer != 0) {
         /* 0x3003a17b..0x3003a18a: Com_Error(7, "Could not translate voice
          * chat string \"%s\"", string). Level 7 is a raw com_error code not covered
          * by the ERR_* enum in this build (PUSH 0x7 at 0x3003a183). */

@@ -18,7 +18,7 @@ enum renderer_fog_slot_e {
     R_FOG_SLOT_COUNT = 9
 };
 
-/* The complete 64-byte fog record used both by rendererFogs and by the
+/* The complete 64-byte fog record used both by glfogsettings and by the
  * view-local glFog member. The field sequence and names descend from the
  * RTCW glfog_t layout; CoD 1/UO machine code independently proves the same
  * offsets, widths, and stride. */

@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-extern int32_t xanim_activePoolPayloadSlot;
+extern int32_t xanim_poolPayloadSlot;
 
 int32_t XAnimGetNumChildren(XAnim *tree, int32_t animIndex);
 int32_t XAnimGetChildAt(XAnim *tree, int32_t animIndex,

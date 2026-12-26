@@ -280,7 +280,7 @@ int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
     strcpy(cinematic->fileName, fileName);
     cinematic->fileSize = 0;
 
-    fs_fileAccessed = 1;
+    fs_fileAccess = 1;
     cinematic->fileSize = FS_FOpenFileRead(
         cinematic->fileName, &cinematic->fileHandle, qtrue);
     if (cinematic->fileSize <= 0) {
@@ -1319,7 +1319,7 @@ void RoQReset(void)
     cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
     FS_FCloseFile(cinematic->fileHandle);
     cinematic->fileHandle = 0;
-    fs_fileAccessed = 1;
+    fs_fileAccess = 1;
     (void)FS_FOpenFileRead(cinematic->fileName, &cinematic->fileHandle,
                            qtrue);
     FS_Read(roqFileBuffer, ROQ_FILE_HEADER_BYTES, cinematic->fileHandle);

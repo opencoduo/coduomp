@@ -55,7 +55,7 @@ void CG_DrawTracer(const vec3_t tailPoint, const vec3_t headPoint,
     }
     VectorNormalize(side);
 
-    if (sv_night_vmCvar.integer) {
+    if (cg_night.integer) {
         width = (float)((WIDE_FLOAT)width *
                         (WIDE_FLOAT)cg_tracernightscale_vmCvar.value);
     }

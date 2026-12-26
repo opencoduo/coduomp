@@ -20,14 +20,14 @@ enum {
 extern unsigned char *script_stringPoolBase;
 extern uint8_t *script_vectorLocalPoolBase;
 extern uint8_t *script_memoryArenaEnd;
-extern size_t script_vectorLocalPoolByteCount;
+extern size_t script_vectorPoolByteCount;
 extern script_memory_block_t script_memoryBlocks[SCRIPT_MEMORY_BLOCK_COUNT];
 extern uint8_t script_memoryBitWidthTable[SCRIPT_MEMORY_LOOKUP_COUNT];
 extern uint8_t script_memoryPopcountTable[SCRIPT_MEMORY_LOOKUP_COUNT];
-extern uint8_t script_memoryTrailingZeroBits[SCRIPT_MEMORY_LOOKUP_COUNT];
-extern uint16_t script_memoryFreeRoots[SCRIPT_MEMORY_BUCKET_COUNT];
-extern int32_t script_memoryAllocatedBucketCount;
-extern int32_t script_memoryAllocatedInstanceCount;
+extern uint8_t script_memoryLogBits[SCRIPT_MEMORY_LOOKUP_COUNT];
+extern uint16_t script_memoryHead[SCRIPT_MEMORY_BUCKET_COUNT];
+extern int32_t script_memoryNumBuckets;
+extern int32_t script_memoryAllocatedCount;
 
 int32_t Scr_GetStringUsage(void);
 void MT_InitBits(void);

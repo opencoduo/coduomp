@@ -8,7 +8,7 @@
 
 void CG_SelectWeaponIndex(int32_t weapon) /* 0x300474b0 */
 {
-    CG_FinishWeaponChange(weapon, cg_weaponSelect_vmCvar.integer);
+    CG_FinishWeaponChange(weapon, cg_weaponSelect.integer);
 }
 
 void *BG_GetXModel(const char *name) /* 0x30004d60 */

@@ -12,7 +12,7 @@
 //
 // Name adjudication: the .mcode header's assigned vmMain name is a size/corpus
 // collision and is rejected. This function is not the exported VM dispatcher; it
-// reads cg.snap, cg_weaponSelect_vmCvar.integer, bg_weaponInfos, cg weapon-slot/ammo globals, and
+// reads cg.snap, cg_weaponSelect.integer, bg_weaponInfos, cg weapon-slot/ammo globals, and
 // commits cvars through CG_FinishWeaponChange/trap_Cvar_Set. The existing header
 // The Mac CG_CycleWeap shares BG_GetStackSlotForWeapon and
 // CG_SelectFirstWeaponInSlot, and the corresponding next/previous-weapon command
@@ -49,7 +49,7 @@ void CG_CycleWeap(int32_t forward, int32_t requireAmmo)
         stopWeapon = bg_numWeapons;
     }
 
-    currentWeapon = cg_weaponSelect_vmCvar.integer;
+    currentWeapon = cg_weaponSelect.integer;
     ps = &cg.predictedPlayerState;
 
     slot = BG_IsPlayerWeaponInSlot(ps, currentWeapon, 1);
@@ -82,7 +82,7 @@ void CG_CycleWeap(int32_t forward, int32_t requireAmmo)
                 int32_t altWeapon = weaponInfo->altWeapon;
                 if (altWeapon != 0) {
                     for (;;) {
-                        if (altWeapon == cg_weaponSelect_vmCvar.integer) {
+                        if (altWeapon == cg_weaponSelect.integer) {
                             goto next_weapon;
                         }
                         if (altWeapon == weapon) {
@@ -115,7 +115,7 @@ void CG_CycleWeap(int32_t forward, int32_t requireAmmo)
                     }
                 }
 
-                CG_FinishWeaponChange(weapon, cg_weaponSelect_vmCvar.integer);
+                CG_FinishWeaponChange(weapon, cg_weaponSelect.integer);
                 return;
 
 next_weapon:
@@ -145,7 +145,7 @@ next_weapon:
         int8_t slotWeaponByte = cg.predictedPlayerState.weaponSlots[slot];
         if (slotWeaponByte != 0) {
             if (requireAmmo == 0) {
-                CG_FinishWeaponChange((int32_t)(int8_t)slotWeaponByte, cg_weaponSelect_vmCvar.integer);
+                CG_FinishWeaponChange((int32_t)(int8_t)slotWeaponByte, cg_weaponSelect.integer);
                 return;
             }
 
@@ -156,7 +156,7 @@ next_weapon:
                         weaponInfo->ammoIndex] !=
                 0u) {
                 CG_FinishWeaponChange((int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slot],
-                                     cg_weaponSelect_vmCvar.integer);
+                                     cg_weaponSelect.integer);
                 return;
             }
         }
@@ -177,7 +177,7 @@ next_weapon:
     CG_SelectFirstWeaponInSlot(forward, requireAmmo);
 
 reconcile_current_weapon:
-    currentWeapon = cg_weaponSelect_vmCvar.integer;
+    currentWeapon = cg_weaponSelect.integer;
     if ((cg.predictedPlayerState.weaponBits[
              coduo_int32_sar((uint32_t)currentWeapon, 5)] &
          (1u << ((uint32_t)currentWeapon & 0x1f))) != 0) {

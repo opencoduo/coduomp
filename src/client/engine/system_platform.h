@@ -4,8 +4,8 @@
 #include "q_shared.h"
 
 extern void *sysSplashWindow;
-extern qboolean sysCheckCrashOrRerun;
-extern uint32_t sysExecutableChecksum;
+extern qboolean sys_checkCrashOrRerun;
+extern uint32_t sys_checksum;
 
 void Sys_Net_Restart_f(void);
 void Sys_Init(void);

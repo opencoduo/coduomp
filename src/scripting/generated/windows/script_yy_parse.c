@@ -247,7 +247,7 @@ static sval_u coduomp_script_yy_run_reduction(int32_t rule,
         script_parseRootValue.source.value =
             (uintptr_t)coduomp_script_ast_new_script_root(
                 (scr_ast_list_t *)script_yyval.source.value, (scr_ast_list_t *)script_yyvsp[0].source.value);
-        script_parseRoot =
+        yaccResult =
             (scr_ast_script_root_t *)script_parseRootValue.source.value;
         break;
     case 2:
@@ -397,7 +397,7 @@ static sval_u coduomp_script_yy_run_reduction(int32_t rule,
     case 0x1f:
         node_pos(&local_c4, script_yyval.source.sourcePos);
         script_yyval.source.value = (uintptr_t)node3(SCR_AST_KIND_SCRIPT_FUNCTION_REF, script_yyval.source.value, script_yyvsp[0].source.value, local_c4.source.value);
-        script_pendingScriptLoadCount++;
+        script_pendingLoadCount++;
         break;
     case 0x20:
         node_pos(&local_c8, script_yyval.source.sourcePos);
@@ -407,7 +407,7 @@ static sval_u coduomp_script_yy_run_reduction(int32_t rule,
         node_pos(&local_cc, script_yyval.source.sourcePos);
         script_yyval.source.value = (uintptr_t)node3(SCR_AST_KIND_SCRIPT_FUNCTION_REF, script_yyval.source.value, script_yyvsp[0].source.value, local_cc.source.value);
         script_yyval.source.sourcePos = script_yyvsp[-1].source.sourcePos;
-        script_pendingScriptLoadCount++;
+        script_pendingLoadCount++;
         break;
     case 0x22:
         node_pos(&local_d0, script_yyval.source.sourcePos);
@@ -824,7 +824,7 @@ int32_t yyparse(void)
     sval_u *script_yyvsp;
 
     script_yynerrs = 0;
-    script_yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
+    yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
     script_yyssp = stateStackBase;
     script_yyvsp = valueStackBase;
     stateStackBase[0] = SCRIPT_YY_INITIAL_STATE;
@@ -864,16 +864,16 @@ int32_t yyparse(void)
         int32_t action = script_yypact[state];
 
         if (action != SCRIPT_YYPACT_NINF) {
-            if (script_yychar == SCRIPT_YY_EMPTY_LOOKAHEAD) {
-                script_yychar = yylex();
+            if (yychar == SCRIPT_YY_EMPTY_LOOKAHEAD) {
+                yychar = yylex();
             }
 
             int32_t token;
-            if (script_yychar <= SCRIPT_YY_EOF_TOKEN) {
-                script_yychar = SCRIPT_YY_EOF_TOKEN;
+            if (yychar <= SCRIPT_YY_EOF_TOKEN) {
+                yychar = SCRIPT_YY_EOF_TOKEN;
                 token = SCRIPT_YY_EOF_TOKEN;
-            } else if (script_yychar <= SCRIPT_YY_MAX_EXTERNAL_TOKEN) {
-                token = script_yytranslate[script_yychar];
+            } else if (yychar <= SCRIPT_YY_MAX_EXTERNAL_TOKEN) {
+                token = script_yytranslate[yychar];
             } else {
                 token = SCRIPT_YY_UNDEFINED_TRANSLATED_TOKEN;
             }
@@ -886,13 +886,13 @@ int32_t yyparse(void)
                         return SCRIPT_YY_PARSE_ACCEPT;
                     }
 
-                    if (script_yychar != SCRIPT_YY_EOF_TOKEN) {
-                        script_yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
+                    if (yychar != SCRIPT_YY_EOF_TOKEN) {
+                        yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
                     }
                     state = action;
                     coduomp_script_yy_push_value(&script_yyssp, &script_yyvsp,
-                                      (int16_t)state, script_yylval,
-                                      script_yylval.source.sourcePos);
+                                      (int16_t)state, yylval,
+                                      yylval.source.sourcePos);
                     if (errorStatus > 0) {
                         errorStatus--;
                     }
@@ -917,10 +917,10 @@ int32_t yyparse(void)
         }
 
         if (errorStatus == 3) {
-            if (script_yychar == SCRIPT_YY_EOF_TOKEN) {
+            if (yychar == SCRIPT_YY_EOF_TOKEN) {
                 return SCRIPT_YY_PARSE_ERROR;
             }
-            script_yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
+            yychar = SCRIPT_YY_EMPTY_LOOKAHEAD;
             continue;
         }
 
@@ -935,8 +935,8 @@ int32_t yyparse(void)
                 if (errorState > 0) {
                     state = errorState;
                     coduomp_script_yy_push_value(&script_yyssp, &script_yyvsp,
-                                      (int16_t)state, script_yylval,
-                                      script_yylval.source.sourcePos);
+                                      (int16_t)state, yylval,
+                                      yylval.source.sourcePos);
                     break;
                 }
             }

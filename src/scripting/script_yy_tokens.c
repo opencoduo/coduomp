@@ -17,7 +17,7 @@ enum {
  * escaped-string builder. */
 static void coduomp_script_yy_set_string_handle_token(uint16_t handle)
 {
-    memcpy(&script_yylval.source.value, &handle, sizeof(handle));
+    memcpy(&yylval.source.value, &handle, sizeof(handle));
 }
 
 /* Source: CoDUOMP.exe 0x00491eb0..0x00491ec5.
@@ -75,7 +75,7 @@ void IntegerValue(const char *text)
     int32_t value;
 
     coduo_compat_scan_int(text, &value);
-    script_yylval.source.value = (uintptr_t)(uint32_t)value;
+    yylval.source.value = (uintptr_t)(uint32_t)value;
 }
 
 /* Source: CoDUOMP.exe 0x00491f80..0x00491f93. The same source action is
@@ -86,6 +86,6 @@ void FloatValue(const char *text)
     float value;
 
     coduo_compat_scan_float(text, &value);
-    script_yylval.source.value = 0;
-    memcpy(&script_yylval.source.value, &value, sizeof(value));
+    yylval.source.value = 0;
+    memcpy(&yylval.source.value, &value, sizeof(value));
 }

@@ -97,7 +97,7 @@ static inline int32_t bg_compat_animation_sample_time(void)
 /* NOT_FROM_ORIGINAL_SOURCE: expose the cgame animation diagnostic selector. */
 static inline int32_t bg_compat_animation_debug_value(void)
 {
-    return cg_debuganim_vmCvar.integer;
+    return cg_debuganims.integer;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: normalize packed game XAnim identifiers to the

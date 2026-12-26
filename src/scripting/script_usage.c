@@ -120,7 +120,7 @@ WIDE_FLOAT Scr_GetEntryUsage(script_variable_type_t type,
          * CoDUOMP.exe 0x004868c6..0x004868d2 returns the quotient in st(0)
          * without a binary32 store. */
         return (WIDE_FLOAT)Scr_GetObjectUsage(object) /
-               (script_variableNodes[object].payload.halves.valueOrRefCount + 1.0f);
+               (script_varNodes[object].payload.halves.valueOrRefCount + 1.0f);
     }
 
     return 0.0f;
@@ -159,7 +159,7 @@ float Scr_GetObjectUsage(uint16_t object)
 
     for (uint16_t child = FindNextSibling(object);
          child != 0; child = FindNextSibling(child)) {
-        script_variable_node_t *node = &script_variableNodes[child];
+        script_variable_node_t *node = &script_varNodes[child];
 
         /* CoDUOMP.exe 0x00486dab..0x00486de0 adds the unrounded entry
          * quotient to usage, then 1.0, before the single binary32 store. */
@@ -227,7 +227,7 @@ void Scr_DumpScriptThreads(void)
     int32_t signatureCount = 0;
     for (uint32_t handle = 1; handle < SCRIPT_VARIABLE_NODE_COUNT;
          ++handle) {
-        script_variable_node_t *node = &script_variableNodes[handle];
+        script_variable_node_t *node = &script_varNodes[handle];
 
         if ((node->packedTypeIndex & SCRIPT_USAGE_STACK_NODE_BITS) == 0 ||
             (node->packedTypeIndex & SCRIPT_VARIABLE_NODE_TYPE_MASK) !=
@@ -296,7 +296,7 @@ void Scr_DumpScriptThreads(void)
              child != 0; child = FindNextSibling(child)) {
             ++count;
             variableUsage += Scr_GetObjectUsage(
-                script_variableNodes[child]
+                script_varNodes[child]
                     .payload.halves.valueOrRefCount);
         }
 

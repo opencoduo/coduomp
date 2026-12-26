@@ -14,7 +14,7 @@ static void ScriptImport_ResolveKeyValue(script_variable_node_t *node,
 {
     ScriptRuntime_GetObjectFieldValue(
         (int32_t)GetVariableName(
-            (uint16_t)(node - script_variableNodes)),
+            (uint16_t)(node - script_varNodes)),
         node->payload.halves.valueOrRefCount,
         node->payload.halves.parentHandle, resolved);
 }
@@ -24,7 +24,7 @@ static void ScriptImport_ResolveKeyValue(script_variable_node_t *node,
 uint16_t EvalArrayRef(uint16_t handle,
                       VariableValue index[2])
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     script_variable_type_t type = GetVarType(handle);
     uintptr_t payload = node->payload.valuePayload;
 
@@ -72,7 +72,7 @@ uint16_t EvalArrayRef(uint16_t handle,
         return 0;
     }
 
-    if (script_variableNodes[object]
+    if (script_varNodes[object]
             .payload.halves.valueOrRefCount != 0) {
         uint16_t oldObject = object;
 
@@ -111,7 +111,7 @@ uint16_t EvalArrayRef(uint16_t handle,
 void ClearArray(uint16_t handle,
                 VariableValue index[2])
 {
-    script_variable_node_t *node = &script_variableNodes[handle];
+    script_variable_node_t *node = &script_varNodes[handle];
     script_variable_type_t type = GetVarType(handle);
     uintptr_t payload = node->payload.valuePayload;
 
@@ -142,7 +142,7 @@ void ClearArray(uint16_t handle,
         return;
     }
 
-    if (script_variableNodes[object]
+    if (script_varNodes[object]
             .payload.halves.valueOrRefCount != 0) {
         uint16_t oldObject = object;
 

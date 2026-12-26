@@ -699,11 +699,11 @@ static const char *const vehicleSecondaryFlashTagNames[VEH_TAG_FLASH_COUNT] = {
     "tag_secondary_flash_22"
 };
 
-static trace_t vehLastGroundTrace;  /* DAT_001035e0 */
+static trace_t vehGroundTrace;  /* DAT_001035e0 */
 static qboolean vehGroundTraceHit;          /* DAT_00103610 */
 static qboolean vehGroundTraceWalkable;     /* DAT_00103614 */
-static vehicle_path_position_t vehPhysicsSnapshotPrefix; /* DAT_00103620 */
-static vehicle_physics_state_t vehPhysicsSnapshotState;  /* DAT_001036d8 */
+static vehicle_path_position_t s_backupPathPos; /* DAT_00103620 */
+static vehicle_physics_state_t backupState;  /* DAT_001036d8 */
 static qboolean vehDebugPathSegmentNeedsInit = qtrue; /* DAT_000c3388 */
 static vec3_t vehDebugPathSegmentStart;             /* DAT_00146624 */
 static vec3_t vehDebugPathSegmentEnd;               /* DAT_00146630 */
@@ -3045,7 +3045,7 @@ void Scr_Vehicle_Think(gentity_t *ent)
     VEH_Backup(ent);
     /* 0x20049bb0..0x20049bbc clears 14 dwords from 0x200aa41c: the ground
      * trace and the hit/walkable flags stored after it. */
-    memset(&vehLastGroundTrace, 0, sizeof(vehLastGroundTrace));
+    memset(&vehGroundTrace, 0, sizeof(vehGroundTrace));
     vehGroundTraceHit = qfalse;
     vehGroundTraceWalkable = qfalse;
 
@@ -6140,7 +6140,7 @@ qboolean VEH_CorrectAllSolid(gentity_t *ent, trace_t *trace)
     trap_Trace(trace, vehicleState->origin, vehicleInfo->collisionMins,
                vehicleInfo->collisionMaxs, probe, ent->s.number,
                ent->clipmask);
-    memcpy(&vehLastGroundTrace, trace, sizeof(trace_t));
+    memcpy(&vehGroundTrace, trace, sizeof(trace_t));
 
     vehicleState->origin[0] = trace->endpos[0];
     vehicleState->origin[1] = trace->endpos[1];
@@ -6175,7 +6175,7 @@ void VEH_GroundTrace(gentity_t *ent)
 
     trap_Trace(&trace, start, vehicleInfo->collisionMins,
                vehicleInfo->collisionMaxs, end, ent->s.number, ent->clipmask);
-    memcpy(&vehLastGroundTrace, &trace, sizeof(trace_t));
+    memcpy(&vehGroundTrace, &trace, sizeof(trace_t));
 
     vehGroundTraceHit = qfalse;
     vehGroundTraceWalkable = qfalse;
@@ -6235,15 +6235,15 @@ qboolean VEH_SlideMove(gentity_t *ent, qboolean gravity, int *touchEnts,
             ((WIDE_FLOAT)vehicleState->velocity[2] + endVelocity[2]) * 0.5f;
 
         if (vehGroundTraceHit) {
-            VEH_ClipVelocity(vehicleState->velocity, vehLastGroundTrace.normal,
+            VEH_ClipVelocity(vehicleState->velocity, vehGroundTrace.normal,
                              vehicleState->velocity);
         }
     }
 
     if (vehGroundTraceHit) {
-        planes[0][0] = vehLastGroundTrace.normal[0];
-        planes[0][1] = vehLastGroundTrace.normal[1];
-        planes[0][2] = vehLastGroundTrace.normal[2];
+        planes[0][0] = vehGroundTrace.normal[0];
+        planes[0][1] = vehGroundTrace.normal[1];
+        planes[0][2] = vehGroundTrace.normal[2];
         numPlanes = 1;
     }
 
@@ -6531,7 +6531,7 @@ void VEH_GroundMove(gentity_t *ent)
     originalVelocity[1] = vehicleState->velocity[1];
     originalVelocity[2] = vehicleState->velocity[2];
 
-    VEH_ClipVelocity(vehicleState->velocity, vehLastGroundTrace.normal,
+    VEH_ClipVelocity(vehicleState->velocity, vehGroundTrace.normal,
                      vehicleState->velocity);
 
     /* Group X with Z before adding Y, and keep the dot wide through its
@@ -6562,7 +6562,7 @@ void VEH_AirMove(gentity_t *ent)
     vehicle_state_t *vehicleState = (vehicle_state_t *)ent->vehicle;
 
     if (vehGroundTraceHit) {
-        VEH_ClipVelocity(vehicleState->velocity, vehLastGroundTrace.normal,
+        VEH_ClipVelocity(vehicleState->velocity, vehGroundTrace.normal,
                          vehicleState->velocity);
     }
 
@@ -6949,10 +6949,10 @@ void VEH_Backup(gentity_t *ent)
     vehicleState->previousAngles[1] = ent->currentAngles[1];
     vehicleState->previousAngles[2] = ent->currentAngles[2];
 
-    memcpy(&vehPhysicsSnapshotPrefix, vehicleState,
-           sizeof(vehPhysicsSnapshotPrefix));
-    memcpy(&vehPhysicsSnapshotState, &vehicleState->origin,
-           sizeof(vehPhysicsSnapshotState));
+    memcpy(&s_backupPathPos, vehicleState,
+           sizeof(s_backupPathPos));
+    memcpy(&backupState, &vehicleState->origin,
+           sizeof(backupState));
 }
 
 /* ------------------------------------------------------------------ */

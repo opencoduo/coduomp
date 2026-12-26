@@ -22,10 +22,10 @@ void CL_DObjCalcAnim(DObj *obj, const uint32_t *partBits)
  * addition preserves the original wrapping INC before zero is skipped. */
 void CL_DObjInvalidateSkels(void)
 {
-    dobj_skelCacheKey =
-        (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0)
-        dobj_skelCacheKey = 1;
+    com_skelTimeStamp =
+        (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0)
+        com_skelTimeStamp = 1;
 
     Hunk_ClearTempMemory();
 }
@@ -41,7 +41,7 @@ qboolean CL_DObjCreateSkelForBone(DObj *obj, int32_t boneIndex)
     }
 
     if (DObjSkelExists(
-            obj, dobj_skelCacheKey) != qfalse) {
+            obj, com_skelTimeStamp) != qfalse) {
         return DObjSkelIsBoneUpToDate(obj, boneIndex);
     }
 
@@ -63,7 +63,7 @@ qboolean CL_DObjCreateSkelForBones(
     }
 
     if (DObjSkelExists(
-            obj, dobj_skelCacheKey) != qfalse) {
+            obj, com_skelTimeStamp) != qfalse) {
         return DObjSkelAreBonesUpToDate(obj, partBits);
     }
 

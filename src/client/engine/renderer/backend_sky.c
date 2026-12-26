@@ -1663,7 +1663,7 @@ void RB_StageIteratorSky(qboolean portalPass)
         return;
     }
 
-    if (rendererFogCount != 0 &&
+    if (skyboxportal != 0 &&
         (backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) == 0) {
         return;
     }
@@ -1674,8 +1674,8 @@ void RB_StageIteratorSky(qboolean portalPass)
     if ((backEnd.viewParms.glFog.registered != qfalse &&
          backEnd.viewParms.glFog.drawSky == qfalse) ||
         (backEnd.viewParms.glFog.registered == qfalse &&
-         rendererCurrentFogIndex > 0 &&
-         rendererFogs[R_FOG_WORLD_VIEW].drawSky == qfalse)) {
+         glfogNum > 0 &&
+         glfogsettings[R_FOG_WORLD_VIEW].drawSky == qfalse)) {
         return;
     }
 

@@ -10,11 +10,11 @@
  * CG_GameMessage — thin fastcall wrapper for cgame syscall id 2 (CG_GAME_MESSAGE).
  *
  * Body (0x3002b350..0x3002b363):
- *   MOV  EAX,[0x304568cc]   ; EAX = cg_gameMessageWidth_vmCvar.integer
+ *   MOV  EAX,[0x304568cc]   ; EAX = cg_gameMessageWidth.integer
  *   PUSH EAX                ; cgame_syscall arg2 = the .data mode/flag global
  *   PUSH ECX                ; cgame_syscall arg1 = ECX (incoming register arg)
  *   PUSH 0x2                ; cgame_syscall command = 2 (CG_GAME_MESSAGE)
- *   CALL [0x30085e9c]       ; cgame_syscall(2, ECX, cg_gameMessageWidth_vmCvar.integer)
+ *   CALL [0x30085e9c]       ; cgame_syscall(2, ECX, cg_gameMessageWidth.integer)
  *   ADD  ESP,0xc            ; drop the 3 pushed dwords (caller-cleaned cdecl)
  *   RET                     ; plain RET — the ECX arg is an incoming register arg
  *
@@ -23,7 +23,7 @@
  * plain RET (not RET imm) confirms there are no incoming stack arguments to clean.
  *
  * Argument shape (pushes are right-to-left, so the C call order is id, ECX, global):
- *   cgame_syscall(CG_GAME_MESSAGE, arg, cg_gameMessageWidth_vmCvar.integer)
+ *   cgame_syscall(CG_GAME_MESSAGE, arg, cg_gameMessageWidth.integer)
  * The second argument is always the shared .data global at 0x304568cc — a persistent
  * mode/flag word that the sibling call site 0x3003cd40..0x3003cd4f also forwards as
  * the trap's second argument (there arg1 is a va()/sprintf-formatted string).
@@ -37,5 +37,5 @@
  */
 void CG_GameMessage(const char *message)
 {
-    trap_GameMessage(message, cg_gameMessageWidth_vmCvar.integer);
+    trap_GameMessage(message, cg_gameMessageWidth.integer);
 }

@@ -242,15 +242,15 @@ void CL_ConsolePrint(const char *text,
     if (messageTime == 0) {
         switch (destination) {
         case CON_DEST_MINICONSOLE:
-            messageTime = FastRound(con_miniconTime->value * 1000.0f);
+            messageTime = FastRound(con_minicontime->value * 1000.0f);
             break;
         case CON_DEST_GAME_MESSAGE:
             messageTime =
-                FastRound(con_gameMessageTime->value * 1000.0f);
+                FastRound(con_gamemessagetime->value * 1000.0f);
             break;
         case CON_DEST_BOLD_GAME_MESSAGE:
             messageTime =
-                FastRound(con_boldGameMessageTime->value * 1000.0f);
+                FastRound(con_boldgamemessagetime->value * 1000.0f);
             break;
         case CON_DEST_SUBTITLE:
             messageTime = CON_SUBTITLE_DEFAULT_TIME_MSEC;
@@ -308,15 +308,15 @@ void CL_DeathMessagePrint(
     if (messageTime == 0) {
         switch (destination) {
         case CON_DEST_MINICONSOLE:
-            messageTime = FastRound(con_miniconTime->value * 1000.0f);
+            messageTime = FastRound(con_minicontime->value * 1000.0f);
             break;
         case CON_DEST_GAME_MESSAGE:
             messageTime =
-                FastRound(con_gameMessageTime->value * 1000.0f);
+                FastRound(con_gamemessagetime->value * 1000.0f);
             break;
         case CON_DEST_BOLD_GAME_MESSAGE:
             messageTime =
-                FastRound(con_boldGameMessageTime->value * 1000.0f);
+                FastRound(con_boldgamemessagetime->value * 1000.0f);
             break;
         case CON_DEST_SUBTITLE:
             messageTime = CON_SUBTITLE_DEFAULT_TIME_MSEC;

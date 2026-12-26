@@ -11,7 +11,7 @@
 
 cvar_t *fx_debugBolt; /* original 0x04dc8824 */
 cfx_bolt_frame_t *fxBoltFrames; /* original list head 0x0389fe7c */
-int32_t fxDrawnEffectCount;     /* original 0x00d8d54c */
+int32_t drawnFx;     /* original 0x00d8d54c */
 int32_t fxReplacementSlotIndex; /* original 0x038b50a4 */
 
 /* Original float32 0x3c8efa35; mathematically pi / 180. */

@@ -24,7 +24,7 @@
 // selected", set cg_weaponSelect) is a weapon-select commit; named
 // CG_ItemPickup by proven role. Distinct from CG_FinishWeaponChange
 // (0x30047390), which sets the same cvar unconditionally from the requested index
-// (no ammo-item/kind gate and no "cg_weaponSelect_vmCvar.integer==0" guard) and also asserts
+// (no ammo-item/kind gate and no "cg_weaponSelect.integer==0" guard) and also asserts
 // cl_run. The id-to-name binding rests on behavior/call-graph, not a symbol table.
 //
 // bg_itemlist[i] is a gitem_t (0x30 bytes): +0x20 type (itemType_t), +0x24
@@ -65,10 +65,10 @@ void CG_ItemPickup(int32_t weaponIndex)
 
     /* 0x30022686 MOV EDX,[0x3044034c] / 0x3002268c TEST EDX,EDX /
      * 0x30022694 JNZ 0x300226b8: bail if a weapon is already selected; this path
-     * only applies the selection when cg_weaponSelect_vmCvar.integer == 0.
+     * only applies the selection when cg_weaponSelect.integer == 0.
      * 0x3002268e MOV EAX,[EAX+0x300827c4]: read bg_itemlist[weaponIndex].weapon
      * (the weapon index the row belongs to) as the value to publish. */
-    int32_t currentSelection = cg_weaponSelect_vmCvar.integer;
+    int32_t currentSelection = cg_weaponSelect.integer;
     /* 0x3002268e reads the item weapon before branching on currentSelection. */
     int32_t selectWeapon = item->weapon;
     if (currentSelection != 0) {

@@ -37,9 +37,9 @@ void XAnimInitServerTime(XAnimInfo *node)
 
 void XAnimSetAnimRateInternal(uint32_t animIndex, float rate)
 {
-    uint16_t handle = xanim_currentTree->poolNodeHandles[animIndex];
+    uint16_t handle = xanim_curTree->poolNodeHandles[animIndex];
 
-    xanim_pool[handle].states[xanim_activePoolPayloadSlot].rateScale = rate;
+    xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot].rateScale = rate;
 }
 
 void XAnimSetTime(XAnimTree *tree, uint32_t animIndex, float time)
@@ -52,7 +52,7 @@ void XAnimSetTime(XAnimTree *tree, uint32_t animIndex, float time)
 
     volatile XAnimEntry *entry = &tree->sourceTree->entries[animIndex];
     XAnimState *state =
-        &xanim_pool[handle].states[xanim_activePoolPayloadSlot];
+        &xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot];
 
     (void)entry;
     state->time = time;
@@ -64,9 +64,9 @@ void XAnimSetTime(XAnimTree *tree, uint32_t animIndex, float time)
 void XAnimCopyTimes(XAnimInfo *source, XAnimInfo *dest)
 {
     XAnimState *sourceState =
-        &source->states[xanim_activePoolPayloadSlot];
+        &source->states[xanim_poolPayloadSlot];
     XAnimState *destState =
-        &dest->states[xanim_activePoolPayloadSlot];
+        &dest->states[xanim_poolPayloadSlot];
 
     destState->time = sourceState->time;
     destState->cycleCount = sourceState->cycleCount;
@@ -92,7 +92,7 @@ float XAnimGetTime(XAnimTree *tree, uint32_t animIndex)
     uint16_t handle = tree->poolNodeHandles[animIndex];
 
     return handle != 0
-        ? xanim_pool[handle].states[xanim_activePoolPayloadSlot].time
+        ? xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot].time
         : 0.0f;
 }
 
@@ -101,8 +101,8 @@ float XAnimGetWeight(XAnimTree *tree, uint32_t animIndex)
     uint16_t handle = tree->poolNodeHandles[animIndex];
 
     return handle != 0
-        ? xanim_pool[handle]
-              .states[xanim_activePoolPayloadSlot]
+        ? xanim_infoPoolNodes[handle]
+              .states[xanim_poolPayloadSlot]
               .currentWeight
         : 0.0f;
 }
@@ -116,7 +116,7 @@ qboolean XAnimHasFinished(XAnimTree *tree, uint32_t animIndex)
     }
 
     XAnimState *state =
-        &xanim_pool[handle].states[xanim_activePoolPayloadSlot];
+        &xanim_infoPoolNodes[handle].states[xanim_poolPayloadSlot];
     if (state->time < state->oldTime || state->time == 1.0f) {
         return qtrue;
     }
@@ -131,8 +131,8 @@ qboolean XAnimHasEffectiveParentWeight(XAnimTree *tree,
         animIndex = tree->sourceTree->entries[animIndex].parentIndex;
 
         uint16_t handle = tree->poolNodeHandles[animIndex];
-        if (xanim_pool[handle]
-                .states[xanim_activePoolPayloadSlot]
+        if (xanim_infoPoolNodes[handle]
+                .states[xanim_poolPayloadSlot]
                 .currentWeight == 0.0f) {
             return qfalse;
         }
@@ -147,8 +147,8 @@ qboolean XAnimHasEffectiveChildWeight(XAnimTree *tree,
     uint16_t handle = tree->poolNodeHandles[animIndex];
 
     if (handle == 0 ||
-        xanim_pool[handle]
-                .states[xanim_activePoolPayloadSlot]
+        xanim_infoPoolNodes[handle]
+                .states[xanim_poolPayloadSlot]
                 .currentWeight == 0.0f) {
         return qfalse;
     }
@@ -189,13 +189,13 @@ qboolean XAnimHasEffectiveWeight(XAnimTree *tree, uint32_t animIndex)
  */
 void XAnimUpdateOldServerTime(uint32_t animIndex)
 {
-    uint16_t handle = xanim_currentTree->poolNodeHandles[animIndex];
+    uint16_t handle = xanim_curTree->poolNodeHandles[animIndex];
 
     if (handle == 0) {
         return;
     }
 
-    XAnimInfo *node = &xanim_pool[handle];
+    XAnimInfo *node = &xanim_infoPoolNodes[handle];
     XAnimState *primary = &node->states[XANIM_USER_CLIENT];
     const XAnimState *secondary = &node->states[XANIM_USER_SERVER];
 
@@ -208,7 +208,7 @@ void XAnimUpdateOldServerTime(uint32_t animIndex)
     primary->currentWeight = secondary->currentWeight;
 
     XAnimEntry *entry =
-        &xanim_currentTree->sourceTree->entries[animIndex];
+        &xanim_curTree->sourceTree->entries[animIndex];
     for (int32_t child = 0; child < entry->childCount; ++child) {
         XAnimUpdateOldServerTime(
             entry->payload.parent.firstChildIndex + child);
@@ -230,20 +230,20 @@ void XAnimUpdateOldServerTime(uint32_t animIndex)
  */
 qboolean XAnimUpdateOldServerTimeNoWeight(uint32_t animIndex)
 {
-    uint16_t handle = xanim_currentTree->poolNodeHandles[animIndex];
+    uint16_t handle = xanim_curTree->poolNodeHandles[animIndex];
 
     if (handle == 0) {
         return qfalse;
     }
 
-    XAnimInfo *node = &xanim_pool[handle];
+    XAnimInfo *node = &xanim_infoPoolNodes[handle];
     XAnimState *secondary = &node->states[XANIM_USER_SERVER];
 
     secondary->weightBlendTimeRemaining = 0.0f;
     secondary->currentWeight = secondary->targetWeight;
 
     XAnimEntry *entry =
-        &xanim_currentTree->sourceTree->entries[animIndex];
+        &xanim_curTree->sourceTree->entries[animIndex];
     qboolean hasLiveChild = qfalse;
 
     for (int32_t child = 0; child < entry->childCount; ++child) {
@@ -260,8 +260,8 @@ qboolean XAnimUpdateOldServerTimeNoWeight(uint32_t animIndex)
         return qtrue;
     }
 
-    XAnimFreeInfo(xanim_currentTree, handle);
-    xanim_currentTree->poolNodeHandles[animIndex] = 0;
+    XAnimFreeInfo(xanim_curTree, handle);
+    xanim_curTree->poolNodeHandles[animIndex] = 0;
     return qfalse;
 }
 
@@ -279,6 +279,6 @@ void XAnimCopySecondaryTreeStateToPrimary(DObj *obj)
         return;
     }
 
-    xanim_currentTree = obj->runtimeTree;
+    xanim_curTree = obj->runtimeTree;
     XAnimUpdateOldServerTime(XANIM_ROOT_NODE_INDEX);
 }

@@ -32,7 +32,7 @@
 //       (its out-fraction lands in the sx slot but is immediately overwritten below,
 //       so only the boolean matters here).
 //       - overlay inactive -> sx = 320, sy = 240 (plain screen center).
-//       - overlay active   -> require cg_hudDamageIconInScope_vmCvar.integer (else return with no
+//       - overlay active   -> require cg_hudDamageIconInScope.integer (else return with no
 //                             draw); then CG_CalcCrosshairPosition(&sx,&sy) projects
 //                             the aim point, and sx += 320, sy += 240 recenters it.
 //
@@ -95,7 +95,7 @@ void CG_DrawDamageDirectionIndicators(void)
     if (CG_GetWeapReticleZoom(&sx)) {
         /* ADS/scope overlay active: require the anchor gate, then project the aim
          * point and recenter it on the 640x480 screen. */
-        if (!cg_hudDamageIconInScope_vmCvar.integer) {
+        if (!cg_hudDamageIconInScope.integer) {
             return;
         }
         CG_CalcCrosshairPosition(&sx, &sy);

@@ -1649,7 +1649,7 @@ typedef struct drawSurf_s {
 typedef void (*renderer_surface_fn_t)(renderer_surface_t *surface);
 
 /* Fixed fog save-state record written by RE_SaveFogState. This is a byte
- * format, not the in-memory placement of rendererCurrentFogIndex: the Windows
+ * format, not the in-memory placement of glfogNum: the Windows
  * function copies all nine fog records and appends the selected index. */
 typedef struct renderer_fog_saved_state_s {
     renderer_fog_t fogs[R_FOG_SLOT_COUNT];
@@ -1914,19 +1914,19 @@ typedef struct text_paint_command_s {
 
 extern backEndState_t backEnd;
 extern renderer_scene_frame_state_t rendererSceneFrameState;
-extern renderer_fog_t rendererFogs[R_FOG_SLOT_COUNT];
-extern int32_t rendererFogCount;
-extern int32_t rendererCurrentFogIndex;
-extern qboolean rendererSkyboxPortalActive;
+extern renderer_fog_t glfogsettings[R_FOG_SLOT_COUNT];
+extern int32_t skyboxportal;
+extern int32_t glfogNum;
+extern qboolean drawskyboxportal;
 extern shaderCommands_t tess;
 extern renderer_surface_fn_t rb_surfaceTable[];
 extern shader_t shader;
 /* Original shader-parser requirement bank at 0x03880468..0x03880476. */
 extern uint8_t
-    rendererShaderRequirements[SHADER_REQUIREMENT_COUNT];
+    rendererPrerequisites[SHADER_REQUIREMENT_COUNT];
 extern shaderStage_t
     stages[R_MAX_SHADER_STAGES];
-extern glyphInfo_t rendererAsianGlyph;
+extern glyphInfo_t asianGlyph;
 extern renderer_sun_state_t rendererSunState;
 extern renderer_vertex_program_t
     rendererVertexPrograms[R_MAX_VERTEX_PROGRAMS];
@@ -1943,22 +1943,22 @@ extern world_t s_worldData;
 extern uint32_t rendererTextureMinFilter;
 extern uint32_t rendererTextureMagFilter;
 extern uint8_t s_gammatable[256];
-extern uint8_t rendererGammaOverbrightTable[256];
-extern uint8_t rendererOverbrightTable[256];
-extern uint8_t rendererInverseOverbrightTable[256];
+extern uint8_t s_gammaOverbrightTable[256];
+extern uint8_t s_overbrighttable[256];
+extern uint8_t s_inverseoverbrighttable[256];
 extern uint8_t s_intensitytable[256];
 extern plane_t rendererMarkProjectionPlane;
 extern int32_t registeredFontCount;
-extern qboolean rendererAsianFontLoaded;
+extern qboolean asianFontLoaded;
 extern qboolean setArraysOnce;
 extern int32_t rendererVisibleModelWarningView;
 extern renderer_light_vis_cache_entry_t
     rendererLightVisCache[R_LIGHT_VIS_BUCKET_COUNT]
                          [R_LIGHT_VIS_ENTRIES_PER_BUCKET];
-extern int32_t rendererLightVisMaxAssociativity;
-extern int32_t rendererLightVisUsedEntryCount;
+extern int32_t rendererLightVisMaxAssoc;
+extern int32_t rendererLightVisFilledEntryCount;
 extern int32_t rendererLightVisFlushedEntryCount;
-extern int32_t rendererLightVisRuntimeFillCount;
+extern int32_t rendererLightVisRuntimeCount;
 extern renderer_light_vis_history_entry_t *rendererLightVisHistory;
 extern int32_t rendererLightVisHistoryCount;
 extern renderer_light_vis_sort_entry_t *rendererLightVisSortedHistory;

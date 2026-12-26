@@ -70,7 +70,7 @@ int WINAPI WinMain(HINSTANCE applicationInstance,
 
     /* The optimized retail helper receives the PE image base implicitly in
      * EDI. The maintained platform API makes that dependency explicit. */
-    sysExecutableChecksum =
+    sys_checksum =
         Sys_GetExecutableChecksum(applicationInstance);
     sysApplicationInstance = applicationInstance;
 
@@ -200,7 +200,7 @@ int main(int argc, char **argv)
 
     (void)Sys_InitLocalization();
     Sys_InitHardwareInfo();
-    sysExecutableChecksum = Sys_GetExecutableChecksum(NULL);
+    sys_checksum = Sys_GetExecutableChecksum(NULL);
 
     if (CoduoSDL_Init() == qfalse) {
         fputs("CoDUOMP: SDL initialization failed\n", stderr);

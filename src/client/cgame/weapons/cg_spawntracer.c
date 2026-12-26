@@ -7,7 +7,7 @@
 // size-guess (win 0xfe ~ matched 0xff) and is REJECTED. This function contains no
 // anim-script state machine. Its machine code proves cgame tracer/muzzle-flash work:
 //   - it reads the tracer-chance floats cg_tracerChance.value (0x30456208) /
-//     cg_tracerchancelmg_vmCvar.value (0x30455908) and gates on chance > 0.0;
+//     cg_tracerChanceLMG.value (0x30455908) and gates on chance > 0.0;
 //   - it resolves a model muzzle tag ("tag_flash"-family, passed as tagName) into a
 //     world point via CG_CalcMuzzlePoint (0x30048b60, itself reconstructed);
 //   - it rolls rand() (0x3005b879, returning 0..0x7fff) against
@@ -83,7 +83,7 @@ void CG_BulletTrajectoryEffects(vec3_t impactOrigin, int32_t entityNum, int32_t 
     }
 
     /* 30048dc3..30048df8: choose the tracer spawn chance for this weapon.
-     *   chance = cg_tracerChance.value (default); overridden to cg_tracerchancelmg_vmCvar.value when the
+     *   chance = cg_tracerChance.value (default); overridden to cg_tracerChanceLMG.value when the
      *   weapon exists and its ammoType (+0x90) is LMG(3)/HMG(4)/UMG(5).
      * 30048dc8 MOV EAX,bg_weaponInfos[weaponIndex]; TEST EAX,EAX; store default; if null
      * keep default; else 30048dd9 MOV EAX,[weapon+0x90]; CMP 3/4/5; any -> mode-A. */
@@ -95,7 +95,7 @@ void CG_BulletTrajectoryEffects(vec3_t impactOrigin, int32_t entityNum, int32_t 
             if (ammoType == WEAPON_AMMO_TYPE_LMG ||
                 ammoType == WEAPON_AMMO_TYPE_HMG ||
                 ammoType == WEAPON_AMMO_TYPE_UMG) {
-                chance = cg_tracerchancelmg_vmCvar.value;
+                chance = cg_tracerChanceLMG.value;
             }
         }
     }

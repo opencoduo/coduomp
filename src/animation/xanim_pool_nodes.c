@@ -48,22 +48,22 @@ void XAnimClearServerNotify(XAnimInfo *node)
 
 void XAnimFreeInfo(XAnimTree *tree, uint16_t handle)
 {
-    XAnimInfo *node = &xanim_pool[handle];
+    XAnimInfo *node = &xanim_infoPoolNodes[handle];
 
     XAnimClearServerInfo(node);
     /* Both bodies clear the free-list backlink at +0x08.  The former Linux
      * reconstruction named this access notifyChildIndex at unrelated +0x00. */
     node->freePrev = 0;
-    node->freeNext = xanim_pool[0].freeNext;
-    xanim_pool[xanim_pool[0].freeNext].freePrev = handle;
-    xanim_pool[0].freeNext = handle;
-    --xanim_poolUsedCount;
+    node->freeNext = xanim_infoPoolNodes[0].freeNext;
+    xanim_infoPoolNodes[xanim_infoPoolNodes[0].freeNext].freePrev = handle;
+    xanim_infoPoolNodes[0].freeNext = handle;
+    --xanim_inUse;
     --tree->activePoolNodeCount;
 }
 
 XAnimInfo *XAnimAllocInfo(XAnimTree *tree, uint32_t animIndex)
 {
-    uint16_t handle = xanim_pool[0].freeNext;
+    uint16_t handle = xanim_infoPoolNodes[0].freeNext;
 
     if (handle == 0) {
         Com_Error(ERR_DROP,
@@ -71,14 +71,14 @@ XAnimInfo *XAnimAllocInfo(XAnimTree *tree, uint32_t animIndex)
         return NULL;
     }
 
-    ++xanim_poolUsedCount;
-    if (xanim_poolUsedCount > xanim_poolHighWaterCount) {
-        xanim_poolHighWaterCount = xanim_poolUsedCount;
+    ++xanim_inUse;
+    if (xanim_inUse > xanim_highWater) {
+        xanim_highWater = xanim_inUse;
     }
     ++tree->activePoolNodeCount;
 
-    xanim_pool[0].freeNext = xanim_pool[handle].freeNext;
-    xanim_pool[xanim_pool[0].freeNext].freePrev = 0;
+    xanim_infoPoolNodes[0].freeNext = xanim_infoPoolNodes[handle].freeNext;
+    xanim_infoPoolNodes[xanim_infoPoolNodes[0].freeNext].freePrev = 0;
     tree->poolNodeHandles[animIndex] = handle;
-    return &xanim_pool[handle];
+    return &xanim_infoPoolNodes[handle];
 }

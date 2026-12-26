@@ -9,7 +9,7 @@
 //   30037e65  TEST EAX,EAX
 //   30037e67  JZ  0x30037e8a         ; nothing overflowed off the bottom -> no scroll
 //   30037e69  MOV EAX,[0x3048a560]   ; cg.scoreboardScrollPos
-//   30037e6e  ADD EAX,[0x30421d2c]   ; + cg_scoreboardScrollStep_vmCvar.integer
+//   30037e6e  ADD EAX,[0x30421d2c]   ; + cg_scoreboardScrollStep.integer
 //   30037e74  MOV ECX,[0x30489f20]   ; cg.numScores
 //   30037e7a  DEC ECX                ; limit = count - 1
 //   30037e7b  CMP EAX,ECX
@@ -38,7 +38,7 @@ void CG_ScrollScoreboardDown(void)
     /* 0x30037e6e ADD and 0x30037e7a DEC are modulo-2^32 dword
      * operations; their results are interpreted as signed only by CMP/JLE. */
     newPos = coduo_int32_from_bits((uint32_t)cg.scoreboardScrollPos +
-                              (uint32_t)cg_scoreboardScrollStep_vmCvar.integer);
+                              (uint32_t)cg_scoreboardScrollStep.integer);
     limit = coduo_int32_from_bits((uint32_t)cg.numScores - 1u);
 
     cg.scoreboardScrollPos = newPos;

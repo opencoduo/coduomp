@@ -892,13 +892,13 @@ void RB_EndSurface(void)
         return;
     }
 
-    if (rendererFogCount != 0) {
+    if (skyboxportal != 0) {
         if ((backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) == 0) {
             if (tess.stageIterator == RB_StageIteratorSky) {
                 tess.indexCount = 0;
                 return;
             }
-        } else if (rendererSkyboxPortalActive == qfalse &&
+        } else if (drawskyboxportal == qfalse &&
                    tess.stageIterator != RB_StageIteratorSky) {
             tess.indexCount = 0;
             return;

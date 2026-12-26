@@ -13,9 +13,9 @@ extern "C" {
 extern int32_t script_activeAnimTreeHandle;
 extern int32_t script_animCheckEnabled;
 extern uint16_t script_animCurrentTreeRoot;
-extern uint16_t script_animCurrentUsingTree;
+extern uint16_t script_currentTreeIndex;
 extern const char *script_animParseStart;
-extern char *script_animParseState;
+extern char *script_animParsePos;
 extern int32_t script_animTreeCounts[SCRIPT_ANIM_SLOT_COUNT];
 extern uint16_t
     script_animTreeHandles[SCRIPT_ANIM_SLOT_COUNT]

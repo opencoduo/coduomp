@@ -38,11 +38,11 @@ static int32_t
 static int32_t
     con_miniconLineIndices[CON_MINICON_MAX_LINES]; /* 0x04e3d0f8 */
 
-cvar_t *con_gameMessageTime;
-cvar_t *con_boldGameMessageTime;
-cvar_t *con_miniconTime;
+cvar_t *con_gamemessagetime;
+cvar_t *con_boldgamemessagetime;
+cvar_t *con_minicontime;
 cvar_t *con_minicon;
-cvar_t *con_miniconLines;
+cvar_t *con_miniconlines;
 vec4_t con_miniconColor;
 
 /* Source: CoDUOMP.exe 0x004095e0..0x00409616.
@@ -71,11 +71,11 @@ void Con_InitMessageWindow(console_message_window_t *window,
  * Name and signature: exact same-module Mac symbol Con_OneTimeInit. */
 void Con_OneTimeInit(void)
 {
-    con_gameMessageTime = Cvar_Get("con_gamemessagetime", "5", 0);
-    con_boldGameMessageTime = Cvar_Get("con_boldgamemessagetime", "8", 0);
-    con_miniconTime = Cvar_Get("con_minicontime", "4", CVAR_ARCHIVE);
+    con_gamemessagetime = Cvar_Get("con_gamemessagetime", "5", 0);
+    con_boldgamemessagetime = Cvar_Get("con_boldgamemessagetime", "8", 0);
+    con_minicontime = Cvar_Get("con_minicontime", "4", CVAR_ARCHIVE);
     con_minicon = Cvar_Get("con_minicon", "0", CVAR_ARCHIVE);
-    con_miniconLines = Cvar_Get("con_miniconlines", "5", CVAR_ARCHIVE);
+    con_miniconlines = Cvar_Get("con_miniconlines", "5", CVAR_ARCHIVE);
 
     Con_InitMessageWindow(
         &con_gameMessageWindow, con_gameMessageStartTimes,
@@ -96,14 +96,14 @@ void Con_OneTimeInit(void)
         CON_STANDARD_FADE_IN_MSEC, CON_STANDARD_FADE_OUT_MSEC);
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if (con_miniconLines->integer < CON_MINICON_MIN_LINES) {
+    if (con_miniconlines->integer < CON_MINICON_MIN_LINES) {
         Cvar_Set("con_miniconlines", "0");
-    } else if (con_miniconLines->integer > CON_MINICON_MAX_LINES) {
+    } else if (con_miniconlines->integer > CON_MINICON_MAX_LINES) {
         Cvar_Set("con_miniconlines", va("%d", CON_MINICON_MAX_LINES));
     }
     Con_InitMessageWindow(
         &con_miniConsoleWindow, con_miniconStartTimes, con_miniconEndTimes,
-        con_miniconLineIndices, con_miniconLines->integer,
+        con_miniconLineIndices, con_miniconlines->integer,
         0, 0, 0, 0);
 
     for (int32_t component = 0; component < 4; ++component)

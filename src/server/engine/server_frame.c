@@ -94,9 +94,9 @@ void SV_RunFrame(void)
     (void)VM_Call(sv_gameVM, GAME_UPDATE_CVARS,
                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    dobj_skelCacheKey = (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0) {
-        ++dobj_skelCacheKey;
+    com_skelTimeStamp = (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0) {
+        ++com_skelTimeStamp;
     }
 
     sv_frameRunning = qtrue;
@@ -138,9 +138,9 @@ void SV_BotUserMove(client_t *client)
 
 void SV_RunBotFrame(void)
 {
-    dobj_skelCacheKey = (int32_t)((uint32_t)dobj_skelCacheKey + 1u);
-    if (dobj_skelCacheKey == 0) {
-        ++dobj_skelCacheKey;
+    com_skelTimeStamp = (int32_t)((uint32_t)com_skelTimeStamp + 1u);
+    if (com_skelTimeStamp == 0) {
+        ++com_skelTimeStamp;
     }
 
     sv_frameRunning = qtrue;

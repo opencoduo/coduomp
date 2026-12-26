@@ -43,15 +43,15 @@
 void CG_DrawDebugOverlays(void)
 {
     /* Priority-ordered: first enabled overlay wins; only one is drawn. */
-    if (cg_drawSoundOverlay_vmCvar.integer != 0) {
+    if (cg_drawSoundOverlay.integer != 0) {
         CG_DrawSoundOverlay();                  /* JMP 0x3001acc0 */
         return;
     }
-    if (cg_drawScriptUsage_vmCvar.integer != 0) {
+    if (cg_drawScriptUsage.integer != 0) {
         CG_DrawScriptUsage();              /* JMP 0x30017e90 */
         return;
     }
-    if (cg_drawShader_vmCvar.integer != 0) {
+    if (cg_drawShader.integer != 0) {
         CG_DrawShader();            /* JMP 0x3001b2b0 */
         return;
     }

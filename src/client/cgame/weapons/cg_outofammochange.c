@@ -41,7 +41,7 @@
 //   cg.predictedPlayerState.clips[] (0x304834f8)     -- in-clip ammo, keyed by clipIndex
 //   cg.predictedPlayerState.ammo[] (0x304832f8)      -- reserve ammo, keyed by ammoIndex
 //   cg.predictedPlayerState (0x304831c4)       -- &cg.predictedPlayerState
-//   cg_weaponSelect_vmCvar.integer (0x3044034c)              -- currently-selected weapon index
+//   cg_weaponSelect.integer (0x3044034c)              -- currently-selected weapon index
 
 /* Default slot-scan priority order (0x300476a3..0x300476d3): the seven weapon
  * inventory slots are searched 1,2,3,4,5,7,6 -- slot 7 is preferred over slot 6
@@ -98,9 +98,9 @@ void CG_OutOfAmmoChange(void)
                 (uint32_t)cg.predictedPlayerState.clips[weaponInfo->clipIndex] +
                 (uint32_t)cg.predictedPlayerState.ammo[weaponInfo->ammoIndex];
             if (totalBits != 0u) {
-                /* 0x30047734 MOV ECX,[cg_weaponSelect_vmCvar.integer]; 0x3004773a CALL
+                /* 0x30047734 MOV ECX,[cg_weaponSelect.integer]; 0x3004773a CALL
                  * CG_FinishWeaponChange(weapon=EAX, currentWeapon=ECX). */
-                CG_FinishWeaponChange(weapon, cg_weaponSelect_vmCvar.integer);
+                CG_FinishWeaponChange(weapon, cg_weaponSelect.integer);
                 return;
             }
         }
@@ -149,7 +149,7 @@ void CG_OutOfAmmoChange(void)
                  * (sign-extended) and commit via CG_FinishWeaponChange. */
                 CG_FinishWeaponChange(
                     (int32_t)(int8_t)cg.predictedPlayerState.weaponSlots[slotOrder[k]],
-                    cg_weaponSelect_vmCvar.integer);
+                    cg_weaponSelect.integer);
                 return;
             }
         }

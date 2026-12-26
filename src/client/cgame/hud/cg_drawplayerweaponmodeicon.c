@@ -97,9 +97,9 @@ void CG_DrawPlayerWeaponModeIcon(int mode, const rectDef_t *rect,
     }
 
     /* Resolve the weaponInfo_t record for the local player's selected weapon.
-     * 0x3002ef29 EAX = cg_weaponSelect_vmCvar.integer (index into bg_weaponInfos). */
+     * 0x3002ef29 EAX = cg_weaponSelect.integer (index into bg_weaponInfos). */
     weaponInfo_t *weaponInfo;
-    int32_t weapon = cg_weaponSelect_vmCvar.integer;
+    int32_t weapon = cg_weaponSelect.integer;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (weapon >= 0 && weapon <= bg_numWeapons &&

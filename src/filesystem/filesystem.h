@@ -40,7 +40,7 @@ extern char fs_languageNameBuffers[2][64];
 extern int32_t fs_languageNameBufferIndex;
 extern qboolean fs_printedSupportedLanguages;
 extern char fs_gamedir[FS_PACK_NAME_SIZE];
-extern char fs_gameDirVar[FS_PACK_NAME_SIZE];
+extern char fs_levelgamedir[FS_PACK_NAME_SIZE];
 extern cvar_t *fs_basepath;
 extern cvar_t *fs_basegame;
 extern cvar_t *fs_cdpath;
@@ -48,7 +48,7 @@ extern cvar_t *fs_copyfiles;
 extern cvar_t *fs_debug;
 extern cvar_t *fs_game;
 extern cvar_t *fs_homepath;
-extern cvar_t *fs_ignoreLocalized;
+extern cvar_t *fs_skipLocalized;
 extern cvar_t *fs_restrict;
 extern cvar_t *cl_language;
 extern cvar_t *com_sv_running;
@@ -61,7 +61,7 @@ extern char *fs_serverReferencedPakNames[FS_MAX_SERVER_PAKS];
 extern char lastValidBase[FS_PACK_NAME_SIZE];
 extern char lastValidGame[FS_PACK_NAME_SIZE];
 extern int32_t fs_checksumFeed;
-extern qboolean fs_fileAccessed;
+extern qboolean fs_fileAccess;
 extern int32_t fs_loadStack;
 
 void FS_BuildOSPath_Internal(const char *base, const char *game,

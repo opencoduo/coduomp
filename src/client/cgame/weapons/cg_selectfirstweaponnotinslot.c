@@ -44,7 +44,7 @@
 //   cg.predictedPlayerState.ammo[ammoIndex]  (0x304832f8) — reserve ammo
 //   bg_weaponInfos[weapon]              (0x30134cd8) — weaponInfo_t*, for clip/ammo index
 //   bg_numWeapons                   (0x30134cd4) — registered weapon-info count
-//   cg_weaponSelect_vmCvar.integer                   (0x3044034c) — currently-selected weapon index
+//   cg_weaponSelect.integer                   (0x3044034c) — currently-selected weapon index
 //   &cg.predictedPlayerState           (0x304831c4) — playerState_t passed to the BG helpers
 //
 // Selection predicate (per candidate weapon `w`): the weapon must be held
@@ -107,8 +107,8 @@ qboolean CG_SelectFirstWeaponNotInSlot(int32_t forward, int32_t requireAmmo)
 
                     if (qualifies) {
                         // 0x30047928..0x3004793e: commit the selection and return
-                        // qtrue. ECX=cg_weaponSelect_vmCvar.integer, EAX=weapon before the CALL.
-                        CG_FinishWeaponChange(weapon, cg_weaponSelect_vmCvar.integer);
+                        // qtrue. ECX=cg_weaponSelect.integer, EAX=weapon before the CALL.
+                        CG_FinishWeaponChange(weapon, cg_weaponSelect.integer);
                         return qtrue;
                     }
                     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */

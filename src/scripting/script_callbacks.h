@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 extern script_vm_callback_slot_t
-    script_importCallbacks[SCRIPT_IMPORT_CALLBACK_COUNT];
+    script_gameImportRoutines[SCRIPT_IMPORT_CALLBACK_COUNT];
 extern script_vm_callback_slot_t
     script_exportCallbacks[SCRIPT_EXPORT_CALLBACK_COUNT];
 

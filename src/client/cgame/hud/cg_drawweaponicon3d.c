@@ -22,7 +22,7 @@
 //   MOV EAX,[0x304831c0]; TEST EAX,EAX; JNZ exit   ; view-state flag == 0
 // The default color slots are initialized to {1,1,1,0} at entry. On the draw
 // path, the FST at 0x30019c27 aliases color[3] after the ESI/EDI pushes and
-// replaces that zero with cg_crosshairAlpha_vmCvar.value.
+// replaces that zero with cg_crosshairAlpha.value.
 //
 // Entity/weapon resolve:
 //   MOV EAX,[0x30483780]; IMUL EAX,EAX,0x288; ADD EAX,0x3048c6e0  ; &cg_entities[cg.predictedPlayerState.viewLockedEntityNum]
@@ -32,7 +32,7 @@
 //
 // Fade gate (x87):
 //   FLD [0x30452428]; FST color[3]; FCOMP 0.01f; FNSTSW AX; TEST AH,5; JNP exit
-//   -> skip only when cg_crosshairAlpha_vmCvar.value < 0.01f (JNP is taken, skipping, only on the
+//   -> skip only when cg_crosshairAlpha.value < 0.01f (JNP is taken, skipping, only on the
 //      strict less-than result; equal/unordered draws). The intermediate FST to a dead
 //      color-alpha store is live and is consumed by trap_R_SetColor.
 //
@@ -112,7 +112,7 @@ void CG_DrawTurretCrossHair(void)
      * FCOMP/TEST AH,5/JNP idiom takes the skip branch only on the "less-than"
      * (C0 set, C2 clear) result, so an equal or unordered (NaN) compare draws;
      * `fade < 0.01f` reproduces that exactly (NaN < 0.01f is false -> draws). */
-    fade = cg_crosshairAlpha_vmCvar.value;
+    fade = cg_crosshairAlpha.value;
     color[3] = fade;
     if (fade < 0.01f)
         return;

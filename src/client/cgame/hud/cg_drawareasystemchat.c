@@ -9,7 +9,7 @@
 // Issues cgame engine syscall id 54 (CG_R_TEXT_PAINT) for the object pointed to by its
 // register argument, passing the object's leading dword, the float sum of two of
 // its members, three caller-supplied stack words, and the shared global string
-// buffer cg_trapStringBufferA (0x30538600), followed by three zero words. It is the
+// buffer cg_trapStringBuffer1 (0x30538600), followed by three zero words. It is the
 // byte-for-byte twin of CG_DrawAreaChat (0x30031a00); the ONLY difference between
 // the two is the pushed buffer address (A=0x30538600 here vs B=0x30538700 there).
 //
@@ -42,7 +42,7 @@
 //   3003195f MOV  EAX,[E+0x0]       EAX = 0
 //   30031963 PUSH EAX               -> zero word (syscall arg7)
 //   30031964 MOV  EAX,[E+0x10]      EAX = arg2 (E+0x10)
-//   30031968 PUSH 0x30538600        -> cg_trapStringBufferA (syscall arg6)
+//   30031968 PUSH 0x30538600        -> cg_trapStringBuffer1 (syscall arg6)
 //   3003196d MOV  [E+0x14],ECX      (spill arg0)
 //   30031971 MOV  ECX,[E+0x18]      ECX = arg1 (E+0x18)
 //   30031975 PUSH ECX               -> arg1 (syscall arg5)
@@ -60,7 +60,7 @@
 //
 // Resulting call (arg order = reverse of push order):
 //   cgame_syscall(54, bits(obj->x), <float sum bits>, arg2, arg0, arg1,
-//                 cg_trapStringBufferA, 0, 0, 0)
+//                 cg_trapStringBuffer1, 0, 0, 0)
 //
 // The float sum is passed by its 32-bit bit pattern in a syscall dword; it is
 // produced with a single x87 FADD (float precision throughout), so it is
@@ -84,7 +84,7 @@ void CG_DrawAreaSystemChat(rectDef_t *obj, intptr_t stackArg0,
                   stackArg0,
                   stackArg1,
                   stackArg2,
-                  (intptr_t)cg_trapStringBufferA,
+                  (intptr_t)cg_trapStringBuffer1,
                   0,
                   0,
                   0);

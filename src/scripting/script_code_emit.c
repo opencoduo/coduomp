@@ -70,27 +70,27 @@ void EmitOpcode(uint8_t opcode, int32_t stackDelta,
                 int32_t localDepthMode)
 {
     if (script_codeNeedsDeferredCheck != qfalse &&
-        script_codegenMode == SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
+        script_codegenState == SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
         script_codeNeedsDeferredCheck = qfalse;
         Scr_TransferStatementListToDeveloperBuffer();
     }
 
-    script_codeStackDepth += stackDelta;
-    if (script_codeMaxStackDepth < script_codeStackDepth) {
-        script_codeMaxStackDepth = script_codeStackDepth;
+    script_codeDepth += stackDelta;
+    if (script_codeMaxStackDepth < script_codeDepth) {
+        script_codeMaxStackDepth = script_codeDepth;
     }
 
     if (localDepthMode != 0 &&
-        script_codeMaxLocalDepth < script_codeStackDepth) {
-        script_codeMaxLocalDepth = script_codeStackDepth;
+        script_codeMaxLocalDepth < script_codeDepth) {
+        script_codeMaxLocalDepth = script_codeDepth;
         if (localDepthMode == 3) {
-            script_codeMaxLocalDepth = script_codeStackDepth + 1;
+            script_codeMaxLocalDepth = script_codeDepth + 1;
         }
     }
 
-    script_codeEmitCursor = TempMalloc(sizeof(opcode));
-    script_codeLastOpcodePos = script_codeEmitCursor;
-    *script_codeEmitCursor = opcode;
+    script_codeEmitPos = TempMalloc(sizeof(opcode));
+    script_codeLastOpcodePos = script_codeEmitPos;
+    *script_codeEmitPos = opcode;
     script_codeChecksum =
         script_codeChecksum * SCRIPT_CODE_OPCODE_HASH_MULTIPLIER + opcode;
 }
@@ -99,7 +99,7 @@ void EmitOpcode(uint8_t opcode, int32_t stackDelta,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00479ac0_00479b07.mcode. */
 void CompileRemoveRefToString(uint16_t string)
 {
-    if (script_codeOwnsStrings == qfalse) {
+    if (script_codeAddStringRefs == qfalse) {
         SL_RemoveRefToString(string);
     }
 }
@@ -108,19 +108,19 @@ void CompileRemoveRefToString(uint16_t string)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00479b10_00479bc7.mcode. */
 void EmitCanonicalString(uint16_t string)
 {
-    script_codeEmitCursor = TempMalloc(sizeof(uint16_t));
-    char *out = (char *)script_codeEmitCursor;
+    script_codeEmitPos = TempMalloc(sizeof(uint16_t));
+    char *out = (char *)script_codeEmitPos;
 
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
         CompileRemoveRefToString(string);
         return;
     }
 
-    if (script_codeOwnsStrings != qfalse) {
+    if (script_codeAddStringRefs != qfalse) {
         SL_AddRefToString(string);
     }
 
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_INTERN_STRINGS) {
         const uint16_t canonical = SL_TransferToCanonicalString(string);
         memcpy(out, &canonical, sizeof(canonical));
         return;
@@ -129,8 +129,8 @@ void EmitCanonicalString(uint16_t string)
     memcpy(out, &string, sizeof(string));
     script_code_string_fixup_t *fixup = Z_MallocInternal(sizeof(*fixup));
     fixup->codePos =
-        (char *)(script_codeEmitCursor +
-                 (script_codeRelocationEnd - script_codeRelocationStart));
+        (char *)(script_codeEmitPos +
+                 (script_codeTransferEnd - script_codeTransferBase));
     const uint16_t emptyString = 0;
     memcpy(fixup->codePos, &emptyString, sizeof(emptyString));
     fixup->next = script_codeStringFixups;
@@ -141,12 +141,12 @@ void EmitCanonicalString(uint16_t string)
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00479bd0_00479c0f.mcode. */
 void CompileTransferRefToString(uint16_t string, uint8_t usage)
 {
-    if (script_codegenMode == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
+    if (script_codegenState == SCRIPT_CODEGEN_MODE_RELEASE_STRINGS) {
         CompileRemoveRefToString(string);
         return;
     }
 
-    if (script_codeOwnsStrings != qfalse) {
+    if (script_codeAddStringRefs != qfalse) {
         SL_AddRefToString(string);
     }
 
@@ -165,7 +165,7 @@ void EmitNOP(void)
 void EmitInteger(int32_t value)
 {
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -174,7 +174,7 @@ void EmitInteger(int32_t value)
 void EmitShort(int16_t value)
 {
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -183,7 +183,7 @@ void EmitShort(int16_t value)
 void EmitByte(uint8_t value)
 {
     uint8_t *out = TempMalloc(sizeof(*out));
-    script_codeEmitCursor = out;
+    script_codeEmitPos = out;
     *out = value;
 }
 
@@ -193,7 +193,7 @@ void EmitByte(uint8_t value)
 void EmitFloat(float value)
 {
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -202,7 +202,7 @@ void EmitFloat(float value)
 void EmitString(uint16_t value)
 {
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -212,7 +212,7 @@ void EmitBlankPos(void)
 {
     const uint32_t value = 0;
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -223,7 +223,7 @@ void EmitBlankPos(void)
 void EmitCodepos(uint32_t value)
 {
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -233,7 +233,7 @@ void coduomp_script_emit_value_payload(
     coduo_script_value_payload_t value)
 {
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -245,7 +245,7 @@ void coduomp_script_emit_value_payload(
 void EmitBuiltinFunction(script_function_callback_t function)
 {
     char *out = (char *)TempMalloc(sizeof(function));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &function, sizeof(function));
 }
 
@@ -257,7 +257,7 @@ void EmitBuiltinFunction(script_function_callback_t function)
 void EmitBuiltinMethod(script_method_callback_t method)
 {
     char *out = (char *)TempMalloc(sizeof(method));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &method, sizeof(method));
 }
 
@@ -291,7 +291,7 @@ void EmitGetFloat(float value)
 void coduomp_script_emit_float_bits(uint32_t value)
 {
     char *out = (char *)TempMalloc(sizeof(value));
-    script_codeEmitCursor = (uint8_t *)out;
+    script_codeEmitPos = (uint8_t *)out;
     memcpy(out, &value, sizeof(value));
 }
 
@@ -547,7 +547,7 @@ void EmitAnimation(uint16_t string, uint32_t sourcePos)
     EmitOpcode(SCRIPT_OPCODE_GET_ANIMATION, 1, 0);
     EmitCodepos(UINT32_MAX);
     AddOpcodePos(sourcePos);
-    Scr_EmitAnimation((char *)script_codeEmitCursor, string, sourcePos);
+    Scr_EmitAnimation((char *)script_codeEmitPos, string, sourcePos);
     CompileRemoveRefToString(string);
 }
 
