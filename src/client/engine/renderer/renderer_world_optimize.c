@@ -90,8 +90,8 @@ void BeginShaderSurfaces(shader_t *shader, int32_t vertexCount,
                 shader->optimizedBackend = SHADER_BACKEND_OPTIMIZED_ATI;
                 shader->optimizedVertexStorage =
                     build->storageMode == R_STATIC_VERTEX_MEMORY_PRIMARY
-                        ? tr.staticVertexMemoryPrimary
-                        : tr.staticVertexMemorySecondary;
+                        ? tr.staticVertexMemoryPrimary.base
+                        : tr.staticVertexMemorySecondary.base;
                 build->storageMode = R_STATIC_VERTEX_MEMORY_HUNK;
             }
         }

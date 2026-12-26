@@ -711,8 +711,8 @@ static void R_BuildSkyBox(const renderer_sky_vertex_t skyVertices
             memorySource == R_STATIC_VERTEX_MEMORY_SECONDARY) {
             const renderer_static_vertex_memory_base_t bufferBase =
                 memorySource == R_STATIC_VERTEX_MEMORY_PRIMARY
-                    ? tr.staticVertexMemoryPrimary
-                    : tr.staticVertexMemorySecondary;
+                    ? tr.staticVertexMemoryPrimary.base
+                    : tr.staticVertexMemorySecondary.base;
 
             storage->memorySource = R_STATIC_VERTEX_MEMORY_HUNK;
             storage->base.bufferObject = bufferBase.atiObjectBuffer;

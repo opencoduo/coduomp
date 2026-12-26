@@ -544,6 +544,14 @@ _Static_assert(sizeof(renderer_debug_state_t) == 0x80,
                "i386 renderer debug-state size changed");
 #endif
 
+/* One static vertex-memory pool: base storage, byte limit and bytes used.
+ * Native hosts widen the limit and use count to size_t. */
+typedef struct renderer_static_vertex_pool_s {
+    renderer_static_vertex_memory_base_t base; /* original +0x0 */
+    size_t limit;                              /* original +0x4 */
+    size_t used;                               /* original +0x8 */
+} renderer_static_vertex_pool_t;
+
 /* CoD's continuation of Quake III trGlobals_t, beginning at original
  * 0x04885020. Windows R_Init
  * clears 0x13bd8 bytes from that address, which covers the 0x80-byte debug
@@ -659,14 +667,10 @@ typedef struct trGlobals_s {
     float triangleTable[1024];   /* original +0x10b14 */
     float sawToothTable[1024];   /* original +0x11b14 */
     float inverseSawToothTable[1024]; /* original +0x12b14 */
-    renderer_static_vertex_memory_base_t
+    renderer_static_vertex_pool_t
         staticVertexMemorySecondary; /* original +0x13b14 */
-    size_t staticVertexMemorySecondaryLimit; /* original +0x13b18 */
-    size_t staticVertexMemorySecondaryUsed;  /* original +0x13b1c */
-    renderer_static_vertex_memory_base_t
+    renderer_static_vertex_pool_t
         staticVertexMemoryPrimary; /* original +0x13b20 */
-    size_t staticVertexMemoryPrimaryLimit; /* original +0x13b24 */
-    size_t staticVertexMemoryPrimaryUsed;  /* original +0x13b28 */
     renderer_static_vertex_memory_source_t
         defaultStorageMode; /* original +0x13b2c */
     int32_t dynamicBufferFrameSerial;    /* original +0x13b30 */
@@ -1391,21 +1395,16 @@ _Static_assert(offsetof(trGlobals_t, sawToothTable) == 0x11b14,
                "i386 renderer sawtooth table moved");
 _Static_assert(offsetof(trGlobals_t, inverseSawToothTable) == 0x12b14,
                "i386 renderer inverse-sawtooth table moved");
+_Static_assert(sizeof(renderer_static_vertex_pool_t) == 0x0c,
+               "i386 static-memory pool size changed");
+_Static_assert(offsetof(renderer_static_vertex_pool_t, limit) == 0x04,
+               "i386 static-memory pool limit moved");
+_Static_assert(offsetof(renderer_static_vertex_pool_t, used) == 0x08,
+               "i386 static-memory pool usage moved");
 _Static_assert(offsetof(trGlobals_t, staticVertexMemorySecondary) == 0x13b14,
-               "i386 secondary static-memory base moved");
-_Static_assert(offsetof(trGlobals_t, staticVertexMemorySecondaryLimit) ==
-                   0x13b18,
-               "i386 secondary static-memory limit moved");
-_Static_assert(offsetof(trGlobals_t, staticVertexMemorySecondaryUsed) ==
-                   0x13b1c,
-               "i386 secondary static-memory usage moved");
+               "i386 secondary static-memory pool moved");
 _Static_assert(offsetof(trGlobals_t, staticVertexMemoryPrimary) == 0x13b20,
-               "i386 primary static-memory base moved");
-_Static_assert(offsetof(trGlobals_t, staticVertexMemoryPrimaryLimit) ==
-                   0x13b24,
-               "i386 primary static-memory limit moved");
-_Static_assert(offsetof(trGlobals_t, staticVertexMemoryPrimaryUsed) == 0x13b28,
-               "i386 primary static-memory usage moved");
+               "i386 primary static-memory pool moved");
 _Static_assert(offsetof(trGlobals_t, defaultStorageMode) == 0x13b2c,
                "i386 default vertex-storage mode moved");
 _Static_assert(offsetof(trGlobals_t, dynamicBufferFrameSerial) == 0x13b30,

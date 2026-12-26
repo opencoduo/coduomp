@@ -700,7 +700,7 @@ static void R_AllocStaticModelCacheATI(void)
         tr.cachedStaticModelStorageSource =
             R_STATIC_VERTEX_MEMORY_HUNK;
         tr.cachedStaticModelStorage.atiObjectBuffer =
-            tr.staticVertexMemoryPrimary.atiObjectBuffer;
+            tr.staticVertexMemoryPrimary.base.atiObjectBuffer;
         tr.cachedStaticModelSurfaceType =
             R_SURFACE_CACHED_STATIC_MODEL_ATI;
         return;
@@ -711,7 +711,7 @@ static void R_AllocStaticModelCacheATI(void)
         tr.cachedStaticModelStorageSource =
             R_STATIC_VERTEX_MEMORY_HUNK;
         tr.cachedStaticModelStorage.atiObjectBuffer =
-            tr.staticVertexMemorySecondary.atiObjectBuffer;
+            tr.staticVertexMemorySecondary.base.atiObjectBuffer;
         tr.cachedStaticModelSurfaceType =
             R_SURFACE_CACHED_STATIC_MODEL_ATI;
         return;

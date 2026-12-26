@@ -140,8 +140,8 @@ void R_OptimizeRigidXSurfaceATI(XSurface *surface,
     }
     const renderer_static_vertex_memory_base_t bufferBase =
         memorySource == R_STATIC_VERTEX_MEMORY_PRIMARY
-            ? tr.staticVertexMemoryPrimary
-            : tr.staticVertexMemorySecondary;
+            ? tr.staticVertexMemoryPrimary.base
+            : tr.staticVertexMemorySecondary.base;
 
     XSurfaceOptimizedDataATI *optimized = alloc(sizeof(*optimized));
     optimized->memorySource = R_STATIC_VERTEX_MEMORY_HUNK;

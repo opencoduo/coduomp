@@ -28,14 +28,14 @@ renderer_static_vertex_memory_source_t R_AllocMemoryNV(
 
     if (firstSource == R_STATIC_VERTEX_MEMORY_PRIMARY) {
         const uint32_t used =
-            (uint32_t)tr.staticVertexMemoryPrimaryUsed;
+            (uint32_t)tr.staticVertexMemoryPrimary.used;
         const uint32_t end = used + alignedSize;
 
         if ((int32_t)end <
-            (int32_t)(uint32_t)tr.staticVertexMemoryPrimaryLimit) {
-            *memory = tr.staticVertexMemoryPrimary.address +
+            (int32_t)(uint32_t)tr.staticVertexMemoryPrimary.limit) {
+            *memory = tr.staticVertexMemoryPrimary.base.address +
                       used;
-            tr.staticVertexMemoryPrimaryUsed = (size_t)end;
+            tr.staticVertexMemoryPrimary.used = (size_t)end;
             return R_STATIC_VERTEX_MEMORY_PRIMARY;
         }
         firstSource = R_STATIC_VERTEX_MEMORY_SECONDARY;
@@ -43,14 +43,14 @@ renderer_static_vertex_memory_source_t R_AllocMemoryNV(
 
     if (firstSource == R_STATIC_VERTEX_MEMORY_SECONDARY) {
         const uint32_t used =
-            (uint32_t)tr.staticVertexMemorySecondaryUsed;
+            (uint32_t)tr.staticVertexMemorySecondary.used;
         const uint32_t end = used + alignedSize;
 
         if ((int32_t)end <
-            (int32_t)(uint32_t)tr.staticVertexMemorySecondaryLimit) {
-            *memory = tr.staticVertexMemorySecondary.address +
+            (int32_t)(uint32_t)tr.staticVertexMemorySecondary.limit) {
+            *memory = tr.staticVertexMemorySecondary.base.address +
                       used;
-            tr.staticVertexMemorySecondaryUsed = (size_t)end;
+            tr.staticVertexMemorySecondary.used = (size_t)end;
             return R_STATIC_VERTEX_MEMORY_SECONDARY;
         }
     }
@@ -78,13 +78,13 @@ renderer_static_vertex_memory_source_t R_AllocMemoryATI(
 
     if (firstSource == R_STATIC_VERTEX_MEMORY_PRIMARY) {
         const uint32_t used =
-            (uint32_t)tr.staticVertexMemoryPrimaryUsed;
+            (uint32_t)tr.staticVertexMemoryPrimary.used;
         const uint32_t end = used + alignedSize;
 
         if ((int32_t)end <=
-            (int32_t)(uint32_t)tr.staticVertexMemoryPrimaryLimit) {
+            (int32_t)(uint32_t)tr.staticVertexMemoryPrimary.limit) {
             *offset = (size_t)used;
-            tr.staticVertexMemoryPrimaryUsed = (size_t)end;
+            tr.staticVertexMemoryPrimary.used = (size_t)end;
             return R_STATIC_VERTEX_MEMORY_PRIMARY;
         }
         firstSource = R_STATIC_VERTEX_MEMORY_SECONDARY;
@@ -92,13 +92,13 @@ renderer_static_vertex_memory_source_t R_AllocMemoryATI(
 
     if (firstSource == R_STATIC_VERTEX_MEMORY_SECONDARY) {
         const uint32_t used =
-            (uint32_t)tr.staticVertexMemorySecondaryUsed;
+            (uint32_t)tr.staticVertexMemorySecondary.used;
         const uint32_t end = used + alignedSize;
 
         if ((int32_t)end <=
-            (int32_t)(uint32_t)tr.staticVertexMemorySecondaryLimit) {
+            (int32_t)(uint32_t)tr.staticVertexMemorySecondary.limit) {
             *offset = (size_t)used;
-            tr.staticVertexMemorySecondaryUsed = (size_t)end;
+            tr.staticVertexMemorySecondary.used = (size_t)end;
             return R_STATIC_VERTEX_MEMORY_SECONDARY;
         }
     }
@@ -126,12 +126,12 @@ void R_InitAllocators(void)
     if (r_optimize->integer == 0)
         return;
 
-    tr.staticVertexMemorySecondary.address = NULL;
-    tr.staticVertexMemorySecondaryLimit = 0;
-    tr.staticVertexMemorySecondaryUsed = 0;
-    tr.staticVertexMemoryPrimary.address = NULL;
-    tr.staticVertexMemoryPrimaryLimit = 0;
-    tr.staticVertexMemoryPrimaryUsed = 0;
+    tr.staticVertexMemorySecondary.base.address = NULL;
+    tr.staticVertexMemorySecondary.limit = 0;
+    tr.staticVertexMemorySecondary.used = 0;
+    tr.staticVertexMemoryPrimary.base.address = NULL;
+    tr.staticVertexMemoryPrimary.limit = 0;
+    tr.staticVertexMemoryPrimary.used = 0;
 
     if (r_mem_manual->integer != 0) {
         agpMegabytes = r_mem_agp->value;
@@ -142,13 +142,13 @@ void R_InitAllocators(void)
 
         if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
             agpMegabytes = 13.0f;
-            tr.staticVertexMemorySecondaryLimit =
+            tr.staticVertexMemorySecondary.limit =
                 R_DEFAULT_NV_AGP_MEMORY_BYTES;
-            tr.staticVertexMemorySecondary.address = qglAllocateMemoryNV(
+            tr.staticVertexMemorySecondary.base.address = qglAllocateMemoryNV(
                 (int32_t)R_DEFAULT_NV_AGP_MEMORY_BYTES,
                 0.0f, 0.0f, 0.5f);
 
-            if (tr.staticVertexMemorySecondary.address != NULL) {
+            if (tr.staticVertexMemorySecondary.base.address != NULL) {
                 secondaryWasPreallocated = qtrue;
             } else {
                 ri.Printf(
@@ -160,7 +160,7 @@ void R_InitAllocators(void)
                     "^3forcing the video card to use PCI mode.\n");
                 agpMegabytes = 0.0f;
                 videoMegabytes = 13.0f;
-                tr.staticVertexMemorySecondaryLimit = 0;
+                tr.staticVertexMemorySecondary.limit = 0;
             }
         } else {
             agpMegabytes = 1.0f;
@@ -182,12 +182,12 @@ void R_InitAllocators(void)
         const uint32_t alignedBytes =
             (31U - negativeBytes) & ~(uint32_t)31U;
 
-        tr.staticVertexMemoryPrimaryLimit = alignedBytes;
+        tr.staticVertexMemoryPrimary.limit = alignedBytes;
 
         if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
-            tr.staticVertexMemoryPrimary.address = qglAllocateMemoryNV(
+            tr.staticVertexMemoryPrimary.base.address = qglAllocateMemoryNV(
                 (int32_t)alignedBytes, 0.0f, 0.0f, 1.0f);
-            if (tr.staticVertexMemoryPrimary.address != NULL) {
+            if (tr.staticVertexMemoryPrimary.base.address != NULL) {
                 ri.Printf(R_PRINT_ALL,
                           "Allocated %i MB of video memory for vertex data\n",
                           (double)videoMegabytes);
@@ -196,13 +196,13 @@ void R_InitAllocators(void)
                     R_PRINT_WARNING,
                     "Failed to allocate %i MB of video memory for vertex data\n",
                     (double)videoMegabytes);
-                tr.staticVertexMemoryPrimaryLimit = 0;
+                tr.staticVertexMemoryPrimary.limit = 0;
             }
         } else if (glConfig.vertexArrayObjectATIAvailable) {
-            tr.staticVertexMemoryPrimary.atiObjectBuffer =
+            tr.staticVertexMemoryPrimary.base.atiObjectBuffer =
                 qglNewObjectBufferATI((int32_t)alignedBytes, NULL,
                                       GL_STATIC_ATI);
-            if (tr.staticVertexMemoryPrimary.atiObjectBuffer != 0) {
+            if (tr.staticVertexMemoryPrimary.base.atiObjectBuffer != 0) {
                 ri.Printf(R_PRINT_ALL,
                           "Allocated %i MB of static buffers\n",
                           (double)videoMegabytes);
@@ -210,13 +210,13 @@ void R_InitAllocators(void)
                 ri.Printf(R_PRINT_WARNING,
                           "Failed to allocate %i MB of static buffers\n",
                           (double)videoMegabytes);
-                tr.staticVertexMemoryPrimaryLimit = 0;
+                tr.staticVertexMemoryPrimary.limit = 0;
             }
         } else {
-            tr.staticVertexMemoryPrimaryLimit = 0;
+            tr.staticVertexMemoryPrimary.limit = 0;
         }
 
-        tr.staticVertexMemoryPrimaryUsed = 0;
+        tr.staticVertexMemoryPrimary.used = 0;
     }
 
     if (agpMegabytes > 0.0f) {
@@ -225,15 +225,15 @@ void R_InitAllocators(void)
         const uint32_t alignedBytes =
             (31U - negativeBytes) & ~(uint32_t)31U;
 
-        tr.staticVertexMemorySecondaryLimit = alignedBytes;
+        tr.staticVertexMemorySecondary.limit = alignedBytes;
 
         if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
-            if (tr.staticVertexMemorySecondary.address == NULL) {
-                tr.staticVertexMemorySecondary.address = qglAllocateMemoryNV(
+            if (tr.staticVertexMemorySecondary.base.address == NULL) {
+                tr.staticVertexMemorySecondary.base.address = qglAllocateMemoryNV(
                     (int32_t)alignedBytes, 0.0f, 0.0f, 0.5f);
             }
 
-            if (tr.staticVertexMemorySecondary.address != NULL) {
+            if (tr.staticVertexMemorySecondary.base.address != NULL) {
                 ri.Printf(R_PRINT_ALL,
                           "Allocated %i MB of AGP memory for vertex data\n",
                           (double)agpMegabytes);
@@ -242,13 +242,13 @@ void R_InitAllocators(void)
                     R_PRINT_WARNING,
                     "Failed to allocate %i MB of AGP memory for vertex data\n",
                     (double)agpMegabytes);
-                tr.staticVertexMemorySecondaryLimit = 0;
+                tr.staticVertexMemorySecondary.limit = 0;
             }
         } else if (glConfig.vertexArrayObjectATIAvailable) {
-            tr.staticVertexMemorySecondary.atiObjectBuffer =
+            tr.staticVertexMemorySecondary.base.atiObjectBuffer =
                 qglNewObjectBufferATI((int32_t)alignedBytes, NULL,
                                       GL_DYNAMIC_ATI);
-            if (tr.staticVertexMemorySecondary.atiObjectBuffer != 0) {
+            if (tr.staticVertexMemorySecondary.base.atiObjectBuffer != 0) {
                 ri.Printf(R_PRINT_ALL,
                           "Allocated %i MB of dynamic buffers\n",
                           (double)agpMegabytes);
@@ -256,13 +256,13 @@ void R_InitAllocators(void)
                 ri.Printf(R_PRINT_WARNING,
                           "Failed to allocate %i MB of dynamic buffers\n",
                           (double)agpMegabytes);
-                tr.staticVertexMemorySecondaryLimit = 0;
+                tr.staticVertexMemorySecondary.limit = 0;
             }
         } else {
-            tr.staticVertexMemorySecondaryLimit = 0;
+            tr.staticVertexMemorySecondary.limit = 0;
         }
 
-        tr.staticVertexMemorySecondaryUsed = 0;
+        tr.staticVertexMemorySecondary.used = 0;
     }
 
     if (glConfig.vertexBufferObjectAvailable) {
@@ -313,21 +313,21 @@ void R_InitAllocators(void)
     if (backEnd.dynamicBuffer.capacity <= 0)
         return;
 
-    if (tr.staticVertexMemorySecondaryLimit != 0) {
+    if (tr.staticVertexMemorySecondary.limit != 0) {
         if ((size_t)backEnd.dynamicBuffer.capacity >
-            tr.staticVertexMemorySecondaryLimit) {
+            tr.staticVertexMemorySecondary.limit) {
             backEnd.dynamicBuffer.capacity =
-                (int32_t)tr.staticVertexMemorySecondaryLimit;
+                (int32_t)tr.staticVertexMemorySecondary.limit;
         }
 
-        tr.staticVertexMemorySecondaryUsed =
+        tr.staticVertexMemorySecondary.used =
             (size_t)backEnd.dynamicBuffer.capacity;
         if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
             backEnd.dynamicBuffer.storage.address =
-                tr.staticVertexMemorySecondary.address;
+                tr.staticVertexMemorySecondary.base.address;
         } else {
             backEnd.dynamicBuffer.storage.atiObjectBuffer =
-                tr.staticVertexMemorySecondary.atiObjectBuffer;
+                tr.staticVertexMemorySecondary.base.atiObjectBuffer;
         }
 
         if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE &&
@@ -336,21 +336,21 @@ void R_InitAllocators(void)
             tr.stageIteratorFunc = RB_StageIteratorGenericNV;
             return;
         }
-    } else if (tr.staticVertexMemoryPrimaryLimit != 0) {
+    } else if (tr.staticVertexMemoryPrimary.limit != 0) {
         if ((size_t)backEnd.dynamicBuffer.capacity >
-            tr.staticVertexMemoryPrimaryLimit) {
+            tr.staticVertexMemoryPrimary.limit) {
             backEnd.dynamicBuffer.capacity =
-                (int32_t)tr.staticVertexMemoryPrimaryLimit;
+                (int32_t)tr.staticVertexMemoryPrimary.limit;
         }
 
-        tr.staticVertexMemoryPrimaryUsed =
+        tr.staticVertexMemoryPrimary.used =
             (size_t)backEnd.dynamicBuffer.capacity;
         if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
             backEnd.dynamicBuffer.storage.address =
-                tr.staticVertexMemoryPrimary.address;
+                tr.staticVertexMemoryPrimary.base.address;
         } else {
             backEnd.dynamicBuffer.storage.atiObjectBuffer =
-                tr.staticVertexMemoryPrimary.atiObjectBuffer;
+                tr.staticVertexMemoryPrimary.base.atiObjectBuffer;
         }
 
         if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE &&
@@ -398,11 +398,11 @@ void RB_SelectStorageNV(renderer_static_vertex_memory_source_t storageMode)
     }
 
     if (storageMode == R_STATIC_VERTEX_MEMORY_PRIMARY) {
-        qglVertexArrayRangeNV((int32_t)tr.staticVertexMemoryPrimaryLimit,
-                              tr.staticVertexMemoryPrimary.address);
+        qglVertexArrayRangeNV((int32_t)tr.staticVertexMemoryPrimary.limit,
+                              tr.staticVertexMemoryPrimary.base.address);
     } else if (storageMode == R_STATIC_VERTEX_MEMORY_SECONDARY) {
-        qglVertexArrayRangeNV((int32_t)tr.staticVertexMemorySecondaryLimit,
-                              tr.staticVertexMemorySecondary.address);
+        qglVertexArrayRangeNV((int32_t)tr.staticVertexMemorySecondary.limit,
+                              tr.staticVertexMemorySecondary.base.address);
     } else {
         qglVertexPointer(tess.vertexComponentCount, GL_FLOAT, 0, tess.xyz);
         qglNormalPointer(GL_FLOAT, 0, tess.stageNormals);
@@ -553,33 +553,33 @@ void R_ShutdownAllocators(void)
     }
 
     if (glConfig.vertexArrayRangeMode != R_VERTEX_ARRAY_RANGE_NONE) {
-        if (tr.staticVertexMemorySecondary.address != NULL) {
-            qglFreeMemoryNV(tr.staticVertexMemorySecondary.address);
-            tr.staticVertexMemorySecondary.address = NULL;
-            tr.staticVertexMemorySecondaryLimit = 0;
+        if (tr.staticVertexMemorySecondary.base.address != NULL) {
+            qglFreeMemoryNV(tr.staticVertexMemorySecondary.base.address);
+            tr.staticVertexMemorySecondary.base.address = NULL;
+            tr.staticVertexMemorySecondary.limit = 0;
         }
 
-        if (tr.staticVertexMemoryPrimary.address != NULL) {
-            qglFreeMemoryNV(tr.staticVertexMemoryPrimary.address);
-            tr.staticVertexMemoryPrimary.address = NULL;
-            tr.staticVertexMemoryPrimaryLimit = 0;
+        if (tr.staticVertexMemoryPrimary.base.address != NULL) {
+            qglFreeMemoryNV(tr.staticVertexMemoryPrimary.base.address);
+            tr.staticVertexMemoryPrimary.base.address = NULL;
+            tr.staticVertexMemoryPrimary.limit = 0;
         }
         return;
     }
 
     if (glConfig.vertexArrayObjectATIAvailable) {
-        if (tr.staticVertexMemorySecondary.atiObjectBuffer != 0) {
+        if (tr.staticVertexMemorySecondary.base.atiObjectBuffer != 0) {
             qglFreeObjectBufferATI(
-                tr.staticVertexMemorySecondary.atiObjectBuffer);
-            tr.staticVertexMemorySecondary.atiObjectBuffer = 0;
-            tr.staticVertexMemorySecondaryLimit = 0;
+                tr.staticVertexMemorySecondary.base.atiObjectBuffer);
+            tr.staticVertexMemorySecondary.base.atiObjectBuffer = 0;
+            tr.staticVertexMemorySecondary.limit = 0;
         }
 
-        if (tr.staticVertexMemoryPrimary.atiObjectBuffer != 0) {
+        if (tr.staticVertexMemoryPrimary.base.atiObjectBuffer != 0) {
             qglFreeObjectBufferATI(
-                tr.staticVertexMemoryPrimary.atiObjectBuffer);
-            tr.staticVertexMemoryPrimary.atiObjectBuffer = 0;
-            tr.staticVertexMemoryPrimaryLimit = 0;
+                tr.staticVertexMemoryPrimary.base.atiObjectBuffer);
+            tr.staticVertexMemoryPrimary.base.atiObjectBuffer = 0;
+            tr.staticVertexMemoryPrimary.limit = 0;
         }
     }
 }
@@ -595,28 +595,28 @@ void R_MemInfo_f(void)
         (double)0.00000095367431640625f; /* exact original 0x35800000 = 2^-20 */
     double percentUsed = 0.0;
 
-    if (tr.staticVertexMemorySecondaryLimit != 0) {
+    if (tr.staticVertexMemorySecondary.limit != 0) {
         percentUsed =
-            (double)(int32_t)tr.staticVertexMemorySecondaryUsed * 100.0 /
-            (double)(int32_t)tr.staticVertexMemorySecondaryLimit;
+            (double)(int32_t)tr.staticVertexMemorySecondary.used * 100.0 /
+            (double)(int32_t)tr.staticVertexMemorySecondary.limit;
     }
     ri.Printf(R_PRINT_ALL, "AGP:   %.2f / %.2f MB (%.1f%%)\n",
-              (double)(int32_t)tr.staticVertexMemorySecondaryUsed *
+              (double)(int32_t)tr.staticVertexMemorySecondary.used *
                   bytesToMegabytes,
-              (double)(int32_t)tr.staticVertexMemorySecondaryLimit *
+              (double)(int32_t)tr.staticVertexMemorySecondary.limit *
                   bytesToMegabytes,
               percentUsed);
 
     percentUsed = 0.0;
-    if (tr.staticVertexMemoryPrimaryLimit != 0) {
+    if (tr.staticVertexMemoryPrimary.limit != 0) {
         percentUsed =
-            (double)(int32_t)tr.staticVertexMemoryPrimaryUsed * 100.0 /
-            (double)(int32_t)tr.staticVertexMemoryPrimaryLimit;
+            (double)(int32_t)tr.staticVertexMemoryPrimary.used * 100.0 /
+            (double)(int32_t)tr.staticVertexMemoryPrimary.limit;
     }
     ri.Printf(R_PRINT_ALL, "Video: %.2f / %.2f MB (%.1f%%)\n",
-              (double)(int32_t)tr.staticVertexMemoryPrimaryUsed *
+              (double)(int32_t)tr.staticVertexMemoryPrimary.used *
                   bytesToMegabytes,
-              (double)(int32_t)tr.staticVertexMemoryPrimaryLimit *
+              (double)(int32_t)tr.staticVertexMemoryPrimary.limit *
                   bytesToMegabytes,
               percentUsed);
 }
