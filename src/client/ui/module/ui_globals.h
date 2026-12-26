@@ -297,6 +297,7 @@ typedef struct uiServerFilter_s {
 
 enum { UI_SERVER_FILTER_COUNT = 1 };
 
+extern const char *netSources[];
 extern const uiServerFilter_t ui_serverFilters[UI_SERVER_FILTER_COUNT];
 extern const char *const ui_handicapLabels[22];
 

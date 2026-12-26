@@ -7,6 +7,13 @@
 int32_t ui_activeMenu;
 // Source: uo_ui_mp_x86.dll 0x401f96ec; server-filter selection.
 int32_t ui_serverFilterType;
+/* Source: uo_ui_mp_x86.dll data 0x4003fe0c..0x4003fe17 (Quake 3's
+ * netSources), read by UI_DrawNetSource and UI_OwnerDrawWidth.
+ * PE_RELOCATION_VALUES_VERIFIED: the three pointers target EXE_LOCAL,
+ * EXE_INTERNET, and EXE_FAVORITES in source order. */
+const char *netSources[] = {
+    "EXE_LOCAL", "EXE_INTERNET", "EXE_FAVORITES"
+};
 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
 const uiServerFilter_t ui_serverFilters[UI_SERVER_FILTER_COUNT] = {
     { "EXE_ALL", "" }
