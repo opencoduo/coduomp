@@ -55,108 +55,99 @@ qboolean Sys_IsLANAddress(netadr_t address);
 void SV_DirectConnect(netadr_t from)
 {
     char userinfo[MAX_STRING_CHARS];
+    int32_t protocol;
+    int32_t challengeNumber;
+    int32_t qport;
+    client_t *client;
+    int32_t i;
+    int32_t clientNum;
+    int32_t guid;
+    int32_t clPunkbuster;
+    const char *clGuid;
+    const char *pbReject;
+    client_t emptyClient;
+    client_t *newcl;
+    const char *password;
+    int32_t startIndex;
+    const char *gameReject;
+    int32_t connectedCount;
 
     Com_DPrintf("SVC_DirectConnect ()\n");
     Q_strncpyz(userinfo, Cmd_Argv(1), sizeof(userinfo));
 
-    const int32_t protocol = coduo_compat_atoi(Info_ValueForKey(userinfo, "protocol"));
+    protocol = coduo_compat_atoi(Info_ValueForKey(userinfo, "protocol"));
     if (protocol != SERVER_PROTOCOL_VERSION) {
-        NET_OutOfBandPrint(NS_SERVER, from, "error\nEXE_SERVER_IS_DIFFERENT_VER\x15%s\n",
-                           "1.51");
-        Com_DPrintf(
-            "    rejected connect from protocol version %i (should be %i)\n",
-            protocol, SERVER_PROTOCOL_VERSION);
+        NET_OutOfBandPrint(NS_SERVER, from, "error\nEXE_SERVER_IS_DIFFERENT_VER\x15%s\n", "1.51");
+        Com_DPrintf("    rejected connect from protocol version %i (should be %i)\n", protocol, SERVER_PROTOCOL_VERSION);
         return;
     }
 
-    const int32_t challengeNumber =
-        coduo_compat_atoi(Info_ValueForKey(userinfo, "challenge"));
-    const int32_t qport = coduo_compat_atoi(Info_ValueForKey(userinfo, "qport"));
+    challengeNumber = coduo_compat_atoi(Info_ValueForKey(userinfo, "challenge"));
+    qport = coduo_compat_atoi(Info_ValueForKey(userinfo, "qport"));
 
-    client_t *client = svs.clients;
-    int32_t clientNum;
-    for (clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum, ++client) {
+    client = svs.clients;
+    for (i = 0; i < sv_maxclients->integer; ++i, ++client) {
         if (NET_CompareBaseAdr(from, client->netchan.remoteAddress) != qfalse &&
-            (client->netchan.qport == qport ||
-             from.port == client->netchan.remoteAddress.port)) {
-            if (svs.realTime - client->lastConnectTime <
-                sv_reconnectlimit->integer *
-                    SERVER_CONNECT_MILLISECONDS_PER_SECOND) {
-                Com_DPrintf("%s:reconnect rejected : too soon\n",
-                            NET_AdrToString(from));
+            (client->netchan.qport == qport || from.port == client->netchan.remoteAddress.port)) {
+            if (svs.realTime - client->lastConnectTime < sv_reconnectlimit->integer * SERVER_CONNECT_MILLISECONDS_PER_SECOND) {
+                Com_DPrintf("%s:reconnect rejected : too soon\n", NET_AdrToString(from));
                 return;
             }
             break;
         }
     }
 
-    int32_t guid = 0;
-    int32_t challengeIndex = 0;
+    guid = 0;
     if (NET_IsLocalAddress(from) == qfalse) {
-        for (challengeIndex = 0;
-             challengeIndex < MAX_CHALLENGES;
-             ++challengeIndex) {
-            challenge_t *const challenge = &svs.challenges[challengeIndex];
+        int32_t ping;
+
+        for (i = 0; i < MAX_CHALLENGES; ++i) {
             /* Both authoritative bodies require the original source port as
              * well as the address bytes when matching a challenge row. */
-            if (NET_CompareAdr(from, challenge->address) != qfalse &&
-                challengeNumber == challenge->challengeNumber) {
-                guid = challenge->numericGuid;
-                break;
+            if (NET_CompareAdr(from, svs.challenges[i].address)) {
+                if (challengeNumber == svs.challenges[i].challengeNumber) {
+                    guid = svs.challenges[i].numericGuid;
+                    break;
+                }
             }
         }
 
-        if (challengeIndex == MAX_CHALLENGES) {
-            NET_OutOfBandPrint(NS_SERVER, from,
-                               "error\nEXE_BAD_CHALLENGE");
+        if (i == MAX_CHALLENGES) {
+            NET_OutOfBandPrint(NS_SERVER, from, "error\nEXE_BAD_CHALLENGE");
             return;
         }
 
-        challenge_t *const challenge = &svs.challenges[challengeIndex];
-        int32_t ping;
-        if (challenge->firstPingMsec == 0) {
-            ping = svs.realTime - challenge->pingStartTime;
-            challenge->firstPingMsec = ping;
+        if (svs.challenges[i].firstPingMsec == 0) {
+            ping = svs.realTime - svs.challenges[i].pingStartTime;
+            svs.challenges[i].firstPingMsec = ping;
         } else {
-            ping = challenge->firstPingMsec;
+            ping = svs.challenges[i].firstPingMsec;
         }
 
-        Com_Printf("Client %i connecting with %i challenge ping from %s\n",
-                   challengeIndex, ping, NET_AdrToString(from));
-        challenge->connected = qtrue;
+        Com_Printf("Client %i connecting with %i challenge ping from %s\n", i, ping, NET_AdrToString(from));
+        svs.challenges[i].connected = qtrue;
 
         if (Sys_IsLANAddress(from) == qfalse) {
             /* Both x87 bodies compare the exact FILD result directly with the
              * binary32 cvar value; no float store occurs. */
-            if (sv_minPing->value != 0.0f &&
-                (WIDE_FLOAT)ping < (WIDE_FLOAT)sv_minPing->value) {
-                NET_OutOfBandPrint(NS_SERVER, from,
-                                   "error\nEXE_ERR_HIGH_PING_ONLY");
-                Com_DPrintf("Client %i rejected on a too low ping\n",
-                            challengeIndex);
+            if (sv_minPing->value != 0.0f && (WIDE_FLOAT)ping < (WIDE_FLOAT)sv_minPing->value) {
+                NET_OutOfBandPrint(NS_SERVER, from, "error\nEXE_ERR_HIGH_PING_ONLY");
+                Com_DPrintf("Client %i rejected on a too low ping\n", i);
                 return;
             }
-            if (sv_maxPing->value != 0.0f &&
-                (WIDE_FLOAT)sv_maxPing->value < (WIDE_FLOAT)ping) {
-                NET_OutOfBandPrint(NS_SERVER, from,
-                                   "error\nEXE_ERR_LOW_PING_ONLY");
-                Com_DPrintf(
-                    "Client %i rejected on a too high ping: %i\n",
-                    challengeIndex, ping);
+            if (sv_maxPing->value != 0.0f && (WIDE_FLOAT)sv_maxPing->value < (WIDE_FLOAT)ping) {
+                NET_OutOfBandPrint(NS_SERVER, from, "error\nEXE_ERR_LOW_PING_ONLY");
+                Com_DPrintf("Client %i rejected on a too high ping: %i\n", i, ping);
                 return;
             }
         }
     }
 
-    const int32_t clPunkbuster =
-        coduo_compat_atoi(Info_ValueForKey(userinfo, "cl_punkbuster"));
-    const char *const clGuid = Info_ValueForKey(userinfo, "cl_guid");
-    const char *const pbReject =
-        server_compat_pb_connect_query(from, clPunkbuster, clGuid);
-    if (pbReject != NULL) {
-        if (Q_stricmpn(pbReject, "error\n", 6) == 0) {
+    clPunkbuster = coduo_compat_atoi(Info_ValueForKey(userinfo, "cl_punkbuster"));
+    clGuid = Info_ValueForKey(userinfo, "cl_guid");
+    pbReject = server_compat_pb_connect_query(from, clPunkbuster, clGuid);
+    if (pbReject) {
+        if (!Q_stricmpn(pbReject, "error\n", 6)) {
             /* NOT_FROM_ORIGINAL_SOURCE: forward callback text as formatter
              * data through a literal conversion. */
             NET_OutOfBandPrint(NS_SERVER, from, "%s", pbReject);
@@ -164,91 +155,81 @@ void SV_DirectConnect(netadr_t from)
         return;
     }
 
-    client_t emptyClient;
-    memset(&emptyClient, 0, sizeof(emptyClient));
+    newcl = &emptyClient;
+    memset(newcl, 0, sizeof(client_t));
 
-    client = svs.clients;
-    for (clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum, ++client) {
-        if (client->state != CS_FREE &&
-            NET_CompareBaseAdr(from, client->netchan.remoteAddress) != qfalse &&
-            (client->netchan.qport == qport ||
-             from.port == client->netchan.remoteAddress.port)) {
+    for (i = 0, client = svs.clients; i < sv_maxclients->integer; i++, client++) {
+        if (client->state == CS_FREE) {
+            continue;
+        }
+        if (NET_CompareBaseAdr(from, client->netchan.remoteAddress) &&
+            (client->netchan.qport == qport || from.port == client->netchan.remoteAddress.port)) {
             Com_Printf("%s:reconnect\n", NET_AdrToString(from));
             if (client->state >= CS_CONNECTED) {
                 SV_FreeClient(client);
             }
+            newcl = client;
+            goto gotnewcl;
+        }
+    }
+
+    password = Info_ValueForKey(userinfo, "password");
+    if (!strcmp(password, sv_privatePassword->string)) {
+        startIndex = 0;
+    } else {
+        startIndex = sv_privateClients->integer;
+    }
+
+    newcl = NULL;
+    for (i = startIndex; i < sv_maxclients->integer; i++) {
+        client = &svs.clients[i];
+        if (client->state == CS_FREE) {
+            newcl = client;
             break;
         }
     }
 
-    if (clientNum == sv_maxclients->integer) {
-        const char *const password = Info_ValueForKey(userinfo, "password");
-        const int32_t firstAvailableClient =
-            strcmp(password, sv_privatePassword->string) == 0
-                ? 0
-                : sv_privateClients->integer;
-
-        client = NULL;
-        for (clientNum = firstAvailableClient;
-             clientNum < sv_maxclients->integer;
-             ++clientNum) {
-            client_t *const candidate = &svs.clients[clientNum];
-            if (candidate->state == CS_FREE) {
-                client = candidate;
-                break;
-            }
-        }
-        if (client == NULL) {
-            NET_OutOfBandPrint(NS_SERVER, from,
-                               "error\nEXE_SERVERISFULL");
-            Com_DPrintf("Rejected a connection.\n");
-            return;
-        }
-
-        client->reliableAcknowledge = 0;
-        client->reliableSequence = 0;
-    }
-
-    *client = emptyClient;
-    clientNum = (int32_t)(client - svs.clients);
-    client->gentity = SV_GentityNum(clientNum);
-    client->scriptId = Scr_AllocArray();
-    client->challenge = challengeNumber;
-    client->guid = guid;
-    Netchan_Setup(NS_SERVER, &client->netchan, from, qport);
-    Q_strncpyz(client->userinfo, userinfo, sizeof(client->userinfo));
-
-    const char *const gameReject = (const char *)VM_Call(
-        sv_gameVM, GAME_CLIENT_CONNECT,
-        clientNum, client->scriptId,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    if (gameReject != NULL) {
-        NET_OutOfBandPrint(NS_SERVER, from, "error\n%s", gameReject);
-        Com_DPrintf("Game rejected a connection: %s.\n", gameReject);
-        SV_FreeClientScriptId(client);
+    if (!newcl) {
+        NET_OutOfBandPrint(NS_SERVER, from, "error\nEXE_SERVERISFULL");
+        Com_DPrintf("Rejected a connection.\n");
         return;
     }
 
-    SV_UserinfoChanged(client);
-    /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    svs.challenges[clientNum].firstPingMsec = 0;
-    NET_OutOfBandPrint(NS_SERVER, from, "connectResponse");
-    Com_Printf(
-        "Going from CS_FREE to CS_CONNECTED for %s (num %i guid %i)\n",
-        client->name, clientNum, client->guid);
-    client->state = CS_CONNECTED;
-    client->lastPacketTime = svs.realTime;
-    client->lastConnectTime = svs.realTime;
-    client->nextSnapshotTime = svs.realTime;
-    client->gamestateMessageNum = -1;
+    client->reliableAcknowledge = 0;
+    client->reliableSequence = 0;
 
-    int32_t connectedCount = 0;
-    for (clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
-        if (svs.clients[clientNum].state >= CS_CONNECTED) {
+gotnewcl:
+    *newcl = emptyClient;
+    clientNum = (int32_t)(newcl - svs.clients);
+    newcl->gentity = SV_GentityNum(clientNum);
+    newcl->scriptId = Scr_AllocArray();
+    newcl->challenge = challengeNumber;
+    newcl->guid = guid;
+    Netchan_Setup(NS_SERVER, &newcl->netchan, from, qport);
+    Q_strncpyz(newcl->userinfo, userinfo, sizeof(newcl->userinfo));
+
+    gameReject = (const char *)VM_Call(sv_gameVM, GAME_CLIENT_CONNECT, clientNum, newcl->scriptId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    if (gameReject != NULL) {
+        NET_OutOfBandPrint(NS_SERVER, from, "error\n%s", gameReject);
+        Com_DPrintf("Game rejected a connection: %s.\n", gameReject);
+        SV_FreeClientScriptId(newcl);
+        return;
+    }
+
+    SV_UserinfoChanged(newcl);
+    /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
+    svs.challenges[i].firstPingMsec = 0;
+    NET_OutOfBandPrint(NS_SERVER, from, "connectResponse");
+    Com_Printf("Going from CS_FREE to CS_CONNECTED for %s (num %i guid %i)\n", newcl->name, clientNum, newcl->guid);
+    newcl->state = CS_CONNECTED;
+    newcl->lastPacketTime = svs.realTime;
+    newcl->lastConnectTime = svs.realTime;
+    newcl->nextSnapshotTime = svs.realTime;
+    newcl->gamestateMessageNum = -1;
+
+    connectedCount = 0;
+    for (i = 0; i < sv_maxclients->integer; ++i) {
+        if (svs.clients[i].state >= CS_CONNECTED) {
             ++connectedCount;
         }
     }

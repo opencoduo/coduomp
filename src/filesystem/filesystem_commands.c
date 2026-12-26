@@ -107,24 +107,34 @@ void FS_FullPath_f(void)
  * same source-level operation. */
 void FS_Dir_f(void)
 {
-    const int32_t argumentCount = Cmd_Argc();
-    if (argumentCount < 2 || argumentCount > 3) {
+    const char *path;
+    const char *extension;
+    char **dirnames;
+    int32_t ndirs;
+    int32_t i;
+
+    if (Cmd_Argc() < 2 || Cmd_Argc() > 3) {
         Com_Printf("usage: dir <directory> [extension]\n");
         return;
     }
 
-    const char *const path = Cmd_Argv(1);
-    const char *const extension =
-        argumentCount == 3 ? Cmd_Argv(2) : "";
+    if (Cmd_Argc() == 2) {
+        path = Cmd_Argv(1);
+        extension = "";
+    } else {
+        path = Cmd_Argv(1);
+        extension = Cmd_Argv(2);
+    }
 
     Com_Printf("Directory of %s %s\n", path, extension);
     Com_Printf("---------------\n");
 
-    int32_t fileCount;
-    char **const files = FS_ListFiles(path, extension, &fileCount);
-    for (int32_t index = 0; index < fileCount; ++index)
-        Com_Printf("%s\n", files[index]);
-    FS_FreeFileList(files);
+    dirnames = FS_ListFiles(path, extension, &ndirs);
+
+    for (i = 0; i < ndirs; i++) {
+        Com_Printf("%s\n", dirnames[i]);
+    }
+    FS_FreeFileList(dirnames);
 }
 
 /* Source: CoDUOMP.exe 0x00440260..0x00440340; coduo_lnxded
@@ -134,25 +144,31 @@ void FS_Dir_f(void)
  * identical. */
 void FS_NewDir_f(void)
 {
+    const char *filter;
+    char **dirnames;
+    int32_t ndirs;
+    int32_t i;
+
     if (Cmd_Argc() < 2) {
         Com_Printf("usage: fdir <filter>\n");
         Com_Printf("example: fdir *q3dm*.bsp\n");
         return;
     }
 
+    filter = Cmd_Argv(1);
+
     Com_Printf("---------------\n");
 
-    int32_t fileCount;
-    char **const files = FS_ListFilteredFiles(
-        "", "", Cmd_Argv(1), &fileCount);
-    FS_SortFileList(files, fileCount);
+    dirnames = FS_ListFilteredFiles("", "", filter, &ndirs);
 
-    for (int32_t index = 0; index < fileCount; ++index) {
-        FS_ConvertPath(files[index]);
-        Com_Printf("%s\n", files[index]);
+    FS_SortFileList(dirnames, ndirs);
+
+    for (i = 0; i < ndirs; i++) {
+        FS_ConvertPath(dirnames[i]);
+        Com_Printf("%s\n", dirnames[i]);
     }
-    Com_Printf("%d files listed\n", fileCount);
-    FS_FreeFileList(files);
+    Com_Printf("%d files listed\n", ndirs);
+    FS_FreeFileList(dirnames);
 }
 
 /* Source: CoDUOMP.exe 0x00440350..0x0044039b; coduo_lnxded

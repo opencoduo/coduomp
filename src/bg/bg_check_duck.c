@@ -47,388 +47,263 @@ enum {
 
 void PM_CheckDuck(void)
 {
-    pmove_t *move = pm;
-    playerState_t *ps = move->ps;
+    trace_t trace;
+    vec3_t start;
+    vec3_t end;
+    float targetPitch;
+    float pitchInput;
+    float pitchDelta;
+    qboolean wasProne;
+    effectiveStance_t stance;
+    playerState_t *ps;
 
-    move->weaponAnimscriptEnabled = qfalse;
-
-    if (ps->pmType == PM_TYPE_SPECTATOR) {
-        move->mins[0] = -8.0f;
-        move->mins[1] = -8.0f;
-        move->mins[2] = -8.0f;
-        move->maxs[0] = 8.0f;
-        move->maxs[1] = 8.0f;
-        move->maxs[2] = 16.0f;
-        ps->playerStateFlags &= ~(PMF_PRONE | PMF_DUCKED);
-        if ((move->command.wbuttons & PM_WBUTTON_PRONE) != 0) {
-            move->command.wbuttons &= (uint8_t)~PM_WBUTTON_PRONE;
-            ps = move->ps;
-            PM_APPEND_STANCE_EVENT(ps, PM_EVENT_PRONE_BLOCKED_ALT);
+    pm->weaponAnimscriptEnabled = qfalse;
+    if (pm->ps->pmType == PM_TYPE_SPECTATOR) {
+        pm->mins[0] = -8.0f;
+        pm->mins[1] = -8.0f;
+        pm->mins[2] = -8.0f;
+        pm->maxs[0] = 8.0f;
+        pm->maxs[1] = 8.0f;
+        pm->maxs[2] = 16.0f;
+        pm->ps->playerStateFlags &= ~(PMF_PRONE | PMF_DUCKED);
+        if (pm->command.wbuttons & PM_WBUTTON_PRONE) {
+            pm->command.wbuttons &= (uint8_t)~PM_WBUTTON_PRONE;
+            PM_APPEND_STANCE_EVENT(pm->ps, PM_EVENT_PRONE_BLOCKED_ALT);
         }
-        move->trace = move->trace3;
-        ps = move->ps;
-        ps->entityStateFlags |= EF_STANCE_VALID;
-        ps = move->ps;
-        ps->viewHeightTarget = 0;
-        ps = move->ps;
-        ps->viewHeightCurrent = 0.0f;
+        pm->trace = pm->trace3;
+        pm->ps->entityStateFlags |= EF_STANCE_VALID;
+        pm->ps->viewHeightTarget = 0;
+        pm->ps->viewHeightCurrent = 0.0f;
         return;
     }
 
-    qboolean wasProne = (ps->playerStateFlags & PMF_PRONE) != 0;
-    move->mins[0] = ps->playerMins[0];
-    move->mins[1] = ps->playerMins[1];
-    move->maxs[0] = ps->playerMaxs[0];
-    move->maxs[1] = ps->playerMaxs[1];
-    move->mins[2] = ps->playerMins[2];
+    wasProne = (pm->ps->playerStateFlags & PMF_PRONE) != 0;
+    pm->mins[0] = pm->ps->playerMins[0];
+    pm->mins[1] = pm->ps->playerMins[1];
+    pm->maxs[0] = pm->ps->playerMaxs[0];
+    pm->maxs[1] = pm->ps->playerMaxs[1];
+    pm->mins[2] = pm->ps->playerMins[2];
 
-    if (ps->pmType >= PM_TYPE_DEAD) {
-        move->maxs[2] = ps->playerMaxs[2];
-        ps->viewHeightTarget = ps->deadViewHeight;
-        ps = move->ps;
-        move->trace = (ps->playerStateFlags & PMF_PRONE) != 0
-                        ? move->trace2 : move->trace3;
-        ps->entityStateFlags |= EF_STANCE_VALID;
+    if (pm->ps->pmType >= PM_TYPE_DEAD) {
+        pm->maxs[2] = pm->ps->playerMaxs[2];
+        pm->ps->viewHeightTarget = pm->ps->deadViewHeight;
+        pm->trace = (pm->ps->playerStateFlags & PMF_PRONE) ? pm->trace2 : pm->trace3;
+        pm->ps->entityStateFlags |= EF_STANCE_VALID;
         PM_ViewHeightAdjust();
         return;
     }
 
-    uint32_t stanceEntityFlags = ps->entityStateFlags;
-    if ((stanceEntityFlags & EF_RESTRICTED_MASK) != 0) {
-        qboolean forceProne =
-            (stanceEntityFlags & EF_FORCE_PRONE) != 0;
-        qboolean forceCrouch =
-            (stanceEntityFlags & EF_FORCE_CROUCH) != 0;
-
-        if (forceProne && !forceCrouch) {
-            ps->playerStateFlags |= PMF_PRONE;
-            ps = move->ps;
-            ps->playerStateFlags &= ~PMF_DUCKED;
-        } else if (!forceProne && forceCrouch) {
-            ps->playerStateFlags |= PMF_DUCKED;
-            ps = move->ps;
-            ps->playerStateFlags &= ~PMF_PRONE;
+    if (pm->ps->entityStateFlags & EF_RESTRICTED_MASK) {
+        if ((pm->ps->entityStateFlags & EF_FORCE_PRONE) && !(pm->ps->entityStateFlags & EF_FORCE_CROUCH)) {
+            pm->ps->playerStateFlags |= PMF_PRONE;
+            pm->ps->playerStateFlags &= ~PMF_DUCKED;
+        } else if ((pm->ps->entityStateFlags & EF_FORCE_CROUCH) && !(pm->ps->entityStateFlags & EF_FORCE_PRONE)) {
+            pm->ps->playerStateFlags |= PMF_DUCKED;
+            pm->ps->playerStateFlags &= ~PMF_PRONE;
         } else {
-            ps->playerStateFlags &= ~(PMF_PRONE | PMF_DUCKED);
+            pm->ps->playerStateFlags &= ~(PMF_PRONE | PMF_DUCKED);
         }
-        goto stance_selected;
-    }
-
-    uint32_t inputStanceFlags = ps->playerStateFlags;
-    if ((inputStanceFlags & PMF_FOLLOW) != 0) {
-        goto stance_selected;
-    }
-    if ((inputStanceFlags & PMF_ADS) != 0 &&
-        BG_PM_WEAPON_INFO(ps->currentWeapon)->weaponClass == WEAPCLASS_LMG) {
-        goto stance_selected;
-    }
-
-    if ((inputStanceFlags & PMF_LADDER) != 0 &&
-        (move->command.wbuttons & PM_WBUTTON_STANCE_MASK) != 0) {
-        move->command.wbuttons &= (uint8_t)~PM_WBUTTON_STANCE_MASK;
-        PM_APPEND_STANCE_EVENT(ps, PM_EVENT_PRONE_BLOCKED_ALT);
-    }
-
-    if ((move->command.wbuttons & PM_WBUTTON_PRONE) != 0) {
-        ps = move->ps;
-        if ((ps->playerStateFlags & PMF_PRONE) == 0) {
-            qboolean canProne = qfalse;
-
-            if (ps->groundEntityNum != ENTITYNUM_NONE && move->waterlevel == 0) {
-                canProne = BG_CheckProne(
-                    ps->psClientNum, ps->psOrigin, move->maxs[0], 30.0f,
-                    ps->viewAngles[1], &ps->torsoHeight, &ps->torsoPitch,
-                    &ps->waistPitch, qfalse, qtrue, NULL, move->trace3,
-                    move->trace2, qfalse, 60.0f, move->entityType) != 0;
-                move = pm; /* 0x3000b2a8 reload after BG_CheckProne. */
-            }
-
-            if (!canProne) {
-                ps = move->ps;
-                if (ps->groundEntityNum != ENTITYNUM_NONE) {
-                    ps->playerStateFlags |= PMF_PRONE_BLOCKED;
-                    if ((move->command.wbuttons & PM_WBUTTON_STANCE_LATCH) == 0) {
-                        ps = move->ps;
-                        PM_APPEND_STANCE_EVENT(
-                            ps, (ps->playerStateFlags & PMF_DUCKED) != 0
-                                    ? PM_EVENT_PRONE_BLOCKED
-                                    : PM_EVENT_PRONE_BLOCKED_ALT);
+    } else if (!(pm->ps->playerStateFlags & PMF_FOLLOW)
+               && (!(pm->ps->playerStateFlags & PMF_ADS) || BG_PM_WEAPON_INFO(pm->ps->currentWeapon)->weaponClass != WEAPCLASS_LMG)) {
+        if ((pm->ps->playerStateFlags & PMF_LADDER) && (pm->command.wbuttons & PM_WBUTTON_STANCE_MASK)) {
+            pm->command.wbuttons &= (uint8_t)~PM_WBUTTON_STANCE_MASK;
+            PM_APPEND_STANCE_EVENT(pm->ps, PM_EVENT_PRONE_BLOCKED_ALT);
+        }
+        if (pm->command.wbuttons & PM_WBUTTON_PRONE) {
+            /* 0x3000b2a8 rereads pm after BG_CheckProne. */
+            if ((pm->ps->playerStateFlags & PMF_PRONE)
+                || (pm->ps->groundEntityNum != ENTITYNUM_NONE && pm->waterlevel == 0
+                    && BG_CheckProne(pm->ps->psClientNum, pm->ps->psOrigin, pm->maxs[0], 30.0f, pm->ps->viewAngles[1], &pm->ps->torsoHeight,
+                                     &pm->ps->torsoPitch, &pm->ps->waistPitch, qfalse, qtrue, NULL, pm->trace3, pm->trace2, qfalse, 60.0f,
+                                     pm->entityType))) {
+                pm->ps->playerStateFlags |= PMF_PRONE;
+                pm->ps->playerStateFlags &= ~PMF_DUCKED;
+            } else if (pm->ps->groundEntityNum != ENTITYNUM_NONE) {
+                pm->ps->playerStateFlags |= PMF_PRONE_BLOCKED;
+                if (!(pm->command.wbuttons & PM_WBUTTON_STANCE_LATCH)) {
+                    if (pm->ps->playerStateFlags & PMF_DUCKED) {
+                        PM_APPEND_STANCE_EVENT(pm->ps, PM_EVENT_PRONE_BLOCKED);
+                    } else {
+                        PM_APPEND_STANCE_EVENT(pm->ps, PM_EVENT_PRONE_BLOCKED_ALT);
                     }
                 }
-                goto stance_selected;
             }
-        }
-
-        ps = move->ps;
-        ps->playerStateFlags |= PMF_PRONE;
-        ps = move->ps;
-        ps->playerStateFlags &= ~PMF_DUCKED;
-        goto stance_selected;
-    }
-
-    if ((move->command.wbuttons & PM_WBUTTON_CROUCH) != 0) {
-        ps = move->ps;
-        if ((ps->playerStateFlags & PMF_PRONE) != 0) {
-            trace_t trace;
-            move->maxs[2] = 50.0f;
-            int32_t traceMask = coduo_int32_from_bits(
-                (uint32_t)move->traceMask & ~CONTENTS_BODY);
-            int32_t passEntityNum = ps->psClientNum;
-            pm_trace_fn_t traceCallback = move->trace3;
-            traceCallback(&trace, ps->psOrigin, move->mins, move->maxs,
-                          ps->psOrigin, passEntityNum, traceMask);
-            move = pm; /* 0x3000b345 unconditional callback reload. */
-            if (trace.allsolid != 0) {
-                if ((move->command.wbuttons & PM_WBUTTON_STANCE_LATCH) == 0) {
-                    ps = move->ps;
-                    PM_APPEND_STANCE_EVENT(ps, PM_EVENT_STANCE_RAISE_BLOCKED);
+        } else if (pm->command.wbuttons & PM_WBUTTON_CROUCH) {
+            if (pm->ps->playerStateFlags & PMF_PRONE) {
+                pm->maxs[2] = 50.0f;
+                pm->trace3(&trace, pm->ps->psOrigin, pm->mins, pm->maxs, pm->ps->psOrigin, pm->ps->psClientNum,
+                           coduo_int32_from_bits((uint32_t)pm->traceMask & ~CONTENTS_BODY));
+                /* 0x3000b345 unconditionally rereads pm after the callback. */
+                if (!trace.allsolid) {
+                    pm->ps->playerStateFlags &= ~PMF_PRONE;
+                    pm->ps->playerStateFlags |= PMF_DUCKED;
+                } else if (!(pm->command.wbuttons & PM_WBUTTON_STANCE_LATCH)) {
+                    PM_APPEND_STANCE_EVENT(pm->ps, PM_EVENT_STANCE_RAISE_BLOCKED);
                 }
-                goto stance_selected;
-            }
-            ps = move->ps;
-            ps->playerStateFlags &= ~PMF_PRONE;
-        }
-        ps = move->ps;
-        ps->playerStateFlags |= PMF_DUCKED;
-        goto stance_selected;
-    }
-
-    ps = move->ps;
-    if ((ps->playerStateFlags & PMF_PRONE) != 0) {
-        trace_t trace;
-        move->maxs[2] = ps->playerMaxs[2];
-        int32_t traceMask = coduo_int32_from_bits(
-            (uint32_t)move->traceMask & ~CONTENTS_BODY);
-        int32_t passEntityNum = ps->psClientNum;
-        pm_trace_fn_t traceCallback = move->trace3;
-        traceCallback(&trace, ps->psOrigin, move->mins, move->maxs,
-                      ps->psOrigin, passEntityNum, traceMask);
-        move = pm; /* 0x3000b3b8 unconditional callback reload. */
-        ps = move->ps;
-        if (trace.allsolid == 0) {
-            ps->playerStateFlags &= ~(PMF_PRONE | PMF_DUCKED);
-            goto stance_selected;
-        }
-
-        move->maxs[2] = 50.0f;
-        traceMask = coduo_int32_from_bits((uint32_t)move->traceMask & ~CONTENTS_BODY);
-        passEntityNum = ps->psClientNum;
-        traceCallback = move->trace3;
-        traceCallback(&trace, ps->psOrigin, move->mins, move->maxs,
-                      ps->psOrigin, passEntityNum, traceMask);
-        move = pm; /* 0x3000b40c unconditional callback reload. */
-        if (trace.allsolid != 0) {
-            if ((move->command.wbuttons & PM_WBUTTON_STANCE_LATCH) == 0) {
-                ps = move->ps;
-                PM_APPEND_STANCE_EVENT(ps, PM_EVENT_STANCE_RAISE_BLOCKED);
-            }
-            goto stance_selected;
-        }
-        ps = move->ps;
-        ps->playerStateFlags &= ~PMF_PRONE;
-        ps = move->ps;
-        ps->playerStateFlags |= PMF_DUCKED;
-    } else if ((ps->playerStateFlags & PMF_DUCKED) != 0) {
-        trace_t trace;
-        move->maxs[2] = ps->playerMaxs[2];
-        int32_t traceMask = coduo_int32_from_bits(
-            (uint32_t)move->traceMask & ~CONTENTS_BODY);
-        int32_t passEntityNum = ps->psClientNum;
-        pm_trace_fn_t traceCallback = move->trace3;
-        traceCallback(&trace, ps->psOrigin, move->mins, move->maxs,
-                      ps->psOrigin, passEntityNum, traceMask);
-        move = pm; /* 0x3000b463 unconditional callback reload. */
-        if (trace.allsolid == 0) {
-            ps = move->ps;
-            ps->playerStateFlags &= ~PMF_DUCKED;
-        } else if ((move->command.wbuttons & PM_WBUTTON_STANCE_LATCH) == 0) {
-            /* 0x3000b472..0x3000b4a1: standing up from crouch is blocked —
-             * append event 143 (parm 0) when the stance latch is clear. */
-            ps = move->ps;
-            PM_APPEND_STANCE_EVENT(ps, PM_EVENT_PRONE_BLOCKED);
-        }
-    }
-
-stance_selected:
-    ps = move->ps; /* 0x3000b4a7 path join reload. */
-    if (ps->viewHeightLerpTime == 0) {
-        if ((ps->playerStateFlags & PMF_PRONE) != 0) {
-            if (ps->viewHeightTarget == ps->standViewHeight) {
-                ps->viewHeightTarget = ps->crouchViewHeight;
             } else {
-                if (bg_compat_pmove_prone_debug_trace_enabled() != qfalse) {
-                    (void)BG_CheckProne(
-                        ps->psClientNum, ps->psOrigin, move->maxs[0], 30.0f,
-                        ps->viewAngles[1], NULL, NULL, NULL, qfalse,
-                        ps->groundEntityNum != ENTITYNUM_NONE, NULL, move->trace3,
-                        move->trace2, qfalse, 60.0f, move->entityType);
-                    move = pm; /* 0x3000b542 reload after BG_CheckProne. */
-                }
-                ps = move->ps;
-                if (ps->viewHeightTarget != ps->proneViewHeight) {
-                    ps->viewHeightTarget = ps->proneViewHeight;
-                    ps = move->ps;
-                    move->weaponAnimscriptEnabled = qtrue;
-                    PM_RESET_TORSO_FOR_VIEWHEIGHT_CHANGE(ps);
-                    ps = move->ps;
-                    ps->playerStateFlags |= PMF_WALLJUMP;
-                    ps = move->ps;
-                    ps->pmTime = PM_VIEWHEIGHT_PRONE_LERP_TIME;
+                pm->ps->playerStateFlags |= PMF_DUCKED;
+            }
+        } else if (pm->ps->playerStateFlags & PMF_PRONE) {
+            pm->maxs[2] = pm->ps->playerMaxs[2];
+            pm->trace3(&trace, pm->ps->psOrigin, pm->mins, pm->maxs, pm->ps->psOrigin, pm->ps->psClientNum,
+                       coduo_int32_from_bits((uint32_t)pm->traceMask & ~CONTENTS_BODY));
+            /* 0x3000b3b8 unconditionally rereads pm after the callback. */
+            if (!trace.allsolid) {
+                pm->ps->playerStateFlags &= ~(PMF_PRONE | PMF_DUCKED);
+            } else {
+                pm->maxs[2] = 50.0f;
+                pm->trace3(&trace, pm->ps->psOrigin, pm->mins, pm->maxs, pm->ps->psOrigin, pm->ps->psClientNum,
+                           coduo_int32_from_bits((uint32_t)pm->traceMask & ~CONTENTS_BODY));
+                /* 0x3000b40c unconditionally rereads pm after the callback. */
+                if (!trace.allsolid) {
+                    pm->ps->playerStateFlags &= ~PMF_PRONE;
+                    pm->ps->playerStateFlags |= PMF_DUCKED;
+                } else if (!(pm->command.wbuttons & PM_WBUTTON_STANCE_LATCH)) {
+                    PM_APPEND_STANCE_EVENT(pm->ps, PM_EVENT_STANCE_RAISE_BLOCKED);
                 }
             }
-        } else if (ps->viewHeightTarget == ps->proneViewHeight) {
-            ps->viewHeightTarget = ps->crouchViewHeight;
-            move->weaponAnimscriptEnabled = qtrue;
-            ps = move->ps;
-            PM_RESET_TORSO_FOR_VIEWHEIGHT_CHANGE(ps);
+        } else if (pm->ps->playerStateFlags & PMF_DUCKED) {
+            pm->maxs[2] = pm->ps->playerMaxs[2];
+            pm->trace3(&trace, pm->ps->psOrigin, pm->mins, pm->maxs, pm->ps->psOrigin, pm->ps->psClientNum,
+                       coduo_int32_from_bits((uint32_t)pm->traceMask & ~CONTENTS_BODY));
+            /* 0x3000b463 unconditionally rereads pm after the callback. */
+            if (!trace.allsolid) {
+                pm->ps->playerStateFlags &= ~PMF_DUCKED;
+            } else if (!(pm->command.wbuttons & PM_WBUTTON_STANCE_LATCH)) {
+                /* 0x3000b472..0x3000b4a1: standing up from crouch is blocked —
+                 * append event 143 (parm 0) when the stance latch is clear. */
+                PM_APPEND_STANCE_EVENT(pm->ps, PM_EVENT_PRONE_BLOCKED);
+            }
+        }
+    }
+
+    /* 0x3000b4a7 path join rereads pm->ps. */
+    if (!pm->ps->viewHeightLerpTime) {
+        if (pm->ps->playerStateFlags & PMF_PRONE) {
+            if (pm->ps->viewHeightTarget == pm->ps->standViewHeight) {
+                pm->ps->viewHeightTarget = pm->ps->crouchViewHeight;
+            } else {
+                if (bg_compat_pmove_prone_debug_trace_enabled()) {
+                    (void)BG_CheckProne(pm->ps->psClientNum, pm->ps->psOrigin, pm->maxs[0], 30.0f, pm->ps->viewAngles[1], NULL, NULL,
+                                        NULL, qfalse, pm->ps->groundEntityNum != ENTITYNUM_NONE, NULL, pm->trace3, pm->trace2, qfalse,
+                                        60.0f, pm->entityType);
+                    /* 0x3000b542 rereads pm after BG_CheckProne. */
+                }
+                if (pm->ps->viewHeightTarget != pm->ps->proneViewHeight) {
+                    pm->ps->viewHeightTarget = pm->ps->proneViewHeight;
+                    pm->weaponAnimscriptEnabled = qtrue;
+                    PM_RESET_TORSO_FOR_VIEWHEIGHT_CHANGE(pm->ps);
+                    pm->ps->playerStateFlags |= PMF_WALLJUMP;
+                    pm->ps->pmTime = PM_VIEWHEIGHT_PRONE_LERP_TIME;
+                }
+            }
+        } else if (pm->ps->viewHeightTarget == pm->ps->proneViewHeight) {
+            pm->ps->viewHeightTarget = pm->ps->crouchViewHeight;
+            pm->weaponAnimscriptEnabled = qtrue;
+            PM_RESET_TORSO_FOR_VIEWHEIGHT_CHANGE(pm->ps);
         } else {
             /* 0x3000b5f8..0x3000b610: no crouchViewHeight guard — the select
              * runs whenever viewHeightTarget != proneViewHeight. */
-            ps->viewHeightTarget = (ps->playerStateFlags & PMF_DUCKED) != 0
-                                    ? ps->crouchViewHeight
-                                    : ps->standViewHeight;
+            if (pm->ps->playerStateFlags & PMF_DUCKED) {
+                pm->ps->viewHeightTarget = pm->ps->crouchViewHeight;
+            } else {
+                pm->ps->viewHeightTarget = pm->ps->standViewHeight;
+            }
         }
     }
 
     PM_ViewHeightAdjust();
-    move = pm; /* 0x3000b61b callback-boundary reload. */
-    ps = move->ps;
-
-    if (ps->viewHeightTarget == ps->crouchViewHeight) {
-        /* 0x3000b680..0x3000b6ad: crouched viewheight — 50.0 hull when any
-         * stance bit is set, crouch eflag 0x20 on, prone eflag 0x40 off. */
-        move->maxs[2] = (ps->playerStateFlags & (PMF_PRONE | PMF_DUCKED)) == 0
-                          ? ps->playerMaxs[2] : 50.0f;
-        ps->entityStateFlags |= EF_CROUCHING;
-        ps = move->ps;
-        ps->entityStateFlags &= ~EF_PRONE;
-    } else if (ps->viewHeightTarget == ps->proneViewHeight) {
+    /* 0x3000b61b rereads pm at the callback boundary. */
+    stance = PM_GetEffectiveStance(pm->ps);
+    if (stance == EFFECTIVE_STANCE_PRONE) {
         /* 0x3000b63d..0x3000b67c: prone viewheight — 50.0/30.0 hull select,
          * prone eflag 0x40 on, crouch eflag 0x20 off. */
-        uint32_t stanceFlags = ps->playerStateFlags;
-        if ((stanceFlags & (PMF_PRONE | PMF_DUCKED)) == 0) {
-            move->maxs[2] = ps->playerMaxs[2];
-        } else if ((stanceFlags & PMF_DUCKED) != 0) {
-            move->maxs[2] = 50.0f;
+        if (!(pm->ps->playerStateFlags & (PMF_PRONE | PMF_DUCKED))) {
+            pm->maxs[2] = pm->ps->playerMaxs[2];
+        } else if (pm->ps->playerStateFlags & PMF_DUCKED) {
+            pm->maxs[2] = 50.0f;
         } else {
-            move->maxs[2] = 30.0f;
+            pm->maxs[2] = 30.0f;
         }
-        ps->entityStateFlags |= EF_PRONE;
-        ps = move->ps;
-        ps->entityStateFlags &= ~EF_CROUCHING;
+        pm->ps->entityStateFlags |= EF_PRONE;
+        pm->ps->entityStateFlags &= ~EF_CROUCHING;
+    } else if (stance == EFFECTIVE_STANCE_CROUCH) {
+        /* 0x3000b680..0x3000b6ad: crouched viewheight — 50.0 hull when any
+         * stance bit is set, crouch eflag 0x20 on, prone eflag 0x40 off. */
+        if (!(pm->ps->playerStateFlags & (PMF_PRONE | PMF_DUCKED))) {
+            pm->maxs[2] = pm->ps->playerMaxs[2];
+        } else {
+            pm->maxs[2] = 50.0f;
+        }
+        pm->ps->entityStateFlags |= EF_CROUCHING;
+        pm->ps->entityStateFlags &= ~EF_PRONE;
     } else {
-        move->maxs[2] = ps->playerMaxs[2];
-        ps->entityStateFlags &= ~(EF_CROUCHING | EF_PRONE);
+        pm->maxs[2] = pm->ps->playerMaxs[2];
+        pm->ps->entityStateFlags &= ~(EF_CROUCHING | EF_PRONE);
     }
 
-    ps = move->ps;
-    if ((ps->playerStateFlags & PMF_PRONE) == 0) {
-        move->trace = move->trace3;
-        ps->entityStateFlags |= EF_STANCE_VALID;
-        return;
-    }
+    if (pm->ps->playerStateFlags & PMF_PRONE) {
+        pm->trace = pm->trace2;
+        pm->ps->entityStateFlags |= EF_STANCE_VALID;
+        if (!wasProne) {
+            if (pm->command.forwardmove || pm->command.rightmove) {
+                pm->ps->playerStateFlags &= ~PMF_PRONE_MOVEMENT_OVERRIDE;
+                PM_ClearAimDownSightFlag();
+            }
+            ps = pm->ps;
+            start[0] = ps->psOrigin[0];
+            start[1] = ps->psOrigin[1];
+            start[2] = (float)((WIDE_FLOAT)ps->psOrigin[2] + 10.0L);
+            pm->trace2(&trace, ps->psOrigin, pm->mins, pm->maxs, start, ps->psClientNum,
+                       coduo_int32_from_bits((uint32_t)pm->traceMask & ~CONTENTS_BODY));
+            start[0] = trace.endpos[0];
+            start[1] = trace.endpos[1];
+            start[2] = trace.endpos[2];
 
-    move->trace = move->trace2;
-    ps->entityStateFlags |= EF_STANCE_VALID;
-    if (wasProne) {
-        return;
-    }
+            /* 0x3000b77d rereads pm after the upward trace. */
+            pm->trace2(&trace, start, pm->mins, pm->maxs, pm->ps->psOrigin, pm->ps->psClientNum,
+                       coduo_int32_from_bits((uint32_t)pm->traceMask & ~CONTENTS_BODY));
+            /* 0x3000b7bf rereads pm after the return trace. */
+            pm->ps->psOrigin[0] = trace.endpos[0];
+            pm->ps->psOrigin[1] = trace.endpos[1];
+            pm->ps->psOrigin[2] = trace.endpos[2];
 
-    int8_t forwardMove = move->command.forwardmove;
-    int8_t rightMove = (forwardMove == 0) ? move->command.rightmove : 0;
-    if (forwardMove != 0 || rightMove != 0) {
-        ps = move->ps;
-        ps->playerStateFlags &= ~PMF_PRONE_MOVEMENT_OVERRIDE;
-        ps = move->ps;
-        ps->playerStateFlags &= ~PMF_ADS;
-    }
+            /* 0x3000b7df..0x3000b7e7: seed the prone yaw baseline from the current
+             * view yaw on prone entry. */
+            pm->ps->proneDirection = pm->ps->viewAngles[1];
+            end[0] = pm->ps->psOrigin[0];
+            end[1] = pm->ps->psOrigin[1];
+            end[2] = (float)((WIDE_FLOAT)pm->ps->psOrigin[2] - 0.25L);
+            pm->trace2(&trace, pm->ps->psOrigin, pm->mins, pm->maxs, end, pm->ps->psClientNum,
+                       coduo_int32_from_bits((uint32_t)pm->traceMask & ~CONTENTS_BODY));
 
-    {
-        trace_t trace;
-        ps = move->ps;
-        vec3_t raised;
-        vec3_t firstEnd;
-        vec3_t lowered;
-        float targetPitch;
-        float pitchDelta;
+            /* 0x3000b855..0x3000b868: TEST AH,0x5; JP — the zero path is taken on
+             * startsolid OR fraction >= 1.0; the ground-normal pitch runs only when
+             * the down trace actually hit something (fraction < 1.0). */
+            if (!trace.startsolid && trace.fraction < 1.0f) {
+                /* 0x3000b86a rereads pm before pitch projection. */
+                targetPitch = (float)PitchForYawOnNormal(pm->ps->proneDirection, trace.normal);
+                pm->ps->proneDirectionPitch = targetPitch;
+            } else {
+                /* 0x3000b890 rereads pm for the zero-pitch store. */
+                pm->ps->proneDirectionPitch = 0.0f;
+            }
 
-        raised[0] = ps->psOrigin[0];
-        raised[1] = ps->psOrigin[1];
-        raised[2] = (float)((WIDE_FLOAT)ps->psOrigin[2] + 10.0L);
-        int32_t traceMask = coduo_int32_from_bits(
-            (uint32_t)move->traceMask & ~CONTENTS_BODY);
-        int32_t passEntityNum = ps->psClientNum;
-        pm_trace_fn_t traceCallback = move->trace2;
-        traceCallback(&trace, ps->psOrigin, move->mins, move->maxs, raised,
-                      passEntityNum, traceMask);
-        firstEnd[0] = trace.endpos[0];
-        firstEnd[1] = trace.endpos[1];
-        firstEnd[2] = trace.endpos[2];
-
-        move = pm; /* 0x3000b77d reload after the upward trace. */
-        traceMask = coduo_int32_from_bits((uint32_t)move->traceMask & ~CONTENTS_BODY);
-        ps = move->ps;
-        passEntityNum = ps->psClientNum;
-        traceCallback = move->trace2;
-        traceCallback(&trace, firstEnd, move->mins, move->maxs, ps->psOrigin,
-                      passEntityNum, traceMask);
-        move = pm; /* 0x3000b7bf reload after the return trace. */
-        playerState_t *originXPs = move->ps;
-        originXPs->psOrigin[0] = trace.endpos[0];
-        playerState_t *originYPs = move->ps;
-        originYPs->psOrigin[1] = trace.endpos[1];
-        playerState_t *originZPs = move->ps;
-        originZPs->psOrigin[2] = trace.endpos[2];
-
-        /* 0x3000b7df..0x3000b7e7: seed the prone yaw baseline from the current
-         * view yaw on prone entry. */
-        ps = move->ps;
-        ps->proneDirection = ps->viewAngles[1];
-
-        playerState_t *loweredXPs = move->ps;
-        lowered[0] = loweredXPs->psOrigin[0];
-        playerState_t *loweredYPs = move->ps;
-        lowered[1] = loweredYPs->psOrigin[1];
-        playerState_t *loweredZPs = move->ps;
-        lowered[2] = (float)((WIDE_FLOAT)loweredZPs->psOrigin[2] - 0.25L);
-        traceMask = coduo_int32_from_bits((uint32_t)move->traceMask & ~CONTENTS_BODY);
-        ps = move->ps;
-        passEntityNum = ps->psClientNum;
-        traceCallback = move->trace2;
-        traceCallback(&trace, ps->psOrigin, move->mins, move->maxs, lowered,
-                      passEntityNum, traceMask);
-
-        /* 0x3000b855..0x3000b868: TEST AH,0x5; JP — the zero path is taken on
-         * startsolid OR fraction >= 1.0; the ground-normal pitch runs only when
-         * the down trace actually hit something (fraction < 1.0). */
-        if (!trace.startsolid && trace.fraction < 1.0f) {
-            move = pm; /* 0x3000b86a reload before pitch projection. */
-            ps = move->ps;
-            targetPitch = (float)PitchForYawOnNormal(ps->proneDirection,
-                                                     trace.normal);
-            ps = move->ps;
-            ps->proneDirectionPitch = targetPitch;
-        } else {
-            move = pm; /* 0x3000b890 reload for the zero-pitch store. */
-            ps = move->ps;
-            ps->proneDirectionPitch = 0.0f;
+            ps = pm->ps;
+            pitchInput = (float)((WIDE_FLOAT)ps->proneDirectionPitch - (WIDE_FLOAT)ps->viewAngles[0]);
+            pitchDelta = AngleNormalize180(pitchInput);
+            /* 0x3000b8c4/0x3000b8ee: both clamp compares are strict; at exactly
+             * +/-45 the targetPitch copy is taken. */
+            if (pitchDelta < -45.0f) {
+                ps->proneTorsoPitch = (float)((WIDE_FLOAT)ps->viewAngles[0] - 45.0L);
+            } else if (pitchDelta > 45.0f) {
+                ps->proneTorsoPitch = (float)((WIDE_FLOAT)ps->viewAngles[0] + 45.0L);
+            } else {
+                ps->proneTorsoPitch = ps->proneDirectionPitch;
+            }
         }
-
-        ps = move->ps;
-        float pitchInput;
-        pitchInput = (float)((WIDE_FLOAT)ps->proneDirectionPitch -
-                             (WIDE_FLOAT)ps->viewAngles[0]);
-        pitchDelta = AngleNormalize180(pitchInput);
-        /* 0x3000b8c4/0x3000b8ee: both clamp compares are strict; at exactly
-         * +/-45 the targetPitch copy is taken. */
-        if (pitchDelta < -45.0f) {
-            ps->proneTorsoPitch =
-                (float)((WIDE_FLOAT)ps->viewAngles[0] - 45.0L);
-        } else if (pitchDelta > 45.0f) {
-            ps->proneTorsoPitch =
-                (float)((WIDE_FLOAT)ps->viewAngles[0] + 45.0L);
-        } else {
-            ps->proneTorsoPitch = ps->proneDirectionPitch;
-        }
+    } else {
+        pm->trace = pm->trace3;
+        pm->ps->entityStateFlags |= EF_STANCE_VALID;
     }
 }

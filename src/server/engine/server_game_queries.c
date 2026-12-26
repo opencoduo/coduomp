@@ -37,17 +37,18 @@ qboolean SV_inPVS(const vec3_t point1, const vec3_t point2)
     const int32_t cluster1 = CM_LeafCluster(leafNum);
     const int32_t area1 = CM_LeafArea(leafNum);
     const uint8_t *const pvs = CM_ClusterPVS(cluster1);
+    int32_t cluster2;
+    int32_t area2;
 
     leafNum = CM_PointLeafnum(point2);
-    const int32_t cluster2 = CM_LeafCluster(leafNum);
-    const int32_t area2 = CM_LeafArea(leafNum);
+    cluster2 = CM_LeafCluster(leafNum);
+    area2 = CM_LeafArea(leafNum);
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (cluster2 < 0) {
         return qfalse;
     }
-    if (pvs != NULL &&
-        (pvs[cluster2 >> 3] & (1u << (cluster2 & 7))) == 0) {
+    if (pvs != NULL && (pvs[cluster2 >> 3] & (1u << (cluster2 & 7))) == 0) {
         return qfalse;
     }
     if (CM_AreasConnected(area1, area2) == qfalse) {

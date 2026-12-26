@@ -13,67 +13,78 @@ extern int32_t com_journalDataFile;
  * boundary. */
 int32_t FS_ReadFile(const char *qpath, void **buffer)
 {
+    int32_t h;
+    char *buf;
+    qboolean isConfig;
+    int32_t len;
+    qboolean archiveFile;
+    int32_t bytesRead;
+
     filesystem_compat_check_started();
 
-    if (qpath == NULL || qpath[0] == '\0')
+    if (!qpath || !qpath[0])
         Com_Error(ERR_FATAL, "\x15" "FS_ReadFile with empty name\n");
 
-    const qboolean isConfig =
-        strstr(qpath, ".cfg") != NULL ? qtrue : qfalse;
-    if (isConfig != qfalse && com_journal != NULL &&
-        com_journal->integer == 2) {
-        int32_t length;
-        Com_DPrintf("Loading %s from journal file.\n", qpath);
-        if (FS_Read(&length, (int32_t)sizeof(length),
-                    com_journalDataFile) != (int32_t)sizeof(length)) {
-            if (buffer != NULL)
-                *buffer = NULL;
-            return -1;
-        }
+    buf = NULL;
 
-        if (length == 0) {
+    if (strstr(qpath, ".cfg")) {
+        isConfig = qtrue;
+        if (com_journal && com_journal->integer == 2) {
+            int32_t r;
+
+            Com_DPrintf("Loading %s from journal file.\n", qpath);
+            r = FS_Read(&len, (int32_t)sizeof(len), com_journalDataFile);
+            if (r != (int32_t)sizeof(len)) {
+                if (buffer != NULL)
+                    *buffer = NULL;
+                return -1;
+            }
+
+            if (!len) {
+                if (buffer == NULL)
+                    return 1;
+                *buffer = NULL;
+                return -1;
+            }
+
+            /* NOT_FROM_ORIGINAL_SOURCE: a serialized file length must belong to
+             * the nonnegative signed filesystem domain before use. */
+            if (len < 0) {
+                Com_Printf("FS_ReadFile: refusing negative journal length %i for %s\n", len, qpath);
+                if (buffer != NULL)
+                    *buffer = NULL;
+                return -1;
+            }
             if (buffer == NULL)
-                return 1;
-            *buffer = NULL;
-            return -1;
-        }
+                return len;
 
-        /* NOT_FROM_ORIGINAL_SOURCE: a serialized file length must belong to
-         * the nonnegative signed filesystem domain before use. */
-        if (length < 0) {
-            Com_Printf(
-                "FS_ReadFile: refusing negative journal length %i for %s\n",
-                length, qpath);
-            if (buffer != NULL)
-                *buffer = NULL;
-            return -1;
-        }
-        if (buffer == NULL)
-            return length;
+            /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
+            buf = Hunk_AllocateTempMemoryInternal((size_t)((uint32_t)len + 1u));
+            *buffer = buf;
 
-        /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        char *const contents = Hunk_AllocateTempMemoryInternal(
-            (size_t)((uint32_t)length + 1u));
-        *buffer = contents;
-        if (FS_Read(contents, length, com_journalDataFile) != length)
-            Com_Error(ERR_FATAL, "EXE_ERR_JOURNAL_FILE_READ");
-        ++fs_loadStack;
-        contents[length] = '\0';
-        return length;
+            r = FS_Read(buf, len, com_journalDataFile);
+            if (r != len)
+                Com_Error(ERR_FATAL, "EXE_ERR_JOURNAL_FILE_READ");
+
+            fs_loadStack++;
+
+            buf[len] = '\0';
+
+            return len;
+        }
+    } else {
+        isConfig = qfalse;
     }
 
-    int32_t handle;
-    const int32_t length = FS_FOpenFileRead(qpath, &handle, qfalse);
-    if (handle == 0) {
-        if (buffer != NULL)
+    len = FS_FOpenFileRead(qpath, &h, qfalse);
+    if (h == 0) {
+        if (buffer)
             *buffer = NULL;
 
-        if (isConfig != qfalse && com_journal != NULL &&
-            com_journal->integer == 1) {
-            int32_t journalLength = 0;
+        if (isConfig && com_journal && com_journal->integer == 1) {
             Com_DPrintf("Writing zero for %s to journal file.\n", qpath);
-            (void)FS_Write(&journalLength, (int32_t)sizeof(journalLength),
-                           com_journalDataFile);
+            len = 0;
+            (void)FS_Write(&len, (int32_t)sizeof(len), com_journalDataFile);
             FS_Flush(com_journalDataFile);
         }
         return -1;
@@ -82,73 +93,63 @@ int32_t FS_ReadFile(const char *qpath, void **buffer)
     /* NOT_FROM_ORIGINAL_SOURCE: a whole-file length must belong to the
      * nonnegative signed filesystem domain; rejection closes the handle and
      * preserves journal alignment. */
-    if (length < 0) {
-        Com_Printf("FS_ReadFile: refusing negative length %i for %s\n",
-                   length, qpath);
-        FS_FCloseFile(handle);
+    if (len < 0) {
+        Com_Printf("FS_ReadFile: refusing negative length %i for %s\n", len, qpath);
+        FS_FCloseFile(h);
         if (buffer != NULL)
             *buffer = NULL;
 
-        if (isConfig != qfalse && com_journal != NULL &&
-            com_journal->integer == 1) {
+        if (isConfig && com_journal && com_journal->integer == 1) {
             int32_t journalLength = 0;
             Com_DPrintf("Writing zero for %s to journal file.\n", qpath);
-            (void)FS_Write(&journalLength, (int32_t)sizeof(journalLength),
-                           com_journalDataFile);
+            (void)FS_Write(&journalLength, (int32_t)sizeof(journalLength), com_journalDataFile);
             FS_Flush(com_journalDataFile);
         }
         return -1;
     }
 
-    if (buffer == NULL) {
-        if (isConfig != qfalse && com_journal != NULL &&
-            com_journal->integer == 1) {
+    if (!buffer) {
+        if (isConfig && com_journal && com_journal->integer == 1) {
             Com_DPrintf("Writing len for %s to journal file.\n", qpath);
-            (void)FS_Write(&length, (int32_t)sizeof(length),
-                           com_journalDataFile);
+            (void)FS_Write(&len, (int32_t)sizeof(len), com_journalDataFile);
             FS_Flush(com_journalDataFile);
         }
-        FS_FCloseFile(handle);
-        return length;
+        FS_FCloseFile(h);
+        return len;
     }
 
-    ++fs_loadStack;
+    fs_loadStack++;
+
     /* The validated signed length has a representable payload-plus-NUL
      * allocation in the maintained host-width allocator. */
-    char *const contents = Hunk_AllocateTempMemoryInternal(
-        (size_t)((uint32_t)length + 1u));
-    *buffer = contents;
-    const qboolean archiveFile = fs_handleFiles[handle].zipArchive != NULL ? qtrue : qfalse;
-    const int32_t bytesRead = FS_Read(contents, length, handle);
-    FS_FCloseFile(handle);
+    buf = Hunk_AllocateTempMemoryInternal((size_t)((uint32_t)len + 1u));
+    *buffer = buf;
+
+    archiveFile = fs_handleFiles[h].zipArchive != NULL ? qtrue : qfalse;
+    bytesRead = FS_Read(buf, len, h);
+    FS_FCloseFile(h);
 
     /* NOT_FROM_ORIGINAL_SOURCE: loose files must supply their measured length.
      * Archive reads retain the declared-length buffer, including the produced
      * prefix and the initialized remainder supplied by FS_Read. */
-    if (bytesRead != length && archiveFile == qfalse) {
-        Com_Printf("FS_ReadFile: short read for %s (%i of %i bytes)\n",
-                   qpath, bytesRead, length);
-        FS_FreeFile(contents);
+    if (bytesRead != len && !archiveFile) {
+        Com_Printf("FS_ReadFile: short read for %s (%i of %i bytes)\n", qpath, bytesRead, len);
+        FS_FreeFile(buf);
         *buffer = NULL;
-        if (isConfig != qfalse && com_journal != NULL &&
-            com_journal->integer == 1) {
+        if (isConfig && com_journal && com_journal->integer == 1) {
             int32_t journalLength = 0;
-            (void)FS_Write(&journalLength, (int32_t)sizeof(journalLength),
-                           com_journalDataFile);
+            (void)FS_Write(&journalLength, (int32_t)sizeof(journalLength), com_journalDataFile);
             FS_Flush(com_journalDataFile);
         }
         return -1;
     }
-    contents[length] = '\0';
+    buf[len] = '\0';
 
-    if (isConfig != qfalse && com_journal != NULL &&
-        com_journal->integer == 1) {
+    if (isConfig && com_journal && com_journal->integer == 1) {
         Com_DPrintf("Writing %s to journal file.\n", qpath);
-        (void)FS_Write(&length, (int32_t)sizeof(length),
-                       com_journalDataFile);
-        (void)FS_Write(contents, length, com_journalDataFile);
+        (void)FS_Write(&len, (int32_t)sizeof(len), com_journalDataFile);
+        (void)FS_Write(buf, len, com_journalDataFile);
         FS_Flush(com_journalDataFile);
     }
-
-    return length;
+    return len;
 }

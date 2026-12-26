@@ -78,27 +78,26 @@ netadr_t *SV_MasterAddress(void)
 
 void SV_MasterHeartbeat(const char *heartbeat)
 {
-    if (dedicated == NULL ||
-        dedicated->integer != SERVER_MASTER_DEDICATED_MODE) {
+    if (dedicated == NULL || dedicated->integer != SERVER_MASTER_DEDICATED_MODE) {
         return;
     }
 
     if (svs.realTime >= svs.nextHeartbeatTime) {
-        svs.nextHeartbeatTime =
-            svs.realTime + SERVER_MASTER_HEARTBEAT_INTERVAL_MSEC;
-        netadr_t *const address = SV_MasterAddress();
+        netadr_t *address;
+
+        svs.nextHeartbeatTime = svs.realTime + SERVER_MASTER_HEARTBEAT_INTERVAL_MSEC;
+        address = SV_MasterAddress();
         if (address->type != NA_BOT) {
-            Com_Printf(
-                "Sending heartbeat to coduomaster.activision.com\n");
-            NET_OutOfBandPrint(NS_SERVER, *address, "heartbeat %s\n",
-                               heartbeat);
+            Com_Printf("Sending heartbeat to coduomaster.activision.com\n");
+            NET_OutOfBandPrint(NS_SERVER, *address, "heartbeat %s\n", heartbeat);
         }
     }
 
     if (svs.realTime >= svs.nextStatusResponseTime) {
-        svs.nextStatusResponseTime =
-            svs.realTime + SERVER_MASTER_STATUS_INTERVAL_MSEC;
-        netadr_t *const address = SV_MasterAddress();
+        netadr_t *address;
+
+        svs.nextStatusResponseTime = svs.realTime + SERVER_MASTER_STATUS_INTERVAL_MSEC;
+        address = SV_MasterAddress();
         if (address->type != NA_BOT) {
             SVC_Status(*address);
         }

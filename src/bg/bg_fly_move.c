@@ -66,24 +66,9 @@ const float pm_flyaccelerate = 8.0f;
  */
 void PM_FlyMove(void)
 {
-    /* 0x30008f24: apply friction to the pmove player-state velocity in place. */
-    PM_Friction();
-
-    /* 0x30008f29: the pmove context (server pmove_t). */
-    pmove_t *move = pm;
-
-    /* 0x30008f2f: LEA ECX,[ESI+4] passes the complete current usercmd embedded
-     * at move+0x04 to PM_CmdScale. */
-    usercmd_t *cmd = &move->command;
-
-    /* 0x30008f32: scale = PM_CmdScale(&move->command). 0x30008f37: stored as a temp. */
-    float scale = PM_CmdScale(cmd);
-
-    /* 0x30008f3b..0x30008f4c: if the command scale is exactly 0.0f, the wish-velocity
-     * is zero on all three axes (the FUCOMPP/JP zero-scale branch stores wishvel = {0,0,0}
-     * and jumps past the basis rotation). Otherwise build the 3-D wish-velocity from the
-     * signed command movement bytes rotated through the full pml.forward/pml.right basis
-     * (all three components, NOT flattened), scaled by `scale`, plus the up-move byte. */
+    pmove_t *move;
+    usercmd_t *cmd;
+    float scale;
     vec3_t wishvel;
     /* The x component remains in ST1 from 0x30008f9d until its sole FSTP at
      * 0x30009018. The z component remains in ST0 through the button-impulse
@@ -91,6 +76,28 @@ void PM_FlyMove(void)
      * values without inventing an earlier memory-format spill. */
     WIDE_FLOAT wishvelX;
     WIDE_FLOAT wishvelZ;
+    playerState_t *ps;
+    vec3_t wishdir;
+    float wishspeed;
+
+    /* 0x30008f24: apply friction to the pmove player-state velocity in place. */
+    PM_Friction();
+
+    /* 0x30008f29: the pmove context (server pmove_t). */
+    move = pm;
+
+    /* 0x30008f2f: LEA ECX,[ESI+4] passes the complete current usercmd embedded
+     * at move+0x04 to PM_CmdScale. */
+    cmd = &move->command;
+
+    /* 0x30008f32: scale = PM_CmdScale(&move->command). 0x30008f37: stored as a temp. */
+    scale = PM_CmdScale(cmd);
+
+    /* 0x30008f3b..0x30008f4c: if the command scale is exactly 0.0f, the wish-velocity
+     * is zero on all three axes (the FUCOMPP/JP zero-scale branch stores wishvel = {0,0,0}
+     * and jumps past the basis rotation). Otherwise build the 3-D wish-velocity from the
+     * signed command movement bytes rotated through the full pml.forward/pml.right basis
+     * (all three components, NOT flattened), scaled by `scale`, plus the up-move byte. */
     if (scale == 0.0f) {
         wishvelX = 0.0f;
         wishvelZ = 0.0f;
@@ -108,24 +115,16 @@ void PM_FlyMove(void)
          *   (pml.forward[i]*fmove + pml.right[i]*smove) * scale
          * with the FLD forward / FMUL fmove computed first, then FLD right / FMUL smove
          * FADDP, then FMUL scale. */
-        wishvelX =
-            ((WIDE_FLOAT)pml.forward[0] * (WIDE_FLOAT)fmove +
-             (WIDE_FLOAT)pml.right[0] * (WIDE_FLOAT)smove) *
-            (WIDE_FLOAT)scale;
-        wishvel[1] = (float)(
-            ((WIDE_FLOAT)pml.forward[1] * (WIDE_FLOAT)fmove +
-             (WIDE_FLOAT)pml.right[1] * (WIDE_FLOAT)smove) *
-            (WIDE_FLOAT)scale);
+        wishvelX = ((WIDE_FLOAT)pml.forward[0] * (WIDE_FLOAT)fmove + (WIDE_FLOAT)pml.right[0] * (WIDE_FLOAT)smove) * (WIDE_FLOAT)scale;
+        wishvel[1] = (float)(((WIDE_FLOAT)pml.forward[1] * (WIDE_FLOAT)fmove + (WIDE_FLOAT)pml.right[1] * (WIDE_FLOAT)smove)
+                             * (WIDE_FLOAT)scale);
 
         /* 0x30008fbf..0x30008fe5: z picks up the basis-rotated term AND the up-move byte,
          * both scaled: (pml.forward[2]*fmove + pml.right[2]*smove)*scale + upmove*scale
          * (the machine code multiplies the rotated term by scale, then adds
          * upmove*scale via FILD/FMUL/FADDP). */
-        wishvelZ =
-            ((WIDE_FLOAT)pml.forward[2] * (WIDE_FLOAT)fmove +
-             (WIDE_FLOAT)pml.right[2] * (WIDE_FLOAT)smove) *
-                (WIDE_FLOAT)scale +
-            (WIDE_FLOAT)umove * (WIDE_FLOAT)scale;
+        wishvelZ = ((WIDE_FLOAT)pml.forward[2] * (WIDE_FLOAT)fmove + (WIDE_FLOAT)pml.right[2] * (WIDE_FLOAT)smove) * (WIDE_FLOAT)scale
+                   + (WIDE_FLOAT)umove * (WIDE_FLOAT)scale;
     }
 
     /* 0x30008fe7..0x3000900e: free-fly vertical button impulses. Gated on the
@@ -135,7 +134,7 @@ void PM_FlyMove(void)
      * 256-unit impulse. The AND/SHL-4 idiom keeps the impulse exactly 0 when the bit
      * is clear (0x20<<4 == 0x200, 0x10<<4 == 0x100). These integer impulses are
      * FISUB/FIADD applied to wishvel[2] (no (float) cast -- integer operands). */
-    playerState_t *ps = move->ps;
+    ps = move->ps;
     if (ps->speed != 0) {
         int32_t downImpulse = (move->command.wbuttons & PM_WBUTTON_LEAN_RIGHT) << 4;
         int32_t upImpulse   = (move->command.wbuttons & PM_WBUTTON_LEAN_LEFT) << 4;
@@ -148,11 +147,10 @@ void PM_FlyMove(void)
      * machine code lays wishvel into a stack vec3 (FXCH reorders the x87 x/z pair so
      * wishdir[0]=x, wishdir[1]=y from [ESP+0x20], wishdir[2]=z) and calls
      * VectorNormalize on it in place (ESI = &wishdir). */
-    vec3_t wishdir;
     wishdir[0] = wishvel[0];
     wishdir[1] = wishvel[1];
     wishdir[2] = wishvel[2];
-    float wishspeed = VectorNormalize(wishdir);
+    wishspeed = VectorNormalize(wishdir);
 
     /* 0x30009031..0x3000903d: accelerate the player velocity toward wishdir with a
      * free-fly acceleration of 8.0f (the pushed 0x41000000). PM_Accelerate takes

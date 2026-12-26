@@ -24,49 +24,38 @@ void Com_Printf(const char *format, ...);
 
 void PM_GroundTraceMissed(void)
 {
-    pmove_t *move = pm;
-    playerState_t *ps = move->ps;
     trace_t trace;
     vec3_t end;
 
-    if (ps->groundEntityNum == ENTITYNUM_NONE) {
-        end[0] = ps->psOrigin[0];
-        end[1] = ps->psOrigin[1];
-        end[2] = ps->psOrigin[2] - PM_GROUNDTRACE_DROP_AIRBORNE;
-        move->trace(&trace, ps->psOrigin, move->mins, move->maxs, end,
-                    ps->psClientNum, move->traceMask);
-        pml.groundLiftFlag = trace.fraction != 1.0f ? qtrue : qfalse;
-    } else {
-        if (move->debugMove != 0) {
+    if (pm->ps->groundEntityNum != ENTITYNUM_NONE) {
+        if (pm->debugMove != 0) {
             Com_Printf("%i:lift\n", c_pmove);
-            move = pm;
         }
 
-        ps = move->ps;
-        end[0] = ps->psOrigin[0];
-        end[1] = ps->psOrigin[1];
-        end[2] = ps->psOrigin[2] - PM_GROUNDTRACE_DROP_GROUNDED;
-        move->trace(&trace, ps->psOrigin, move->mins, move->maxs, end,
-                    ps->psClientNum, move->traceMask);
+        end[0] = pm->ps->psOrigin[0];
+        end[1] = pm->ps->psOrigin[1];
+        end[2] = pm->ps->psOrigin[2] - PM_GROUNDTRACE_DROP_GROUNDED;
+        pm->trace(&trace, pm->ps->psOrigin, pm->mins, pm->maxs, end, pm->ps->psClientNum, pm->traceMask);
 
         if (trace.fraction == 1.0f) {
-            const bg_anim_event_t event =
-                move->command.forwardmove < 0
-                    ? ANIM_EVENT_JUMP_BACK
-                    : ANIM_EVENT_JUMP;
-
-            BG_AnimScriptEvent(move->ps, event, qfalse, qtrue);
+            if (pm->command.forwardmove >= 0) {
+                BG_AnimScriptEvent(pm->ps, ANIM_EVENT_JUMP, qfalse, qtrue);
+            } else {
+                BG_AnimScriptEvent(pm->ps, ANIM_EVENT_JUMP_BACK, qfalse, qtrue);
+            }
             pml.groundLiftFlag = qfalse;
         } else {
-            pml.groundLiftFlag =
-                trace.fraction < PM_GROUNDTRACE_SNAP_FRACTION
-                    ? qtrue
-                    : qfalse;
+            pml.groundLiftFlag = trace.fraction < PM_GROUNDTRACE_SNAP_FRACTION ? qtrue : qfalse;
         }
+    } else {
+        end[0] = pm->ps->psOrigin[0];
+        end[1] = pm->ps->psOrigin[1];
+        end[2] = pm->ps->psOrigin[2] - PM_GROUNDTRACE_DROP_AIRBORNE;
+        pm->trace(&trace, pm->ps->psOrigin, pm->mins, pm->maxs, end, pm->ps->psClientNum, pm->traceMask);
+        pml.groundLiftFlag = trace.fraction != 1.0f ? qtrue : qfalse;
     }
 
-    move = pm;
-    move->ps->groundEntityNum = ENTITYNUM_NONE;
+    pm->ps->groundEntityNum = ENTITYNUM_NONE;
     pml.groundPlane = qfalse;
     pml.walking = qfalse;
 }

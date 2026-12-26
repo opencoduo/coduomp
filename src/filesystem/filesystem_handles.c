@@ -77,39 +77,43 @@ int32_t FS_FTell(int32_t handle)
 /* Source: CoDUOMP.exe 0x0042cab0..0x0042cafe; coduo_lnxded
  * 0x08060925..0x080609d2. Name and stream behavior: exact same-module Mac
  * symbol FS_filelength. */
-int32_t FS_filelength(int32_t handle)
+int32_t FS_filelength(int32_t f)
 {
+    long pos;
+    int32_t end;
+    FILE *h;
+
     filesystem_compat_check_started();
 
-    const fileHandleData_t *const fileHandle = &fs_handleFiles[handle];
-    if (fileHandle->zipArchive != NULL)
-        return filesystem_compat_archive_length(fileHandle);
+    if (fs_handleFiles[f].zipArchive)
+        return filesystem_compat_archive_length(&fs_handleFiles[f]);
 
-    FILE *const file = (FILE *)fileHandle->ioObject;
-    const long currentPosition = ftell(file);
-    (void)fseek(file, 0, SEEK_END);
-    const int32_t fileLength = (int32_t)ftell(file);
-    (void)fseek(file, currentPosition, SEEK_SET);
-    return fileLength;
+    h = (FILE *)fs_handleFiles[f].ioObject;
+    pos = ftell(h);
+    (void)fseek(h, 0, SEEK_END);
+    end = (int32_t)ftell(h);
+    (void)fseek(h, pos, SEEK_SET);
+    return end;
 }
 
 /* Source: CoDUOMP.exe 0x0042d0d0..0x0042d163. Name and ownership contract:
  * exact same-module Mac symbol FS_FCloseFile. Both engines close the current
  * archive entry, close a unique archive object, then clear the full handle.
  * The dedicated adapter additionally ends its streamed-file state first. */
-void FS_FCloseFile(int32_t handle)
+void FS_FCloseFile(int32_t f)
 {
     filesystem_compat_check_started();
-    filesystem_compat_end_streamed_file(handle);
+    filesystem_compat_end_streamed_file(f);
 
-    fileHandleData_t *const fileHandle = &fs_handleFiles[handle];
-    if (fileHandle->zipArchive != NULL) {
-        filesystem_compat_archive_close_current(fileHandle);
-        if (fileHandle->uniqueObject != qfalse)
-            filesystem_compat_archive_close(fileHandle);
-    } else if (fileHandle->ioObject != NULL) {
-        (void)fclose((FILE *)fileHandle->ioObject);
+    if (fs_handleFiles[f].zipArchive) {
+        filesystem_compat_archive_close_current(&fs_handleFiles[f]);
+        if (fs_handleFiles[f].uniqueObject)
+            filesystem_compat_archive_close(&fs_handleFiles[f]);
+        memset(&fs_handleFiles[f], 0, sizeof(fs_handleFiles[f]));
+        return;
     }
 
-    memset(fileHandle, 0, sizeof(*fileHandle));
+    if (fs_handleFiles[f].ioObject)
+        (void)fclose((FILE *)fs_handleFiles[f].ioObject);
+    memset(&fs_handleFiles[f], 0, sizeof(fs_handleFiles[f]));
 }

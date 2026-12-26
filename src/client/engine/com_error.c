@@ -138,8 +138,10 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
 {
     char originalMessage[COM_ERROR_MESSAGE_CAPACITY];
     va_list args;
+    const char *localized;
+    uint32_t now;
 
-    if (com_errorEntered != qfalse)
+    if (com_errorEntered)
         Sys_Error("recursive error after: %s", com_errorMessage);
 
     Com_ClearTempMemory();
@@ -153,31 +155,22 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     com_errorMessage[sizeof(com_errorMessage) - 1] = '\0';
     Q_strncpyz(originalMessage, com_errorMessage, sizeof(originalMessage));
 
-    if (errorCode == ERR_SCRIPT ||
-        errorCode == ERR_LOCALIZATION) {
+    if (errorCode == ERR_SCRIPT || errorCode == ERR_LOCALIZATION)
         errorCode = ERR_DROP;
-    }
 
     com_errorEntered = qtrue;
     FS_PureServerSetLoadedPaks("", "");
     SEH_UpdateLanguageInfo();
 
-    if (errorCode == ERR_DISCONNECT ||
-        errorCode == ERR_NEED_CD ||
-        errorCode == ERR_END_GAME) {
-        if (com_errorMessage[0] != '\0') {
-            const char *const localized = SEH_LocalizeTextMessage(
-                com_errorMessage, "error message", LOCMSG_NOERR);
-            if (localized != NULL) {
-                Q_strncpyz(com_errorMessage, localized,
-                           COM_ERROR_MESSAGE_CAPACITY);
-            }
+    if (errorCode == ERR_DISCONNECT || errorCode == ERR_NEED_CD || errorCode == ERR_END_GAME) {
+        if (com_errorMessage[0]) {
+            localized = SEH_LocalizeTextMessage(com_errorMessage, "error message", LOCMSG_NOERR);
+            if (localized)
+                Q_strncpyz(com_errorMessage, localized, COM_ERROR_MESSAGE_CAPACITY);
         }
     } else {
-        if (uivm != NULL) {
-            (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        }
+        if (uivm)
+            (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         Com_SetErrorMessage(com_errorMessage);
     }
 
@@ -187,7 +180,7 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     MSS_ErrorCleanup();
     Com_CleanupSkeletons();
     Com_ResetParseSessions();
-    if (re.ResetImageAllocations != NULL)
+    if (re.ResetImageAllocations)
         re.ResetImageAllocations();
     FS_ResetFiles();
 
@@ -197,36 +190,24 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     Com_FreeWeaponInfoMemory(COM_WEAPON_MEMORY_GAME_OWNER, qfalse);
     Com_FreeWeaponInfoMemory(COM_WEAPON_MEMORY_CGAME_OWNER, qfalse);
 
-    const uint32_t now = Sys_Milliseconds();
-    if ((int32_t)(now - com_lastErrorTime) <
-        COM_ERROR_BURST_INTERVAL_MSEC) {
-        ++com_consecutiveErrorCount;
-        if (com_consecutiveErrorCount >
-            COM_ERROR_BURST_FATAL_THRESHOLD) {
+    now = Sys_Milliseconds();
+    if ((int32_t)(now - com_lastErrorTime) < COM_ERROR_BURST_INTERVAL_MSEC) {
+        if (++com_consecutiveErrorCount > COM_ERROR_BURST_FATAL_THRESHOLD)
             errorCode = ERR_FATAL;
-        }
     } else {
         com_consecutiveErrorCount = 0;
     }
     com_lastErrorTime = now;
 
-    switch (errorCode) {
-    case ERR_DROP:
-    case ERR_SERVER_DISCONNECT:
-    case ERR_DISCONNECT:
-    case ERR_NEED_CD:
-    case ERR_END_GAME:
+    if (errorCode == ERR_SERVER_DISCONNECT || errorCode == ERR_END_GAME || errorCode == ERR_DROP ||
+        errorCode == ERR_DISCONNECT || errorCode == ERR_NEED_CD) {
         scr_updateScreenRecursionGuard = qfalse;
         errorcode = errorCode;
         longjmp(abortframe, -1);
-
-    default:
-        break;
     }
 
     CL_Shutdown();
-    SV_Shutdown(va("EXE_SERVER_FATAL_CRASHED\x15 \x14%s",
-                   originalMessage));
+    SV_Shutdown(va("EXE_SERVER_FATAL_CRASHED\x15 \x14%s", originalMessage));
     Hunk_ClearToStart();
     Com_Close();
     Sys_Error("%s", com_errorMessage);

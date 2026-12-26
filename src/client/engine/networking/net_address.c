@@ -239,40 +239,28 @@ const char *NET_ErrorString(void)
  * Name: established id networking helper NetadrToSockadr. The original
  * accepts IPv4/IPX broadcast and unicast addresses and clears the full
  * 16-byte destination before selecting a representation. */
-static void NetadrToSockadr(const netadr_t *address,
-                            net_socket_address_t *socketAddress)
+static void NetadrToSockadr(const netadr_t *address, net_socket_address_t *socketAddress)
 {
     memset(socketAddress, 0, sizeof(*socketAddress));
 
-    switch (address->type) {
-    case NA_BROADCAST:
+    if (address->type == NA_BROADCAST) {
         socketAddress->ipv4.sin_family = AF_INET;
         socketAddress->ipv4.sin_port = address->port;
         socketAddress->ipv4.sin_addr.s_addr = UINT32_MAX;
-        break;
-    case NA_IP:
+    } else if (address->type == NA_IP) {
         socketAddress->ipv4.sin_family = AF_INET;
-        memcpy(&socketAddress->ipv4.sin_addr, address->ip,
-               sizeof(address->ip));
+        memcpy(&socketAddress->ipv4.sin_addr, address->ip, sizeof(address->ip));
         socketAddress->ipv4.sin_port = address->port;
-        break;
-    case NA_IPX:
+    } else if (address->type == NA_IPX) {
         socketAddress->ipx.sa_family = NET_PLATFORM_AF_IPX;
-        memcpy(socketAddress->ipx.sa_netnum, address->ipx,
-               sizeof(socketAddress->ipx.sa_netnum));
-        memcpy(socketAddress->ipx.sa_nodenum,
-               &address->ipx[sizeof(socketAddress->ipx.sa_netnum)],
+        memcpy(socketAddress->ipx.sa_netnum, address->ipx, sizeof(socketAddress->ipx.sa_netnum));
+        memcpy(socketAddress->ipx.sa_nodenum, &address->ipx[sizeof(socketAddress->ipx.sa_netnum)],
                sizeof(socketAddress->ipx.sa_nodenum));
         socketAddress->ipx.sa_socket = address->port;
-        break;
-    case NA_BROADCAST_IPX:
+    } else if (address->type == NA_BROADCAST_IPX) {
         socketAddress->ipx.sa_family = NET_PLATFORM_AF_IPX;
-        memset(socketAddress->ipx.sa_nodenum, UINT8_MAX,
-               sizeof(socketAddress->ipx.sa_nodenum));
+        memset(socketAddress->ipx.sa_nodenum, UINT8_MAX, sizeof(socketAddress->ipx.sa_nodenum));
         socketAddress->ipx.sa_socket = address->port;
-        break;
-    default:
-        break;
     }
 }
 
@@ -281,18 +269,15 @@ static void NetadrToSockadr(const netadr_t *address,
  * Name: established id networking helper SockadrToNetadr. As in the
  * executable, fields not belonging to the selected address family are left
  * untouched. */
-static void SockadrToNetadr(const net_socket_address_t *socketAddress,
-                            netadr_t *address)
+static void SockadrToNetadr(const net_socket_address_t *socketAddress, netadr_t *address)
 {
     if (socketAddress->generic.sa_family == AF_INET) {
         address->type = NA_IP;
-        memcpy(address->ip, &socketAddress->ipv4.sin_addr,
-               sizeof(address->ip));
+        memcpy(address->ip, &socketAddress->ipv4.sin_addr, sizeof(address->ip));
         address->port = socketAddress->ipv4.sin_port;
     } else if (socketAddress->ipx.sa_family == NET_PLATFORM_AF_IPX) {
         address->type = NA_IPX;
-        memcpy(address->ipx, socketAddress->ipx.sa_netnum,
-               sizeof(address->ipx));
+        memcpy(address->ipx, socketAddress->ipx.sa_netnum, sizeof(address->ipx));
         address->port = socketAddress->ipx.sa_socket;
     }
 }
@@ -304,67 +289,57 @@ static void SockadrToNetadr(const net_socket_address_t *socketAddress,
  * `xxxxxxxx.xxxxxxxxxxxx` spelling is decoded as four IPX network bytes and
  * six node bytes; every other spelling is resolved as dotted IPv4 or a host
  * name. */
-static qboolean Sys_StringToSockaddr(
-    const char *text, net_socket_address_t *socketAddress)
+static qboolean Sys_StringToSockaddr(const char *text, net_socket_address_t *socketAddress)
 {
     enum {
         NET_IPX_TEXT_LENGTH = 21,
+        NET_IPX_NETWORK_SEPARATOR_OFFSET = 8,
         NET_IPX_NODE_TEXT_OFFSET = 9
     };
+    const struct hostent *h;
+    uint32_t val;
+    char copy[3];
+    size_t index;
+
     memset(socketAddress, 0, sizeof(*socketAddress));
 
-    if (strlen(text) == NET_IPX_TEXT_LENGTH && text[8] == '.') {
+    if (strlen(text) == NET_IPX_TEXT_LENGTH && text[NET_IPX_NETWORK_SEPARATOR_OFFSET] == '.') {
         socketAddress->ipx.sa_family = NET_PLATFORM_AF_IPX;
         socketAddress->ipx.sa_socket = 0;
+        copy[2] = 0;
 
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        for (size_t index = 0;
-             index < sizeof(socketAddress->ipx.sa_netnum); ++index) {
-            char pair[3] = {
-                text[index * 2],
-                text[index * 2 + 1],
-                '\0'
-            };
-            uint32_t value;
-            if (coduo_crt_scan_hex(pair, &value) != 1) {
+        for (index = 0; index < sizeof(socketAddress->ipx.sa_netnum); index++) {
+            copy[0] = text[index * 2];
+            copy[1] = text[index * 2 + 1];
+            if (coduo_crt_scan_hex(copy, &val) != 1) {
                 return qfalse;
             }
-            socketAddress->ipx.sa_netnum[index] = (uint8_t)value;
+            socketAddress->ipx.sa_netnum[index] = (uint8_t)val;
         }
 
-        for (size_t index = 0;
-             index < sizeof(socketAddress->ipx.sa_nodenum); ++index) {
-            const size_t textOffset =
-                NET_IPX_NODE_TEXT_OFFSET + index * 2;
-            char pair[3] = {
-                text[textOffset],
-                text[textOffset + 1],
-                '\0'
-            };
-            uint32_t value;
-            if (coduo_crt_scan_hex(pair, &value) != 1) {
+        for (index = 0; index < sizeof(socketAddress->ipx.sa_nodenum); index++) {
+            copy[0] = text[NET_IPX_NODE_TEXT_OFFSET + index * 2];
+            copy[1] = text[NET_IPX_NODE_TEXT_OFFSET + index * 2 + 1];
+            if (coduo_crt_scan_hex(copy, &val) != 1) {
                 return qfalse;
             }
-            socketAddress->ipx.sa_nodenum[index] = (uint8_t)value;
+            socketAddress->ipx.sa_nodenum[index] = (uint8_t)val;
         }
-        return qtrue;
+    } else {
+        socketAddress->ipv4.sin_family = AF_INET;
+        socketAddress->ipv4.sin_port = 0;
+
+        if (text[0] >= '0' && text[0] <= '9') {
+            socketAddress->ipv4.sin_addr.s_addr = inet_addr(text);
+        } else {
+            h = gethostbyname(text);
+            if (!h)
+                return qfalse;
+            memcpy(&socketAddress->ipv4.sin_addr, h->h_addr_list[0], sizeof(socketAddress->ipv4.sin_addr));
+        }
     }
 
-    socketAddress->ipv4.sin_family = AF_INET;
-    socketAddress->ipv4.sin_port = 0;
-
-    if (text[0] >= '0' && text[0] <= '9') {
-        socketAddress->ipv4.sin_addr.s_addr = inet_addr(text);
-        return qtrue;
-    }
-
-    const struct hostent *host = gethostbyname(text);
-    if (host == NULL)
-        return qfalse;
-
-    memcpy(&socketAddress->ipv4.sin_addr,
-           host->h_addr_list[0],
-           sizeof(socketAddress->ipv4.sin_addr));
     return qtrue;
 }
 
@@ -390,23 +365,32 @@ qboolean Sys_StringToAdr(const char *name, netadr_t *address)
  * receive buffer, and otherwise returns one packet per call. */
 qboolean Sys_GetPacket(netadr_t *address, msg_t *message)
 {
-    for (int32_t socketIndex = 0;
-         socketIndex < NET_PLATFORM_SOCKET_COUNT; ++socketIndex) {
-        const net_socket_handle_t socketHandle =
-            socketIndex == NET_PLATFORM_IP_SOCKET
-                ? ip_socket
-                : ipx_socket;
+    int32_t ret;
+    net_socket_address_t from;
+#if defined(_WIN32)
+    int32_t fromlen;
+    int32_t error;
+#else
+    socklen_t fromlen;
+    ssize_t receivedNative;
+#endif
+    net_socket_handle_t socketHandle;
+    int32_t protocol;
+
+    for (protocol = 0; protocol < NET_PLATFORM_SOCKET_COUNT; protocol++) {
+        if (protocol == NET_PLATFORM_IP_SOCKET)
+            socketHandle = ip_socket;
+        else
+            socketHandle = ipx_socket;
+
         if (socketHandle == NET_CLOSED_SOCKET_HANDLE)
             continue;
 
-        net_socket_address_t sourceAddress;
 #if defined(_WIN32)
-        int32_t sourceAddressLength = sizeof(sourceAddress);
-        const int32_t received = recvfrom(
-            socketHandle, (char *)message->data, message->maxsize, 0,
-            &sourceAddress.generic, &sourceAddressLength);
-        if (received == SOCKET_ERROR) {
-            const int32_t error = WSAGetLastError();
+        fromlen = sizeof(from);
+        ret = recvfrom(socketHandle, (char *)message->data, message->maxsize, 0, &from.generic, &fromlen);
+        if (ret == SOCKET_ERROR) {
+            error = WSAGetLastError();
             if (error != WSAEWOULDBLOCK &&
                 error != WSAECONNRESET) {
                 Com_Printf("NET_GetPacket: %s\n", NET_ErrorString());
@@ -414,56 +398,42 @@ qboolean Sys_GetPacket(netadr_t *address, msg_t *message)
             continue;
         }
 #else
-        socklen_t sourceAddressLength = sizeof(sourceAddress);
-        const ssize_t receivedNative = recvfrom(
-            socketHandle, message->data, (size_t)message->maxsize, 0,
-            &sourceAddress.generic, &sourceAddressLength);
+        fromlen = sizeof(from);
+        receivedNative = recvfrom(socketHandle, message->data, (size_t)message->maxsize, 0, &from.generic, &fromlen);
         if (receivedNative == -1) {
-            if (errno != EAGAIN && errno != EWOULDBLOCK &&
-                errno != ECONNREFUSED) {
+            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != ECONNREFUSED) {
                 Com_Printf("NET_GetPacket: %s\n", NET_ErrorString());
             }
             continue;
         }
-        const int32_t received = (int32_t)receivedNative;
+        ret = (int32_t)receivedNative;
 #endif
 
-        if (socketIndex == NET_PLATFORM_IP_SOCKET) {
-            memset(sourceAddress.ipv4.sin_zero, 0,
-                   sizeof(sourceAddress.ipv4.sin_zero));
-        }
+        if (protocol == NET_PLATFORM_IP_SOCKET)
+            memset(from.ipv4.sin_zero, 0, sizeof(from.ipv4.sin_zero));
 
-        if (usingSocks != qfalse &&
-            socketIndex == NET_PLATFORM_IP_SOCKET &&
-            memcmp(
-                &sourceAddress.ipv4, &socksRelayAddr,
-                (size_t)sourceAddressLength) == 0) {
-            if (received < NET_SOCKS_UDP_HEADER_BYTES ||
-                message->data[0] != 0 ||
-                message->data[1] != 0 ||
-                message->data[2] != 0 ||
-                message->data[3] != NET_SOCKS_ADDRESS_IPV4) {
+        if (usingSocks && protocol == NET_PLATFORM_IP_SOCKET &&
+            memcmp(&from.ipv4, &socksRelayAddr, (size_t)fromlen) == 0) {
+            if (ret < NET_SOCKS_UDP_HEADER_BYTES || message->data[0] != 0 || message->data[1] != 0 ||
+                message->data[2] != 0 || message->data[3] != NET_SOCKS_ADDRESS_IPV4) {
                 continue;
             }
             address->type = NA_IP;
-            memcpy(address->ip, &message->data[4],
-                   sizeof(address->ip));
-            memcpy(&address->port, &message->data[8],
-                   sizeof(address->port));
+            memcpy(address->ip, &message->data[4], sizeof(address->ip));
+            memcpy(&address->port, &message->data[8], sizeof(address->port));
             message->readcount = NET_SOCKS_UDP_HEADER_BYTES;
         } else {
-            SockadrToNetadr(&sourceAddress, address);
+            SockadrToNetadr(&from, address);
             message->readcount = 0;
         }
 
-        if (received != message->maxsize) {
-            message->cursize = received;
-            return qtrue;
+        if (ret == message->maxsize) {
+            Com_Printf("Oversize packet from %s\n", NET_AdrToString(*address));
+            continue;
         }
 
-        Com_Printf(
-            "Oversize packet from %s\n",
-            NET_AdrToString(*address));
+        message->cursize = ret;
+        return qtrue;
     }
 
     return qfalse;
@@ -475,17 +445,17 @@ qboolean Sys_GetPacket(netadr_t *address, msg_t *message)
  * addresses are copied into the opposite endpoint's 16-message ring; bad and
  * bot addresses are dropped, and other address types cross the platform
  * Sys_SendPacket boundary. */
-void NET_SendPacket(netsrc_t source, int32_t length, const void *data,
-                    netadr_t address)
+void NET_SendPacket(netsrc_t source, int32_t length, const void *data, netadr_t address)
 {
+    int32_t marker;
+
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (length < 0) {
         Com_Printf("NET_SendPacket: invalid packet length %i\n", length);
         return;
     }
 
-    if (showpackets->integer != 0) {
-        int32_t marker;
+    if (showpackets->integer) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (length >= (int32_t)sizeof(marker)) {
             memcpy(&marker, data, sizeof(marker));
@@ -512,20 +482,20 @@ void NET_SendPacket(netsrc_t source, int32_t length, const void *data,
  * ten-byte header before being sent to the configured relay. */
 void Sys_SendPacket(int32_t length, const void *data, netadr_t address)
 {
+    net_socket_address_t socketAddress;
     net_socket_handle_t socketHandle;
+    const void *sendData;
+    int32_t sendLength;
+    const struct sockaddr *destination;
 
-    switch (address.type) {
-    case NA_BROADCAST:
-    case NA_IP:
+    if (address.type == NA_BROADCAST || address.type == NA_IP) {
         socketHandle = ip_socket;
-        break;
-    case NA_IPX:
-    case NA_BROADCAST_IPX:
+    } else if (address.type == NA_IPX) {
         socketHandle = ipx_socket;
-        break;
-    default:
-        Com_Error(ERR_FATAL,
-                  "\x15Sys_SendPacket: bad address type");
+    } else if (address.type == NA_BROADCAST_IPX) {
+        socketHandle = ipx_socket;
+    } else {
+        Com_Error(ERR_FATAL, "\x15Sys_SendPacket: bad address type");
         return;
     }
 
@@ -538,14 +508,13 @@ void Sys_SendPacket(int32_t length, const void *data, netadr_t address)
         return;
     }
 
-    net_socket_address_t socketAddress;
     NetadrToSockadr(&address, &socketAddress);
 
-    const void *sendData = data;
-    int32_t sendLength = length;
-    const struct sockaddr *destination = &socketAddress.generic;
+    sendData = data;
+    sendLength = length;
+    destination = &socketAddress.generic;
 
-    if (usingSocks != qfalse && address.type == NA_IP) {
+    if (usingSocks && address.type == NA_IP) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (length > NET_SOCKS_SEND_BUFFER_BYTES - NET_SOCKS_UDP_HEADER_BYTES) {
             Com_Printf("Sys_SendPacket: SOCKS packet length %i exceeds staging capacity\n", length);
@@ -556,45 +525,36 @@ void Sys_SendPacket(int32_t length, const void *data, netadr_t address)
         socksBuf[2] = 0;
         socksBuf[3] = 1;
         memcpy(&socksBuf[4], address.ip, sizeof(address.ip));
-        memcpy(&socksBuf[8], &address.port,
-               sizeof(address.port));
-        memcpy(&socksBuf[NET_SOCKS_UDP_HEADER_BYTES],
-               data, (size_t)length);
+        memcpy(&socksBuf[8], &address.port, sizeof(address.port));
+        memcpy(&socksBuf[NET_SOCKS_UDP_HEADER_BYTES], data, (size_t)length);
 
         sendData = socksBuf;
         sendLength += NET_SOCKS_UDP_HEADER_BYTES;
-        destination =
-            (const struct sockaddr *)&socksRelayAddr;
+        destination = (const struct sockaddr *)&socksRelayAddr;
     }
 
 #if defined(_WIN32)
-    const int32_t sent = sendto(
-        socketHandle, (const char *)sendData, sendLength, 0,
-        destination, sizeof(net_socket_address_t));
+    const int32_t sent = sendto(socketHandle, (const char *)sendData, sendLength, 0, destination,
+                                sizeof(net_socket_address_t));
     if (sent != SOCKET_ERROR)
         return;
 
     const int32_t error = WSAGetLastError();
     if (error == WSAEWOULDBLOCK)
         return;
-    if (error == WSAEADDRNOTAVAIL &&
-        (address.type == NA_BROADCAST ||
-         address.type == NA_BROADCAST_IPX)) {
+    if (error == WSAEADDRNOTAVAIL && (address.type == NA_BROADCAST || address.type == NA_BROADCAST_IPX)) {
         return;
     }
 #else
-    const ssize_t sent = sendto(
-        socketHandle, sendData, (size_t)sendLength, 0,
-        destination, sizeof(net_socket_address_t));
+    const ssize_t sent = sendto(socketHandle, sendData, (size_t)sendLength, 0, destination,
+                                sizeof(net_socket_address_t));
     if (sent != -1)
         return;
 
     const int32_t error = errno;
     if (error == EAGAIN || error == EWOULDBLOCK)
         return;
-    if (error == EADDRNOTAVAIL &&
-        (address.type == NA_BROADCAST ||
-         address.type == NA_BROADCAST_IPX)) {
+    if (error == EADDRNOTAVAIL && (address.type == NA_BROADCAST || address.type == NA_BROADCAST_IPX)) {
         return;
     }
 #endif
@@ -628,31 +588,31 @@ void Sys_SendPacketByName(const char *name, uint16_t port,
  * octets against the discovered local-interface table. */
 qboolean Sys_IsLANAddress(netadr_t address)
 {
-    if (address.type == NA_LOOPBACK ||
-        address.type == NA_BAD ||
-        address.type == NA_IPX) {
+    int32_t index;
+
+    if (address.type == NA_LOOPBACK)
         return qtrue;
-    }
+    if (address.type == NA_BAD)
+        return qtrue;
+    if (address.type == NA_IPX)
+        return qtrue;
     if (address.type != NA_IP)
         return qfalse;
 
-    if (address.ip[0] == NET_IPV4_PRIVATE_A_PREFIX ||
-        address.ip[0] == NET_IPV4_LOOPBACK_PREFIX ||
-        (address.ip[0] == NET_IPV4_LINK_LOCAL_PREFIX &&
-         address.ip[1] == NET_IPV4_LINK_LOCAL_SECOND_OCTET) ||
-        (address.ip[0] == NET_IPV4_PRIVATE_B_PREFIX &&
-         (address.ip[1] &
-          NET_IPV4_PRIVATE_B_SECOND_OCTET_MASK) ==
-             NET_IPV4_PRIVATE_B_SECOND_OCTET) ||
-        (address.ip[0] == NET_IPV4_PRIVATE_C_PREFIX &&
-         address.ip[1] == NET_IPV4_PRIVATE_C_SECOND_OCTET)) {
+    if (address.ip[0] == NET_IPV4_PRIVATE_A_PREFIX)
         return qtrue;
-    }
+    if (address.ip[0] == NET_IPV4_LOOPBACK_PREFIX)
+        return qtrue;
+    if (address.ip[0] == NET_IPV4_LINK_LOCAL_PREFIX && address.ip[1] == NET_IPV4_LINK_LOCAL_SECOND_OCTET)
+        return qtrue;
+    if (address.ip[0] == NET_IPV4_PRIVATE_B_PREFIX &&
+        (address.ip[1] & NET_IPV4_PRIVATE_B_SECOND_OCTET_MASK) == NET_IPV4_PRIVATE_B_SECOND_OCTET)
+        return qtrue;
+    if (address.ip[0] == NET_IPV4_PRIVATE_C_PREFIX && address.ip[1] == NET_IPV4_PRIVATE_C_SECOND_OCTET)
+        return qtrue;
 
-    for (int32_t index = 0;
-         index < numIP; ++index) {
-        if (address.ip[0] == localIP[index][0] &&
-            address.ip[1] == localIP[index][1] &&
+    for (index = 0; index < numIP; index++) {
+        if (address.ip[0] == localIP[index][0] && address.ip[1] == localIP[index][1] &&
             address.ip[2] == localIP[index][2]) {
             return qtrue;
         }
@@ -665,14 +625,10 @@ qboolean Sys_IsLANAddress(netadr_t address)
  * Name: exact same-module Mac symbol Sys_ShowIP. */
 void Sys_ShowIP(void)
 {
-    for (int32_t index = 0;
-         index < numIP; ++index) {
-        Com_Printf(
-            "IP: %i.%i.%i.%i\n",
-            localIP[index][0],
-            localIP[index][1],
-            localIP[index][2],
-            localIP[index][3]);
+    int32_t index;
+
+    for (index = 0; index < numIP; index++) {
+        Com_Printf("IP: %i.%i.%i.%i\n", localIP[index][0], localIP[index][1], localIP[index][2], localIP[index][3]);
     }
 }
 
@@ -883,9 +839,15 @@ static qboolean coduomp_net_socks_receive_exact(uint8_t *data, size_t length)
  * username/password authentication. */
 static void NET_OpenSocks(int32_t port)
 {
-    uint8_t message[NET_SOCKS_CONTROL_BUFFER_BYTES];
+    struct sockaddr_in address;
+    const struct hostent *h;
+    int32_t len;
+    qboolean rfc1929;
+    uint8_t buf[NET_SOCKS_CONTROL_BUFFER_BYTES];
+    uint16_t networkPort;
 
     usingSocks = qfalse;
+
     Com_Printf("Opening connection to SOCKS server.\n");
 
     socks_socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -894,9 +856,7 @@ static void NET_OpenSocks(int32_t port)
 #else
     if (socks_socket == -1) {
 #endif
-        Com_Printf(
-            "WARNING: NET_OpenSocks: socket: %s\n",
-            NET_ErrorString());
+        Com_Printf("WARNING: NET_OpenSocks: socket: %s\n", NET_ErrorString());
         return;
     }
 
@@ -907,174 +867,140 @@ static void NET_OpenSocks(int32_t port)
      * socket as well as the ordinary UDP socket.
      */
     const int32_t noSigPipe = NET_SOCKET_OPTION_ENABLED;
-    if (setsockopt(
-            socks_socket, SOL_SOCKET, SO_NOSIGPIPE,
-            &noSigPipe, sizeof(noSigPipe)) == -1) {
-        Com_Printf(
-            "WARNING: NET_OpenSocks: setsockopt SO_NOSIGPIPE: %s\n",
-            NET_ErrorString());
+    if (setsockopt(socks_socket, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe)) == -1) {
+        Com_Printf("WARNING: NET_OpenSocks: setsockopt SO_NOSIGPIPE: %s\n", NET_ErrorString());
         goto failed;
     }
 #endif
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    const struct hostent *host =
-        gethostbyname(netSocksServer->string);
-    if (host == NULL) {
-        Com_Printf(
-            "WARNING: NET_OpenSocks: gethostbyname: %s\n",
-            NET_ErrorString());
+    h = gethostbyname(netSocksServer->string);
+    if (h == NULL) {
+        Com_Printf("WARNING: NET_OpenSocks: gethostbyname: %s\n", NET_ErrorString());
         goto failed;
     }
-    if (host->h_addrtype != AF_INET) {
-        Com_Printf(
-            "WARNING: NET_OpenSocks: gethostbyname: "
-            "address type was not AF_INET\n");
+    if (h->h_addrtype != AF_INET) {
+        Com_Printf("WARNING: NET_OpenSocks: gethostbyname: address type was not AF_INET\n");
         goto failed;
     }
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    memcpy(&address.sin_addr, h->h_addr_list[0], sizeof(address.sin_addr));
+    address.sin_port = htons((uint16_t)net_socksPort->integer);
 
-    struct sockaddr_in serverAddress;
-    memset(&serverAddress, 0, sizeof(serverAddress));
-    serverAddress.sin_family = AF_INET;
-    memcpy(&serverAddress.sin_addr, host->h_addr_list[0],
-           sizeof(serverAddress.sin_addr));
-    serverAddress.sin_port =
-        htons((uint16_t)net_socksPort->integer);
-
-    if (connect(
-            socks_socket,
-            (const struct sockaddr *)&serverAddress,
-            sizeof(serverAddress)) != 0) {
-        Com_Printf(
-            "NET_OpenSocks: connect: %s\n",
-            NET_ErrorString());
+    if (connect(socks_socket, (const struct sockaddr *)&address, sizeof(address)) != 0) {
+        Com_Printf("NET_OpenSocks: connect: %s\n", NET_ErrorString());
         goto failed;
     }
 
-    const qboolean useAuthentication =
-        net_socksUsername->string[0] != '\0' ||
-        net_socksPassword->string[0] != '\0';
-    message[0] = NET_SOCKS_VERSION;
-    int32_t greetingLength;
-    if (useAuthentication != qfalse) {
-        message[1] = 2;
+    if (*net_socksUsername->string || *net_socksPassword->string)
+        rfc1929 = qtrue;
+    else
+        rfc1929 = qfalse;
+
+    buf[0] = NET_SOCKS_VERSION;
+    if (rfc1929) {
+        buf[1] = 2;
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-        message[2] = NET_SOCKS_METHOD_USERNAME_PASSWORD;
-        message[3] = NET_SOCKS_METHOD_NO_AUTH;
-        greetingLength = NET_SOCKS_GREETING_AUTH_BYTES;
+        buf[2] = NET_SOCKS_METHOD_USERNAME_PASSWORD;
+        buf[3] = NET_SOCKS_METHOD_NO_AUTH;
+        len = NET_SOCKS_GREETING_AUTH_BYTES;
     } else {
-        message[1] = 1;
-        message[2] = NET_SOCKS_METHOD_NO_AUTH;
-        greetingLength = NET_SOCKS_GREETING_NO_AUTH_BYTES;
+        buf[1] = 1;
+        buf[2] = NET_SOCKS_METHOD_NO_AUTH;
+        len = NET_SOCKS_GREETING_NO_AUTH_BYTES;
     }
 
-    if (coduomp_net_socks_send_all(message, (size_t)greetingLength) == qfalse)
+    if (coduomp_net_socks_send_all(buf, (size_t)len) == qfalse)
         goto failed;
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if (coduomp_net_socks_receive_exact(message,
-                                        NET_SOCKS_METHOD_REPLY_BYTES) == qfalse)
+    if (coduomp_net_socks_receive_exact(buf, NET_SOCKS_METHOD_REPLY_BYTES) == qfalse)
         goto failed;
-    if (message[0] != NET_SOCKS_VERSION) {
+    if (buf[0] != NET_SOCKS_VERSION) {
         Com_Printf("NET_OpenSocks: bad response\n");
         goto failed;
     }
-    if (message[1] != NET_SOCKS_METHOD_NO_AUTH &&
-        message[1] != NET_SOCKS_METHOD_USERNAME_PASSWORD) {
+    if (buf[1] != NET_SOCKS_METHOD_NO_AUTH && buf[1] != NET_SOCKS_METHOD_USERNAME_PASSWORD) {
         Com_Printf("NET_OpenSocks: request denied\n");
         goto failed;
     }
 
-    if (message[1] == NET_SOCKS_METHOD_USERNAME_PASSWORD) {
-        const size_t usernameLength =
-            strlen(net_socksUsername->string);
-        const size_t passwordLength =
-            strlen(net_socksPassword->string);
-        const size_t credentialCapacity =
-            sizeof(message) - NET_SOCKS_AUTH_FIXED_BYTES;
+    if (buf[1] == NET_SOCKS_METHOD_USERNAME_PASSWORD) {
+        size_t ulen;
+        size_t plen;
+        size_t credentialCapacity;
+        size_t authRequestLength;
+
+        ulen = strlen(net_socksUsername->string);
+        plen = strlen(net_socksPassword->string);
+        credentialCapacity = sizeof(buf) - NET_SOCKS_AUTH_FIXED_BYTES;
 
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-        if (usernameLength > UINT8_MAX || passwordLength > UINT8_MAX ||
-            usernameLength > credentialCapacity ||
-            passwordLength > credentialCapacity - usernameLength) {
+        if (ulen > UINT8_MAX || plen > UINT8_MAX || ulen > credentialCapacity || plen > credentialCapacity - ulen) {
             Com_Printf("NET_OpenSocks: authentication credentials are too long\n");
             goto failed;
         }
 
-        message[0] = NET_SOCKS_AUTH_VERSION;
-        message[1] = (uint8_t)usernameLength;
-        memcpy(&message[2], net_socksUsername->string,
-               usernameLength);
-        message[2 + usernameLength] =
-            (uint8_t)passwordLength;
-        memcpy(&message[3 + usernameLength],
-               net_socksPassword->string, passwordLength);
+        buf[0] = NET_SOCKS_AUTH_VERSION;
+        buf[1] = (uint8_t)ulen;
+        memcpy(&buf[2], net_socksUsername->string, ulen);
+        buf[2 + ulen] = (uint8_t)plen;
+        memcpy(&buf[3 + ulen], net_socksPassword->string, plen);
 
-        const size_t authRequestLength =
-            usernameLength + passwordLength +
-            NET_SOCKS_AUTH_FIXED_BYTES;
-        if (coduomp_net_socks_send_all(message, authRequestLength) == qfalse)
+        authRequestLength = ulen + plen + NET_SOCKS_AUTH_FIXED_BYTES;
+        if (coduomp_net_socks_send_all(buf, authRequestLength) == qfalse)
             goto failed;
-        if (coduomp_net_socks_receive_exact(message,
-                                            NET_SOCKS_AUTH_REPLY_BYTES) == qfalse)
+        if (coduomp_net_socks_receive_exact(buf, NET_SOCKS_AUTH_REPLY_BYTES) == qfalse)
             goto failed;
-        if (message[0] != NET_SOCKS_AUTH_VERSION) {
+        if (buf[0] != NET_SOCKS_AUTH_VERSION) {
             Com_Printf("NET_OpenSocks: bad response\n");
             goto failed;
         }
-        if (message[1] != NET_SOCKS_REPLY_SUCCEEDED) {
-            Com_Printf(
-                "NET_OpenSocks: authentication failed\n");
+        if (buf[1] != NET_SOCKS_REPLY_SUCCEEDED) {
+            Com_Printf("NET_OpenSocks: authentication failed\n");
             goto failed;
         }
     }
 
-    message[0] = NET_SOCKS_VERSION;
-    message[1] = NET_SOCKS_COMMAND_UDP_ASSOCIATE;
-    message[2] = 0;
-    message[3] = NET_SOCKS_ADDRESS_IPV4;
-    memset(&message[4], 0, sizeof(uint32_t));
-    const uint16_t networkPort = htons((uint16_t)port);
-    memcpy(&message[8], &networkPort, sizeof(networkPort));
+    buf[0] = NET_SOCKS_VERSION;
+    buf[1] = NET_SOCKS_COMMAND_UDP_ASSOCIATE;
+    buf[2] = 0;
+    buf[3] = NET_SOCKS_ADDRESS_IPV4;
+    memset(&buf[4], 0, sizeof(uint32_t));
+    networkPort = htons((uint16_t)port);
+    memcpy(&buf[8], &networkPort, sizeof(networkPort));
 
     /* Unlike the greeting and auth sends (which print and return), stock
      * prints the send warning for the UDP-associate request and FALLS
      * THROUGH to the reply recv (0x46d86d..0x46d882 converge on the recv at
      * 0x46d885), so a transient send failure can still complete
      * negotiation. */
-    (void)coduomp_net_socks_send_all(message, NET_SOCKS_UDP_REQUEST_BYTES);
+    (void)coduomp_net_socks_send_all(buf, NET_SOCKS_UDP_REQUEST_BYTES);
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-    if (coduomp_net_socks_receive_exact(message,
-                                        NET_SOCKS_REPLY_HEADER_BYTES) == qfalse)
+    if (coduomp_net_socks_receive_exact(buf, NET_SOCKS_REPLY_HEADER_BYTES) == qfalse)
         goto failed;
-    if (message[0] != NET_SOCKS_VERSION) {
+    if (buf[0] != NET_SOCKS_VERSION) {
         Com_Printf("NET_OpenSocks: bad response\n");
         goto failed;
     }
-    if (message[1] != NET_SOCKS_REPLY_SUCCEEDED) {
-        Com_Printf(
-            "NET_OpenSocks: request denied: %i\n",
-            message[1]);
+    if (buf[1] != NET_SOCKS_REPLY_SUCCEEDED) {
+        Com_Printf("NET_OpenSocks: request denied: %i\n", buf[1]);
         goto failed;
     }
-    if (message[3] != NET_SOCKS_ADDRESS_IPV4) {
-        Com_Printf(
-            "NET_OpenSocks: relay address is not IPV4: %i\n",
-            message[3]);
+    if (buf[3] != NET_SOCKS_ADDRESS_IPV4) {
+        Com_Printf("NET_OpenSocks: relay address is not IPV4: %i\n", buf[3]);
         goto failed;
     }
-    if (coduomp_net_socks_receive_exact(
-            &message[NET_SOCKS_REPLY_HEADER_BYTES],
-            NET_SOCKS_IPV4_REPLY_BYTES - NET_SOCKS_REPLY_HEADER_BYTES) == qfalse)
+    if (coduomp_net_socks_receive_exact(&buf[NET_SOCKS_REPLY_HEADER_BYTES],
+                                        NET_SOCKS_IPV4_REPLY_BYTES - NET_SOCKS_REPLY_HEADER_BYTES) == qfalse)
         goto failed;
 
-    memset(&socksRelayAddr, 0,
-           sizeof(socksRelayAddr));
+    memset(&socksRelayAddr, 0, sizeof(socksRelayAddr));
     socksRelayAddr.sin_family = AF_INET;
-    memcpy(&socksRelayAddr.sin_addr,
-           &message[4], sizeof(socksRelayAddr.sin_addr));
-    memcpy(&socksRelayAddr.sin_port,
-           &message[8], sizeof(socksRelayAddr.sin_port));
+    memcpy(&socksRelayAddr.sin_addr, &buf[4], sizeof(socksRelayAddr.sin_addr));
+    memcpy(&socksRelayAddr.sin_port, &buf[8], sizeof(socksRelayAddr.sin_port));
+
     usingSocks = qtrue;
     return;
 

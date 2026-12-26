@@ -58,13 +58,14 @@ void FS_BuildOSPath(const char *base, const char *game,
  * walk; only the target directory-create boundary differs. */
 qboolean FS_CreatePath(char *osPath)
 {
+    char *cursor;
+
     if (strstr(osPath, "..") != NULL || strstr(osPath, "::") != NULL) {
-        Com_Printf("WARNING: refusing to create relative path \"%s\"\n",
-                   osPath);
+        Com_Printf("WARNING: refusing to create relative path \"%s\"\n", osPath);
         return qtrue;
     }
 
-    for (char *cursor = osPath + 1; *cursor != '\0'; ++cursor) {
+    for (cursor = osPath + 1; *cursor != '\0'; ++cursor) {
         if (*cursor == FS_HOST_PATH_SEPARATOR) {
             *cursor = '\0';
             filesystem_compat_mkdir(osPath);

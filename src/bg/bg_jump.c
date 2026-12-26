@@ -98,6 +98,11 @@
 
 qboolean PM_CheckJump(void)
 {
+    uint32_t flags;
+    playerState_t *jumpPs;
+    playerState_t *spreadPs;
+    playerState_t *spreadClampPs;
+
     pmove_t *move = pm;
     playerState_t *ps = move->ps;
 
@@ -105,13 +110,12 @@ qboolean PM_CheckJump(void)
 
     /* 0x30008d10 SUB ECX,[EAX+0x68] / CMP ECX,0x1f4 / JL: need >= 500 ms since the
      * ground-leave was recorded. */
-    int32_t timeSinceGroundLeave = coduo_int32_from_bits(
-        (uint32_t)move->command.commandTime - (uint32_t)ps->lastJumpCommandTime);
+    int32_t timeSinceGroundLeave = coduo_int32_from_bits((uint32_t)move->command.commandTime - (uint32_t)ps->lastJumpCommandTime);
     if (timeSinceGroundLeave < PM_CHECKJUMP_GROUND_DELAY) {
         return qfalse;
     }
 
-    uint32_t flags = ps->playerStateFlags;
+    flags = ps->playerStateFlags;
 
     /* 0x30008d1e TEST DH,0x8 / JNZ: PMF_RESPAWNED blocks the jump. */
     if ((flags & PMF_RESPAWNED) != 0) {
@@ -127,8 +131,7 @@ qboolean PM_CheckJump(void)
     /* 0x30008d39 TEST DL,0x20 / JZ: when the QUALIFY flag is set, a mounted/spread
      * weapon (weaponClass == WEAPCLASS_LMG) blocks jumping. */
     if ((flags & PMF_ADS) != 0) {
-        if (BG_GetInfoForWeapon(ps->currentWeapon)->weaponClass ==
-            WEAPCLASS_LMG) {
+        if (BG_GetInfoForWeapon(ps->currentWeapon)->weaponClass == WEAPCLASS_LMG) {
             return qfalse;
         }
     }
@@ -150,38 +153,36 @@ qboolean PM_CheckJump(void)
     PM_Jump(PM_CHECKJUMP_JUMP_HEIGHT);
 
     /* --- surface redirect (0x30008d77..0x30008e63). --- */
-    playerState_t *jumpPs = move->ps; /* 0x30008d77 reload after PM_Jump. */
+    jumpPs = move->ps; /* 0x30008d77 reload after PM_Jump. */
     if ((jumpPs->playerStateFlags & PMF_LADDER) != 0) {
+        vec3_t forward;
+        playerState_t *surfacePs;
+        qboolean movingIntoSurface;
+        float h0, h1;
+        playerState_t *horizontalYPs;
+        playerState_t *flagPs;
 
         /* 0x30008d88 FLD [EAX+0x28] / FMUL 0.75 / FSTP: damp the vertical launch. */
-        jumpPs->velocity[2] = (float)((WIDE_FLOAT)jumpPs->velocity[2]
-                                      * PM_CHECKJUMP_VELZ_SCALE);
+        jumpPs->velocity[2] = (float)((WIDE_FLOAT)jumpPs->velocity[2] * PM_CHECKJUMP_VELZ_SCALE);
 
         /* 0x30008d92..0x30008dba: horizontal forward direction, flattened and unit
          * normalized (the length is discarded). */
-        vec3_t forward;
         forward[0] = pml.forward[0];
         forward[1] = pml.forward[1];
         forward[2] = 0.0f;
         (void)VectorNormalize(forward);
 
-        playerState_t *surfacePs = move->ps; /* 0x30008dbc reload after normalize. */
-        qboolean movingIntoSurface;
+        surfacePs = move->ps; /* 0x30008dbc reload after normalize. */
 
         /* Both targets compare this dot without a binary32 spill.  Windows
          * folds X,Z,Y; Linux folds X,Y,Z. */
         {
-            const WIDE_FLOAT rawDot =
-                ((WIDE_FLOAT)pml.forward[0] *
-                     (WIDE_FLOAT)surfacePs->ladderNormal[0] +
-                 (WIDE_FLOAT)pml.forward[2] *
-                     (WIDE_FLOAT)surfacePs->ladderNormal[2]) +
-                (WIDE_FLOAT)pml.forward[1] *
-                    (WIDE_FLOAT)surfacePs->ladderNormal[1];
+            const WIDE_FLOAT rawDot = ((WIDE_FLOAT)pml.forward[0] * (WIDE_FLOAT)surfacePs->ladderNormal[0]
+                                       + (WIDE_FLOAT)pml.forward[2] * (WIDE_FLOAT)surfacePs->ladderNormal[2])
+                                      + (WIDE_FLOAT)pml.forward[1] * (WIDE_FLOAT)surfacePs->ladderNormal[1];
             movingIntoSurface = rawDot < 0.0L ? qtrue : qfalse;
         }
 
-        float h0, h1;
         if (movingIntoSurface != qfalse) {
             /* 0x30008dee..0x30008e30: reflect the NORMALIZED forward off the surface,
              * h = forward - 2*(forward . ladderNormal)*ladderNormal, then normalize.
@@ -191,20 +192,13 @@ qboolean PM_CheckJump(void)
              * (FSTP at 0x30008e16/0x30008e1c/0x30008e20) are the only roundings. */
             vec3_t reflected;
             {
-                const WIDE_FLOAT nDot =
-                    ((WIDE_FLOAT)forward[0] *
-                         (WIDE_FLOAT)surfacePs->ladderNormal[0] +
-                     (WIDE_FLOAT)forward[2] *
-                         (WIDE_FLOAT)surfacePs->ladderNormal[2]) +
-                    (WIDE_FLOAT)forward[1] *
-                        (WIDE_FLOAT)surfacePs->ladderNormal[1];
-                const WIDE_FLOAT redirect =
-                    (WIDE_FLOAT)PM_CHECKJUMP_REFLECT_SCALE * nDot;
-                for (int32_t lane = 0; lane < 3; ++lane) {
-                    reflected[lane] = (float)(
-                        (WIDE_FLOAT)forward[lane] +
-                        redirect *
-                            (WIDE_FLOAT)surfacePs->ladderNormal[lane]);
+                int32_t lane;
+                const WIDE_FLOAT nDot = ((WIDE_FLOAT)forward[0] * (WIDE_FLOAT)surfacePs->ladderNormal[0]
+                                         + (WIDE_FLOAT)forward[2] * (WIDE_FLOAT)surfacePs->ladderNormal[2])
+                                        + (WIDE_FLOAT)forward[1] * (WIDE_FLOAT)surfacePs->ladderNormal[1];
+                const WIDE_FLOAT redirect = (WIDE_FLOAT)PM_CHECKJUMP_REFLECT_SCALE * nDot;
+                for (lane = 0; lane < 3; ++lane) {
+                    reflected[lane] = (float)((WIDE_FLOAT)forward[lane] + redirect * (WIDE_FLOAT)surfacePs->ladderNormal[lane]);
                 }
             }
             (void)VectorNormalize(reflected);
@@ -219,11 +213,11 @@ qboolean PM_CheckJump(void)
 
         /* 0x30008e49/0x30008e55 FMUL 128.0 / FSTP velocity[0], velocity[1]. */
         surfacePs->velocity[0] = (float)((WIDE_FLOAT)h0 * PM_CHECKJUMP_HSPEED);
-        playerState_t *horizontalYPs = move->ps; /* 0x30008e52 reload. */
+        horizontalYPs = move->ps; /* 0x30008e52 reload. */
         horizontalYPs->velocity[1] = (float)((WIDE_FLOAT)h1 * PM_CHECKJUMP_HSPEED);
 
         /* 0x30008e60 AND [EAX+0xc],~0x10: consume the surface-contact flag. */
-        playerState_t *flagPs = move->ps; /* 0x30008e5e reload. */
+        flagPs = move->ps; /* 0x30008e5e reload. */
         flagPs->playerStateFlags &= ~(uint32_t)PMF_LADDER;
     }
 
@@ -234,21 +228,20 @@ qboolean PM_CheckJump(void)
     PM_AddEvent(PM_JumpForSurface());
 
     /* 0x30008e70..0x30008ea2: aimSpreadScale += 64, clamped up to 255. */
-    playerState_t *spreadPs = move->ps; /* 0x30008e70 reload after both event calls. */
-    spreadPs->aimSpreadScale = (float)((WIDE_FLOAT)spreadPs->aimSpreadScale
-                                       + PM_CHECKJUMP_SPREAD_ADD);
-    playerState_t *spreadClampPs = move->ps; /* 0x30008e84 independent reload. */
+    spreadPs = move->ps; /* 0x30008e70 reload after both event calls. */
+    spreadPs->aimSpreadScale = (float)((WIDE_FLOAT)spreadPs->aimSpreadScale + PM_CHECKJUMP_SPREAD_ADD);
+    spreadClampPs = move->ps; /* 0x30008e84 independent reload. */
     if (spreadClampPs->aimSpreadScale > PM_CHECKJUMP_SPREAD_MAX) {
         spreadClampPs->aimSpreadScale = PM_CHECKJUMP_SPREAD_MAX;
     }
 
     /* The Windows optimizer inlines this complete event helper at
      * 0x30008ea3/0x20008c53; Linux retains the call at RVA 0x000247f7. */
-    BG_AnimScriptEvent(
-        move->ps,
-        move->command.forwardmove < 0 ? ANIM_EVENT_JUMP_BACK :
-                                        ANIM_EVENT_JUMP,
-        qfalse, qtrue);
+    if (move->command.forwardmove >= 0) {
+        BG_AnimScriptEvent(move->ps, ANIM_EVENT_JUMP, qfalse, qtrue);
+    } else {
+        BG_AnimScriptEvent(move->ps, ANIM_EVENT_JUMP_BACK, qfalse, qtrue);
+    }
 
     /* 0x30008f15 MOV EAX,1 / RET: the player jumped. */
     return qtrue;

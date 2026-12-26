@@ -42,8 +42,7 @@ void RB_BeginDrawingView(void)
 {
     renderer_fog_t *portalFog = &glfogsettings[R_FOG_PORTAL_VIEW];
     renderer_fog_t *worldFog = &glfogsettings[R_FOG_WORLD_VIEW];
-    const uint32_t refdefFlags = (uint32_t)backEnd.refdef.rdflags;
-    uint32_t clearBits = 0;
+    uint32_t clearBits;
 
     if (r_finish->integer == 1 && !glState.finishCalled) {
         qglFinish();
@@ -61,10 +60,10 @@ void RB_BeginDrawingView(void)
      * so the stencil clear runs when r_measureOverdraw != 0 AND
      * (skyboxportal == 0 OR RDF_SKYBOX_PORTAL). A prior pass had
      * (skyboxportal != 0 && portal). */
+    clearBits = 0;
     if (cg_shadows->integer == 2 ||
         (r_measureOverdraw->integer != 0 &&
-         (skyboxportal == 0 ||
-          (refdefFlags & RDF_SKYBOX_PORTAL) != 0))) {
+         (skyboxportal == 0 || (backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) != 0))) {
         clearBits = GL_STENCIL_BUFFER_BIT;
     }
 
@@ -76,36 +75,27 @@ void RB_BeginDrawingView(void)
         /* 0x004be6ae loads skyboxportal (0x04884dd4), not the
          * independently derived portal-active marker at 0x04884da8. */
         if (skyboxportal != 0) {
-            if ((refdefFlags & RDF_SKYBOX_PORTAL) != 0) {
-                if (r_fastsky->integer == 0 &&
-                    (refdefFlags & RDF_NOWORLDMODEL) == 0) {
+            if ((backEnd.refdef.rdflags & RDF_SKYBOX_PORTAL) != 0) {
+                if (r_fastsky->integer == 0 && (backEnd.refdef.rdflags & RDF_NOWORLDMODEL) == 0) {
                     if (portalFog->registered && portalFog->clearScreen) {
-                        qglClearColor(portalFog->color[0],
-                                      portalFog->color[1],
-                                      portalFog->color[2],
+                        qglClearColor(portalFog->color[0], portalFog->color[1], portalFog->color[2],
                                       portalFog->color[3]);
                         clearBits |= GL_COLOR_BUFFER_BIT;
                     }
                 } else {
                     clearBits |= GL_COLOR_BUFFER_BIT;
                     if (portalFog->registered) {
-                        qglClearColor(portalFog->color[0],
-                                      portalFog->color[1],
-                                      portalFog->color[2],
+                        qglClearColor(portalFog->color[0], portalFog->color[1], portalFog->color[2],
                                       portalFog->color[3]);
-                    } else if (glfogNum > 0 &&
-                               worldFog->registered) {
-                        qglClearColor(worldFog->color[0], worldFog->color[1],
-                                      worldFog->color[2], worldFog->color[3]);
+                    } else if (glfogNum > 0 && worldFog->registered) {
+                        qglClearColor(worldFog->color[0], worldFog->color[1], worldFog->color[2], worldFog->color[3]);
                     } else {
                         const float clearColor = tr.identityLight * 0.5f;
-                        qglClearColor(clearColor, clearColor, clearColor,
-                                      1.0f);
+                        qglClearColor(clearColor, clearColor, clearColor, 1.0f);
                     }
                 }
-            } else if (glfogNum > 0 &&
-                       worldFog->registered) {
-                if ((refdefFlags & RDF_DRAW_SKYBOX) != 0) {
+            } else if (glfogNum > 0 && worldFog->registered) {
+                if ((backEnd.refdef.rdflags & RDF_DRAW_SKYBOX) != 0) {
                     /* 0x004be7ef CMP worldFog->mode,GL_LINEAR(0x2601); the COLOR-bit OR
                      * at 0x4be806 runs on the fall-through, i.e. mode == GL_LINEAR. A
                      * prior pass used != GL_LINEAR. */
@@ -116,24 +106,21 @@ void RB_BeginDrawingView(void)
                 }
 
                 if ((clearBits & GL_COLOR_BUFFER_BIT) != 0) {
-                    qglClearColor(worldFog->color[0], worldFog->color[1],
-                                  worldFog->color[2], worldFog->color[3]);
+                    qglClearColor(worldFog->color[0], worldFog->color[1], worldFog->color[2], worldFog->color[3]);
                 }
             }
-        } else if ((refdefFlags & RDF_NOWORLDMODEL) != 0) {
+        } else if ((backEnd.refdef.rdflags & RDF_NOWORLDMODEL) != 0) {
             clearBits &= ~GL_COLOR_BUFFER_BIT;
         } else if (r_fastsky->integer != 0) {
             clearBits |= GL_COLOR_BUFFER_BIT;
             if (worldFog->registered) {
-                qglClearColor(worldFog->color[0], worldFog->color[1],
-                              worldFog->color[2], worldFog->color[3]);
+                qglClearColor(worldFog->color[0], worldFog->color[1], worldFog->color[2], worldFog->color[3]);
             } else {
                 const float clearColor = tr.identityLight * 0.5f;
                 qglClearColor(clearColor, clearColor, clearColor, 1.0f);
             }
         } else if (worldFog->registered && worldFog->clearScreen) {
-            qglClearColor(worldFog->color[0], worldFog->color[1],
-                          worldFog->color[2], worldFog->color[3]);
+            qglClearColor(worldFog->color[0], worldFog->color[1], worldFog->color[2], worldFog->color[3]);
             clearBits |= GL_COLOR_BUFFER_BIT;
         }
     }
@@ -141,7 +128,7 @@ void RB_BeginDrawingView(void)
     if (clearBits != 0)
         qglClear(clearBits);
 
-    if ((refdefFlags & RDF_HYPERSPACE) != 0) {
+    if ((backEnd.refdef.rdflags & RDF_HYPERSPACE) != 0) {
         RB_Hyperspace();
         return;
     }

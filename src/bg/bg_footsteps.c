@@ -91,7 +91,6 @@ void PM_Footsteps(void)
     int32_t animResult = PM_FOOTSTEPS_ANIM_UNAVAILABLE;
     int32_t animChanged;
     int32_t animCommand;
-    int32_t direction;
     float horizontalSpeed;
     WIDE_FLOAT horizontalSpeedX87;
     /* airborneBobRate is kept in st0 across the BG_AnimScriptAnimation call
@@ -113,81 +112,55 @@ void PM_Footsteps(void)
 
     /* 0x3000bbbc..0x3000bbce: both m32 velocity components are squared and
      * summed in x87 extended precision; only the final FSQRT is stored m32. */
-    horizontalSpeedX87 =
-        (WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)ps->velocity[0] +
-        (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)ps->velocity[1];
+    horizontalSpeedX87 = (WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)ps->velocity[0] + (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)ps->velocity[1];
     horizontalSpeed = (float)sqrtl(horizontalSpeedX87);
     move->horizontalSpeed = horizontalSpeed;
 
-    if ((ps->entityStateFlags & PM_FOOTSTEPS_DISABLE_MASK) != 0) {
-        if ((ps->entityStateFlags & PM_FOOTSTEPS_SPECIAL_DISABLE_MASK) != 0) {
+    if (ps->entityStateFlags & PM_FOOTSTEPS_DISABLE_MASK) {
+        if (ps->entityStateFlags & PM_FOOTSTEPS_SPECIAL_DISABLE_MASK) {
             if (ps->viewHeightTarget == ps->proneViewHeight) {
-                if (BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                      PM_FOOTSTEPS_ANIM_IDLE_PRONE,
-                                      qtrue) >= 0) {
-                    return;
-                }
+                animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE_PRONE, qtrue);
                 move = pm;
                 ps = move->ps;
             } else if (ps->viewHeightTarget == ps->crouchViewHeight) {
-                if (BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                      PM_FOOTSTEPS_ANIM_IDLE_CROUCH,
-                                      qtrue) >= 0) {
-                    return;
-                }
+                animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE_CROUCH, qtrue);
                 move = pm;
                 ps = move->ps;
             }
         }
-        (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                PM_FOOTSTEPS_ANIM_IDLE, qtrue);
+        if (animResult < 0) {
+            (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE, qtrue);
+        }
         return;
     }
 
-    if (ps->viewHeightTarget == ps->crouchViewHeight) {
-        stance = EFFECTIVE_STANCE_CROUCH;
-    } else if (ps->viewHeightTarget == ps->proneViewHeight) {
-        stance = EFFECTIVE_STANCE_PRONE;
-    } else {
-        stance = EFFECTIVE_STANCE_STAND;
-    }
-
+    stance = PM_GetEffectiveStance(ps);
     flags = ps->playerStateFlags;
-    if (ps->groundEntityNum == ENTITYNUM_NONE &&
-        ps->pmType != PM_TYPE_LINKED) {
-        if ((flags & PM_FOOTSTEPS_FLAG_AIRBORNE_UPDATE) != 0) {
-            if (coduo_int32_from_bits((uint32_t)move->command.commandTime -
-                                     (uint32_t)ps->lastJumpCommandTime) <
-                PM_FOOTSTEPS_AIRBORNE_DELAY) {
+    if (ps->groundEntityNum == ENTITYNUM_NONE && ps->pmType != PM_TYPE_LINKED) {
+        if (flags & PM_FOOTSTEPS_FLAG_AIRBORNE_UPDATE) {
+            if (coduo_int32_from_bits((uint32_t)move->command.commandTime - (uint32_t)ps->lastJumpCommandTime) < PM_FOOTSTEPS_AIRBORNE_DELAY) {
                 return;
             }
 
             /* 0x3000bca4..0x3000bd40: airborne bob uses vertical velocity, chooses
              * an up/down locomotion command, advances bobCycle, and forces the
              * footstep-event phase check. */
-            if ((flags & PMF_WALKING) == 0 && ps->leanFraction == 0.0f) {
-                airborneBobRate =
-                    (WIDE_FLOAT)ps->velocity[2] /
-                    ((WIDE_FLOAT)ps->runSpeedScale * PM_FOOTSTEPS_AIRBORNE_SPEED_UNIT) *
-                    PM_FOOTSTEPS_AIRBORNE_RUN_BOB_SCALE;
+            if (!(flags & PMF_WALKING) && ps->leanFraction == 0.0f) {
+                airborneBobRate = (WIDE_FLOAT)ps->velocity[2] / ((WIDE_FLOAT)ps->runSpeedScale * PM_FOOTSTEPS_AIRBORNE_SPEED_UNIT)
+                                  * PM_FOOTSTEPS_AIRBORNE_RUN_BOB_SCALE;
             } else {
-                airborneBobRate =
-                    (WIDE_FLOAT)ps->velocity[2] /
-                    ((WIDE_FLOAT)ps->walkSpeedScale * PM_FOOTSTEPS_AIRBORNE_SPEED_UNIT) *
-                    PM_FOOTSTEPS_AIRBORNE_WALK_BOB_SCALE;
+                airborneBobRate = (WIDE_FLOAT)ps->velocity[2] / ((WIDE_FLOAT)ps->walkSpeedScale * PM_FOOTSTEPS_AIRBORNE_SPEED_UNIT)
+                                  * PM_FOOTSTEPS_AIRBORNE_WALK_BOB_SCALE;
             }
-            animResult = BG_AnimScriptAnimation(
-                ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                !(ps->velocity[2] >= 0.0f) ? PM_FOOTSTEPS_ANIM_AIRBORNE_DOWN
-                                           : PM_FOOTSTEPS_ANIM_AIRBORNE_UP,
-                qtrue);
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
+                                                !(ps->velocity[2] >= 0.0f) ? PM_FOOTSTEPS_ANIM_AIRBORNE_DOWN : PM_FOOTSTEPS_ANIM_AIRBORNE_UP,
+                                                qtrue);
             move = pm;
             ps = move->ps;
             oldBobCycle = ps->bobCycle;
             /* pml.msec and oldBobCycle enter via bare FILD/FIADD (0x3000bd05/0x3000bd1f)
              * -- no (float) casts. */
-            ps->bobCycle = coduo_fp_to_i32_extended(pml.msec * airborneBobRate +
-                                  oldBobCycle) & PM_FOOTSTEPS_BOB_MASK;
+            ps->bobCycle = coduo_fp_to_i32_extended(pml.msec * airborneBobRate + oldBobCycle) & PM_FOOTSTEPS_BOB_MASK;
             PM_FootstepEvent(oldBobCycle, ps->bobCycle, qtrue);
 
             move = pm;
@@ -198,8 +171,7 @@ void PM_Footsteps(void)
         /* 0x3000bd4b..0x3000bd59: if the current low two movement flags already
          * encode this stance, the airborne update is complete. Otherwise the
          * function deliberately falls through to the ordinary locomotion path. */
-        if ((uint32_t)stance ==
-            (ps->playerStateFlags & (uint32_t)PM_FOOTSTEPS_STANCE_FLAG_MASK)) {
+        if ((uint32_t)stance == (ps->playerStateFlags & (uint32_t)PM_FOOTSTEPS_STANCE_FLAG_MASK)) {
             return;
         }
         flags = ps->playerStateFlags;
@@ -211,28 +183,22 @@ void PM_Footsteps(void)
 
     /* 0x3000bd61..0x3000bd94 enters the idle path only for ordered speed < 10;
      * unordered input and exactly 10 both continue through locomotion. */
-    if (horizontalSpeed < PM_FOOTSTEPS_MOVEMENT_THRESHOLD ||
-        ps->pmType == PM_TYPE_LINKED) {
+    if (horizontalSpeed < PM_FOOTSTEPS_MOVEMENT_THRESHOLD || ps->pmType == PM_TYPE_LINKED) {
         if (horizontalSpeed < PM_FOOTSTEPS_BOB_RESET_THRESHOLD) {
             ps->bobCycle = 0;
         }
 
         if (ps->viewHeightTarget == ps->proneViewHeight) {
-            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                           PM_FOOTSTEPS_ANIM_IDLE_PRONE,
-                                           qtrue);
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE_PRONE, qtrue);
             move = pm;
             ps = move->ps;
         } else if (ps->viewHeightTarget == ps->crouchViewHeight) {
-            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                           PM_FOOTSTEPS_ANIM_IDLE_CROUCH,
-                                           qtrue);
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE_CROUCH, qtrue);
             move = pm;
             ps = move->ps;
         }
         if (animResult < 0) {
-            (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                    PM_FOOTSTEPS_ANIM_IDLE, qtrue);
+            (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE, qtrue);
         }
         return;
     }
@@ -240,37 +206,31 @@ void PM_Footsteps(void)
     /* 0x3000bd9d..0x3000be3d: derive the input-direction movement amount and
      * publish the direction as animation condition 10 when an input axis exists. */
     movementAmountX87 = (WIDE_FLOAT)ps->speed;
-    direction = 0;
-    if (move->command.forwardmove != 0 && move->command.rightmove != 0) {
-        movementAmountX87 *=
-            (((WIDE_FLOAT)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L + 1.0L) *
-            0.5L;
-        if (move->command.forwardmove < 0) {
-            movementAmountX87 *=
-                ((WIDE_FLOAT)ps->backSpeedScale + 1.0L) * 0.5L;
-        }
-    } else if (move->command.forwardmove != 0) {
-        if (move->command.forwardmove < 0) {
+    if (move->command.forwardmove != 0) {
+        if (move->command.rightmove != 0) {
+            movementAmountX87 *= (((WIDE_FLOAT)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L + 1.0L) * 0.5L;
+            if (move->command.forwardmove < 0) {
+                movementAmountX87 *= ((WIDE_FLOAT)ps->backSpeedScale + 1.0L) * 0.5L;
+            }
+        } else if (move->command.forwardmove < 0) {
             movementAmountX87 *= (WIDE_FLOAT)ps->backSpeedScale;
         }
+        BG_UpdateConditionValue(ps->psClientNum, PM_FOOTSTEPS_CONDITION_DIRECTION, 0, qtrue);
     } else if (move->command.rightmove != 0) {
-        movementAmountX87 *=
-            ((WIDE_FLOAT)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L;
-        direction = (move->command.rightmove > 0) ? 2 : 1;
-    }
-
-    if (move->command.forwardmove != 0 || move->command.rightmove != 0) {
-        BG_UpdateConditionValue(ps->psClientNum,
-                                PM_FOOTSTEPS_CONDITION_DIRECTION,
-                                direction, qtrue);
+        movementAmountX87 *= ((WIDE_FLOAT)ps->strafeSpeedScale - 1.0L) * 0.75L + 1.0L;
+        if (move->command.rightmove > 0) {
+            BG_UpdateConditionValue(ps->psClientNum, PM_FOOTSTEPS_CONDITION_DIRECTION, 2, qtrue);
+        } else {
+            BG_UpdateConditionValue(ps->psClientNum, PM_FOOTSTEPS_CONDITION_DIRECTION, 1, qtrue);
+        }
     }
 
     /* The pmove pointer is retained across BG_UpdateConditionValue, but the
      * machine code reloads its player-state pointer before reading the scales. */
     ps = move->ps;
-    if ((flags & PMF_WALKING) != 0) {
+    if (flags & PMF_WALKING) {
         movementAmountX87 *= (WIDE_FLOAT)ps->walkSpeedScale;
-    } else if ((flags & PMF_SPRINTING) != 0) {
+    } else if (flags & PMF_SPRINTING) {
         movementAmountX87 *= (WIDE_FLOAT)ps->sprintSpeedScale;
     } else {
         movementAmountX87 *= (WIDE_FLOAT)ps->runSpeedScale;
@@ -281,13 +241,11 @@ void PM_Footsteps(void)
      * result from both falls back to the current stance's fixed scale. */
     lerp = PM_GetViewHeightLerp(ps->crouchViewHeight, ps->proneViewHeight);
     if (lerp != 0.0f) {
-        stanceScale = (1.0L - lerp) * (WIDE_FLOAT)ps->crouchSpeedScale +
-                      lerp * (WIDE_FLOAT)ps->proneSpeedScale;
+        stanceScale = (1.0L - lerp) * (WIDE_FLOAT)ps->crouchSpeedScale + lerp * (WIDE_FLOAT)ps->proneSpeedScale;
     } else {
         lerp = PM_GetViewHeightLerp(ps->proneViewHeight, ps->crouchViewHeight);
         if (lerp != 0.0f) {
-            stanceScale = (1.0L - lerp) * (WIDE_FLOAT)ps->proneSpeedScale +
-                          lerp * (WIDE_FLOAT)ps->crouchSpeedScale;
+            stanceScale = (1.0L - lerp) * (WIDE_FLOAT)ps->proneSpeedScale + lerp * (WIDE_FLOAT)ps->crouchSpeedScale;
         } else if (stance == EFFECTIVE_STANCE_PRONE) {
             stanceScale = (WIDE_FLOAT)ps->proneSpeedScale;
         } else if (stance == EFFECTIVE_STANCE_CROUCH) {
@@ -297,42 +255,35 @@ void PM_Footsteps(void)
         }
     }
 
-    bobRate = (WIDE_FLOAT)horizontalSpeed /
-              ((WIDE_FLOAT)movementAmount * stanceScale);
+    bobRate = (WIDE_FLOAT)horizontalSpeed / ((WIDE_FLOAT)movementAmount * stanceScale);
     if (stance == EFFECTIVE_STANCE_PRONE) {
-        if ((flags & PMF_WALKING) != 0) {
+        if (flags & PMF_WALKING) {
             bobRate *= PM_FOOTSTEPS_PRONE_WALK_BOB_SCALE;
         } else {
             bobRate *= PM_FOOTSTEPS_PRONE_RUN_BOB_SCALE;
         }
-        animCommand = (flags & PM_FOOTSTEPS_FLAG_ALT_COMMAND)
-                          ? PM_FOOTSTEPS_ANIM_PRONE_B
-                          : PM_FOOTSTEPS_ANIM_PRONE_A;
+        animCommand = (flags & PM_FOOTSTEPS_FLAG_ALT_COMMAND) ? PM_FOOTSTEPS_ANIM_PRONE_B : PM_FOOTSTEPS_ANIM_PRONE_A;
     } else if (stance == EFFECTIVE_STANCE_CROUCH) {
-        if ((flags & PMF_WALKING) != 0) {
+        if (flags & PMF_WALKING) {
             bobRate *= PM_FOOTSTEPS_CROUCH_WALK_BOB_SCALE;
         } else {
             bobRate *= PM_FOOTSTEPS_CROUCH_RUN_BOB_SCALE;
         }
-        if ((flags & PM_FOOTSTEPS_FLAG_ALT_COMMAND) != 0) {
-            animCommand = (flags & PMF_WALKING)
-                              ? PM_FOOTSTEPS_ANIM_CROUCH_B
-                              : PM_FOOTSTEPS_ANIM_CROUCH_D;
+        if (flags & PM_FOOTSTEPS_FLAG_ALT_COMMAND) {
+            animCommand = (flags & PMF_WALKING) ? PM_FOOTSTEPS_ANIM_CROUCH_B : PM_FOOTSTEPS_ANIM_CROUCH_D;
         } else {
-            animCommand = (flags & PMF_WALKING)
-                              ? PM_FOOTSTEPS_ANIM_CROUCH_A
-                              : PM_FOOTSTEPS_ANIM_CROUCH_C;
+            animCommand = (flags & PMF_WALKING) ? PM_FOOTSTEPS_ANIM_CROUCH_A : PM_FOOTSTEPS_ANIM_CROUCH_C;
         }
     } else {
-        if ((flags & PM_FOOTSTEPS_FLAG_ALT_COMMAND) != 0) {
-            if ((flags & PMF_WALKING) != 0) {
+        if (flags & PM_FOOTSTEPS_FLAG_ALT_COMMAND) {
+            if (flags & PMF_WALKING) {
                 bobRate *= PM_FOOTSTEPS_STAND_ALT_WALK_BOB_SCALE;
                 animCommand = PM_FOOTSTEPS_ANIM_STAND_B;
             } else {
                 bobRate *= PM_FOOTSTEPS_STAND_ALT_RUN_BOB_SCALE;
                 animCommand = PM_FOOTSTEPS_ANIM_STAND_D;
             }
-        } else if ((flags & PMF_WALKING) != 0) {
+        } else if (flags & PMF_WALKING) {
             bobRate *= PM_FOOTSTEPS_STAND_WALK_BOB_SCALE;
             animCommand = PM_FOOTSTEPS_ANIM_STAND_A;
         } else {
@@ -341,8 +292,7 @@ void PM_Footsteps(void)
         }
     }
 
-    animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                   animCommand, qtrue);
+    animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, animCommand, qtrue);
     animChanged = PM_ShouldMakeFootsteps();
 
     move = pm;
@@ -351,35 +301,28 @@ void PM_Footsteps(void)
     /* pml.msec and oldBobCycle enter via bare FILD/FIADD (0x3000bfd8/0x3000bff1)
      * -- no (float) casts. (bobRate itself is a register-carried cluster; see the
      * file note.) */
-    ps->bobCycle = coduo_fp_to_i32_extended(pml.msec * bobRate +
-                          oldBobCycle) & PM_FOOTSTEPS_BOB_MASK;
+    ps->bobCycle = coduo_fp_to_i32_extended(pml.msec * bobRate + oldBobCycle) & PM_FOOTSTEPS_BOB_MASK;
 
     if (move->command.forwardmove == 0 && move->command.rightmove == 0) {
         if (horizontalSpeed > PM_FOOTSTEPS_NO_INPUT_SPEED_LIMIT) {
             return;
         }
         if (ps->viewHeightTarget == ps->proneViewHeight) {
-            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                           PM_FOOTSTEPS_ANIM_IDLE_PRONE,
-                                           qtrue);
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE_PRONE, qtrue);
             move = pm;
             ps = move->ps;
         } else if (ps->viewHeightTarget == ps->crouchViewHeight) {
-            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                           PM_FOOTSTEPS_ANIM_IDLE_CROUCH,
-                                           qtrue);
+            animResult = BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE_CROUCH, qtrue);
             move = pm;
             ps = move->ps;
         }
         if (animResult < 0) {
-            (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                    PM_FOOTSTEPS_ANIM_IDLE, qtrue);
+            (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE, qtrue);
         }
         return;
     }
     if (animResult < 0) {
-        (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY,
-                                PM_FOOTSTEPS_ANIM_IDLE, qtrue);
+        (void)BG_AnimScriptAnimation(ps, PM_FOOTSTEPS_ANIM_CATEGORY, PM_FOOTSTEPS_ANIM_IDLE, qtrue);
         move = pm;
         ps = move->ps;
     }

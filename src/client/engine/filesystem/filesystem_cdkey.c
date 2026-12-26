@@ -52,25 +52,22 @@ void Com_ResetCDKeyToDefault(void)
  * the 21-byte REG_SZ value from HKLM. */
 void Com_ReadCDKey(void)
 {
-    char record[COM_WINDOWS_CDKEY_RECORD_BYTES];
+    HKEY hkey;
+    DWORD size;
+    DWORD type;
+    char buffer[COM_WINDOWS_CDKEY_RECORD_BYTES];
     qboolean readSucceeded = qfalse;
-    HKEY keyHandle;
 
-    if (RegOpenKeyExA(
-            HKEY_LOCAL_MACHINE, comCdKeyRegistryPath, 0,
-            KEY_QUERY_VALUE | COM_WINDOWS_CDKEY_REGISTRY_VIEW,
-            &keyHandle) == ERROR_SUCCESS) {
-        DWORD valueType = REG_SZ;
-        DWORD recordSize = sizeof(record);
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, comCdKeyRegistryPath, 0, KEY_QUERY_VALUE | COM_WINDOWS_CDKEY_REGISTRY_VIEW,
+                      &hkey) == ERROR_SUCCESS) {
+        type = REG_SZ;
+        size = sizeof(buffer);
 
-        if (RegQueryValueExA(
-                keyHandle, comCdKeyRegistryValue, NULL,
-                &valueType, (BYTE *)record,
-                &recordSize) == ERROR_SUCCESS &&
-            recordSize == sizeof(record)) {
+        if (RegQueryValueExA(hkey, comCdKeyRegistryValue, NULL, &type, (BYTE *)buffer, &size) == ERROR_SUCCESS &&
+            size == sizeof(buffer)) {
             readSucceeded = qtrue;
         }
-        RegCloseKey(keyHandle);
+        RegCloseKey(hkey);
     }
 
     if (readSucceeded == qfalse) {
@@ -78,16 +75,13 @@ void Com_ReadCDKey(void)
         return;
     }
 
-    memcpy(&cl_cdkey[CL_PRIMARY_CDKEY_OFFSET],
-           record, CL_CDKEY_PART_SIZE);
+    memcpy(&cl_cdkey[CL_PRIMARY_CDKEY_OFFSET], buffer, CL_CDKEY_PART_SIZE);
     cl_cdkey[CL_UNIQUE_MOD_CDKEY_OFFSET] = '\0';
-    memcpy(&cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET],
-           &record[CL_CDKEY_PART_SIZE], CL_CDKEY_CHECKSUM_SIZE);
+    memcpy(&cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET], &buffer[CL_CDKEY_PART_SIZE], CL_CDKEY_CHECKSUM_SIZE);
     cl_cdkeyChecksums[CL_UNIQUE_MOD_CDKEY_CHECKSUM_OFFSET] = '\0';
 
-    if (CL_CDKeyValidate(
-            &cl_cdkey[CL_PRIMARY_CDKEY_OFFSET],
-            &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET]) == qfalse) {
+    if (CL_CDKeyValidate(&cl_cdkey[CL_PRIMARY_CDKEY_OFFSET],
+                         &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET]) == qfalse) {
         Com_ResetCDKeyToDefault();
     }
 }
@@ -99,34 +93,26 @@ void Com_ReadCDKey(void)
  * four checksum bytes, and a final NUL. */
 void Com_WriteCDKey(void)
 {
-    if (CL_CDKeyValidate(
-            &cl_cdkey[CL_PRIMARY_CDKEY_OFFSET],
-            &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET]) == qfalse) {
+    HKEY hkey;
+    char buffer[COM_WINDOWS_CDKEY_RECORD_BYTES];
+    DWORD disposition;
+
+    if (CL_CDKeyValidate(&cl_cdkey[CL_PRIMARY_CDKEY_OFFSET],
+                         &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET]) == qfalse) {
         Com_ResetCDKeyToDefault();
         return;
     }
 
-    char record[COM_WINDOWS_CDKEY_RECORD_BYTES];
-    memcpy(record, &cl_cdkey[CL_PRIMARY_CDKEY_OFFSET],
-           CL_CDKEY_PART_SIZE);
-    memcpy(&record[CL_CDKEY_PART_SIZE],
-           &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET],
-           CL_CDKEY_CHECKSUM_SIZE);
-    record[COM_WINDOWS_CDKEY_RECORD_BYTES - 1] = '\0';
+    memcpy(buffer, &cl_cdkey[CL_PRIMARY_CDKEY_OFFSET], CL_CDKEY_PART_SIZE);
+    memcpy(&buffer[CL_CDKEY_PART_SIZE], &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET], CL_CDKEY_CHECKSUM_SIZE);
+    buffer[COM_WINDOWS_CDKEY_RECORD_BYTES - 1] = '\0';
 
-    HKEY keyHandle;
-    DWORD disposition;
-    if (RegCreateKeyExA(
-            HKEY_LOCAL_MACHINE, comCdKeyRegistryPath, 0, NULL,
-            REG_OPTION_NON_VOLATILE,
-            KEY_WRITE | COM_WINDOWS_CDKEY_REGISTRY_VIEW,
-            NULL, &keyHandle, &disposition) != ERROR_SUCCESS) {
+    if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, comCdKeyRegistryPath, 0, NULL, REG_OPTION_NON_VOLATILE,
+                        KEY_WRITE | COM_WINDOWS_CDKEY_REGISTRY_VIEW, NULL, &hkey, &disposition) != ERROR_SUCCESS) {
         return;
     }
-    (void)RegSetValueExA(
-        keyHandle, comCdKeyRegistryValue, 0, REG_SZ,
-        (const BYTE *)record, sizeof(record));
-    RegCloseKey(keyHandle);
+    (void)RegSetValueExA(hkey, comCdKeyRegistryValue, 0, REG_SZ, (const BYTE *)buffer, sizeof(buffer));
+    RegCloseKey(hkey);
 }
 
 #else

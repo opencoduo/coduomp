@@ -82,17 +82,14 @@ void SV_GetUsercmd(int32_t clientNum, usercmd_t *command)
 void SV_SetUserinfo(int32_t clientNum, const char *userinfo)
 {
     if (clientNum < 0 || clientNum >= sv_maxclients->integer) {
-        Com_Error(ERR_DROP,
-                  "\x15" "SV_SetUserinfo: bad index %i\n", clientNum);
+        Com_Error(ERR_DROP, "\x15" "SV_SetUserinfo: bad index %i\n", clientNum);
     }
     if (userinfo == NULL) {
         userinfo = "";
     }
 
-    client_t *const client = &svs.clients[clientNum];
-    Q_strncpyz(client->userinfo, userinfo, sizeof(client->userinfo));
-    Q_strncpyz(client->name, Info_ValueForKey(userinfo, "name"),
-               sizeof(client->name));
+    Q_strncpyz(svs.clients[clientNum].userinfo, userinfo, sizeof(svs.clients[clientNum].userinfo));
+    Q_strncpyz(svs.clients[clientNum].name, Info_ValueForKey(userinfo, "name"), sizeof(svs.clients[clientNum].name));
 }
 
 void SV_GetUserinfo(int32_t clientNum, char *buffer, int32_t bufferSize)

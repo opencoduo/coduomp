@@ -89,30 +89,26 @@ PARSE_ITEM_STRING(ItemParse_cvarTest, cvarTest)
 // Source RVA: 0x30058f10
 qboolean ItemParse_focusSound(itemDef_t *item, int handle)
 {
-    const char *name;
-    const char *soundName;
-    displayContextDef_t *display;
+    const char *temp;
 
-    if (!PC_String_Parse(handle, &name)) return qfalse;
-    soundName = name;
-    display = DC;
-    item->focusSound = display->registerAsset(soundName);
+    if (!PC_String_Parse(handle, &temp)) {
+        return qfalse;
+    }
+    item->focusSound = DC->registerAsset(temp);
     return qtrue;
 }
 
 // Source RVA: 0x30059010
 qboolean ItemParse_asset_model(itemDef_t *item, int handle)
 {
-    const char *name;
+    const char *temp;
 
     Item_ValidateTypeData(item, handle);
-    if (!PC_String_Parse(handle, &name)) return qfalse;
-    if (item->asset == 0) {
-        int32_t loadMode = item->loadMode;
-        const char *modelName = name;
-        displayContextDef_t *display = DC;
-
-        item->asset = display->registerModel(modelName, loadMode);
+    if (!PC_String_Parse(handle, &temp)) {
+        return qfalse;
+    }
+    if (!item->asset) {
+        item->asset = DC->registerModel(temp, item->loadMode);
     }
     return qtrue;
 }
@@ -120,26 +116,22 @@ qboolean ItemParse_asset_model(itemDef_t *item, int handle)
 // Source RVA: 0x30059070
 qboolean ItemParse_asset_shader(itemDef_t *item, int handle)
 {
-    const char *name;
+    const char *temp;
 
-    if (!PC_String_Parse(handle, &name)) return qfalse;
-    {
-        int32_t loadMode = item->loadMode;
-        const char *shaderName = name;
-        displayContextDef_t *display = DC;
-
-        item->asset = display->registerShaderNoMip(shaderName, loadMode);
+    if (!PC_String_Parse(handle, &temp)) {
+        return qfalse;
     }
+    item->asset = DC->registerShaderNoMip(temp, item->loadMode);
     return qtrue;
 }
 
 // Source RVA: 0x30059370
 qboolean ItemParse_rect(itemDef_t *item, int handle)
 {
-    return PC_Float_Parse(handle, &item->window.rectClient.x) &&
-           PC_Float_Parse(handle, &item->window.rectClient.y) &&
-           PC_Float_Parse(handle, &item->window.rectClient.w) &&
-           PC_Float_Parse(handle, &item->window.rectClient.h);
+    if (!PC_Rect_Parse(handle, &item->window.rectClient)) {
+        return qfalse;
+    }
+    return qtrue;
 }
 
 // Source RVA: 0x30059780
@@ -176,17 +168,21 @@ qboolean ItemParse_ownerdraw(itemDef_t *item, int handle)
 // Source RVA: 0x300590b0
 qboolean ItemParse_model_origin(itemDef_t *item, int handle)
 {
+    modelDef_t *modelPtr;
+
     Item_ValidateTypeData(item, handle);
-    if (item->typeValidated != ITEM_TYPE_MODEL &&
-        item->typeValidated != ITEM_TYPE_MENUMODEL) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_MODEL, or ITEM_TYPE_MENUMODEL\n");
+    modelPtr = Item_GetModelDef(item);
+    if (!modelPtr) {
         return qfalse;
     }
-    modelDef_t *model = (modelDef_t *)item->typeData;
-    if (model == NULL) return qfalse;
-    return PC_Float_Parse(handle, &model->origin[0]) &&
-           PC_Float_Parse(handle, &model->origin[1]) &&
-           PC_Float_Parse(handle, &model->origin[2]);
+    if (PC_Float_Parse(handle, &modelPtr->origin[0])) {
+        if (PC_Float_Parse(handle, &modelPtr->origin[1])) {
+            if (PC_Float_Parse(handle, &modelPtr->origin[2])) {
+                return qtrue;
+            }
+        }
+    }
+    return qfalse;
 }
 
 // Source RVA: 0x30059130
@@ -203,14 +199,16 @@ PARSE_MODEL_FIELD(ItemParse_model_angle, PC_Int_Parse, angle)
 // Source RVA: 0x30059440
 qboolean ItemParse_notselectable(itemDef_t *item, int handle)
 {
+    listBoxDef_t *listPtr;
+
     Item_ValidateTypeData(item, handle);
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
+    listPtr = Item_GetListBoxDef(item);
+    if (!listPtr) {
         return qfalse;
     }
-    listBoxDef_t *list = (listBoxDef_t *)item->typeData;
-    if (list == NULL) return qfalse;
-    if (item->type == ITEM_TYPE_LISTBOX) list->notselectable = qtrue;
+    if (item->type == ITEM_TYPE_LISTBOX) {
+        listPtr->notselectable = qtrue;
+    }
     return qtrue;
 }
 
@@ -240,14 +238,14 @@ PARSE_LISTBOX_FIELD(ItemParse_elementwidth, PC_Float_Parse, elementWidth)
 // Source RVA: 0x300595a0
 qboolean ItemParse_elementheight(itemDef_t *item, int handle)
 {
+    listBoxDef_t *listPtr;
+
     Item_ValidateTypeData(item, handle);
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
+    listPtr = Item_GetListBoxDef(item);
+    if (!listPtr) {
         return qfalse;
     }
-    listBoxDef_t *list = (listBoxDef_t *)item->typeData;
-    if (list == NULL) return qfalse;
-    return PC_Float_Parse(handle, &list->elementHeight) != 0;
+    return PC_Float_Parse(handle, &listPtr->elementHeight) != 0;
 }
 #undef PARSE_LISTBOX_FIELD
 
@@ -260,25 +258,32 @@ qboolean ItemParse_elementheight(itemDef_t *item, int handle)
 // item with no typeData carrying an elementtype line wrongly printed the error.
 qboolean ItemParse_elementtype(itemDef_t *item, int handle)
 {
+    listBoxDef_t *list;
     Item_ValidateTypeData(item, handle);
     if (item->typeData == NULL) return qfalse;
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-        return qfalse;
-    }
-    listBoxDef_t *list = (listBoxDef_t *)item->typeData;
+    list = Item_GetListBoxDef(item);
+    if (list == NULL) return qfalse;
     return PC_Int_Parse(handle, &list->elementStyle) != 0;
 }
 
 // Source RVA: 0x30059c60
 qboolean ItemParse_maxChars(itemDef_t *item, int handle)
 {
-    int value;
+    editFieldDef_t *editPtr;
+    int maxChars;
+
     Item_ValidateTypeData(item, handle);
-    if (item->typeData == NULL || !PC_Int_Parse(handle, &value)) return qfalse;
-    editFieldDef_t *edit = (editFieldDef_t *)Item_GetEditFieldDef(item);
-    if (edit == NULL) return qfalse;
-    edit->maxChars = value;
+    if (!item->typeData) {
+        return qfalse;
+    }
+    if (!PC_Int_Parse(handle, &maxChars)) {
+        return qfalse;
+    }
+    editPtr = Item_GetEditFieldDef(item);
+    if (!editPtr) {
+        return qfalse;
+    }
+    editPtr->maxChars = maxChars;
     return qtrue;
 }
 
@@ -296,51 +301,56 @@ qboolean Item_Parse_maxCharsGotoNext(itemDef_t *item, int handle)
 // Source RVA: 0x30059d20
 qboolean ItemParse_maxPaintChars(itemDef_t *item, int handle)
 {
-    int value;
+    editFieldDef_t *editPtr;
+    int maxChars;
+
     Item_ValidateTypeData(item, handle);
-    if (item->typeData == NULL || !PC_Int_Parse(handle, &value)) return qfalse;
-    editFieldDef_t *edit = (editFieldDef_t *)Item_GetEditFieldDef(item);
-    if (edit == NULL) return qfalse;
-    edit->maxPaintChars = value;
+    if (!item->typeData) {
+        return qfalse;
+    }
+    if (!PC_Int_Parse(handle, &maxChars)) {
+        return qfalse;
+    }
+    editPtr = Item_GetEditFieldDef(item);
+    if (!editPtr) {
+        return qfalse;
+    }
+    editPtr->maxPaintChars = maxChars;
     return qtrue;
 }
 
 // Source RVA: 0x30059a40
 qboolean ItemParse_doubleClick(itemDef_t *item, int handle)
 {
+    listBoxDef_t *list;
     Item_ValidateTypeData(item, handle);
     if (item->typeData == NULL) return qfalse;
-    if (item->typeValidated != ITEM_TYPE_LISTBOX) {
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_LISTBOX\n");
-        return qfalse;
-    }
-    listBoxDef_t *list = (listBoxDef_t *)item->typeData;
+    list = Item_GetListBoxDef(item);
+    if (list == NULL) return qfalse;
     return PC_Script_Parse(handle, &list->doubleClick) != 0;
 }
 
 // Source RVA: 0x30059be0
 qboolean ItemParse_cvar(itemDef_t *item, int handle)
 {
+    editFieldDef_t *editPtr;
+
     Item_ValidateTypeData(item, handle);
-    if (!PC_String_Parse(handle, &item->cvar)) return qfalse;
-    if (item->typeData != NULL) {
-        /* 0x30059c15-3b: INLINE typeValidated check with NO print. Item_GetEditFieldDef
-         * is reached only for an edit-field-family type (or the fall-through TEXT/0);
-         * any OTHER nonzero type is skipped SILENTLY (test eax,eax / jne 0x30059c51).
-         * A prior pass called Item_GetEditFieldDef unconditionally, which itself prints
-         * "Expecting type: ITEM_TYPE_EDITFIELD" for a listbox/model item that carries a
-         * cvar. The binary also does not null-check the result (0x30059c44 uses it
-         * directly), since a valid type with typeData != NULL always returns typeData. */
-        int32_t tv = item->typeValidated;
-        if (tv == ITEM_TYPE_TEXT || tv == ITEM_TYPE_EDITFIELD ||
-            tv == ITEM_TYPE_NUMERICFIELD || tv == ITEM_TYPE_SLIDER ||
-            tv == ITEM_TYPE_YESNO || tv == ITEM_TYPE_BIND ||
-            tv == ITEM_TYPE_UPREDITFIELD) {
-            editFieldDef_t *edit = (editFieldDef_t *)Item_GetEditFieldDef(item);
-            edit->minVal = -1.0f;
-            edit->maxVal = -1.0f;
-            edit->defVal = -1.0f;
-        }
+    if (!PC_String_Parse(handle, &item->cvar)) {
+        return qfalse;
+    }
+    /* 0x30059c15-3b: INLINE typeValidated check (Item_IsEditFieldDef) with NO print.
+     * Item_GetEditFieldDef is reached only for an edit-field-family type (or the
+     * fall-through TEXT/0); any OTHER nonzero type is skipped SILENTLY (test eax,eax /
+     * jne 0x30059c51). A prior pass called Item_GetEditFieldDef unconditionally, which
+     * itself prints "Expecting type: ITEM_TYPE_EDITFIELD" for a listbox/model item that
+     * carries a cvar. The binary also does not null-check the result (0x30059c44 uses it
+     * directly), since a valid type with typeData != NULL always returns typeData. */
+    if (item->typeData && Item_IsEditFieldDef(item)) {
+        editPtr = Item_GetEditFieldDef(item);
+        editPtr->minVal = -1.0f;
+        editPtr->maxVal = -1.0f;
+        editPtr->defVal = -1.0f;
     }
     return qtrue;
 }
@@ -348,9 +358,10 @@ qboolean ItemParse_cvar(itemDef_t *item, int handle)
 // Source RVA: 0x30059d70
 qboolean ItemParse_cvarFloat(itemDef_t *item, int handle)
 {
+    editFieldDef_t *edit;
     Item_ValidateTypeData(item, handle);
     if (item->typeData == NULL) return qfalse;
-    editFieldDef_t *edit = (editFieldDef_t *)Item_GetEditFieldDef(item);
+    edit = (editFieldDef_t *)Item_GetEditFieldDef(item);
     if (edit == NULL) return qfalse;
     return PC_String_Parse(handle, &item->cvar) &&
            PC_Float_Parse(handle, &edit->defVal) &&
@@ -375,58 +386,70 @@ qboolean ItemParse_ownerdrawFlag(itemDef_t *item, int handle)
 // Source RVA: 0x3005a210
 qboolean ItemParse_enableCvar(itemDef_t *item, int handle)
 {
-    if (!PC_Script_Parse(handle, &item->enableCvar)) return qfalse;
-    item->cvarFlags = ITEM_CVAR_ENABLE;
-    return qtrue;
+    if (PC_Script_Parse(handle, &item->enableCvar)) {
+        item->cvarFlags = ITEM_CVAR_ENABLE;
+        return qtrue;
+    }
+    return qfalse;
 }
 
 // Source RVA: 0x3005a240
 qboolean ItemParse_disableCvar(itemDef_t *item, int handle)
 {
-    if (!PC_Script_Parse(handle, &item->enableCvar)) return qfalse;
-    item->cvarFlags = ITEM_CVAR_DISABLE;
-    return qtrue;
+    if (PC_Script_Parse(handle, &item->enableCvar)) {
+        item->cvarFlags = ITEM_CVAR_DISABLE;
+        return qtrue;
+    }
+    return qfalse;
 }
 
 // Source RVA: 0x3005a280
 qboolean ItemParse_showCvar(itemDef_t *item, int handle)
 {
-    if (!PC_Script_Parse(handle, &item->enableCvar)) return qfalse;
-    item->cvarFlags = ITEM_CVAR_SHOW;
-    return qtrue;
+    if (PC_Script_Parse(handle, &item->enableCvar)) {
+        item->cvarFlags = ITEM_CVAR_SHOW;
+        return qtrue;
+    }
+    return qfalse;
 }
 
 // Source RVA: 0x3005a2c0
 qboolean ItemParse_hideCvar(itemDef_t *item, int handle)
 {
-    if (!PC_Script_Parse(handle, &item->enableCvar)) return qfalse;
-    item->cvarFlags = ITEM_CVAR_HIDE;
-    return qtrue;
+    if (PC_Script_Parse(handle, &item->enableCvar)) {
+        item->cvarFlags = ITEM_CVAR_HIDE;
+        return qtrue;
+    }
+    return qfalse;
 }
 
 // Source RVA: 0x300598c0
 qboolean ItemParse_backcolor(itemDef_t *item, int handle)
 {
-    float *color = item->window.backColor;
+    int i;
+    float f;
 
-    for (int component = 0; component < 4; ++component) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x300598e2..e6 copies the parsed scalar with a raw dword MOV. */
-        memcpy(&color[component], &value, sizeof(value));
+        memcpy(&item->window.backColor[i], &f, sizeof(f));
     }
     return qtrue;
 }
 // Source RVA: 0x30059970
 qboolean ItemParse_bordercolor(itemDef_t *item, int handle)
 {
-    float *color = item->window.borderColor;
+    int i;
+    float f;
 
-    for (int component = 0; component < 4; ++component) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x30059992..96 copies the parsed scalar with a raw dword MOV. */
-        memcpy(&color[component], &value, sizeof(value));
+        memcpy(&item->window.borderColor[i], &f, sizeof(f));
     }
     return qtrue;
 }
@@ -436,13 +459,15 @@ qboolean ItemParse_outlinecolor(itemDef_t *item, int handle) { return PC_Color_P
 // Source RVA: 0x30059910
 qboolean ItemParse_forecolor(itemDef_t *item, int handle)
 {
-    float *color = item->window.foreColor;
+    int i;
+    float f;
 
-    for (int i = 0; i < 4; ++i) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x3005992f..33 copies the local with a raw dword MOV before the flag. */
-        memcpy(&color[i], &value, sizeof(value));
+        memcpy(&item->window.foreColor[i], &f, sizeof(f));
         item->window.flags |= WINDOW_FORECOLORSET;
     }
     return qtrue;
@@ -451,11 +476,13 @@ qboolean ItemParse_forecolor(itemDef_t *item, int handle)
 // Source RVA: 0x300599e0
 qboolean ItemParse_background(itemDef_t *item, int handle)
 {
-    const char *name;
-    if (!PC_String_Parse(handle, &name)) return qfalse;
-    const int32_t loadMode = item->loadMode;                 /* 0x300599fa */
-    displayContextDef_t *context = DC;                     /* 0x30059a04 */
-    item->window.background = context->registerShaderNoMip(name, loadMode);
+    const char *temp;
+
+    if (!PC_String_Parse(handle, &temp)) {
+        return qfalse;
+    }
+    /* loadMode load: 0x300599fa; DC load: 0x30059a04 */
+    item->window.background = DC->registerShaderNoMip(temp, item->loadMode);
     return qtrue;
 }
 
@@ -504,52 +531,60 @@ PARSE_MENU_INT(MenuParse_fadeCycle, fadeCycle)
 // Source RVA: 0x3005a6f0
 qboolean MenuParse_backcolor(menuDef_t *menu, int handle)
 {
-    float *color = menu->window.backColor;
+    int i;
+    float f;
 
-    for (int component = 0; component < 4; ++component) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x3005a711..0x3005a715: copy the parsed scalar as one raw dword. */
-        memcpy(&color[component], &value, sizeof(value));
+        memcpy(&menu->window.backColor[i], &f, sizeof(f));
     }
     return qtrue;
 }
 // Source RVA: 0x3005a7a0
 qboolean MenuParse_bordercolor(menuDef_t *menu, int handle)
 {
-    float *color = menu->window.borderColor;
+    int i;
+    float f;
 
-    for (int component = 0; component < 4; ++component) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x3005a7c1..0x3005a7c5: copy the parsed scalar as one raw dword. */
-        memcpy(&color[component], &value, sizeof(value));
+        memcpy(&menu->window.borderColor[i], &f, sizeof(f));
     }
     return qtrue;
 }
 // Source RVA: 0x3005a7f0
 qboolean MenuParse_focuscolor(menuDef_t *menu, int handle)
 {
-    float *color = menu->focusColor;
+    int i;
+    float f;
 
-    for (int component = 0; component < 4; ++component) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x3005a811..0x3005a815: copy the parsed scalar as one raw dword. */
-        memcpy(&color[component], &value, sizeof(value));
+        memcpy(&menu->focusColor[i], &f, sizeof(f));
     }
     return qtrue;
 }
 // Source RVA: 0x3005a840
 qboolean MenuParse_disablecolor(menuDef_t *menu, int handle)
 {
-    float *color = menu->disableColor;
+    int i;
+    float f;
 
-    for (int component = 0; component < 4; ++component) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x3005a861..0x3005a865: copy the parsed scalar as one raw dword. */
-        memcpy(&color[component], &value, sizeof(value));
+        memcpy(&menu->disableColor[i], &f, sizeof(f));
     }
     return qtrue;
 }
@@ -559,13 +594,15 @@ qboolean MenuParse_outlinecolor(menuDef_t *menu, int handle) { return PC_Color_P
 // Source RVA: 0x3005a740
 qboolean MenuParse_forecolor(menuDef_t *menu, int handle)
 {
-    float *color = menu->window.foreColor;
+    int i;
+    float f;
 
-    for (int i = 0; i < 4; ++i) {
-        float value;
-        if (!PC_Float_Parse(handle, &value)) return qfalse;
+    for (i = 0; i < 4; i++) {
+        if (!PC_Float_Parse(handle, &f)) {
+            return qfalse;
+        }
         /* 0x3005a75f..0x3005a763: the flag store follows this raw dword copy. */
-        memcpy(&color[i], &value, sizeof(value));
+        memcpy(&menu->window.foreColor[i], &f, sizeof(f));
         menu->window.flags |= WINDOW_FORECOLORSET;
     }
     return qtrue;
@@ -574,21 +611,23 @@ qboolean MenuParse_forecolor(menuDef_t *menu, int handle)
 // Source RVA: 0x3005a8b0
 qboolean MenuParse_background(menuDef_t *menu, int handle)
 {
-    const char *name;
-    if (!PC_String_Parse(handle, &name)) return qfalse;
-    const int32_t loadMode = menu->loadMode;                 /* 0x3005a8ca */
-    displayContextDef_t *context = DC;                     /* 0x3005a8d4 */
-    menu->window.background = context->registerShaderNoMip(name, loadMode);
+    const char *temp;
+
+    if (!PC_String_Parse(handle, &temp)) {
+        return qfalse;
+    }
+    /* loadMode load: 0x3005a8ca; DC load: 0x3005a8d4 */
+    menu->window.background = DC->registerShaderNoMip(temp, menu->loadMode);
     return qtrue;
 }
 
 // Source RVA: 0x3005a590
 qboolean MenuParse_rect(menuDef_t *menu, int handle)
 {
-    return PC_Float_Parse(handle, &menu->window.rect.x) &&
-           PC_Float_Parse(handle, &menu->window.rect.y) &&
-           PC_Float_Parse(handle, &menu->window.rect.w) &&
-           PC_Float_Parse(handle, &menu->window.rect.h);
+    if (!PC_Rect_Parse(handle, &menu->window.rect)) {
+        return qfalse;
+    }
+    return qtrue;
 }
 
 // Source RVA: 0x3005a910

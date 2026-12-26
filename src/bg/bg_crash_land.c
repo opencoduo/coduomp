@@ -67,6 +67,7 @@ void PM_CrashLand(void)
      * locals do not introduce stores absent from the DLL. */
     WIDE_FLOAT landingVelocity;
     float fallHeight;
+    float speedScale;
     int32_t fallDamage = 0;
     int32_t landingEventParm = 0;
 
@@ -84,35 +85,23 @@ void PM_CrashLand(void)
     previousVerticalVelocity = pml.previousVelocity[2];
     const WIDE_FLOAT gravityWide = (WIDE_FLOAT)ps->gravity;
     const WIDE_FLOAT negativeGravity = -gravityWide;
-    const WIDE_FLOAT halfNegativeGravity =
-        0.5L * negativeGravity;
-    const WIDE_FLOAT previousVelocityRegister =
-        (WIDE_FLOAT)previousVerticalVelocity;
-    const WIDE_FLOAT fallDistance =
-        (WIDE_FLOAT)pml.previousOrigin[2] -
-        (WIDE_FLOAT)ps->psOrigin[2];
-    const WIDE_FLOAT discriminant =
-        previousVelocityRegister * previousVelocityRegister -
-        (fallDistance * halfNegativeGravity) * 4.0L;
+    const WIDE_FLOAT halfNegativeGravity = 0.5L * negativeGravity;
+    const WIDE_FLOAT previousVelocityRegister = (WIDE_FLOAT)previousVerticalVelocity;
+    const WIDE_FLOAT fallDistance = (WIDE_FLOAT)pml.previousOrigin[2] - (WIDE_FLOAT)ps->psOrigin[2];
+    const WIDE_FLOAT discriminant = previousVelocityRegister * previousVelocityRegister - (fallDistance * halfNegativeGravity) * 4.0L;
 
     gravity = (float)gravityWide;
     if (discriminant < 0.0L) {
         return;
     }
 
-    const WIDE_FLOAT impactTime =
-        (-previousVelocityRegister - coduo_x87_sqrtl(discriminant)) /
-        (halfNegativeGravity + halfNegativeGravity);
-    landingVelocity =
-        -(previousVelocityRegister + impactTime * negativeGravity);
+    const WIDE_FLOAT impactTime = (-previousVelocityRegister - coduo_x87_sqrtl(discriminant)) / (halfNegativeGravity + halfNegativeGravity);
+    landingVelocity = -(previousVelocityRegister + impactTime * negativeGravity);
     /* 0x30009daf reloads the rounded FST copy of gravity for this denominator. */
-    fallHeight =
-        (float)((landingVelocity * landingVelocity) /
-                (2.0L * (WIDE_FLOAT)gravity));
+    fallHeight = (float)((landingVelocity * landingVelocity) / (2.0L * (WIDE_FLOAT)gravity));
 
     if (move->debugMove != 0) {
-        Com_Printf("landing vel: %.1f fall height: %.1f\n",
-                   (double)landingVelocity, (double)fallHeight);
+        Com_Printf("landing vel: %.1f fall height: %.1f\n", (double)landingVelocity, (double)fallHeight);
         move = pm;
     }
 
@@ -124,14 +113,11 @@ void PM_CrashLand(void)
     float maxHeight = bg_fallDamageMaxHeight.value;
     float minHeightForRange = bg_fallDamageMinHeight.value;
     if (maxHeight <= minHeightForRange || bg_fallDamageMinHeight.value < 0.0f) {
-        BG_PM_FALL_DAMAGE_WARNING("bg_fallDamageMaxHeight and bg_fallDamageMinHeight "
-                                  "have bad values\n");
+        BG_PM_FALL_DAMAGE_WARNING("bg_fallDamageMaxHeight and bg_fallDamageMinHeight have bad values\n");
         move = pm;
     } else {
         float minHeightForFall = bg_fallDamageMinHeight.value;
-        if (!(fallHeight <= minHeightForFall) &&
-            ((uint8_t)pml.groundTrace.surfaceFlags &
-             SURF_NODAMAGE) == 0) {
+        if (!(fallHeight <= minHeightForFall) && ((uint8_t)pml.groundTrace.surfaceFlags & SURF_NODAMAGE) == 0) {
             playerState_t *damagePs = move->ps;
             if (damagePs->pmType < PM_TYPE_DEAD) {
                 float maxHeightForCap = bg_fallDamageMaxHeight.value;
@@ -139,17 +125,11 @@ void PM_CrashLand(void)
                     fallDamage = 100;
                 } else {
                     float minHeightForNumerator = bg_fallDamageMinHeight.value;
-                    WIDE_FLOAT numerator =
-                        (WIDE_FLOAT)fallHeight - minHeightForNumerator;
-                    float maxHeightForDenominator =
-                        bg_fallDamageMaxHeight.value;
-                    float minHeightForDenominator =
-                        bg_fallDamageMinHeight.value;
-                    WIDE_FLOAT denominator =
-                        (WIDE_FLOAT)maxHeightForDenominator
-                        - minHeightForDenominator;
-                    fallDamage = coduo_fp_to_i32_extended(
-                        numerator / denominator * PM_CRASH_DAMAGE_SCALE);
+                    WIDE_FLOAT numerator = (WIDE_FLOAT)fallHeight - minHeightForNumerator;
+                    float maxHeightForDenominator = bg_fallDamageMaxHeight.value;
+                    float minHeightForDenominator = bg_fallDamageMinHeight.value;
+                    WIDE_FLOAT denominator = (WIDE_FLOAT)maxHeightForDenominator - minHeightForDenominator;
+                    fallDamage = coduo_fp_to_i32_extended(numerator / denominator * PM_CRASH_DAMAGE_SCALE);
                     if (fallDamage < 0) {
                         fallDamage = 0;
                     } else if (fallDamage > 100) {
@@ -163,19 +143,15 @@ void PM_CrashLand(void)
     /* 0x30009e8b..0x30009ea3: waist-deep water halves and re-rounds damage. */
     if (move->waterlevel == PM_CRASH_WATERLEVEL_TWO) {
         /* fallDamage enters via bare FILD (0x30009e94) -- no (float) cast. */
-        fallDamage = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)fallDamage *
-            (WIDE_FLOAT)PM_CRASH_WATERLEVEL_TWO_SCALE);
+        fallDamage = coduo_fp_to_i32_extended((WIDE_FLOAT)fallDamage * (WIDE_FLOAT)PM_CRASH_WATERLEVEL_TWO_SCALE);
     }
 
     /* 0x30009ea5..0x30009ee7: derive the capped landing-event parameter. */
     if (!(fallHeight <= PM_CRASH_EVENT_HEIGHT_BASE)) {
         landingEventParm = coduo_fp_to_i32_extended(
-            (((WIDE_FLOAT)fallHeight -
-              (WIDE_FLOAT)PM_CRASH_EVENT_HEIGHT_BASE) *
-                 (WIDE_FLOAT)PM_CRASH_EVENT_HEIGHT_SCALE +
-             (WIDE_FLOAT)PM_CRASH_EVENT_PARM_BIAS) *
-            (WIDE_FLOAT)PM_CRASH_EVENT_PARM_SCALE);
+            (((WIDE_FLOAT)fallHeight - (WIDE_FLOAT)PM_CRASH_EVENT_HEIGHT_BASE) * (WIDE_FLOAT)PM_CRASH_EVENT_HEIGHT_SCALE
+             + (WIDE_FLOAT)PM_CRASH_EVENT_PARM_BIAS)
+            * (WIDE_FLOAT)PM_CRASH_EVENT_PARM_SCALE);
         if (landingEventParm > PM_CRASH_EVENT_PARM_MAX) {
             landingEventParm = PM_CRASH_EVENT_PARM_MAX;
         }
@@ -190,8 +166,7 @@ void PM_CrashLand(void)
         if (landingAnimPs->legsTimer == 0) {
             /* Linux retains this source-level call. Both Windows optimizers
              * inline BG_AnimScriptEvent's event-list selection here. */
-            BG_AnimScriptEvent(landingAnimPs, ANIM_EVENT_LAND,
-                               qfalse, qtrue);
+            BG_AnimScriptEvent(landingAnimPs, ANIM_EVENT_LAND, qfalse, qtrue);
             move = pm;
         }
 
@@ -200,33 +175,26 @@ void PM_CrashLand(void)
             move = pm;
         }
 
-        if (fallDamage < 100 &&
-            ((uint8_t)pml.groundTrace.surfaceFlags & SURF_SLICK) == 0) {
-            int32_t stunTime = fallDamage * PM_CRASH_STUN_DAMAGE_MSEC +
-                               PM_CRASH_STUN_BASE_MSEC;
-            float speedScale;
+        if (fallDamage < 100 && ((uint8_t)pml.groundTrace.surfaceFlags & SURF_SLICK) == 0) {
+            int32_t stunTime = fallDamage * PM_CRASH_STUN_DAMAGE_MSEC + PM_CRASH_STUN_BASE_MSEC;
 
             if (stunTime > PM_CRASH_STUN_MAX_MSEC) {
                 stunTime = PM_CRASH_STUN_MAX_MSEC;
-                speedScale = PM_CRASH_STUN_SPEED_LOW;
-            } else if (stunTime <= PM_CRASH_STUN_BASE_MSEC) {
+            }
+            if (stunTime <= PM_CRASH_STUN_BASE_MSEC) {
                 speedScale = PM_CRASH_STUN_SPEED_HIGH;
             } else if (stunTime >= PM_CRASH_STUN_RAMP_END_MSEC) {
                 speedScale = PM_CRASH_STUN_SPEED_LOW;
             } else {
                 /* stunTime enters via bare FILD (0x30009fd4) -- no (float) cast;
                  * 500 stays the float constant the FSUB 500.0f loads. */
-                speedScale = (float)(
-                    (WIDE_FLOAT)PM_CRASH_STUN_SPEED_HIGH -
-                    ((WIDE_FLOAT)stunTime -
-                     (WIDE_FLOAT)PM_CRASH_STUN_BASE_MSEC) *
-                        (WIDE_FLOAT)PM_CRASH_STUN_MSEC_TO_SEC *
-                        (WIDE_FLOAT)PM_CRASH_STUN_SPEED_SPAN);
+                speedScale = (float)((WIDE_FLOAT)PM_CRASH_STUN_SPEED_HIGH
+                                     - ((WIDE_FLOAT)stunTime - (WIDE_FLOAT)PM_CRASH_STUN_BASE_MSEC) * (WIDE_FLOAT)PM_CRASH_STUN_MSEC_TO_SEC
+                                           * (WIDE_FLOAT)PM_CRASH_STUN_SPEED_SPAN);
             }
 
             if (move->debugMove > 1) {
-                Com_Printf("landing stun time: %i speed mult: %.2f\n",
-                           stunTime, (double)speedScale);
+                Com_Printf("landing stun time: %i speed mult: %.2f\n", stunTime, (double)speedScale);
                 move = pm;
             }
 
@@ -236,24 +204,18 @@ void PM_CrashLand(void)
             playerState_t *flagPs = move->ps;
             flagPs->playerStateFlags |= PMF_LAND_STUN;
             playerState_t *velocityXPs = move->ps;
-            velocityXPs->velocity[0] =
-                (float)(liveSpeedScale * velocityXPs->velocity[0]);
+            velocityXPs->velocity[0] = (float)(liveSpeedScale * velocityXPs->velocity[0]);
             playerState_t *velocityYPs = move->ps;
-            velocityYPs->velocity[1] =
-                (float)((WIDE_FLOAT)speedScale * velocityYPs->velocity[1]);
+            velocityYPs->velocity[1] = (float)((WIDE_FLOAT)speedScale * velocityYPs->velocity[1]);
             playerState_t *velocityZPs = move->ps;
-            velocityZPs->velocity[2] =
-                (float)((WIDE_FLOAT)speedScale * velocityZPs->velocity[2]);
+            velocityZPs->velocity[2] = (float)((WIDE_FLOAT)speedScale * velocityZPs->velocity[2]);
         } else {
             playerState_t *velocityXPs = move->ps;
-            velocityXPs->velocity[0] =
-                (float)((WIDE_FLOAT)velocityXPs->velocity[0] * PM_CRASH_VELOCITY_DAMP);
+            velocityXPs->velocity[0] = (float)((WIDE_FLOAT)velocityXPs->velocity[0] * PM_CRASH_VELOCITY_DAMP);
             playerState_t *velocityYPs = move->ps;
-            velocityYPs->velocity[1] =
-                (float)((WIDE_FLOAT)velocityYPs->velocity[1] * PM_CRASH_VELOCITY_DAMP);
+            velocityYPs->velocity[1] = (float)((WIDE_FLOAT)velocityYPs->velocity[1] * PM_CRASH_VELOCITY_DAMP);
             playerState_t *velocityZPs = move->ps;
-            velocityZPs->velocity[2] =
-                (float)((WIDE_FLOAT)velocityZPs->velocity[2] * PM_CRASH_VELOCITY_DAMP);
+            velocityZPs->velocity[2] = (float)((WIDE_FLOAT)velocityZPs->velocity[2] * PM_CRASH_VELOCITY_DAMP);
         }
 
         {
@@ -282,14 +244,11 @@ void PM_CrashLand(void)
     }
 
     playerState_t *velocityXPs = move->ps;
-    velocityXPs->velocity[0] =
-        (float)((WIDE_FLOAT)velocityXPs->velocity[0] * PM_CRASH_VELOCITY_DAMP);
+    velocityXPs->velocity[0] = (float)((WIDE_FLOAT)velocityXPs->velocity[0] * PM_CRASH_VELOCITY_DAMP);
     playerState_t *velocityYPs = move->ps;
-    velocityYPs->velocity[1] =
-        (float)((WIDE_FLOAT)velocityYPs->velocity[1] * PM_CRASH_VELOCITY_DAMP);
+    velocityYPs->velocity[1] = (float)((WIDE_FLOAT)velocityYPs->velocity[1] * PM_CRASH_VELOCITY_DAMP);
     playerState_t *velocityZPs = move->ps;
-    velocityZPs->velocity[2] =
-        (float)((WIDE_FLOAT)velocityZPs->velocity[2] * PM_CRASH_VELOCITY_DAMP);
+    velocityZPs->velocity[2] = (float)((WIDE_FLOAT)velocityZPs->velocity[2] * PM_CRASH_VELOCITY_DAMP);
     {
         int32_t event = PM_HardLandingForSurface();
         ps = move->ps;

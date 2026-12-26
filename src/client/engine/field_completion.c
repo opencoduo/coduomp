@@ -146,46 +146,49 @@ static void Field_ConcatRemaining(const char *source,
  * no same-module Mac traceback symbol for the function. */
 void Field_CompleteCommand(console_input_field_t *field)
 {
+    console_input_field_t temp;
+
     completionField = field;
+
     Cmd_TokenizeString(field->buffer);
+
     completionString = Cmd_Argv(0);
-
-    if (*completionString == '\\' ||
-        *completionString == '/') {
-        ++completionString;
+    if (completionString[0] == '\\' || completionString[0] == '/') {
+        completionString++;
     }
-
     matchCount = 0;
-    shortestMatch[0] = '\0';
-    if (*completionString == '\0') {
+    shortestMatch[0] = 0;
+
+    if (strlen(completionString) == 0) {
         return;
     }
 
     Cmd_CommandCompletion(Field_FindMatches);
     Cvar_CommandCompletion(Field_FindMatches);
+
     if (matchCount == 0) {
         return;
     }
 
-    const console_input_field_t originalField = *field;
-    Com_sprintf(field->buffer, CON_INPUT_BUFFER_SIZE,
-                "\\%s", shortestMatch);
+    temp = *field;
 
     if (matchCount == 1) {
+        Com_sprintf(field->buffer, CON_INPUT_BUFFER_SIZE, "\\%s", shortestMatch);
         if (Cmd_Argc() == 1) {
             Q_strcat(field->buffer, CON_INPUT_BUFFER_SIZE, " ");
         } else {
-            Field_ConcatRemaining(originalField.buffer,
-                                  completionString);
+            Field_ConcatRemaining(temp.buffer, completionString);
         }
         field->cursor = (int32_t)strlen(field->buffer);
         return;
     }
 
+    Com_sprintf(field->buffer, CON_INPUT_BUFFER_SIZE, "\\%s", shortestMatch);
     field->cursor = (int32_t)strlen(field->buffer);
-    Field_ConcatRemaining(originalField.buffer,
-                          completionString);
+    Field_ConcatRemaining(temp.buffer, completionString);
+
     Com_Printf("]%s\n", field->buffer);
+
     Cmd_CommandCompletion(Field_PrintMatches);
     Cvar_CommandCompletion(Field_PrintMatches);
 }

@@ -46,69 +46,65 @@ void Com_Error(errorParm_t code, const char *format, ...);
 
 void SV_SetConfigstring(int32_t index, const char *value)
 {
+    int32_t i;
+    size_t len;
+    size_t sent;
+    size_t remaining;
+    const char *cmd;
+    client_t *client;
+    char buf[MAX_STRING_CHARS];
+
     if (index < 0 || index >= MAX_CONFIGSTRINGS) {
-        Com_Error(ERR_DROP,
-                  "\x15" "SV_SetConfigstring: bad index %i\n", index);
+        Com_Error(ERR_DROP, "\x15" "SV_SetConfigstring: bad index %i\n", index);
     }
 
-    if (value == NULL) {
+    if (!value) {
         value = "";
     }
     /* NOT_FROM_ORIGINAL_SOURCE: an effect configstring's key prefix must fit
      * the client's fixed scheduler field before publication. */
-    if (index >= CS_EFFECTS && index < CS_FX &&
-        strcspn(value, ".") >= FX_EFFECT_TEMPLATE_NAME_CAPACITY) {
+    if (index >= CS_EFFECTS && index < CS_FX && strcspn(value, ".") >= FX_EFFECT_TEMPLATE_NAME_CAPACITY) {
         Com_Error(ERR_DROP, "\x15" "SV_SetConfigstring: effect name is too long");
     }
 
-    if (strcmp(value, sv_configstrings[index]) == 0) {
+    if (!strcmp(value, sv_configstrings[index])) {
         return;
     }
 
     Z_FreeInternal(sv_configstrings[index]);
     sv_configstrings[index] = CopyStringInternal(value);
 
-    if (sv.state != SS_GAME && sv.restarting == qfalse) {
+    if (sv.state != SS_GAME && !sv.restarting) {
         return;
     }
 
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
-        client_t *const client = &svs.clients[clientNum];
+    for (i = 0, client = svs.clients; i < sv_maxclients->integer; i++, client++) {
         if (client->state < CS_PRIMED) {
             continue;
         }
-
-        const size_t length = strlen(value);
-        if (length < SERVER_CONFIGSTRING_CHUNK_COPY_SIZE) {
+        len = strlen(value);
+        if (len >= SERVER_CONFIGSTRING_CHUNK_COPY_SIZE) {
+            sent = 0;
+            remaining = len;
+            while (remaining > 0) {
+                if (sent == 0) {
+                    cmd = "x";
+                } else if (remaining < SERVER_CONFIGSTRING_CHUNK_COPY_SIZE) {
+                    cmd = "z";
+                } else {
+                    cmd = "y";
+                }
+                Q_strncpyz(buf, &value[sent], SERVER_CONFIGSTRING_CHUNK_COPY_SIZE);
+                SV_SendServerCommand(client, qtrue, "%s %i %s", cmd, index, buf);
+                sent += SERVER_CONFIGSTRING_CHUNK_PAYLOAD_SIZE;
+                if (remaining <= SERVER_CONFIGSTRING_CHUNK_PAYLOAD_SIZE) {
+                    remaining = 0;
+                } else {
+                    remaining -= SERVER_CONFIGSTRING_CHUNK_PAYLOAD_SIZE;
+                }
+            }
+        } else {
             SV_SendServerCommand(client, qtrue, "d %i %s", index, value);
-            continue;
-        }
-
-        char chunk[MAX_STRING_CHARS];
-        size_t offset = 0;
-        size_t remaining = length;
-        while (remaining > 0) {
-            const char *command;
-            if (offset == 0) {
-                command = "x";
-            } else if (remaining < SERVER_CONFIGSTRING_CHUNK_COPY_SIZE) {
-                command = "z";
-            } else {
-                command = "y";
-            }
-
-            Q_strncpyz(chunk, value + offset,
-                       SERVER_CONFIGSTRING_CHUNK_COPY_SIZE);
-            SV_SendServerCommand(client, qtrue,
-                                 "%s %i %s", command, index, chunk);
-            offset += SERVER_CONFIGSTRING_CHUNK_PAYLOAD_SIZE;
-            if (remaining <= SERVER_CONFIGSTRING_CHUNK_PAYLOAD_SIZE) {
-                remaining = 0;
-            } else {
-                remaining -= SERVER_CONFIGSTRING_CHUNK_PAYLOAD_SIZE;
-            }
         }
     }
 }
@@ -116,13 +112,10 @@ void SV_SetConfigstring(int32_t index, const char *value)
 void SV_GetConfigstring(int32_t index, char *buffer, int32_t bufferSize)
 {
     if (bufferSize < 1) {
-        Com_Error(ERR_DROP,
-                  "\x15" "SV_GetConfigstring: bufferSize == %i",
-                  bufferSize);
+        Com_Error(ERR_DROP, "\x15" "SV_GetConfigstring: bufferSize == %i", bufferSize);
     }
     if (index < 0 || index >= MAX_CONFIGSTRINGS) {
-        Com_Error(ERR_DROP,
-                  "\x15" "SV_GetConfigstring: bad index %i\n", index);
+        Com_Error(ERR_DROP, "\x15" "SV_GetConfigstring: bad index %i\n", index);
     }
 
     if (sv_configstrings[index] == NULL) {

@@ -88,72 +88,65 @@ void RB_SurfaceSplash(void)
  * MSVC again inlines RB_AddQuadStamp. */
 void RB_SurfaceSprite(void)
 {
-    const refEntity_t *const entity = &backEnd.currentEntity->e;
-    const vec3_t *const viewAxis = backEnd.viewParms.orientation.axis;
-    vec3_t left;
-    vec3_t up;
+    vec3_t left, up;
+    float radius;
+    float radius2;
+    float s, c;
+    float ang;
+    WIDE_FLOAT leftCosineRaw;
+    WIDE_FLOAT leftNegativeSineRaw;
+    float leftNegativeSine;
+    WIDE_FLOAT upCosineRaw;
+    WIDE_FLOAT upSineRaw;
+    float upSine;
 
-    if (entity->rotation == 0.0f) {
-        for (int32_t component = 0; component < 3; ++component) {
-            left[component] =
-                viewAxis[1][component] * entity->radius;
-            up[component] =
-                viewAxis[2][component] * entity->radius2;
-        }
+    radius = backEnd.currentEntity->e.radius;
+    radius2 = backEnd.currentEntity->e.radius2;
+
+    if (backEnd.currentEntity->e.rotation == 0.0f) {
+        left[0] = backEnd.viewParms.orientation.axis[1][0] * radius;
+        left[1] = backEnd.viewParms.orientation.axis[1][1] * radius;
+        left[2] = backEnd.viewParms.orientation.axis[1][2] * radius;
+        up[0] = backEnd.viewParms.orientation.axis[2][0] * radius2;
+        up[1] = backEnd.viewParms.orientation.axis[2][1] * radius2;
+        up[2] = backEnd.viewParms.orientation.axis[2][2] * radius2;
     } else {
-        const float radians =
-            entity->rotation * RB_SPRITE_RADIANS_PER_DEGREE;
-        float cosine;
-        float sine;
+        ang = backEnd.currentEntity->e.rotation * RB_SPRITE_RADIANS_PER_DEGREE;
+        coduo_x87_sincosf(ang, &s, &c);
 
-        coduo_x87_sincosf(radians, &sine, &cosine);
-        const WIDE_FLOAT leftCosineRaw =
-            (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius;
-        const WIDE_FLOAT leftNegativeSineRaw =
-            -(WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius;
-        const float leftNegativeSine = (float)leftNegativeSineRaw;
-        const WIDE_FLOAT upCosineRaw =
-            (WIDE_FLOAT)cosine * (WIDE_FLOAT)entity->radius2;
-        const WIDE_FLOAT upSineRaw =
-            (WIDE_FLOAT)sine * (WIDE_FLOAT)entity->radius2;
-        const float upSine = (float)upSineRaw;
+        leftCosineRaw = (WIDE_FLOAT)c * (WIDE_FLOAT)radius;
+        leftNegativeSineRaw = -(WIDE_FLOAT)s * (WIDE_FLOAT)radius;
+        leftNegativeSine = (float)leftNegativeSineRaw;
+        upCosineRaw = (WIDE_FLOAT)c * (WIDE_FLOAT)radius2;
+        upSineRaw = (WIDE_FLOAT)s * (WIDE_FLOAT)radius2;
+        upSine = (float)upSineRaw;
 
         /* 0x004f1543..0x004f15a8 retains cosine*radius for all three basis
          * products. The negative-sine product remains live only for X after
          * its 0x004f1579 float store; Y/Z reload the rounded copy. */
-        left[0] = (float)(
-            leftNegativeSineRaw * (WIDE_FLOAT)viewAxis[2][0] +
-            leftCosineRaw * (WIDE_FLOAT)viewAxis[1][0]);
-        left[1] = (float)(
-            (WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)viewAxis[2][1] +
-            (WIDE_FLOAT)(float)(leftCosineRaw *
-                                 (WIDE_FLOAT)viewAxis[1][1]));
-        left[2] = (float)(
-            (WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)viewAxis[2][2] +
-            (WIDE_FLOAT)(float)(leftCosineRaw *
-                                 (WIDE_FLOAT)viewAxis[1][2]));
+        left[0] = (float)(leftNegativeSineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[2][0] +
+                          leftCosineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[1][0]);
+        left[1] = (float)((WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[2][1] +
+                          (WIDE_FLOAT)(float)(leftCosineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[1][1]));
+        left[2] = (float)((WIDE_FLOAT)leftNegativeSine * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[2][2] +
+                          (WIDE_FLOAT)(float)(leftCosineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[1][2]));
 
         /* 0x004f15ac..0x004f160e is the matching radius2 chain. */
-        up[0] = (float)(
-            upSineRaw * (WIDE_FLOAT)viewAxis[1][0] +
-            upCosineRaw * (WIDE_FLOAT)viewAxis[2][0]);
-        up[1] = (float)(
-            (WIDE_FLOAT)upSine * (WIDE_FLOAT)viewAxis[1][1] +
-            (WIDE_FLOAT)(float)(upCosineRaw *
-                                 (WIDE_FLOAT)viewAxis[2][1]));
-        up[2] = (float)(
-            (WIDE_FLOAT)upSine * (WIDE_FLOAT)viewAxis[1][2] +
-            (WIDE_FLOAT)(float)(upCosineRaw *
-                                 (WIDE_FLOAT)viewAxis[2][2]));
+        up[0] = (float)(upSineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[1][0] +
+                        upCosineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[2][0]);
+        up[1] = (float)((WIDE_FLOAT)upSine * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[1][1] +
+                        (WIDE_FLOAT)(float)(upCosineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[2][1]));
+        up[2] = (float)((WIDE_FLOAT)upSine * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[1][2] +
+                        (WIDE_FLOAT)(float)(upCosineRaw * (WIDE_FLOAT)backEnd.viewParms.orientation.axis[2][2]));
     }
 
-    if (backEnd.viewParms.isMirror != qfalse) {
-        for (int32_t component = 0; component < 3; ++component) {
-            left[component] = -left[component];
-        }
+    if (backEnd.viewParms.isMirror) {
+        left[0] = -left[0];
+        left[1] = -left[1];
+        left[2] = -left[2];
     }
 
-    RB_AddQuadStampExt(entity->origin, left, up, entity->shaderRGBA,
+    RB_AddQuadStampExt(backEnd.currentEntity->e.origin, left, up, backEnd.currentEntity->e.shaderRGBA,
                        0.0f, 0.0f, 1.0f, 1.0f);
 }
 
@@ -252,35 +245,35 @@ void RB_SurfaceOrientedQuad(void)
  * entity-origin translation. */
 void RB_SurfaceBeam(void)
 {
-    const refEntity_t *const entity = &backEnd.currentEntity->e;
-    vec3_t beamDelta;
-    vec3_t direction;
-    vec3_t perpendicular;
-    vec3_t startPoints[RB_BEAM_SEGMENT_COUNT];
-    vec3_t endPoints[RB_BEAM_SEGMENT_COUNT];
+    const refEntity_t *e;
+    int32_t i;
+    vec3_t perpvec;
+    vec3_t direction, normalized_direction;
+    vec3_t start_points[RB_BEAM_SEGMENT_COUNT], end_points[RB_BEAM_SEGMENT_COUNT];
 
-    for (int32_t component = 0; component < 3; ++component) {
-        beamDelta[component] =
-            entity->oldorigin[component] - entity->origin[component];
-        direction[component] = beamDelta[component];
-    }
-    if (VectorNormalize(direction) == 0.0f)
+    e = &backEnd.currentEntity->e;
+
+    direction[0] = e->oldorigin[0] - e->origin[0];
+    normalized_direction[0] = direction[0];
+    direction[1] = e->oldorigin[1] - e->origin[1];
+    normalized_direction[1] = direction[1];
+    direction[2] = e->oldorigin[2] - e->origin[2];
+    normalized_direction[2] = direction[2];
+
+    if (VectorNormalize(normalized_direction) == 0.0f)
         return;
 
-    PerpendicularVector(perpendicular, direction);
-    for (int32_t component = 0; component < 3; ++component) {
-        perpendicular[component] *= RB_BEAM_RADIUS;
-    }
+    PerpendicularVector(perpvec, normalized_direction);
 
-    for (int32_t segmentIndex = 0;
-         segmentIndex < RB_BEAM_SEGMENT_COUNT; ++segmentIndex) {
-        RotatePointAroundVector(
-            startPoints[segmentIndex], direction, perpendicular,
-            (float)segmentIndex * RB_BEAM_DEGREES_PER_SEGMENT);
-        for (int32_t component = 0; component < 3; ++component) {
-            endPoints[segmentIndex][component] =
-                beamDelta[component] + startPoints[segmentIndex][component];
-        }
+    perpvec[0] *= RB_BEAM_RADIUS;
+    perpvec[1] *= RB_BEAM_RADIUS;
+    perpvec[2] *= RB_BEAM_RADIUS;
+
+    for (i = 0; i < RB_BEAM_SEGMENT_COUNT; i++) {
+        RotatePointAroundVector(start_points[i], normalized_direction, perpvec, (float)i * RB_BEAM_DEGREES_PER_SEGMENT);
+        end_points[i][0] = direction[0] + start_points[i][0];
+        end_points[i][1] = direction[1] + start_points[i][1];
+        end_points[i][2] = direction[2] + start_points[i][2];
     }
 
     GL_Bind(tr.whiteImage);
@@ -288,13 +281,9 @@ void RB_SurfaceBeam(void)
     RB_BeginImmediateMode();
     RB_glColor3f(1.0f, 0.0f, 0.0f);
     RB_glBegin(GL_TRIANGLE_STRIP);
-    for (int32_t segmentIndex = 0;
-         segmentIndex <= RB_BEAM_SEGMENT_COUNT; ++segmentIndex) {
-        const int32_t wrappedIndex =
-            segmentIndex % RB_BEAM_SEGMENT_COUNT;
-
-        RB_glVertex3fv(startPoints[wrappedIndex]);
-        RB_glVertex3fv(endPoints[wrappedIndex]);
+    for (i = 0; i <= RB_BEAM_SEGMENT_COUNT; i++) {
+        RB_glVertex3fv(start_points[i % RB_BEAM_SEGMENT_COUNT]);
+        RB_glVertex3fv(end_points[i % RB_BEAM_SEGMENT_COUNT]);
     }
     RB_glEnd();
     RB_EndImmediateMode();
@@ -308,73 +297,56 @@ void RB_SurfaceBeam(void)
  * XYZ, base ST, lightmap ST, then four packed color bytes. */
 void RB_SurfacePolychain(renderer_surface_t *surfaceData)
 {
-    srfPoly_t *surface = (srfPoly_t *)surfaceData;
-    const int32_t vertexCount = surface->numVerts;
+    srfPoly_t *p = (srfPoly_t *)surfaceData;
+    int32_t i, j;
+    float *xyz;
+    float *st;
+    float *lightmapSt;
+    uint32_t *color;
+    const renderer_light_t *light;
+    float radiusSquared;
+    uint32_t lightBit;
+    WIDE_FLOAT d0, d1, d2;
+    WIDE_FLOAT distanceSquared;
 
-    RB_CheckOverflow(vertexCount, (vertexCount - 2) * 3);
+    RB_CheckOverflow(p->numVerts, (p->numVerts - 2) * 3);
 
     /* The original reloads tess.vertexCount at 0x004f188f, after the
      * RB_CheckOverflow flush path returns, so a mid-batch flush rebases this
      * surface at the fresh batch start. A pre-call snapshot writes the poly at
      * stale offsets and emits wrapped fan indexes after a flush. */
-    const int32_t baseVertex = tess.vertexCount;
-
-    for (int32_t vertexIndex = 0;
-         vertexIndex < vertexCount; ++vertexIndex) {
-        const polyVert_t *const source =
-            &surface->verts[vertexIndex];
-        const int32_t destinationVertex = baseVertex + vertexIndex;
-        const int32_t xyzOffset =
-            destinationVertex * tess.vertexComponentCount;
-
-        for (int32_t component = 0; component < 3; ++component) {
-            tess.xyz[xyzOffset + component] = source->xyz[component];
-        }
-        for (int32_t component = 0; component < 2; ++component) {
-            tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                          [destinationVertex][component] =
-                source->st[component];
-            tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET]
-                          [destinationVertex][component] =
-                source->lightmapCoords[component];
-        }
-        memcpy(&tess.vertexColors[destinationVertex], source->modulate,
-               sizeof(tess.vertexColors[destinationVertex]));
+    xyz = &tess.xyz[tess.vertexCount * tess.vertexComponentCount];
+    st = tess.texCoords[R_TESS_BASE_TEXCOORD_SET][tess.vertexCount];
+    lightmapSt = tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET][tess.vertexCount];
+    color = &tess.vertexColors[tess.vertexCount];
+    for (i = 0; i < p->numVerts; xyz += tess.vertexComponentCount, st += 2, lightmapSt += 2, color++, i++) {
+        xyz[0] = p->verts[i].xyz[0];
+        xyz[1] = p->verts[i].xyz[1];
+        xyz[2] = p->verts[i].xyz[2];
+        st[0] = p->verts[i].st[0];
+        st[1] = p->verts[i].st[1];
+        lightmapSt[0] = p->verts[i].lightmapCoords[0];
+        lightmapSt[1] = p->verts[i].lightmapCoords[1];
+        memcpy(color, p->verts[i].modulate, sizeof(*color));
     }
 
-    if (tr.refdef.num_dlights > 0 &&
-        (tess.shader->lightingFlags & SHADER_LIGHTING_PER_ENTITY) != 0) {
-        for (int32_t lightIndex = 0;
-             lightIndex < tr.refdef.num_dlights; ++lightIndex) {
-            const uint32_t lightBit =
-                1u << (uint32_t)lightIndex;
+    if (tr.refdef.num_dlights > 0 && (tess.shader->lightingFlags & SHADER_LIGHTING_PER_ENTITY)) {
+        for (i = 0; i < tr.refdef.num_dlights; i++) {
+            lightBit = 1u << (uint32_t)i;
 
-            if ((tess.dlightBits & lightBit) != 0)
+            if (tess.dlightBits & lightBit)
                 continue;
 
-            const renderer_light_t *const light =
-                &tr.refdef.dlights[lightIndex];
-            const float radiusSquared = light->radius * light->radius;
-            for (int32_t vertexIndex = 0;
-                 vertexIndex < vertexCount; ++vertexIndex) {
-                const vec3_t *const position =
-                    &surface->verts[vertexIndex].xyz;
+            light = &tr.refdef.dlights[i];
+            radiusSquared = light->radius * light->radius;
+            for (j = 0; j < p->numVerts; j++) {
                 /* 0x004f19b0..0x004f19d1 keeps the three differences and
                  * the squared distance on the x87 stack through the compare
                  * with the stored float radius squared. */
-                const WIDE_FLOAT differenceX =
-                    (WIDE_FLOAT)(*position)[0] -
-                    (WIDE_FLOAT)light->transformedPosition[0];
-                const WIDE_FLOAT differenceY =
-                    (WIDE_FLOAT)(*position)[1] -
-                    (WIDE_FLOAT)light->transformedPosition[1];
-                const WIDE_FLOAT differenceZ =
-                    (WIDE_FLOAT)(*position)[2] -
-                    (WIDE_FLOAT)light->transformedPosition[2];
-                const WIDE_FLOAT distanceSquared =
-                    (differenceZ * differenceZ +
-                     differenceY * differenceY) +
-                    differenceX * differenceX;
+                d0 = (WIDE_FLOAT)p->verts[j].xyz[0] - (WIDE_FLOAT)light->transformedPosition[0];
+                d1 = (WIDE_FLOAT)p->verts[j].xyz[1] - (WIDE_FLOAT)light->transformedPosition[1];
+                d2 = (WIDE_FLOAT)p->verts[j].xyz[2] - (WIDE_FLOAT)light->transformedPosition[2];
+                distanceSquared = (d2 * d2 + d1 * d1) + d0 * d0;
 
                 if (distanceSquared < (WIDE_FLOAT)radiusSquared) {
                     tess.dlightBits |= lightBit;
@@ -384,16 +356,14 @@ void RB_SurfacePolychain(renderer_surface_t *surfaceData)
         }
     }
 
-    for (int32_t triangleIndex = 0;
-         triangleIndex < vertexCount - 2; ++triangleIndex) {
-        tess.indexes[tess.indexCount + 0] = (uint16_t)baseVertex;
-        tess.indexes[tess.indexCount + 1] =
-            (uint16_t)(baseVertex + triangleIndex + 1);
-        tess.indexes[tess.indexCount + 2] =
-            (uint16_t)(baseVertex + triangleIndex + 2);
+    for (i = 0; i < p->numVerts - 2; i++) {
+        tess.indexes[tess.indexCount + 0] = (uint16_t)tess.vertexCount;
+        tess.indexes[tess.indexCount + 1] = (uint16_t)(tess.vertexCount + i + 1);
+        tess.indexes[tess.indexCount + 2] = (uint16_t)(tess.vertexCount + i + 2);
         tess.indexCount += 3;
     }
-    tess.vertexCount = baseVertex + vertexCount;
+
+    tess.vertexCount += p->numVerts;
 }
 
 /* Source: CoDUOMP.exe 0x004f3a00..0x004f3b3f.
@@ -677,62 +647,62 @@ void RB_SurfaceCylinder(void)
  * Name: exact same-module Mac symbol DoRailCore. Unlike DoLine, this original
  * helper relies on its callers' surface capacity and does not invoke
  * RB_CheckOverflow. */
-static void DoRailCore(const vec3_t start, const vec3_t end,
-                       const vec3_t side, float length, float width)
+static void DoRailCore(const vec3_t start, const vec3_t end, const vec3_t up, float len, float spanWidth)
 {
-    const float textureLength = length * RB_RAIL_TEXTURE_SCALE;
-    uint32_t packedColor;
-    int32_t baseVertex = tess.vertexCount;
-    int32_t xyzOffset = baseVertex * tess.vertexComponentCount;
+    int32_t vbase;
+    const float t = len * RB_RAIL_TEXTURE_SCALE;
+    float *xyz;
+    float *st;
+    uint32_t *color;
+    uint32_t rgba;
+
+    xyz = &tess.xyz[tess.vertexCount * tess.vertexComponentCount];
+    st = tess.texCoords[R_TESS_BASE_TEXCOORD_SET][tess.vertexCount];
+    color = &tess.vertexColors[tess.vertexCount];
+    memcpy(&rgba, backEnd.currentEntity->e.shaderRGBA, sizeof(rgba));
 
     /* Retail adds each unstored width*side product (negated with fchs
      * for the minus edges) to the endpoint (0x004f2cb1..0x004f2dd4). */
-    for (int32_t component = 0; component < 3; ++component) {
-        tess.xyz[xyzOffset + component] =
-            start[component] + (WIDE_FLOAT)width * side[component];
-    }
-    xyzOffset += tess.vertexComponentCount;
-    for (int32_t component = 0; component < 3; ++component) {
-        tess.xyz[xyzOffset + component] =
-            start[component] - (WIDE_FLOAT)width * side[component];
-    }
-    xyzOffset += tess.vertexComponentCount;
-    for (int32_t component = 0; component < 3; ++component) {
-        tess.xyz[xyzOffset + component] =
-            end[component] + (WIDE_FLOAT)width * side[component];
-    }
-    xyzOffset += tess.vertexComponentCount;
-    for (int32_t component = 0; component < 3; ++component) {
-        tess.xyz[xyzOffset + component] =
-            end[component] - (WIDE_FLOAT)width * side[component];
-    }
+    xyz[0] = start[0] + (WIDE_FLOAT)spanWidth * up[0];
+    xyz[1] = start[1] + (WIDE_FLOAT)spanWidth * up[1];
+    xyz[2] = start[2] + (WIDE_FLOAT)spanWidth * up[2];
+    xyz += tess.vertexComponentCount;
+    *st++ = 0.0f;
+    *st++ = 0.0f;
+    *color++ = rgba;
 
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 0][0] = 0.0f;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 0][1] = 0.0f;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 1][0] = 0.0f;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 1][1] = 1.0f;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 2][0] =
-        textureLength;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 2][1] = 0.0f;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 3][0] =
-        textureLength;
-    tess.texCoords[R_TESS_BASE_TEXCOORD_SET][baseVertex + 3][1] = 1.0f;
+    xyz[0] = start[0] - (WIDE_FLOAT)spanWidth * up[0];
+    xyz[1] = start[1] - (WIDE_FLOAT)spanWidth * up[1];
+    xyz[2] = start[2] - (WIDE_FLOAT)spanWidth * up[2];
+    xyz += tess.vertexComponentCount;
+    *st++ = 0.0f;
+    *st++ = 1.0f;
+    *color++ = rgba;
 
-    memcpy(&packedColor, backEnd.currentEntity->e.shaderRGBA,
-           sizeof(packedColor));
-    tess.vertexColors[baseVertex + 0] = packedColor;
-    tess.vertexColors[baseVertex + 1] = packedColor;
-    tess.vertexColors[baseVertex + 2] = packedColor;
-    tess.vertexColors[baseVertex + 3] = packedColor;
+    xyz[0] = end[0] + (WIDE_FLOAT)spanWidth * up[0];
+    xyz[1] = end[1] + (WIDE_FLOAT)spanWidth * up[1];
+    xyz[2] = end[2] + (WIDE_FLOAT)spanWidth * up[2];
+    xyz += tess.vertexComponentCount;
+    *st++ = t;
+    *st++ = 0.0f;
+    *color++ = rgba;
 
-    tess.indexes[tess.indexCount + 0] = (uint16_t)(baseVertex + 0);
-    tess.indexes[tess.indexCount + 1] = (uint16_t)(baseVertex + 1);
-    tess.indexes[tess.indexCount + 2] = (uint16_t)(baseVertex + 2);
-    tess.indexes[tess.indexCount + 3] = (uint16_t)(baseVertex + 2);
-    tess.indexes[tess.indexCount + 4] = (uint16_t)(baseVertex + 1);
-    tess.indexes[tess.indexCount + 5] = (uint16_t)(baseVertex + 3);
+    xyz[0] = end[0] - (WIDE_FLOAT)spanWidth * up[0];
+    xyz[1] = end[1] - (WIDE_FLOAT)spanWidth * up[1];
+    xyz[2] = end[2] - (WIDE_FLOAT)spanWidth * up[2];
+    *st++ = t;
+    *st = 1.0f;
+    *color = rgba;
 
-    tess.indexCount += 6;
+    vbase = tess.vertexCount;
+    tess.indexes[tess.indexCount++] = (uint16_t)vbase;
+    tess.indexes[tess.indexCount++] = (uint16_t)(vbase + 1);
+    tess.indexes[tess.indexCount++] = (uint16_t)(vbase + 2);
+
+    tess.indexes[tess.indexCount++] = (uint16_t)(vbase + 2);
+    tess.indexes[tess.indexCount++] = (uint16_t)(vbase + 1);
+    tess.indexes[tess.indexCount++] = (uint16_t)(vbase + 3);
+
     tess.vertexCount += 4;
 }
 
@@ -741,95 +711,83 @@ static void DoRailCore(const vec3_t start, const vec3_t end,
  * Name and source-level RB_CheckOverflow calls: exact same-module Mac symbol
  * DoRailDiscs. The Windows FSINCOS consumes one float-rounded radians value;
  * the Mac build exposes the original separate sin/cos source calls. */
-static void DoRailDiscs(int32_t segmentCount, const vec3_t start,
-                        const vec3_t step, const vec3_t right,
-                        const vec3_t up)
+static void DoRailDiscs(int32_t numSegs, const vec3_t start, const vec3_t dir, const vec3_t right, const vec3_t up)
 {
-    const float railRadius =
-        (float)r_railWidth->integer * RB_RAIL_DISC_RADIUS_SCALE;
-    vec3_t positions[RB_RAIL_DISC_POINT_COUNT];
-    uint32_t packedColor;
+    int32_t i, j;
+    vec3_t pos[RB_RAIL_DISC_POINT_COUNT];
+    const float scale = (float)r_railWidth->integer * RB_RAIL_DISC_RADIUS_SCALE;
+    float c, s;
+    float ang;
+    WIDE_FLOAT v0, v1;
+    float v2;
+    WIDE_FLOAT pos1;
+    float *xyz;
+    float *st;
+    uint32_t *color;
+    uint32_t rgba;
 
-    if (segmentCount > 1)
-        --segmentCount;
-    if (segmentCount == 0)
+    if (numSegs > 1)
+        numSegs--;
+    if (!numSegs)
         return;
 
-    for (int32_t pointIndex = 0,
-                 angleDegrees = RB_RAIL_DISC_START_ANGLE_DEGREES;
-         pointIndex < RB_RAIL_DISC_POINT_COUNT;
-         ++pointIndex, angleDegrees += RB_RAIL_DISC_ANGLE_STEP_DEGREES) {
+    for (i = 0; i < RB_RAIL_DISC_POINT_COUNT; i++) {
         /* 0x004f2ef0..0x004f2f00: both products stay live until radians
          * is stored. */
-        const float radians = (float)(
-            (WIDE_FLOAT)angleDegrees * RB_PI_F * RB_INV_180_F);
-        float sine;
-        float cosine;
+        ang = (float)((WIDE_FLOAT)(RB_RAIL_DISC_START_ANGLE_DEGREES + i * RB_RAIL_DISC_ANGLE_STEP_DEGREES) * RB_PI_F *
+                      RB_INV_180_F);
 
-        coduo_x87_sincosf(radians, &sine, &cosine);
+        coduo_x87_sincosf(ang, &s, &c);
 
         /* 0x004f2f1a..0x004f2fa7: X and Y keep the scaled ring offset live
          * into the start addition, Z stores it as float first. The stepped
          * Y position adds to the unstored Y sum; X and Z reload the stored
          * positions. */
-        const WIDE_FLOAT offsetX =
-            ((WIDE_FLOAT)cosine * right[0] + (WIDE_FLOAT)sine * up[0]) * railRadius;
-        const WIDE_FLOAT offsetY =
-            ((WIDE_FLOAT)cosine * right[1] + (WIDE_FLOAT)sine * up[1]) * railRadius;
-        const float offsetZ = (float)(
-            ((WIDE_FLOAT)cosine * right[2] + (WIDE_FLOAT)sine * up[2]) * railRadius);
-        const WIDE_FLOAT positionY = offsetY + start[1];
+        v0 = ((WIDE_FLOAT)c * right[0] + (WIDE_FLOAT)s * up[0]) * scale;
+        v1 = ((WIDE_FLOAT)c * right[1] + (WIDE_FLOAT)s * up[1]) * scale;
+        v2 = (float)(((WIDE_FLOAT)c * right[2] + (WIDE_FLOAT)s * up[2]) * scale);
+        pos1 = v1 + start[1];
 
-        positions[pointIndex][0] = (float)(offsetX + start[0]);
-        positions[pointIndex][1] = (float)positionY;
-        positions[pointIndex][2] = offsetZ + start[2];
+        pos[i][0] = (float)(v0 + start[0]);
+        pos[i][1] = (float)pos1;
+        pos[i][2] = v2 + start[2];
 
-        if (segmentCount > 1) {
-            positions[pointIndex][0] += step[0];
-            positions[pointIndex][1] = (float)(positionY + step[1]);
-            positions[pointIndex][2] += step[2];
+        if (numSegs > 1) {
+            pos[i][0] += dir[0];
+            pos[i][1] = (float)(pos1 + dir[1]);
+            pos[i][2] += dir[2];
         }
     }
 
-    memcpy(&packedColor, backEnd.currentEntity->e.shaderRGBA,
-           sizeof(packedColor));
+    memcpy(&rgba, backEnd.currentEntity->e.shaderRGBA, sizeof(rgba));
 
-    while (segmentCount > 0) {
-        int32_t baseVertex;
-        int32_t xyzOffset;
-
+    for (i = 0; i < numSegs; i++) {
         RB_CheckOverflow(4, 6);
-        baseVertex = tess.vertexCount;
-        xyzOffset = baseVertex * tess.vertexComponentCount;
 
-        for (int32_t pointIndex = 0;
-             pointIndex < RB_RAIL_DISC_POINT_COUNT; ++pointIndex) {
-            for (int32_t component = 0; component < 3; ++component) {
-                tess.xyz[xyzOffset + component] =
-                    positions[pointIndex][component];
-                positions[pointIndex][component] += step[component];
-            }
-            xyzOffset += tess.vertexComponentCount;
+        xyz = &tess.xyz[tess.vertexCount * tess.vertexComponentCount];
+        st = tess.texCoords[R_TESS_BASE_TEXCOORD_SET][tess.vertexCount];
+        color = &tess.vertexColors[tess.vertexCount];
+        for (j = 0; j < RB_RAIL_DISC_POINT_COUNT; j++) {
+            xyz[0] = pos[j][0];
+            xyz[1] = pos[j][1];
+            xyz[2] = pos[j][2];
+            xyz += tess.vertexComponentCount;
+            *st++ = j < 2 ? 1.0f : 0.0f;
+            *st++ = j == 0 || j == 3 ? 0.0f : 1.0f;
+            *color++ = rgba;
 
-            tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                          [baseVertex + pointIndex][0] =
-                pointIndex < 2 ? 1.0f : 0.0f;
-            tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
-                          [baseVertex + pointIndex][1] =
-                pointIndex == 0 || pointIndex == 3 ? 0.0f : 1.0f;
-            tess.vertexColors[baseVertex + pointIndex] = packedColor;
+            pos[j][0] += dir[0];
+            pos[j][1] += dir[1];
+            pos[j][2] += dir[2];
         }
 
-        tess.indexes[tess.indexCount + 0] = (uint16_t)(baseVertex + 0);
-        tess.indexes[tess.indexCount + 1] = (uint16_t)(baseVertex + 1);
-        tess.indexes[tess.indexCount + 2] = (uint16_t)(baseVertex + 3);
-        tess.indexes[tess.indexCount + 3] = (uint16_t)(baseVertex + 3);
-        tess.indexes[tess.indexCount + 4] = (uint16_t)(baseVertex + 1);
-        tess.indexes[tess.indexCount + 5] = (uint16_t)(baseVertex + 2);
-
-        tess.indexCount += 6;
+        tess.indexes[tess.indexCount++] = (uint16_t)(tess.vertexCount + 0);
+        tess.indexes[tess.indexCount++] = (uint16_t)(tess.vertexCount + 1);
+        tess.indexes[tess.indexCount++] = (uint16_t)(tess.vertexCount + 3);
+        tess.indexes[tess.indexCount++] = (uint16_t)(tess.vertexCount + 3);
+        tess.indexes[tess.indexCount++] = (uint16_t)(tess.vertexCount + 1);
+        tess.indexes[tess.indexCount++] = (uint16_t)(tess.vertexCount + 2);
         tess.vertexCount += 4;
-        --segmentCount;
     }
 }
 
@@ -841,35 +799,35 @@ static void DoRailDiscs(int32_t segmentCount, const vec3_t start,
  * dword becomes the signed segment count. */
 void RB_SurfaceRailRings(void)
 {
-    const refEntity_t *const entity = &backEnd.currentEntity->e;
+    const refEntity_t *e;
+    int32_t numSegs;
+    float len;
+    vec3_t vec;
+    vec3_t right, up;
     vec3_t start;
-    vec3_t direction;
-    vec3_t right;
-    vec3_t up;
-    vec3_t step;
-    float length;
-    int32_t segmentCount;
+    WIDE_FLOAT rawSegmentCount;
 
-    for (int32_t component = 0; component < 3; ++component) {
-        start[component] = entity->oldorigin[component];
-        direction[component] =
-            entity->origin[component] - start[component];
-    }
+    e = &backEnd.currentEntity->e;
 
-    length = VectorNormalize(direction);
-    MakeNormalVectors(direction, right, up);
-    const WIDE_FLOAT rawSegmentCount =
-        (WIDE_FLOAT)length / r_railSegmentLength->value;
-    segmentCount = coduo_fp_to_i32_extended(rawSegmentCount);
-    if (segmentCount <= 0)
-        segmentCount = 1;
+    start[0] = e->oldorigin[0];
+    vec[0] = e->origin[0] - start[0];
+    start[1] = e->oldorigin[1];
+    vec[1] = e->origin[1] - start[1];
+    start[2] = e->oldorigin[2];
+    vec[2] = e->origin[2] - start[2];
 
-    for (int32_t component = 0; component < 3; ++component) {
-        step[component] =
-            direction[component] * r_railSegmentLength->value;
-    }
+    len = VectorNormalize(vec);
+    MakeNormalVectors(vec, right, up);
+    rawSegmentCount = (WIDE_FLOAT)len / r_railSegmentLength->value;
+    numSegs = coduo_fp_to_i32_extended(rawSegmentCount);
+    if (numSegs <= 0)
+        numSegs = 1;
 
-    DoRailDiscs(segmentCount, start, step, right, up);
+    vec[0] = vec[0] * r_railSegmentLength->value;
+    vec[1] = vec[1] * r_railSegmentLength->value;
+    vec[2] = vec[2] * r_railSegmentLength->value;
+
+    DoRailDiscs(numSegs, start, vec, right, up);
 }
 
 /* Source: CoDUOMP.exe 0x004f3290..0x004f33cf.
@@ -878,36 +836,37 @@ void RB_SurfaceRailRings(void)
  * RB_SurfaceRailCore. */
 void RB_SurfaceRailCore(void)
 {
-    const refEntity_t *const entity = &backEnd.currentEntity->e;
-    vec3_t start;
-    vec3_t end;
-    vec3_t direction;
-    vec3_t startFromView;
-    vec3_t endFromView;
-    vec3_t side;
-    float length;
+    const refEntity_t *e;
+    vec3_t right;
+    vec3_t start, end;
+    vec3_t v1, v2;
+    float len;
 
-    for (int32_t component = 0; component < 3; ++component) {
-        start[component] = entity->oldorigin[component];
-        end[component] = entity->origin[component];
-        direction[component] = end[component] - start[component];
-    }
-    length = VectorNormalize(direction);
+    e = &backEnd.currentEntity->e;
 
-    for (int32_t component = 0; component < 3; ++component) {
-        startFromView[component] =
-            start[component] -
-            backEnd.viewParms.orientation.origin[component];
-        endFromView[component] =
-            end[component] -
-            backEnd.viewParms.orientation.origin[component];
-    }
-    (void)VectorNormalize(startFromView);
-    (void)VectorNormalize(endFromView);
-    CrossProduct(startFromView, endFromView, side);
-    (void)VectorNormalize(side);
+    start[0] = e->oldorigin[0];
+    end[0] = e->origin[0];
+    right[0] = end[0] - start[0];
+    start[1] = e->oldorigin[1];
+    end[1] = e->origin[1];
+    right[1] = end[1] - start[1];
+    start[2] = e->oldorigin[2];
+    end[2] = e->origin[2];
+    right[2] = end[2] - start[2];
+    len = VectorNormalize(right);
 
-    DoRailCore(start, end, side, length, r_railCoreWidth->value);
+    v1[0] = start[0] - backEnd.viewParms.orientation.origin[0];
+    v2[0] = end[0] - backEnd.viewParms.orientation.origin[0];
+    v1[1] = start[1] - backEnd.viewParms.orientation.origin[1];
+    v2[1] = end[1] - backEnd.viewParms.orientation.origin[1];
+    v1[2] = start[2] - backEnd.viewParms.orientation.origin[2];
+    v2[2] = end[2] - backEnd.viewParms.orientation.origin[2];
+    (void)VectorNormalize(v1);
+    (void)VectorNormalize(v2);
+    CrossProduct(v1, v2, right);
+    (void)VectorNormalize(right);
+
+    DoRailCore(start, end, right, len, r_railCoreWidth->value);
 }
 
 /* Source: CoDUOMP.exe 0x004f33d0..0x004f3548.
@@ -917,44 +876,45 @@ void RB_SurfaceRailCore(void)
  * eight-unit width and cumulative 45-degree rotation. */
 void RB_SurfaceLightningBolt(void)
 {
-    const refEntity_t *const entity = &backEnd.currentEntity->e;
-    vec3_t start;
-    vec3_t end;
-    vec3_t direction;
-    vec3_t startFromView;
-    vec3_t endFromView;
-    vec3_t side;
-    vec3_t rotatedSide;
-    float length;
+    const refEntity_t *e;
+    float len;
+    vec3_t vec;
+    vec3_t right;
+    vec3_t start, end;
+    vec3_t v1, v2;
+    int32_t i;
+    vec3_t temp;
 
-    for (int32_t component = 0; component < 3; ++component) {
-        start[component] = entity->origin[component];
-        end[component] = entity->oldorigin[component];
-        direction[component] = end[component] - start[component];
-    }
-    length = VectorNormalize(direction);
+    e = &backEnd.currentEntity->e;
 
-    for (int32_t component = 0; component < 3; ++component) {
-        startFromView[component] =
-            start[component] -
-            backEnd.viewParms.orientation.origin[component];
-        endFromView[component] =
-            end[component] -
-            backEnd.viewParms.orientation.origin[component];
-    }
-    (void)VectorNormalize(startFromView);
-    (void)VectorNormalize(endFromView);
-    CrossProduct(startFromView, endFromView, side);
-    (void)VectorNormalize(side);
+    start[0] = e->origin[0];
+    end[0] = e->oldorigin[0];
+    vec[0] = end[0] - start[0];
+    start[1] = e->origin[1];
+    end[1] = e->oldorigin[1];
+    vec[1] = end[1] - start[1];
+    start[2] = e->origin[2];
+    end[2] = e->oldorigin[2];
+    vec[2] = end[2] - start[2];
+    len = VectorNormalize(vec);
 
-    for (int32_t planeIndex = 0;
-         planeIndex < RB_LIGHTNING_PLANE_COUNT; ++planeIndex) {
-        DoRailCore(start, end, side, length, RB_LIGHTNING_CORE_WIDTH);
-        RotatePointAroundVector(rotatedSide, direction, side,
-                                RB_LIGHTNING_ROTATION_DEGREES);
-        for (int32_t component = 0; component < 3; ++component) {
-            side[component] = rotatedSide[component];
-        }
+    v1[0] = start[0] - backEnd.viewParms.orientation.origin[0];
+    v2[0] = end[0] - backEnd.viewParms.orientation.origin[0];
+    v1[1] = start[1] - backEnd.viewParms.orientation.origin[1];
+    v2[1] = end[1] - backEnd.viewParms.orientation.origin[1];
+    v1[2] = start[2] - backEnd.viewParms.orientation.origin[2];
+    v2[2] = end[2] - backEnd.viewParms.orientation.origin[2];
+    (void)VectorNormalize(v1);
+    (void)VectorNormalize(v2);
+    CrossProduct(v1, v2, right);
+    (void)VectorNormalize(right);
+
+    for (i = 0; i < RB_LIGHTNING_PLANE_COUNT; i++) {
+        DoRailCore(start, end, right, len, RB_LIGHTNING_CORE_WIDTH);
+        RotatePointAroundVector(temp, vec, right, RB_LIGHTNING_ROTATION_DEGREES);
+        right[0] = temp[0];
+        right[1] = temp[1];
+        right[2] = temp[2];
     }
 }
 
@@ -968,11 +928,14 @@ void RB_SurfaceEntity(renderer_surface_t *surface)
 {
     (void)surface;
     switch (backEnd.currentEntity->e.reType) {
+    case RT_SPLASH:
+        RB_SurfaceSplash();
+        break;
     case RT_SPRITE:
         RB_SurfaceSprite();
         break;
-    case RT_SPLASH:
-        RB_SurfaceSplash();
+    case RT_ORIENTED_QUAD:
+        RB_SurfaceOrientedQuad();
         break;
     case RT_BEAM:
         RB_SurfaceBeam();
@@ -986,14 +949,11 @@ void RB_SurfaceEntity(renderer_surface_t *surface)
     case RT_LIGHTNING:
         RB_SurfaceLightningBolt();
         break;
-    case RT_ORIENTED_QUAD:
-        RB_SurfaceOrientedQuad();
+    case RT_ELECTRICITY:
+        ri.Printf(R_PRINT_ALL, "FXPORT RT_ELECTRICITY TDB\n");
         break;
     case RT_LINE:
         RB_SurfaceLine();
-        break;
-    case RT_ELECTRICITY:
-        ri.Printf(R_PRINT_ALL, "FXPORT RT_ELECTRICITY TDB\n");
         break;
     case RT_CYLINDER:
         RB_SurfaceCylinder();

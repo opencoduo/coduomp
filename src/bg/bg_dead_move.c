@@ -19,17 +19,19 @@
  */
 void PM_DeadMove(void)
 {
+    playerState_t *ps;
+    WIDE_FLOAT reducedSpeed;
+    float storedSpeed;
+
     if (pml.walking == 0) {
         return;
     }
 
-    playerState_t *ps = pm->ps;
-    const WIDE_FLOAT reducedSpeed = sqrtl(
-        ((WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)ps->velocity[0] +
-         (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)ps->velocity[1]) +
-        (WIDE_FLOAT)ps->velocity[2] * (WIDE_FLOAT)ps->velocity[2]) -
-        (WIDE_FLOAT)PM_DEAD_MOVE_SPEED_DROP;
-    const float storedSpeed = (float)reducedSpeed;
+    ps = pm->ps;
+    reducedSpeed = sqrtl(((WIDE_FLOAT)ps->velocity[0] * (WIDE_FLOAT)ps->velocity[0] + (WIDE_FLOAT)ps->velocity[1] * (WIDE_FLOAT)ps->velocity[1])
+                         + (WIDE_FLOAT)ps->velocity[2] * (WIDE_FLOAT)ps->velocity[2])
+                   - (WIDE_FLOAT)PM_DEAD_MOVE_SPEED_DROP;
+    storedSpeed = (float)reducedSpeed;
     if (reducedSpeed <= 0.0L) {
         ps->velocity[2] = 0.0f;
         pm->ps->velocity[1] = 0.0f;
@@ -38,10 +40,7 @@ void PM_DeadMove(void)
     }
 
     (void)VectorNormalize(ps->velocity);
-    pm->ps->velocity[0] = (float)(
-        (WIDE_FLOAT)storedSpeed * (WIDE_FLOAT)pm->ps->velocity[0]);
-    pm->ps->velocity[1] = (float)(
-        (WIDE_FLOAT)storedSpeed * (WIDE_FLOAT)pm->ps->velocity[1]);
-    pm->ps->velocity[2] = (float)(
-        (WIDE_FLOAT)storedSpeed * (WIDE_FLOAT)pm->ps->velocity[2]);
+    pm->ps->velocity[0] = (float)((WIDE_FLOAT)storedSpeed * (WIDE_FLOAT)pm->ps->velocity[0]);
+    pm->ps->velocity[1] = (float)((WIDE_FLOAT)storedSpeed * (WIDE_FLOAT)pm->ps->velocity[1]);
+    pm->ps->velocity[2] = (float)((WIDE_FLOAT)storedSpeed * (WIDE_FLOAT)pm->ps->velocity[2]);
 }

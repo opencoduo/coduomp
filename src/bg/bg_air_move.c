@@ -25,55 +25,43 @@ void PM_AirMove(void)
 {
     PM_Friction();
 
-    pmove_t *const move = pm;
-    const float forwardMove = (float)move->command.forwardmove;
-    const float rightMove = (float)move->command.rightmove;
-    usercmd_t command = move->command;
-    const float commandScale = PM_CmdScale(&command);
+    {
+        const float forwardMove = (float)pm->command.forwardmove;
+        vec3_t wishDirection;
 
-    pml.forward[2] = 0.0f;
-    pml.right[2] = 0.0f;
-    (void)VectorNormalize(pml.forward);
-    (void)VectorNormalize(pml.right);
+        const float rightMove = (float)pm->command.rightmove;
+        usercmd_t command = pm->command;
+        const float commandScale = PM_CmdScale(&command);
 
-    vec3_t wishDirection;
-    wishDirection[0] = (float)(
-        (WIDE_FLOAT)pml.right[0] * (WIDE_FLOAT)rightMove +
-        (WIDE_FLOAT)pml.forward[0] * (WIDE_FLOAT)forwardMove);
-    wishDirection[1] = (float)(
-        (WIDE_FLOAT)pml.right[1] * (WIDE_FLOAT)rightMove +
-        (WIDE_FLOAT)pml.forward[1] * (WIDE_FLOAT)forwardMove);
-    wishDirection[2] = 0.0f;
+        pml.forward[2] = 0.0f;
+        pml.right[2] = 0.0f;
+        (void)VectorNormalize(pml.forward);
+        (void)VectorNormalize(pml.right);
 
-    const float normalizedLength = VectorNormalize(wishDirection);
-    const float wishSpeed = (float)(
-        (WIDE_FLOAT)normalizedLength * (WIDE_FLOAT)commandScale);
-    PM_Accelerate(wishDirection, wishSpeed, pm_airaccelerate);
+        wishDirection[0] = (float)((WIDE_FLOAT)pml.right[0] * (WIDE_FLOAT)rightMove + (WIDE_FLOAT)pml.forward[0] * (WIDE_FLOAT)forwardMove);
+        wishDirection[1] = (float)((WIDE_FLOAT)pml.right[1] * (WIDE_FLOAT)rightMove + (WIDE_FLOAT)pml.forward[1] * (WIDE_FLOAT)forwardMove);
+        wishDirection[2] = 0.0f;
+        {
+            const float normalizedLength = VectorNormalize(wishDirection);
+            const float wishSpeed = (float)((WIDE_FLOAT)normalizedLength * (WIDE_FLOAT)commandScale);
+            PM_Accelerate(wishDirection, wishSpeed, pm_airaccelerate);
 
-    if (pml.groundPlane != 0) {
-        playerState_t *const ps = move->ps;
+            if (pml.groundPlane != 0) {
+                playerState_t *const ps = pm->ps;
 
-        WIDE_FLOAT backoff =
-            ((WIDE_FLOAT)pml.groundTrace.normal[1] *
-                 (WIDE_FLOAT)ps->velocity[1] +
-             (WIDE_FLOAT)pml.groundTrace.normal[2] *
-                 (WIDE_FLOAT)ps->velocity[2]) +
-            (WIDE_FLOAT)pml.groundTrace.normal[0] *
-                (WIDE_FLOAT)ps->velocity[0];
-        const float overbounce = backoff < 0.0L ? 1.001f : 0.99900097f;
-        backoff *= (WIDE_FLOAT)overbounce;
+                WIDE_FLOAT backoff = ((WIDE_FLOAT)pml.groundTrace.normal[1] * (WIDE_FLOAT)ps->velocity[1]
+                                      + (WIDE_FLOAT)pml.groundTrace.normal[2] * (WIDE_FLOAT)ps->velocity[2])
+                                     + (WIDE_FLOAT)pml.groundTrace.normal[0] * (WIDE_FLOAT)ps->velocity[0];
+                const float overbounce = backoff < 0.0L ? 1.001f : 0.99900097f;
+                backoff *= (WIDE_FLOAT)overbounce;
 
-        ps->velocity[0] = (float)(
-            (WIDE_FLOAT)ps->velocity[0] -
-            (WIDE_FLOAT)pml.groundTrace.normal[0] * backoff);
-        ps->velocity[1] = (float)(
-            (WIDE_FLOAT)ps->velocity[1] -
-            (WIDE_FLOAT)pml.groundTrace.normal[1] * backoff);
-        ps->velocity[2] = (float)(
-            (WIDE_FLOAT)ps->velocity[2] -
-            (WIDE_FLOAT)pml.groundTrace.normal[2] * backoff);
+                ps->velocity[0] = (float)((WIDE_FLOAT)ps->velocity[0] - (WIDE_FLOAT)pml.groundTrace.normal[0] * backoff);
+                ps->velocity[1] = (float)((WIDE_FLOAT)ps->velocity[1] - (WIDE_FLOAT)pml.groundTrace.normal[1] * backoff);
+                ps->velocity[2] = (float)((WIDE_FLOAT)ps->velocity[2] - (WIDE_FLOAT)pml.groundTrace.normal[2] * backoff);
+            }
+
+            PM_StepSlideMove(1);
+            PM_SetMovementDir();
+        }
     }
-
-    PM_StepSlideMove(1);
-    PM_SetMovementDir();
 }

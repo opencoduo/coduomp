@@ -149,15 +149,16 @@ void SV_CullIgnorableServerCommands(client_t *client)
     client->reliableSequence = compactSequence - 1;
 }
 
-void SV_AddServerCommand(client_t *client, qboolean reliable,
-                         const char *command)
+void SV_AddServerCommand(client_t *client, qboolean reliable, const char *command)
 {
+    int32_t sequence;
+    int32_t index;
+
     if (client->isTestClient != qfalse) {
         return;
     }
 
-    if (client->reliableSequence - client->reliableAcknowledge >=
-            SERVER_COMMAND_UNRELIABLE_BACKLOG_LIMIT ||
+    if (client->reliableSequence - client->reliableAcknowledge >= SERVER_COMMAND_UNRELIABLE_BACKLOG_LIMIT ||
         client->state != CS_ACTIVE) {
         SV_CullIgnorableServerCommands(client);
         if (reliable == qfalse) {
@@ -165,72 +166,60 @@ void SV_AddServerCommand(client_t *client, qboolean reliable,
         }
     }
 
-    int32_t sequence = SV_CanReplaceServerCommand(client, command);
-    if (sequence < 0) {
+    sequence = SV_CanReplaceServerCommand(client, command);
+    if (sequence >= 0) {
+        int32_t nextSequence;
+
+        for (nextSequence = sequence + 1; nextSequence <= client->reliableSequence; ++nextSequence, ++sequence) {
+            client->reliableCommands[sequence & SERVER_COMMAND_RING_MASK] =
+                client->reliableCommands[nextSequence & SERVER_COMMAND_RING_MASK];
+        }
+    } else {
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         ++client->reliableSequence;
-    } else {
-        for (int32_t nextSequence = sequence + 1;
-             nextSequence <= client->reliableSequence;
-             ++sequence, ++nextSequence) {
-            client->reliableCommands[
-                sequence & SERVER_COMMAND_RING_MASK] =
-                client->reliableCommands[
-                    nextSequence & SERVER_COMMAND_RING_MASK];
-        }
     }
 
-    if (client->reliableSequence - client->reliableAcknowledge ==
-        SERVER_COMMAND_OVERFLOW_BACKLOG) {
+    if (client->reliableSequence - client->reliableAcknowledge == SERVER_COMMAND_OVERFLOW_BACKLOG) {
         Com_Printf("===== pending server commands =====\n");
-        for (sequence = client->reliableAcknowledge + 1;
-             sequence <= client->reliableSequence;
-             ++sequence) {
-            const serverReliableCommand_t *const pending =
-                &client->reliableCommands[
-                    sequence & SERVER_COMMAND_RING_MASK];
+        for (sequence = client->reliableAcknowledge + 1; sequence <= client->reliableSequence; ++sequence) {
             Com_Printf("cmd %5d: %8d: %s\n", sequence,
-                       pending->enqueueTime, pending->commandText);
+                       client->reliableCommands[sequence & SERVER_COMMAND_RING_MASK].enqueueTime,
+                       client->reliableCommands[sequence & SERVER_COMMAND_RING_MASK].commandText);
         }
-        Com_Printf("cmd %5d: %8d: %s\n", sequence,
-                   svs.realTime, command);
-        NET_OutOfBandPrint(NS_SERVER, client->netchan.remoteAddress,
-                           "disconnect");
-        if (client->state != CS_ZOMBIE &&
-            client->deferredDropReason == NULL) {
+        Com_Printf("cmd %5d: %8d: %s\n", sequence, svs.realTime, command);
+        NET_OutOfBandPrint(NS_SERVER, client->netchan.remoteAddress, "disconnect");
+        if (client->state != CS_ZOMBIE && client->deferredDropReason == NULL) {
             client->deferredDropReason = "EXE_SERVERCOMMANDOVERFLOW";
         }
         reliable = qtrue;
         command = "w \"EXE_SERVERCOMMANDOVERFLOW\"";
     }
 
-    serverReliableCommand_t *const destination =
-        &client->reliableCommands[
-            client->reliableSequence & SERVER_COMMAND_RING_MASK];
-    MSG_WriteReliableCommandToBuffer(command, destination->commandText,
-                                     sizeof(destination->commandText));
-    destination->enqueueTime = svs.realTime;
-    destination->reliable = reliable;
+    index = client->reliableSequence & SERVER_COMMAND_RING_MASK;
+    MSG_WriteReliableCommandToBuffer(command, client->reliableCommands[index].commandText,
+                                     sizeof(client->reliableCommands[index].commandText));
+    client->reliableCommands[index].enqueueTime = svs.realTime;
+    client->reliableCommands[index].reliable = reliable;
 }
 
-void SV_SendServerCommand(client_t *client, qboolean reliable,
-                          const char *format, ...)
+void SV_SendServerCommand(client_t *client, qboolean reliable, const char *format, ...)
 {
     char command[SERVER_COMMAND_FORMAT_BUFFER_SIZE];
     va_list arguments;
+    int32_t clientNum;
+    client_t *broadcastClient;
+    int32_t commandLength;
 
     va_start(arguments, format);
     /* CoDUOMP.exe 0x00460e7e formats with the CRT vsprintf (0x0056d475); the
      * shared adapter reproduces its conversions. */
-    const int32_t commandLength =
-        coduo_crt_vsnprintf(command, sizeof(command), format, arguments);
+    commandLength = coduo_crt_vsnprintf(command, sizeof(command), format, arguments);
     va_end(arguments);
 
     /* NOT_FROM_ORIGINAL_SOURCE: queue only a complete formatted reliable
      * command; truncation would change its protocol meaning. An exact fit
      * leaves no terminator and is rejected with longer output. */
-    if (commandLength < 0 ||
-        (size_t)commandLength >= sizeof(command)) {
+    if (commandLength < 0 || (size_t)commandLength >= sizeof(command)) {
         Com_Printf("SV_SendServerCommand: formatted command too large\n");
         return;
     }
@@ -240,34 +229,27 @@ void SV_SendServerCommand(client_t *client, qboolean reliable,
         return;
     }
 
-    if (dedicated->integer != 0 &&
-        strncmp(command, "print", 5) == 0) {
+    if (dedicated->integer && !strncmp(command, "print", 5)) {
         Com_Printf("broadcast: %s\n", SV_ExpandNewlines(command));
     }
 
-    for (int32_t clientNum = 0;
-         clientNum < sv_maxclients->integer;
-         ++clientNum) {
-        client_t *const broadcastClient = &svs.clients[clientNum];
-        if (broadcastClient->state >= CS_PRIMED) {
-            SV_AddServerCommand(broadcastClient, reliable, command);
+    for (clientNum = 0, broadcastClient = svs.clients; clientNum < sv_maxclients->integer; clientNum++, broadcastClient++) {
+        if (broadcastClient->state < CS_PRIMED) {
+            continue;
         }
+        SV_AddServerCommand(broadcastClient, reliable, command);
     }
 }
 
-void SV_UpdateServerCommandsToClient(client_t *client,
-                                     msg_t *message)
+void SV_UpdateServerCommandsToClient(client_t *client, msg_t *message)
 {
+    int32_t sequence;
+
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    for (int32_t sequence = client->reliableAcknowledge + 1;
-         sequence <= client->reliableSequence;
-         ++sequence) {
+    for (sequence = client->reliableAcknowledge + 1; sequence <= client->reliableSequence; ++sequence) {
         MSG_WriteByte(message, SERVER_SVC_SERVER_COMMAND);
         MSG_WriteLong(message, sequence);
-        MSG_WriteString(
-            message,
-            client->reliableCommands[
-                sequence & SERVER_COMMAND_RING_MASK].commandText);
+        MSG_WriteString(message, client->reliableCommands[sequence & SERVER_COMMAND_RING_MASK].commandText);
     }
 
     client->reliableSent = client->reliableSequence;
