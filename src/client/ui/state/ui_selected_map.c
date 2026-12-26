@@ -10,7 +10,7 @@ const char *UI_SelectedMap(int32_t index, int32_t *actual)
 
     c = 0;
     *actual = 0;
-    for (i = 0; i < ui_mapCount; i++) {
+    for (i = 0; i < uiInfo.mapCount; i++) {
         if (ui_maps[i].active) {
             if (c == index) {
                 *actual = i;

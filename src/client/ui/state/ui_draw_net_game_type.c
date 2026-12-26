@@ -8,16 +8,16 @@ void UI_DrawNetGameType(const rectDef_t *rect, int32_t font, float scale, const 
     const char *displayName;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ui_gameTypeCount <= 0) {
+    if (uiInfo.numGameTypes <= 0) {
         displayName = UI_SafeTranslateString("EXE_ALL");
         goto draw;
     }
-    if (ui_netGameType < 0 || ui_netGameType >= ui_gameTypeCount) {
+    if (ui_netGameType < 0 || ui_netGameType >= uiInfo.numGameTypes) {
         ui_netGameType = 0;
         trap_Cvar_Set("ui_netGameType", "0");
-        trap_Cvar_Set("ui_netGameTypeName", ui_gameTypes[0].gameType);
+        trap_Cvar_Set("ui_netGameTypeName", uiInfo.gameTypes[0].gameType);
     }
-    displayName = ui_gameTypes[ui_netGameType].displayName;
+    displayName = uiInfo.gameTypes[ui_netGameType].displayName;
     if (displayName[0] == '\0') {
         displayName = UI_SafeTranslateString("EXE_ALL");
     } else {

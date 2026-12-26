@@ -12,12 +12,12 @@ void UI_DrawMapPreview(const rectDef_t *rect, qboolean netMap)
     int32_t map = netMap ? ui_currentNetMap : ui_currentMap;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ui_mapCount <= 0) {
+    if (uiInfo.mapCount <= 0) {
         UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, trap_R_RegisterShaderNoMip("menu/art/unknownmap", R_IMAGE_TRACK_UI));
         return;
     }
 
-    if (map < 0 || map >= ui_mapCount) {
+    if (map < 0 || map >= uiInfo.mapCount) {
         if (netMap) {
             ui_currentNetMap = 0;
             trap_Cvar_Set("ui_currentNetMap", "0");

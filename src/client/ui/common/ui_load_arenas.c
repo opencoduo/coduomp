@@ -29,7 +29,7 @@ void UI_LoadArenas(void)
     char *token;
 
     ui_arenaInfoCount = 0;
-    ui_mapCount = 0;
+    uiInfo.mapCount = 0;
     numdirs = trap_FS_GetFileList("mp", ".arena", ui_arenaFileList, sizeof(ui_arenaFileList));
     dirptr = ui_arenaFileList;
     for (i = 0; i < numdirs; i++, dirptr += dirlen + 1) {
@@ -56,35 +56,35 @@ void UI_LoadArenas(void)
     }
 
     for (n = 0; n < ui_arenaInfoCount; n++) {
-        ui_maps[ui_mapCount].cinematic = -1;
-        ui_maps[ui_mapCount].mapName = String_Alloc(Info_ValueForKey(ui_arenaInfos[n], "map"));
-        ui_maps[ui_mapCount].displayName = String_Alloc(Info_ValueForKey(ui_arenaInfos[n], "longname"));
-        ui_maps[ui_mapCount].imageShader = -1;
-        ui_maps[ui_mapCount].imageName = String_Alloc(va("levelshots/%s", ui_maps[ui_mapCount].mapName));
+        ui_maps[uiInfo.mapCount].cinematic = -1;
+        ui_maps[uiInfo.mapCount].mapName = String_Alloc(Info_ValueForKey(ui_arenaInfos[n], "map"));
+        ui_maps[uiInfo.mapCount].displayName = String_Alloc(Info_ValueForKey(ui_arenaInfos[n], "longname"));
+        ui_maps[uiInfo.mapCount].imageShader = -1;
+        ui_maps[uiInfo.mapCount].imageName = String_Alloc(va("levelshots/%s", ui_maps[uiInfo.mapCount].mapName));
         type = Info_ValueForKey(ui_arenaInfos[n], "gametype");
         if (type && *type) {
-            ui_maps[ui_mapCount].typeBits = 0;
-            Com_BeginParseSession(va(".arena files : %s", ui_maps[ui_mapCount].mapName));
+            ui_maps[uiInfo.mapCount].typeBits = 0;
+            Com_BeginParseSession(va(".arena files : %s", ui_maps[uiInfo.mapCount].mapName));
             p = (char *)type;
             while (1) {
                 token = Com_Parse(&p);
                 if (!token || !token[0]) {
                     break;
                 }
-                for (j = 0; j < ui_gameTypeCount; j++) {
-                    if (ui_gameTypes[j].gameType != NULL &&
-                        !Q_stricmpn(token, ui_gameTypes[j].gameType, UI_ARENA_TYPE_COMPARE_LIMIT)) {
-                        ui_maps[ui_mapCount].typeBits =
-                            coduo_int32_from_bits((uint32_t)ui_maps[ui_mapCount].typeBits | (1u << ((uint32_t)j & 31u)));
+                for (j = 0; j < uiInfo.numGameTypes; j++) {
+                    if (uiInfo.gameTypes[j].gameType != NULL &&
+                        !Q_stricmpn(token, uiInfo.gameTypes[j].gameType, UI_ARENA_TYPE_COMPARE_LIMIT)) {
+                        ui_maps[uiInfo.mapCount].typeBits =
+                            coduo_int32_from_bits((uint32_t)ui_maps[uiInfo.mapCount].typeBits | (1u << ((uint32_t)j & 31u)));
                     }
                 }
             }
             Com_EndParseSession();
         } else {
-            ui_maps[ui_mapCount].typeBits = -1;
+            ui_maps[uiInfo.mapCount].typeBits = -1;
         }
-        ui_mapCount++;
-        if (ui_mapCount >= UI_MAX_MAPS) {
+        uiInfo.mapCount++;
+        if (uiInfo.mapCount >= UI_MAX_MAPS) {
             break;
         }
     }

@@ -19,8 +19,8 @@ qboolean UI_JoinGameType_HandleKey(int32_t flags, float *special, int32_t key)
             ui_joinGameType++;
         }
         if (ui_joinGameType < 0) {
-            ui_joinGameType = ui_joinGameTypeCount - 1;
-        } else if (ui_joinGameType >= ui_joinGameTypeCount) {
+            ui_joinGameType = uiInfo.numJoinGameTypes - 1;
+        } else if (ui_joinGameType >= uiInfo.numJoinGameTypes) {
             ui_joinGameType = 0;
         }
         trap_Cvar_Set("ui_joinGameType", va("%d", ui_joinGameType));

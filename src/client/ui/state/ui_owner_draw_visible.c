@@ -43,8 +43,8 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (!ui_teamLeader) {
                 visible = qfalse;
-            } else if (ui_selectedPlayer.integer >= 0 && ui_selectedPlayer.integer < ui_teamPlayerCount &&
-                       ui_playerNumbers[ui_selectedPlayer.integer] == ui_myClientNum) {
+            } else if (ui_selectedPlayer.integer >= 0 && ui_selectedPlayer.integer < uiInfo.myTeamCount &&
+                       uiInfo.teamClientNums[ui_selectedPlayer.integer] == uiInfo.playerNumber) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_LEADER;
@@ -52,8 +52,8 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
         if ((ownerDrawFlags & UI_SHOW_NOTLEADER) != 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (ui_teamLeader) {
-                if (!(ui_selectedPlayer.integer >= 0 && ui_selectedPlayer.integer < ui_teamPlayerCount &&
-                      ui_playerNumbers[ui_selectedPlayer.integer] == ui_myClientNum)) {
+                if (!(ui_selectedPlayer.integer >= 0 && ui_selectedPlayer.integer < uiInfo.myTeamCount &&
+                      uiInfo.teamClientNums[ui_selectedPlayer.integer] == uiInfo.playerNumber)) {
                     visible = qfalse;
                 }
             }
@@ -76,7 +76,7 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
                 visible = qfalse;
             } else if (uiInfo.soundHighScore) {
                 if (trap_Cvar_VariableValue("sv_killserver") == 0.0f) {
-                    trap_MSS_PlayLocalSoundAlias(ui_newHighScoreSound);
+                    trap_MSS_PlayLocalSoundAlias(uiInfo.newHighScoreSound);
                     uiInfo.soundHighScore = qfalse;
                 }
             }

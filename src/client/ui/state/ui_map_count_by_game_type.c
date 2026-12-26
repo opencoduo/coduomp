@@ -10,7 +10,7 @@ int32_t UI_MapCountByGameType(void)
 
     c = 0;
     game = (uint32_t)ui_netGameType & 31u;
-    for (i = 0; i < ui_mapCount; i++) {
+    for (i = 0; i < uiInfo.mapCount; i++) {
         ui_maps[i].active = qfalse;
         if (ui_maps[i].typeBits & (1u << game)) {
             c++;

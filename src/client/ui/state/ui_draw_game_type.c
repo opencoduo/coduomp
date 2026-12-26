@@ -8,12 +8,12 @@ void UI_DrawGameType(const rectDef_t *rect, int32_t font, float scale, const vec
     const char *displayName = "All";
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ui_gameTypeCount > 0) {
-        if (ui_gameType < 0 || ui_gameType >= ui_gameTypeCount) {
+    if (uiInfo.numGameTypes > 0) {
+        if (ui_gameType < 0 || ui_gameType >= uiInfo.numGameTypes) {
             ui_gameType = 0;
             trap_Cvar_Set("ui_gameType", "0");
         }
-        displayName = ui_gameTypes[ui_gameType].displayName;
+        displayName = uiInfo.gameTypes[ui_gameType].displayName;
     }
 
     if (displayName[0] == '\0') {

@@ -13,10 +13,10 @@ void UI_SelectCurrentGameType(void)
 
     trap_Cvar_VariableStringBuffer("g_gametype", gameType,
                                    (int32_t)sizeof(gameType));
-    gameTypeCount = ui_gameTypeCount;
+    gameTypeCount = uiInfo.numGameTypes;
 
     for (index = 0; index < gameTypeCount; ++index) {
-        const char *candidate = ui_gameTypes[index].gameType;
+        const char *candidate = uiInfo.gameTypes[index].gameType;
 
         if (candidate != NULL &&
             Q_stricmpn(candidate, gameType,
@@ -24,7 +24,7 @@ void UI_SelectCurrentGameType(void)
             trap_Cvar_Set("ui_netGameType", va("%d", index));
             /* 0x4000d610 reloads the table cell after the first cvar call. */
             trap_Cvar_Set("ui_netGameTypeName",
-                          ui_gameTypes[index].gameType);
+                          uiInfo.gameTypes[index].gameType);
             return;
         }
     }

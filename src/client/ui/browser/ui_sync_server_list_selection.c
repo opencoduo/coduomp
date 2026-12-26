@@ -20,17 +20,17 @@ void UI_SyncServerListSelection(itemDef_t *item)
         item->cursorPos = -1;
         return;
     }
-    if (ui_currentServer < 0) return;
+    if (uiInfo.serverStatus.currentServer < 0) return;
     if (item->cursorPos < listBox->startPos ||
         item->cursorPos > listBox->endPos) {
         return;
     }
 
-    offset = ui_currentServer - item->cursorPos;
+    offset = uiInfo.serverStatus.currentServer - item->cursorPos;
     listBox->startPos += offset;
     listBox->endPos += offset;
     listBox->cursorPos += offset;
-    item->cursorPos = ui_currentServer;
+    item->cursorPos = uiInfo.serverStatus.currentServer;
 
     maximum = Item_ListBox_MaxScroll(item);
     if (listBox->startPos > maximum) listBox->startPos = maximum;

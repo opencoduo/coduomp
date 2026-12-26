@@ -26,18 +26,18 @@ void UI_BuildFindPlayerList(qboolean force)
     char infoString[UI_SERVER_INFO_SIZE];
 
     if (!force) {
-        if (!ui_findPlayerNextRefresh || ui_findPlayerNextRefresh > uiInfo.uiDC.realTime) {
+        if (!uiInfo.nextFindPlayerRefresh || uiInfo.nextFindPlayerRefresh > uiInfo.uiDC.realTime) {
             return;
         }
     } else {
-        ui_findPlayerServerIndex = 0;
-        memset(ui_pendingServerStatus, 0, sizeof(ui_pendingServerStatus));
-        ui_foundPlayerServerCount = 0;
-        ui_foundPlayerServerIndex = 0;
+        uiInfo.pendingServerStatus.num = 0;
+        memset(uiInfo.pendingServerStatus.server, 0, sizeof(uiInfo.pendingServerStatus.server));
+        uiInfo.numFoundPlayerServers = 0;
+        uiInfo.currentFoundPlayerServer = 0;
         trap_Cvar_VariableStringBuffer("ui_findPlayer", ui_findPlayerName, sizeof(ui_findPlayerName));
         Q_CleanStr(ui_findPlayerName);
         if (!strlen(ui_findPlayerName)) {
-            ui_findPlayerNextRefresh = 0;
+            uiInfo.nextFindPlayerRefresh = 0;
             return;
         }
 
@@ -47,27 +47,27 @@ void UI_BuildFindPlayerList(qboolean force)
         }
         trap_Cvar_Set("cl_serverStatusResendTime", va("%d", resend));
         trap_LAN_ServerStatus(NULL, NULL, 0);
-        ui_foundPlayerServerCount = 1;
+        uiInfo.numFoundPlayerServers = 1;
         /* Retail deliberately reserves slot 0: results are written at [count]
          * with count starting at 1 and all readers use [index + 1]. This
          * status text therefore goes to slot 1 (0x4023983c). */
-        Com_sprintf(ui_foundPlayerServerNames[1], UI_FIND_PLAYER_TEXT_SIZE, "searching %d...", ui_findPlayerServerIndex);
+        Com_sprintf(ui_foundPlayerServerNames[1], UI_FIND_PLAYER_TEXT_SIZE, "searching %d...", uiInfo.pendingServerStatus.num);
         ui_findPlayerCompletedCount = 0;
         ui_findPlayerRequestCount++;
     }
 
     serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
-    if (serverCount != ui_serverCount) {
-        ui_serverCount = serverCount;
-        if (ui_displayServerCount) {
-            ui_currentServer = -1;
+    if (serverCount != uiInfo.serverStatus.serverCount) {
+        uiInfo.serverStatus.serverCount = serverCount;
+        if (uiInfo.serverStatus.numDisplayServers) {
+            uiInfo.serverStatus.currentServer = -1;
             UI_BuildServerDisplayList(qtrue);
         }
     }
 
     for (i = 0; i < UI_MAX_FOUND_PLAYER_SERVERS; i++) {
-        if (ui_pendingServerStatus[i].active) {
-            if (UI_GetServerStatusInfo(ui_pendingServerStatus[i].address, &info)) {
+        if (uiInfo.pendingServerStatus.server[i].active) {
+            if (UI_GetServerStatusInfo(uiInfo.pendingServerStatus.server[i].address, &info)) {
                 ui_findPlayerCompletedCount++;
                 for (j = 0; j < info.numLines; j++) {
                     if (!info.lines[j].column[2] || !info.lines[j].column[2][0]) {
@@ -77,68 +77,68 @@ void UI_BuildFindPlayerList(qboolean force)
                     name[UI_FIND_PLAYER_NAME_LAST_BYTE] = '\0';
                     Q_CleanStr(name);
                     if (stristr(name, ui_findPlayerName)) {
-                        if (ui_foundPlayerServerCount < UI_FIND_PLAYER_RESULT_LIMIT) {
-                            strncpy(ui_foundPlayerServerAddresses[ui_foundPlayerServerCount], ui_pendingServerStatus[i].address, UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1);
-                            ui_foundPlayerServerAddresses[ui_foundPlayerServerCount][UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1] = '\0';
-                            strncpy(ui_foundPlayerServerNames[ui_foundPlayerServerCount], ui_pendingServerStatus[i].name, UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1);
-                            ui_foundPlayerServerNames[ui_foundPlayerServerCount][UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1] = '\0';
-                            ui_foundPlayerServerCount++;
+                        if (uiInfo.numFoundPlayerServers < UI_FIND_PLAYER_RESULT_LIMIT) {
+                            strncpy(ui_foundPlayerServerAddresses[uiInfo.numFoundPlayerServers], uiInfo.pendingServerStatus.server[i].address, UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1);
+                            ui_foundPlayerServerAddresses[uiInfo.numFoundPlayerServers][UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1] = '\0';
+                            strncpy(ui_foundPlayerServerNames[uiInfo.numFoundPlayerServers], uiInfo.pendingServerStatus.server[i].name, UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1);
+                            ui_foundPlayerServerNames[uiInfo.numFoundPlayerServers][UI_FOUND_PLAYER_SERVER_TEXT_SIZE - 1] = '\0';
+                            uiInfo.numFoundPlayerServers++;
                         } else {
-                            ui_findPlayerServerIndex = ui_displayServerCount;
+                            uiInfo.pendingServerStatus.num = uiInfo.serverStatus.numDisplayServers;
                         }
                     }
                 }
-                Com_sprintf(ui_foundPlayerServerNames[ui_foundPlayerServerCount], UI_FIND_PLAYER_TEXT_SIZE, "searching %d/%d...", ui_findPlayerServerIndex, ui_findPlayerCompletedCount);
-                ui_pendingServerStatus[i].active = qfalse;
+                Com_sprintf(ui_foundPlayerServerNames[uiInfo.numFoundPlayerServers], UI_FIND_PLAYER_TEXT_SIZE, "searching %d/%d...", uiInfo.pendingServerStatus.num, ui_findPlayerCompletedCount);
+                uiInfo.pendingServerStatus.server[i].active = qfalse;
             }
         }
 
-        if (!ui_pendingServerStatus[i].active || ui_pendingServerStatus[i].startTime < (int32_t)((uint32_t)uiInfo.uiDC.realTime - (uint32_t)ui_serverStatusTimeOut.integer)) {
-            if (ui_pendingServerStatus[i].active) {
+        if (!uiInfo.pendingServerStatus.server[i].active || uiInfo.pendingServerStatus.server[i].startTime < (int32_t)((uint32_t)uiInfo.uiDC.realTime - (uint32_t)ui_serverStatusTimeOut.integer)) {
+            if (uiInfo.pendingServerStatus.server[i].active) {
                 ui_findPlayerRequestCount++;
             }
 
-            trap_LAN_ServerStatus(ui_pendingServerStatus[i].address, NULL, 0);
-            ui_pendingServerStatus[i].active = qfalse;
+            trap_LAN_ServerStatus(uiInfo.pendingServerStatus.server[i].address, NULL, 0);
+            uiInfo.pendingServerStatus.server[i].active = qfalse;
 
             serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
-            if (serverCount != ui_serverCount) {
-                ui_serverCount = serverCount;
-                if (ui_displayServerCount) {
-                    ui_currentServer = -1;
+            if (serverCount != uiInfo.serverStatus.serverCount) {
+                uiInfo.serverStatus.serverCount = serverCount;
+                if (uiInfo.serverStatus.numDisplayServers) {
+                    uiInfo.serverStatus.currentServer = -1;
                     UI_BuildServerDisplayList(qtrue);
                 }
             }
-            if (ui_findPlayerServerIndex < ui_displayServerCount) {
-                ui_pendingServerStatus[i].startTime = uiInfo.uiDC.realTime;
-                trap_LAN_GetServerAddressString((int32_t)ui_netSource, ui_displayServers[ui_findPlayerServerIndex], ui_pendingServerStatus[i].address, sizeof(ui_pendingServerStatus[i].address));
-                trap_LAN_GetServerInfo((int32_t)ui_netSource, ui_displayServers[ui_findPlayerServerIndex], infoString, sizeof(infoString));
-                strncpy(ui_pendingServerStatus[i].name, Info_ValueForKey(infoString, "hostname"), sizeof(ui_pendingServerStatus[i].name) - 1);
-                ui_pendingServerStatus[i].name[sizeof(ui_pendingServerStatus[i].name) - 1] = '\0';
-                ui_pendingServerStatus[i].active = qtrue;
-                Com_sprintf(ui_foundPlayerServerNames[ui_foundPlayerServerCount], UI_FIND_PLAYER_TEXT_SIZE, "searching %d/%d...", ui_findPlayerServerIndex + 1, ui_findPlayerCompletedCount);
-                ui_findPlayerServerIndex++;
+            if (uiInfo.pendingServerStatus.num < uiInfo.serverStatus.numDisplayServers) {
+                uiInfo.pendingServerStatus.server[i].startTime = uiInfo.uiDC.realTime;
+                trap_LAN_GetServerAddressString((int32_t)ui_netSource, uiInfo.serverStatus.displayServers[uiInfo.pendingServerStatus.num], uiInfo.pendingServerStatus.server[i].address, sizeof(uiInfo.pendingServerStatus.server[i].address));
+                trap_LAN_GetServerInfo((int32_t)ui_netSource, uiInfo.serverStatus.displayServers[uiInfo.pendingServerStatus.num], infoString, sizeof(infoString));
+                strncpy(uiInfo.pendingServerStatus.server[i].name, Info_ValueForKey(infoString, "hostname"), sizeof(uiInfo.pendingServerStatus.server[i].name) - 1);
+                uiInfo.pendingServerStatus.server[i].name[sizeof(uiInfo.pendingServerStatus.server[i].name) - 1] = '\0';
+                uiInfo.pendingServerStatus.server[i].active = qtrue;
+                Com_sprintf(ui_foundPlayerServerNames[uiInfo.numFoundPlayerServers], UI_FIND_PLAYER_TEXT_SIZE, "searching %d/%d...", uiInfo.pendingServerStatus.num + 1, ui_findPlayerCompletedCount);
+                uiInfo.pendingServerStatus.num++;
             }
         }
     }
 
     for (i = 0; i < UI_MAX_FOUND_PLAYER_SERVERS; i++) {
-        if (ui_pendingServerStatus[i].active) {
+        if (uiInfo.pendingServerStatus.server[i].active) {
             break;
         }
     }
 
     if (i < UI_MAX_FOUND_PLAYER_SERVERS) {
-        ui_findPlayerNextRefresh = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_FIND_PLAYER_RETRY_MILLISECONDS);
+        uiInfo.nextFindPlayerRefresh = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_FIND_PLAYER_RETRY_MILLISECONDS);
     } else {
-        if (!ui_foundPlayerServerCount) {
+        if (!uiInfo.numFoundPlayerServers) {
             Com_sprintf(ui_foundPlayerServerNames[0], UI_FIND_PLAYER_TEXT_SIZE, "no servers found");
         } else {
             /* Final status goes to [count] (count<<6 + 0x402397fc), one slot
              * past the last result, matching the reserved-slot-0 read scheme. */
-            Com_sprintf(ui_foundPlayerServerNames[ui_foundPlayerServerCount], UI_FIND_PLAYER_TEXT_SIZE, "%d server%s found with player %s", ui_foundPlayerServerCount - 1, ui_foundPlayerServerCount == 2 ? "" : "s", ui_findPlayerName);
+            Com_sprintf(ui_foundPlayerServerNames[uiInfo.numFoundPlayerServers], UI_FIND_PLAYER_TEXT_SIZE, "%d server%s found with player %s", uiInfo.numFoundPlayerServers - 1, uiInfo.numFoundPlayerServers == 2 ? "" : "s", ui_findPlayerName);
         }
-        ui_findPlayerNextRefresh = 0;
-        UI_FeederSelection(UI_FIND_PLAYER_FEEDER, ui_foundPlayerServerIndex);
+        uiInfo.nextFindPlayerRefresh = 0;
+        UI_FeederSelection(UI_FIND_PLAYER_FEEDER, uiInfo.currentFoundPlayerServer);
     }
 }

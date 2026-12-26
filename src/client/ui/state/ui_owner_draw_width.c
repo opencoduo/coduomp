@@ -42,11 +42,11 @@ int32_t UI_OwnerDrawWidth(int32_t ownerDraw, int32_t font, float scale)
     }
     case UI_OWNERDRAW_GAMETYPE:
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (ui_gameType < 0 || ui_gameType >= ui_gameTypeCount) {
+        if (ui_gameType < 0 || ui_gameType >= uiInfo.numGameTypes) {
             ui_gameType = 0;
             trap_Cvar_Set("ui_gameType", "0");
         }
-        text = ui_gameTypes[ui_gameType].displayName;
+        text = uiInfo.gameTypes[ui_gameType].displayName;
         break;
     case UI_OWNERDRAW_NETSOURCE:
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */

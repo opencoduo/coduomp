@@ -24,7 +24,7 @@ void UI_LoadMods(void)
 
     /* strncpy(dst, src, 0x3f) + dst[0x3f] = 0: 63 characters survive. */
     Q_strncpyz(basegame, UI_Cvar_VariableString("fs_basegame"), UI_BASEGAME_COPY_SIZE + 1);
-    ui_modCount = 0;
+    uiInfo.modCount = 0;
     numdirs = trap_FS_GetFileList("$modlist", "", dirlist, sizeof(dirlist));
     dirptr = dirlist;
     for (i = 0; i < numdirs; i++) {
@@ -33,12 +33,12 @@ void UI_LoadMods(void)
         /* 0x4000b7bb and 0x4000b7cd: case-insensitive module CRT _stricmp
          * (0x4002ab15) against "main" (0x40033e4c) and fs_basegame. */
         if (coduo_crt_stricmp(dirptr, "main") && coduo_crt_stricmp(dirptr, basegame)) {
-            ui_mods[ui_modCount].directory = String_Alloc(dirptr);
-            ui_mods[ui_modCount].description = String_Alloc(descptr);
-            ui_modCount++;
+            uiInfo.modList[uiInfo.modCount].directory = String_Alloc(dirptr);
+            uiInfo.modList[uiInfo.modCount].description = String_Alloc(descptr);
+            uiInfo.modCount++;
         }
         dirptr += dirlen + strlen(descptr) + 1;
-        if (ui_modCount >= UI_MAX_MODS) {
+        if (uiInfo.modCount >= UI_MAX_MODS) {
             break;
         }
     }

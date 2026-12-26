@@ -27,9 +27,9 @@ enum {
 void UI_FeederSelection(float feeder, int32_t index)
 {
     if (feeder == UI_FEEDER_TEAMS) {
-        if (index >= 0 && index < ui_teamCount) {
-            trap_Cvar_Set("team_model", ui_teams[index].selected ? "janet" : "james");
-            trap_Cvar_Set("team_headmodel", va("*%s", ui_teams[index].name));
+        if (index >= 0 && index < uiInfo.characterCount) {
+            trap_Cvar_Set("team_model", uiInfo.characterList[index].female ? "janet" : "james");
+            trap_Cvar_Set("team_headmodel", va("*%s", uiInfo.characterList[index].name));
         }
     } else if (feeder == UI_FEEDER_ACTIVE_MAPS || feeder == UI_FEEDER_ACTIVE_MAPS_ALT) {
         int32_t actual, map;
@@ -59,39 +59,39 @@ void UI_FeederSelection(float feeder, int32_t index)
     } else if (feeder == UI_FEEDER_SERVERS) {
         const char *mapName;
 
-        ui_currentServer = index;
-        trap_LAN_GetServerInfo((int32_t)ui_netSource, ui_displayServers[index], ui_selectedServerInfo, UI_SERVER_INFO_SIZE);
+        uiInfo.serverStatus.currentServer = index;
+        trap_LAN_GetServerInfo((int32_t)ui_netSource, uiInfo.serverStatus.displayServers[index], ui_selectedServerInfo, UI_SERVER_INFO_SIZE);
         mapName = Info_ValueForKey(ui_selectedServerInfo, "mapname");
-        ui_serverMapPreviewShader = trap_R_RegisterShaderNoMip(va("levelshots/%s", mapName), R_IMAGE_TRACK_UI);
-        if (ui_serverMapCinematic >= 0) {
-            trap_CIN_StopCinematic(ui_serverMapCinematic);
-            ui_serverMapCinematic = UI_CINEMATIC_UNINITIALIZED;
+        uiInfo.serverStatus.currentServerPreview = trap_R_RegisterShaderNoMip(va("levelshots/%s", mapName), R_IMAGE_TRACK_UI);
+        if (uiInfo.serverStatus.currentServerCinematic >= 0) {
+            trap_CIN_StopCinematic(uiInfo.serverStatus.currentServerCinematic);
+            uiInfo.serverStatus.currentServerCinematic = UI_CINEMATIC_UNINITIALIZED;
         }
     } else if (feeder == UI_FEEDER_SERVER_STATUS) {
     } else if (feeder == UI_FEEDER_FOUND_PLAYER_SERVERS) {
-        ui_foundPlayerServerIndex = index;
-        if (index < ui_foundPlayerServerCount - 1) {
+        uiInfo.currentFoundPlayerServer = index;
+        if (index < uiInfo.numFoundPlayerServers - 1) {
             /* Retail reserves slot 0: found-player results are written at [count]
              * with count starting at 1, so readers use the next 64-byte slot
              * (+0x40 base 0x4023943c). */
-            strncpy(ui_serverStatusAddress, ui_foundPlayerServerAddresses[index + 1], UI_SERVER_ADDRESS_COPY_SIZE);
-            ui_serverStatusAddress[UI_SERVER_ADDRESS_COPY_SIZE] = '\0';
+            strncpy(uiInfo.serverStatusAddress, ui_foundPlayerServerAddresses[index + 1], UI_SERVER_ADDRESS_COPY_SIZE);
+            uiInfo.serverStatusAddress[UI_SERVER_ADDRESS_COPY_SIZE] = '\0';
             Menu_SetFeederSelection(NULL, NULL, UI_SERVER_STATUS_FEEDER, 0);
             UI_BuildServerStatus(qtrue);
         }
     } else if (feeder == UI_FEEDER_PLAYERS) {
-        ui_playerIndex = index;
+        uiInfo.playerIndex = index;
     } else if (feeder == UI_FEEDER_TEAM_PLAYERS) {
-        ui_teamPlayerIndex = index;
+        uiInfo.teamIndex = index;
     } else if (feeder == UI_FEEDER_MODS) {
-        ui_modIndex = index;
+        uiInfo.modIndex = index;
     } else if (feeder == UI_FEEDER_MOVIES) {
-        ui_movieIndex = index;
-        if (ui_previewMovie >= 0) {
-            trap_CIN_StopCinematic(ui_previewMovie);
+        uiInfo.movieIndex = index;
+        if (uiInfo.previewMovie >= 0) {
+            trap_CIN_StopCinematic(uiInfo.previewMovie);
         }
-        ui_previewMovie = UI_CINEMATIC_UNINITIALIZED;
+        uiInfo.previewMovie = UI_CINEMATIC_UNINITIALIZED;
     } else if (feeder == UI_FEEDER_DEMOS) {
-        ui_demoIndex = index;
+        uiInfo.demoIndex = index;
     }
 }

@@ -7,14 +7,14 @@ void UI_StopServerRefresh(void)
 {
     int32_t filteredServerCount;
 
-    if (!ui_serverRefreshActive) {
+    if (!uiInfo.serverStatus.refreshActive) {
         return;
     }
 
-    ui_serverRefreshActive = qfalse;
-    Com_Printf("%d servers listed in browser with %d players.\n", ui_displayServerCount, ui_numPlayers);
+    uiInfo.serverStatus.refreshActive = qfalse;
+    Com_Printf("%d servers listed in browser with %d players.\n", uiInfo.serverStatus.numDisplayServers, uiInfo.serverStatus.numPlayersOnServers);
 
-    filteredServerCount = trap_LAN_GetServerCount(ui_netSource) - ui_displayServerCount;
+    filteredServerCount = trap_LAN_GetServerCount(ui_netSource) - uiInfo.serverStatus.numDisplayServers;
     if (filteredServerCount > 0) {
         Com_Printf("%d servers not listed (filtered out by game browser settings)\n", filteredServerCount);
     }

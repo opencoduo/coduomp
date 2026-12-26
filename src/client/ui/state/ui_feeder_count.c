@@ -21,36 +21,36 @@ enum {
 int32_t UI_FeederCount(float feeder)
 {
     if (feeder == UI_FEEDER_ZERO_LIST) {
-        return ui_teamCount;
+        return uiInfo.characterCount;
     }
     if (feeder == UI_FEEDER_MOVIES) {
-        return ui_movieCount;
+        return uiInfo.movieCount;
     }
     if (feeder == UI_FEEDER_ACTIVE_MAPS || feeder == UI_FEEDER_ACTIVE_MAPS_ALT) {
         return UI_MapCountByGameType();
     }
     if (feeder == UI_FEEDER_SERVERS) {
         UI_UpdateDisplayServers();
-        return ui_displayServerCount;
+        return uiInfo.serverStatus.numDisplayServers;
     }
     if (feeder == UI_FEEDER_SERVER_STATUS) {
         return ui_serverStatusInfo.numLines;
     }
     if (feeder == UI_FEEDER_FOUND_PLAYER_SERVERS) {
-        return ui_foundPlayerServerCount;
+        return uiInfo.numFoundPlayerServers;
     }
     if (feeder == UI_FEEDER_PLAYERS) {
-        if (uiInfo.uiDC.realTime > ui_playerRefreshDeadline) {
-            ui_playerRefreshDeadline = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_PLAYER_REFRESH_MILLISECONDS);
+        if (uiInfo.uiDC.realTime > uiInfo.playerRefresh) {
+            uiInfo.playerRefresh = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_PLAYER_REFRESH_MILLISECONDS);
             UI_BuildPlayerList();
         }
-        return ui_playerCount;
+        return uiInfo.playerCount;
     }
     if (feeder == UI_FEEDER_MODS) {
-        return ui_modCount;
+        return uiInfo.modCount;
     }
     if (feeder == UI_FEEDER_DEMOS) {
-        return ui_demoCount;
+        return uiInfo.demoCount;
     }
     return 0;
 }

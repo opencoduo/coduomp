@@ -19,12 +19,12 @@ qboolean UI_NetGameType_HandleKey(int32_t flags, float *special, int32_t key)
             ui_netGameType++;
         }
         if (ui_netGameType < 0) {
-            ui_netGameType = ui_gameTypeCount - 1;
-        } else if (ui_netGameType >= ui_gameTypeCount) {
+            ui_netGameType = uiInfo.numGameTypes - 1;
+        } else if (ui_netGameType >= uiInfo.numGameTypes) {
             ui_netGameType = 0;
         }
         trap_Cvar_Set("ui_netGameType", va("%d", ui_netGameType));
-        trap_Cvar_Set("ui_netGameTypeName", ui_gameTypes[ui_netGameType].gameType);
+        trap_Cvar_Set("ui_netGameTypeName", uiInfo.gameTypes[ui_netGameType].gameType);
         trap_Cvar_Set("ui_currentNetMap", "0");
         UI_MapCountByGameType();
         UI_FeederSelection((float)UI_CREATE_SERVER_MAP_FEEDER, 0);

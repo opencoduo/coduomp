@@ -12,11 +12,11 @@ void UI_BuildServerStatus(qboolean force)
 {
     int32_t serverCount;
 
-    if (ui_findPlayerNextRefresh != 0) {
+    if (uiInfo.nextFindPlayerRefresh != 0) {
         return;
     }
     if (!force) {
-        if (!ui_serverStatusNextRefresh || ui_serverStatusNextRefresh > uiInfo.uiDC.realTime) {
+        if (!uiInfo.nextServerStatusRefresh || uiInfo.nextServerStatusRefresh > uiInfo.uiDC.realTime) {
             return;
         }
     } else {
@@ -26,21 +26,21 @@ void UI_BuildServerStatus(qboolean force)
     }
 
     serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
-    if (serverCount != ui_serverCount) {
-        ui_serverCount = serverCount;
-        if (ui_displayServerCount) {
-            ui_currentServer = -1;
+    if (serverCount != uiInfo.serverStatus.serverCount) {
+        uiInfo.serverStatus.serverCount = serverCount;
+        if (uiInfo.serverStatus.numDisplayServers) {
+            uiInfo.serverStatus.currentServer = -1;
             UI_BuildServerDisplayList(qtrue);
         }
     }
 
-    if (ui_currentServer < 0 || ui_currentServer > ui_displayServerCount || ui_displayServerCount == 0) {
+    if (uiInfo.serverStatus.currentServer < 0 || uiInfo.serverStatus.currentServer > uiInfo.serverStatus.numDisplayServers || uiInfo.serverStatus.numDisplayServers == 0) {
         return;
     }
-    if (UI_GetServerStatusInfo(ui_serverStatusAddress, &ui_serverStatusInfo)) {
-        ui_serverStatusNextRefresh = 0;
-        trap_LAN_ServerStatus(ui_serverStatusAddress, NULL, 0);
+    if (UI_GetServerStatusInfo(uiInfo.serverStatusAddress, &ui_serverStatusInfo)) {
+        uiInfo.nextServerStatusRefresh = 0;
+        trap_LAN_ServerStatus(uiInfo.serverStatusAddress, NULL, 0);
         return;
     }
-    ui_serverStatusNextRefresh = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_SERVER_STATUS_RETRY_MILLISECONDS);
+    uiInfo.nextServerStatusRefresh = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_SERVER_STATUS_RETRY_MILLISECONDS);
 }

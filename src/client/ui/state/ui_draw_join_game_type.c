@@ -6,13 +6,13 @@
 void UI_DrawJoinGameType(const rectDef_t *rect, int32_t font, float scale, const vec4_t color, int32_t textStyle)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ui_joinGameType < 0 || ui_joinGameType >= ui_joinGameTypeCount) {
+    if (ui_joinGameType < 0 || ui_joinGameType >= uiInfo.numJoinGameTypes) {
         ui_joinGameType = 0;
         trap_Cvar_Set("ui_joinGameType", "0");
     }
-    if (ui_joinGameTypes[ui_joinGameType].displayName[0] == '\0') {
+    if (uiInfo.joinGameTypes[ui_joinGameType].displayName[0] == '\0') {
         trap_R_Text_Paint(rect->x, rect->y, font, scale, color, UI_SafeTranslateString("EXE_ALL"), 0, 0, textStyle);
     } else {
-        trap_R_Text_Paint(rect->x, rect->y, font, scale, color, UI_SafeTranslateString(ui_joinGameTypes[ui_joinGameType].displayName), 0, 0, textStyle);
+        trap_R_Text_Paint(rect->x, rect->y, font, scale, color, UI_SafeTranslateString(uiInfo.joinGameTypes[ui_joinGameType].displayName), 0, 0, textStyle);
     }
 }

@@ -18,7 +18,7 @@ void UI_DoServerRefresh(void)
     qboolean waiting = qfalse;
     int32_t serverCount;
 
-    if (!ui_serverRefreshActive) {
+    if (!uiInfo.serverStatus.refreshActive) {
         return;
     }
 
@@ -32,21 +32,21 @@ void UI_DoServerRefresh(void)
         }
     }
 
-    if (uiInfo.uiDC.realTime < ui_serverRefreshTime && waiting) {
+    if (uiInfo.uiDC.realTime < uiInfo.serverStatus.refreshtime && waiting) {
         return;
     }
 
     serverCount = trap_LAN_GetServerCount(ui_netSource);
-    if (serverCount != ui_serverCount) {
-        ui_serverCount = serverCount;
-        if (ui_displayServerCount != 0) {
-            ui_currentServer = UI_NO_CURRENT_SERVER;
+    if (serverCount != uiInfo.serverStatus.serverCount) {
+        uiInfo.serverStatus.serverCount = serverCount;
+        if (uiInfo.serverStatus.numDisplayServers != 0) {
+            uiInfo.serverStatus.currentServer = UI_NO_CURRENT_SERVER;
             UI_BuildServerDisplayList(UI_SERVER_REBUILD_COUNT_CHANGED);
         }
     }
 
     if (trap_LAN_UpdateDirtyPings(ui_netSource)) {
-        ui_serverRefreshTime =
+        uiInfo.serverStatus.refreshtime =
             uiInfo.uiDC.realTime +
             UI_SERVER_REFRESH_RETRY_MILLISECONDS;
         UI_BuildServerDisplayList(UI_SERVER_REBUILD_INCREMENTAL);

@@ -7,7 +7,7 @@
 // this function as UI_ClearDisplayedServers.
 void UI_ClearDisplayedServers(void)
 {
-    ui_displayServerCount = 0;
-    ui_numPlayers = 0;
-    ui_serverCount = trap_LAN_GetServerCount(ui_netSource);
+    uiInfo.serverStatus.numDisplayServers = 0;
+    uiInfo.serverStatus.numPlayersOnServers = 0;
+    uiInfo.serverStatus.serverCount = trap_LAN_GetServerCount(ui_netSource);
 }

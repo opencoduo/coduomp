@@ -21,21 +21,21 @@ void UI_LoadDemos(void)
     size_t len;
 
     Com_sprintf(demoExt, sizeof(demoExt), "dm_%d", UI_DEMO_PROTOCOL);
-    ui_demoCount = trap_FS_GetFileList("demos", demoExt, demolist, sizeof(demolist));
+    uiInfo.demoCount = trap_FS_GetFileList("demos", demoExt, demolist, sizeof(demolist));
     Com_sprintf(demoExt, sizeof(demoExt), ".dm_%d", UI_DEMO_PROTOCOL);
-    if (ui_demoCount) {
-        if (ui_demoCount > UI_MAX_DEMOS) {
-            ui_demoCount = UI_MAX_DEMOS;
+    if (uiInfo.demoCount) {
+        if (uiInfo.demoCount > UI_MAX_DEMOS) {
+            uiInfo.demoCount = UI_MAX_DEMOS;
         }
         demoname = demolist;
-        for (i = 0; i < ui_demoCount; i++) {
+        for (i = 0; i < uiInfo.demoCount; i++) {
             len = strlen(demoname);
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (len >= strlen(demoExt) && !Q_stricmpn(demoExt, demoname + len - strlen(demoExt), UI_DEMO_SUFFIX_COMPARE_LIMIT)) {
                 demoname[len - strlen(demoExt)] = '\0';
             }
             Q_strupr(demoname);
-            ui_demoNames[i] = String_Alloc(demoname);
+            uiInfo.demoList[i] = String_Alloc(demoname);
             demoname += len + 1;
         }
     }

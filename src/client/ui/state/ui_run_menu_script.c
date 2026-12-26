@@ -40,14 +40,14 @@ void UI_RunMenuScript(char **args)
                 }
             }
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_netGameType < 0 || ui_netGameType >= ui_gameTypeCount || ui_currentNetMap < 0 || ui_currentNetMap >= ui_mapCount) {
+            if (ui_netGameType < 0 || ui_netGameType >= uiInfo.numGameTypes || ui_currentNetMap < 0 || ui_currentNetMap >= uiInfo.mapCount) {
                 Com_Printf("WARNING: StartServer has an invalid game or map selection\n");
                 return;
             }
             trap_Cvar_Set("cg_thirdPerson", "0");
             trap_Cvar_SetValue("dedicated", (float)(ui_dedicated.integer < 0 ? 0 : (ui_dedicated.integer > 2 ? 2 : ui_dedicated.integer)));
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            trap_Cvar_Set("g_gametype", ui_gameTypes[ui_netGameType].gameType);
+            trap_Cvar_Set("g_gametype", uiInfo.gameTypes[ui_netGameType].gameType);
             trap_Cmd_ExecuteText(EXEC_APPEND, va("wait ; wait ; map %s\n", ui_maps[ui_currentNetMap].mapName));
         } else if (name && Q_stricmpn("resetDefaults", name, UI_LEADING_SCRIPT_COMPARE_LIMIT) == 0) {
             trap_Cmd_ExecuteText(EXEC_NOW, "cvar_restart\n");
@@ -98,11 +98,11 @@ void UI_RunMenuScript(char **args)
         } else if (Q_stricmp(name, "RunSPDemo") == 0) {
             if (uiInfo.demoAvailable) {
                 /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                if (ui_currentMap < 0 || ui_currentMap >= ui_mapCount || ui_gameType < 0 || ui_gameType >= ui_gameTypeCount) {
+                if (ui_currentMap < 0 || ui_currentMap >= uiInfo.mapCount || ui_gameType < 0 || ui_gameType >= uiInfo.numGameTypes) {
                     Com_Printf("WARNING: RunSPDemo has an invalid game or map selection\n");
                     return;
                 }
-                trap_Cmd_ExecuteText(EXEC_APPEND, va("demo %s_%s\n", ui_maps[ui_currentMap].mapName, ui_gameTypes[ui_gameType].gameType));
+                trap_Cmd_ExecuteText(EXEC_APPEND, va("demo %s_%s\n", ui_maps[ui_currentMap].mapName, uiInfo.gameTypes[ui_gameType].gameType));
             }
         } else if (Q_stricmp(name, "LoadDemos") == 0) {
             UI_LoadDemos();
@@ -112,41 +112,41 @@ void UI_RunMenuScript(char **args)
             UI_LoadMods();
         } else if (Q_stricmp(name, "playMovie") == 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_movieIndex < 0 || ui_movieIndex >= ui_movieCount) {
+            if (uiInfo.movieIndex < 0 || uiInfo.movieIndex >= uiInfo.movieCount) {
                 Com_Printf("WARNING: playMovie has an invalid movie selection\n");
                 return;
             }
-            if (ui_previewMovie >= 0) {
-                trap_CIN_StopCinematic(ui_previewMovie);
+            if (uiInfo.previewMovie >= 0) {
+                trap_CIN_StopCinematic(uiInfo.previewMovie);
             }
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            trap_Cmd_ExecuteText(EXEC_APPEND, va("cinematic %s.roq 2\n", ui_movieNames[ui_movieIndex]));
+            trap_Cmd_ExecuteText(EXEC_APPEND, va("cinematic %s.roq 2\n", uiInfo.movieList[uiInfo.movieIndex]));
         } else if (Q_stricmp(name, "RunMod") == 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_modIndex < 0 || ui_modIndex >= ui_modCount) {
+            if (uiInfo.modIndex < 0 || uiInfo.modIndex >= uiInfo.modCount) {
                 Com_Printf("WARNING: RunMod has an invalid mod selection\n");
                 return;
             }
-            if (ui_mods[ui_modIndex].directory && ui_mods[ui_modIndex].directory[0]) {
-                trap_Cvar_Set("fs_game", ui_mods[ui_modIndex].directory);
+            if (uiInfo.modList[uiInfo.modIndex].directory && uiInfo.modList[uiInfo.modIndex].directory[0]) {
+                trap_Cvar_Set("fs_game", uiInfo.modList[uiInfo.modIndex].directory);
                 trap_Cmd_ExecuteText(EXEC_APPEND, "vid_restart;");
             }
         } else if (Q_stricmp(name, "RunDemo") == 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_demoIndex < 0 || ui_demoIndex >= ui_demoCount) {
+            if (uiInfo.demoIndex < 0 || uiInfo.demoIndex >= uiInfo.demoCount) {
                 Com_Printf("WARNING: RunDemo has an invalid demo selection\n");
                 return;
             }
-            trap_Cmd_ExecuteText(EXEC_APPEND, va("demo %s\n", ui_demoNames[ui_demoIndex]));
+            trap_Cmd_ExecuteText(EXEC_APPEND, va("demo %s\n", uiInfo.demoList[uiInfo.demoIndex]));
         } else if (Q_stricmp(name, "Quake3") == 0) {
             trap_Cvar_Set("fs_game", "");
             trap_Cmd_ExecuteText(EXEC_APPEND, "vid_restart;");
         } else if (Q_stricmp(name, "closeJoin") == 0) {
-            if (ui_serverRefreshActive) {
+            if (uiInfo.serverStatus.refreshActive) {
                 UI_StopServerRefresh();
-                ui_nextDisplayRefresh = 0;
-                ui_serverStatusNextRefresh = 0;
-                ui_findPlayerNextRefresh = 0;
+                uiInfo.serverStatus.nextDisplayRefresh = 0;
+                uiInfo.nextServerStatusRefresh = 0;
+                uiInfo.nextFindPlayerRefresh = 0;
                 UI_BuildServerDisplayList(qtrue);
             } else {
                 Menus_CloseByName("joinserver");
@@ -154,9 +154,9 @@ void UI_RunMenuScript(char **args)
             }
         } else if (Q_stricmp(name, "StopRefresh") == 0) {
             UI_StopServerRefresh();
-            ui_nextDisplayRefresh = 0;
-            ui_serverStatusNextRefresh = 0;
-            ui_findPlayerNextRefresh = 0;
+            uiInfo.serverStatus.nextDisplayRefresh = 0;
+            uiInfo.nextServerStatusRefresh = 0;
+            uiInfo.nextFindPlayerRefresh = 0;
         } else if (Q_stricmp(name, "UpdateFilter") == 0) {
             if (ui_netSource == LAN_SERVER_SOURCE_LOCAL) {
                 UI_StartServerRefresh(qtrue);
@@ -165,15 +165,15 @@ void UI_RunMenuScript(char **args)
             UI_FeederSelection(2.0f, 0);
         } else if (Q_stricmp(name, "ServerStatus") == 0) {
             UI_UpdateDisplayServers();
-            if (ui_currentServer >= 0 && ui_currentServer < ui_displayServerCount) {
-                trap_LAN_GetServerAddressString(ui_netSource, ui_displayServers[ui_currentServer], ui_serverStatusAddress, sizeof(ui_serverStatusAddress));
+            if (uiInfo.serverStatus.currentServer >= 0 && uiInfo.serverStatus.currentServer < uiInfo.serverStatus.numDisplayServers) {
+                trap_LAN_GetServerAddressString(ui_netSource, uiInfo.serverStatus.displayServers[uiInfo.serverStatus.currentServer], uiInfo.serverStatusAddress, sizeof(uiInfo.serverStatusAddress));
                 UI_BuildServerStatus(qtrue);
             }
         } else if (Q_stricmp(name, "FoundPlayerServerStatus") == 0) {
             /* The retail producer and every reader use a deliberate one-based
              * result layout: slot 0 is reserved and selection index zero reads
              * the first populated record at +0x40. */
-            Q_strncpyz(ui_serverStatusAddress, ui_foundPlayerServerAddresses[ui_foundPlayerServerIndex + UI_FOUND_PLAYER_RESERVED_SLOTS], sizeof(ui_serverStatusAddress));
+            Q_strncpyz(uiInfo.serverStatusAddress, ui_foundPlayerServerAddresses[uiInfo.currentFoundPlayerServer + UI_FOUND_PLAYER_RESERVED_SLOTS], sizeof(uiInfo.serverStatusAddress));
             UI_BuildServerStatus(qtrue);
             Menu_SetFeederSelection(NULL, NULL, UI_FOUND_PLAYER_FEEDER, 0);
         } else if (Q_stricmp(name, "FindPlayer") == 0) {
@@ -183,8 +183,8 @@ void UI_RunMenuScript(char **args)
         } else if (Q_stricmp(name, "JoinServer") == 0) {
             trap_Cvar_Set("cg_thirdPerson", "0");
             UI_UpdateDisplayServers();
-            if (ui_currentServer >= 0 && ui_currentServer < ui_displayServerCount) {
-                int32_t index = ui_displayServers[ui_currentServer];
+            if (uiInfo.serverStatus.currentServer >= 0 && uiInfo.serverStatus.currentServer < uiInfo.serverStatus.numDisplayServers) {
+                int32_t index = uiInfo.serverStatus.displayServers[uiInfo.serverStatus.currentServer];
 
                 if (trap_LAN_GetServerPunkBuster(ui_netSource, index) == qtrue && !coduo_fp_to_i32_extended((WIDE_FLOAT)trap_Cvar_VariableValue("cl_punkbuster"))) {
                     Menus_OpenByName("joinpb_popmenu");
@@ -194,9 +194,9 @@ void UI_RunMenuScript(char **args)
                 }
             }
         } else if (Q_stricmp(name, "FoundPlayerJoinServer") == 0) {
-            if (ui_foundPlayerServerIndex >= 0 && ui_foundPlayerServerIndex < ui_foundPlayerServerCount) {
+            if (uiInfo.currentFoundPlayerServer >= 0 && uiInfo.currentFoundPlayerServer < uiInfo.numFoundPlayerServers) {
                 /* Reads the reserved-slot-0 scheme described above. */
-                trap_Cmd_ExecuteText(EXEC_APPEND, va("connect %s\n", ui_foundPlayerServerAddresses[ui_foundPlayerServerIndex + UI_FOUND_PLAYER_RESERVED_SLOTS]));
+                trap_Cmd_ExecuteText(EXEC_APPEND, va("connect %s\n", ui_foundPlayerServerAddresses[uiInfo.currentFoundPlayerServer + UI_FOUND_PLAYER_RESERVED_SLOTS]));
             }
         } else if (Q_stricmp(name, "Quit") == 0) {
             trap_Cmd_ExecuteText(EXEC_NOW, "quit");
@@ -214,11 +214,11 @@ void UI_RunMenuScript(char **args)
             int32_t sortColumn;
 
             if (Int_Parse(args, &sortColumn)) {
-                if (sortColumn == ui_serverSortKey) {
-                    ui_serverSortDirection = !ui_serverSortDirection;
+                if (sortColumn == uiInfo.serverStatus.sortKey) {
+                    uiInfo.serverStatus.sortDir = !uiInfo.serverStatus.sortDir;
                 }
-                ui_serverSortKey = sortColumn;
-                coduo_crt_qsort(ui_displayServers, (size_t)(uint32_t)ui_displayServerCount, sizeof(ui_displayServers[0]), UI_ServersQsortCompare);
+                uiInfo.serverStatus.sortKey = sortColumn;
+                coduo_crt_qsort(uiInfo.serverStatus.displayServers, (size_t)(uint32_t)uiInfo.serverStatus.numDisplayServers, sizeof(uiInfo.serverStatus.displayServers[0]), UI_ServersQsortCompare);
             }
         } else if (Q_stricmp(name, "nextSkirmish") == 0) {
         } else if (Q_stricmp(name, "SkirmishStart") == 0) {
@@ -229,30 +229,30 @@ void UI_RunMenuScript(char **args)
             Menus_CloseAll();
         } else if (Q_stricmp(name, "voteTypeMap") == 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_netGameType < 0 || ui_netGameType >= ui_gameTypeCount || ui_currentNetMap < 0 || ui_currentNetMap >= ui_mapCount) {
+            if (ui_netGameType < 0 || ui_netGameType >= uiInfo.numGameTypes || ui_currentNetMap < 0 || ui_currentNetMap >= uiInfo.mapCount) {
                 Com_Printf("WARNING: voteTypeMap has an invalid game or map selection\n");
                 return;
             }
-            trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote typemap %s %s\n", ui_gameTypes[ui_netGameType].gameType, ui_maps[ui_currentNetMap].mapName));
+            trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote typemap %s %s\n", uiInfo.gameTypes[ui_netGameType].gameType, ui_maps[ui_currentNetMap].mapName));
         } else if (Q_stricmp(name, "voteMap") == 0) {
-            if (ui_currentNetMap >= 0 && ui_currentNetMap < ui_mapCount) {
+            if (ui_currentNetMap >= 0 && ui_currentNetMap < uiInfo.mapCount) {
                 trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote map %s\n", ui_maps[ui_currentNetMap].mapName));
             }
         } else if (Q_stricmp(name, "voteKick") == 0) {
-            if (ui_playerIndex >= 0 && ui_playerIndex < ui_playerCount) {
-                trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote kick \"%s\"\n", ui_playerNames[ui_playerIndex]));
+            if (uiInfo.playerIndex >= 0 && uiInfo.playerIndex < uiInfo.playerCount) {
+                trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote kick \"%s\"\n", uiInfo.playerNames[uiInfo.playerIndex]));
             }
         } else if (Q_stricmp(name, "voteTempBan") == 0) {
-            if (ui_playerIndex >= 0 && ui_playerIndex < ui_playerCount) {
-                trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote tempBanUser \"%s\"\n", ui_playerNames[ui_playerIndex]));
+            if (uiInfo.playerIndex >= 0 && uiInfo.playerIndex < uiInfo.playerCount) {
+                trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote tempBanUser \"%s\"\n", uiInfo.playerNames[uiInfo.playerIndex]));
             }
         } else if (Q_stricmp(name, "voteGame") == 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_netGameType < 0 || ui_netGameType >= ui_gameTypeCount) {
+            if (ui_netGameType < 0 || ui_netGameType >= uiInfo.numGameTypes) {
                 Com_Printf("WARNING: voteGame has an invalid game selection\n");
                 return;
             }
-            trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote g_gametype %s\n", ui_gameTypes[ui_netGameType].gameType));
+            trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote g_gametype %s\n", uiInfo.gameTypes[ui_netGameType].gameType));
         } else if (Q_stricmp(name, "addFavorite") == 0) {
             if (ui_netSource != LAN_SERVER_SOURCE_FAVORITES) {
                 char favoriteName[32];
@@ -261,23 +261,23 @@ void UI_RunMenuScript(char **args)
                 favoriteName[0] = '\0';
                 favoriteAddress[0] = '\0';
                 UI_UpdateDisplayServers();
-                if (ui_currentServer >= 0 && ui_currentServer < ui_displayServerCount) {
-                    trap_LAN_GetServerInfo(ui_netSource, ui_displayServers[ui_currentServer], buff, sizeof(buff));
+                if (uiInfo.serverStatus.currentServer >= 0 && uiInfo.serverStatus.currentServer < uiInfo.serverStatus.numDisplayServers) {
+                    trap_LAN_GetServerInfo(ui_netSource, uiInfo.serverStatus.displayServers[uiInfo.serverStatus.currentServer], buff, sizeof(buff));
                     Q_strncpyz(favoriteName, Info_ValueForKey(buff, "hostname"), sizeof(favoriteName));
                     Q_strncpyz(favoriteAddress, Info_ValueForKey(buff, "addr"), sizeof(favoriteAddress));
                 }
                 UI_AddServerToFavoritesList(favoriteName, favoriteAddress);
             }
         } else if (Q_stricmp(name, "deleteFavorite") == 0) {
-            if (ui_netSource == LAN_SERVER_SOURCE_FAVORITES && ui_currentServer >= 0 && ui_currentServer < ui_displayServerCount) {
+            if (ui_netSource == LAN_SERVER_SOURCE_FAVORITES && uiInfo.serverStatus.currentServer >= 0 && uiInfo.serverStatus.currentServer < uiInfo.serverStatus.numDisplayServers) {
                 char favoriteAddress[32];
 
                 UI_UpdateDisplayServers();
                 /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-                if (ui_currentServer < 0 || ui_currentServer >= ui_displayServerCount) {
+                if (uiInfo.serverStatus.currentServer < 0 || uiInfo.serverStatus.currentServer >= uiInfo.serverStatus.numDisplayServers) {
                     return;
                 }
-                trap_LAN_GetServerInfo(ui_netSource, ui_displayServers[ui_currentServer], buff, sizeof(buff));
+                trap_LAN_GetServerInfo(ui_netSource, uiInfo.serverStatus.displayServers[uiInfo.serverStatus.currentServer], buff, sizeof(buff));
                 Q_strncpyz(favoriteAddress, Info_ValueForKey(buff, "addr"), sizeof(favoriteAddress));
                 if (favoriteAddress[0]) {
                     trap_LAN_RemoveServer(LAN_SERVER_SOURCE_FAVORITES, favoriteAddress);
@@ -301,21 +301,21 @@ void UI_RunMenuScript(char **args)
                 /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
                 if (selectedPlayer < 0) {
                     Com_Printf("WARNING: orders has an invalid player selection\n");
-                } else if (selectedPlayer < ui_teamPlayerCount) {
+                } else if (selectedPlayer < uiInfo.myTeamCount) {
                     /* NOT_FROM_ORIGINAL_SOURCE: preserve the zero-or-one integer
                      * command contract and reject other conversions. */
                     if (!client_compat_validate_format_signature(orders, "i")) {
                         Com_Printf("WARNING: rejected invalid orders format\n");
                     } else {
-                        Com_sprintf(buff, sizeof(buff), orders, ui_playerNumbers[selectedPlayer]);
+                        Com_sprintf(buff, sizeof(buff), orders, uiInfo.teamClientNums[selectedPlayer]);
                         trap_Cmd_ExecuteText(EXEC_APPEND, buff);
                         trap_Cmd_ExecuteText(EXEC_APPEND, "\n");
                     }
                 } else {
                     int32_t i;
 
-                    for (i = 0; i < ui_teamPlayerCount; i++) {
-                        if (Q_stricmp(UI_Cvar_VariableString("name"), ui_teamPlayerNames[i]) == 0) {
+                    for (i = 0; i < uiInfo.myTeamCount; i++) {
+                        if (Q_stricmp(UI_Cvar_VariableString("name"), uiInfo.teamNames[i]) == 0) {
                             continue;
                         }
                         /* NOT_FROM_ORIGINAL_SOURCE: this branch supplies one player
@@ -324,7 +324,7 @@ void UI_RunMenuScript(char **args)
                             Com_Printf("WARNING: rejected invalid orders format\n");
                             break;
                         }
-                        Com_sprintf(buff, sizeof(buff), orders, ui_teamPlayerNames[i]);
+                        Com_sprintf(buff, sizeof(buff), orders, uiInfo.teamNames[i]);
                         trap_Cmd_ExecuteText(EXEC_APPEND, buff);
                         trap_Cmd_ExecuteText(EXEC_APPEND, "\n");
                     }
@@ -340,7 +340,7 @@ void UI_RunMenuScript(char **args)
             if (String_Parse(args, &orders)) {
                 int32_t selectedPlayer = coduo_fp_to_i32_extended((WIDE_FLOAT)trap_Cvar_VariableValue("cg_selectedPlayer"));
 
-                if (selectedPlayer == ui_teamPlayerCount) {
+                if (selectedPlayer == uiInfo.myTeamCount) {
                     trap_Cmd_ExecuteText(EXEC_APPEND, orders);
                     trap_Cmd_ExecuteText(EXEC_APPEND, "\n");
                 }
@@ -358,13 +358,13 @@ void UI_RunMenuScript(char **args)
                 /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
                 if (selectedPlayer < 0) {
                     Com_Printf("WARNING: voiceOrders has an invalid player selection\n");
-                } else if (selectedPlayer < ui_teamPlayerCount) {
+                } else if (selectedPlayer < uiInfo.myTeamCount) {
                     /* NOT_FROM_ORIGINAL_SOURCE: enforce the one-client-number template
                      * contract before formatting the command. */
                     if (!client_compat_validate_format_signature(orders, "i")) {
                         Com_Printf("WARNING: rejected invalid voiceOrders format\n");
                     } else {
-                        Com_sprintf(buff, sizeof(buff), orders, ui_playerNumbers[selectedPlayer]);
+                        Com_sprintf(buff, sizeof(buff), orders, uiInfo.teamClientNums[selectedPlayer]);
                         trap_Cmd_ExecuteText(EXEC_APPEND, buff);
                         trap_Cmd_ExecuteText(EXEC_APPEND, "\n");
                     }

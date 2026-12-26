@@ -5,8 +5,8 @@
 // Exact same-module PPC symbol: UI_DrawNetMapPreview.
 void UI_DrawNetMapPreview(const rectDef_t *rect)
 {
-    if (ui_serverMapPreviewShader > 0) {
-        UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, ui_serverMapPreviewShader);
+    if (uiInfo.serverStatus.currentServerPreview > 0) {
+        UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, uiInfo.serverStatus.currentServerPreview);
     } else {
         UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h, trap_R_RegisterShaderNoMip("menu/art/unknownmap", R_IMAGE_TRACK_UI));
     }

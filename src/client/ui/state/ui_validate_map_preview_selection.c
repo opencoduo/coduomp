@@ -8,7 +8,7 @@ void UI_ValidateMapPreviewSelection(const rectDef_t *rect, qboolean netMap)
     int32_t mapIndex = netMap ? ui_currentNetMap : ui_currentMap;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (mapIndex < 0 || mapIndex >= ui_mapCount) {
+    if (mapIndex < 0 || mapIndex >= uiInfo.mapCount) {
         if (netMap) {
             ui_currentNetMap = 0;
             trap_Cvar_Set("ui_currentNetMap", "0");

@@ -18,20 +18,20 @@ void UI_LoadMovies(void)
     int32_t i;
     size_t len;
 
-    ui_movieCount = trap_FS_GetFileList("video", "roq", movielist, sizeof(movielist));
-    if (ui_movieCount) {
-        if (ui_movieCount > UI_MAX_MOVIES) {
-            ui_movieCount = UI_MAX_MOVIES;
+    uiInfo.movieCount = trap_FS_GetFileList("video", "roq", movielist, sizeof(movielist));
+    if (uiInfo.movieCount) {
+        if (uiInfo.movieCount > UI_MAX_MOVIES) {
+            uiInfo.movieCount = UI_MAX_MOVIES;
         }
         moviename = movielist;
-        for (i = 0; i < ui_movieCount; i++) {
+        for (i = 0; i < uiInfo.movieCount; i++) {
             len = strlen(moviename);
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (len >= UI_MOVIE_EXTENSION_LENGTH && !Q_stricmpn(".roq", moviename + len - UI_MOVIE_EXTENSION_LENGTH, UI_MOVIE_SUFFIX_COMPARE_LIMIT)) {
                 moviename[len - UI_MOVIE_EXTENSION_LENGTH] = '\0';
             }
             Q_strupr(moviename);
-            ui_movieNames[i] = String_Alloc(moviename);
+            uiInfo.movieList[i] = String_Alloc(moviename);
             moviename += len + 1;
         }
     }

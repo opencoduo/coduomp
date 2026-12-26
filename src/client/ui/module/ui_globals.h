@@ -213,12 +213,35 @@ enum {
     UI_MAX_TEAMS = 64
 };
 
+/* Q3 characterInfo, reduced to the four words UO keeps. */
 typedef struct {
     const char *name;
     const char *imageName;
-    qhandle_t imageShader;
-    qboolean selected;
-} uiTeamInfo_t;
+    qhandle_t headImage;
+    qboolean female;
+} characterInfo;
+
+enum {
+    MAX_HEADS = 64,
+    MAX_ALIASES = 64,
+    TEAM_MEMBERS = 5
+};
+
+typedef struct {
+    const char *name;
+    const char *ai;
+    const char *action;
+} aliasInfo;
+
+typedef struct {
+    const char *teamName;
+    const char *imageName;
+    const char *teamMembers[TEAM_MEMBERS];
+    qhandle_t teamIcon;
+    qhandle_t teamIcon_Metal;
+    qhandle_t teamIcon_Name;
+    int32_t cinematic;
+} teamInfo;
 
 typedef struct {
     const char *displayName;
@@ -237,8 +260,12 @@ typedef struct {
 #if UINTPTR_MAX == UINT32_MAX
 _Static_assert(sizeof(uiGameTypeInfo_t) == 8,
                "original uiGameTypeInfo_t stride is 8 bytes");
-_Static_assert(sizeof(uiTeamInfo_t) == 16,
-               "original uiTeamInfo_t stride is 16 bytes");
+_Static_assert(sizeof(characterInfo) == 16,
+               "original characterInfo stride is 16 bytes");
+_Static_assert(sizeof(aliasInfo) == 12,
+               "original aliasInfo stride is 12 bytes");
+_Static_assert(sizeof(teamInfo) == 44,
+               "original teamInfo stride is 44 bytes");
 _Static_assert(sizeof(uiMapInfo_t) == 164,
                "original uiMapInfo_t stride is 164 bytes");
 _Static_assert(offsetof(uiMapInfo_t, imageName) == 0x08,
@@ -257,26 +284,10 @@ _Static_assert(offsetof(uiMapInfo_t, active) == 0xa0,
                "original map active flag offset is 160 bytes");
 #endif
 
-extern int32_t ui_gameTypeCount;
-extern uiGameTypeInfo_t ui_gameTypes[UI_MAX_GAMETYPES];
-extern int32_t ui_teamCount;
-extern uiTeamInfo_t ui_teams[UI_MAX_TEAMS];
-extern int32_t ui_joinGameTypeCount;
-extern uiGameTypeInfo_t ui_joinGameTypes[UI_MAX_GAMETYPES];
-extern const char *ui_movieNames[UI_MAX_MOVIES];
-extern int32_t ui_movieCount;
-extern int32_t ui_movieIndex;
-extern int32_t ui_previewMovie;
-extern int32_t ui_demoIndex;
-
 enum {
     UI_MAX_DEMOS = 256
 };
 
-extern int32_t ui_demoCount;
-extern const char *ui_demoNames[UI_MAX_DEMOS];
-extern qhandle_t ui_serverMapPreviewShader;
-extern int32_t ui_serverMapCinematic;
 extern int32_t ui_serverFilterType;
 
 typedef struct uiServerFilter_s {
@@ -290,7 +301,6 @@ extern const uiServerFilter_t ui_serverFilters[UI_SERVER_FILTER_COUNT];
 extern const char *const ui_handicapLabels[22];
 
 extern char ui_ownerDrawWidthBuffer[64];
-extern int32_t ui_mapCount;
 extern uiMapInfo_t ui_maps[UI_MAX_MAPS];
 
 extern char ui_argvBuffer[MAX_STRING_CHARS];
@@ -298,55 +308,14 @@ extern char ui_menuFilesBuffer[MAX_STRING_CHARS];
 extern qboolean ui_bypassMouseInput;
 extern int32_t activeFontIdx;
 
-/*
- * The UI DLL extends the common displayContextDef_t storage with six
- * front-end-only words.  Keeping this as an owning wrapper preserves the
- * original contiguous 0x1e3f8-byte allocation without extending cgame's
- * shorter instance into its next independent global.
- */
-typedef struct uiDisplayContextStorage_s {
-    displayContextDef_t uiDC;
-    int32_t newHighScoreTime;                    /* +0x1e3e0 */
-    int32_t newBestTime;                         /* +0x1e3e4 */
-    int32_t showPostGameTime;                    /* +0x1e3e8 */
-    qboolean newHighScore;                       /* +0x1e3ec */
-    qboolean demoAvailable;                      /* +0x1e3f0 */
-    qboolean soundHighScore;                     /* +0x1e3f4 */
-} uiDisplayContextStorage_t;
-
-#if UINTPTR_MAX == UINT32_MAX
-_Static_assert(sizeof(uiDisplayContextStorage_t) == 0x1e3f8,
-               "original UI display-context storage size is 123896 bytes");
-_Static_assert(offsetof(uiDisplayContextStorage_t, newHighScoreTime) ==
-                   0x1e3e0,
-               "original UI high-score deadline offset is 123872 bytes");
-_Static_assert(offsetof(uiDisplayContextStorage_t, soundHighScore) == 0x1e3f4,
-               "original UI high-score sound flag offset is 123892 bytes");
-#endif
-
-extern uiDisplayContextStorage_t uiInfo;
 extern int32_t ui_frameSampleCount;
 extern int32_t ui_frameSamples[4];
 
-extern qboolean ui_serverRefreshActive;
-extern int32_t ui_serverRefreshTime;
-extern int32_t ui_nextDisplayRefresh;
-extern int32_t ui_serverCount;
-extern int32_t ui_displayServerCount;
-extern int32_t ui_numPlayers;
 extern int32_t ui_filteredServerCount;
-extern int32_t ui_currentServer;
-extern int32_t ui_motdLength;
-extern int32_t ui_motdOffset;
-extern char ui_motd[MAX_STRING_CHARS];
 
 enum {
     UI_MAX_DISPLAY_SERVERS = 20000
 };
-
-extern int32_t ui_serverSortKey;
-extern int32_t ui_serverSortDirection;
-extern int32_t ui_displayServers[UI_MAX_DISPLAY_SERVERS];
 
 enum {
     UI_MAX_PLAYER_NAMES = 64,
@@ -415,20 +384,7 @@ _Static_assert(offsetof(uiPendingServerStatus_t, active) == 0x88,
                "uiPendingServerStatus_t active target offset");
 #endif
 
-extern int32_t ui_playerCount;
-extern int32_t ui_playerRefreshDeadline;
-extern int32_t ui_playerIndex;
-extern int32_t ui_teamListReservedMarker;
-extern int32_t ui_gameTypeListReservedMarker;
-extern int32_t ui_serverStatusNextRefresh;
-extern int32_t ui_findPlayerNextRefresh;
-extern char ui_serverStatusAddress[64];
 extern uiServerStatusInfo_t ui_serverStatusInfo;
-extern int32_t ui_myClientNum;
-extern char ui_playerNames[UI_MAX_PLAYER_NAMES][UI_PLAYER_NAME_SIZE];
-extern int32_t ui_teamPlayerCount;
-extern char ui_teamPlayerNames[UI_MAX_TEAM_PLAYER_NAMES][UI_PLAYER_NAME_SIZE];
-extern int32_t ui_foundPlayerServerCount;
 
 typedef union {
     char findPlayerName[MAX_STRING_CHARS];
@@ -451,20 +407,13 @@ extern uiFindPlayerStorage_t ui_findPlayerStorage;
     ui_findPlayerStorage.addressView.serverAddresses
 extern char ui_foundPlayerServerNames[UI_MAX_FOUND_PLAYER_SERVERS]
                                      [UI_FOUND_PLAYER_SERVER_TEXT_SIZE];
-extern qhandle_t ui_serverHardwareShaders[UI_SERVER_HARDWARE_SHADER_COUNT];
-extern qhandle_t ui_punkbusterShader;
 extern int32_t ui_cachedServerInfoColumn;
 extern int32_t ui_cachedServerInfoTime;
 extern char ui_cachedServerInfo[MAX_STRING_CHARS];
 extern char ui_serverClientText[32];
-extern int32_t ui_findPlayerServerIndex;
-extern uiPendingServerStatus_t
-    ui_pendingServerStatus[UI_MAX_FOUND_PLAYER_SERVERS];
 extern int32_t ui_findPlayerCompletedCount;
 extern int32_t ui_findPlayerRequestCount;
 extern int32_t ui_teamLeader;
-extern int32_t ui_playerNumbers[UI_MAX_PLAYER_NAMES];
-extern const char *ui_newHighScoreSound;
 
 enum {
     UI_DOWNLOAD_ESTIMATE_SAMPLES = 80
@@ -482,11 +431,145 @@ typedef struct {
     const char *description;
 } uiModInfo_t;
 
-extern int32_t ui_modCount;
-extern uiModInfo_t ui_mods[UI_MAX_MODS];
-extern int32_t ui_modIndex;
-extern int32_t ui_teamPlayerIndex;
-extern int32_t ui_foundPlayerServerIndex;
+enum {
+    MAX_PINGREQUESTS = 16,
+    MAX_ADDRESSLENGTH = 64
+};
+
+typedef struct {
+    char adrstr[MAX_ADDRESSLENGTH];
+    int32_t start;
+} pinglist_t;
+
+/* Q3 serverStatus_t; UO adds serverCount after numDisplayServers. */
+typedef struct serverStatus_s {
+    pinglist_t pingList[MAX_PINGREQUESTS];
+    int32_t numqueriedservers;
+    int32_t currentping;
+    int32_t nextpingtime;
+    int32_t maxservers;
+    int32_t refreshtime;                /* Source: uo_ui_mp_x86.dll 0x40223d60. */
+    int32_t numServers;
+    /* Source: uo_ui_mp_x86.dll vmCvar mirrors; listed addresses are integer +0x0c. */
+    int32_t sortKey;                    /* Source: uo_ui_mp_x86.dll 0x40223d68/0x40223d6c. */
+    int32_t sortDir;                    /* Source: uo_ui_mp_x86.dll 0x40223d6c. */
+    int32_t lastCount;
+    qboolean refreshActive;             /* Source: uo_ui_mp_x86.dll 0x40223d74. */
+    int32_t currentServer;              /* Source: uo_ui_mp_x86.dll 0x40223d78. */
+    int32_t displayServers[UI_MAX_DISPLAY_SERVERS]; /* Source: uo_ui_mp_x86.dll 0x40223d7c..0x402375fb. */
+    int32_t numDisplayServers;          /* Source: uo_ui_mp_x86.dll 0x402375fc. */
+    int32_t serverCount;                /* Source: uo_ui_mp_x86.dll 0x40237600; last observed LAN server count. */
+    int32_t numPlayersOnServers;        /* Source: uo_ui_mp_x86.dll 0x40237604. */
+    int32_t nextDisplayRefresh;         /* Source: uo_ui_mp_x86.dll 0x40237608. */
+    int32_t nextSortTime;
+    qhandle_t currentServerPreview;     /* Source: uo_ui_mp_x86.dll 0x40237610; server-browser map preview shader. */
+    int32_t currentServerCinematic;     /* Source: uo_ui_mp_x86.dll 0x40237614; server-browser map cinematic handle. */
+    int32_t motdLen;                    /* Source: uo_ui_mp_x86.dll 0x40237618/0x4023761c/0x40237630. */
+    int32_t motdWidth;                  /* Source: uo_ui_mp_x86.dll 0x4023761c. */
+    int32_t motdPaintX;
+    int32_t motdPaintX2;
+    int32_t motdOffset;
+    int32_t motdTime;
+    char motd[MAX_STRING_CHARS];        /* Source: uo_ui_mp_x86.dll 0x40237630..0x40237a2f. */
+} serverStatus_t;
+
+typedef struct {
+    int32_t num;                        /* Source: uo_ui_mp_x86.dll 0x40238778..0x4023903b. */
+    uiPendingServerStatus_t server[UI_MAX_FOUND_PLAYER_SERVERS]; /* Source: uo_ui_mp_x86.dll 0x4023877c..0x4023903b. */
+} pendingServerStatus_t;
+
+#if UINTPTR_MAX == UINT32_MAX
+_Static_assert(offsetof(serverStatus_t, refreshtime) == 0x450,
+               "original serverStatus_t refresh-time offset is 1104 bytes");
+_Static_assert(offsetof(serverStatus_t, displayServers) == 0x46c,
+               "original serverStatus_t display-server offset is 1132 bytes");
+_Static_assert(offsetof(serverStatus_t, numDisplayServers) == 0x13cec,
+               "original serverStatus_t display-server count offset is 81132 bytes");
+_Static_assert(offsetof(serverStatus_t, motd) == 0x13d20,
+               "original serverStatus_t motd offset is 81184 bytes");
+#endif
+
+/*
+ * Source: uo_ui_mp_x86.dll 0x401fd3a0..0x40239c4f.  One object, as in Q3.
+ * The UI DLL extends the common displayContextDef_t storage with
+ * front-end-only state.  Embedding the shared context as the first member
+ * preserves the original contiguous allocation without extending cgame's
+ * shorter instance into its next independent global.  The map list,
+ * server-status record, find-player text storage and team-leader flag remain
+ * separate objects because their maintained types differ from this record.
+ */
+typedef struct {
+    displayContextDef_t uiDC;
+    int32_t newHighScoreTime;                    /* +0x1e3e0 */
+    int32_t newBestTime;                         /* +0x1e3e4 */
+    int32_t showPostGameTime;                    /* +0x1e3e8 */
+    qboolean newHighScore;                       /* +0x1e3ec */
+    qboolean demoAvailable;                      /* +0x1e3f0 */
+    qboolean soundHighScore;                     /* +0x1e3f4 */
+    int32_t characterCount;             /* Source: uo_ui_mp_x86.dll 0x4021b798..0x4021bba0. */
+    int32_t botIndex;
+    characterInfo characterList[MAX_HEADS]; /* Source: uo_ui_mp_x86.dll 0x4021b7a0..0x4021bb9f. */
+    int32_t aliasCount;                 /* Source: uo_ui_mp_x86.dll 0x4021bba0; init-only store. */
+    aliasInfo aliasList[MAX_ALIASES];
+    int32_t teamCount;                  /* Source: uo_ui_mp_x86.dll 0x4021bea4; init-only store. */
+    teamInfo teamList[UI_MAX_TEAMS];
+    int32_t numGameTypes;               /* Source: uo_ui_mp_x86.dll 0x4021c9a8. */
+    uiGameTypeInfo_t gameTypes[UI_MAX_GAMETYPES]; /* Source: uo_ui_mp_x86.dll 0x4021c9ac..0x4021caab. */
+    int32_t numJoinGameTypes;           /* Source: uo_ui_mp_x86.dll 0x4021caac/0x4021cab0. */
+    uiGameTypeInfo_t joinGameTypes[UI_MAX_GAMETYPES]; /* Source: uo_ui_mp_x86.dll 0x4021cab0..0x4021cbaf. */
+    int32_t redBlue;
+    int32_t playerCount;                /* Source: uo_ui_mp_x86.dll 0x4021cbb4. */
+    int32_t myTeamCount;                /* Source: uo_ui_mp_x86.dll 0x4021cbb8/0x4021d3d0. */
+    int32_t teamIndex;                  /* Source: uo_ui_mp_x86.dll 0x4021cbbc. */
+    int32_t playerRefresh;              /* Source: uo_ui_mp_x86.dll 0x4021cbc0; player-list refresh deadline. */
+    int32_t playerIndex;                /* Source: uo_ui_mp_x86.dll 0x4021cbc4. */
+    int32_t playerNumber;               /* Source: uo_ui_mp_x86.dll 0x4021cbc8. */
+    char playerNames[UI_MAX_PLAYER_NAMES][UI_PLAYER_NAME_SIZE]; /* Source: uo_ui_mp_x86.dll 0x4021cbd0..0x4021d3cf. */
+    char teamNames[UI_MAX_TEAM_PLAYER_NAMES][UI_PLAYER_NAME_SIZE]; /* Source: uo_ui_mp_x86.dll 0x4021d3d0..0x4021dbcf. */
+    int32_t teamClientNums[UI_MAX_PLAYER_NAMES]; /* Source: uo_ui_mp_x86.dll 0x4021dbd0..0x4021dccf. */
+    int32_t mapCount;                   /* Source: uo_ui_mp_x86.dll 0x4021dcd0. */
+    int32_t field_25b34;
+    uiModInfo_t modList[UI_MAX_MODS];   /* Source: uo_ui_mp_x86.dll 0x40222ed8..0x402230d7. */
+    int32_t modCount;                   /* Source: uo_ui_mp_x86.dll 0x402230d8/0x40222ed8..0x402230d7. */
+    int32_t modIndex;                   /* Source: uo_ui_mp_x86.dll 0x402230dc. */
+    const char *demoList[UI_MAX_DEMOS]; /* Source: uo_ui_mp_x86.dll 0x402230e0..0x402234df. */
+    int32_t demoCount;                  /* Source: uo_ui_mp_x86.dll 0x402234e0/0x402230e0..0x402234df. */
+    int32_t demoIndex;                  /* Source: uo_ui_mp_x86.dll 0x402234e4. */
+    const char *movieList[UI_MAX_MOVIES]; /* Source: uo_ui_mp_x86.dll 0x402234e8..0x402238e7. */
+    int32_t movieCount;                 /* Source: uo_ui_mp_x86.dll 0x402238e8. */
+    int32_t movieIndex;                 /* Source: uo_ui_mp_x86.dll 0x402238ec. */
+    int32_t previewMovie;               /* Source: uo_ui_mp_x86.dll 0x402238f0. */
+    qhandle_t serverHardwareShaders[UI_SERVER_HARDWARE_SHADER_COUNT]; /* Source: uo_ui_mp_x86.dll 0x402238f4..0x4022390b. */
+    qhandle_t punkbusterShader;         /* Source: uo_ui_mp_x86.dll 0x4022390c. */
+    serverStatus_t serverStatus;
+    char serverStatusAddress[MAX_ADDRESSLENGTH]; /* Source: uo_ui_mp_x86.dll 0x40237a30..0x40237a6f. */
+    int32_t nextServerStatusRefresh;    /* Source: uo_ui_mp_x86.dll 0x40238774; server-status retry deadline. */
+    pendingServerStatus_t pendingServerStatus;
+    int32_t currentFoundPlayerServer;   /* Source: uo_ui_mp_x86.dll 0x40239c3c. */
+    int32_t numFoundPlayerServers;      /* Source: uo_ui_mp_x86.dll 0x40239c40. */
+    int32_t nextFindPlayerRefresh;      /* Source: uo_ui_mp_x86.dll 0x40239c44; find-player refresh deadline. */
+    int32_t currentCrosshair;
+    const char *newHighScoreSound;      /* Source: uo_ui_mp_x86.dll 0x40239c4c. */
+} uiInfo_t;
+
+#if UINTPTR_MAX == UINT32_MAX
+_Static_assert(offsetof(uiInfo_t, newHighScoreTime) == 0x1e3e0,
+               "original UI high-score deadline offset is 123872 bytes");
+_Static_assert(offsetof(uiInfo_t, soundHighScore) == 0x1e3f4,
+               "original UI high-score sound flag offset is 123892 bytes");
+_Static_assert(offsetof(uiInfo_t, characterCount) == 0x1e3f8,
+               "original UI display-context storage size is 123896 bytes");
+_Static_assert(offsetof(uiInfo_t, aliasCount) == 0x1e800,
+               "original uiInfo_t alias-count offset is 0x1e800");
+_Static_assert(offsetof(uiInfo_t, teamCount) == 0x1eb04,
+               "original uiInfo_t team-count offset is 0x1eb04");
+_Static_assert(offsetof(uiInfo_t, numGameTypes) == 0x1f608,
+               "original uiInfo_t gametype-count offset is 0x1f608");
+_Static_assert(offsetof(uiInfo_t, playerCount) == 0x1f814,
+               "original uiInfo_t player-count offset is 0x1f814");
+#endif
+
+extern uiInfo_t uiInfo;
 extern char ui_selectedServerInfo[MAX_STRING_CHARS];
 
 enum {

@@ -22,7 +22,7 @@ void UI_DrawServerRefreshDate(const rectDef_t *rect, int32_t font, float scale, 
     vec4_t pulseColor;
     char refreshDate[UI_REFRESH_DATE_BUFFER_SIZE];
 
-    if (ui_serverRefreshActive) {
+    if (uiInfo.serverStatus.refreshActive) {
         int32_t phase = uiInfo.uiDC.realTime / UI_REFRESH_PULSE_DIVISOR;
         /* 0x4000a54b..0x4000a55d: inline FSIN of the FILD'd phase, then the
          * double 1.0 and 0.5 constants, stored once to binary32. */

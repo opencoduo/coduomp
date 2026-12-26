@@ -29,7 +29,7 @@ void UI_StopCinematic(int32_t handle)
             int32_t cinematic;
 
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (ui_currentMap < 0 || ui_currentMap >= ui_mapCount) {
+            if (ui_currentMap < 0 || ui_currentMap >= uiInfo.mapCount) {
                 return;
             }
             cinematic = ui_maps[ui_currentMap].cinematic;
@@ -38,14 +38,14 @@ void UI_StopCinematic(int32_t handle)
                 /* Retail reloads ui_currentMap after the callback. Preserve that
                  * ownership while revalidating the reloaded selection before the
                  * second access. */
-                if (ui_currentMap >= 0 && ui_currentMap < ui_mapCount) {
+                if (ui_currentMap >= 0 && ui_currentMap < uiInfo.mapCount) {
                     ui_maps[ui_currentMap].cinematic = UI_NO_CINEMATIC;
                 }
             }
         } else if (handle == UI_SERVER_MAP_CINEMATIC_HANDLE) {
-            if (ui_serverMapCinematic >= 0) {
-                trap_CIN_StopCinematic(ui_serverMapCinematic);
-                ui_serverMapCinematic = UI_NO_CINEMATIC;
+            if (uiInfo.serverStatus.currentServerCinematic >= 0) {
+                trap_CIN_StopCinematic(uiInfo.serverStatus.currentServerCinematic);
+                uiInfo.serverStatus.currentServerCinematic = UI_NO_CINEMATIC;
             }
         }
     }

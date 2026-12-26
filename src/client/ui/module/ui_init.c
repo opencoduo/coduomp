@@ -118,9 +118,9 @@ void UI_Init(void)
     UI_AssetCache();
     (void)trap_Milliseconds();
 
-    ui_gameTypeListReservedMarker = 0;
-    ui_teamCount = 0;
-    ui_teamListReservedMarker = 0;
+    uiInfo.teamCount = 0;
+    uiInfo.characterCount = 0;
+    uiInfo.aliasCount = 0;
     UI_GetGameTypesList();
     UI_LoadArenas();
 
@@ -137,27 +137,27 @@ void UI_Init(void)
 
     /* 0x4000fc8a..0x4000fd14 emits six direct registrations and stores; the
      * retail image has no intervening name-pointer table or indexing loop. */
-    ui_serverHardwareShaders[0] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[0] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_unknown", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[1] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[1] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_linux_dedicated", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[2] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[2] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_win_dedicated", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[3] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[3] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_mac_dedicated", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[4] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[4] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_win_listen", R_IMAGE_TRACK_UI);
-    ui_serverHardwareShaders[5] = trap_R_RegisterShaderNoMip(
+    uiInfo.serverHardwareShaders[5] = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/server_hardware_mac_listen", R_IMAGE_TRACK_UI);
-    ui_punkbusterShader = trap_R_RegisterShaderNoMip(
+    uiInfo.punkbusterShader = trap_R_RegisterShaderNoMip(
         "ui_mp/assets/punkbusterlogo", R_IMAGE_TRACK_UI);
     trap_LAN_LoadCachedServers();
 
-    if (ui_serverSortKey != LAN_SERVER_SORT_PING) {
-        ui_serverSortKey = LAN_SERVER_SORT_PING;
-        coduo_crt_qsort(ui_displayServers,
-                            (size_t)ui_displayServerCount,
-                            sizeof(ui_displayServers[0]),
+    if (uiInfo.serverStatus.sortKey != LAN_SERVER_SORT_PING) {
+        uiInfo.serverStatus.sortKey = LAN_SERVER_SORT_PING;
+        coduo_crt_qsort(uiInfo.serverStatus.displayServers,
+                            (size_t)uiInfo.serverStatus.numDisplayServers,
+                            sizeof(uiInfo.serverStatus.displayServers[0]),
                             UI_ServersQsortCompare);
     }
 
@@ -166,16 +166,16 @@ void UI_Init(void)
     trap_Cvar_Set(
         "ui_mousePitch",
         !(trap_Cvar_VariableValue("m_pitch") >= 0.0f) ? "1" : "0");
-    ui_serverMapCinematic = UI_NO_CINEMATIC;
-    ui_previewMovie = UI_NO_CINEMATIC;
+    uiInfo.serverStatus.currentServerCinematic = UI_NO_CINEMATIC;
+    uiInfo.previewMovie = UI_NO_CINEMATIC;
     trap_Cvar_Register(NULL, "debug_protocol", "",
                        0);
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ui_netGameType < 0 || ui_netGameType >= ui_gameTypeCount) {
+    if (ui_netGameType < 0 || ui_netGameType >= uiInfo.numGameTypes) {
         ui_netGameType = 0;
         trap_Cvar_Set("ui_netGameType", "0");
     }
     trap_Cvar_Set("ui_netGameTypeName",
-                  ui_gameTypes[ui_netGameType].gameType);
+                  uiInfo.gameTypes[ui_netGameType].gameType);
     trap_Cvar_Register(NULL, "ui_multiplayer", "1", CVAR_ROM);
 }
