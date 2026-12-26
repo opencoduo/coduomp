@@ -279,10 +279,10 @@ void G_FreeEntity(gentity_t *ent)
     {
         int entityIndex = (int)(ent - level.gentities);
         if (entityIndex > ENTITY_LAST_RESERVED_INDEX) {
-            if (level.freeListHead == NULL) {
-                level.freeListHead = ent;
-            } else {
+            if (level.freeListTail != NULL) {
                 level.freeListTail->nextFree = ent;
+            } else {
+                level.freeListHead = ent;
             }
             level.freeListTail = ent;
             ent->nextFree = NULL;
