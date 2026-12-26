@@ -148,30 +148,24 @@ static const char *gameCommandMessages[] = {
 /* VERIFIED_DECOMPILER(0x49f58, 59f58_DeathmatchScoreboardMessage.c, VERIFY-CLIENT-COMMANDS-CHEATS-FOG-2026-06-17): DATAFLOW_VERIFIED - scoreboard count clamp, ping fallback, entry formatting, 1024-byte payload cap, team scores, and reliable send checked. */
 void DeathmatchScoreboardMessage(gentity_t *ent)
 {
-    level_locals_t *scoreboardLevel = &level;
     char message[SCOREBOARD_MESSAGE_BUFFER_SIZE];
     char entry[MAX_STRING_CHARS];
-    int count = scoreboardLevel->sortedClientCount;
+    int count;
     int length = 0;
     int index;
 
     message[0] = '\0';
-
+    count = level.sortedClientCount;
     if (count > SCOREBOARD_MAX_CLIENTS) {
         count = SCOREBOARD_MAX_CLIENTS;
     }
 
     for (index = 0; index < count; index++) {
-        gclient_t *client = &level.clients[scoreboardLevel->sortedClients[index]];
-        int ping = client->connectedState == SCOREBOARD_CLIENT_CONNECTING
-                       ? -1
-                       : trap_GetClientPing(scoreboardLevel->sortedClients[index]);
+        gclient_t *client = &level.clients[level.sortedClients[index]];
+        int ping = client->connectedState == SCOREBOARD_CLIENT_CONNECTING ? -1 : trap_GetClientPing(level.sortedClients[index]);
         size_t entryLength;
 
-        Com_sprintf(entry, MAX_STRING_CHARS,
-                    " %i %i %i %i %i",
-                    scoreboardLevel->sortedClients[index], client->score, ping, client->deaths,
-                    client->statusIcon);
+        Com_sprintf(entry, MAX_STRING_CHARS, " %i %i %i %i %i", level.sortedClients[index], client->score, ping, client->deaths, client->statusIcon);
 
         entryLength = strlen(entry);
         if ((int)(entryLength + (size_t)length) > SCOREBOARD_MESSAGE_LIMIT) {
@@ -185,9 +179,7 @@ void DeathmatchScoreboardMessage(gentity_t *ent)
     trap_SendServerCommand(
         (uint32_t)(int)(ent - g_entities),
         COMMAND_SEND_RELIABLE,
-        va("b %i %i %i%s",
-           index, scoreboardLevel->teamScoreAxis, scoreboardLevel->teamScoreAllies,
-           message));
+        va("b %i %i %i%s", index, level.teamScoreAxis, level.teamScoreAllies, message));
 }
 
 /* VERIFIED_DECOMPILER(0x4a172, 5a172_Cmd_Score_f.c, VERIFY-WAVE3-CLIENT-COMMANDS-STANCE-TEAM-2026-06-17): DATAFLOW_VERIFIED - single DeathmatchScoreboardMessage call and void return checked. */
@@ -263,13 +255,10 @@ void SanitizeString(const char *input, char *output)
         } else if (value < ' ') {
             input++;
         } else {
-            char *destination = output;
-
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            input++;
+            *output = (char)tolower(coduo_ctype_signed_byte_arg((int)value));
             output++;
-            *destination =
-                (char)tolower(coduo_ctype_signed_byte_arg((int)value));
+            input++;
         }
     }
 
@@ -279,50 +268,37 @@ void SanitizeString(const char *input, char *output)
 /* VERIFIED_DECOMPILER(0x4a391, 5a391_ClientNumberFromString.c, VERIFY-CLIENT-COMMANDS-CHEATS-FOG-2026-06-17): DATAFLOW_VERIFIED - numeric/name paths, sanitize buffers, connected-state checks, maxclient bounds, error strings, and returns checked. */
 int ClientNumberFromString(gentity_t *to, const char *text)
 {
-    if (text[0] < '0' || text[0] > '9') {
-        char cleanName[MAX_STRING_CHARS];
-        char cleanInput[MAX_STRING_CHARS];
-        gclient_t *client;
+    int clientNum;
+    char cleanName[MAX_STRING_CHARS];
+    char cleanInput[MAX_STRING_CHARS];
+    gclient_t *client;
 
-        SanitizeString(text, cleanInput);
-        client = level.clients;
-        for (int clientNum = 0; clientNum < level.maxclients;
-             clientNum++, client++) {
-            if (client->connectedState != CON_CONNECTED) {
-                continue;
-            }
-
-            SanitizeString(client->clientState.name, cleanName);
-            if (strcmp(cleanName, cleanInput) == 0) {
-                return clientNum;
-            }
+    if (text[0] >= '0' && text[0] <= '9') {
+        clientNum = coduo_compat_atoi(text);
+        if (clientNum < 0 || clientNum >= level.maxclients) {
+            trap_SendServerCommand((uint32_t)(int)(to - g_entities), COMMAND_SEND_UNRELIABLE, va("e \"GAME_BADCLIENTSLOT\x15" " %i\"", clientNum));
+            return -1;
         }
-
-        trap_SendServerCommand(
-            (uint32_t)(int)(to - g_entities),
-            COMMAND_SEND_UNRELIABLE,
-            va("e \"GAME_USERNOTONSERVER\x15" "%s\"", text));
-        return -1;
+        if (level.clients[clientNum].connectedState != CON_CONNECTED) {
+            trap_SendServerCommand((uint32_t)(int)(to - g_entities), COMMAND_SEND_UNRELIABLE, va("e \"GAME_CLIENTNOTACTIVE\x15" "%i\"", clientNum));
+            return -1;
+        }
+        return clientNum;
     }
 
-    int clientNum = coduo_compat_atoi(text);
-    if (clientNum < 0 || clientNum >= level.maxclients) {
-        trap_SendServerCommand(
-            (uint32_t)(int)(to - g_entities),
-            COMMAND_SEND_UNRELIABLE,
-            va("e \"GAME_BADCLIENTSLOT\x15" " %i\"", clientNum));
-        return -1;
+    SanitizeString(text, cleanInput);
+    client = level.clients;
+    for (clientNum = 0; clientNum < level.maxclients; clientNum++, client++) {
+        if (client->connectedState != CON_CONNECTED) {
+            continue;
+        }
+        SanitizeString(client->clientState.name, cleanName);
+        if (strcmp(cleanName, cleanInput) == 0) {
+            return clientNum;
+        }
     }
-
-    if (level.clients[clientNum].connectedState != CON_CONNECTED) {
-        trap_SendServerCommand(
-            (uint32_t)(int)(to - g_entities),
-            COMMAND_SEND_UNRELIABLE,
-            va("e \"GAME_CLIENTNOTACTIVE\x15" "%i\"", clientNum));
-        return -1;
-    }
-
-    return clientNum;
+    trap_SendServerCommand((uint32_t)(int)(to - g_entities), COMMAND_SEND_UNRELIABLE, va("e \"GAME_USERNOTONSERVER\x15" "%s\"", text));
+    return -1;
 }
 
 /* VERIFIED_DECOMPILER(0x4a59a, 5a59a_G_setfog.c, VERIFY-CLIENT-COMMANDS-CHEATS-FOG-2026-06-17): DATAFLOW_VERIFIED - configstring 13, FLT_MAX resets, seven-float parse, third-value gate, and opaque distance stores checked. */
@@ -453,10 +429,11 @@ static void game_compat_command_give_named_item(gentity_t *ent, const char *name
 /* VERIFIED_DECOMPILER(0x4a6af, 5a6af_Cmd_Give_f.c, VERIFY-CLIENT-COMMANDS-CHEATS-FOG-2026-06-17): DATAFLOW_VERIFIED - cheat gate, argument parsing, all/health/weapons/ammo/allammo branches, item spawn/touch path, and helper side effects checked. */
 void Cmd_Give_f(gentity_t *ent)
 {
-    const char *amountText;
-    int amount;
     const char *name;
+    const char *amountText;
     qboolean all;
+    int weapon;
+    int amount;
 
     if (!CheatsOk(ent)) {
         return;
@@ -469,22 +446,24 @@ void Cmd_Give_f(gentity_t *ent)
         return;
     }
 
-    all = Q_stricmp(name, "all") == 0;
+    if (!Q_stricmp(name, "all")) {
+        all = qtrue;
+    } else {
+        all = qfalse;
+    }
 
-    if (all || Q_stricmpn(name, "health", 6) == 0) {
-        if (amount == 0) {
-            ent->health = ent->client->ps.stats[STAT_MAX_HEALTH];
+    if (all || !Q_stricmpn(name, "health", 6)) {
+        if (amount != 0) {
+            ent->health = coduo_int32_from_bits((uint32_t)ent->health + (uint32_t)amount);
         } else {
-            ent->health = coduo_int32_from_bits(
-                (uint32_t)ent->health + (uint32_t)amount);
+            ent->health = ent->client->ps.stats[STAT_MAX_HEALTH];
         }
-
         if (!all) {
             return;
         }
     }
 
-    if (all || Q_stricmp(name, "weapons") == 0) {
+    if (all || !Q_stricmp(name, "weapons")) {
         game_compat_command_give_all_weapons(ent);
         if (!all) {
             level.spawning = 0;
@@ -492,31 +471,32 @@ void Cmd_Give_f(gentity_t *ent)
         }
     }
 
-    if (all || Q_stricmpn(name, "ammo", 4) == 0) {
-        if (amount == 0) {
+    if (all || !Q_stricmpn(name, "ammo", 4)) {
+        if (amount != 0) {
+            if (ent->client->ps.currentWeapon != 0) {
+                Add_Ammo(ent, ent->client->ps.currentWeapon, amount, 1);
+            }
+        } else {
             game_compat_command_give_owned_weapon_ammo(ent, GIVE_ALL_AMMO_AMOUNT);
-        } else if (ent->client->ps.currentWeapon != 0) {
-            Add_Ammo(ent, ent->client->ps.currentWeapon, amount, 1);
         }
-
         if (!all) {
             return;
         }
     }
 
-    if (Q_stricmpn(name, "allammo", 7) == 0 && amount != 0) {
-        for (int weapon = 1; weapon <= BG_GetNumWeapons(); weapon++) {
+    if (!Q_stricmpn(name, "allammo", 7) && amount != 0) {
+        for (weapon = 1; weapon <= BG_GetNumWeapons(); weapon++) {
             Add_Ammo(ent, weapon, amount, 1);
         }
-
         if (!all) {
             return;
         }
     }
 
-    if (!all) {
-        game_compat_command_give_named_item(ent, name);
+    if (all) {
+        return;
     }
+    game_compat_command_give_named_item(ent, name);
 }
 
 /* VERIFIED_DECOMPILER(0x4aa5a, 5aa5a_Cmd_Take_f.c, VERIFY-CLIENT-COMMANDS-CHEATS-FOG-2026-06-17): DATAFLOW_VERIFIED - cheat gate, argument parsing, health floor, weapon clears, ammo subtraction/clip clamp, allammo loop, and current-weapon command checked. */
@@ -631,10 +611,10 @@ void Cmd_Noclip_f(gentity_t *ent)
         return;
     }
 
-    if (ent->client->noclip == 0) {
-        message = "GAME_NOCLIPON";
-    } else {
+    if (ent->client->noclip != 0) {
         message = "GAME_NOCLIPOFF";
+    } else {
+        message = "GAME_NOCLIPON";
     }
 
     ent->client->noclip = ent->client->noclip == 0;
@@ -677,6 +657,16 @@ void Cmd_Kill_f(gentity_t *ent)
 void StopFollowing(gentity_t *ent)
 {
     gclient_t *client = ent->client;
+    vec3_t angles;
+    vec3_t forward;
+    vec3_t up;
+    vec3_t origin;
+    vec3_t end;
+    vec3_t mins;
+    vec3_t maxs;
+    trace_t trace;
+    int axis;
+    wide_vec3_t backOffset;
 
     client->followClient = CLIENT_ARCHIVE_NONE;
     client->archiveClient = CLIENT_ARCHIVE_NONE;
@@ -685,27 +675,9 @@ void StopFollowing(gentity_t *ent)
         return;
     }
 
-    vec3_t angles = {
-        client->ps.viewAngles[0],
-        client->ps.viewAngles[1],
-        client->ps.viewAngles[2],
-    };
-    vec3_t forward;
-    vec3_t up;
-    vec3_t origin;
-    vec3_t end;
-    vec3_t mins = {
-        -STOPFOLLOW_CAPSULE_EXTENT,
-        -STOPFOLLOW_CAPSULE_EXTENT,
-        -STOPFOLLOW_CAPSULE_EXTENT,
-    };
-    vec3_t maxs = {
-        STOPFOLLOW_CAPSULE_EXTENT,
-        STOPFOLLOW_CAPSULE_EXTENT,
-        STOPFOLLOW_CAPSULE_EXTENT,
-    };
-    trace_t trace;
-
+    angles[0] = client->ps.viewAngles[0];
+    angles[1] = client->ps.viewAngles[1];
+    angles[2] = client->ps.viewAngles[2];
     AngleVectors(angles, forward, 0, up);
     angles[0] += STOPFOLLOW_VIEW_PITCH_OFFSET;
 
@@ -716,17 +688,20 @@ void StopFollowing(gentity_t *ent)
 
     /* Keep the horizontal back-offsets wide through the up-offset addition.
      * Only the vertical back-offset rounds to float before that addition. */
-    wide_vec3_t backOffset;
-    for (int axis = 0; axis < 3; axis++) {
+    for (axis = 0; axis < 3; axis++) {
         backOffset[axis] = (WIDE_FLOAT)origin[axis] - (WIDE_FLOAT)forward[axis] * STOPFOLLOW_BACK_DISTANCE;
     }
     backOffset[2] = coduo_round_f32(backOffset[2]);
-    for (int axis = 0; axis < 3; axis++) {
+    for (axis = 0; axis < 3; axis++) {
         end[axis] = (float)((WIDE_FLOAT)up[axis] * STOPFOLLOW_UP_OFFSET + backOffset[axis]);
     }
-
-    trap_TraceCapsule(&trace, origin, mins, maxs, end, ENTITYNUM_NONE,
-                      STOPFOLLOW_TRACE_MASK);
+    mins[0] = -STOPFOLLOW_CAPSULE_EXTENT;
+    mins[1] = -STOPFOLLOW_CAPSULE_EXTENT;
+    mins[2] = -STOPFOLLOW_CAPSULE_EXTENT;
+    maxs[0] = STOPFOLLOW_CAPSULE_EXTENT;
+    maxs[1] = STOPFOLLOW_CAPSULE_EXTENT;
+    maxs[2] = STOPFOLLOW_CAPSULE_EXTENT;
+    trap_TraceCapsule(&trace, origin, mins, maxs, end, ENTITYNUM_NONE, STOPFOLLOW_TRACE_MASK);
 
     origin[0] = trace.endpos[0];
     origin[1] = trace.endpos[1];
@@ -762,8 +737,10 @@ qboolean Cmd_FollowCycle_f(gentity_t *ent, int direction)
         G_Error("Cmd_FollowCycle_f: bad dir %i", direction);
     }
 
-    if (ent->client->sessionState != SESS_STATE_SPECTATOR ||
-        ent->client->followClient >= 0) {
+    if (ent->client->sessionState != SESS_STATE_SPECTATOR) {
+        return 0;
+    }
+    if (ent->client->followClient >= 0) {
         return 0;
     }
 
@@ -829,14 +806,15 @@ qboolean G_IsPlaying(gentity_t *ent)
 int OnSameTeam(gentity_t *ent1, gentity_t *ent2)
 {
     if (ent1->client == NULL || ent2->client == NULL) {
-        return 0;
+        return qfalse;
     }
-
     if (ent1->client->clientState.team == TEAM_FREE) {
-        return 0;
+        return qfalse;
     }
-
-    return ent1->client->clientState.team == ent2->client->clientState.team;
+    if (ent1->client->clientState.team == ent2->client->clientState.team) {
+        return qtrue;
+    }
+    return qfalse;
 }
 
 /* VERIFIED_DECOMPILER(0x75c37, 85c37_InSameSquad.c, VERIFY-CLIENT-COMMANDS-CHAT-TEAM-2026-06-17): DATAFLOW_VERIFIED - OnSameTeam gate, no-squad rejection, int16 squad compare, and return values checked. */
@@ -862,13 +840,13 @@ gentity_t *Team_GetLocation(gentity_t *ent)
     gentity_t *bestLocation = NULL;
     float bestDistanceSquared = TARGET_LOCATION_INITIAL_BEST_DIST_SQ;
     vec3_t origin;
+    gentity_t *location;
 
     origin[0] = ent->currentOrigin[0];
     origin[1] = ent->currentOrigin[1];
     origin[2] = ent->currentOrigin[2];
 
-    for (gentity_t *location = level.targetLocationHead; location != NULL;
-         location = location->targetLocationNext) {
+    for (location = level.targetLocationHead; location != NULL; location = location->targetLocationNext) {
         /* Keep the axis deltas and sum wide for the distance comparison.
          * Save a separate float copy before the PVS call for the best update. */
         const WIDE_FLOAT dx = (WIDE_FLOAT)origin[0] - location->currentOrigin[0];
@@ -893,33 +871,26 @@ gentity_t *Team_GetLocation(gentity_t *ent)
 int Team_GetLocationMsg(gentity_t *ent, char *buffer, int bufferSize)
 {
     gentity_t *location = Team_GetLocation(ent);
-    int32_t *color;
 
     if (location == NULL) {
         return 0;
     }
 
-    color = &location->itemCount;
-    if (*color == 0) {
-        const char *locationName =
-            SL_ConvertToString(location->targetLocationMessage);
-
-        Com_sprintf(buffer, bufferSize, "\x14%s\x15", locationName);
-    } else {
+    if (location->itemCount != 0) {
         const char *locationName;
 
-        if (*color < TARGET_LOCATION_COLOR_MIN) {
-            *color = TARGET_LOCATION_COLOR_MIN;
+        if (location->itemCount < TARGET_LOCATION_COLOR_MIN) {
+            location->itemCount = TARGET_LOCATION_COLOR_MIN;
         }
-        if (*color > TARGET_LOCATION_COLOR_MAX) {
-            *color = TARGET_LOCATION_COLOR_MAX;
+        if (location->itemCount > TARGET_LOCATION_COLOR_MAX) {
+            location->itemCount = TARGET_LOCATION_COLOR_MAX;
         }
-
         locationName = SL_ConvertToString(location->targetLocationMessage);
-        Com_sprintf(buffer, bufferSize, "\x15%c%c\x14%s\x15^7",
-                    SAY_COLOR_ESCAPE,
-                    *color + TARGET_LOCATION_COLOR_BASE,
-                    locationName);
+        Com_sprintf(buffer, bufferSize, "\x15%c%c\x14%s\x15^7", SAY_COLOR_ESCAPE, location->itemCount + TARGET_LOCATION_COLOR_BASE, locationName);
+    } else {
+        const char *locationName = SL_ConvertToString(location->targetLocationMessage);
+
+        Com_sprintf(buffer, bufferSize, "\x14%s\x15", locationName);
     }
 
     return 1;
@@ -935,14 +906,13 @@ void TeamplayInfoMessage(gentity_t *ent)
     int32_t targetLocation;
 
     if (ent->client->sessionState == SESS_STATE_PLAYING) {
+        weapon_muzzle_t muzzle;
+
         if (ent->client->clientState.team == TEAM_FREE) {
             ent->client->ps.stats[STAT_IDENT_CLIENT_NUM] = -1;
             ent->client->ps.stats[STAT_IDENT_CLIENT_HEALTH] = 0;
             return;
         }
-
-        weapon_muzzle_t muzzle;
-
         CalcMuzzlePoints(ent, &muzzle);
         start[0] = muzzle.origin[0];
         start[1] = muzzle.origin[1];
@@ -983,18 +953,9 @@ void TeamplayInfoMessage(gentity_t *ent)
                ent->client->ps.psClientNum, TEAM_STATUS_TRACE_MASK);
 
     targetNum = (uint16_t)trace.entityNum;
-    if (targetNum < TEAM_STATUS_MAX_TARGETS) {
-        gentity_t *target = &g_entities[(int)targetNum];
-
-        if (target->client != NULL &&
-            (G_IsPlaying(ent) == 0 ||
-             (uint16_t)target->teamName ==
-                 (uint16_t)ent->teamName)) {
-            targetLocation = target->health;
-        } else {
-            targetNum = UINT32_MAX;
-            targetLocation = 0;
-        }
+    if (targetNum < TEAM_STATUS_MAX_TARGETS && g_entities[(int)targetNum].client != NULL &&
+        (G_IsPlaying(ent) == 0 || (uint16_t)g_entities[(int)targetNum].teamName == (uint16_t)ent->teamName)) {
+        targetLocation = g_entities[(int)targetNum].health;
     } else {
         targetNum = UINT32_MAX;
         targetLocation = 0;
@@ -1008,18 +969,17 @@ void TeamplayInfoMessage(gentity_t *ent)
 void CheckTeamStatus(void)
 {
     level_locals_t *lvl = &level;
+    int clientNum;
 
-    if (coduo_int32_from_bits((uint32_t)lvl->time -
-                                    (uint32_t)lvl->teamStatusTime) <= 0) {
+    if (coduo_int32_from_bits((uint32_t)lvl->time - (uint32_t)lvl->teamStatusTime) <= 0) {
         return;
     }
 
     lvl->teamStatusTime = lvl->time;
-    for (int clientNum = 0; clientNum < g_maxclients.integer; clientNum++) {
+    for (clientNum = 0; clientNum < g_maxclients.integer; clientNum++) {
         gentity_t *ent = &g_entities[clientNum];
 
-        if (ent->linked != 0 &&
-            (ent->client->ps.playerStateFlags & PSF_FOLLOWING) == 0) {
+        if (ent->linked != 0 && (ent->client->ps.playerStateFlags & PSF_FOLLOWING) == 0) {
             TeamplayInfoMessage(ent);
         }
     }
@@ -1086,7 +1046,8 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *message)
     const char *teamColor;
     const char *teamName;
     const char *squadName;
-    char color;
+    int color;
+    int clientNum;
 
     if (mode == SAY_MODE_TEAM &&
         ent->client->clientState.team != TEAM_AXIS &&
@@ -1101,110 +1062,97 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *message)
     Q_strncpyz(cleanName, ent->client->clientState.name, SAY_NAME_BUFFER_SIZE);
     Q_CleanStr(cleanName);
 
-    if (ent->client->clientState.team == TEAM_AXIS) {
-        teamColor = SAY_COLOR_AXIS;
-    } else if (ent->client->clientState.team == TEAM_ALLIES) {
+    switch (ent->client->clientState.team) {
+    case TEAM_ALLIES:
         teamColor = SAY_COLOR_ALLIES;
-    } else {
+        break;
+    case TEAM_AXIS:
+        teamColor = SAY_COLOR_AXIS;
+        break;
+    default:
         teamColor = "";
+        break;
     }
 
     if (ent->client->clientState.team == TEAM_SPECTATOR) {
-        Com_sprintf(namePrefix, SAY_NAME_BUFFER_SIZE,
-                    "\x15(\x14GAME_SPECTATOR\x15)");
-    } else if (ent->client->sessionState == SESS_STATE_PLAYING) {
-        Com_sprintf(namePrefix, SAY_NAME_BUFFER_SIZE,
-                    "\x15%s", teamColor);
+        Com_sprintf(namePrefix, SAY_NAME_BUFFER_SIZE, "\x15(\x14GAME_SPECTATOR\x15)");
+    } else if (ent->client->sessionState != SESS_STATE_PLAYING) {
+        Com_sprintf(namePrefix, SAY_NAME_BUFFER_SIZE, "\x15%s(\x14GAME_DEAD\x15)", teamColor);
     } else {
-        Com_sprintf(namePrefix, SAY_NAME_BUFFER_SIZE,
-                    "\x15%s(\x14GAME_DEAD\x15)", teamColor);
+        Com_sprintf(namePrefix, SAY_NAME_BUFFER_SIZE, "\x15%s", teamColor);
     }
 
-    if (mode == SAY_MODE_TEAM) {
-        int senderGuid;
-
-        teamName = ent->client->clientState.team == TEAM_AXIS
-                       ? "GAME_AXIS"
-                       : "GAME_ALLIES";
-        senderGuid = trap_GetGuid((uint32_t)ent->s.number);
-        G_LogPrintf("sayteam;%d;%d;%s;%s\n",
-                    senderGuid, ent->s.number, cleanName,
-                    game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
-
-        if (Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE) == 0) {
-            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
-                        "%s(\x14%s\x15)%s%s: ",
-                        namePrefix, teamName, cleanName, SAY_COLOR_RESET);
-        } else {
-            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
-                        "%s(\x14%s\x15)%s%s (\x14%s\x15): ",
-                        namePrefix, teamName, cleanName, SAY_COLOR_RESET,
-                        location);
-        }
-        color = SAY_COLOR_TEAM;
-    } else if (mode == SAY_MODE_TELL) {
-        if (target == NULL || target->client == NULL ||
-            target->client->clientState.team != ent->client->clientState.team ||
-            Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE) == 0) {
-            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
-                        "%s[%s]%s: ",
-                        namePrefix, cleanName, SAY_COLOR_RESET);
-        } else {
-            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
-                        "%s[%s]%s (%s): ",
-                        namePrefix, cleanName, SAY_COLOR_RESET, location);
-        }
-        color = SAY_COLOR_TELL;
-    } else if (mode == SAY_MODE_SQUAD) {
-        int senderGuid;
-
-        teamName = ent->client->clientState.team == TEAM_AXIS
-                       ? "GAME_AXIS"
-                       : "GAME_ALLIES";
-        squadName = ent->client->sessionSquad == SESS_SQUAD_ALPHA
-                        ? "PATCH_1_5_SQUADALPHA"
-                        : "PATCH_1_5_SQUADBRAVO";
-        senderGuid = trap_GetGuid((uint32_t)ent->s.number);
-        G_LogPrintf("saysquad;%d;%d;%s;%s\n",
-                    senderGuid, ent->s.number, cleanName,
-                    game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
-
-        if (Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE) == 0) {
-            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
-                        "%s(\x14%s\x15 \x14%s\x15)%s%s: ",
-                        namePrefix, teamName, squadName, cleanName,
-                        SAY_COLOR_RESET);
-        } else {
-            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
-                        "%s(\x14%s\x15 \x14%s\x15)%s%s (\x14%s\x15): ",
-                        namePrefix, teamName, squadName, cleanName,
-                        SAY_COLOR_RESET, location);
-        }
-        color = SAY_COLOR_TEAM;
-    } else {
+    switch (mode) {
+    default: {
         int senderGuid = trap_GetGuid((uint32_t)ent->s.number);
 
-        G_LogPrintf("say;%d;%d;%s;%s\n",
-                    senderGuid, ent->s.number, cleanName,
+        G_LogPrintf("say;%d;%d;%s;%s\n", senderGuid, ent->s.number, cleanName,
                     game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
-        Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE,
-                    "%s%s%s: ", namePrefix, cleanName, SAY_COLOR_RESET);
+        Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE, "%s%s%s: ", namePrefix, cleanName, SAY_COLOR_RESET);
         color = SAY_COLOR_ALL;
+        break;
+    }
+    case SAY_MODE_TEAM: {
+        int senderGuid;
+
+        teamName = ent->client->clientState.team == TEAM_AXIS ? "GAME_AXIS" : "GAME_ALLIES";
+        senderGuid = trap_GetGuid((uint32_t)ent->s.number);
+        G_LogPrintf("sayteam;%d;%d;%s;%s\n", senderGuid, ent->s.number, cleanName,
+                    game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
+        if (Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE)) {
+            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE, "%s(\x14%s\x15)%s%s (\x14%s\x15): ",
+                        namePrefix, teamName, cleanName, SAY_COLOR_RESET, location);
+        } else {
+            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE, "%s(\x14%s\x15)%s%s: ",
+                        namePrefix, teamName, cleanName, SAY_COLOR_RESET);
+        }
+        color = SAY_COLOR_TEAM;
+        break;
+    }
+    case SAY_MODE_TELL:
+        if (target != NULL && target->client != NULL &&
+            target->client->clientState.team == ent->client->clientState.team &&
+            Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE)) {
+            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE, "%s[%s]%s (%s): ",
+                        namePrefix, cleanName, SAY_COLOR_RESET, location);
+        } else {
+            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE, "%s[%s]%s: ", namePrefix, cleanName, SAY_COLOR_RESET);
+        }
+        color = SAY_COLOR_TELL;
+        break;
+    case SAY_MODE_SQUAD: {
+        int senderGuid;
+
+        teamName = ent->client->clientState.team == TEAM_AXIS ? "GAME_AXIS" : "GAME_ALLIES";
+        squadName = ent->client->sessionSquad == SESS_SQUAD_ALPHA ? "PATCH_1_5_SQUADALPHA" : "PATCH_1_5_SQUADBRAVO";
+        senderGuid = trap_GetGuid((uint32_t)ent->s.number);
+        G_LogPrintf("saysquad;%d;%d;%s;%s\n", senderGuid, ent->s.number, cleanName,
+                    game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
+        if (Team_GetLocationMsg(ent, location, SAY_LOCATION_BUFFER_SIZE)) {
+            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE, "%s(\x14%s\x15 \x14%s\x15)%s%s (\x14%s\x15): ",
+                        namePrefix, teamName, squadName, cleanName, SAY_COLOR_RESET, location);
+        } else {
+            Com_sprintf(messagePrefix, SAY_PREFIX_BUFFER_SIZE, "%s(\x14%s\x15 \x14%s\x15)%s%s: ",
+                        namePrefix, teamName, squadName, cleanName, SAY_COLOR_RESET);
+        }
+        color = SAY_COLOR_TEAM;
+        break;
+    }
     }
 
     Q_strncpyz(text, message, SAY_TEXT_COPY_SIZE);
 
-    if (target == NULL) {
-        if (g_dedicated.integer != 0) {
-            G_Printf("%s%s\n", messagePrefix, text);
-        }
-
-        for (int clientNum = 0; clientNum < level.maxclients; clientNum++) {
-            G_SayTo(ent, &g_entities[clientNum], mode, color,
-                    messagePrefix, text);
-        }
-    } else {
+    if (target != NULL) {
         G_SayTo(ent, target, mode, color, messagePrefix, text);
+        return;
+    }
+
+    if (g_dedicated.integer != 0) {
+        G_Printf("%s%s\n", messagePrefix, text);
+    }
+
+    for (clientNum = 0; clientNum < level.maxclients; clientNum++) {
+        G_SayTo(ent, &g_entities[clientNum], mode, color, messagePrefix, text);
     }
 }
 
@@ -1217,10 +1165,10 @@ void Cmd_Say_f(gentity_t *ent, int mode, qboolean arg0)
         return;
     }
 
-    if (arg0 == qfalse) {
-        message = ConcatArgs(1);
-    } else {
+    if (arg0) {
         message = ConcatArgs(0);
+    } else {
+        message = ConcatArgs(1);
     }
 
     G_Say(ent, NULL, mode, message);
@@ -1288,7 +1236,7 @@ void Cmd_Tell_f(gentity_t *ent)
     int senderGuid;
     int targetGuid;
 
-    if (trap_Argc() <= 1) {
+    if (trap_Argc() < 2) {
         return;
     }
 
@@ -1312,9 +1260,7 @@ void Cmd_Tell_f(gentity_t *ent)
 
     targetGuid = trap_GetGuid((uint32_t)target->s.number);
     senderGuid = trap_GetGuid((uint32_t)ent->s.number);
-    G_LogPrintf("tell;%d;%d;%s;%d;%d;%s;%s\n",
-                senderGuid, ent->s.number, senderName,
-                targetGuid, target->s.number, targetName,
+    G_LogPrintf("tell;%d;%d;%s;%d;%d;%s;%s\n", senderGuid, ent->s.number, senderName, targetGuid, target->s.number, targetName,
                 game_compat_chat_log_text(message, logMessage, sizeof(logMessage)));
 
     G_Say(ent, target, TELL_MODE, message);
@@ -1329,7 +1275,7 @@ void Cmd_GameCommand_f(gentity_t *ent)
     int commandIndex;
     gentity_t *target;
 
-    if (trap_Argc() <= 1) {
+    if (trap_Argc() < 2) {
         return;
     }
 
@@ -1339,9 +1285,7 @@ void Cmd_GameCommand_f(gentity_t *ent)
     commandIndex = coduo_compat_atoi(arg);
 
     if (clientNum < 0 || clientNum >= level.maxclients ||
-        commandIndex < 0 ||
-        commandIndex >= (int)(sizeof(gameCommandMessages) /
-                              sizeof(gameCommandMessages[0]))) {
+        commandIndex < 0 || commandIndex >= (int)(sizeof(gameCommandMessages) / sizeof(gameCommandMessages[0]))) {
         return;
     }
 
@@ -1366,7 +1310,8 @@ void Cmd_SetViewpos_f(gentity_t *ent)
 {
     char arg[MAX_STRING_CHARS];
     vec3_t origin;
-    vec3_t angles = {0.0f, 0.0f, 0.0f};
+    vec3_t angles;
+    int axis;
 
     if (g_cheats.integer == 0) {
         trap_SendServerCommand(
@@ -1384,7 +1329,8 @@ void Cmd_SetViewpos_f(gentity_t *ent)
         return;
     }
 
-    for (int axis = 0; axis < 3; axis++) {
+    angles[0] = angles[2] = 0.0f;
+    for (axis = 0; axis < 3; axis++) {
         trap_Argv(axis + 1, arg, MAX_STRING_CHARS);
         origin[axis] = (float)coduo_compat_atof(arg);
     }
@@ -1739,31 +1685,22 @@ void Cmd_CallVote_f(gentity_t *ent)
             return;
         }
 
-        if (mapName[0] == '\0') {
-            Com_sprintf(lvl->voteString, sizeof(lvl->voteString),
-                        "g_gametype %s; map_restart", arg);
-            Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString),
-                        "GAME_VOTE_GAMETYPE\x14%s",
-                        Scr_GetGameTypeNameForScript(arg));
+        if (mapName[0] != '\0') {
+            if (arg[0] != '\0') {
+                Com_sprintf(lvl->voteString, sizeof(lvl->voteString), "g_gametype %s; map %s", arg, mapName);
+            } else {
+                Com_sprintf(lvl->voteString, sizeof(lvl->voteString), "map %s", mapName);
+            }
+            if (arg[0] != '\0') {
+                Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString),
+                            "GAME_VOTE_GAMETYPE\x14%s\x15 - \x14GAME_VOTE_MAP\x15%s", Scr_GetGameTypeNameForScript(arg), mapName);
+            } else {
+                Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString), "GAME_VOTE_MAP\x15%s", mapName);
+            }
         } else {
-            if (arg[0] == '\0') {
-                Com_sprintf(lvl->voteString, sizeof(lvl->voteString),
-                            "map %s", mapName);
-            } else {
-                Com_sprintf(lvl->voteString, sizeof(lvl->voteString),
-                            "g_gametype %s; map %s", arg, mapName);
-            }
-
-            if (arg[0] == '\0') {
-                Com_sprintf(lvl->voteDisplayString,
-                            sizeof(lvl->voteDisplayString),
-                            "GAME_VOTE_MAP\x15%s", mapName);
-            } else {
-                Com_sprintf(lvl->voteDisplayString,
-                            sizeof(lvl->voteDisplayString),
-                            "GAME_VOTE_GAMETYPE\x14%s\x15 - \x14GAME_VOTE_MAP\x15%s",
-                            Scr_GetGameTypeNameForScript(arg), mapName);
-            }
+            Com_sprintf(lvl->voteString, sizeof(lvl->voteString), "g_gametype %s; map_restart", arg);
+            Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString), "GAME_VOTE_GAMETYPE\x14%s",
+                        Scr_GetGameTypeNameForScript(arg));
         }
     } else if (Q_stricmp(command, "g_gametype") == 0) {
         if (Scr_IsValidGameType(arg) == 0) {
@@ -1908,8 +1845,7 @@ void Cmd_CallVote_f(gentity_t *ent)
     lvl->voteYes = 1;
     lvl->voteNo = 0;
     for (index = 0; index < lvl->maxclients; index++) {
-        gclient_t *voteClient = &level.clients[index];
-        voteClient->ps.entityStateFlags &= ~PS_FLAG_VOTE_CAST;
+        level.clients[index].ps.entityStateFlags &= ~PS_FLAG_VOTE_CAST;
     }
     ent->client->ps.entityStateFlags |= PS_FLAG_VOTE_CAST;
     trap_SetConfigstring(CS_VOTE_TIME,
@@ -1956,27 +1892,19 @@ void Cmd_Vote_f(gentity_t *ent)
     }
 
     if (client->clientState.team == TEAM_SPECTATOR) {
-        trap_SendServerCommand((uint32_t)(int)(ent - g_entities),
-                               COMMAND_SEND_UNRELIABLE,
-                               "e \"GAME_NOSPECTATORVOTE\"");
-        return;
-    }
-
-    trap_SendServerCommand((uint32_t)(int)(ent - g_entities),
-                           COMMAND_SEND_UNRELIABLE,
-                           "e \"GAME_VOTECAST\"");
-    /* Read the client again after server-command dispatch. */
-    ent->client->ps.entityStateFlags |= PS_FLAG_VOTE_CAST;
-
-    trap_Argv(1, arg, VOTE_ARG_BUFFER_SIZE);
-    if (game_compat_command_vote_arg_is_yes(arg)) {
-        level.voteYes = coduo_int32_from_bits(
-            (uint32_t)level.voteYes + UINT32_C(1));
-        trap_SetConfigstring(CS_VOTE_YES, va("%i", level.voteYes));
+        trap_SendServerCommand((uint32_t)(int)(ent - g_entities), COMMAND_SEND_UNRELIABLE, "e \"GAME_NOSPECTATORVOTE\"");
     } else {
-        level.voteNo = coduo_int32_from_bits(
-            (uint32_t)level.voteNo + UINT32_C(1));
-        trap_SetConfigstring(CS_VOTE_NO, va("%i", level.voteNo));
+        trap_SendServerCommand((uint32_t)(int)(ent - g_entities), COMMAND_SEND_UNRELIABLE, "e \"GAME_VOTECAST\"");
+        /* Read the client again after server-command dispatch. */
+        ent->client->ps.entityStateFlags |= PS_FLAG_VOTE_CAST;
+        trap_Argv(1, arg, VOTE_ARG_BUFFER_SIZE);
+        if (game_compat_command_vote_arg_is_yes(arg)) {
+            level.voteYes = coduo_int32_from_bits((uint32_t)level.voteYes + UINT32_C(1));
+            trap_SetConfigstring(CS_VOTE_YES, va("%i", level.voteYes));
+        } else {
+            level.voteNo = coduo_int32_from_bits((uint32_t)level.voteNo + UINT32_C(1));
+            trap_SetConfigstring(CS_VOTE_NO, va("%i", level.voteNo));
+        }
     }
 }
 

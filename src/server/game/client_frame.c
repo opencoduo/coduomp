@@ -348,39 +348,50 @@ static void game_compat_update_sv_private_clients(void)
 /* VERIFIED_DECOMPILER(0x3f65a, 4f65a_P_DamageFeedback.c, VERIFY-WAVE4-CLIENT-FRAME-LOCAL-2026-06-17): DATAFLOW_VERIFIED - pmType/damage/max-health gates, percent clamp, damage alpha clamp, kick min/max, vectoangles/axis stores, yaw byte at +0x110, pitch byte at +0x114, world fallback, pain event gate, and counter clears checked. */
 void P_DamageFeedback(gentity_t *ent)
 {
+    float kick;
     gclient_t *client = ent->client;
-    int damageTaken = client->damageTaken;
+    int damageTaken;
+    WIDE_FLOAT spread;
+    WIDE_FLOAT liveKick;
 
     /*
      * RECOVERED(UO-GAME-UNK-0058): damage feedback now uses typed client fields; the
      * event id range and feedback constants remain preserved from static evidence.
      */
-    if (client->ps.pmType >= PM_TYPE_DEAD || damageTaken <= 0 ||
-        client->normalMaxHealth <= 0) {
+    if (client->ps.pmType >= PM_TYPE_DEAD) {
+        return;
+    }
+    damageTaken = client->damageTaken;
+    if (damageTaken <= 0 || client->normalMaxHealth <= 0) {
         return;
     }
 
-    damageTaken = coduo_int32_from_bits((uint32_t)damageTaken * UINT32_C(100)) /
-                  client->normalMaxHealth;
+    damageTaken = coduo_int32_from_bits((uint32_t)damageTaken * UINT32_C(100)) / client->normalMaxHealth;
     if (damageTaken > DAMAGE_FEEDBACK_MAX_COUNT) {
         damageTaken = DAMAGE_FEEDBACK_MAX_COUNT;
     }
 
-    WIDE_FLOAT spread = (WIDE_FLOAT)damageTaken + client->ps.aimSpreadScale;
+    spread = (WIDE_FLOAT)damageTaken + client->ps.aimSpreadScale;
     client->ps.aimSpreadScale = (float)spread;
     if (spread > DAMAGE_FEEDBACK_ALPHA_MAX) {
         client->ps.aimSpreadScale = DAMAGE_FEEDBACK_ALPHA_MAX;
     }
 
-    WIDE_FLOAT liveKick = (WIDE_FLOAT)damageTaken * DAMAGE_FEEDBACK_KICK_SCALE;
-    float kick = (float)liveKick;
+    liveKick = (WIDE_FLOAT)damageTaken * DAMAGE_FEEDBACK_KICK_SCALE;
+    kick = (float)liveKick;
     if (liveKick < DAMAGE_FEEDBACK_KICK_MIN) {
         kick = DAMAGE_FEEDBACK_KICK_MIN;
     } else if (kick > DAMAGE_FEEDBACK_KICK_MAX) {
         kick = DAMAGE_FEEDBACK_KICK_MAX;
     }
 
-    if (client->damageFromWorld == 0) {
+    if (client->damageFromWorld != 0) {
+        client->damageRoll = 0.0f;
+        client->damagePitch = -kick;
+        client->ps.damagePitch = 0xff;
+        client->ps.damageYaw = 0xff;
+        client->damageFromWorld = 0;
+    } else {
         const float *damageFrom = client->damageFrom;
         vec3_t damageAngles;
         axis_t axis;
@@ -404,17 +415,10 @@ void P_DamageFeedback(gentity_t *ent)
          * dword. Dividing by 360 at runtime introduces a different boundary. */
         client->ps.damagePitch = coduo_fp_to_i32_extended((WIDE_FLOAT)damageAngles[0] * DAMAGE_FEEDBACK_ANGLE_TO_BYTE_SCALE);
         client->ps.damageYaw = coduo_fp_to_i32_extended((WIDE_FLOAT)damageAngles[1] * DAMAGE_FEEDBACK_ANGLE_TO_BYTE_SCALE);
-    } else {
-        client->damageRoll = 0.0f;
-        client->damagePitch = -kick;
-        client->ps.damagePitch = 0xff;
-        client->ps.damageYaw = 0xff;
-        client->damageFromWorld = 0;
     }
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (ent->painEventTime < level.time &&
-        (ent->flags & ENTITY_FLAG_GODMODE) == 0) {
+    if (level.time > ent->painEventTime && (ent->flags & ENTITY_FLAG_GODMODE) == 0) {
         /* The integer operands feed the divide and scale without a float
          * store. Clamping follows the CRT low-dword conversion. */
         int healthPercent = coduo_fp_to_i32_extended(
@@ -490,17 +494,17 @@ void G_SetClientSound(gentity_t *ent)
 void ClientImpacts(gentity_t *ent, const pmove_t *trace)
 {
     int impactCount = trace->numtouch;
+    int impactIndex;
 
-    for (int impactIndex = 0; impactIndex < impactCount; impactIndex++) {
+    for (impactIndex = 0; impactIndex < impactCount; impactIndex++) {
         int entityNum = trace->impactEntityNums[impactIndex];
         int previous;
 
-        for (previous = 0;
-             previous < impactIndex &&
-             trace->impactEntityNums[previous] != entityNum;
-             previous++) {
+        for (previous = 0; previous < impactIndex; previous++) {
+            if (trace->impactEntityNums[previous] == entityNum) {
+                break;
+            }
         }
-
         if (previous == impactIndex) {
             gentity_t *other = &g_entities[entityNum];
 
@@ -734,21 +738,15 @@ void ClientEvents(gentity_t *ent, uint32_t oldEventSequence)
 
     /* Dispatch may append events. The entry client remains the ring owner,
      * but its current event count is reloaded after each callback. */
-    while (sequence < client->ps.eventIndex) {
-        int event = (int)((const uint32_t *)(const void *)client->ps.events)
-            [(uint32_t)sequence & CLIENT_EVENTS_RING_MASK];
-        int eventParm =
-            client->ps.eventParms
-                [(uint32_t)sequence & CLIENT_EVENTS_RING_MASK];
+    for (; sequence < client->ps.eventIndex; sequence = coduo_int32_from_bits((uint32_t)sequence + UINT32_C(1))) {
+        int event = (int)((const uint32_t *)(const void *)client->ps.events)[(uint32_t)sequence & CLIENT_EVENTS_RING_MASK];
+        int eventParm = client->ps.eventParms[(uint32_t)sequence & CLIENT_EVENTS_RING_MASK];
 
-        if (event >= CLIENT_EVENTS_DAMAGE_MIN &&
-            event <= CLIENT_EVENTS_DAMAGE_MAX) {
+        if (event >= CLIENT_EVENTS_DAMAGE_MIN && event <= CLIENT_EVENTS_DAMAGE_MAX) {
             if (ent->s.eType != ET_PLAYER) {
                 return;
             }
             game_compat_client_events_handle_damage_event(ent, client, eventParm);
-            sequence = coduo_int32_from_bits(
-                (uint32_t)sequence + UINT32_C(1));
             continue;
         }
 
@@ -798,8 +796,6 @@ void ClientEvents(gentity_t *ent, uint32_t oldEventSequence)
         default:
             break;
         }
-
-        sequence = coduo_int32_from_bits((uint32_t)sequence + UINT32_C(1));
     }
 }
 
@@ -907,7 +903,6 @@ void SpectatorClientEndFrame(gentity_t *ent)
     gclient_t *client = ent->client;
     playerState_t archivedPlayerState;
     clientState_t archiveMeta = { 0 };
-    int archivedClient;
 
     /*
      * RECOVERED(UO-GAME-UNK-0068): spectator end-frame shares intermission-style entity
@@ -926,49 +921,52 @@ void SpectatorClientEndFrame(gentity_t *ent)
     client->spectatorSnapshotAngle1 = 0;
 
     if (client->followClient >= 0) {
-        archivedClient = client->followClient;
-        client->archiveClient = archivedClient;
-
+        client->archiveClient = client->followClient;
         for (;;) {
             if (client->archiveTime < 0) {
                 client->archiveTime = 0;
             }
-
-            int archiveResult =
-                trap_GetArchivedClientInfo(client->followClient,
-                                           &client->archiveTime,
-                                           &archivedPlayerState, &archiveMeta);
-            int canSpectate =
-                archiveResult != 0 &&
-                G_ClientCanSpectateTeam(client, archiveMeta.team) != 0;
-            if (canSpectate) {
+            if (trap_GetArchivedClientInfo(client->followClient, &client->archiveTime, &archivedPlayerState, &archiveMeta) &&
+                G_ClientCanSpectateTeam(client, archiveMeta.team)) {
                 goto useArchivedState;
             }
-
             if (client->archiveTime == 0) {
                 client->followClient = ARCHIVE_CLIENT_NONE;
                 client->archiveClient = ARCHIVE_CLIENT_NONE;
                 break;
             }
-
             client->archiveTime -= SPECTATOR_ARCHIVE_STEP_MS;
         }
     }
 
-    if (client->archiveClient < 0 &&
-        G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM) == 0) {
+    if (client->archiveClient < 0 && G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM) == 0) {
         Cmd_FollowCycle_f(ent, 1);
     }
 
-    archivedClient = client->archiveClient;
-    int archiveResult =
-        archivedClient < 0 ? 0 :
-        trap_GetArchivedClientInfo(archivedClient, &client->archiveTime,
-                                   &archivedPlayerState, &archiveMeta);
-    int canSpectate =
-        archiveResult != 0 &&
-        G_ClientCanSpectateTeam(client, archiveMeta.team) != 0;
-    if (archivedClient < 0 || archiveResult == 0 || canSpectate == 0) {
+    if (client->archiveClient >= 0 &&
+        trap_GetArchivedClientInfo(client->archiveClient, &client->archiveTime, &archivedPlayerState, &archiveMeta) &&
+        G_ClientCanSpectateTeam(client, archiveMeta.team)) {
+        uint32_t preservedPsFlags;
+
+    useArchivedState:
+        preservedPsFlags = (client->ps.entityStateFlags & SPECTATOR_ARCHIVE_PRESERVE_PS_FLAG) |
+                           (archivedPlayerState.entityStateFlags & ~SPECTATOR_ARCHIVE_PRESERVE_PS_FLAG);
+        memcpy(&client->ps, &archivedPlayerState, sizeof(archivedPlayerState));
+        HudElem_UpdateClient(client, ent->s.number, SPECTATOR_ARCHIVE_HUDELEM_UPDATE_FLAGS);
+        client->ps.entityStateFlags = preservedPsFlags;
+        client->ps.playerStateFlags &= ~PSF_ACTIVE_PLAYER;
+        client->ps.playerStateFlags |= PSF_FOLLOWING;
+        if (client->followClient >= 0) {
+            client->ps.playerStateFlags &= ~SPECTATOR_ARCHIVE_FLAGS_CLEAR;
+        } else {
+            client->ps.playerStateFlags |= SPECTATOR_CAN_FOLLOW_FLAG;
+            if (G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM)) {
+                client->ps.playerStateFlags |= SPECTATOR_CAN_FOLLOW_TEAM_FLAG;
+            } else {
+                client->ps.playerStateFlags &= ~SPECTATOR_CAN_FOLLOW_TEAM_FLAG;
+            }
+        }
+    } else {
         StopFollowing(ent);
         client->ps.playerStateFlags &= ~SPECTATOR_CAN_FOLLOW_TEAM_FLAG;
         if (G_ClientCanSpectateTeam(client, TEAM_ALLIES) == 0 &&
@@ -977,33 +975,6 @@ void SpectatorClientEndFrame(gentity_t *ent)
             client->ps.playerStateFlags &= ~SPECTATOR_CAN_FOLLOW_FLAG;
         } else {
             client->ps.playerStateFlags |= SPECTATOR_CAN_FOLLOW_FLAG;
-        }
-        return;
-    }
-
-    useArchivedState:
-    {
-        uint32_t preservedPsFlags =
-            (client->ps.entityStateFlags & SPECTATOR_ARCHIVE_PRESERVE_PS_FLAG) |
-            (archivedPlayerState.entityStateFlags &
-             ~SPECTATOR_ARCHIVE_PRESERVE_PS_FLAG);
-
-        memcpy(&client->ps, &archivedPlayerState, sizeof(archivedPlayerState));
-        HudElem_UpdateClient(client, ent->s.number,
-                             SPECTATOR_ARCHIVE_HUDELEM_UPDATE_FLAGS);
-        client->ps.entityStateFlags = preservedPsFlags;
-        client->ps.playerStateFlags &= ~PSF_ACTIVE_PLAYER;
-        client->ps.playerStateFlags |= PSF_FOLLOWING;
-
-        if (client->followClient < 0) {
-            client->ps.playerStateFlags |= SPECTATOR_CAN_FOLLOW_FLAG;
-            if (G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM) == 0) {
-                client->ps.playerStateFlags &= ~SPECTATOR_CAN_FOLLOW_TEAM_FLAG;
-            } else {
-                client->ps.playerStateFlags |= SPECTATOR_CAN_FOLLOW_TEAM_FLAG;
-            }
-        } else {
-            client->ps.playerStateFlags &= ~SPECTATOR_ARCHIVE_FLAGS_CLEAR;
         }
     }
 }
@@ -1263,6 +1234,9 @@ int G_GetNonPVSFriendlyInfo(gentity_t *ent, const float *origin, int lastClient)
 /* VERIFIED_DECOMPILER(0x42f59, 52f59_ClientEndFrame.c, VERIFY-WAVE2-CLIENT-FRAME-STATE-2026-06-17): DATAFLOW_VERIFIED - connection/session dispatch, respawn path, contents/pmType/state exports, vehicle pitch, state replication, stuck contents, non-PVS info, and player/turret/vehicle hooks match generated output. */
 void ClientEndFrame(gentity_t *ent)
 {
+    vec3_t leanOrigin;
+    int nonPvsFriendly;
+    int nonPvsTank;
     gclient_t *client = ent->client;
 
     /*
@@ -1301,13 +1275,11 @@ void ClientEndFrame(gentity_t *ent)
         return;
     }
 
-    ent->svFlags =
-        (ent->svFlags | CLIENTEND_ENTITY_FLAGS_NORMAL_SET) &
-        ~CLIENTEND_ENTITY_FLAGS_NORMAL_CLEAR;
+    ent->svFlags &= ~CLIENTEND_ENTITY_FLAGS_NORMAL_CLEAR;
+    ent->svFlags |= CLIENTEND_ENTITY_FLAGS_NORMAL_SET;
     ent->takeDamage = 1;
-    client->ps.playerStateFlags =
-        (client->ps.playerStateFlags | PSF_ACTIVE_PLAYER) &
-        ~CLIENTEND_STANCE_FLAGS_CLEAR;
+    client->ps.playerStateFlags &= ~CLIENTEND_STANCE_FLAGS_CLEAR;
+    client->ps.playerStateFlags |= PSF_ACTIVE_PLAYER;
     client->ps.viewModelIndex = client->viewModelIndex;
 
     G_SetClientContents(ent);
@@ -1341,11 +1313,9 @@ void ClientEndFrame(gentity_t *ent)
     } else if (client->ufo != 0) {
         client->ps.pmType = PM_TYPE_UFO;
     } else if (client->sessionState == SESS_STATE_DEAD) {
-        client->ps.pmType = ent->linkInfo != 0 ? PM_TYPE_LINKED_DEAD
-                                            : PM_TYPE_DEAD;
-        ent->svFlags =
-            (ent->svFlags | CLIENTEND_ENTITY_FLAGS_DEAD_SET) &
-            ~CLIENTEND_ENTITY_FLAGS_DEAD_CLEAR;
+        client->ps.pmType = ent->linkInfo != 0 ? PM_TYPE_LINKED_DEAD : PM_TYPE_DEAD;
+        ent->svFlags &= ~CLIENTEND_ENTITY_FLAGS_DEAD_CLEAR;
+        ent->svFlags |= CLIENTEND_ENTITY_FLAGS_DEAD_SET;
         ent->takeDamage = 0;
     } else {
         client->ps.pmType = ent->linkInfo != 0 ? PM_TYPE_LINKED
@@ -1378,50 +1348,41 @@ void ClientEndFrame(gentity_t *ent)
     client->ps.stats[STAT_HEALTH] = ent->health;
     G_SetClientSound(ent);
 
-    if (g_smoothClients.integer == 0) {
-        BG_PlayerStateToEntityState(&client->ps, &ent->s, qtrue);
+    if (g_smoothClients.integer != 0) {
+        BG_PlayerStateToEntityStateExtrapolate(&client->ps, &ent->s, client->ps.commandTime, qtrue);
     } else {
-        BG_PlayerStateToEntityStateExtrapolate(
-            &client->ps, &ent->s, client->ps.commandTime, qtrue);
+        BG_PlayerStateToEntityState(&client->ps, &ent->s, qtrue);
     }
 
     if (ent->health > 0 && StuckInClient(ent) != 0) {
         ent->scriptContents = CONTENTS_STUCK_ALT;
     }
 
-    vec3_t leanOrigin;
     leanOrigin[0] = client->ps.psOrigin[0];
     leanOrigin[1] = client->ps.psOrigin[1];
     leanOrigin[2] = client->ps.psOrigin[2] + client->ps.viewHeightCurrent;
     G_AddLean(ent, leanOrigin);
 
-    int nonPvsFriendly =
-        G_GetNonPVSFriendlyInfo(
-            ent, leanOrigin,
-            client->nonpvsFriendlyClient);
+    nonPvsFriendly = G_GetNonPVSFriendlyInfo(ent, leanOrigin, client->nonpvsFriendlyClient);
     client->ps.compassFriendInfo = nonPvsFriendly;
-    if (nonPvsFriendly == 0) {
-        client->nonpvsFriendlyClient = CLIENTEND_NONPVS_NONE;
-    } else {
+    if (nonPvsFriendly != 0) {
         int friendlyClient = nonPvsFriendly & CLIENTEND_NONPVS_ENTITY_MASK;
         client->nonpvsFriendlyClient = friendlyClient;
-        if ((g_entities[friendlyClient].s.eFlags &
-             CLIENTEND_FRIENDLY_ENTITY_FLAG) != 0) {
+        if ((g_entities[friendlyClient].s.eFlags & CLIENTEND_FRIENDLY_ENTITY_FLAG) != 0) {
             client->ps.entityStateFlags |= CLIENTEND_PS_FRIENDLY_HAS_FLAG;
         } else {
             client->ps.entityStateFlags &= ~CLIENTEND_PS_FRIENDLY_HAS_FLAG;
         }
+    } else {
+        client->nonpvsFriendlyClient = CLIENTEND_NONPVS_NONE;
     }
 
-    int nonPvsTank =
-        G_GetNonPVSTankInfo(
-            ent, leanOrigin,
-            client->nonpvsTankClient);
+    nonPvsTank = G_GetNonPVSTankInfo(ent, leanOrigin, client->nonpvsTankClient);
     client->ps.compassTankInfo = nonPvsTank;
-    if (nonPvsTank == 0) {
-        client->nonpvsTankClient = CLIENTEND_NONPVS_NONE;
-    } else {
+    if (nonPvsTank != 0) {
         client->nonpvsTankClient = nonPvsTank & CLIENTEND_NONPVS_ENTITY_MASK;
+    } else {
+        client->nonpvsTankClient = CLIENTEND_NONPVS_NONE;
     }
 
     if (ent->s.eType == ET_PLAYER) {
@@ -1462,6 +1423,7 @@ int G_EntityType(int entityNum)
 /* VERIFIED_DECOMPILER(0x3fe8a, 4fe8a_SpectatorThink.c, VERIFY-WAVE4-CLIENT-FRAME-LOCAL-2026-06-17): DATAFLOW_VERIFIED - spectator button mirrors, follow stop/next/prev edges, pmType/speed setup, pmove stack initialization, callback slots, Pmove call, origin copy-back, and unlink checked. */
 void SpectatorThink(gentity_t *ent, const usercmd_t *command)
 {
+    pmove_t pmove;
     gclient_t *client = ent->client;
 
     client->oldButtons = client->currentButtons;
@@ -1487,12 +1449,12 @@ void SpectatorThink(gentity_t *ent, const usercmd_t *command)
     }
 
     if ((client->ps.playerStateFlags & PSF_FOLLOWING) == 0) {
-        pmove_t pmove;
-
         client->ps.pmType = PM_TYPE_SPECTATOR;
-        client->ps.speed = G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM) != 0
-                            ? SPECTATOR_PM_FLAGS_ALLOWED
-                            : 0;
+        if (G_ClientCanSpectateTeam(client, SPECTATOR_FOLLOW_TEAM)) {
+            client->ps.speed = SPECTATOR_PM_FLAGS_ALLOWED;
+        } else {
+            client->ps.speed = 0;
+        }
 
         memset(&pmove, 0, sizeof(pmove));
         pmove.ps = &client->ps;
@@ -1538,14 +1500,11 @@ qboolean ClientInactivityTimer(gclient_t *client)
                 (uint32_t)INACTIVITY_SECONDS_TO_MS);
         client->inactivityWarningSent = 0;
     } else if (client->complaintDisabled == 0) {
-        if (client->inactivityTime < level.time) {
+        if (level.time > client->inactivityTime) {
             trap_DropClient((int)(client - level.clients), "GAME_DROPPEDFORINACTIVITY");
             return 0;
         }
-
-        if (coduo_int32_from_bits(
-                (uint32_t)client->inactivityTime -
-                (uint32_t)INACTIVITY_WARNING_MS) < level.time &&
+        if (level.time > coduo_int32_from_bits((uint32_t)client->inactivityTime - (uint32_t)INACTIVITY_WARNING_MS) &&
             client->inactivityWarningSent == 0) {
             client->inactivityWarningSent = 1;
             trap_SendServerCommand((int)(client - level.clients), SERVER_COMMAND_UNRELIABLE,

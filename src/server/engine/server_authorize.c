@@ -73,29 +73,29 @@ static const char sv_authorizeServerName[] =
 
 void SV_GetChallenge(netadr_t from)
 {
-    int32_t oldestSlot = 0;
-    int32_t oldestTime = INT32_MAX;
-    int32_t slot;
+    int32_t i;
+    int32_t oldest;
+    int32_t oldestTime;
     challenge_t *challenge;
 
-    for (slot = 0; slot < MAX_CHALLENGES; ++slot) {
-        challenge = &svs.challenges[slot];
-        if (challenge->connected == qfalse &&
-            NET_CompareAdr(from, challenge->address) != qfalse) {
+    oldest = 0;
+    oldestTime = INT32_MAX;
+
+    challenge = &svs.challenges[0];
+    for (i = 0; i < MAX_CHALLENGES; i++, challenge++) {
+        if (!challenge->connected && NET_CompareAdr(from, challenge->address)) {
             break;
         }
         if (challenge->slotTimestamp < oldestTime) {
             oldestTime = challenge->slotTimestamp;
-            oldestSlot = slot;
+            oldest = i;
         }
     }
 
-    if (slot == MAX_CHALLENGES) {
-        challenge = &svs.challenges[oldestSlot];
-        const uint32_t randomHigh =
-            (uint32_t)coduo_server_rand() << 16;
-        const uint32_t randomLow =
-            (uint32_t)coduo_server_rand();
+    if (i == MAX_CHALLENGES) {
+        challenge = &svs.challenges[oldest];
+        const uint32_t randomHigh = (uint32_t)coduo_server_rand() << 16;
+        const uint32_t randomLow = (uint32_t)coduo_server_rand();
 
         /* NOT_FROM_ORIGINAL_SOURCE: the two rand() draws above remain, and
          * operating-system bits below the sign bit are mixed in so the number
@@ -111,8 +111,7 @@ void SV_GetChallenge(netadr_t from)
         challenge->firstPingMsec = 0;
         challenge->slotTimestamp = svs.realTime;
         challenge->connected = qfalse;
-    } else {
-        challenge = &svs.challenges[slot];
+        i = oldest;
     }
 
 #if CODUO_DISABLE_SERVER_AUTH
@@ -183,7 +182,7 @@ void SV_GetChallenge(netadr_t from)
         }
     }
 
-    SV_AuthorizeRequest(from, challenge->challengeNumber);
+    SV_AuthorizeRequest(from, svs.challenges[i].challengeNumber);
 }
 
 void SV_AuthorizeRequest(netadr_t from, int32_t challenge)
@@ -224,6 +223,11 @@ void SV_AuthorizeRequest(netadr_t from, int32_t challenge)
 
 void SV_AuthorizeIpPacket(netadr_t from)
 {
+    int32_t challenge;
+    int32_t i;
+    const char *s;
+    const char *r;
+
     /* Windows calls NET_CompareBaseAdrSigned directly; Linux calls its
      * boolean NET_CompareBaseAdr wrapper at 0x080848cb. Both intentionally
      * ignore the packet's source port. */
@@ -232,108 +236,85 @@ void SV_AuthorizeIpPacket(netadr_t from)
         return;
     }
 
-    const int32_t challengeNumber = coduo_compat_atoi(Cmd_Argv(1));
-    int32_t challengeIndex;
-    for (challengeIndex = 0;
-         challengeIndex < MAX_CHALLENGES;
-         ++challengeIndex) {
-        if (svs.challenges[challengeIndex].challengeNumber ==
-            challengeNumber) {
+    challenge = coduo_compat_atoi(Cmd_Argv(1));
+
+    for (i = 0; i < MAX_CHALLENGES; i++) {
+        if (svs.challenges[i].challengeNumber == challenge) {
             break;
         }
     }
-    if (challengeIndex == MAX_CHALLENGES) {
+    if (i == MAX_CHALLENGES) {
         Com_Printf("SV_AuthorizeIpPacket: challenge not found\n");
         return;
     }
 
-    challenge_t *const challenge = &svs.challenges[challengeIndex];
-    challenge->pingStartTime = svs.realTime;
+    svs.challenges[i].pingStartTime = svs.realTime;
+    s = Cmd_Argv(2);
+    r = Cmd_Argv(3);
+    Q_strncpyz(svs.challenges[i].authGuidString, Cmd_Argv(5), sizeof(svs.challenges[i].authGuidString));
 
-    const char *const response = Cmd_Argv(2);
-    const char *const reason = Cmd_Argv(3);
-    Q_strncpyz(challenge->authGuidString, Cmd_Argv(5),
-               sizeof(challenge->authGuidString));
-
-    if (Q_stricmp(response, "demo") == 0) {
+    if (!Q_stricmp(s, "demo")) {
         if (Cvar_VariableValue("fs_restrict") != 0.0f) {
-            NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                               "challengeResponse %i",
-                               challenge->challengeNumber);
-        } else {
-            NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                               "error\nEXE_ERR_NOT_A_DEMO_SERVER");
-            memset(challenge, 0, sizeof(*challenge));
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "challengeResponse %i", svs.challenges[i].challengeNumber);
+            return;
         }
+        NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\nEXE_ERR_NOT_A_DEMO_SERVER");
+        memset(&svs.challenges[i], 0, sizeof(svs.challenges[i]));
         return;
     }
 
-    if (Q_stricmp(response, "accept") == 0) {
-        challenge->numericGuid = coduo_compat_atoi(Cmd_Argv(4));
-        if (SV_AuthorizeGuidOnBanList(challenge->numericGuid) != qfalse) {
-            Com_Printf(
-                "rejected connection from permanently banned GUID %i\n",
-                challenge->numericGuid);
-            NET_OutOfBandPrint(
-                NS_SERVER, challenge->address,
-                "error\n\x15" "You are permanently banned from this server");
-            memset(challenge, 0, sizeof(*challenge));
+    if (!Q_stricmp(s, "accept")) {
+        svs.challenges[i].numericGuid = coduo_compat_atoi(Cmd_Argv(4));
+        if (SV_AuthorizeGuidOnBanList(svs.challenges[i].numericGuid)) {
+            Com_Printf("rejected connection from permanently banned GUID %i\n", svs.challenges[i].numericGuid);
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\n\x15" "You are permanently banned from this server");
+            memset(&svs.challenges[i], 0, sizeof(svs.challenges[i]));
             return;
         }
-        if (SV_AuthorizeGuidRecentlySeen(challenge->numericGuid) != qfalse) {
-            Com_Printf(
-                "rejected connection from temporarily banned GUID %i\n",
-                challenge->numericGuid);
-            NET_OutOfBandPrint(
-                NS_SERVER, challenge->address,
-                "error\n\x15" "You are temporarily banned from this server");
-            memset(challenge, 0, sizeof(*challenge));
+        if (SV_AuthorizeGuidRecentlySeen(svs.challenges[i].numericGuid)) {
+            Com_Printf("rejected connection from temporarily banned GUID %i\n", svs.challenges[i].numericGuid);
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\n\x15" "You are temporarily banned from this server");
+            memset(&svs.challenges[i], 0, sizeof(svs.challenges[i]));
             return;
         }
-
-        if (challenge->connected == qfalse) {
-            if (sv_onlyVisibleClients->integer != 0) {
-                NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                                   "challengeResponse %i %i",
-                                   challenge->challengeNumber,
-                                   sv_onlyVisibleClients->integer);
+        if (!svs.challenges[i].connected) {
+            if (sv_onlyVisibleClients->integer) {
+                NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "challengeResponse %i %i",
+                                   svs.challenges[i].challengeNumber, sv_onlyVisibleClients->integer);
             } else {
-                NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                                   "challengeResponse %i",
-                                   challenge->challengeNumber);
+                NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "challengeResponse %i",
+                                   svs.challenges[i].challengeNumber);
             }
         }
         return;
     }
 
-    if (Q_stricmp(response, "deny") == 0) {
-        if (reason == NULL || reason[0] == '\0') {
-            NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                               "error\nEXE_ERR_CDKEY_IN_USE");
-        } else if (Q_stricmp(reason, "CLIENT_UNKNOWN_TO_AUTH") == 0 ||
-                   Q_stricmp(reason, "BAD_CDKEY") == 0) {
-            NET_OutOfBandPrint(NS_SERVER, challenge->address, "needcdkey");
-        } else if (Q_stricmp(reason, "INVALID_CDKEY") == 0) {
-            NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                               "error\nEXE_ERR_CDKEY_IN_USE");
+    if (!Q_stricmp(s, "deny")) {
+        if (!r || !r[0]) {
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\nEXE_ERR_CDKEY_IN_USE");
+        } else if (!Q_stricmp(r, "CLIENT_UNKNOWN_TO_AUTH")) {
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "needcdkey");
+        } else if (!Q_stricmp(r, "BAD_CDKEY")) {
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "needcdkey");
+        } else if (!Q_stricmp(r, "INVALID_CDKEY")) {
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\nEXE_ERR_CDKEY_IN_USE");
+        } else if (!Q_stricmp(r, "BANNED_CDKEY")) {
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\nEXE_ERR_BAD_CDKEY");
         } else {
-            NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                               "error\nEXE_ERR_BAD_CDKEY");
+            NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\nEXE_ERR_BAD_CDKEY");
         }
-        memset(challenge, 0, sizeof(*challenge));
+        memset(&svs.challenges[i], 0, sizeof(svs.challenges[i]));
         return;
     }
 
-    if (reason == NULL || reason[0] == '\0') {
-        NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                           "error\nEXE_ERR_BAD_CDKEY");
+    if (!r || !r[0]) {
+        NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\nEXE_ERR_BAD_CDKEY");
     } else {
         /* NOT_FROM_ORIGINAL_SOURCE: keep the authorization reason as data in a
          * literal conversion; the common packet sink enforces full capacity. */
-        NET_OutOfBandPrint(NS_SERVER, challenge->address,
-                           "error\n%s", reason);
+        NET_OutOfBandPrint(NS_SERVER, svs.challenges[i].address, "error\n%s", r);
     }
-    memset(challenge, 0, sizeof(*challenge));
+    memset(&svs.challenges[i], 0, sizeof(svs.challenges[i]));
 }
 
 qboolean SV_AuthorizeGuidRecentlySeen(int32_t guid)

@@ -82,24 +82,23 @@ void Cvar_Set(const char *name, const char *value)
  * Name and algorithm: same-family recovered Linux engine
  * generateHashValue. This cvar-local hash is distinct from the renderer's
  * same-named, translation-unit-local image-path hash. */
-static uint32_t generateHashValue(const char *name)
+static uint32_t generateHashValue(const char *fname)
 {
     enum { CVAR_HASH_CHARACTER_BASE_INDEX = 119 };
-    uint32_t hash = 0;
+    int32_t i;
+    uint32_t hash;
 
-    if (name == NULL)
-        Com_Error(ERR_DROP,
-                  "\x15null name in generateHashValue");
+    if (!fname)
+        Com_Error(ERR_DROP, "\x15null name in generateHashValue");
 
-    for (int32_t index = 0; name[index] != '\0'; ++index) {
-        const int32_t lower =
-            tolower(coduo_ctype_signed_byte_arg(name[index]));
-        hash += ((uint32_t)index +
-                 (uint32_t)CVAR_HASH_CHARACTER_BASE_INDEX) *
-                (uint32_t)lower;
+    hash = 0;
+    i = 0;
+    while (fname[i] != '\0') {
+        hash += (uint32_t)tolower(coduo_ctype_signed_byte_arg(fname[i])) * ((uint32_t)i + (uint32_t)CVAR_HASH_CHARACTER_BASE_INDEX);
+        i++;
     }
-
-    return hash & (CVAR_HASH_BUCKET_COUNT - 1);
+    hash &= (CVAR_HASH_BUCKET_COUNT - 1);
+    return hash;
 }
 
 /* Source: CoDUOMP.exe 0x0043d8b0..0x0043d8e5.
@@ -109,12 +108,13 @@ qboolean Cvar_ValidateString(const char *name)
 {
     if (name == NULL)
         return qfalse;
-
-    return strchr(name, '\\') == NULL &&
-                   strchr(name, '"') == NULL &&
-                   strchr(name, ';') == NULL
-               ? qtrue
-               : qfalse;
+    if (strchr(name, '\\'))
+        return qfalse;
+    if (strchr(name, '"'))
+        return qfalse;
+    if (strchr(name, ';'))
+        return qfalse;
+    return qtrue;
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: a full cvar table is a fatal error, so names
@@ -139,10 +139,9 @@ qboolean coduo_compat_cvar_remote_set_allowed(const char *name)
 cvar_t *Cvar_FindVar(const char *name)
 {
     const uint32_t hash = generateHashValue(name);
+    cvar_t *cvar;
 
-    for (cvar_t *cvar = hashTable[hash];
-         cvar != NULL;
-         cvar = cvar->hashNext) {
+    for (cvar = hashTable[hash]; cvar != NULL; cvar = cvar->hashNext) {
         if (Q_stricmp(name, cvar->name) == 0)
             return cvar;
     }
@@ -155,9 +154,12 @@ cvar_t *Cvar_FindVar(const char *name)
  * Name: exact same-module Mac symbol Cvar_Get. The fixed cvar table, sorted
  * next chain, hash chain, placeholder replacement, and reset/latched value
  * ownership are all independently visible in the Windows instructions. */
-cvar_t *Cvar_Get(const char *name, const char *defaultValue,
-                 uint32_t flags)
+cvar_t *Cvar_Get(const char *name, const char *defaultValue, uint32_t flags)
 {
+    cvar_t *cvar;
+    cvar_t **sortedLink;
+    uint32_t hash;
+
     if (name == NULL || defaultValue == NULL)
         Com_Error(ERR_FATAL, "\x15" "Cvar_Get: NULL parameter");
 
@@ -166,7 +168,7 @@ cvar_t *Cvar_Get(const char *name, const char *defaultValue,
         Com_Error(ERR_FATAL, "invalid cvar name string: %s", name);
     }
 
-    cvar_t *cvar = Cvar_FindVar(name);
+    cvar = Cvar_FindVar(name);
     if (cvar != NULL) {
         if ((cvar->flags & CVAR_PLACEHOLDER_CREATED_MASK) != 0 &&
             (flags & CVAR_PLACEHOLDER_CREATED_MASK) == 0 &&
@@ -217,7 +219,7 @@ cvar_t *Cvar_Get(const char *name, const char *defaultValue,
 
     /* The Windows client orders the list with the C-locale _stricmp, which
      * folds letters to lower case before comparing. */
-    cvar_t **sortedLink = &cvar_vars;
+    sortedLink = &cvar_vars;
     while (*sortedLink != NULL &&
            coduo_crt_stricmp(cvar->name, (*sortedLink)->name) >= 0) {
         sortedLink = &(*sortedLink)->next;
@@ -226,7 +228,7 @@ cvar_t *Cvar_Get(const char *name, const char *defaultValue,
     *sortedLink = cvar;
 
     cvar->flags = flags;
-    const uint32_t hash = generateHashValue(name);
+    hash = generateHashValue(name);
     cvar->hashNext = hashTable[hash];
     hashTable[hash] = cvar;
     return cvar;
@@ -252,9 +254,10 @@ cvar_t *Cvar_Set2(const char *name, const char *value, qboolean force)
     if (cvar == NULL) {
         if (value == NULL)
             return NULL;
-        return Cvar_Get(
-            name, value,
-            force == qfalse ? CVAR_USER_CREATED : 0);
+        if (!force)
+            return Cvar_Get(name, value, CVAR_USER_CREATED);
+        else
+            return Cvar_Get(name, value, 0);
     }
 
     if (value == NULL)
@@ -360,39 +363,38 @@ void Cvar_SetExisting(const char *name, const char *value)
 void Cvar_Set_f(void)
 {
     const int32_t argumentCount = Cmd_Argc();
+    int32_t i;
+    size_t l;
+    char combined[CVAR_SET_VALUE_BUFFER_SIZE];
+
     if (argumentCount < 3) {
         Com_Printf("usage: set <variable> <value>\n");
         return;
     }
 
-    char value[CVAR_SET_VALUE_BUFFER_SIZE] = "";
-    size_t valueLength = 0;
-    for (int32_t argumentIndex = 2;
-         argumentIndex < argumentCount;
-         ++argumentIndex) {
-        const char *const argument = Cmd_Argv(argumentIndex);
+    combined[0] = '\0';
+    l = 0;
+    for (i = 2; i < argumentCount; i++) {
+        const char *const argument = Cmd_Argv(i);
         const size_t argumentLength = strlen(argument);
-        const size_t separatorLength =
-            argumentIndex != argumentCount - 1 ? 1U : 0U;
-        const size_t availableLength =
-            sizeof(value) - 1U - valueLength;
+        const size_t separatorLength = i != argumentCount - 1 ? 1U : 0U;
+        const size_t availableLength = sizeof(combined) - 1U - l;
 
         /* NOT_FROM_ORIGINAL_SOURCE: charge the complete argument, optional
          * separator, and final NUL before extending the applied prefix. */
-        if (argumentLength > availableLength ||
-            separatorLength > availableLength - argumentLength) {
+        if (argumentLength > availableLength || separatorLength > availableLength - argumentLength) {
             break;
         }
 
-        memcpy(value + valueLength, argument, argumentLength);
-        valueLength += argumentLength;
+        memcpy(combined + l, argument, argumentLength);
+        l += argumentLength;
         if (separatorLength != 0U) {
-            value[valueLength++] = ' ';
+            combined[l++] = ' ';
         }
-        value[valueLength] = '\0';
+        combined[l] = '\0';
     }
 
-    (void)Cvar_Set2(Cmd_Argv(1), value, qfalse);
+    (void)Cvar_Set2(Cmd_Argv(1), combined, qfalse);
 }
 
 /* Source: CoDUOMP.exe 0x0043e360..0x0043e4cd, recovered from the executable
@@ -434,13 +436,15 @@ void Cvar_Toggle_f(void)
  * gap. Name: exact same-module Mac symbol Cvar_SetU_f. */
 void Cvar_SetU_f(void)
 {
+    cvar_t *cvar;
+
     if (Cmd_Argc() != 3) {
         Com_Printf("usage: setu <variable> <value>\n");
         return;
     }
 
     Cvar_Set_f();
-    cvar_t *const cvar = Cvar_FindVar(Cmd_Argv(1));
+    cvar = Cvar_FindVar(Cmd_Argv(1));
     if (cvar != NULL)
         cvar->flags |= CVAR_USERINFO;
 }
@@ -449,13 +453,15 @@ void Cvar_SetU_f(void)
  * gap. Name: exact same-module Mac symbol Cvar_SetS_f. */
 void Cvar_SetS_f(void)
 {
+    cvar_t *cvar;
+
     if (Cmd_Argc() != 3) {
         Com_Printf("usage: sets <variable> <value>\n");
         return;
     }
 
     Cvar_Set_f();
-    cvar_t *const cvar = Cvar_FindVar(Cmd_Argv(1));
+    cvar = Cvar_FindVar(Cmd_Argv(1));
     if (cvar != NULL)
         cvar->flags |= CVAR_SERVERINFO;
 }
@@ -464,13 +470,15 @@ void Cvar_SetS_f(void)
  * gap. Name: exact same-module Mac symbol Cvar_SetA_f. */
 void Cvar_SetA_f(void)
 {
+    cvar_t *cvar;
+
     if (Cmd_Argc() != 3) {
         Com_Printf("usage: seta <variable> <value>\n");
         return;
     }
 
     Cvar_Set_f();
-    cvar_t *const cvar = Cvar_FindVar(Cmd_Argv(1));
+    cvar = Cvar_FindVar(Cmd_Argv(1));
     if (cvar != NULL)
         cvar->flags |= CVAR_ARCHIVE;
 }
@@ -508,37 +516,54 @@ void Cvar_Reset_f(void)
  * Name: exact same-module Mac symbol Cvar_List_f. */
 void Cvar_List_f(void)
 {
-    const char *const match =
-        Cmd_Argc() > 1 ? Cmd_Argv(1) : NULL;
+    int32_t i;
+    const char *match;
 
-    int32_t count = 0;
+    if (Cmd_Argc() > 1)
+        match = Cmd_Argv(1);
+    else
+        match = NULL;
+
+    i = 0;
     for (cvar_t *cvar = cvar_vars;
          cvar != NULL;
          cvar = cvar->next) {
         if (match == NULL ||
             Com_Filter(match, cvar->name, qfalse) != qfalse) {
-            Com_Printf(
-                (cvar->flags & CVAR_LIST_SERVERINFO_FLAGS) != 0
-                    ? "S"
-                    : " ");
-            Com_Printf(
-                (cvar->flags & CVAR_USERINFO) != 0 ? "U" : " ");
-            Com_Printf(
-                (cvar->flags & CVAR_ROM) != 0 ? "R" : " ");
-            Com_Printf(
-                (cvar->flags & CVAR_INIT) != 0 ? "I" : " ");
-            Com_Printf(
-                (cvar->flags & CVAR_ARCHIVE) != 0 ? "A" : " ");
-            Com_Printf(
-                (cvar->flags & CVAR_LATCH) != 0 ? "L" : " ");
-            Com_Printf(
-                (cvar->flags & CVAR_CHEAT) != 0 ? "C" : " ");
+            if (cvar->flags & CVAR_LIST_SERVERINFO_FLAGS)
+                Com_Printf("S");
+            else
+                Com_Printf(" ");
+            if (cvar->flags & CVAR_USERINFO)
+                Com_Printf("U");
+            else
+                Com_Printf(" ");
+            if (cvar->flags & CVAR_ROM)
+                Com_Printf("R");
+            else
+                Com_Printf(" ");
+            if (cvar->flags & CVAR_INIT)
+                Com_Printf("I");
+            else
+                Com_Printf(" ");
+            if (cvar->flags & CVAR_ARCHIVE)
+                Com_Printf("A");
+            else
+                Com_Printf(" ");
+            if (cvar->flags & CVAR_LATCH)
+                Com_Printf("L");
+            else
+                Com_Printf(" ");
+            if (cvar->flags & CVAR_CHEAT)
+                Com_Printf("C");
+            else
+                Com_Printf(" ");
             Com_Printf(" %s \"%s\"\n", cvar->name, cvar->string);
         }
-        ++count;
+        i++;
     }
 
-    Com_Printf("\n%i total cvars\n", count);
+    Com_Printf("\n%i total cvars\n", i);
     Com_Printf("%i cvar indexes\n", cvar_numIndexes);
 }
 
@@ -607,15 +632,13 @@ char *PbCvarValidate(char *buffer)
 void Cvar_SetValue(const char *name, float value)
 {
     char text[32];
-    const int32_t integerValue =
-        coduo_fp_to_i32_extended((WIDE_FLOAT)value);
+    const int32_t integerValue = coduo_fp_to_i32_extended((WIDE_FLOAT)value);
 
     if (value == (float)integerValue)
         Com_sprintf(text, sizeof(text), "%i", integerValue);
     else
         Com_sprintf(text, sizeof(text), "%f", value);
-
-    (void)Cvar_Set2(name, text, qtrue);
+    Cvar_Set(name, text);
 }
 
 /* Source: CoDUOMP.exe 0x0043e1a0..0x0043e1b7.
@@ -658,12 +681,11 @@ void Cvar_VariableStringBuffer(const char *name, char *buffer,
  * cvars whose current values differ are restored to their reset strings. */
 void Cvar_SetCheatState(void)
 {
-    for (cvar_t *cvar = cvar_vars;
-         cvar != NULL;
-         cvar = cvar->next) {
-        if ((cvar->flags & CVAR_CHEAT) != 0 &&
-            strcmp(cvar->resetString, cvar->string) != 0) {
-            (void)Cvar_Set2(cvar->name, cvar->resetString, qtrue);
+    cvar_t *cvar;
+
+    for (cvar = cvar_vars; cvar != NULL; cvar = cvar->next) {
+        if ((cvar->flags & CVAR_CHEAT) != 0 && strcmp(cvar->resetString, cvar->string) != 0) {
+            Cvar_Set(cvar->name, cvar->resetString);
         }
     }
 }
@@ -950,25 +972,19 @@ void Cvar_InfoStringBuffer(uint32_t flags, char *buffer,
 void Cvar_WriteVariables(int32_t fileHandle)
 {
     char line[CVAR_WRITE_BUFFER_SIZE];
+    cvar_t *cvar;
 
-    for (cvar_t *cvar = cvar_vars;
-         cvar != NULL;
-         cvar = cvar->next) {
-        if (cvar->name != NULL &&
-            Q_stricmpn("cl_cdkey", cvar->name,
-                       CVAR_NAME_COMPARE_LIMIT) == 0) {
+    for (cvar = cvar_vars; cvar != NULL; cvar = cvar->next) {
+        if (cvar->name != NULL && Q_stricmpn("cl_cdkey", cvar->name, CVAR_NAME_COMPARE_LIMIT) == 0) {
             continue;
         }
-        if ((cvar->flags & CVAR_ARCHIVE) == 0)
-            continue;
-
-        const char *const value =
-            cvar->latchedString != NULL
-                ? cvar->latchedString
-                : cvar->string;
-        Com_sprintf(line, sizeof(line),
-                    "seta %s \"%s\"\n", cvar->name, value);
-        FS_Printf(fileHandle, "%s", line);
+        if (cvar->flags & CVAR_ARCHIVE) {
+            if (cvar->latchedString)
+                Com_sprintf(line, sizeof(line), "seta %s \"%s\"\n", cvar->name, cvar->latchedString);
+            else
+                Com_sprintf(line, sizeof(line), "seta %s \"%s\"\n", cvar->name, cvar->string);
+            FS_Printf(fileHandle, "%s", line);
+        }
     }
 }
 
@@ -1058,39 +1074,45 @@ void Cvar_DumpToChannel(int32_t channel)
  * Name: exact same-module Mac symbol Cvar_Restart_f. */
 void Cvar_Restart_f(void)
 {
-    cvar_t **link = &cvar_vars;
-    while (*link != NULL) {
-        cvar_t *const cvar = *link;
-        if ((cvar->flags & CVAR_RESTART_PRESERVE_MASK) != 0) {
-            link = &cvar->next;
+    cvar_t *var;
+    cvar_t **prev;
+
+    prev = &cvar_vars;
+    while (1) {
+        var = *prev;
+        if (!var)
+            break;
+        if (var->flags & CVAR_RESTART_PRESERVE_MASK) {
+            prev = &var->next;
             continue;
         }
 
-        if ((cvar->flags & CVAR_USER_CREATED) != 0) {
-            *link = cvar->next;
+        if (var->flags & CVAR_USER_CREATED) {
+            *prev = var->next;
 
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            const uint32_t hash = generateHashValue(cvar->name);
+            const uint32_t hash = generateHashValue(var->name);
             cvar_t **hashLink = &hashTable[hash];
-            while (*hashLink != NULL && *hashLink != cvar)
+            while (*hashLink != NULL && *hashLink != var)
                 hashLink = &(*hashLink)->hashNext;
-            if (*hashLink == cvar)
-                *hashLink = cvar->hashNext;
+            if (*hashLink == var)
+                *hashLink = var->hashNext;
 
-            if (cvar->name != NULL)
-                Z_FreeInternal(cvar->name);
-            if (cvar->string != NULL)
-                Z_FreeInternal(cvar->string);
-            if (cvar->latchedString != NULL)
-                Z_FreeInternal(cvar->latchedString);
-            if (cvar->resetString != NULL)
-                Z_FreeInternal(cvar->resetString);
-            memset(cvar, 0, sizeof(*cvar));
+            if (var->name)
+                Z_FreeInternal(var->name);
+            if (var->string)
+                Z_FreeInternal(var->string);
+            if (var->latchedString)
+                Z_FreeInternal(var->latchedString);
+            if (var->resetString)
+                Z_FreeInternal(var->resetString);
+            /* NOT_FROM_ORIGINAL_SOURCE: clear the whole released record. */
+            memset(var, 0, sizeof(*var));
             continue;
         }
 
-        (void)Cvar_Set2(cvar->name, cvar->resetString, qtrue);
-        link = &cvar->next;
+        Cvar_Set(var->name, var->resetString);
+        prev = &var->next;
     }
 }
 
