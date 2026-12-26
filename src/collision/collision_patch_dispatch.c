@@ -3,11 +3,10 @@
 #include "collision_patch_trace.h"
 #include "collision_terrain_dispatch.h"
 #include "collision_trace_bounds.h"
+#include "collision_map_load.h"
 
 #include <stdint.h>
 
-
-extern dshader_t *cm_materials;
 
 /*
  * Complete terrain-patch dispatch pair:
@@ -40,9 +39,9 @@ void CM_TraceThroughPatch(traceWork_t *tw, const collisionTerrainPatch_t *patch)
     }
 
     if (tw->trace.fraction < oldFrac) {
-        tw->trace.surfaceFlags = cm_materials[patch->materialIndex].surfaceFlags;
+        tw->trace.surfaceFlags = cm.materials[patch->materialIndex].surfaceFlags;
         tw->trace.contents = patch->contents;
-        tw->trace.material = cm_materials[patch->materialIndex].shader;
+        tw->trace.material = cm.materials[patch->materialIndex].shader;
     }
 }
 

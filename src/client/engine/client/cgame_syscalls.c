@@ -357,7 +357,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         CL_CM_LoadMap(CG_STRING(1));
         return 0;
     case CG_CM_NUM_INLINE_MODELS:
-        return cm_numSubModels;
+        return cm.numSubModels;
     case CG_CM_INLINE_MODEL:
         return CM_InlineModel(CG_INT(1));
     case CG_CM_TEMP_BOX_MODEL:

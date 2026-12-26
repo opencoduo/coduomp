@@ -3,13 +3,10 @@
 #include "qcommon/collision_map_types.h"
 #include "collision_queries.h"
 #include "math/q_math.h"
+#include "collision_map_load.h"
 
 #include <stdint.h>
 
-
-extern collisionLeaf_t *cm_leafs;
-extern int32_t *cm_leafbrushes;
-extern collisionBrush_t *cm_brushes;
 
 /*
  * Complete shared point-contents subsystem:
@@ -39,12 +36,12 @@ int32_t CM_PointContents(const vec3_t p, int32_t model)
     if (model != CM_WORLD_MODEL) {
         leaf = &CM_ClipHandleToModel(model)->leaf;
     } else {
-        leaf = &cm_leafs[CM_PointLeafnum(p)];
+        leaf = &cm.leafs[CM_PointLeafnum(p)];
     }
 
     contents = 0;
     for (k = 0; k < (int32_t)leaf->numLeafBrushes; k++) {
-        b = &cm_brushes[cm_leafbrushes[leaf->firstLeafBrush + k]];
+        b = &cm.brushes[cm.leafbrushes[leaf->firstLeafBrush + k]];
 
         for (i = 0; i < 3; i++) {
             if (p[i] < b->mins[i] || b->maxs[i] < p[i]) {

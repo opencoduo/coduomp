@@ -1,6 +1,7 @@
 #ifndef CODUO_COLLISION_WORLD_SECTOR_H
 #define CODUO_COLLISION_WORLD_SECTOR_H
 
+#include "collision_map_load.h"
 #include "qcommon/server_runtime_types.h"
 
 #include <stdint.h>
@@ -21,13 +22,6 @@ typedef struct cmAreaEntitiesWork_s {
     int32_t maxCount;
     int32_t contentsMask;
 } cmAreaEntitiesWork_t;
-
-extern vec3_t cm_worldMins;
-extern vec3_t cm_worldMaxs;
-extern worldSector_t cm_worldSectorRoot;
-extern worldSector_t *cm_freeWorldSectors;
-extern worldSector_t cm_nullWorldSector;
-extern worldSector_t cm_worldSectorPool[SERVER_WORLD_SECTOR_POOL_COUNT];
 
 void CM_ClearWorld(void);
 worldSector_t *CM_AllocWorldSector(const vec2_t mins, const vec2_t maxs);

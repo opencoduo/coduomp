@@ -318,9 +318,8 @@ static qboolean coduo_compat_collision_bsp_references_are_valid(
  * Name and signature: exact same-module Mac symbol CM_LoadMap. The Windows
  * body proves the cvar registration and cache path, complete collision-state
  * reset, 33-lump/version-59 BSP header, loader order, entity-string copy, and
- * final collision/world initialization order. The original clears one
- * contiguous i386 global block; maintained source clears its typed,
- * pointer-width-independent globals individually. */
+ * final collision/world initialization order. Like the original, it clears
+ * the whole cm object with one Com_Memset. */
 void CM_LoadMap(const char *mapName, qboolean clientLoad, int32_t *checksum)
 {
     char localMapName[CM_MAP_NAME_SIZE];
@@ -347,48 +346,7 @@ void CM_LoadMap(const char *mapName, qboolean clientLoad, int32_t *checksum)
 
     COLLISION_MAP_LOAD_DIAGNOSTICS_BEGIN(localMapName);
 
-    Com_Memset(cm_mapName, 0, sizeof(cm_mapName));
-    cm_staticModelCount = 0;
-    cm_staticModels = NULL;
-    cm_numMaterials = 0;
-    cm_materials = NULL;
-    cm_numBrushSides = 0;
-    cm_brushSides = NULL;
-    cm_numPlanes = 0;
-    cm_planes = NULL;
-    cm_numNodes = 0;
-    cm_nodes = NULL;
-    cm_numLeafs = 0;
-    cm_leafs = NULL;
-    cm_numLeafBrushes = 0;
-    cm_leafbrushes = NULL;
-    cm_numLeafSurfaces = 0;
-    cm_leafsurfaces = NULL;
-    cm_numSubModels = 0;
-    cm_models = NULL;
-    cm_numBrushes = 0;
-    cm_brushes = NULL;
-    cm_numClusters = 0;
-    cm_clusterBytes = 0;
-    cm_visibility = NULL;
-    cm_visibilityLoaded = qfalse;
-    cm_entityStringLength = 0;
-    cm_entityString = NULL;
-    cm_numAreas = 0;
-    cm_areas = NULL;
-    cm_areaPortals = NULL;
-    cm_numTerrainPatches = 0;
-    cm_terrainPatches = NULL;
-    cm_floodValid = 0;
-    cm_checkcount = 0;
-    Com_Memset(cm_worldMins, 0, sizeof(cm_worldMins));
-    Com_Memset(cm_worldMaxs, 0, sizeof(cm_worldMaxs));
-    cm_boxBrush = NULL;
-    Com_Memset(&cm_boxModel, 0, sizeof(cm_boxModel));
-    Com_Memset(&cm_worldSectorRoot, 0, sizeof(cm_worldSectorRoot));
-    cm_freeWorldSectors = NULL;
-    Com_Memset(&cm_nullWorldSector, 0, sizeof(cm_nullWorldSector));
-    Com_Memset(cm_worldSectorPool, 0, sizeof(cm_worldSectorPool));
+    Com_Memset(&cm, 0, sizeof(cm));
 
     fileLength = FS_ReadFile(localMapName, &fileBuffer);
     if (!fileBuffer) {
@@ -450,7 +408,7 @@ void CM_LoadMap(const char *mapName, qboolean clientLoad, int32_t *checksum)
     CM_LoadStaticModels();
 
     if (!clientLoad) {
-        Q_strncpyz(cm_mapName, localMapName, (int32_t)sizeof(cm_mapName));
+        Q_strncpyz(cm.name, localMapName, (int32_t)sizeof(cm.name));
     }
 
     COLLISION_MAP_LOAD_DIAGNOSTICS_END(localMapName);
@@ -471,10 +429,10 @@ void CM_SaveLump(int32_t lumpIndex, const void *replacementData,
     dheader_t header;
     size_t newFileLength = sizeof(header);
 
-    const int32_t fileLength = FS_ReadFile(cm_mapName, &fileBuffer);
+    const int32_t fileLength = FS_ReadFile(cm.name, &fileBuffer);
     if (fileBuffer == NULL) {
         /* NOT_FROM_ORIGINAL_SOURCE: keep the completed map path as data. */
-        Com_Error(ERR_DROP, "EXE_ERR_COULDNT_LOAD\x15%s", cm_mapName);
+        Com_Error(ERR_DROP, "EXE_ERR_COULDNT_LOAD\x15%s", cm.name);
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate the source header, retained ranges,
@@ -483,11 +441,11 @@ void CM_SaveLump(int32_t lumpIndex, const void *replacementData,
         coduo_compat_bsp_invalid_lump_index(fileBuffer, fileLength);
     if (invalidLump == CODUO_BSP_VALIDATION_SHORT_HEADER) {
         Com_Error(ERR_DROP, "CM_SaveLump: %s has a truncated BSP header",
-                  cm_mapName);
+                  cm.name);
     }
     if (invalidLump >= 0) {
         Com_Error(ERR_DROP, "CM_SaveLump: %s has invalid BSP lump %i",
-                  cm_mapName, invalidLump);
+                  cm.name, invalidLump);
     }
     if (lumpIndex < 0 || lumpIndex >= HEADER_LUMPS ||
         replacementLength < 0 ||
@@ -545,10 +503,10 @@ void CM_SaveLump(int32_t lumpIndex, const void *replacementData,
     Com_Memcpy(newFile, &header, sizeof(header));
 
     const qboolean restoreReadOnly =
-        FS_MakeReadOnly(cm_mapName, qfalse);
-    FS_WriteFile(cm_mapName, newFile, (int32_t)cursor);
+        FS_MakeReadOnly(cm.name, qfalse);
+    FS_WriteFile(cm.name, newFile, (int32_t)cursor);
     if (restoreReadOnly != qfalse)
-        (void)FS_MakeReadOnly(cm_mapName, qtrue);
+        (void)FS_MakeReadOnly(cm.name, qtrue);
 
     if (checksum != NULL)
         *checksum = (int32_t)Com_BlockChecksum(newFile, (int32_t)cursor);
@@ -570,10 +528,10 @@ int32_t CM_LoadMapLump(int32_t lumpIndex, void **buffer)
     dheader_t header;
 
     const int32_t fileLength = FS_FOpenFileRead(
-        cm_mapName, &fileHandle, qfalse);
+        cm.name, &fileHandle, qfalse);
     if (fileHandle == 0) {
         /* NOT_FROM_ORIGINAL_SOURCE: keep the completed map path as data. */
-        Com_Error(ERR_DROP, "EXE_ERR_COULDNT_LOAD\x15%s", cm_mapName);
+        Com_Error(ERR_DROP, "EXE_ERR_COULDNT_LOAD\x15%s", cm.name);
     }
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate the selected lump, header, seek, and
@@ -653,10 +611,10 @@ void CMod_LoadShaders(const lump_t *lump)
     if (count < 1)
         Com_Error(ERR_DROP, "\x15" "Map with no shaders");
 
-    cm_materials = Hunk_AllocAlignInternal(((size_t)count + 1) * sizeof(*cm_materials), CM_LOAD_HUNK_ALIGNMENT);
-    cm_materials++;
-    cm_numMaterials = (int32_t)count;
-    Com_Memcpy(cm_materials, in, (size_t)count * sizeof(*in));
+    cm.materials = Hunk_AllocAlignInternal(((size_t)count + 1) * sizeof(*cm.materials), CM_LOAD_HUNK_ALIGNMENT);
+    cm.materials++;
+    cm.numMaterials = (int32_t)count;
+    Com_Memcpy(cm.materials, in, (size_t)count * sizeof(*in));
 }
 
 /* Source: CoDUOMP.exe 0x0041c620..0x0041c704.
@@ -680,14 +638,14 @@ void CMod_LoadNodes(const lump_t *lump)
     if (count < 1)
         Com_Error(ERR_DROP, "\x15" "Map has no nodes");
 
-    cm_nodes = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm_nodes), CM_LOAD_HUNK_ALIGNMENT);
-    cm_numNodes = (int32_t)count;
+    cm.nodes = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm.nodes), CM_LOAD_HUNK_ALIGNMENT);
+    cm.numNodes = (int32_t)count;
 
-    out = cm_nodes;
+    out = cm.nodes;
     for (i = 0; i < count; i++, out++, in++) {
         /* NOT_FROM_ORIGINAL_SOURCE: the map prepass validates the plane and
          * both child domains before publishing pointers or narrowed fields. */
-        out->plane = &cm_planes[in->planeNum];
+        out->plane = &cm.planes[in->planeNum];
         for (j = 0; j < 2; j++) {
             child = in->children[j];
             out->children[j] = (int16_t)child;
@@ -720,13 +678,13 @@ void CMod_LoadSubmodels(const lump_t *lump)
     if (count < 1)
         Com_Error(ERR_DROP, "\x15" "Map with no models");
 
-    cm_models = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm_models), CM_LOAD_HUNK_ALIGNMENT);
-    cm_numSubModels = (int32_t)count;
+    cm.cmodels = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm.cmodels), CM_LOAD_HUNK_ALIGNMENT);
+    cm.numSubModels = (int32_t)count;
     if (count > MAX_SUBMODELS)
         Com_Error(ERR_DROP, "\x15" "MAX_SUBMODELS exceeded");
 
     for (i = 0; i < count; i++, in++) {
-        out = &cm_models[i];
+        out = &cm.cmodels[i];
 
         for (j = 0; j < 3; j++) {
             out->mins[j] = in->mins[j] - 1.0f;
@@ -749,7 +707,7 @@ void CMod_LoadSubmodels(const lump_t *lump)
          * (0x0041c59b sub, 0x0041c59f sar); the high hunk grows down, so
          * the difference is negative. */
         out->leaf.firstLeafBrush =
-            (int32_t)((intptr_t)((uintptr_t)indexes - (uintptr_t)cm_leafbrushes) / (intptr_t)sizeof(*indexes));
+            (int32_t)((intptr_t)((uintptr_t)indexes - (uintptr_t)cm.leafbrushes) / (intptr_t)sizeof(*indexes));
         for (j = 0; j < numLeafBrushes; j++)
             indexes[j] = in->firstLeafBrush + (int32_t)j;
 
@@ -799,16 +757,16 @@ void CMod_LoadBrushes(const lump_t *brushLump, const lump_t *brushSideLump)
     }
 
     if (sideCount)
-        cm_brushSides = Hunk_AllocAlignInternal((size_t)(uint32_t)sideCount * sizeof(*cm_brushSides), CM_LOAD_HUNK_ALIGNMENT);
+        cm.brushsides = Hunk_AllocAlignInternal((size_t)(uint32_t)sideCount * sizeof(*cm.brushsides), CM_LOAD_HUNK_ALIGNMENT);
     else
-        cm_brushSides = NULL;
-    cm_numBrushSides = sideCount;
-    sides = cm_brushSides;
+        cm.brushsides = NULL;
+    cm.numBrushSides = sideCount;
+    sides = cm.brushsides;
 
-    cm_brushes = Hunk_AllocAlignInternal(((size_t)count + 1) * sizeof(*cm_brushes), CM_LOAD_HUNK_ALIGNMENT);
-    cm_numBrushes = (int32_t)count;
+    cm.brushes = Hunk_AllocAlignInternal(((size_t)count + 1) * sizeof(*cm.brushes), CM_LOAD_HUNK_ALIGNMENT);
+    cm.numBrushes = (int32_t)count;
 
-    out = cm_brushes;
+    out = cm.brushes;
     for (i = 0; i < count; i++, out++, in++) {
         out->nonAxialSideCount = (int32_t)in->numSides - CM_BRUSH_AXIAL_SIDE_COUNT;
         if (out->nonAxialSideCount < 0) {
@@ -826,7 +784,7 @@ void CMod_LoadBrushes(const lump_t *brushLump, const lump_t *brushSideLump)
                     out->maxs[axis] = sideIn->plane.dist;
                 }
                 shaderNum = sideIn->shaderNum;
-                if (shaderNum < 0 || shaderNum >= cm_numMaterials) {
+                if (shaderNum < 0 || shaderNum >= cm.numMaterials) {
                     Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: bad shaderNum: %i", shaderNum);
                 }
                 out->axialMaterialIndices[side * 3 + axis] = (int16_t)shaderNum;
@@ -837,18 +795,18 @@ void CMod_LoadBrushes(const lump_t *brushLump, const lump_t *brushSideLump)
         }
 
         for (j = 0; j < out->nonAxialSideCount; j++, sideIn++, sides++) {
-            sides->plane = &cm_planes[sideIn->plane.planeNum];
+            sides->plane = &cm.planes[sideIn->plane.planeNum];
             sides->materialIndex = sideIn->shaderNum;
-            if (sides->materialIndex < 0 || sides->materialIndex >= cm_numMaterials) {
+            if (sides->materialIndex < 0 || sides->materialIndex >= cm.numMaterials) {
                 Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: bad shaderNum: %i", sides->materialIndex);
             }
         }
 
         shaderNum = (int32_t)in->shaderNum;
-        if (shaderNum < 0 || shaderNum >= cm_numMaterials) {
+        if (shaderNum < 0 || shaderNum >= cm.numMaterials) {
             Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: bad shaderNum: %i", shaderNum);
         }
-        out->contents = (int32_t)((uint32_t)cm_materials[shaderNum].contentFlags & CM_BRUSH_CONTENTS_MASK);
+        out->contents = (int32_t)((uint32_t)cm.materials[shaderNum].contentFlags & CM_BRUSH_CONTENTS_MASK);
     }
 }
 
@@ -875,10 +833,10 @@ void CMod_LoadLeafs(const lump_t *lump)
     if (count < 1)
         Com_Error(ERR_DROP, "\x15" "Map with no leafs");
 
-    cm_leafs = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm_leafs), CM_LOAD_HUNK_ALIGNMENT);
-    cm_numLeafs = (int32_t)count;
+    cm.leafs = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm.leafs), CM_LOAD_HUNK_ALIGNMENT);
+    cm.numLeafs = (int32_t)count;
 
-    out = cm_leafs;
+    out = cm.leafs;
     for (i = 0; i < count; i++, in++, out++) {
         out->cellNum = (int16_t)in->cellNum;
         if ((int32_t)out->cellNum != in->cellNum)
@@ -912,23 +870,23 @@ void CMod_LoadLeafs(const lump_t *lump)
         if ((uint32_t)out->numLeafTerrainPatches != numLeafTerrainPatches)
             Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: numLeafSurfaces exceeded");
 
-        if (cluster >= cm_numClusters)
-            cm_numClusters = cluster + 1;
-        if (area >= cm_numAreas)
-            cm_numAreas = area + 1;
+        if (cluster >= cm.numClusters)
+            cm.numClusters = cluster + 1;
+        if (area >= cm.numAreas)
+            cm.numAreas = area + 1;
     }
 
-    areaCount = (size_t)(uint32_t)cm_numAreas;
+    areaCount = (size_t)(uint32_t)cm.numAreas;
     /* NOT_FROM_ORIGINAL_SOURCE: require the square portal-matrix extent to be
      * representable by this build's size_t; hunk capacity remains a separate
      * allocation limit. */
-    if (areaCount != 0 && areaCount > SIZE_MAX / sizeof(cm_areaPortals[0]) / areaCount) {
+    if (areaCount != 0 && areaCount > SIZE_MAX / sizeof(cm.areaPortals[0]) / areaCount) {
         Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: area portal matrix is too large");
     }
-    areaPortalBytes = areaCount * areaCount * sizeof(*cm_areaPortals);
+    areaPortalBytes = areaCount * areaCount * sizeof(*cm.areaPortals);
 
-    cm_areas = Hunk_AllocAlignInternal(areaCount * sizeof(*cm_areas), CM_LOAD_HUNK_ALIGNMENT);
-    cm_areaPortals = Hunk_AllocAlignInternal(areaPortalBytes, CM_LOAD_HUNK_ALIGNMENT);
+    cm.areas = Hunk_AllocAlignInternal(areaCount * sizeof(*cm.areas), CM_LOAD_HUNK_ALIGNMENT);
+    cm.areaPortals = Hunk_AllocAlignInternal(areaPortalBytes, CM_LOAD_HUNK_ALIGNMENT);
 }
 
 /* Source: CoDUOMP.exe 0x0041cb00..0x0041cc08.
@@ -952,10 +910,10 @@ void CMod_LoadPlanes(const lump_t *lump)
     if (count < 1)
         Com_Error(ERR_DROP, "\x15" "Map with no planes");
 
-    cm_planes = Hunk_AllocAlignInternal((size_t)count * sizeof(*out), CM_LOAD_HUNK_ALIGNMENT);
-    cm_numPlanes = (int32_t)count;
+    cm.planes = Hunk_AllocAlignInternal((size_t)count * sizeof(*out), CM_LOAD_HUNK_ALIGNMENT);
+    cm.numPlanes = (int32_t)count;
 
-    out = cm_planes;
+    out = cm.planes;
     for (i = 0; i < count; i++, in++, out++) {
         bits = 0;
         for (j = 0; j < 3; j++) {
@@ -994,9 +952,9 @@ void CMod_LoadLeafBrushes(const lump_t *lump)
         Com_Error(ERR_DROP, "\x15" "MOD_LoadBmodel: funny lump size");
     count = (uint32_t)lump->filelen / (uint32_t)sizeof(*in);
 
-    cm_leafbrushes = Hunk_AllocAlignInternal(((size_t)count + 1) * sizeof(*cm_leafbrushes), CM_LOAD_HUNK_ALIGNMENT);
-    cm_numLeafBrushes = (int32_t)count;
-    out = cm_leafbrushes;
+    cm.leafbrushes = Hunk_AllocAlignInternal(((size_t)count + 1) * sizeof(*cm.leafbrushes), CM_LOAD_HUNK_ALIGNMENT);
+    cm.numLeafBrushes = (int32_t)count;
+    out = cm.leafbrushes;
     for (i = 0; i < count; i++, in++, out++)
         *out = *in;
 }
@@ -1017,9 +975,9 @@ void CMod_LoadLeafSurfaces(const lump_t *lump)
         Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafSurfaces: funny lump size");
     count = (uint32_t)lump->filelen / (uint32_t)sizeof(*in);
 
-    cm_leafsurfaces = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm_leafsurfaces), CM_LOAD_HUNK_ALIGNMENT);
-    cm_numLeafSurfaces = (int32_t)count;
-    out = cm_leafsurfaces;
+    cm.leafsurfaces = Hunk_AllocAlignInternal((size_t)count * sizeof(*cm.leafsurfaces), CM_LOAD_HUNK_ALIGNMENT);
+    cm.numLeafSurfaces = (int32_t)count;
+    out = cm.leafsurfaces;
     for (i = 0; i < count; i++, in++, out++)
         *out = *in;
 }
@@ -1066,18 +1024,18 @@ void CMod_LoadLeafCurvesAndTerrain(
             "CMod_LoadLeafpatchesAndTerrain: funny lump size");
     }
 
-    cm_numTerrainPatches =
+    cm.numTerrainPatches =
         (int32_t)patchCount;
-    cm_terrainPatches = Hunk_AllocAlignInternal(
+    cm.terrainPatches = Hunk_AllocAlignInternal(
         (size_t)patchCount *
-            sizeof(cm_terrainPatches[0]),
+            sizeof(cm.terrainPatches[0]),
         CM_LOAD_HUNK_ALIGNMENT);
 
     for (uint32_t patchIndex = 0;
          patchIndex < patchCount;
          ++patchIndex, ++diskPatch) {
         collisionTerrainPatch_t *const patch =
-            &cm_terrainPatches[patchIndex];
+            &cm.terrainPatches[patchIndex];
         const int32_t materialIndex =
             (int32_t)diskPatch->shaderNum;
 
@@ -1087,7 +1045,7 @@ void CMod_LoadLeafCurvesAndTerrain(
          * dimensions, and source spans; the terrain builder validates relative
          * indexes before use. */
         patch->contents =
-            cm_materials[materialIndex].contentFlags;
+            cm.materials[materialIndex].contentFlags;
 
         if (diskPatch->collisionMode == 0) {
             const int32_t width =
@@ -1179,7 +1137,7 @@ void CMod_LoadLeafCurvesAndTerrain(
 
         /* Windows inlines its message-pump keepalive here; the named
          * cross-platform boundary preserves the source-level operation. */
-        if ((cm_numTerrainPatches &
+        if ((cm.numTerrainPatches &
              CM_LOADING_KEEPALIVE_MASK) ==
             CM_LOADING_KEEPALIVE_MASK) {
             COLLISION_MAP_LOADING_KEEPALIVE();
@@ -1197,10 +1155,10 @@ void CMod_LoadEntityString(const lump_t *lump)
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve the complete entity lump and append a
      * private terminator before any string parser consumes it. */
-    cm_entityString = Hunk_AllocAlignInternal((size_t)fileLength + 1u, CM_LOAD_HUNK_ALIGNMENT);
-    cm_entityStringLength = lump->filelen;
-    Com_Memcpy(cm_entityString, cmod_base + (uint32_t)lump->fileofs, (size_t)fileLength);
-    cm_entityString[fileLength] = '\0';
+    cm.entityString = Hunk_AllocAlignInternal((size_t)fileLength + 1u, CM_LOAD_HUNK_ALIGNMENT);
+    cm.numEntityChars = lump->filelen;
+    Com_Memcpy(cm.entityString, cmod_base + (uint32_t)lump->fileofs, (size_t)fileLength);
+    cm.entityString[fileLength] = '\0';
 }
 
 /* Source: CoDUOMP.exe 0x0041d0f0..0x0041d17a.
@@ -1220,9 +1178,9 @@ void CMod_LoadVisibility(const lump_t *lump)
 
     len = (uint32_t)lump->filelen;
     if (!len) {
-        cm_clusterBytes = (cm_numClusters + CM_VISIBILITY_ALIGNMENT - 1) & ~(CM_VISIBILITY_ALIGNMENT - 1);
-        cm_visibility = Hunk_AllocAlignInternal((size_t)cm_clusterBytes, CM_LOAD_HUNK_ALIGNMENT);
-        Com_Memset(cm_visibility, 255, (size_t)cm_clusterBytes);
+        cm.clusterBytes = (cm.numClusters + CM_VISIBILITY_ALIGNMENT - 1) & ~(CM_VISIBILITY_ALIGNMENT - 1);
+        cm.visibility = Hunk_AllocAlignInternal((size_t)cm.clusterBytes, CM_LOAD_HUNK_ALIGNMENT);
+        Com_Memset(cm.visibility, 255, (size_t)cm.clusterBytes);
         return;
     }
 
@@ -1237,7 +1195,7 @@ void CMod_LoadVisibility(const lump_t *lump)
     visibilityClusterBytes = buf->clusterBytes;
     visibilityDataLength = len - (uint32_t)sizeof(dvis_t);
 
-    if (visibilityClusterCount <= 0 || visibilityClusterBytes <= 0 || visibilityClusterCount != cm_numClusters) {
+    if (visibilityClusterCount <= 0 || visibilityClusterBytes <= 0 || visibilityClusterCount != cm.numClusters) {
         Com_Error(ERR_DROP, "\x15" "CMod_LoadVisibility: invalid visibility dimensions");
     }
 
@@ -1247,9 +1205,9 @@ void CMod_LoadVisibility(const lump_t *lump)
         Com_Error(ERR_DROP, "\x15" "CMod_LoadVisibility: visibility data is incomplete");
     }
 
-    cm_visibilityLoaded = qtrue;
-    cm_visibility = Hunk_AllocAlignInternal((size_t)len, CM_LOAD_HUNK_ALIGNMENT);
-    cm_numClusters = visibilityClusterCount;
-    cm_clusterBytes = visibilityClusterBytes;
-    Com_Memcpy(cm_visibility, buf->data, (size_t)visibilityDataLength);
+    cm.vised = qtrue;
+    cm.visibility = Hunk_AllocAlignInternal((size_t)len, CM_LOAD_HUNK_ALIGNMENT);
+    cm.numClusters = visibilityClusterCount;
+    cm.clusterBytes = visibilityClusterBytes;
+    Com_Memcpy(cm.visibility, buf->data, (size_t)visibilityDataLength);
 }

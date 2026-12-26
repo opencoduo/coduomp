@@ -63,15 +63,15 @@ void coduo_engine_collision_load_timing_end(const char *mapName)
      * curved patches through the much heavier CM_GeneratePatchCollide winding/
      * bevel chain, which can dominate map-load arithmetic cost. */
     int32_t curvedCount = 0;
-    for (int32_t i = 0; i < cm_numTerrainPatches; ++i) {
-        if (cm_terrainPatches[i].terrainCollide == NULL) {
+    for (int32_t i = 0; i < cm.numTerrainPatches; ++i) {
+        if (cm.terrainPatches[i].terrainCollide == NULL) {
             ++curvedCount;
         }
     }
 
     Com_Printf("LOADTIMING map=%s msec=%.3f patches=%d curved=%d brushes=%d\n",
-               mapName, elapsedMsec, cm_numTerrainPatches, curvedCount,
-               cm_numBrushes);
+               mapName, elapsedMsec, cm.numTerrainPatches, curvedCount,
+               cm.numBrushes);
 }
 
 /* FNV-1a over raw bytes so identical float bits hash identically and any
@@ -214,10 +214,10 @@ void coduo_engine_emit_capsule_patch_digest(const char *mapName)
     static const float kRadius = 15.0f;
     static const float kHalfheight = 40.0f;
 
-    for (int32_t patchIndex = 0; patchIndex < cm_numTerrainPatches;
+    for (int32_t patchIndex = 0; patchIndex < cm.numTerrainPatches;
          ++patchIndex) {
         const collisionTerrainPatch_t *patch =
-            &cm_terrainPatches[patchIndex];
+            &cm.terrainPatches[patchIndex];
         if (patch->terrainCollide == NULL || patch->curveCollide != NULL) {
             continue;
         }
@@ -270,7 +270,7 @@ void coduo_engine_emit_capsule_patch_digest(const char *mapName)
 
                 /* Bump the global check-count so the per-vertex/-edge sphere
                  * caches re-evaluate on every call (as a real trace would). */
-                ++cm_checkcount;
+                ++cm.checkcount;
 
                 CM_TraceSphereThroughTerrainCollide(&tw, patch->terrainCollide);
 
@@ -306,8 +306,8 @@ void coduo_engine_emit_collision_digest(const char *mapName)
     cm_flipSeq = 0;
 
     /* Topology counts: cheap first-order divergence signal. */
-    coduo_engine_collision_digest_bytes(&cm_numBrushes, sizeof(cm_numBrushes));
-    coduo_engine_collision_digest_bytes(&cm_numTerrainPatches, sizeof(cm_numTerrainPatches));
+    coduo_engine_collision_digest_bytes(&cm.numBrushes, sizeof(cm.numBrushes));
+    coduo_engine_collision_digest_bytes(&cm.numTerrainPatches, sizeof(cm.numTerrainPatches));
 
     vec3_t worldMins;
     vec3_t worldMaxs;
@@ -420,10 +420,10 @@ void coduo_engine_emit_collision_digest(const char *mapName)
      * is what exercises CM_TraceThroughPatch and, below it,
      * CM_TracePointThroughTerrainCollide / CM_TraceThroughPatchCollide.
      */
-    for (int32_t patchIndex = 0; patchIndex < cm_numTerrainPatches;
+    for (int32_t patchIndex = 0; patchIndex < cm.numTerrainPatches;
          ++patchIndex) {
         const collisionTerrainPatch_t *patch =
-            &cm_terrainPatches[patchIndex];
+            &cm.terrainPatches[patchIndex];
         vec3_t start;
         vec3_t end;
 
@@ -472,10 +472,10 @@ void coduo_engine_emit_collision_digest(const char *mapName)
      * before relying on its digest; a probe that cannot fail does not validate
      * the sampled path.
      */
-    for (int32_t patchIndex = 0; patchIndex < cm_numTerrainPatches;
+    for (int32_t patchIndex = 0; patchIndex < cm.numTerrainPatches;
          ++patchIndex) {
         const collisionTerrainPatch_t *patch =
-            &cm_terrainPatches[patchIndex];
+            &cm.terrainPatches[patchIndex];
 
         /* soup patches only: patchCollide populated, terrainCollide empty */
         if (patch->terrainCollide == NULL || patch->curveCollide != NULL) {
@@ -508,7 +508,7 @@ void coduo_engine_emit_collision_digest(const char *mapName)
 
     Com_Printf("COLLISIONDIGEST map=%s brushes=%d patches=%d traces=%lld "
                "hits=%lld solid=%lld digest=%016llx hitdigest=%016llx\n",
-               mapName, cm_numBrushes, cm_numTerrainPatches,
+               mapName, cm.numBrushes, cm.numTerrainPatches,
                (long long)traceCount, (long long)hitCount, (long long)solidCount,
                (unsigned long long)cm_digestAccum,
                (unsigned long long)hitDigest);
@@ -533,10 +533,10 @@ void coduo_engine_emit_collision_parity(const char *mapName)
 
     uint64_t mapAccum = UINT64_C(0xcbf29ce484222325);
 
-    for (int32_t patchIndex = 0; patchIndex < cm_numTerrainPatches;
+    for (int32_t patchIndex = 0; patchIndex < cm.numTerrainPatches;
          ++patchIndex) {
         const collisionTerrainPatch_t *patch =
-            &cm_terrainPatches[patchIndex];
+            &cm.terrainPatches[patchIndex];
 
         cm_digestAccum = UINT64_C(0xcbf29ce484222325);
         coduo_engine_collision_digest_bytes(patch->bounds[0], sizeof(patch->bounds[0]));
@@ -604,7 +604,7 @@ void coduo_engine_emit_collision_parity(const char *mapName)
     }
 
     Com_Printf("PATCHPARITY %s TOTAL patches=%d digest=%016llx\n",
-               mapName, cm_numTerrainPatches, (unsigned long long)mapAccum);
+               mapName, cm.numTerrainPatches, (unsigned long long)mapAccum);
 
     /*
      * Soup-facet vertex-sphere / edge-cylinder data. PATCHPARITY above hashes
@@ -618,10 +618,10 @@ void coduo_engine_emit_collision_parity(const char *mapName)
     uint64_t scAccum = UINT64_C(0xcbf29ce484222325);
     int64_t sphereCount = 0;
     int64_t cylinderCount = 0;
-    for (int32_t patchIndex = 0; patchIndex < cm_numTerrainPatches;
+    for (int32_t patchIndex = 0; patchIndex < cm.numTerrainPatches;
          ++patchIndex) {
         const collisionTerrainPatch_t *patch =
-            &cm_terrainPatches[patchIndex];
+            &cm.terrainPatches[patchIndex];
         const collisionTriangleSoup_t *pc = patch->terrainCollide;
         if (pc == NULL) {
             continue;
@@ -669,10 +669,10 @@ void coduo_engine_emit_collision_parity(const char *mapName)
     uint64_t curvedAccum = UINT64_C(0xcbf29ce484222325);
     int32_t curvedCount = 0;
 
-    for (int32_t patchIndex = 0; patchIndex < cm_numTerrainPatches;
+    for (int32_t patchIndex = 0; patchIndex < cm.numTerrainPatches;
          ++patchIndex) {
         const collisionTerrainPatch_t *patch =
-            &cm_terrainPatches[patchIndex];
+            &cm.terrainPatches[patchIndex];
         if (patch->curveCollide == NULL) {
             continue;
         }

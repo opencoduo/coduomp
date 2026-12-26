@@ -10,13 +10,13 @@
 #include "qcommon/hunk.h"
 #include "qcommon/q_shared_types.h"
 #include "animation/xmodel.h"
+#include "collision_map_load.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 void Com_Error(errorParm_t code, const char *format, ...);
-extern char *cm_entityString;
 
 enum {
     CM_STATIC_MODEL_AXIS_COUNT = 3,
@@ -172,9 +172,9 @@ void CM_CreateStaticModel(
  * only token retained beyond the current parse step: the model name. */
 void CM_LoadStaticModels(void)
 {
-    char *parseData = cm_entityString;
-    cm_staticModelCount = 0;
-    cm_staticModels = NULL;
+    char *parseData = cm.entityString;
+    cm.numStaticModels = 0;
+    cm.staticModelList = NULL;
 
     for (;;) {
         const char *token =
@@ -209,18 +209,18 @@ void CM_LoadStaticModels(void)
         }
 
         if (isMiscModel != qfalse)
-            cm_staticModelCount++;
+            cm.numStaticModels++;
     }
 
-    if (cm_staticModelCount == 0)
+    if (cm.numStaticModels == 0)
         return;
 
-    cm_staticModels =
+    cm.staticModelList =
         Hunk_AllocAlignInternal(
-            (size_t)cm_staticModelCount *
-                sizeof(cm_staticModels[0]),
+            (size_t)cm.numStaticModels *
+                sizeof(cm.staticModelList[0]),
             CM_STATIC_MODEL_HUNK_ALIGNMENT);
-    parseData = cm_entityString;
+    parseData = cm.entityString;
 
     int32_t staticModelIndex = 0;
     for (;;) {
@@ -307,7 +307,7 @@ void CM_LoadStaticModels(void)
             /* Retail accepts any seven-byte prefix; only the safe skip and
              * following name are part of this security boundary. */
             CM_CreateStaticModel(
-                &cm_staticModels[
+                &cm.staticModelList[
                     staticModelIndex],
                 modelName +
                     CM_STATIC_MODEL_XMODEL_PREFIX_LENGTH,

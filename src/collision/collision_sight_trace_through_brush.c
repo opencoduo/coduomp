@@ -1,6 +1,5 @@
 #include "collision_brush_traces.h"
-
-extern collisionBrush_t *cm_brushes;
+#include "collision_map_load.h"
 
 
 /*
@@ -323,5 +322,5 @@ int32_t CM_SightTraceThroughBrush(
         }
     }
 
-    return (int32_t)(brush - cm_brushes) + 1;
+    return (int32_t)(brush - cm.brushes) + 1;
 }

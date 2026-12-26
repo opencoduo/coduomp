@@ -4,12 +4,10 @@
 #include "collision_geometry.h"
 #include "collision_queries.h"
 #include "math/q_math.h"
+#include "collision_map_load.h"
 
 #include <math.h>
 #include <stdint.h>
-
-extern collisionModel_t cm_boxModel;
-extern collisionBrush_t *cm_boxBrush;
 
 /*
  * Complete temporary-capsule collision subsystem. The authoritative entry
@@ -58,7 +56,7 @@ void CM_TestCapsuleInCapsule(traceWork_t *tw)
 
     for (i = 0; i < 3; i++) {
         top[i] = tw->start[i] + tw->sphere.offset[i];
-        offset[i] = (cm_boxModel.mins[i] + cm_boxModel.maxs[i]) * 0.5f;
+        offset[i] = (cm.box_model.mins[i] + cm.box_model.maxs[i]) * 0.5f;
     }
 
     /* The lower cap's X offset stays live through the center subtraction;
@@ -69,8 +67,8 @@ void CM_TestCapsuleInCapsule(traceWork_t *tw)
 
     /* Radius selection retains the X extent, and the expanded radius is
      * squared before its first float store. */
-    halfwidthRaw = (WIDE_FLOAT)cm_boxModel.maxs[0] - offset[0];
-    halfheight = cm_boxModel.maxs[2] - offset[2];
+    halfwidthRaw = (WIDE_FLOAT)cm.box_model.maxs[0] - offset[0];
+    halfheight = cm.box_model.maxs[2] - offset[2];
     radiusRaw = halfwidthRaw > halfheight ? halfheight : halfwidthRaw;
     offs = (float)((WIDE_FLOAT)halfheight - radiusRaw);
     expandedRadiusRaw = radiusRaw + tw->sphere.radius;
@@ -140,8 +138,8 @@ void CM_TestBoundingBoxInCapsule(traceWork_t *tw)
     /* Recentring consumes each live center; only the resulting extents and
      * trace endpoints are rounded to floats. */
     for (i = 0; i < 3; i++) {
-        offset = ((WIDE_FLOAT)cm_boxModel.mins[i] + cm_boxModel.maxs[i]) * 0.5L;
-        boxMaxsFromCenter[i] = (float)((WIDE_FLOAT)cm_boxModel.maxs[i] - offset);
+        offset = ((WIDE_FLOAT)cm.box_model.mins[i] + cm.box_model.maxs[i]) * 0.5L;
+        boxMaxsFromCenter[i] = (float)((WIDE_FLOAT)cm.box_model.maxs[i] - offset);
         tw->start[i] = (float)((WIDE_FLOAT)tw->start[i] - offset);
         tw->end[i] = (float)((WIDE_FLOAT)tw->end[i] - offset);
     }
@@ -153,8 +151,8 @@ void CM_TestBoundingBoxInCapsule(traceWork_t *tw)
     tw->sphere.offset[1] = 0.0f;
     tw->sphere.offset[2] = boxMaxsFromCenter[2] - tw->sphere.radius;
 
-    CM_TempBoxModel(tw->mins, tw->maxs, cm_boxBrush->contents, qfalse);
-    CM_TestBoxInBrush(tw, cm_boxBrush);
+    CM_TempBoxModel(tw->mins, tw->maxs, cm.box_brush->contents, qfalse);
+    CM_TestBoxInBrush(tw, cm.box_brush);
 }
 /* Source: CoDUOMP.exe 0x00427300..0x004274d3.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00427300_004274d4.mcode.
@@ -194,7 +192,7 @@ qboolean CM_TraceSphereThroughSphere(
         VectorNormalize2(
             delta, traceWork->trace.normal);
         traceWork->trace.contents =
-            cm_boxBrush->contents;
+            cm.box_brush->contents;
 
         /* Endpoint differences remain wide through the allsolid test. */
         const WIDE_FLOAT endDeltaX = (WIDE_FLOAT)end[0] - sphereOrigin[0];
@@ -259,7 +257,7 @@ qboolean CM_TraceSphereThroughSphere(
             normal[axis];
     }
     traceWork->trace.contents =
-        cm_boxBrush->contents;
+        cm.box_brush->contents;
     return qfalse;
 }
 
@@ -313,7 +311,7 @@ qboolean CM_TraceCylinderThroughCylinder(
             startDelta,
             traceWork->trace.normal);
         traceWork->trace.contents =
-            cm_boxBrush->contents;
+            cm.box_brush->contents;
 
         startDelta[0] =
             traceWork->end[0] -
@@ -409,7 +407,7 @@ qboolean CM_TraceCylinderThroughCylinder(
             hitNormal[axis];
     }
     traceWork->trace.contents =
-        cm_boxBrush->contents;
+        cm.box_brush->contents;
     return qfalse;
 }
 
@@ -438,12 +436,12 @@ void CM_TraceCapsuleThroughCapsule(traceWork_t *tw)
 
     /* Windows 0x00427740..0x004277eb compares the unrounded padded
      * capsule bounds. */
-    if ((WIDE_FLOAT)tw->bounds[0][0] > (WIDE_FLOAT)cm_boxModel.maxs[0] + 1.0L
-        || (WIDE_FLOAT)tw->bounds[0][1] > (WIDE_FLOAT)cm_boxModel.maxs[1] + 1.0L
-        || (WIDE_FLOAT)tw->bounds[0][2] > (WIDE_FLOAT)cm_boxModel.maxs[2] + 1.0L
-        || (WIDE_FLOAT)tw->bounds[1][0] < (WIDE_FLOAT)cm_boxModel.mins[0] - 1.0L
-        || (WIDE_FLOAT)tw->bounds[1][1] < (WIDE_FLOAT)cm_boxModel.mins[1] - 1.0L
-        || (WIDE_FLOAT)tw->bounds[1][2] < (WIDE_FLOAT)cm_boxModel.mins[2] - 1.0L) {
+    if ((WIDE_FLOAT)tw->bounds[0][0] > (WIDE_FLOAT)cm.box_model.maxs[0] + 1.0L
+        || (WIDE_FLOAT)tw->bounds[0][1] > (WIDE_FLOAT)cm.box_model.maxs[1] + 1.0L
+        || (WIDE_FLOAT)tw->bounds[0][2] > (WIDE_FLOAT)cm.box_model.maxs[2] + 1.0L
+        || (WIDE_FLOAT)tw->bounds[1][0] < (WIDE_FLOAT)cm.box_model.mins[0] - 1.0L
+        || (WIDE_FLOAT)tw->bounds[1][1] < (WIDE_FLOAT)cm.box_model.mins[1] - 1.0L
+        || (WIDE_FLOAT)tw->bounds[1][2] < (WIDE_FLOAT)cm.box_model.mins[2] - 1.0L) {
         return;
     }
 
@@ -461,16 +459,16 @@ void CM_TraceCapsuleThroughCapsule(traceWork_t *tw)
         endtop[i] = tw->end[i] + tw->sphere.offset[i];
         endbottom[i] = tw->end[i] - tw->sphere.offset[i];
         if (i != 0) {
-            offset[i] = (cm_boxModel.mins[i] + cm_boxModel.maxs[i]) * 0.5f;
-            capsuleMaxsFromCenter[i] = cm_boxModel.maxs[i] - offset[i];
+            offset[i] = (cm.box_model.mins[i] + cm.box_model.maxs[i]) * 0.5f;
+            capsuleMaxsFromCenter[i] = cm.box_model.maxs[i] - offset[i];
         }
     }
 
     /* 0x0042788b..0x004278f9 stores center X but retains it through the X
      * extent and radius selection. Y and Z centers are explicitly rounded. */
-    offsetXRaw = ((WIDE_FLOAT)cm_boxModel.mins[0] + (WIDE_FLOAT)cm_boxModel.maxs[0]) * (WIDE_FLOAT)0.5f;
+    offsetXRaw = ((WIDE_FLOAT)cm.box_model.mins[0] + (WIDE_FLOAT)cm.box_model.maxs[0]) * (WIDE_FLOAT)0.5f;
     offset[0] = (float)offsetXRaw;
-    capsuleMaxXRaw = (WIDE_FLOAT)cm_boxModel.maxs[0] - offsetXRaw;
+    capsuleMaxXRaw = (WIDE_FLOAT)cm.box_model.maxs[0] - offsetXRaw;
     capsuleMaxsFromCenter[0] = (float)capsuleMaxXRaw;
     radiusRaw = (WIDE_FLOAT)capsuleMaxsFromCenter[2] < capsuleMaxXRaw ? (WIDE_FLOAT)capsuleMaxsFromCenter[2] : capsuleMaxXRaw;
     radius = (float)radiusRaw;
@@ -522,14 +520,14 @@ void CM_TraceBoundingBoxThroughCapsule(traceWork_t *traceWork)
     /* 0x00427a53..0x00427aa3 retains the X/Y center sums through each extent
      * and endpoint subtraction. The Z center is explicitly float-rounded. */
     for (i = 0; i < 2; i++) {
-        offsetRaw = ((WIDE_FLOAT)cm_boxModel.mins[i] + (WIDE_FLOAT)cm_boxModel.maxs[i]) * (WIDE_FLOAT)0.5f;
+        offsetRaw = ((WIDE_FLOAT)cm.box_model.mins[i] + (WIDE_FLOAT)cm.box_model.maxs[i]) * (WIDE_FLOAT)0.5f;
         offset[i] = (float)offsetRaw;
-        capsuleMaxsFromCenter[i] = (float)((WIDE_FLOAT)cm_boxModel.maxs[i] - offsetRaw);
+        capsuleMaxsFromCenter[i] = (float)((WIDE_FLOAT)cm.box_model.maxs[i] - offsetRaw);
         traceWork->start[i] = (float)((WIDE_FLOAT)traceWork->start[i] - offsetRaw);
         traceWork->end[i] = (float)((WIDE_FLOAT)traceWork->end[i] - offsetRaw);
     }
-    offset[2] = (cm_boxModel.mins[2] + cm_boxModel.maxs[2]) * 0.5f;
-    capsuleMaxZRaw = (WIDE_FLOAT)cm_boxModel.maxs[2] - (WIDE_FLOAT)offset[2];
+    offset[2] = (cm.box_model.mins[2] + cm.box_model.maxs[2]) * 0.5f;
+    capsuleMaxZRaw = (WIDE_FLOAT)cm.box_model.maxs[2] - (WIDE_FLOAT)offset[2];
     capsuleMaxsFromCenter[2] = (float)capsuleMaxZRaw;
     traceWork->start[2] -= offset[2];
     traceWork->end[2] -= offset[2];
@@ -545,8 +543,8 @@ void CM_TraceBoundingBoxThroughCapsule(traceWork_t *traceWork)
     traceWork->sphereExtents[1] = (float)radiusRaw;
     traceWork->sphereExtents[2] = (float)capsuleMaxZRaw;
 
-    CM_TempBoxModel(traceWork->mins, traceWork->maxs, cm_boxBrush->contents, qfalse);
-    CM_TraceThroughBrush(traceWork, cm_boxBrush);
+    CM_TempBoxModel(traceWork->mins, traceWork->maxs, cm.box_brush->contents, qfalse);
+    CM_TraceThroughBrush(traceWork, cm.box_brush);
 }
 /* Source: CoDUOMP.exe 0x00429140..0x0042924d.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00429140_0042924e.mcode.
@@ -742,14 +740,14 @@ int32_t CM_SightTraceCapsuleThroughCapsule(
     for (int32_t axis = 0; axis < 3;
          ++axis) {
         if ((WIDE_FLOAT)traceWork->bounds[0][axis] >
-            (WIDE_FLOAT)cm_boxModel.maxs[axis] + 1.0L) {
+            (WIDE_FLOAT)cm.box_model.maxs[axis] + 1.0L) {
             return 0;
         }
     }
     for (int32_t axis = 0; axis < 3;
          ++axis) {
         if ((WIDE_FLOAT)traceWork->bounds[1][axis] <
-            (WIDE_FLOAT)cm_boxModel.mins[axis] - 1.0L) {
+            (WIDE_FLOAT)cm.box_model.mins[axis] - 1.0L) {
             return 0;
         }
     }
@@ -788,20 +786,20 @@ int32_t CM_SightTraceCapsuleThroughCapsule(
     for (int32_t axis = 1; axis < 3;
          ++axis) {
         capsuleCenter[axis] =
-            (cm_boxModel.mins[axis] +
-             cm_boxModel.maxs[axis]) *
+            (cm.box_model.mins[axis] +
+             cm.box_model.maxs[axis]) *
             0.5f;
         capsuleMaxsFromCenter[axis] =
-            cm_boxModel.maxs[axis] -
+            cm.box_model.maxs[axis] -
             capsuleCenter[axis];
     }
     const WIDE_FLOAT capsuleCenterXRaw =
-        ((WIDE_FLOAT)cm_boxModel.mins[0] +
-         (WIDE_FLOAT)cm_boxModel.maxs[0]) *
+        ((WIDE_FLOAT)cm.box_model.mins[0] +
+         (WIDE_FLOAT)cm.box_model.maxs[0]) *
         0.5L;
     capsuleCenter[0] = (float)capsuleCenterXRaw;
     const WIDE_FLOAT capsuleMaxXRaw =
-        (WIDE_FLOAT)cm_boxModel.maxs[0] -
+        (WIDE_FLOAT)cm.box_model.maxs[0] -
         capsuleCenterXRaw;
     capsuleMaxsFromCenter[0] =
         (float)capsuleMaxXRaw;
@@ -898,13 +896,13 @@ int32_t CM_SightTraceBoundingBoxThroughCapsule(
     for (int32_t axis = 0; axis < 2;
          ++axis) {
         const WIDE_FLOAT centerRaw =
-            ((WIDE_FLOAT)cm_boxModel.mins[axis] +
-             (WIDE_FLOAT)cm_boxModel.maxs[axis]) *
+            ((WIDE_FLOAT)cm.box_model.mins[axis] +
+             (WIDE_FLOAT)cm.box_model.maxs[axis]) *
             0.5L;
         capsuleCenter[axis] = (float)centerRaw;
         if (axis == 0) {
             capsuleMaxsFromCenter[axis] = (float)(
-                (WIDE_FLOAT)cm_boxModel.maxs[axis] -
+                (WIDE_FLOAT)cm.box_model.maxs[axis] -
                 centerRaw);
         }
         traceWork->start[axis] = (float)(
@@ -915,10 +913,10 @@ int32_t CM_SightTraceBoundingBoxThroughCapsule(
             centerRaw);
     }
     capsuleCenter[2] =
-        (cm_boxModel.mins[2] +
-         cm_boxModel.maxs[2]) * 0.5f;
+        (cm.box_model.mins[2] +
+         cm.box_model.maxs[2]) * 0.5f;
     const WIDE_FLOAT capsuleMaxZRaw =
-        (WIDE_FLOAT)cm_boxModel.maxs[2] -
+        (WIDE_FLOAT)cm.box_model.maxs[2] -
         (WIDE_FLOAT)capsuleCenter[2];
     capsuleMaxsFromCenter[2] =
         (float)capsuleMaxZRaw;
@@ -950,7 +948,7 @@ int32_t CM_SightTraceBoundingBoxThroughCapsule(
 
     CM_TempBoxModel(
         traceWork->mins, traceWork->maxs,
-        cm_boxBrush->contents, qfalse);
+        cm.box_brush->contents, qfalse);
     return CM_SightTraceThroughBrush(
-        traceWork, cm_boxBrush);
+        traceWork, cm.box_brush);
 }
