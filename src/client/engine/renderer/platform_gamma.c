@@ -210,6 +210,13 @@ void GLimp_SetGamma(const uint8_t red[GLIMP_GAMMA_ENTRY_COUNT],
                     const uint8_t green[GLIMP_GAMMA_ENTRY_COUNT],
                     const uint8_t blue[GLIMP_GAMMA_ENTRY_COUNT])
 {
+    uint16_t gammaRamp[GLIMP_GAMMA_CHANNEL_COUNT][GLIMP_GAMMA_ENTRY_COUNT];
+    int32_t i;
+    int32_t j;
+#if defined(_WIN32)
+    OSVERSIONINFOA vinfo;
+#endif
+
     if (glConfig.deviceSupportsGamma == qfalse ||
         r_ignorehwgamma->integer != 0) {
         return;
@@ -219,51 +226,37 @@ void GLimp_SetGamma(const uint8_t red[GLIMP_GAMMA_ENTRY_COUNT],
         return;
 #endif
 
-    uint16_t gammaRamp
-        [GLIMP_GAMMA_CHANNEL_COUNT][GLIMP_GAMMA_ENTRY_COUNT];
-    for (int32_t entry = 0; entry < GLIMP_GAMMA_ENTRY_COUNT; ++entry) {
-        gammaRamp[0][entry] = GLimp_ExpandGammaByte(red[entry]);
-        gammaRamp[1][entry] = GLimp_ExpandGammaByte(green[entry]);
-        gammaRamp[2][entry] = GLimp_ExpandGammaByte(blue[entry]);
+    for (i = 0; i < GLIMP_GAMMA_ENTRY_COUNT; i++) {
+        gammaRamp[0][i] = GLimp_ExpandGammaByte(red[i]);
+        gammaRamp[1][i] = GLimp_ExpandGammaByte(green[i]);
+        gammaRamp[2][i] = GLimp_ExpandGammaByte(blue[i]);
     }
 
 #if defined(_WIN32)
-    OSVERSIONINFOA versionInformation;
-    versionInformation.dwOSVersionInfoSize = sizeof(versionInformation);
-    GetVersionExA(&versionInformation);
-
-    if (versionInformation.dwMajorVersion == 5 &&
-        versionInformation.dwPlatformId == VER_PLATFORM_WIN32_NT) {
+    vinfo.dwOSVersionInfoSize = sizeof(vinfo);
+    GetVersionExA(&vinfo);
+    if (vinfo.dwMajorVersion == 5 && vinfo.dwPlatformId == VER_PLATFORM_WIN32_NT) {
         Com_DPrintf("performing W2K gamma clamp.\n");
-        for (int32_t channel = 0;
-             channel < GLIMP_GAMMA_CHANNEL_COUNT; ++channel) {
-            for (int32_t entry = 0;
-                 entry < GLIMP_W2K_CLAMP_ENTRY_COUNT; ++entry) {
-                const uint16_t maximumValue = (uint16_t)(
-                    (GLIMP_W2K_CLAMP_BASE + entry) << 8);
-                if (gammaRamp[channel][entry] > maximumValue)
-                    gammaRamp[channel][entry] = maximumValue;
+        for (j = 0; j < GLIMP_GAMMA_CHANNEL_COUNT; j++) {
+            for (i = 0; i < GLIMP_W2K_CLAMP_ENTRY_COUNT; i++) {
+                const uint16_t maximumValue = (uint16_t)((GLIMP_W2K_CLAMP_BASE + i) << 8);
+                if (gammaRamp[j][i] > maximumValue)
+                    gammaRamp[j][i] = maximumValue;
             }
 
-            const uint16_t maximumRampValue =
-                (uint16_t)(GLIMP_W2K_MAXIMUM_RAMP_VALUE << 8);
-            if (gammaRamp[channel][127] > maximumRampValue)
-                gammaRamp[channel][127] = maximumRampValue;
+            const uint16_t maximumRampValue = (uint16_t)(GLIMP_W2K_MAXIMUM_RAMP_VALUE << 8);
+            if (gammaRamp[j][127] > maximumRampValue)
+                gammaRamp[j][127] = maximumRampValue;
         }
     } else {
         Com_DPrintf("skipping W2K gamma clamp.\n");
     }
 #endif
 
-    for (int32_t channel = 0;
-         channel < GLIMP_GAMMA_CHANNEL_COUNT; ++channel) {
-        for (int32_t entry = 1;
-             entry < GLIMP_GAMMA_ENTRY_COUNT; ++entry) {
-            if (gammaRamp[channel][entry] <
-                gammaRamp[channel][entry - 1]) {
-                gammaRamp[channel][entry] =
-                    gammaRamp[channel][entry - 1];
-            }
+    for (j = 0; j < GLIMP_GAMMA_CHANNEL_COUNT; j++) {
+        for (i = 1; i < GLIMP_GAMMA_ENTRY_COUNT; i++) {
+            if (gammaRamp[j][i] < gammaRamp[j][i - 1])
+                gammaRamp[j][i] = gammaRamp[j][i - 1];
         }
     }
 

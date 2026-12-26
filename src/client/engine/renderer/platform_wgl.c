@@ -127,8 +127,9 @@ qboolean GLW_StartDriverAndSetMode(const char *driverName, int32_t mode,
                   "...WARNING: could not set the given mode (%d)\n", mode);
         return qfalse;
     default:
-        return qtrue;
+        break;
     }
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x004f3c70..0x004f3f90.
@@ -142,15 +143,15 @@ int32_t GLW_ChoosePFD(
 {
 #if defined(_WIN32)
     renderer_pixel_format_descriptor_t formats[R_MAX_PIXEL_FORMATS + 1];
+    int32_t formatCount;
+    int32_t index;
     int32_t selected = 0;
 
     ri.Printf(R_PRINT_ALL, "...GLW_ChoosePFD( %d, %d, %d )\n",
               preferred->cColorBits, preferred->cDepthBits,
               preferred->cStencilBits);
 
-    int32_t formatCount = DescribePixelFormat(
-        (HDC)deviceContext, 1, sizeof(formats[0]),
-        &formats[0]);
+    formatCount = DescribePixelFormat((HDC)deviceContext, 1, sizeof(formats[0]), &formats[0]);
     if (formatCount > R_MAX_PIXEL_FORMATS) {
         ri.Printf(R_PRINT_WARNING,
                   "...numPFDs > MAX_PFDS (%d > %d)\n",
@@ -159,7 +160,7 @@ int32_t GLW_ChoosePFD(
     }
     ri.Printf(R_PRINT_ALL, "...%d PFDs found\n", formatCount - 1);
 
-    for (int32_t index = 1; index <= formatCount; ++index) {
+    for (index = 1; index <= formatCount; index++) {
         renderer_pixel_format_descriptor_t *candidate = &formats[index];
         DescribePixelFormat(
             (HDC)deviceContext, index, sizeof(*candidate),
@@ -350,6 +351,10 @@ renderer_wgl_setup_result_t GLW_SetPFD(
 qboolean GLW_InitDriver(int32_t colorBits)
 {
 #if defined(_WIN32)
+    int32_t depthBits;
+    int32_t stencilBits;
+    int32_t maximumTextureSize;
+
     ri.Printf(R_PRINT_ALL, "Initializing OpenGL driver\n");
 
     if (rendererWin32DeviceContext == NULL) {
@@ -366,21 +371,21 @@ qboolean GLW_InitDriver(int32_t colorBits)
     if (colorBits == 0)
         colorBits = rendererWin32DesktopColorBits;
 
-    int32_t depthBits = r_depthbits->integer;
+    depthBits = r_depthbits->integer;
     if (depthBits == 0)
         depthBits = colorBits > R_BASE_COLOR_BITS
                         ? R_HIGH_QUALITY_DEPTH_BITS
                         : R_BASE_COLOR_BITS;
 
-    int32_t stencilBits = r_stencilbits->integer;
+    stencilBits = r_stencilbits->integer;
     if (depthBits < R_HIGH_QUALITY_DEPTH_BITS)
         stencilBits = 0;
 
     if (rendererWin32PixelFormatSet == qfalse) {
-        GLW_BuildPFD(&rendererWin32PixelFormat, colorBits, depthBits,
-                     stencilBits, qfalse);
-        renderer_wgl_setup_result_t result =
-            GLW_SetPFD(&rendererWin32PixelFormat);
+        renderer_wgl_setup_result_t result;
+
+        GLW_BuildPFD(&rendererWin32PixelFormat, colorBits, depthBits, stencilBits, qfalse);
+        result = GLW_SetPFD(&rendererWin32PixelFormat);
         if (result != R_WGL_SETUP_SUCCESS) {
             if (result == R_WGL_SETUP_CONTEXT_FAILED) {
                 ri.Printf(R_PRINT_WARNING, "...failed hard\n");
@@ -413,7 +418,6 @@ qboolean GLW_InitDriver(int32_t colorBits)
         }
     }
 
-    int32_t maximumTextureSize;
     qglGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximumTextureSize);
     if (glConfig.vidWidth <= maximumTextureSize &&
         glConfig.vidHeight <= maximumTextureSize) {
@@ -588,23 +592,23 @@ qboolean GLW_CreateWindow(const char *driverName, int32_t width,
 void PrintCDSError(int32_t result)
 {
     switch (result) {
+    case R_DISPLAY_CHANGE_RESTART_REQUIRED:
+        ri.Printf(R_PRINT_ALL, "restart required\n");
+        break;
     case R_DISPLAY_CHANGE_BAD_PARAMETER:
         ri.Printf(R_PRINT_ALL, "bad param\n");
         break;
     case R_DISPLAY_CHANGE_BAD_FLAGS:
         ri.Printf(R_PRINT_ALL, "bad flags\n");
         break;
-    case R_DISPLAY_CHANGE_NOT_UPDATED:
-        ri.Printf(R_PRINT_ALL, "not updated\n");
+    case R_DISPLAY_CHANGE_FAILED:
+        ri.Printf(R_PRINT_ALL, "DISP_CHANGE_FAILED\n");
         break;
     case R_DISPLAY_CHANGE_BAD_MODE:
         ri.Printf(R_PRINT_ALL, "bad mode\n");
         break;
-    case R_DISPLAY_CHANGE_FAILED:
-        ri.Printf(R_PRINT_ALL, "DISP_CHANGE_FAILED\n");
-        break;
-    case R_DISPLAY_CHANGE_RESTART_REQUIRED:
-        ri.Printf(R_PRINT_ALL, "restart required\n");
+    case R_DISPLAY_CHANGE_NOT_UPDATED:
+        ri.Printf(R_PRINT_ALL, "not updated\n");
         break;
     default:
         ri.Printf(R_PRINT_ALL, "unknown error %d\n", result);
@@ -1704,20 +1708,17 @@ void GLimp_Extensions(void)
 qboolean GLW_CheckOSVersion(void)
 {
 #if defined(_WIN32)
-    OSVERSIONINFOA version = {0};
-    version.dwOSVersionInfoSize = sizeof(version);
-    if (GetVersionExA(&version) == FALSE) {
-        ri.Printf(
-            R_PRINT_ALL,
-            "GLW_CheckOSVersion() - GetVersionEx failed\n");
+    OSVERSIONINFOA vinfo = {0};
+
+    vinfo.dwOSVersionInfoSize = sizeof(vinfo);
+    if (GetVersionExA(&vinfo) == FALSE) {
+        ri.Printf(R_PRINT_ALL, "GLW_CheckOSVersion() - GetVersionEx failed\n");
         return qfalse;
     }
 
-    if (version.dwMajorVersion >= 5)
+    if (vinfo.dwMajorVersion >= 5)
         return qtrue;
-    return version.dwMajorVersion == 4 &&
-           version.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS &&
-           version.dwMinorVersion >= 10;
+    return vinfo.dwMajorVersion == 4 && vinfo.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS && vinfo.dwMinorVersion >= 10;
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: this probe describes the Win32 host only. */
     return qtrue;
@@ -1730,21 +1731,18 @@ qboolean GLW_CheckOSVersion(void)
  * fullscreen, mode, and color-depth cvars. */
 qboolean GLW_LoadOpenGL(const char *driverName)
 {
-    char normalizedDriver[MAX_STRING_CHARS];
+    char buffer[MAX_STRING_CHARS];
+    char *p;
 
-    strncpy(normalizedDriver, driverName,
-            sizeof(normalizedDriver) - 1);
-    normalizedDriver[sizeof(normalizedDriver) - 1] = '\0';
-    for (char *character = normalizedDriver;
-         *character != '\0'; ++character) {
-        *character =
-            (char)coduo_crt_tolower((unsigned char)*character);
-    }
+    strncpy(buffer, driverName, sizeof(buffer) - 1);
+    buffer[sizeof(buffer) - 1] = '\0';
+    for (p = buffer; *p; p++)
+        *p = (char)coduo_crt_tolower((unsigned char)*p);
 
 #if defined(_WIN32)
     /* 0x004f6635 routes a failed QGL_Init through the shared QGL_Shutdown
      * exit (0x004f6674). */
-    if (QGL_Init(normalizedDriver) == qfalse) {
+    if (QGL_Init(buffer) == qfalse) {
         QGL_Shutdown();
         return qfalse;
     }
@@ -1756,7 +1754,7 @@ qboolean GLW_LoadOpenGL(const char *driverName)
                                   r_colorbits->integer,
                                   r_fullscreen->integer) != qfalse) {
 #if !defined(_WIN32)
-        if (QGL_Init(normalizedDriver) == qfalse ||
+        if (QGL_Init(buffer) == qfalse ||
             GLW_InitDriver(r_colorbits->integer) == qfalse) {
             QGL_Shutdown();
             CoduoSDL_DestroyOpenGLWindow();
@@ -2110,6 +2108,8 @@ void GLimp_Shutdown(void)
  * and refreshes the profiling/error/logging dispatch layers every frame. */
 void GLimp_EndFrame(void)
 {
+    int32_t logLevel;
+
     if (r_swapInterval->modified != qfalse) {
         r_swapInterval->modified = qfalse;
 #if defined(_WIN32)
@@ -2135,16 +2135,9 @@ void GLimp_EndFrame(void)
 #endif
     }
 
-    const int32_t logLevel = r_logFile->integer;
-    const qboolean errorChecking =
-        logLevel == 0 && r_debugGLErrors->integer != 0;
-    const qboolean drawProfiling =
-        logLevel == 0 &&
-        r_debugGLErrors->integer == 0 &&
-        r_profileDrawElements->integer != 0;
-
-    QGL_EnableDrawProfiling(drawProfiling);
-    QGL_EnableErrorChecking(errorChecking);
+    logLevel = r_logFile->integer;
+    QGL_EnableDrawProfiling(!logLevel && !r_debugGLErrors->integer && r_profileDrawElements->integer);
+    QGL_EnableErrorChecking(!logLevel && r_debugGLErrors->integer);
     QGL_EnableLogging(logLevel);
 }
 

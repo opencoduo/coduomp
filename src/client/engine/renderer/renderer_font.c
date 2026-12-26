@@ -415,74 +415,59 @@ static void R_ReadFontGlyph(glyphInfo_t *glyph)
 void RE_RegisterFont(const char *name, int32_t pointSize,
                      fontInfo_t *font, int32_t loadMode)
 {
-    char fontDataName[R_FONT_PATH_SIZE];
-    void *fileBuffer = NULL;
+    void *faceData = NULL;
+    int32_t i;
+    char fontName[R_FONT_PATH_SIZE];
 
     /* The Windows body never reads this legacy renderer-export argument. */
     (void)name;
     if (pointSize <= 0)
         pointSize = 12;
 
-    if (tr.registered != qfalse)
+    if (tr.registered)
         R_IssueRenderCommands(qfalse);
     R_LoadAsianFont(loadMode);
 
     if (registeredFontCount >= R_FONT_CACHE_COUNT) {
-        ri.Printf(R_PRINT_ALL,
-                  "RE_RegisterFont: Too many fonts registered already.\n");
+        ri.Printf(R_PRINT_ALL, "RE_RegisterFont: Too many fonts registered already.\n");
         return;
     }
 
-    Com_sprintf(fontDataName, sizeof(fontDataName),
-                "fonts/fontImage_%i.dat", pointSize);
-    for (int32_t fontIndex = 0;
-         fontIndex < registeredFontCount;
-         ++fontIndex) {
-        if (Q_stricmp(registeredFont[fontIndex].fontDataName,
-                      fontDataName) == 0) {
-            *font = registeredFont[fontIndex];
+    Com_sprintf(fontName, sizeof(fontName), "fonts/fontImage_%i.dat", pointSize);
+    for (i = 0; i < registeredFontCount; i++) {
+        if (Q_stricmp(fontName, registeredFont[i].fontDataName) == 0) {
+            *font = registeredFont[i];
             return;
         }
     }
 
-    if (ri.FS_ReadFile(RE_GetFontLanguageDAT(fontDataName), NULL) !=
-        (int32_t)sizeof(*font)) {
-        ri.Printf(R_PRINT_ALL,
-                  "RE_RegisterFont: Unable to load font data %s\n",
-                  fontDataName);
+    if (ri.FS_ReadFile(RE_GetFontLanguageDAT(fontName), NULL) != (int32_t)sizeof(*font)) {
+        ri.Printf(R_PRINT_ALL, "RE_RegisterFont: Unable to load font data %s\n", fontName);
         return;
     }
 
-    const int32_t loadedFontDataSize =
-        ri.FS_ReadFile(RE_GetFontLanguageDAT(fontDataName), &fileBuffer);
+    const int32_t loadedFontDataSize = ri.FS_ReadFile(RE_GetFontLanguageDAT(fontName), &faceData);
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if (loadedFontDataSize != (int32_t)sizeof(*font)) {
-        if (fileBuffer != NULL)
-            ri.FS_FreeFile(fileBuffer);
-        ri.Printf(R_PRINT_ALL,
-                  "RE_RegisterFont: Unable to load font data %s\n",
-                  fontDataName);
+        if (faceData != NULL)
+            ri.FS_FreeFile(faceData);
+        ri.Printf(R_PRINT_ALL, "RE_RegisterFont: Unable to load font data %s\n", fontName);
         return;
     }
-    fdOffset = fileBuffer;
-    for (int32_t glyphIndex = 0;
-         glyphIndex < R_FONT_GLYPH_COUNT;
-         ++glyphIndex) {
-        R_ReadFontGlyph(&font->glyphs[glyphIndex]);
+    fdOffset = faceData;
+    for (i = 0; i < R_FONT_GLYPH_COUNT; i++) {
+        R_ReadFontGlyph(&font->glyphs[i]);
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-        if (memchr(font->glyphs[glyphIndex].shaderName, '\0',
-                   sizeof(font->glyphs[glyphIndex].shaderName)) == NULL) {
-            ri.FS_FreeFile(fileBuffer);
-            ri.Error(ERR_DROP,
-                     "\x15RE_RegisterFont: unterminated glyph shader name");
+        if (memchr(font->glyphs[i].shaderName, '\0', sizeof(font->glyphs[i].shaderName)) == NULL) {
+            ri.FS_FreeFile(faceData);
+            ri.Error(ERR_DROP, "\x15RE_RegisterFont: unterminated glyph shader name");
             return;
         }
     }
     font->glyphScale = readFloat();
     font->lineHeight = readFloat();
     fdOffset += sizeof(font->fontDataName);
-    Q_strncpyz(font->fontDataName, fontDataName,
-               sizeof(font->fontDataName));
+    Q_strncpyz(font->fontDataName, fontName, sizeof(font->fontDataName));
 
     for (int32_t glyphIndex = 0;
          glyphIndex < R_FONT_GLYPH_SHADER_COUNT;
@@ -493,5 +478,5 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
     }
 
     registeredFont[registeredFontCount++] = *font;
-    ri.FS_FreeFile(fileBuffer);
+    ri.FS_FreeFile(faceData);
 }

@@ -8,35 +8,29 @@
  * Name and signature: same-module Mac symbol RE_UploadCinematic, with argument
  * positions proved by the Windows stack accesses. The display width/height are
  * part of the shared renderer API but this upload-only path does not use them. */
-void RE_UploadCinematic(int32_t width, int32_t height,
-                        int32_t columns, int32_t rows,
-                        const uint8_t *data, int32_t client,
-                        qboolean dirty)
+void RE_UploadCinematic(int32_t w, int32_t h, int32_t cols, int32_t rows, const uint8_t *data, int32_t client, qboolean dirty)
 {
     image_t *image = tr.scratchImages[client];
 
-    (void)width;
-    (void)height;
+    (void)w;
+    (void)h;
 
     GL_Bind(image);
-    if (image->width == columns && image->height == rows) {
+    if (cols != image->width || rows != image->height) {
+        image->uploadWidth = (uint16_t)cols;
+        image->width = (uint16_t)cols;
+        image->uploadHeight = (uint16_t)rows;
+        image->height = (uint16_t)rows;
+        qglTexImage2D(GL_TEXTURE_2D, 0, 3, cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+        qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    } else {
         if (dirty) {
-            qglTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, columns, rows,
-                             GL_RGBA, GL_UNSIGNED_BYTE, data);
+            qglTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, data);
         }
-        return;
     }
-
-    image->uploadWidth = (uint16_t)columns;
-    image->width = (uint16_t)columns;
-    image->uploadHeight = (uint16_t)rows;
-    image->height = (uint16_t)rows;
-    qglTexImage2D(GL_TEXTURE_2D, 0, 3, columns, rows, 0,
-                  GL_RGBA, GL_UNSIGNED_BYTE, data);
-    qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
 /* Source: CoDUOMP.exe 0x004bf340..0x004bf818.
@@ -45,14 +39,12 @@ void RE_UploadCinematic(int32_t width, int32_t height,
  * arguments independently proved by Windows stack accesses. MSVC inlined the
  * original R_SyncRenderThread and RB immediate-mode calls into this body; they
  * remain source-level calls here. */
-void RE_StretchRaw(int32_t x, int32_t y, int32_t width, int32_t height,
-                   int32_t columns, int32_t rows, const uint8_t *data,
-                   int32_t client, qboolean dirty)
+void RE_StretchRaw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t cols, int32_t rows, const uint8_t *data, int32_t client, qboolean dirty)
 {
+    int32_t i, j;
+    int32_t start = 0;
+    int32_t end;
     image_t *image;
-    int32_t columnPower = 0;
-    int32_t rowPower = 0;
-    int32_t uploadStart = 0;
     float columnsFloat;
     float rowsFloat;
     float s0;
@@ -66,47 +58,37 @@ void RE_StretchRaw(int32_t x, int32_t y, int32_t width, int32_t height,
     R_SyncRenderThread();
     qglFinish();
     if (r_speeds->integer != 0)
-        uploadStart = ri.Milliseconds();
+        start = ri.Milliseconds();
 
-    if (columns > 1) {
-        do {
-            ++columnPower;
-        } while ((1 << columnPower) < columns);
+    for (i = 0; (1 << i) < cols; i++) {
     }
-    if (rows > 1) {
-        do {
-            ++rowPower;
-        } while ((1 << rowPower) < rows);
+    for (j = 0; (1 << j) < rows; j++) {
     }
-    if ((1 << columnPower) != columns || (1 << rowPower) != rows) {
-        ri.Error(ERR_DROP,
-                 "\x15" "Draw_StretchRaw: size not a power of 2: %i by %i",
-                 columns, rows);
+    if ((1 << i) != cols || (1 << j) != rows) {
+        ri.Error(ERR_DROP, "\x15" "Draw_StretchRaw: size not a power of 2: %i by %i", cols, rows);
     }
 
     image = tr.scratchImages[client];
     GL_Bind(image);
-    if (image->width == columns && image->height == rows) {
+    if (cols == image->width && rows == image->height) {
         if (dirty) {
-            qglTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, columns, rows,
-                             GL_RGBA, GL_UNSIGNED_BYTE, data);
+            qglTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, data);
         }
     } else {
-        image->uploadWidth = (uint16_t)columns;
-        image->width = (uint16_t)columns;
+        image->uploadWidth = (uint16_t)cols;
+        image->width = (uint16_t)cols;
         image->uploadHeight = (uint16_t)rows;
         image->height = (uint16_t)rows;
-        qglTexImage2D(GL_TEXTURE_2D, 0, 3, columns, rows, 0,
-                      GL_RGBA, GL_UNSIGNED_BYTE, data);
+        qglTexImage2D(GL_TEXTURE_2D, 0, 3, cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
         qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
-    if (r_speeds->integer != 0) {
-        ri.Printf(R_PRINT_ALL, "qglTexSubImage2D %i, %i: %i msec\n",
-                  columns, rows, ri.Milliseconds() - uploadStart);
+    if (r_speeds->integer) {
+        end = ri.Milliseconds();
+        ri.Printf(R_PRINT_ALL, "qglTexSubImage2D %i, %i: %i msec\n", cols, rows, end - start);
     }
 
     RB_SetGL2D();
@@ -114,7 +96,7 @@ void RE_StretchRaw(int32_t x, int32_t y, int32_t width, int32_t height,
     RB_glColor3f(tr.identityLight, tr.identityLight, tr.identityLight);
     RB_glBegin(GL_QUADS);
 
-    columnsFloat = (float)columns;
+    columnsFloat = (float)cols;
     rowsFloat = (float)rows;
     s0 = 0.5f / columnsFloat;
     t0 = 0.5f / rowsFloat;
@@ -123,12 +105,12 @@ void RE_StretchRaw(int32_t x, int32_t y, int32_t width, int32_t height,
     RB_glVertex2i(x, y);
     s1 = (columnsFloat - 0.5f) / columnsFloat;
     RB_glTexCoord2f(s1, t0);
-    RB_glVertex2i(x + width, y);
+    RB_glVertex2i(x + w, y);
     t1 = (rowsFloat - 0.5f) / rowsFloat;
     RB_glTexCoord2f(s1, t1);
-    RB_glVertex2i(x + width, y + height);
+    RB_glVertex2i(x + w, y + h);
     RB_glTexCoord2f(s0, t1);
-    RB_glVertex2i(x, y + height);
+    RB_glVertex2i(x, y + h);
 
     RB_glEnd();
     RB_EndImmediateMode();

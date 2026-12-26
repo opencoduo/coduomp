@@ -232,20 +232,20 @@ void R_XModelDebugAxes(trRefEntity_t *entity,
  * sort-word comparison and choice of the first maximum match the PE. */
 static void shortsort(drawSurf_t *lo, drawSurf_t *hi)
 {
+    drawSurf_t *p;
+    drawSurf_t *max;
+    drawSurf_t temp;
+
     while (hi > lo) {
-        drawSurf_t *maximum = lo;
-
-        for (drawSurf_t *entry = lo + 1; entry <= hi; ++entry) {
-            if (entry->sort > maximum->sort)
-                maximum = entry;
+        max = lo;
+        for (p = lo + 1; p <= hi; p++) {
+            if (p->sort > max->sort)
+                max = p;
         }
-
-        {
-            const drawSurf_t temporary = *maximum;
-            *maximum = *hi;
-            *hi = temporary;
-        }
-        --hi;
+        temp = *max;
+        *max = *hi;
+        *hi = temp;
+        hi--;
     }
 }
 
@@ -258,93 +258,93 @@ static void shortsort(drawSurf_t *lo, drawSurf_t *hi)
  * the same eight-byte stride on i386 and the correct native stride on 64-bit. */
 static void qsortFast(drawSurf_t *base, size_t count)
 {
-    drawSurf_t *lowStack[R_FAST_SORT_STACK_DEPTH];
-    drawSurf_t *highStack[R_FAST_SORT_STACK_DEPTH];
-    int32_t stackDepth = 0;
     drawSurf_t *lo;
     drawSurf_t *hi;
+    drawSurf_t *mid;
+    drawSurf_t *loguy;
+    drawSurf_t *higuy;
+    size_t size;
+    drawSurf_t *lostk[R_FAST_SORT_STACK_DEPTH];
+    drawSurf_t *histk[R_FAST_SORT_STACK_DEPTH];
+    int32_t stkptr;
+    drawSurf_t temp;
 
     if (count < 2)
         return;
 
+    stkptr = 0;
+
     lo = base;
     hi = base + count - 1;
 
-    for (;;) {
-        const size_t partitionCount = (size_t)(hi - lo) + 1;
+recurse:
+    size = (size_t)(hi - lo) + 1;
 
-        if (partitionCount <= R_FAST_SORT_CUTOFF) {
-            shortsort(lo, hi);
-            if (stackDepth == 0)
-                return;
+    if (size <= R_FAST_SORT_CUTOFF) {
+        shortsort(lo, hi);
+    } else {
+        mid = lo + size / 2;
+        temp = *mid;
+        *mid = *lo;
+        *lo = temp;
 
-            --stackDepth;
-            lo = lowStack[stackDepth];
-            hi = highStack[stackDepth];
-            continue;
+        loguy = lo;
+        higuy = hi + 1;
+
+        for (;;) {
+            do {
+                loguy++;
+            } while (loguy <= hi && loguy->sort <= lo->sort);
+
+            do {
+                higuy--;
+            } while (higuy > lo && higuy->sort >= lo->sort);
+
+            if (higuy < loguy)
+                break;
+
+            temp = *loguy;
+            *loguy = *higuy;
+            *higuy = temp;
         }
 
-        {
-            drawSurf_t *middle = lo + partitionCount / 2;
-            drawSurf_t *lowCursor = lo;
-            drawSurf_t *highCursor = hi + 1;
-            drawSurf_t temporary = *middle;
+        temp = *lo;
+        *lo = *higuy;
+        *higuy = temp;
 
-            *middle = *lo;
-            *lo = temporary;
-
-            for (;;) {
-                do {
-                    ++lowCursor;
-                } while (lowCursor <= hi && lowCursor->sort <= lo->sort);
-
-                do {
-                    --highCursor;
-                } while (highCursor > lo && highCursor->sort >= lo->sort);
-
-                if (highCursor < lowCursor)
-                    break;
-
-                temporary = *lowCursor;
-                *lowCursor = *highCursor;
-                *highCursor = temporary;
+        /* The PE compares byte spans as (higuy - 1 - lo) against
+         * (hi - loguy). With fixed-size records this makes the left
+         * side larger only when it contains strictly more elements. */
+        if ((higuy - lo) > (hi - loguy)) {
+            if (lo + 1 < higuy) {
+                lostk[stkptr] = lo;
+                histk[stkptr] = higuy - 1;
+                ++stkptr;
             }
 
-            temporary = *lo;
-            *lo = *highCursor;
-            *highCursor = temporary;
+            if (loguy < hi) {
+                lo = loguy;
+                goto recurse;
+            }
+        } else {
+            if (loguy < hi) {
+                lostk[stkptr] = loguy;
+                histk[stkptr] = hi;
+                ++stkptr;
+            }
 
-            /* The PE compares byte spans as (highCursor - 1 - lo) against
-             * (hi - lowCursor). With fixed-size records this makes the left
-             * side larger only when it contains strictly more elements. */
-            if ((highCursor - lo) > (hi - lowCursor)) {
-                if (lo + 1 < highCursor) {
-                    lowStack[stackDepth] = lo;
-                    highStack[stackDepth] = highCursor - 1;
-                    ++stackDepth;
-                }
-                if (lowCursor < hi) {
-                    lo = lowCursor;
-                    continue;
-                }
-            } else {
-                if (lowCursor < hi) {
-                    lowStack[stackDepth] = lowCursor;
-                    highStack[stackDepth] = hi;
-                    ++stackDepth;
-                }
-                if (lo + 1 < highCursor) {
-                    hi = highCursor - 1;
-                    continue;
-                }
+            if (lo + 1 < higuy) {
+                hi = higuy - 1;
+                goto recurse;
             }
         }
+    }
 
-        if (stackDepth == 0)
-            return;
-        --stackDepth;
-        lo = lowStack[stackDepth];
-        hi = highStack[stackDepth];
+    --stkptr;
+    if (stkptr >= 0) {
+        lo = lostk[stkptr];
+        hi = histk[stkptr];
+        goto recurse;
     }
 }
 
@@ -357,21 +357,18 @@ void R_AddDrawSurf(renderer_surface_t *surface, int32_t storageMode,
                    shader_t *shader, uint32_t batchFlag0,
                    uint32_t batchFlag2, uint32_t worldEntity)
 {
-    drawSurf_t *drawSurf;
-
     if (tr.refdef.numDrawSurfs >= R_MAX_DRAW_SURFS)
         return;
 
-    drawSurf = &tr.refdef.drawSurfs[tr.refdef.numDrawSurfs];
-    drawSurf->sort =
+    tr.refdef.drawSurfs[tr.refdef.numDrawSurfs].sort =
         ((uint32_t)storageMode << R_SORT_STORAGE_SHIFT) |
         ((uint32_t)shader->sortedIndex << R_SORT_SHADER_SHIFT) |
         (batchFlag2 << 2) |
         (worldEntity << 1) |
         tr.shiftedEntityNumber |
         batchFlag0;
-    drawSurf->surface = surface;
-    ++tr.refdef.numDrawSurfs;
+    tr.refdef.drawSurfs[tr.refdef.numDrawSurfs].surface = surface;
+    tr.refdef.numDrawSurfs++;
 }
 
 /* Source: CoDUOMP.exe 0x004e5830..0x004e5885, exporter-gap recovery.
@@ -461,31 +458,26 @@ qboolean R_CullWorldSurface(const renderer_surface_t *surface)
  * culled counterpart to R_AddWorldSurfaceNoCull. The Windows body inlines
  * R_CullWorldSurface and R_DlightSurface and retains the original input-mask
  * boolean as the draw-surface batch flag. */
-void R_AddWorldSurface(msurface_t *worldSurface,
-                       uint32_t dlightBits)
+void R_AddWorldSurface(msurface_t *worldSurface, uint32_t dlightBits)
 {
-    renderer_surface_t *surface;
-    int32_t storageMode = tr.defaultStorageMode;
-    qboolean hasDlights = qfalse;
-
     if (worldSurface->viewCount == tr.viewCount)
         return;
     worldSurface->viewCount = tr.viewCount;
 
-    surface = worldSurface->data;
-    if (R_CullWorldSurface(surface) != qfalse)
+    if (R_CullWorldSurface(worldSurface->data) != qfalse)
         return;
 
-    if (surface->surfaceType >= R_SURFACE_INDEXED_POSITION_FIRST) {
-        renderer_lit_surface_t *litSurface =
-            (renderer_lit_surface_t *)surface;
-        storageMode = litSurface->storageMode;
-        if (dlightBits != 0)
-            hasDlights = R_DlightSurface(worldSurface, dlightBits);
+    if (dlightBits != 0) {
+        dlightBits = R_DlightSurface(worldSurface, dlightBits);
+        dlightBits = dlightBits != 0;
     }
 
-    R_AddDrawSurf(surface, storageMode, worldSurface->shader,
-                  (uint32_t)hasDlights, 0, 0);
+    if (worldSurface->data->surfaceType >= R_SURFACE_INDEXED_POSITION_FIRST) {
+        R_AddDrawSurf(worldSurface->data, ((renderer_lit_surface_t *)worldSurface->data)->storageMode,
+                      worldSurface->shader, dlightBits, 0, 0);
+    } else {
+        R_AddDrawSurf(worldSurface->data, tr.defaultStorageMode, worldSurface->shader, dlightBits, 0, 0);
+    }
 }
 
 /* Source: CoDUOMP.exe 0x0051ced0..0x0051cff1.
@@ -497,6 +489,11 @@ void R_AddWorldSurface(msurface_t *worldSurface,
  * linked from every world cell once per view. */
 void R_AddWorldSurfaces(void)
 {
+    int32_t surfaceIndex;
+    int32_t cellIndex;
+    renderer_world_cell_t *cell;
+    renderer_cell_model_link_t *link;
+
     if (r_drawworld->integer == 0 ||
         (tr.refdef.rdflags & RDF_NOWORLDMODEL) != 0) {
         return;
@@ -507,25 +504,18 @@ void R_AddWorldSurfaces(void)
         (uint32_t)R_WORLD_ENTITY_NUMBER << R_SORT_ENTITY_SHIFT;
     tr.refdef.num_dlights = 0;
 
-    for (int32_t surfaceIndex = 0;
-         surfaceIndex < tr.world->numsurfaces;
-         ++surfaceIndex) {
+    for (surfaceIndex = 0; surfaceIndex < tr.world->numsurfaces; ++surfaceIndex) {
         R_AddWorldSurface(&tr.world->surfaces[surfaceIndex], 0);
     }
 
-    for (int32_t cellIndex = 0;
-         cellIndex < tr.world->cellCount;
-         ++cellIndex) {
-        renderer_world_cell_t *cell = &tr.world->cells[cellIndex];
-        for (renderer_cell_model_link_t *link = cell->modelLinks;
-             link != NULL;
-             link = link->next) {
-            renderer_static_model_t *model = link->model;
-            if (model->viewCount == tr.viewCount)
+    cell = tr.world->cells;
+    for (cellIndex = 0; cellIndex < tr.world->cellCount; ++cellIndex, ++cell) {
+        for (link = cell->modelLinks; link != NULL; link = link->next) {
+            if (link->model->viewCount == tr.viewCount)
                 continue;
 
-            model->viewCount = tr.viewCount;
-            RE_AddRefEntityToScene(&model->entity, model);
+            link->model->viewCount = tr.viewCount;
+            RE_AddRefEntityToScene(&link->model->entity, link->model);
         }
     }
 }
@@ -809,6 +799,8 @@ void R_AddDrawSurfCmd(drawSurf_t *drawSurfs, int32_t drawSurfCount)
  * portal sort participate in the portal-view scan; later sorts terminate it. */
 void R_SortDrawSurfs(drawSurf_t *drawSurfs, int32_t drawSurfCount)
 {
+    int32_t drawSurfIndex;
+
     if (drawSurfCount < 1) {
         R_AddDrawSurfCmd(drawSurfs, drawSurfCount);
         return;
@@ -819,15 +811,11 @@ void R_SortDrawSurfs(drawSurf_t *drawSurfs, int32_t drawSurfCount)
 
     qsortFast(drawSurfs, (size_t)drawSurfCount);
 
-    for (int32_t drawSurfIndex = 0;
-         drawSurfIndex < drawSurfCount;
-         ++drawSurfIndex) {
+    for (drawSurfIndex = 0; drawSurfIndex < drawSurfCount; ++drawSurfIndex) {
         const drawSurf_t *drawSurf = &drawSurfs[drawSurfIndex];
         const uint32_t sort = drawSurf->sort;
-        shader_t *shader = tr.sortedShaders[
-            (sort >> R_SORT_SHADER_SHIFT) & R_SORT_SHADER_MASK];
-        int32_t entityNumber =
-            (int32_t)((sort >> R_SORT_ENTITY_SHIFT) & R_SORT_ENTITY_MASK);
+        int32_t entityNumber = (int32_t)((sort >> R_SORT_ENTITY_SHIFT) & R_SORT_ENTITY_MASK);
+        shader_t *shader = tr.sortedShaders[(sort >> R_SORT_SHADER_SHIFT) & R_SORT_SHADER_MASK];
 
         if ((sort & R_SORT_WORLD_ENTITY) != 0)
             entityNumber = R_WORLD_ENTITY_NUMBER;
@@ -836,9 +824,7 @@ void R_SortDrawSurfs(drawSurf_t *drawSurfs, int32_t drawSurfCount)
             break;
 
         if (shader->sort == SHADER_SORT_BAD) {
-            ri.Error(ERR_DROP,
-                     "\x15" "Shader '%s'with sort == SS_BAD",
-                     shader->name);
+            ri.Error(ERR_DROP, "\x15" "Shader '%s'with sort == SS_BAD", shader->name);
         }
 
         if (shader->sort == SHADER_SORT_PORTAL &&
@@ -863,22 +849,16 @@ void R_AddEntitySurfaces(void)
     if (r_drawentities->integer == 0)
         return;
 
-    tr.currentEntityNumber = 0;
-    while (tr.currentEntityNumber < tr.refdef.num_entities) {
-        trRefEntity_t *entity =
-            &tr.refdef.entities[tr.currentEntityNumber];
+    for (tr.currentEntityNumber = 0; tr.currentEntityNumber < tr.refdef.num_entities; tr.currentEntityNumber++) {
+        trRefEntity_t *entity = &tr.refdef.entities[tr.currentEntityNumber];
         const refEntityType_t entityType = entity->e.reType;
 
         tr.currentEntity = entity;
         entity->dlightBits = 0;
-        tr.shiftedEntityNumber =
-            (uint32_t)tr.currentEntityNumber << R_SORT_ENTITY_SHIFT;
+        tr.shiftedEntityNumber = (uint32_t)tr.currentEntityNumber << R_SORT_ENTITY_SHIFT;
 
-        if ((entity->e.renderfx & RF_FIRST_PERSON) != 0 &&
-            tr.viewParms.isPortal != qfalse) {
-            ++tr.currentEntityNumber;
+        if ((entity->e.renderfx & RF_FIRST_PERSON) && tr.viewParms.isPortal)
             continue;
-        }
 
         switch (entityType) {
         case RT_BRUSH_MODEL:
@@ -935,8 +915,6 @@ void R_AddEntitySurfaces(void)
             }
             break;
         }
-
-        ++tr.currentEntityNumber;
     }
 }
 
@@ -948,6 +926,7 @@ void R_AddEntitySurfaces(void)
 void R_AddBrushModelSurfaces(trRefEntity_t *entity)
 {
     bmodel_t *bmodel;
+    int32_t surfaceIndex;
 
     if (entity->cullState == CULL_OUT ||
         r_drawBModels->integer == 0) {
@@ -958,11 +937,8 @@ void R_AddBrushModelSurfaces(trRefEntity_t *entity)
     bmodel = tr.models[entity->e.hModel]->bmodel;
     R_DlightBmodel(bmodel);
 
-    for (int32_t surfaceIndex = 0;
-         surfaceIndex < bmodel->numSurfaces;
-         ++surfaceIndex) {
-        R_AddWorldSurfaceNoCull(&bmodel->firstSurface[surfaceIndex],
-                                tr.currentEntity->dlightBits);
+    for (surfaceIndex = 0; surfaceIndex < bmodel->numSurfaces; ++surfaceIndex) {
+        R_AddWorldSurfaceNoCull(&bmodel->firstSurface[surfaceIndex], tr.currentEntity->dlightBits);
     }
 }
 
@@ -973,29 +949,15 @@ void R_AddBrushModelSurfaces(trRefEntity_t *entity)
  * 1 selects the renderer's world entity during back-end expansion. */
 void R_AddPolygonSurfaces(void)
 {
-    for (int32_t polyIndex = 0;
-         polyIndex < tr.refdef.numPolys;
-         ++polyIndex) {
-        srfPoly_t *poly = &tr.refdef.polys[polyIndex];
-        shader_t *shader;
+    int32_t i;
+    shader_t *sh;
+    srfPoly_t *poly;
 
-        tr.currentEntityNumber = polyIndex & R_SORT_ENTITY_MASK;
-        tr.shiftedEntityNumber =
-            (uint32_t)tr.currentEntityNumber << R_SORT_ENTITY_SHIFT;
-
-        if (poly->hShader < 0 ||
-            poly->hShader >= tr.numShaders) {
-            ri.Printf(R_PRINT_WARNING,
-                      "R_GetShaderByHandle: out of range hShader '%d'\n",
-                      poly->hShader);
-            shader = tr.defaultShader;
-        } else {
-            shader = tr.shaders[poly->hShader];
-        }
-
-        R_AddDrawSurf((renderer_surface_t *)poly,
-                      tr.defaultStorageMode, shader,
-                      0, 0, 1);
+    for (i = 0, poly = tr.refdef.polys; i < tr.refdef.numPolys; i++, poly++) {
+        tr.currentEntityNumber = i & R_SORT_ENTITY_MASK;
+        tr.shiftedEntityNumber = (uint32_t)tr.currentEntityNumber << R_SORT_ENTITY_SHIFT;
+        sh = R_GetShaderByHandle(poly->hShader);
+        R_AddDrawSurf((renderer_surface_t *)poly, tr.defaultStorageMode, sh, 0, 0, 1);
     }
 }
 

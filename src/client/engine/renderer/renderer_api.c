@@ -11,7 +11,7 @@ void RE_AddPolysToScene(int32_t shaderHandle, int32_t vertexCount,
 void RE_AddCoronaToScene(const vec3_t origin, float red, float green,
                          float blue, float scale, int32_t id,
                          int32_t flags);
-void RE_RenderScene(const refdef_t *refdef);
+void RE_RenderScene(const refdef_t *fd);
 void RE_ClearFlares(void);
 void RE_SetColor(const float *rgba);
 void RE_StretchPic(float x, float y, float width, float height,
@@ -64,6 +64,10 @@ refexport_t *GetRefAPI(int32_t apiVersion,
     re.BeginRegistration = RE_BeginRegistration;
     re.GetXModelByHandle = RE_GetXModelByHandle;
     re.RegisterModel = RE_RegisterModel;
+    re.GetShaderFromModel = RE_GetShaderFromModel;
+    re.GetFXImageMemory = RE_GetFXImageMemory;
+    re.SetFXImageMemory = RE_SetFXImageMemory;
+    re.GetImageMemory = RE_GetImageMemory;
     re.RegisterShader = RE_RegisterShader;
     re.RegisterShaderNoMip = RE_RegisterShaderNoMip;
     re.LoadWorldMap = RE_LoadWorldMap;
@@ -72,20 +76,16 @@ refexport_t *GetRefAPI(int32_t apiVersion,
         RE_SetIgnorePrecacheErrors;
     re.GetIgnorePrecacheErrors =
         RE_GetIgnorePrecacheErrors;
-    re.GetShaderFromModel = RE_GetShaderFromModel;
-    re.SetFXImageMemory = RE_SetFXImageMemory;
-    re.GetFXImageMemory = RE_GetFXImageMemory;
-    re.GetImageMemory = RE_GetImageMemory;
+    re.EndRegistration = RE_EndRegistration;
     re.GetShaderName = RE_GetShaderName;
     re.GetFarPlaneDist = RE_GetFarPlaneDist;
-    re.EndRegistration = RE_EndRegistration;
     re.ClearScene = RE_ClearScene;
     re.AddRefEntityToScene = RE_AddRefEntityToScene;
     re.AddPolyToScene = RE_AddPolyToScene;
     re.AddPolysToScene = RE_AddPolysToScene;
     re.AddLightToScene = RE_AddLightToScene;
-    re.SetCullDist = RE_SetCullDist;
     re.AddCoronaToScene = RE_AddCoronaToScene;
+    re.SetCullDist = RE_SetCullDist;
     re.SetFog = R_SetFog;
     re.SaveFogState = RE_SaveFogState;
     re.RestoreFogState = RE_RestoreFogState;
@@ -104,8 +104,6 @@ refexport_t *GetRefAPI(int32_t apiVersion,
     re.BlendSavedScreen = RE_BlendSavedScreen;
     re.MarkFragments = RE_MarkFragments;
     re.ModelBounds = R_ModelBounds;
-    re.TrackStatistics = RE_TrackStatistics;
-    re.PickShader = RE_PickShader;
     re.RegisterFont = RE_RegisterFont;
     re.GetEntityToken = R_GetEntityToken;
     re.ResetImageAllocations = R_ResetImageAllocations;
@@ -115,6 +113,8 @@ refexport_t *GetRefAPI(int32_t apiVersion,
     re.LocateDebugStrings = RE_LocateDebugStrings;
     re.LocateDebugLines = RE_LocateDebugLines;
     re.AddPlume = RE_AddPlume;
+    re.TrackStatistics = RE_TrackStatistics;
+    re.PickShader = RE_PickShader;
     re.TextWidth = RE_Text_Width;
     re.TextHeight = RE_Text_Height;
     re.TextPaint = RE_Text_Paint;

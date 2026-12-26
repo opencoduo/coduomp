@@ -5123,13 +5123,8 @@ void RE_SetColor(const float *rgba);
 void RE_StretchPic(float x, float y, float width, float height,
                    float s1, float t1, float s2, float t2,
                    int32_t shaderHandle);
-void RE_UploadCinematic(int32_t width, int32_t height,
-                        int32_t columns, int32_t rows,
-                        const uint8_t *data, int32_t client,
-                        qboolean dirty);
-void RE_StretchRaw(int32_t x, int32_t y, int32_t width, int32_t height,
-                   int32_t columns, int32_t rows, const uint8_t *data,
-                   int32_t client, qboolean dirty);
+void RE_UploadCinematic(int32_t w, int32_t h, int32_t cols, int32_t rows, const uint8_t *data, int32_t client, qboolean dirty);
+void RE_StretchRaw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t cols, int32_t rows, const uint8_t *data, int32_t client, qboolean dirty);
 
 void RB_BeginSurface(shader_t *shader, int32_t vertexComponentCount);
 void RB_EndSurface_Optimized(void);
@@ -5327,20 +5322,20 @@ void RB_CalcWaveColor(const waveForm_t *waveform,
                       uint8_t colors[][4]);
 void RB_CalcWaveAlpha(const waveForm_t *waveform,
                       uint8_t colors[][4]);
-void RB_CalcDeformVertexes(const deformStage_t *deform);
+void RB_CalcDeformVertexes(const deformStage_t *ds);
 void RB_CalcFlapVertexes(const deformStage_t *deform,
                          int32_t textureCoordinateAxis);
 void RB_CalcDeformSyncNormals(const deformStage_t *deform);
-void RB_CalcDeformNormals(const deformStage_t *deform);
-void RB_CalcBulgeVertexes(const deformStage_t *deform);
-void RB_CalcMoveVertexes(const deformStage_t *deform);
+void RB_CalcDeformNormals(const deformStage_t *ds);
+void RB_CalcBulgeVertexes(const deformStage_t *ds);
+void RB_CalcMoveVertexes(const deformStage_t *ds);
 void GlobalPositionToLocal(const vec3_t world, vec3_t local);
 void GlobalVectorToLocal(const vec3_t world, vec3_t local);
 void DeformText(const char *text);
 void AutospriteDeform(void);
 void Autosprite2Deform(void);
 void RB_DeformTessGeometry(void);
-void RB_CalcEnvironmentTexCoords(vec2_t textureCoords[]);
+void RB_CalcEnvironmentTexCoords(vec2_t st[]);
 void RB_CalcTangentSpace(void);
 void RB_ComputeColors(const shaderStage_t *stage);
 void RB_CalcCubeMapTbnTexCoords(vec3_t textureCoords[], int32_t axis);
@@ -5351,15 +5346,12 @@ void RB_CalcCubeMapLightVectorTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapLightHalfAngleTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapSunHalfAngleTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapDot3ReflectTexCoords(vec4_t textureCoords[], int32_t axis);
-void RB_CalcTransformTexCoords(const texModInfo_t *texMod,
-                               vec2_t textureCoords[]);
-void RB_CalcTurbulentTexCoords(const waveForm_t *waveform,
-                               vec2_t textureCoords[]);
-void RB_CalcScrollTexCoords(const vec2_t scroll, vec2_t textureCoords[]);
-void RB_CalcScaleTexCoords(const vec2_t scale, vec2_t textureCoords[]);
-void RB_CalcStretchTexCoords(const waveForm_t *waveform,
-                             vec2_t textureCoords[]);
-void RB_CalcRotateTexCoords(float rotateSpeed, vec2_t textureCoords[]);
+void RB_CalcTransformTexCoords(const texModInfo_t *tmi, vec2_t st[]);
+void RB_CalcTurbulentTexCoords(const waveForm_t *wf, vec2_t st[]);
+void RB_CalcScrollTexCoords(const vec2_t scrollSpeed, vec2_t st[]);
+void RB_CalcScaleTexCoords(const vec2_t scale, vec2_t st[]);
+void RB_CalcStretchTexCoords(const waveForm_t *wf, vec2_t st[]);
+void RB_CalcRotateTexCoords(float degsPerSecond, vec2_t st[]);
 void RB_CalcSwapTexCoords(vec2_t textureCoords[]);
 void RB_CalcCubeMapNegateTexCoords(vec3_t textureCoords[]);
 void RB_CalcCubeMapBumpmapFrameTexCoords(vec3_t textureCoords[]);
