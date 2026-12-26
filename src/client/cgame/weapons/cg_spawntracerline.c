@@ -52,7 +52,10 @@
 void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t weapon)
 {
     /* 30048263..30048279: fetch the weapon's tracer descriptor (may be NULL). */
-    const weaponInfo_t *weaponInfo = bg_weaponInfos[weapon]; /* [0x30134cd8][weapon] */
+    /* NOT_FROM_ORIGINAL_SOURCE: the tracer event's weapon parameter is wider than the
+     * weapon table; an unloaded weapon takes the existing no-descriptor path. */
+    const weaponInfo_t *weaponInfo = cgame_compat_weapon_is_registered(weapon)
+        ? bg_weaponInfos[weapon] : NULL; /* [0x30134cd8][weapon] */
 
     /* 3004826a..30048298: dir = endOrigin - startOrigin. (start[0..2] held in EBX/EBP/ECX
      * across the body; end[0..2] copied to local slots [ESP+0x14/0x18/0x1c].) */
