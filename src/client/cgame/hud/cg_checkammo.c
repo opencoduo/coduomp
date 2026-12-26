@@ -37,40 +37,39 @@
 
 void CG_CheckAmmo(void)
 {
+    int32_t i;
+    uint32_t totalBits;
+    int32_t signedTotal;
+    uint32_t weapons[WEAPON_BITSET_WORD_COUNT];
     snapshot_t *snap = cg.snap;
 
-    /* Load the 128-bit owned-weapon mask. Only weaponBits[0] is scanned by the
-     * loop below; weaponBits[1] participates in the early-out guard, and
-     * weaponBits[2]/[3] are copied into locals but not otherwise consumed (the
-     * machine code stores them to [ESP+0x10]/[ESP+0x14] and never reads them). */
-    uint32_t weaponBits0 = snap->ps.weaponBits[0];
-    uint32_t weaponBits1 = snap->ps.weaponBits[1];
-    uint32_t weaponBits2 = snap->ps.weaponBits[2]; /* dead store, kept for fidelity */
-    uint32_t weaponBits3 = snap->ps.weaponBits[3]; /* dead store, kept for fidelity */
-    (void)weaponBits2;
-    (void)weaponBits3;
+    /* Load the 128-bit owned-weapon mask. Only weapons[0] is scanned by the
+     * loop below; weapons[1] participates in the early-out guard, and
+     * weapons[2]/[3] are copied but not otherwise consumed (the machine code
+     * stores them to [ESP+0x10]/[ESP+0x14] and never reads them; dead stores,
+     * kept for fidelity). */
+    memcpy(weapons, snap->ps.weaponBits, sizeof(weapons));
 
     /* If the player owns no weapons in the first 64 bits of the mask, do nothing
      * (this early return does not touch cg.lowAmmoWarning). */
-    if (weaponBits0 == 0 && weaponBits1 == 0) {
+    if (!weapons[0] && !weapons[1]) {
         return;
     }
 
-    uint32_t totalBits = 0u;
-    for (int32_t i = 1; i < bg_numWeapons; i++) {
+    totalBits = 0u;
+    for (i = 1; i < BG_GetNumWeapons(); i++) {
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (weaponBits0 & (1u << ((uint32_t)i & 31u))) {
-            int32_t ammoIndex = bg_weaponInfos[i]->ammoIndex;
-            /* IMUL and ADD wrap modulo 2^32, then CMP/JGE interprets the
-             * accumulated bits as a signed value. */
-            totalBits += 1000u * (uint32_t)snap->ps.ammo[ammoIndex];
-            int32_t signedTotal;
-            memcpy(&signedTotal, &totalBits, sizeof(signedTotal));
-            if (signedTotal >= 5000) {
-                /* Enough ammo across owned weapons: clear the warning state. */
-                cg.lowAmmoWarning = 0;
-                return;
-            }
+        if (!(weapons[0] & (1u << ((uint32_t)i & 31u)))) {
+            continue;
+        }
+        /* IMUL and ADD wrap modulo 2^32, then CMP/JGE interprets the
+         * accumulated bits as a signed value. */
+        totalBits += 1000u * (uint32_t)snap->ps.ammo[BG_AmmoForWeapon(i)];
+        memcpy(&signedTotal, &totalBits, sizeof(signedTotal));
+        if (signedTotal >= 5000) {
+            /* Enough ammo across owned weapons: clear the warning state. */
+            cg.lowAmmoWarning = 0;
+            return;
         }
     }
 
@@ -84,5 +83,9 @@ void CG_CheckAmmo(void)
     }
 
     /* Record the warned state: 2 when completely out of ammo, 1 otherwise. */
-    cg.lowAmmoWarning = (totalBits == 0u) ? 2 : 1;
+    if (totalBits == 0u) {
+        cg.lowAmmoWarning = 2;
+    } else {
+        cg.lowAmmoWarning = 1;
+    }
 }

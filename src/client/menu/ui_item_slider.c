@@ -36,52 +36,31 @@ void Item_Text_Paint(itemDef_t *item);
  */
 WIDE_FLOAT Item_Slider_ThumbPosition(itemDef_t *item)
 {
-    editFieldDef_t *editField;
-    float origin;
     WIDE_FLOAT value;
+    float x;
+    editFieldDef_t *editDef = Item_GetEditFieldDef(item);
 
-    switch (item->typeValidated) {
-    case ITEM_TYPE_TEXT:
-    case ITEM_TYPE_EDITFIELD:
-    case ITEM_TYPE_NUMERICFIELD:
-    case ITEM_TYPE_SLIDER:
-    case ITEM_TYPE_YESNO:
-    case ITEM_TYPE_BIND:
-    case ITEM_TYPE_UPREDITFIELD:
-        break;
-    default:
-        Com_Printf("^1Menu Error: Expecting type: ITEM_TYPE_EDITFIELD, "
-                   "ITEM_TYPE_NUMERICFIELD, ITEM_TYPE_UPREDITFIELD, "
-                   "ITEM_TYPE_YESNO, ITEM_TYPE_BIND, ITEM_TYPE_SLIDER, "
-                   "or ITEM_TYPE_TEXT\n");
+    if (!editDef) {
         return 0.0L;
     }
 
-    editField = (editFieldDef_t *)item->typeData;
-    if (editField == NULL) {
-        return 0.0L;
-    }
-
-    if (item->text != NULL) {
+    if (item->text) {
         /* 0x30052ddd..0x30052def: the text extent sum stays wide through the
          * gap addition; only the origin is stored. */
-        origin = (float)((WIDE_FLOAT)item->textRect.w + item->textRect.x + UI_SLIDER_TEXT_GAP);
+        x = (float)((WIDE_FLOAT)item->textRect.w + item->textRect.x + UI_SLIDER_TEXT_GAP);
     } else {
-        origin = item->window.rect.x;
+        x = item->window.rect.x;
     }
 
     value = DC->getCVarValue(item->cvar);
-    if (value < (WIDE_FLOAT)editField->minVal) {
-        value = editField->minVal;
-    } else if (value > (WIDE_FLOAT)editField->maxVal) {
-        value = editField->maxVal;
+
+    if (value < (WIDE_FLOAT)editDef->minVal) {
+        value = editDef->minVal;
+    } else if (value > (WIDE_FLOAT)editDef->maxVal) {
+        value = editDef->maxVal;
     }
 
-    return ((value - (WIDE_FLOAT)editField->minVal) /
-            ((WIDE_FLOAT)editField->maxVal -
-             (WIDE_FLOAT)editField->minVal)) *
-               UI_SLIDER_USABLE_WIDTH +
-           (WIDE_FLOAT)origin + UI_SLIDER_THUMB_CENTER;
+    return ((value - (WIDE_FLOAT)editDef->minVal) / ((WIDE_FLOAT)editDef->maxVal - (WIDE_FLOAT)editDef->minVal)) * UI_SLIDER_USABLE_WIDTH + (WIDE_FLOAT)x + UI_SLIDER_THUMB_CENTER;
 }
 
 int32_t Item_Slider_OverSlider(itemDef_t *item, float x, float y)
@@ -109,15 +88,10 @@ qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key)
     float origin;
     WIDE_FLOAT value;
 
-    if ((item->window.flags & WINDOW_HASFOCUS) == 0 ||
-        item->cvar == NULL ||
-        !Rect_ContainsPoint(&item->window.rect,
-                            (float)DC->cursorx,
-                            (float)DC->cursory)) {
+    if (!(item->window.flags & WINDOW_HASFOCUS) || !item->cvar || !Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory)) {
         return qfalse;
     }
-    if (key != K_MOUSE1 && key != K_ENTER &&
-        key != K_MOUSE2 && key != K_MOUSE3) {
+    if (key != K_MOUSE1 && key != K_ENTER && key != K_MOUSE2 && key != K_MOUSE3) {
         return qfalse;
     }
 
@@ -131,9 +105,7 @@ qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key)
     } else {
         origin = item->window.rect.x;
     }
-    if (!Rect_ContainsPoint(&item->window.rect,
-                            (float)DC->cursorx,
-                            (float)DC->cursory)) {
+    if (!Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory)) {
         return qfalse;
     }
 
@@ -148,9 +120,11 @@ qboolean Item_Slider_HandleKey(itemDef_t *item, int32_t key)
 
 void Item_Slider_Paint(itemDef_t *item)
 {
-    vec4_t color;
+    vec4_t color, lowLight;
     float trackX;
     float rectY;
+    float fraction;
+    WIDE_FLOAT thumbX;
     const char *cvar = item->cvar;
     menuDef_t *parent = item->parent;
 
@@ -158,17 +132,13 @@ void Item_Slider_Paint(itemDef_t *item)
         (void)DC->getCVarValue(cvar);
     }
 
-    if ((item->window.flags & WINDOW_HASFOCUS) != 0) {
-        vec4_t dimmed;
-        int32_t component;
-        const int32_t phase = DC->realTime / UI_SLIDER_PULSE_PERIOD;
-        const float fraction =
-            (float)((coduo_x87_sinl((WIDE_FLOAT)phase) + 1.0L) * 0.5L);
-
-        for (component = 0; component < 4; ++component) {
-            dimmed[component] = parent->focusColor[component] * 0.8f;
-        }
-        LerpColor(color, parent->focusColor, dimmed, fraction);
+    if (item->window.flags & WINDOW_HASFOCUS) {
+        lowLight[0] = parent->focusColor[0] * 0.8f;
+        lowLight[1] = parent->focusColor[1] * 0.8f;
+        lowLight[2] = parent->focusColor[2] * 0.8f;
+        lowLight[3] = parent->focusColor[3] * 0.8f;
+        fraction = (float)((coduo_x87_sinl((WIDE_FLOAT)(DC->realTime / UI_SLIDER_PULSE_PERIOD)) + 1.0L) * 0.5L);
+        LerpColor(color, parent->focusColor, lowLight, fraction);
     } else {
         color[0] = item->window.foreColor[0];
         color[1] = item->window.foreColor[1];
@@ -177,35 +147,15 @@ void Item_Slider_Paint(itemDef_t *item)
     }
 
     rectY = item->window.rect.y;
-    if (item->text != NULL) {
+    if (item->text) {
         Item_Text_Paint(item);
-        trackX = (float)((WIDE_FLOAT)item->textRect.w +
-                         (WIDE_FLOAT)item->textRect.x +
-                         UI_SLIDER_TEXT_GAP);
+        trackX = (float)((WIDE_FLOAT)item->textRect.w + (WIDE_FLOAT)item->textRect.x + UI_SLIDER_TEXT_GAP);
     } else {
         trackX = item->window.rect.x;
     }
+    DC->setColor(color);
+    DC->drawHandlePic(trackX, rectY, UI_SLIDER_TRACK_WIDTH, 16.0f, DC->sliderBar);
 
-    {
-        displayContextDef_t *display = DC;
-        qhandle_t sliderBar;
-
-        display->setColor(color);
-        display = DC;
-        sliderBar = display->sliderBar;
-        display->drawHandlePic(trackX, rectY, UI_SLIDER_TRACK_WIDTH, 16.0f,
-                               sliderBar);
-    }
-
-    {
-        const WIDE_FLOAT thumbX = Item_Slider_ThumbPosition(item);
-        const WIDE_FLOAT thumbY =
-            (WIDE_FLOAT)rectY - UI_SLIDER_THUMB_TOP_OFFSET;
-        displayContextDef_t *display = DC;
-        const qhandle_t sliderThumb = display->sliderThumb;
-
-        display->drawHandlePic((float)(thumbX - UI_SLIDER_THUMB_HALF_WIDTH),
-                               (float)thumbY, UI_SLIDER_THUMB_WIDTH,
-                               UI_SLIDER_THUMB_HEIGHT, sliderThumb);
-    }
+    thumbX = Item_Slider_ThumbPosition(item);
+    DC->drawHandlePic((float)(thumbX - UI_SLIDER_THUMB_HALF_WIDTH), (float)((WIDE_FLOAT)rectY - UI_SLIDER_THUMB_TOP_OFFSET), UI_SLIDER_THUMB_WIDTH, UI_SLIDER_THUMB_HEIGHT, DC->sliderThumb);
 }

@@ -55,22 +55,22 @@ _Static_assert(offsetof(snapshot_t, ps.currentWeapon) == 0xe4,
 
 void CG_Respawn(void)
 {
+    weaponInfo_t *selectedWeapon;
+    snapshot_t *snap;
+
     // 0x30034d4a: clear the initial-snapshot-processed latch.
     cg.mapRestart = 0;
 
     // 0x30034d43..0x30034d5d: copy the installed snapshot's playerState into
     // cg.predictedPlayerState. Source is the embedded playerState (cg.snap + 0xc).
-    memcpy(&cg.predictedPlayerState, &cg.snap->ps,
-           sizeof(cg.predictedPlayerState));
+    cg.predictedPlayerState = cg.snap->ps;
 
     // 0x30034d5f..0x30034d79: cache the current predicted weapon's weaponInfo_t and
     // restart the weapon-select timer at cg.time. The pointer is loaded first, then
     // stock publishes the timestamp before the pointer.
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    weaponInfo_t *selectedWeapon =
-        bg_weaponInfos[cg.predictedPlayerState.currentWeapon];
-    int32_t weaponSelectTime = cg.time;
-    cg.weaponSelectTime = weaponSelectTime;
+    selectedWeapon = bg_weaponInfos[cg.predictedPlayerState.currentWeapon];
+    cg.weaponSelectTime = cg.time;
     cg.currentWeaponInfo = selectedWeapon;
 
     // 0x30034d80..0x30034dec: zero the scatter of transient view/HUD/weapon/effect
@@ -79,82 +79,47 @@ void CG_Respawn(void)
     cg.overlayFadeStartTime = 0;        // 0x3048ae0c
     cg.screenReadyState = 0;  // 0x3048b114
 
-    cg.weaponSwayOffset[2] = 0.0f;
-    cg.weaponSwayOffset[1] = 0.0f;
-    cg.weaponSwayOffset[0] = 0.0f;
-    cg.weaponSwayAngles[2] = 0.0f;
-    cg.weaponSwayAngles[1] = 0.0f;
-    cg.weaponSwayAngles[0] = 0.0f;
-    cg.weaponSwayViewAngles[2] = 0.0f;
-    cg.weaponSwayViewAngles[1] = 0.0f;
-    cg.weaponSwayViewAngles[0] = 0.0f;
-
+    cg.weaponSwayViewAngles[0] = cg.weaponSwayViewAngles[1] = cg.weaponSwayViewAngles[2] = 0.0f;
+    cg.weaponSwayAngles[0] = cg.weaponSwayAngles[1] = cg.weaponSwayAngles[2] = 0.0f;
+    cg.weaponSwayOffset[0] = cg.weaponSwayOffset[1] = cg.weaponSwayOffset[2] = 0.0f;
     // 0x30034dc8..0x30034de6: cg.viewKickAngles (.z,.y,.x @6c,68,64) and
     // cg.viewKickVel (.z,.y,.x @60,5c,58) both cleared to the zero vector.
-    cg.viewKickAngles[2] = 0.0f;
-    cg.viewKickAngles[1] = 0.0f;
-    cg.viewKickAngles[0] = 0.0f;
-    cg.viewKickVel[2] = 0.0f;
-    cg.viewKickVel[1] = 0.0f;
-    cg.viewKickVel[0] = 0.0f;
-
-    cg.xyspeed = 0;
-
+    cg.viewKickAngles[0] = cg.viewKickAngles[1] = cg.viewKickAngles[2] = 0.0f;
+    cg.viewKickVel[0] = cg.viewKickVel[1] = cg.viewKickVel[2] = 0.0f;
+    cg.xyspeed = 0.0f;
     // 0x30034df2: one-shot vehicle-view reset latched to 1 (read/cleared by
     // CG_CalcVehicleViewValues at 0x30040675).
     cg.vehicleViewReset = 1;
-
-    // 0x30034dfc..0x30034e06: STOSD zero-fill of the 12-dword block at 0x30487950.
-    // The original monolithic cg_t storage makes these fields contiguous. They are
-    // separate native globals during recovery, so clear the six proven fields rather
-    // than relying on linker placement or writing beyond the first scalar object.
-    cg.weaponPosition.prevAdsFraction = 0.0f;
-    cg.weaponPosition.adsZoomingIn = qfalse;
-    memset(cg.weaponPosition.weaponMovementAngles, 0, sizeof(cg.weaponPosition.weaponMovementAngles));
-    cg.weaponPosition.weaponPositionMoveScale = 0.0f;
-    memset(cg.weaponPosition.weaponMoveAngles, 0, sizeof(cg.weaponPosition.weaponMoveAngles));
-    memset(cg.weaponPosition.weaponPositionPrevAngles, 0, sizeof(cg.weaponPosition.weaponPositionPrevAngles));
-
+    // 0x30034dfc..0x30034e06: STOSD zero-fill of the 12-dword block at 0x30487950,
+    // which is the whole cg.weaponPosition record (six fields, 0x30 bytes).
+    memset(&cg.weaponPosition, 0, sizeof(cg.weaponPosition));
     cg.damageDirLatestServerTime = 0;          // 0x3048aed4
     cg.v_dmg_pitch = 0.0f;                 // 0x3048af10 (EAX==0 store)
     cg.v_dmg_roll = 0.0f;                     // 0x3048af14
-
     // 0x30034e18..0x30034e31: the cg.specialTagPlacement scratch orientation words at
     // 0x3048b0cc..0x3048b0e0 (EAX==0 stores).
-    cg.weaponPositionBaseAngles[2] = 0.0f;
-    cg.weaponPositionBaseAngles[1] = 0.0f;
-    cg.weaponPositionBaseAngles[0] = 0.0f;
-    cg.weaponRecoilAngles[2] = 0.0f;
-    cg.weaponRecoilAngles[1] = 0.0f;
-    cg.weaponRecoilAngles[0] = 0.0f;
-
+    cg.weaponPositionBaseAngles[0] = cg.weaponPositionBaseAngles[1] = cg.weaponPositionBaseAngles[2] = 0.0f;
+    cg.weaponRecoilAngles[0] = cg.weaponRecoilAngles[1] = cg.weaponRecoilAngles[2] = 0.0f;
     // 0x30034e36..0x30034e40: STOSD zero-fill of the 24-dword block at 0x3048ae74 —
     // the whole cg.damageDirIndicators[8] damage-direction arrow ring (8 * 3 dwords).
     memset(cg.damageDirIndicators, 0, sizeof(cg.damageDirIndicators));
-
     // 0x30034e42..0x30034e4c: STOSD zero-fill of the 4-slot camera-shake table
     // cg.shakeSources[4] (0x3048b52c, 4 * 9 dwords == 36 dwords).
     memset(cg.shakeSources, 0, sizeof(cg.shakeSources));
-
     cg.adsViewErrorLatched = 0;   // 0x3048c004
 
     /* 0x30034e54 snapshots cg.snap before the final three zero stores and
      * retains that pointer for the currentWeapon read below. */
-    snapshot_t *snap = cg.snap;
+    snap = cg.snap;
 
     // 0x30034e5a..0x30034e64: three more scratch dwords cleared (EAX==0 stores).
-    cg.predictedError[2] = 0.0f;
-    cg.predictedError[1] = 0.0f;
-    cg.predictedError[0] = 0.0f;
+    cg.predictedError[0] = cg.predictedError[1] = cg.predictedError[2] = 0.0f;
 
     // 0x30034e69..0x30034ea6: re-seed the three engine cvars via trap_Cvar_Set (id 9).
     // trap_Cvar_Set("cg_weaponSelect", va("%i", cg.snap->ps.currentWeapon))
-    cgame_syscall(CG_CVAR_SET, (intptr_t)cg_weaponSelectCvarName,
-                  (intptr_t)va("%i", snap->ps.currentWeapon));
+    trap_Cvar_Set(cg_weaponSelectCvarName, va("%i", snap->ps.currentWeapon));
     // trap_Cvar_Set("cl_stance", "0")
-    cgame_syscall(CG_CVAR_SET, (intptr_t)cl_stanceCvarName,
-                  (intptr_t)g_str_zero);
+    trap_Cvar_Set(cl_stanceCvarName, g_str_zero);
     // trap_Cvar_Set("cl_run", "1")
-    cgame_syscall(CG_CVAR_SET, (intptr_t)cl_runCvarName,
-                  (intptr_t)cvarEnabledValue);
+    trap_Cvar_Set(cl_runCvarName, cvarEnabledValue);
 }

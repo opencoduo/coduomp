@@ -25,7 +25,7 @@
 //     regs. MOV EAX,[__security_cookie] at entry and CALL __security_check_cookie
 //     (0x30061639) at every exit are MSVC /GS canary bookkeeping (i386 detail, not
 //     source-level), so they are not modeled.
-//   * cent arrives in ECX (MOV ESI,ECX). modelInfo = &cent->corpseModelInfo (cent+0xf4),
+//   * cent arrives in ECX (MOV ESI,ECX). es = &cent->corpseModelInfo (cent+0xf4),
 //     the player's DObj model-info record (entityState_t); LEA EBP,[ESI+0xf4].
 //   * Several callees take register arguments (EBX/EAX/ESI/EDX). Where the machine code
 //     leaves pushed stack args uncleaned across two calls it is a calling-convention
@@ -90,58 +90,67 @@ _Static_assert(offsetof(snapshot_t, ps.psClientNum) == 0xe0, "cg.snap.clientNum 
 
 void CG_Player(centity_t *cent)
 {
-    entityState_t *modelInfo = &cent->corpseModelInfo; /* cent+0xf4 */
+    entityState_t *es;
+    clientInfo_t *animState;
+    uint32_t clientNum;
+    int32_t renderfx;
+    struct DObj_s *obj;
+    refEntity_t re;
+    float shadowPlane;
+    DObjSkelMat tagMat;
+    vec3_t flameAngles;
+    float originX;
+    float originY;
+    int32_t originZBits;
+    float originZ;
+    int32_t weaponIndex;
 
-    /* 0x300343fd TEST byte [modelInfo.eFlags],0x81 ; JNZ exit — skip when the model is
+    es = &cent->corpseModelInfo; /* cent+0xf4 */
+
+    /* 0x300343fd TEST byte [es.eFlags],0x81 ; JNZ exit — skip when the model is
      * not drawable (bit 0x80) or explicitly suppressed (bit 0x01). */
-    if (((uint8_t)modelInfo->eFlags & (EF_NODRAW | EF_DEAD)) != 0)
+    if (es->eFlags & (EF_NODRAW | EF_DEAD))
         return;
 
-    uint32_t modelPartIndex = modelInfo->numberBits;       /* [EBP]      */
-    uint32_t animStateIndex = modelInfo->clientNumBits;    /* [EBP+0x94] */
+    clientNum = es->clientNumBits;    /* [EBP+0x94] */
 
-    /* 0x3003441b handle = trap(0xa5, modelPartIndex) — DObj skeleton handle. A zero
+    /* 0x3003441b handle = trap(0xa5, es->numberBits [EBP]) — DObj skeleton handle. A zero
      * handle means this player has no live DObj this frame; draw nothing. */
-    struct DObj_s *dobjHandle = trap_GetDObj((int32_t)modelPartIndex);
-    if (dobjHandle == 0)
+    obj = trap_GetDObj((int32_t)es->numberBits);
+    if (!obj)
         return;
 
     /* 0x30034430..0x3003443b REP STOSD zeroes 0x27 dwords = 0x9c bytes = the whole
      * refEntity_t. */
-    refEntity_t re;
     memset(&re, 0, sizeof(re));
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-    if (animStateIndex >= (uint32_t)MAX_CLIENTS) {
-        Com_Error(ERR_DROP,
-                  "\x15" "CG_Player: invalid client number %u",
-                  animStateIndex);
+    if (clientNum >= (uint32_t)MAX_CLIENTS) {
+        Com_Error(ERR_DROP, "\x15" "CG_Player: invalid client number %u", clientNum);
         return;
     }
-    clientInfo_t *animState = &bgs.clientinfo[animStateIndex];
+    animState = &bgs.clientinfo[clientNum];
     re.shaderRGBA[0] = 0xff;
     re.shaderRGBA[1] = 0xff;
     re.shaderRGBA[2] = 0xff;
     re.shaderRGBA[3] = 0xff;
 
-    /* 0x3003446c BG_PlayerAnimation(renderEntity=modelInfo, self=animState). */
-    BG_PlayerAnimation(modelInfo, animState);
+    /* 0x3003446c BG_PlayerAnimation(renderEntity=es, self=animState). */
+    BG_PlayerAnimation(es, animState);
 
     /* 0x30034477 TEST AH,0x60 -> flags & (0x2000|0x4000): mounted/turret attach pass. */
-    if ((modelInfo->eFlags & EF_FORCED_STANCE_MASK) != 0)
+    if (es->eFlags & EF_FORCED_STANCE_MASK)
         CG_PlayerTurretPositionAndBlend(cent);
 
     /* 0x30034488 TEST flags,0x100000 ; 0x3003448f TEST AL,1 — special view-path branch,
      * taken only when SPECIAL_VIEW is set and NODRAW is clear. */
-    uint32_t flags = modelInfo->eFlags;
-    if ((flags & EF_IN_VEHICLE) != 0 &&
-        (flags & EF_DEAD) == 0) {
+    if ((es->eFlags & EF_IN_VEHICLE) && !(es->eFlags & EF_DEAD)) {
         /* 0x30034495 CG_PlayerVehiclePositionAndBlend(cent) (EBX=cent). Zero => add the
          * held weapon against the (zeroed, white-RGBA) refEntity and return early.
          * Both CG_AddPlayerWeapon call sites pass ECX = &re: LEA ECX,[ESP+0x78] after
          * exactly four pushes = frame+0x68 = re (NOT a separate scratch buffer — an
          * earlier draft passed an uninitialized local here). */
-        if (CG_PlayerVehiclePositionAndBlend(cent) == 0) {
+        if (!CG_PlayerVehiclePositionAndBlend(cent)) {
             CG_AddPlayerWeapon(&re, NULL, cent, qtrue, 0.0f);
             return; /* 0x300344bb epilogue */
         }
@@ -158,27 +167,24 @@ void CG_Player(centity_t *cent)
      * (0x2) only when the local player is drawing their OWN model in first-person view
      * (so the body is drawn in the third-person pass only), then clear it in the two
      * override cases below. */
-    int32_t renderfx = 0;
-    if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0) {
-        if ((int32_t)modelInfo->numberBits == cg.snap->ps.psClientNum) {
-            if (cg.renderingThirdPerson == 0)
-                renderfx = (int32_t)RF_THIRD_PERSON;
-        }
-    }
+    renderfx = 0;
+    if ((cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) && (int32_t)es->numberBits == cg.snap->ps.psClientNum &&
+        !cg.renderingThirdPerson)
+        renderfx = (int32_t)RF_THIRD_PERSON;
     /* 0x30034511 clear RF_THIRD_PERSON when the view/render-state gate is set. */
-    if (cg.screenReadyState != 0)
+    if (cg.screenReadyState)
         renderfx &= ~(int32_t)RF_THIRD_PERSON;
     /* 0x3003451e clear RF_THIRD_PERSON on the special view path. */
-    if ((modelInfo->eFlags & EF_IN_VEHICLE) != 0)
+    if (es->eFlags & EF_IN_VEHICLE)
         renderfx &= ~(int32_t)RF_THIRD_PERSON;
 
     /* 0x3003452c..0x300345b4 origin / lighting-origin / oldorigin build. cent+0x208 is the
      * render origin (lerpOrigin is a provisional misnomer for the render-origin vec3, as
      * noted on centity_t). origin.z is carried as raw int bits (EDX), so origin.z and
      * oldorigin.z are bit-exact copies; only lighting-origin.z is arithmetic. */
-    float originX = cent->lerpOrigin[0];   /* [ESI+0x208] */
-    float originY = cent->lerpOrigin[1];   /* [ESI+0x20c] */
-    int32_t originZBits;                      /* [ESI+0x210] raw dword (EDX) */
+    originX = cent->lerpOrigin[0];   /* [ESI+0x208] */
+    originY = cent->lerpOrigin[1];   /* [ESI+0x20c] */
+    /* originZBits: [ESI+0x210] raw dword (EDX) */
     memcpy(&originZBits, &cent->lerpOrigin[2], sizeof originZBits);
 
     re.origin[0] = originX;
@@ -188,27 +194,26 @@ void CG_Player(centity_t *cent)
     re.lightingOrigin[0] = originX;
     re.lightingOrigin[1] = originY;
 
-    /* lighting-origin.z = origin.z + modelInfo.fTorsoHeight + a flag-selected bias.
-     * The selector uses the low byte of modelInfo.eFlags (CL).
+    /* lighting-origin.z = origin.z + es.fTorsoHeight + a flag-selected bias.
+     * The selector uses the low byte of es.eFlags (CL).
      * One 80-bit chain, one rounding: 0x30034565 FLD origin.z; 0x3003456c FADD
      * groundOffset; ONE flag-selected FADD; the single FSTP at 0x30034593. An
      * accumulating `lightZ +=` would round at every step. */
-    float originZ;
     memcpy(&originZ, &originZBits, sizeof originZ);
-    if ((modelInfo->eFlags & CG_PLAYER_LIGHTOFS_FLAG40) != 0)
+    if (es->eFlags & CG_PLAYER_LIGHTOFS_FLAG40)
         re.lightingOrigin[2] = (float)(
             (WIDE_FLOAT)originZ +
-            (WIDE_FLOAT)modelInfo->fTorsoHeight +
+            (WIDE_FLOAT)es->fTorsoHeight +
             (WIDE_FLOAT)12.0f);  /* FADD [0x3007bdc4] */
-    else if ((modelInfo->eFlags & CG_PLAYER_LIGHTOFS_FLAG20) != 0)
+    else if (es->eFlags & CG_PLAYER_LIGHTOFS_FLAG20)
         re.lightingOrigin[2] = (float)(
             (WIDE_FLOAT)originZ +
-            (WIDE_FLOAT)modelInfo->fTorsoHeight +
+            (WIDE_FLOAT)es->fTorsoHeight +
             (WIDE_FLOAT)20.0f);  /* FADD [0x3007be04] */
     else
         re.lightingOrigin[2] = (float)(
             (WIDE_FLOAT)originZ +
-            (WIDE_FLOAT)modelInfo->fTorsoHeight +
+            (WIDE_FLOAT)es->fTorsoHeight +
             (WIDE_FLOAT)32.0f);  /* FADD [0x3007bdd0] */
 
     re.oldorigin[0] = originX;
@@ -222,84 +227,74 @@ void CG_Player(centity_t *cent)
 
     /* 0x300345ac..0x300345ce fill the remaining refEntity fields. */
     re.reType = RT_MODEL;              /* EBX = 1 */
-    re.dobj = dobjHandle; /* [ESP+0x14] */
+    re.dobj = obj; /* [ESP+0x14] */
     re.owner = cent;                   /* ESI */
 
     /* 0x300345dc submit the player model to the current render scene. */
-    cgame_syscall(CG_R_ADD_REF_ENTITY_TO_SCENE, (intptr_t)&re);
+    trap_R_AddRefEntityToScene(&re);
 
     /* 0x300345e5 CG_PlayerShadow(&shadowPlane, cent) — projects the ground blob
      * shadow (markShadow) beneath the model and writes the shadow-plane Z into
      * shadowPlane. The out pointer reuses the frame slot the compiler earlier used
-     * to spill dobjHandle (LEA EAX,[ESP+0x14]) — a stack-reuse artifact, modeled as
+     * to spill obj (LEA EAX,[ESP+0x14]) — a stack-reuse artifact, modeled as
      * a plain local. cent stays live in ESI as the second register argument. */
-    float shadowPlane;
     CG_PlayerShadow(&shadowPlane, cent);
 
-    /* 0x300345ee TEST [modelInfo.eFlags],BL (BL==1) ; JNZ skip — add the held weapon
+    /* 0x300345ee TEST [es.eFlags],BL (BL==1) ; JNZ skip — add the held weapon
      * against the submitted player refEntity (ECX = &re, see above) unless NODRAW
      * is set. */
-    if ((modelInfo->eFlags & EF_DEAD) == 0)
+    if (!(es->eFlags & EF_DEAD))
         CG_AddPlayerWeapon(&re, NULL, cent, qtrue, 0.0f);
 
     /* 0x30034605 TAIL: flame-chunk emission for a flamethrower-carrying player.
      * First, a local-player first-person guard: when the view/render-state gate is
-     * clear and this model's animStateIndex equals the local player's client number,
+     * clear and this model's clientNum equals the local player's client number,
      * skip (don't emit the local player's own flame here). The compare at 0x30034614
      * reads frame slot +0x18, which 0x30034417 (MOV [ESP+0x20],EBX two pushes deep)
-     * stored the animStateIndex into at function entry. */
-    if (cg.renderingThirdPerson == 0) {
-        if ((int32_t)animStateIndex == cg.snap->ps.psClientNum)
-            return; /* 0x300346a8 exit */
-    }
+     * stored the clientNum into at function entry. */
+    if (!cg.renderingThirdPerson && (int32_t)clientNum == cg.snap->ps.psClientNum)
+        return; /* 0x300346a8 exit */
 
     /* 0x30034624 TEST AH,0x2 -> flags & 0x200: only players flagged as flame-weapon
      * carriers reach the emission. */
-    if ((modelInfo->eFlags & EF_FIRING) == 0)
+    if (!(es->eFlags & EF_FIRING))
         return;
 
     /* 0x3003462c the held weapon must be a GAS-type weapon (the flamethrower). */
-    const int32_t weaponIndex = modelInfo->weaponIndex;
+    weaponIndex = es->weaponIndex;
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
     if (weaponIndex <= 0 || weaponIndex > bg_numWeapons ||
         (uint32_t)weaponIndex >= (uint32_t)MAX_WEAPONS ||
         bg_weaponInfos[weaponIndex] == NULL) {
-        Com_Printf("WARNING: CG_Player: invalid weapon index %i\n",
-                   weaponIndex);
+        Com_Printf("WARNING: CG_Player: invalid weapon index %i\n", weaponIndex);
         return;
     }
-    weaponInfo_t *weapon = bg_weaponInfos[weaponIndex]; /* [0x30134cd8 + idx*4] */
-    if (weapon->weaponType != WEAPTYPE_GAS)               /* CMP [EDX+0x7c],4 */
+    /* bg_weaponInfos[weaponIndex]: [0x30134cd8 + idx*4] */
+    if (BG_GetInfoForWeapon(weaponIndex)->weaponType != WEAPTYPE_GAS) /* CMP [EDX+0x7c],4 */
         return;
 
     /* 0x30034641 re-query the DObj handle for the model part; a zero handle means no live
      * skeleton to attach the flame to. */
-    struct DObj_s *flameDobjHandle =
-        trap_GetDObj((int32_t)modelInfo->numberBits);
-    if (flameDobjHandle == 0)
+    obj = trap_GetDObj((int32_t)es->numberBits);
+    if (!obj)
         return;
 
     /* 0x30034659 resolve the "tag_flash" bone world matrix on the player DObj. A zero
      * (qfalse) return means the tag could not be resolved; skip the emission. */
-    DObjSkelMat tagFlashMatrix;
-    if (CG_DObjGetWorldTagMatrix(flameDobjHandle,
-                                        cg_muzzleFlashTagName,
-                                        cent, &tagFlashMatrix) == qfalse)
+    if (!CG_DObjGetWorldTagMatrix(obj, cg_muzzleFlashTagName, cent, &tagMat))
         return;
 
     /* 0x30034670..0x300346a0 emit the flame chunks. The EAX register argument is a
      * stack triple seeded with this player's animation view angles (loads from
      * animState +0x3e8/+0x3ec/+0x3f0 stored to frame +0x1c/+0x20/+0x24; LEA
      * EAX,[ESP+0x30] after five pushes = frame+0x1c). The second stack argument is
-     * LEA ECX,[ESP+0x64] after three pushes = frame+0x58 = tagFlashMatrix.origin —
+     * LEA ECX,[ESP+0x64] after three pushes = frame+0x58 = tagMat.origin —
      * the translation row of the tag_flash world matrix filled above (the bone's
      * world position), used by the callee as the emit-origin base. */
-    vec3_t flameViewAngles;
-    flameViewAngles[0] = animState->viewPitch;  /* +0x3e8 */
-    flameViewAngles[2] = animState->viewRoll;   /* +0x3f0 */
-    flameViewAngles[1] = animState->viewYaw;    /* +0x3ec */
-
-    CG_FireFlameChunks(flameViewAngles, cent, tagFlashMatrix.origin, 1.8f, 1, 0);
+    flameAngles[0] = animState->viewPitch;  /* +0x3e8 */
+    flameAngles[1] = animState->viewYaw;    /* +0x3ec */
+    flameAngles[2] = animState->viewRoll;   /* +0x3f0 */
+    CG_FireFlameChunks(flameAngles, cent, tagMat.origin, 1.8f, 1, 0);
 
     /* 0x300346a8 exit: __security_check_cookie(canary) (i386 /GS detail; not modeled). */
 }

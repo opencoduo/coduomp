@@ -48,8 +48,9 @@ void CG_DrawLagometer(void)
         float range;
         float mid;
         float vscale;
-        vec4_t color;
-        int32_t currentColorState = -1;
+        vec4_t lagColor;
+        int32_t color = -1;
+        int32_t a;
 
         trap_R_SetColor(NULL);
         qhandle_t lagometerShader = cgs.media.lagometerShader;
@@ -81,7 +82,7 @@ void CG_DrawLagometer(void)
         vscale = (float)((WIDE_FLOAT)range *
                          (WIDE_FLOAT)LAGOMETER_FRAME_SCALE_RECIP); /* 0x30018c66 reload */
 
-        int32_t a = 0;
+        a = 0;
         for (;;) {
             /* The loop tail FILDs a, stores it to binary32, and compares that
              * stored float with aw. The first iteration uses the same +0.0 bits. */
@@ -98,10 +99,10 @@ void CG_DrawLagometer(void)
             float value = (float)valueRaw;
 
             if (valueRaw > 0.0L) {
-                if (currentColorState != LAG_COLOR_STATE_FRAME_POSITIVE) {
-                    currentColorState = LAG_COLOR_STATE_FRAME_POSITIVE;
-                    trap_CL_LookupColor(LAG_COLOR_YELLOW, &color[0]);
-                    trap_R_SetColor(color);
+                if (color != LAG_COLOR_STATE_FRAME_POSITIVE) {
+                    color = LAG_COLOR_STATE_FRAME_POSITIVE;
+                    trap_CL_LookupColor(LAG_COLOR_YELLOW, lagColor);
+                    trap_R_SetColor(lagColor);
                 }
                 if (value > range) {
                     value = range;
@@ -119,10 +120,10 @@ void CG_DrawLagometer(void)
                                       cgs.media.whiteShader);
             } else if (value < 0.0f) {
                 value = -value;
-                if (currentColorState != LAG_COLOR_STATE_FRAME_NEGATIVE) {
-                    currentColorState = LAG_COLOR_STATE_FRAME_NEGATIVE;
-                    trap_CL_LookupColor(LAG_COLOR_BLUE, &color[0]);
-                    trap_R_SetColor(color);
+                if (color != LAG_COLOR_STATE_FRAME_NEGATIVE) {
+                    color = LAG_COLOR_STATE_FRAME_NEGATIVE;
+                    trap_CL_LookupColor(LAG_COLOR_BLUE, lagColor);
+                    trap_R_SetColor(lagColor);
                 }
                 if (value > range) {
                     value = range;
@@ -166,17 +167,18 @@ void CG_DrawLagometer(void)
             float value = (float)valueRaw;
 
             if (valueRaw > 0.0L) {
-                int32_t wantedColorState =
-                    ((lagometer.snapshotFlags[index].bytes[0] &
-                      LAG_SNAPSHOT_DELAYED) != 0)
-                        ? LAG_COLOR_STATE_SNAPSHOT_DELAYED
-                        : LAG_COLOR_STATE_SNAPSHOT_GOOD;
-                if (currentColorState != wantedColorState) {
-                    currentColorState = wantedColorState;
-                    trap_CL_LookupColor(wantedColorState == LAG_COLOR_STATE_SNAPSHOT_DELAYED
-                                            ? LAG_COLOR_YELLOW : LAG_COLOR_GREEN,
-                                        &color[0]);
-                    trap_R_SetColor(color);
+                if (lagometer.snapshotFlags[index].bytes[0] & LAG_SNAPSHOT_DELAYED) {
+                    if (color != LAG_COLOR_STATE_SNAPSHOT_DELAYED) {
+                        color = LAG_COLOR_STATE_SNAPSHOT_DELAYED;
+                        trap_CL_LookupColor(LAG_COLOR_YELLOW, lagColor);
+                        trap_R_SetColor(lagColor);
+                    }
+                } else {
+                    if (color != LAG_COLOR_STATE_SNAPSHOT_GOOD) {
+                        color = LAG_COLOR_STATE_SNAPSHOT_GOOD;
+                        trap_CL_LookupColor(LAG_COLOR_GREEN, lagColor);
+                        trap_R_SetColor(lagColor);
+                    }
                 }
                 /* 0x30018e7f FMUL then 0x30018e83 FCOM vs range: the clamp compares
                  * the UNROUNDED product; the only FST of value is at 0x30018e9a,
@@ -200,10 +202,10 @@ void CG_DrawLagometer(void)
                                       CG_FloatBits(0.0f), CG_FloatBits(0.0f),
                                       cgs.media.whiteShader);
             } else if (value < 0.0f) {
-                if (currentColorState != LAG_COLOR_STATE_SNAPSHOT_DROPPED) {
-                    currentColorState = LAG_COLOR_STATE_SNAPSHOT_DROPPED;
-                    trap_CL_LookupColor(LAG_COLOR_RED, &color[0]);
-                    trap_R_SetColor(color);
+                if (color != LAG_COLOR_STATE_SNAPSHOT_DROPPED) {
+                    color = LAG_COLOR_STATE_SNAPSHOT_DROPPED;
+                    trap_CL_LookupColor(LAG_COLOR_RED, lagColor);
+                    trap_R_SetColor(lagColor);
                 }
                 float drawY = (float)((WIDE_FLOAT)ah + (WIDE_FLOAT)ay -
                                       (WIDE_FLOAT)range);
@@ -222,8 +224,7 @@ void CG_DrawLagometer(void)
         }
 
         trap_R_SetColor(NULL);
-        if (cg_nopredict.integer != qfalse ||
-            cg_synchronousClients.integer != qfalse) {
+        if (cg_nopredict.integer || cg_synchronousClients.integer) {
             /* 0x30018ffc converts ay first while staging the reverse-order
              * call arguments, then converts ax at 0x3001901e. */
             float labelY = (float)coduo_fp_to_i32_extended((WIDE_FLOAT)ay);

@@ -81,26 +81,24 @@ void CG_CalcVrect(void)
 
     if (cg.nextSnap->ps.pmType == PM_TYPE_INTERMISSION) {
         /* Intermission: force a full-size view. */
-        widthSize = CG_VIEWSIZE_MAX;
+        widthSize = heightSize = CG_VIEWSIZE_MAX;
     } else {
-        int32_t viewsize = cg_viewsize.integer;
-
-        if (viewsize < CG_VIEWSIZE_MIN) {
+        if (cg_viewsize.integer < CG_VIEWSIZE_MIN) {
             trap_Cvar_SetVar(&cg_viewsize, "30");
-            viewsize = CG_VIEWSIZE_MIN;
-        } else if (viewsize > CG_VIEWSIZE_MAX) {
+            widthSize = heightSize = CG_VIEWSIZE_MIN;
+        } else if (cg_viewsize.integer > CG_VIEWSIZE_MAX) {
             trap_Cvar_SetVar(&cg_viewsize, "100");
-            viewsize = CG_VIEWSIZE_MAX;
+            widthSize = heightSize = CG_VIEWSIZE_MAX;
+        } else {
+            widthSize = heightSize = cg_viewsize.integer;
         }
-        widthSize = viewsize;
     }
 
     /* Vertical size follows the horizontal size, optionally letterboxed to 85%. */
-    heightSize = widthSize;
     if (cg_letterbox.integer) {
-        /* 0x3003f583: FILD widthSize; FMUL 0.85f with no intervening FSTP -- the
+        /* 0x3003f583: FILD heightSize; FMUL 0.85f with no intervening FSTP -- the
          * integer feeds the multiply directly (Class 4), so no (float) cast. */
-        heightSize = coduo_fp_to_i32_extended(widthSize * 0.85f);
+        heightSize = coduo_fp_to_i32_extended(heightSize * 0.85f);
     }
 
     {

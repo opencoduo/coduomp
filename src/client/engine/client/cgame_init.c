@@ -102,8 +102,8 @@ void CL_InitRenderer(void)
     g_consoleField.widthInPixels = con_fieldWidthPixels;
     g_consoleField.charWidth = con_fieldCharWidth;
     g_consoleField.charHeight = con_fieldCharHeight;
-    StatMon_Reset();
     g_consoleField.fixedSize = qtrue;
+    StatMon_Reset();
 }
 
 /* Source: CoDUOMP.exe 0x00401e50..0x00401f2e.
@@ -264,9 +264,7 @@ void CL_ShutdownCGame(void)
         return;
     }
 
-    (void)VM_Call(
-        cgvm, CGVM_SHUTDOWN,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    (void)VM_Call(cgvm, CGVM_SHUTDOWN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     VM_Free(cgvm);
     cgvm = NULL;
 }
@@ -278,6 +276,10 @@ void CL_ShutdownCGame(void)
 void CL_InitCGame(void)
 {
     const uint32_t startTime = Sys_Milliseconds();
+    const char *serverInfo;
+    const char *mapName;
+    intptr_t apiVersion;
+    int32_t elapsedMilliseconds;
 
     if (com_sv_running->integer == 0) {
         Com_InitDObj();
@@ -285,45 +287,31 @@ void CL_InitCGame(void)
     XAnimSetUser(XANIM_USER_CLIENT);
     Con_Close();
 
-    const char *serverInfo =
-        &cl.gameState.stringData[cl.gameState.stringOffsets[CS_SERVERINFO]];
-    const char *mapName = Info_ValueForKey(serverInfo, "mapname");
-    Com_sprintf(cl.mapBspName, sizeof(cl.mapBspName),
-                "maps/mp/%s.bsp", mapName);
+    serverInfo = &cl.gameState.stringData[cl.gameState.stringOffsets[CS_SERVERINFO]];
+    mapName = Info_ValueForKey(serverInfo, "mapname");
+    Com_sprintf(cl.mapBspName, sizeof(cl.mapBspName), "maps/mp/%s.bsp", mapName);
 
     cgvm = VM_Create("cgame", CL_CgameSystemCalls);
     if (cgvm == NULL) {
         Com_Error(ERR_DROP, "\x15VM_Create on cgame failed");
     }
 
-    intptr_t apiVersion = VM_Call(
-        cgvm, CGVM_GET_API_VERSION,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    apiVersion = VM_Call(cgvm, CGVM_GET_API_VERSION, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (apiVersion != CGVM_API_VERSION) {
-        Com_Error(ERR_FATAL,
-                  "\x15" "cgame is version %d, expected %d",
-                  (int32_t)apiVersion, CGVM_API_VERSION);
+        Com_Error(ERR_FATAL, "\x15" "cgame is version %d, expected %d", (int32_t)apiVersion, CGVM_API_VERSION);
     }
 
     cls.state = CA_LOADING;
-    (void)VM_Call(
-        cgvm, CGVM_SCRIPT_FAR_HOOK,
-        (intptr_t)Scr_NearHook(NULL),
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    (void)VM_Call(cgvm, CGVM_SCRIPT_FAR_HOOK, (intptr_t)Scr_NearHook(NULL), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    (void)VM_Call(
-        cgvm, CGVM_INIT,
-        clc.serverMessageSequence, clc.lastExecutedServerCommand,
-        clc.clientNum,
-        0, 0, 0, 0, 0, 0, 0, 0, 0);
+    (void)VM_Call(cgvm, CGVM_INIT, clc.serverMessageSequence, clc.lastExecutedServerCommand, clc.clientNum,
+                  0, 0, 0, 0, 0, 0, 0, 0, 0);
     cls.state = CA_PRIMED;
 
     /* Win32 stores the wrapping subtraction in a dword and loads it with FILD,
      * so the elapsed value is interpreted as signed before conversion. */
-    const int32_t elapsedMilliseconds =
-        (int32_t)(Sys_Milliseconds() - startTime);
-    Com_Printf("CL_InitCGame: %5.2f seconds\n",
-               (double)elapsedMilliseconds * 0.001);
+    elapsedMilliseconds = (int32_t)(Sys_Milliseconds() - startTime);
+    Com_Printf("CL_InitCGame: %5.2f seconds\n", (double)elapsedMilliseconds * 0.001);
 
     re.EndRegistration();
     if (Sys_LowPhysicalMemory() == qfalse) {

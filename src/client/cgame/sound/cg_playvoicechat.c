@@ -42,7 +42,7 @@
 void CG_PlayVoiceChat(cgVoiceChatMsg_t *msg)
 {
     /* 0x30039ff0..0x30039ffa: gate on cg_noVoiceChats. */
-    if (cg_noVoiceChats_vmCvar.integer == 0) {
+    if (!cg_noVoiceChats_vmCvar.integer) {
         /* 0x3003a000..0x3003a015: play the voice sound on the local channel. */
         CG_PlaySoundAliasByName(cg.snap->ps.psClientNum,
                                 &cg.snap->ps.psOrigin, msg->soundName);
@@ -55,30 +55,25 @@ void CG_PlayVoiceChat(cgVoiceChatMsg_t *msg)
                 cg.predictedPlayerEntity.voiceChatTime = coduo_wrap_add_i32(cg.time, cg_voiceSpriteTime.integer);
             } else {
                 const int32_t spriteTime = cg_voiceSpriteTime.integer;
-                cg.predictedPlayerEntity.voiceChatTime =
-                    coduo_wrap_add_i32(cg.time, coduo_wrap_add_i32(spriteTime, spriteTime));
+                cg.predictedPlayerEntity.voiceChatTime = coduo_wrap_add_i32(cg.time, coduo_wrap_add_i32(spriteTime, spriteTime));
             }
         } else {
             /* 0x3003a074..0x3003a0f9: remote speaker — stamp cg_entities[speaker]. */
-            centity_t *cent =
-                cg_entities + msg->clientNum;
-
-            cent->voiceChatIcon = msg->icon;
-            cent->lerpOrigin[0] = msg->spriteOrigin[0];
-            cent->lerpOrigin[1] = msg->spriteOrigin[1];
-            cent->lerpOrigin[2] = msg->spriteOrigin[2];
-
+            cg_entities[msg->clientNum].voiceChatIcon = msg->icon;
+            cg_entities[msg->clientNum].lerpOrigin[0] = msg->spriteOrigin[0];
+            cg_entities[msg->clientNum].lerpOrigin[1] = msg->spriteOrigin[1];
+            cg_entities[msg->clientNum].lerpOrigin[2] = msg->spriteOrigin[2];
             if ((uint32_t)msg->icon == cgs.media.voiceChatIcon) {
-                cent->voiceChatTime = coduo_wrap_add_i32(cg.time, cg_voiceSpriteTime.integer);
+                cg_entities[msg->clientNum].voiceChatTime = coduo_wrap_add_i32(cg.time, cg_voiceSpriteTime.integer);
             } else {
                 const int32_t spriteTime = cg_voiceSpriteTime.integer;
-                cent->voiceChatTime = coduo_wrap_add_i32(cg.time, coduo_wrap_add_i32(spriteTime, spriteTime));
+                cg_entities[msg->clientNum].voiceChatTime = coduo_wrap_add_i32(cg.time, coduo_wrap_add_i32(spriteTime, spriteTime));
             }
         }
     }
 
     /* 0x3003a0f9..0x3003a127: unless voice-only or cg_noVoiceText, show the text. */
-    if (msg->voiceOnly == 0 && cg_noVoiceText_vmCvar.integer == 0) {
+    if (!msg->voiceOnly && !cg_noVoiceText_vmCvar.integer) {
         CG_AddToTeamChat(msg->text);
         /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
         CG_Printf("%s", va(": %s\n", msg->text));

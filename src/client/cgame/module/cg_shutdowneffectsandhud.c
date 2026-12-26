@@ -44,7 +44,7 @@ void CG_Shutdown(void)
     trap_R_TrackStatistics(NULL);
 
     /* trap(0xdb, 1.0f_bits, 0): restore full master volume immediately. */
-    cgame_syscall(CG_MSS_FADE_ALL_SOUNDS, CG_FloatBits(1.0f), 0);
+    trap_MSS_FadeAllSounds(1.0f, 0);
 
     /* trap(0xec): no arguments. */
     trap_FX_FreeSystem();
@@ -61,5 +61,5 @@ void CG_Shutdown(void)
     CG_FreeEntityDObjInfo();
 
     /* trap(0xcc, 0). */
-    cgame_syscall(CG_FREE_WEAPON_INFO_MEMORY, 0);
+    trap_FreeWeaponInfoMemory(0);
 }

@@ -7,36 +7,30 @@
  * events still represented by the 16-entry prediction history can be checked. */
 void CG_CheckChangedPredictableEvents(playerState_t *ps)
 {
-    int32_t sequence = coduo_int32_from_bits(
-        (uint32_t)ps->eventIndex - (uint32_t)MAX_PS_EVENTS);
-    while (sequence < ps->eventIndex) {
-        int32_t predictedSequence = cg.eventSequence;
-        int32_t oldestPredicted = coduo_int32_from_bits(
-            (uint32_t)predictedSequence -
-            (uint32_t)MAX_PREDICTED_EVENTS);
-        if (sequence >= predictedSequence ||
-            sequence <= oldestPredicted) {
-            goto next_sequence;
+    int32_t i;
+    int32_t event;
+    centity_t *cent;
+
+    cent = &cg.predictedPlayerEntity;
+    for (i = coduo_int32_from_bits((uint32_t)ps->eventIndex - (uint32_t)MAX_PS_EVENTS); i < ps->eventIndex; i = coduo_int32_from_bits((uint32_t)i + 1u)) {
+        if (i >= cg.eventSequence) {
+            continue;
         }
 
-        const int32_t psSlot = sequence & (MAX_PS_EVENTS - 1);
-        const int32_t predictedSlot = sequence & (MAX_PREDICTED_EVENTS - 1);
-        const int32_t event = ps->events[psSlot];
-        if (event == cg.predictableEvents[predictedSlot]) {
-            goto next_sequence;
-        }
+        if (i > coduo_int32_from_bits((uint32_t)cg.eventSequence - (uint32_t)MAX_PREDICTED_EVENTS)) {
 
-        cg.predictedPlayerEntity.currentState.eventParm = ps->eventParms[psSlot];
-        /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        CG_EntityEvent(&cg.predictedPlayerEntity,
-                       event, qtrue);
-        int32_t showMiss = cg_showmiss.integer;
-        cg.predictableEvents[predictedSlot] = event;
-        if (showMiss != 0) {
-            CG_Printf("WARNING: changed predicted event\n");
-        }
+            if (ps->events[i & (MAX_PS_EVENTS - 1)] != cg.predictableEvents[i & (MAX_PREDICTED_EVENTS - 1)]) {
+                event = ps->events[i & (MAX_PS_EVENTS - 1)];
+                cent->currentState.eventParm = ps->eventParms[i & (MAX_PS_EVENTS - 1)];
+                /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
+                CG_EntityEvent(cent, event, qtrue);
 
-next_sequence:
-        sequence = coduo_int32_from_bits((uint32_t)sequence + 1u);
+                cg.predictableEvents[i & (MAX_PREDICTED_EVENTS - 1)] = event;
+
+                if (cg_showmiss.integer) {
+                    CG_Printf("WARNING: changed predicted event\n");
+                }
+            }
+        }
     }
 }

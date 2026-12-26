@@ -33,27 +33,27 @@
 //   CG_DrawSmallString(0x3001cff0)      — 8px glyph draw (detailed lines).
 //
 // Machine-code notes / self-check (each branch, width, sign, x87 op, const checked):
-//   - Ring update (0x30018090..0x300180e2): sample = trap_Milliseconds() -
-//     cg_statsPrevTimeMs; cg_statsPrevTimeMs = now. idx = cg_statsFrameCount, then
+//   - Ring update (0x30018090..0x300180e2): frameTime = trap_Milliseconds() -
+//     cg_statsPrevTimeMs; cg_statsPrevTimeMs = t. idx = cg_statsFrameCount, then
 //     idx &= 0x8000001f as a SIGNED mod-32 (AND keeps sign bit; if negative,
 //     DEC/OR 0xffffffe0/INC restores the two's-complement remainder). Store
-//     cg_statsFrameTimes[idx] = sample; cg_statsFrameCount++; if the new count < 32
+//     cg_statsFrameTimes[idx] = frameTime; cg_statsFrameCount++; if the new count < 32
 //     (JL 0x3001871d) bail early, returning the unchanged `y`.
 //   - fps aggregate (0x300180e8..0x30018146): a single pass sums every sample into
-//     `sum` and tracks the min (EDX, seeded 0x7fffffff, kept via CMP/JLE) and max
+//     `total` and tracks the min (EDX, seeded 0x7fffffff, kept via CMP/JLE) and max
 //     (ESI, seeded 0, kept via CMP/JGE) frame time. The unrolled loop reads 4
 //     samples per +0x10 step over the 32-entry array.
-//   - avgMs = sum * (1/32) (FMUL 0x3007bf3c = 0.03125f) held in a scratch.
+//   - avg = total * (1/32) (FMUL 0x3007bf3c = 0.03125f) held in a scratch.
 //   - jitter (0x30018170..0x300181ec): second unrolled pass accumulates
-//     Sum |sample - avgMs| (FSUB avgMs; FABS; FADDP), then avgDeviation =
-//     that * (1/32); FISTP -> jitterInt.
-//   - clamps: if sum==0 sum=1; if min<=0 min=1 (avoid divide-by-zero).
+//     Sum |sample - avg| (FSUB avg; FABS; FADDP), then dev =
+//     that * (1/32); FISTP -> jitter.
+//   - clamps: if total==0 total=1; if min<=0 min=1 (avoid divide-by-zero).
 //   - display integers via FISTP (round-to-nearest, the tiny +2^-30 double bias at
 //     0x3007be50 is a negligible rounding nudge; modeled with rint):
-//       fpsInt  = rint(32000.0f / sum)            (FDIVR 0x3007c044 = 32000.0f)
-//       minStat = rint(1000.0f / (float)max)  (FDIVR 0x3007be88 = 0x447a0000 = 1000.0f)
-//       maxStat = rint(1000.0f / (float)min)  (FDIVR 0x3007be88 = 0x447a0000 = 1000.0f)
-//     printed as va("%ifps(%i-%i,%i)", fpsInt, minStat, maxStat, jitterInt).
+//       fpsInt  = rint(32000.0f / total)           (FDIVR 0x3007c044 = 32000.0f)
+//       minFps  = rint(1000.0f / (float)max)  (FDIVR 0x3007be88 = 0x447a0000 = 1000.0f)
+//       maxFps  = rint(1000.0f / (float)min)  (FDIVR 0x3007be88 = 0x447a0000 = 1000.0f)
+//     printed as va("%ifps(%i-%i,%i)", fpsInt, minFps, maxFps, jitter).
 //   - each line is drawn right-justified: x = 620.0f - visibleLen*cellW, where
 //     visibleLen counts glyphs skipping id-Tech "^<digit>" color escapes (the inline
 //     loop at each 0x...5e/0x30/0x39 compare), cellW = 16.0f for the big fps line
@@ -122,92 +122,81 @@ static inline int32_t cgame_compat_stats_visible_len(const char *s)
 
 float CG_DrawFPS(float y)
 {
-    int32_t now;
-    int32_t sample;
+    int32_t t;
+    int32_t frameTime;
     int32_t idx;
     int32_t i;
-    int32_t sum;
-    int32_t minFrameTime;
-    int32_t maxFrameTime;
-    float avgMs;
-    float avgDeviation;
+    int32_t total;
+    int32_t minTime;
+    int32_t maxTime;
+    float avg;
+    float dev;
     int32_t fpsInt;
-    int32_t minStat;
-    int32_t maxStat;
-    int32_t jitterInt;
+    int32_t minFps;
+    int32_t maxFps;
+    int32_t jitter;
     const char *text;
     float x;
 
     /* --- ring update -------------------------------------------------------- */
-    now = cgame_compat_stats_milliseconds();
-    sample = coduo_int32_from_bits(
-        (uint32_t)now - (uint32_t)cg_statsPrevTimeMs);
-    cg_statsPrevTimeMs = now;
+    t = cgame_compat_stats_milliseconds();
+    frameTime = coduo_int32_from_bits((uint32_t)t - (uint32_t)cg_statsPrevTimeMs);
+    cg_statsPrevTimeMs = t;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     idx = (int32_t)((uint32_t)cg_statsFrameCount & 31u);
-    cg_statsFrameTimes[idx] = sample;
-    cg_statsFrameCount = coduo_int32_from_bits(
-        (uint32_t)cg_statsFrameCount + 1u);
+    cg_statsFrameTimes[idx] = frameTime;
+    cg_statsFrameCount = coduo_int32_from_bits((uint32_t)cg_statsFrameCount + 1u);
     if ((uint32_t)cg_statsFrameCount < 32u) {
         return y; /* warmup: not enough samples yet */
     }
 
     /* --- fps aggregate: sum, min, max over the 32-sample ring --------------- */
-    sum = 0;
-    minFrameTime = 0x7fffffff;
-    maxFrameTime = 0;
+    total = 0;
+    minTime = 0x7fffffff;
+    maxTime = 0;
     for (i = 0; i < 32; i++) {
-        int32_t ft = cg_statsFrameTimes[i];
-        sum = coduo_int32_from_bits((uint32_t)sum + (uint32_t)ft);
-        if (minFrameTime > ft) {
-            minFrameTime = ft;
+        total = coduo_int32_from_bits((uint32_t)total + (uint32_t)cg_statsFrameTimes[i]);
+        if (minTime > cg_statsFrameTimes[i]) {
+            minTime = cg_statsFrameTimes[i];
         }
-        if (maxFrameTime < ft) {
-            maxFrameTime = ft;
+        if (maxTime < cg_statsFrameTimes[i]) {
+            maxTime = cg_statsFrameTimes[i];
         }
     }
 
-    avgMs = (float)((WIDE_FLOAT)sum * (WIDE_FLOAT)0.03125f);
+    avg = (float)((WIDE_FLOAT)total * (WIDE_FLOAT)0.03125f);
 
-    /* --- jitter: mean absolute deviation of the samples from avgMs ---------- */
+    /* --- jitter: mean absolute deviation of the samples from avg ------------ */
     {
         WIDE_FLOAT devSum = 0.0f; /* seeded from FLD 0.0f at 0x3007bcec */
         for (i = 0; i < 32; i++) {
-            devSum += fabsl((WIDE_FLOAT)cg_statsFrameTimes[i] -
-                            (WIDE_FLOAT)avgMs);
+            devSum += fabsl((WIDE_FLOAT)cg_statsFrameTimes[i] - (WIDE_FLOAT)avg);
         }
-        avgDeviation =
-            (float)(devSum * (WIDE_FLOAT)0.03125f);
+        dev = (float)(devSum * (WIDE_FLOAT)0.03125f);
     }
 
-    if (sum == 0) {
-        sum = 1;
+    if (!total) {
+        total = 1;
     }
-    if (minFrameTime <= 0) {
-        minFrameTime = 1;
+    if (minTime <= 0) {
+        minTime = 1;
     }
 
     /* 0x30018210/0x30018234/0x30018258: the divisor is FILD'd straight into the
-     * FDIVR (no FSTP DWORD), so sum/max/min stay exact -- no (float) casts. */
-    const float fpsValue = (float)(
-        (WIDE_FLOAT)32000.0f / (WIDE_FLOAT)sum);
-    const float minValue = (float)(
-        (WIDE_FLOAT)1000.0f / (WIDE_FLOAT)maxFrameTime);
-    const float maxValue = (float)(
-        (WIDE_FLOAT)1000.0f / (WIDE_FLOAT)minFrameTime);
-    fpsInt = coduo_x87_fistp_i32(
-        (WIDE_FLOAT)fpsValue + CG_STATS_FISTP_BIAS);
-    minStat = coduo_x87_fistp_i32(
-        (WIDE_FLOAT)minValue + CG_STATS_FISTP_BIAS);
-    maxStat = coduo_x87_fistp_i32(
-        (WIDE_FLOAT)maxValue + CG_STATS_FISTP_BIAS);
-    jitterInt = coduo_x87_fistp_i32(
-        (WIDE_FLOAT)avgDeviation + CG_STATS_FISTP_BIAS);
+     * FDIVR (no FSTP DWORD), so total/max/min stay exact -- no (float) casts. */
+    const float fpsValue = (float)((WIDE_FLOAT)32000.0f / (WIDE_FLOAT)total);
+    const float minValue = (float)((WIDE_FLOAT)1000.0f / (WIDE_FLOAT)maxTime);
+    const float maxValue = (float)((WIDE_FLOAT)1000.0f / (WIDE_FLOAT)minTime);
+    fpsInt = coduo_x87_fistp_i32((WIDE_FLOAT)fpsValue + CG_STATS_FISTP_BIAS);
+    minFps = coduo_x87_fistp_i32((WIDE_FLOAT)minValue + CG_STATS_FISTP_BIAS);
+    maxFps = coduo_x87_fistp_i32((WIDE_FLOAT)maxValue + CG_STATS_FISTP_BIAS);
+    jitter = coduo_x87_fistp_i32(
+        (WIDE_FLOAT)dev + CG_STATS_FISTP_BIAS);
 
 
     /* --- fps line (big glyphs) ---------------------------------------------- */
-    text = va("%ifps(%i-%i,%i)", fpsInt, minStat, maxStat, jitterInt);
+    text = va("%ifps(%i-%i,%i)", fpsInt, minFps, maxFps, jitter);
     int32_t visibleLength = cgame_compat_stats_visible_len(text);
     float drawY = (float)((WIDE_FLOAT)y + (WIDE_FLOAT)2.0f);
     x = (float)((WIDE_FLOAT)620.0f -

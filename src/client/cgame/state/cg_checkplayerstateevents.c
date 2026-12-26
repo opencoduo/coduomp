@@ -30,57 +30,44 @@
 
 void CG_CheckPlayerstateEvents(playerState_t *ps, playerState_t *ops)
 {
+    int32_t i;
+    int32_t event;
+    centity_t *cent;
+
+    cent = &cg.predictedPlayerEntity;
+
     // for (i = ps->eventIndex - MAX_PS_EVENTS; i < ps->eventIndex; i++)
     //   0x30034ec1 EAX = ps->eventIndex; 0x30034ecd ESI = EAX - 4 (MAX_PS_EVENTS);
     //   0x30034ed0 CMP ESI,EAX / JGE exit is the signed loop-entry test i < eventIndex;
     //   0x30034f41 INC ESI / 0x30034f42 CMP / JL is the signed loop-continue test.
-    int32_t i = coduo_int32_from_bits(
-        (uint32_t)ps->eventIndex - (uint32_t)MAX_PS_EVENTS);
-    while (i < ps->eventIndex) {
-        int32_t event;
-
+    /* INC ESI and INC EAX are target dword operations; retain their
+     * modulo-2^32 behavior rather than invoking signed-overflow UB. */
+    for (i = coduo_int32_from_bits((uint32_t)ps->eventIndex - (uint32_t)MAX_PS_EVENTS); i < ps->eventIndex; i = coduo_int32_from_bits((uint32_t)i + 1u)) {
         // 0x30034ed5 EAX = ops->eventIndex; CMP ESI,EAX / JGE process:
         // events with i >= ops->eventIndex are always new -> always processed.
-        if (i < ops->eventIndex) {
-            // 0x30034edf EAX = ops->eventIndex - MAX_PS_EVENTS; CMP ESI,EAX / JLE skip:
-            // events older than the old state's ring window are dropped.
-            int32_t oldestRetained = coduo_int32_from_bits(
-                (uint32_t)ops->eventIndex - (uint32_t)MAX_PS_EVENTS);
-            if (i <= oldestRetained) {
-                goto next_event;
-            }
-            // 0x30034ef2/0x30034ef5 compare the two rings at (i & 3); JZ skip:
-            // an unchanged slot is not a new event.
-            int32_t compareRing =
-                (int32_t)((uint32_t)i & (MAX_PS_EVENTS - 1u));
-            if (ps->events[compareRing] == ops->events[compareRing]) {
-                goto next_event;
-            }
+        // 0x30034edf EAX = ops->eventIndex - MAX_PS_EVENTS; CMP ESI,EAX / JLE skip:
+        // events older than the old state's ring window are dropped.
+        // 0x30034ef2/0x30034ef5 compare the two rings at (i & 3); JZ skip:
+        // an unchanged slot is not a new event.
+        if (i >= ops->eventIndex
+            || (i > coduo_int32_from_bits((uint32_t)ops->eventIndex - (uint32_t)MAX_PS_EVENTS)
+                && ps->events[i & (MAX_PS_EVENTS - 1)] != ops->events[i & (MAX_PS_EVENTS - 1)])) {
+            // 0x30034eff EDI = ps->events[i & 3]; 0x30034f06 EDX = ps->eventParms[i & 3].
+            event = ps->events[i & (MAX_PS_EVENTS - 1)];
+
+            // 0x30034f16 store eventParm into the predicted-event entity's
+            // currentState.eventParm slot (+0xa4, aliased in centity_t as fxId)
+            // BEFORE dispatch; 0x30034f0d..0x30034f1c call CG_EntityEvent(self=ECX, event=EAX,
+            // predicted=1 on the stack).
+            cent->currentState.eventParm = ps->eventParms[i & (MAX_PS_EVENTS - 1)];
+            /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
+            CG_EntityEvent(cent, event, qtrue);
+
+            // 0x30034f23/0x30034f26 cg.predictableEvents[i & 0xf] = event;
+            cg.predictableEvents[i & (MAX_PREDICTED_EVENTS - 1)] = event;
+
+            // 0x30034f2d..0x30034f36 cg.eventSequence++;
+            cg.eventSequence = coduo_int32_from_bits((uint32_t)cg.eventSequence + 1u);
         }
-
-        // 0x30034eff EDI = ps->events[i & 3]; 0x30034f06 EDX = ps->eventParms[i & 3].
-        int32_t ring =
-            (int32_t)((uint32_t)i & (MAX_PS_EVENTS - 1u));
-        event = ps->events[ring];
-
-        // 0x30034f16 store eventParm into the predicted-event entity's
-        // currentState.eventParm slot (+0xa4, aliased in centity_t as fxId)
-        // BEFORE dispatch; 0x30034f0d..0x30034f1c call CG_EntityEvent(self=ECX, event=EAX,
-        // predicted=1 on the stack).
-        cg.predictedPlayerEntity.currentState.eventParm = ps->eventParms[ring];
-        /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered client-module boundary input and state before use. */
-        CG_EntityEvent(&cg.predictedPlayerEntity, event, 1);
-
-        // 0x30034f23/0x30034f26 cg.predictableEvents[i & 0xf] = event;
-        cg.predictableEvents[(int32_t)((uint32_t)i & (MAX_PREDICTED_EVENTS - 1u))] = event;
-
-        // 0x30034f2d..0x30034f36 cg.eventSequence++;
-        cg.eventSequence = coduo_int32_from_bits(
-            (uint32_t)cg.eventSequence + 1u);
-
-next_event:
-        /* INC ESI and INC EAX are target dword operations; retain their
-         * modulo-2^32 behavior rather than invoking signed-overflow UB. */
-        i = coduo_int32_from_bits((uint32_t)i + 1u);
     }
 }

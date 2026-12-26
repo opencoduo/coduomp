@@ -89,16 +89,15 @@
 
 void CG_TransitionSnapshot(void)
 {
-    snapshot_t *oldSnap;
-    snapshot_t *snap;
+    centity_t *cent;
+    snapshot_t *oldFrame;
     playerState_t *ps;
     playerState_t *ops;
     int i;
 
     /* 1. Clear current state for every outgoing-snapshot entity. */
     for (i = 0; i < cg.snap->numEntities; i++) {
-        int32_t entityNum = cg.snap->entities[i].number;
-        cg_entities[entityNum].currentValid = 0;
+        cg_entities[cg.snap->entities[i].number].currentValid = 0;
     }
 
     /* 2. Retire departed clients. */
@@ -106,7 +105,7 @@ void CG_TransitionSnapshot(void)
         int32_t clientNum = cg.snap->clients[i].clientNum;
         clientInfo_t *anim = &bgs.clientinfo[clientNum];
 
-        if (anim->moduleState.active != 0) {
+        if (anim->moduleState.active) {
             /* Still present: consume the flag, keep the state. */
             anim->moduleState.active = 0;
         } else {
@@ -122,22 +121,21 @@ void CG_TransitionSnapshot(void)
         }
     }
 
-    /* 3. Promote the incoming snapshot. `oldSnap` keeps the outgoing pointer for the
+    /* 3. Promote the incoming snapshot. `oldFrame` keeps the outgoing pointer for the
      *    player-state diff at the end. */
-    oldSnap = cg.snap;
-    snap = cg.nextSnap;
-    cg.snap = snap;
+    oldFrame = cg.snap;
+    cg.snap = cg.nextSnap;
 
     /* 4. Local player's own entity, when this is a first-person view snapshot. */
-    if ((snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) != 0) {
-        centity_t *cent = &cg_entities[snap->ps.psClientNum];
+    if (cg.snap->ps.playerStateFlags & PSF_PLAYER_ENTITY_MASK) {
+        cent = &cg_entities[cg.snap->ps.psClientNum];
         memcpy(cent, &cent->nextState, sizeof(entityState_t));
         cent->currentValid = 1;
     }
 
     /* 5. Every entity in the new snapshot. */
-    for (i = 0; i < snap->numEntities; i++) {
-        centity_t *cent = &cg_entities[snap->entities[i].number];
+    for (i = 0; i < cg.snap->numEntities; i++) {
+        cent = &cg_entities[cg.snap->entities[i].number];
         memcpy(cent, &cent->nextState, sizeof(entityState_t));
         cent->currentValid = 1;
         CG_CheckEvents(cent);
@@ -145,17 +143,10 @@ void CG_TransitionSnapshot(void)
 
     /* 6/7. Local player-state transition (damage feedback, ammo check, predicted
      *      events). Gated on the fire-gate flags / the half first-person bit. */
-    ps = &snap->ps;
-    ops = &oldSnap->ps;
+    ops = &oldFrame->ps;
+    ps = &cg.snap->ps;
 
-    if (cg.demoPlayback != 0 ||
-        (snap->ps.playerStateFlags & PSF_FOLLOWING) != 0 ||
-        cg_fireGateTurretA != 0 ||
-        cg_fireGateTurretB != 0) {
-        if (ps->damageEvent != ops->damageEvent && ps->damageCount != 0) {
-            CG_DamageFeedback(ps->damageYaw, ps->damagePitch, ps->damageCount);
-        }
-        CG_CheckAmmo();
-        CG_CheckPlayerstateEvents(ps, ops);
+    if (cg.demoPlayback || (cg.snap->ps.playerStateFlags & PSF_FOLLOWING) || cg_fireGateTurretA || cg_fireGateTurretB) {
+        CG_TransitionPlayerState(ps, ops);
     }
 }
