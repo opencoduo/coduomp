@@ -50,25 +50,24 @@ qboolean NET_GetLoopPacket(netsrc_t source, netadr_t *address,
     return qtrue;
 }
 
-void NET_SendLoopPacket(netsrc_t source, int32_t length,
-                        const void *data)
+void NET_SendLoopPacket(netsrc_t source, int32_t length, const void *data)
 {
+    int32_t i;
+    loopback_t *loop;
+
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (length < 0 || length > NET_LOOPBACK_MESSAGE_BYTES) {
         Com_Printf("NET_SendLoopPacket: invalid packet length %i\n", length);
         return;
     }
 
-    loopback_t *loop =
-        &loopbacks[source ^ NET_LOOPBACK_SOCKET_PAIR_MASK];
-    loopmsg_t *message =
-        &loop->msgs[loop->send & (NET_LOOPBACK_MESSAGE_COUNT - 1)];
-
+    loop = &loopbacks[source ^ NET_LOOPBACK_SOCKET_PAIR_MASK];
+    i = loop->send & (NET_LOOPBACK_MESSAGE_COUNT - 1);
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    ++loop->send;
+    loop->send++;
 
     if (length > 0) {
-        memcpy(message->data, data, (size_t)length);
+        memcpy(loop->msgs[i].data, data, (size_t)length);
     }
-    message->datalen = length;
+    loop->msgs[i].datalen = length;
 }

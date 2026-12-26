@@ -64,8 +64,8 @@ void PC_PushIndent(source_t *source, int32_t type, qboolean skip)
     indent_t *indent;
     indent = GetMemory(sizeof(*indent));
     indent->type = type;
-    indent->skip = skip != qfalse ? qtrue : qfalse;
     indent->script = source->scriptStack;
+    indent->skip = skip != qfalse ? qtrue : qfalse;
     source->skip += indent->skip;
     indent->next = source->indentStack;
     source->indentStack = indent;
@@ -76,16 +76,19 @@ void PC_PushIndent(source_t *source, int32_t type, qboolean skip)
  * Name: exact same-module Mac symbol PC_PopIndent. */
 void PC_PopIndent(source_t *source, int32_t *type, qboolean *skip)
 {
+    indent_t *indent;
     *type = PC_INDENT_TYPE_NONE;
     *skip = qfalse;
 
-    indent_t *indent = source->indentStack;
-    if (indent == NULL || indent->script != source->scriptStack)
+    indent = source->indentStack;
+    if (indent == NULL)
+        return;
+    if (source->indentStack->script != source->scriptStack)
         return;
 
     *type = indent->type;
     *skip = indent->skip;
-    source->indentStack = indent->next;
+    source->indentStack = source->indentStack->next;
     source->skip -= indent->skip;
     FreeMemory(indent);
 }
@@ -95,9 +98,10 @@ void PC_PopIndent(source_t *source, int32_t *type, qboolean *skip)
  * Name: exact same-module Mac symbol PC_PushScript. */
 void PC_PushScript(source_t *source, script_t *script)
 {
-    for (script_t *scan = source->scriptStack; scan != NULL;
-        scan = scan->next) {
-        if (Q_stricmp(script->filename, scan->filename) == 0) {
+    script_t *s;
+
+    for (s = source->scriptStack; s; s = s->next) {
+        if (!Q_stricmp(s->filename, script->filename)) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             SourceError(source, "%s recursively included", script->filename);
             FreeScript(script);
@@ -146,37 +150,32 @@ void PC_FreeToken(token_t *token)
 /* Source: CoDUOMP.exe 0x00442b30..0x00442c91.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00442b30_00442c92.mcode.
  * Name: exact same-module Mac symbol PC_ReadSourceToken. */
-qboolean PC_ReadSourceToken(source_t *source,
-                            token_t *token)
+qboolean PC_ReadSourceToken(source_t *source, token_t *token)
 {
-    if (source->tokens != NULL) {
-        token_t *cachedToken = source->tokens;
-        memcpy(token, cachedToken, sizeof(*token));
-        source->tokens = cachedToken->next;
-        PC_FreeToken(cachedToken);
-        return qtrue;
-    }
+    token_t *t;
+    script_t *script;
+    int32_t type;
+    qboolean skip;
 
-    while (PS_ReadToken(source->scriptStack, token) == qfalse) {
-        if (source->scriptStack->scriptCursor >=
-            source->scriptStack->endCursor) {
-            while (source->indentStack != NULL &&
-                   source->indentStack->script == source->scriptStack) {
-                int32_t indentType;
-                qboolean indentSkip;
+    while (!source->tokens) {
+        if (PS_ReadToken(source->scriptStack, token))
+            return qtrue;
+        if (EndOfScript(source->scriptStack)) {
+            while (source->indentStack && source->indentStack->script == source->scriptStack) {
                 SourceWarning(source, "missing #endif");
-                PC_PopIndent(source, &indentType, &indentSkip);
+                PC_PopIndent(source, &type, &skip);
             }
         }
-
-        if (source->scriptStack->next == NULL)
+        if (!source->scriptStack->next)
             return qfalse;
-
-        script_t *script = source->scriptStack;
-        source->scriptStack = script->next;
+        script = source->scriptStack;
+        source->scriptStack = source->scriptStack->next;
         FreeScript(script);
     }
-
+    memcpy(token, source->tokens, sizeof(*token));
+    t = source->tokens;
+    source->tokens = source->tokens->next;
+    PC_FreeToken(t);
     return qtrue;
 }
 
@@ -197,54 +196,46 @@ qboolean PC_UnreadSourceToken(source_t *source,
  * Name: exact same-module Mac symbol PC_ReadToken. */
 qboolean PC_ReadToken(source_t *source, token_t *token)
 {
-    for (;;) {
-        if (PC_ReadSourceToken(source, token) == qfalse)
+    define_t *define;
+
+    while (1) {
+        if (!PC_ReadSourceToken(source, token))
             return qfalse;
 
-        if (token->type == PC_TOKEN_TYPE_PUNCTUATION &&
-            token->string[0] == '#') {
-            if (PC_ReadDirective(source) == qfalse)
+        if (token->type == PC_TOKEN_TYPE_PUNCTUATION && *token->string == '#') {
+            if (!PC_ReadDirective(source))
                 return qfalse;
             continue;
         }
-
-        if (token->type == PC_TOKEN_TYPE_PUNCTUATION &&
-            token->string[0] == '$') {
-            if (PC_ReadDollarDirective(source) == qfalse)
+        if (token->type == PC_TOKEN_TYPE_PUNCTUATION && *token->string == '$') {
+            if (!PC_ReadDollarDirective(source))
                 return qfalse;
             continue;
         }
 
         if (token->type == PC_TOKEN_TYPE_STRING) {
-            token_t next;
-            if (PC_ReadToken(source, &next) != qfalse) {
-                if (next.type == PC_TOKEN_TYPE_STRING) {
-                    const size_t firstLength = strlen(token->string);
-                    token->string[firstLength - 1] = '\0';
-                    const size_t combinedLength =
-                        strlen(token->string) + strlen(next.string + 1) + 1;
-                    if (combinedLength >= MAX_TOKEN_CHARS) {
-                        SourceError(source,
-                                    "string longer than MAX_TOKEN %d\n",
-                                    MAX_TOKEN_CHARS);
+            token_t newtoken;
+            if (PC_ReadToken(source, &newtoken)) {
+                if (newtoken.type == PC_TOKEN_TYPE_STRING) {
+                    token->string[strlen(token->string) - 1] = '\0';
+                    if (strlen(token->string) + strlen(newtoken.string + 1) + 1 >= MAX_TOKEN_CHARS) {
+                        SourceError(source, "string longer than MAX_TOKEN %d\n", MAX_TOKEN_CHARS);
                         return qfalse;
                     }
-                    strcat(token->string, next.string + 1);
+                    strcat(token->string, newtoken.string + 1);
                 } else {
-                    (void)PC_UnreadSourceToken(source, &next);
+                    (void)PC_UnreadSourceToken(source, &newtoken);
                 }
             }
         }
 
-        if (source->skip != 0)
+        if (source->skip)
             continue;
 
         if (token->type == PC_TOKEN_TYPE_NAME) {
-            define_t *define =
-                PC_FindHashedDefine(source->defineHash, token->string);
-            if (define != NULL) {
-                if (PC_ExpandDefineIntoSource(source, token, define) ==
-                    qfalse)
+            define = PC_FindHashedDefine(source->defineHash, token->string);
+            if (define) {
+                if (!PC_ExpandDefineIntoSource(source, token, define))
                     return qfalse;
                 continue;
             }
@@ -267,20 +258,18 @@ qboolean PC_ExpectTokenString(source_t *source, const char *string)
         return qfalse;
     }
 
-    if (strcmp(token.string, string) == 0)
-        return qtrue;
-
-    SourceError(source, "expected %s, found %s", string, token.string);
-    return qfalse;
+    if (strcmp(token.string, string)) {
+        SourceError(source, "expected %s, found %s", string, token.string);
+        return qfalse;
+    }
+    return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00446610..0x004468ef.
  * Evidence: repaired executable-gap record
  * coduomp/mcode/CoDUOMP/FUN_00446610_004468f0.mcode.
  * Name: exact same-module Mac symbol PC_ExpectTokenType. */
-qboolean PC_ExpectTokenType(source_t *source, int32_t type,
-                            int32_t subtype,
-                            token_t *token)
+qboolean PC_ExpectTokenType(source_t *source, int32_t type, int32_t subtype, token_t *token)
 {
     char expected[MAX_TOKEN_CHARS];
 
@@ -302,42 +291,40 @@ qboolean PC_ExpectTokenType(source_t *source, int32_t type,
         else if (type == PC_TOKEN_TYPE_PUNCTUATION)
             strcpy(expected, "punctuation");
 
-        SourceError(source, "expected a %s, found %s", expected,
-                    token->string);
+        SourceError(source, "expected a %s, found %s", expected, token->string);
         return qfalse;
     }
 
-    if (token->type == PC_TOKEN_TYPE_NUMBER &&
-        (token->subtype & subtype) != subtype) {
-        /* Every numeric subtype accepted by this parser includes one radix
-         * bit. The PE begins by copying that radix name; it does not clear
-         * this buffer on the impossible no-radix path. */
-        if ((subtype & PC_TOKEN_SUBTYPE_DECIMAL) != 0)
-            strcpy(expected, "decimal");
-        if ((subtype & PC_TOKEN_SUBTYPE_HEX) != 0)
-            strcpy(expected, "hex");
-        if ((subtype & PC_TOKEN_SUBTYPE_OCTAL) != 0)
-            strcpy(expected, "octal");
-        if ((subtype & PC_TOKEN_SUBTYPE_BINARY) != 0)
-            strcpy(expected, "binary");
-        if ((subtype & PC_TOKEN_SUBTYPE_LONG) != 0)
-            strcat(expected, " long");
-        if ((subtype & PC_TOKEN_SUBTYPE_UNSIGNED) != 0)
-            strcat(expected, " unsigned");
-        if ((subtype & PC_TOKEN_SUBTYPE_FLOAT) != 0)
-            strcat(expected, " float");
-        if ((subtype & PC_TOKEN_SUBTYPE_INTEGER) != 0)
-            strcat(expected, " integer");
+    if (token->type == PC_TOKEN_TYPE_NUMBER) {
+        if ((token->subtype & subtype) != subtype) {
+            /* Every numeric subtype accepted by this parser includes one radix
+             * bit. The PE begins by copying that radix name; it does not clear
+             * this buffer on the impossible no-radix path. */
+            if ((subtype & PC_TOKEN_SUBTYPE_DECIMAL) != 0)
+                strcpy(expected, "decimal");
+            if ((subtype & PC_TOKEN_SUBTYPE_HEX) != 0)
+                strcpy(expected, "hex");
+            if ((subtype & PC_TOKEN_SUBTYPE_OCTAL) != 0)
+                strcpy(expected, "octal");
+            if ((subtype & PC_TOKEN_SUBTYPE_BINARY) != 0)
+                strcpy(expected, "binary");
+            if ((subtype & PC_TOKEN_SUBTYPE_LONG) != 0)
+                strcat(expected, " long");
+            if ((subtype & PC_TOKEN_SUBTYPE_UNSIGNED) != 0)
+                strcat(expected, " unsigned");
+            if ((subtype & PC_TOKEN_SUBTYPE_FLOAT) != 0)
+                strcat(expected, " float");
+            if ((subtype & PC_TOKEN_SUBTYPE_INTEGER) != 0)
+                strcat(expected, " integer");
 
-        SourceError(source, "expected %s, found %s", expected,
-                    token->string);
-        return qfalse;
-    }
-
-    if (token->type == PC_TOKEN_TYPE_PUNCTUATION &&
-        token->subtype != subtype) {
-        SourceError(source, "found %s", token->string);
-        return qfalse;
+            SourceError(source, "expected %s, found %s", expected, token->string);
+            return qfalse;
+        }
+    } else if (token->type == PC_TOKEN_TYPE_PUNCTUATION) {
+        if (token->subtype != subtype) {
+            SourceError(source, "found %s", token->string);
+            return qfalse;
+        }
     }
 
     return qtrue;
@@ -402,11 +389,12 @@ qboolean PC_CheckTokenType(source_t *source, int32_t type,
 qboolean PC_SkipUntilString(source_t *source, const char *string)
 {
     token_t token;
-    do {
-        if (PC_ReadToken(source, &token) == qfalse)
-            return qfalse;
-    } while (strcmp(token.string, string) != 0);
-    return qtrue;
+
+    while (PC_ReadToken(source, &token)) {
+        if (!strcmp(token.string, string))
+            return qtrue;
+    }
+    return qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x00446b30..0x00446b51.
