@@ -521,7 +521,7 @@ void CL_Connect_f(void)
                    (int16_t)clc.serverAddress.port));
 
     if (clc.serverAddress.type != NA_LOOPBACK &&
-        clc.serverAddress.type != NA_BAD &&
+        clc.serverAddress.type != NA_BOT &&
         CL_CDKeyValidate(
             &cl_cdkey[CL_PRIMARY_CDKEY_OFFSET],
             &cl_cdkeyChecksums[CL_PRIMARY_CDKEY_CHECKSUM_OFFSET]) == qfalse) {
@@ -529,7 +529,7 @@ void CL_Connect_f(void)
     }
 
     if (clc.serverAddress.type == NA_LOOPBACK ||
-        clc.serverAddress.type == NA_BAD) {
+        clc.serverAddress.type == NA_BOT) {
         cls.state = CA_CHALLENGING;
     } else {
         cls.state = CA_CONNECTING;
@@ -1258,7 +1258,7 @@ void CL_RequestAuthorization(void)
                        (int16_t)cls.cdAuthorizeAddress.port));
     }
 
-    if (cls.cdAuthorizeAddress.type == NA_BOT)
+    if (cls.cdAuthorizeAddress.type == NA_BAD)
         return;
 
     char sanitizedKey[CL_CDKEY_AUTH_BUFFER_SIZE];

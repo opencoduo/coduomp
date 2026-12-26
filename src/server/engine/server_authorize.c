@@ -143,7 +143,7 @@ void SV_GetChallenge(netadr_t from)
     }
 
     if (svs.authorizeServerAddress.ip[0] == 0 &&
-        svs.authorizeServerAddress.type != NA_BOT) {
+        svs.authorizeServerAddress.type != NA_BAD) {
         Com_Printf("Resolving %s\n", sv_authorizeServerName);
         if (NET_StringToAdr(sv_authorizeServerName,
                             &svs.authorizeServerAddress) == qfalse) {
@@ -194,7 +194,7 @@ void SV_AuthorizeRequest(netadr_t from, int32_t challenge)
 #else
     char fsGame[MAX_STRING_CHARS];
 
-    if (svs.authorizeServerAddress.type == NA_BOT) {
+    if (svs.authorizeServerAddress.type == NA_BAD) {
         return;
     }
 

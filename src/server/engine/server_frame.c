@@ -149,7 +149,7 @@ void SV_RunBotFrame(void)
          clientNum < sv_maxclients->integer;
          ++clientNum, ++client) {
         if (client->state != CS_FREE &&
-            client->netchan.remoteAddress.type == NA_BAD) {
+            client->netchan.remoteAddress.type == NA_BOT) {
             SV_BotUserMove(client);
         }
     }

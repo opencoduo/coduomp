@@ -52,7 +52,7 @@ static netadr_t sv_masterAddress;
 
 netadr_t *SV_MasterAddress(void)
 {
-    if (sv_masterAddress.type != NA_BAD) {
+    if (sv_masterAddress.type != NA_BOT) {
         return &sv_masterAddress;
     }
 
@@ -87,7 +87,7 @@ void SV_MasterHeartbeat(const char *heartbeat)
 
         svs.nextHeartbeatTime = svs.realTime + SERVER_MASTER_HEARTBEAT_INTERVAL_MSEC;
         address = SV_MasterAddress();
-        if (address->type != NA_BOT) {
+        if (address->type != NA_BAD) {
             Com_Printf("Sending heartbeat to coduomaster.activision.com\n");
             NET_OutOfBandPrint(NS_SERVER, *address, "heartbeat %s\n", heartbeat);
         }
@@ -98,7 +98,7 @@ void SV_MasterHeartbeat(const char *heartbeat)
 
         svs.nextStatusResponseTime = svs.realTime + SERVER_MASTER_STATUS_INTERVAL_MSEC;
         address = SV_MasterAddress();
-        if (address->type != NA_BOT) {
+        if (address->type != NA_BAD) {
             SVC_Status(*address);
         }
     }
@@ -112,7 +112,7 @@ void SV_MasterGameCompleteStatus(void)
     }
 
     netadr_t *const address = SV_MasterAddress();
-    if (address->type != NA_BOT) {
+    if (address->type != NA_BAD) {
         Com_Printf(
             "Sending gameCompleteStatus to coduomaster.activision.com\n");
         SVC_GameCompleteStatus(*address);

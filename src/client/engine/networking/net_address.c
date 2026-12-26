@@ -469,7 +469,7 @@ void NET_SendPacket(netsrc_t source, int32_t length, const void *data, netadr_t 
         return;
     }
 
-    if (address.type == NA_BAD || address.type == NA_BOT)
+    if (address.type == NA_BOT || address.type == NA_BAD)
         return;
     Sys_SendPacket(length, data, address);
 }
@@ -583,7 +583,7 @@ void Sys_SendPacketByName(const char *name, uint16_t port,
 /* Source: CoDUOMP.exe 0x0046d2c0..0x0046d360.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046d2c0_0046d361.mcode.
  * Name: exact same-module Mac symbol Sys_IsLANAddress. Besides loopback and
- * IPX, the Windows executable treats NA_BAD as local, recognizes RFC1918,
+ * IPX, the Windows executable treats NA_BOT as local, recognizes RFC1918,
  * loopback, and IPv4 link-local prefixes, then compares the first three
  * octets against the discovered local-interface table. */
 qboolean Sys_IsLANAddress(netadr_t address)
@@ -592,7 +592,7 @@ qboolean Sys_IsLANAddress(netadr_t address)
 
     if (address.type == NA_LOOPBACK)
         return qtrue;
-    if (address.type == NA_BAD)
+    if (address.type == NA_BOT)
         return qtrue;
     if (address.type == NA_IPX)
         return qtrue;

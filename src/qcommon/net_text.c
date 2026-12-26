@@ -77,7 +77,7 @@ qboolean NET_StringToAdr(const char *text, netadr_t *address)
     if (Sys_StringToAdr(copy, address) == qfalse ||
         (address->ip[0] == UINT8_MAX && address->ip[1] == UINT8_MAX &&
          address->ip[2] == UINT8_MAX && address->ip[3] == UINT8_MAX)) {
-        address->type = NA_BOT;
+        address->type = NA_BAD;
         return qfalse;
     }
 
