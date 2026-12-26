@@ -104,20 +104,23 @@ void CM_InitBoxHull(void)
     cm_boxBrush->nonAxialSideCount = 0;
     cm_boxBrush->nonAxialSides = NULL;
     cm_boxBrush->contents = -1;
-
-    for (int32_t side = 0; side < 6; ++side) {
-        cm_boxBrush->axialMaterialIndices[side] = -1;
-    }
+    cm_boxBrush->axialMaterialIndices[0] = -1;
+    cm_boxBrush->axialMaterialIndices[1] = -1;
+    cm_boxBrush->axialMaterialIndices[2] = -1;
+    cm_boxBrush->axialMaterialIndices[3] = -1;
+    cm_boxBrush->axialMaterialIndices[4] = -1;
+    cm_boxBrush->axialMaterialIndices[5] = -1;
 
     cm_boxModel.leaf.numLeafBrushes = 1;
     cm_boxModel.leaf.firstLeafBrush = cm_numLeafBrushes;
     cm_leafbrushes[cm_numLeafBrushes] = cm_numBrushes;
 }
 
-int32_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs,
-                        int32_t contents, qboolean capsule)
+int32_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, int32_t contents, qboolean capsule)
 {
-    for (int32_t axis = 0; axis < 3; ++axis) {
+    int32_t axis;
+
+    for (axis = 0; axis < 3; ++axis) {
         cm_boxModel.mins[axis] = mins[axis];
         cm_boxModel.maxs[axis] = maxs[axis];
         cm_boxBrush->mins[axis] = mins[axis];
@@ -125,9 +128,7 @@ int32_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs,
     }
 
     cm_boxBrush->contents = contents;
-    return capsule != qfalse
-               ? CM_TEMP_CAPSULE_MODEL_HANDLE
-               : CM_TEMP_BOX_MODEL_HANDLE;
+    return capsule ? CM_TEMP_CAPSULE_MODEL_HANDLE : CM_TEMP_BOX_MODEL_HANDLE;
 }
 
 int32_t CM_TempBoxModelContents(void)
@@ -137,19 +138,21 @@ int32_t CM_TempBoxModelContents(void)
 
 void CM_ModelBounds(int32_t modelHandle, vec3_t mins, vec3_t maxs)
 {
-    const collisionModel_t *const model =
-        CM_ClipHandleToModel(modelHandle);
+    const collisionModel_t *cmod;
+    int32_t axis;
 
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        mins[axis] = model->mins[axis];
-        maxs[axis] = model->maxs[axis];
+    cmod = CM_ClipHandleToModel(modelHandle);
+    for (axis = 0; axis < 3; ++axis) {
+        mins[axis] = cmod->mins[axis];
+        maxs[axis] = cmod->maxs[axis];
     }
 }
 
 uint32_t CM_SignbitsForNormal(const vec3_t normal)
 {
     uint32_t signbits = 0;
-    for (int32_t axis = 0; axis < 3; ++axis) {
+    int32_t axis;
+    for (axis = 0; axis < 3; ++axis) {
         if (normal[axis] < 0.0f) {
             signbits |= UINT32_C(1) << axis;
         }
@@ -165,26 +168,25 @@ uint32_t CM_SignbitsForNormal(const vec3_t normal)
  */
 int32_t CM_PointLeafnum_r(const vec3_t point, int32_t nodeNum)
 {
+    const collisionNode_t *node;
+    const cplane_t *plane;
+    WIDE_FLOAT distance;
+
     while (nodeNum >= 0) {
-        const collisionNode_t *const node = &cm_nodes[nodeNum];
-        const cplane_t *const plane = node->plane;
-        WIDE_FLOAT distance;
+        node = &cm_nodes[nodeNum];
+        plane = node->plane;
         if (plane->type < 3) {
-            distance = (WIDE_FLOAT)point[plane->type] -
-                       (WIDE_FLOAT)plane->dist;
+            distance = (WIDE_FLOAT)point[plane->type] - (WIDE_FLOAT)plane->dist;
         } else {
-            distance =
-                (((WIDE_FLOAT)plane->normal[2] *
-                      (WIDE_FLOAT)point[2] +
-                  (WIDE_FLOAT)plane->normal[1] *
-                      (WIDE_FLOAT)point[1]) +
-                 (WIDE_FLOAT)plane->normal[0] *
-                     (WIDE_FLOAT)point[0]) -
-                (WIDE_FLOAT)plane->dist;
+            distance = (((WIDE_FLOAT)plane->normal[2] * (WIDE_FLOAT)point[2] + (WIDE_FLOAT)plane->normal[1] * (WIDE_FLOAT)point[1])
+                        + (WIDE_FLOAT)plane->normal[0] * (WIDE_FLOAT)point[0])
+                - (WIDE_FLOAT)plane->dist;
         }
-        nodeNum = distance < 0.0L
-                      ? node->children[1]
-                      : node->children[0];
+        if (distance < 0.0L) {
+            nodeNum = node->children[1];
+        } else {
+            nodeNum = node->children[0];
+        }
     }
     return -1 - nodeNum;
 }

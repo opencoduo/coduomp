@@ -41,249 +41,181 @@ float CM_TraceFloatAbs(float value);
  * Name: exact same-module Mac symbol CM_Trace. Build the centered moving
  * trace record, derive its corner offsets and swept bounds, dispatch either
  * the stationary or moving collision path, and copy the final trace out. */
-void CM_Trace(trace_t *trace,
-              const vec3_t start, const vec3_t end,
-              const vec3_t mins, const vec3_t maxs,
-              int32_t modelHandle, int32_t contentMask,
-              qboolean capsule,
-              const cmTraceSphereRecord_t *sphere)
+void CM_Trace(trace_t *trace, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs,
+              int32_t modelHandle, int32_t contentMask, qboolean capsule, const cmTraceSphereRecord_t *sphere)
 {
-    const collisionModel_t *const collisionModel =
-        CM_ClipHandleToModel(modelHandle);
-    traceWork_t traceWork;
+    const collisionModel_t *cmod;
+    traceWork_t tw;
     WIDE_FLOAT deltaZRaw = 0.0L;
+    WIDE_FLOAT offsetRaw;
+    WIDE_FLOAT endRaw;
+    WIDE_FLOAT deltaRaw;
+    WIDE_FLOAT maxsSumRaw;
+    float sphereOffset;
+    int32_t i;
+
+    cmod = CM_ClipHandleToModel(modelHandle);
 
     cm_checkcount++;
-    Com_Memset(&traceWork, 0, sizeof(traceWork));
-    traceWork.trace.fraction = trace->fraction;
+    Com_Memset(&tw, 0, sizeof(tw));
+    tw.trace.fraction = trace->fraction;
 
-    const float *const traceMins =
-        mins != NULL ? mins : vec3_origin;
-    const float *const traceMaxs =
-        maxs != NULL ? maxs : vec3_origin;
+    if (!mins) {
+        mins = vec3_origin;
+    }
+    if (!maxs) {
+        maxs = vec3_origin;
+    }
 
-    for (int32_t axis = 0; axis < 3; ++axis) {
+    tw.contents = contentMask;
+
+    for (i = 0; i < 3; i++) {
         /* 0x427f3f..0x427fed: the centered offset and end remain in
          * x87 precision while their float copies are written.  The delta
          * subtracts the rounded centered start from the retained end. */
-        const WIDE_FLOAT offsetRaw =
-            ((WIDE_FLOAT)traceMins[axis] +
-             (WIDE_FLOAT)traceMaxs[axis]) *
-            0.5L;
-        traceWork.mins[axis] = (float)(
-            (WIDE_FLOAT)traceMins[axis] - offsetRaw);
-        traceWork.maxs[axis] = (float)(
-            (WIDE_FLOAT)traceMaxs[axis] - offsetRaw);
-        traceWork.start[axis] = (float)(
-            (WIDE_FLOAT)start[axis] + offsetRaw);
+        offsetRaw = ((WIDE_FLOAT)mins[i] + (WIDE_FLOAT)maxs[i]) * 0.5L;
+        tw.mins[i] = (float)((WIDE_FLOAT)mins[i] - offsetRaw);
+        tw.maxs[i] = (float)((WIDE_FLOAT)maxs[i] - offsetRaw);
+        tw.start[i] = (float)((WIDE_FLOAT)start[i] + offsetRaw);
 
-        const WIDE_FLOAT endRaw =
-            (WIDE_FLOAT)end[axis] + offsetRaw;
-        traceWork.end[axis] = (float)endRaw;
-        const WIDE_FLOAT deltaRaw =
-            endRaw - (WIDE_FLOAT)traceWork.start[axis];
-        traceWork.delta[axis] = (float)deltaRaw;
-        if (axis == 2)
+        endRaw = (WIDE_FLOAT)end[i] + offsetRaw;
+        tw.end[i] = (float)endRaw;
+        deltaRaw = endRaw - (WIDE_FLOAT)tw.start[i];
+        tw.delta[i] = (float)deltaRaw;
+        if (i == 2) {
             deltaZRaw = deltaRaw;
+        }
     }
     /* 0x427fed..0x428009: only the Z delta remains live after its float
      * store; the Y and X terms are reloaded from their rounded copies. */
-    traceWork.deltaLengthSquared = (float)(
-        deltaZRaw * (WIDE_FLOAT)traceWork.delta[2] +
-        (WIDE_FLOAT)traceWork.delta[1] *
-            (WIDE_FLOAT)traceWork.delta[1] +
-        (WIDE_FLOAT)traceWork.delta[0] *
-            (WIDE_FLOAT)traceWork.delta[0]);
+    tw.deltaLengthSquared = (float)(deltaZRaw * (WIDE_FLOAT)tw.delta[2] + (WIDE_FLOAT)tw.delta[1] * (WIDE_FLOAT)tw.delta[1]
+                                    + (WIDE_FLOAT)tw.delta[0] * (WIDE_FLOAT)tw.delta[0]);
 
-    if (sphere != NULL) {
+    if (sphere) {
         /* The original copies this complete 36-byte record as nine dwords.
          * A raw copy also permits transformed traces to leave the extents
          * unspecified: moving sphere traces replace them before use. */
-        memcpy(&traceWork.sphere, &sphere->sphere,
-               sizeof(traceWork.sphere));
-        memcpy(traceWork.sphereExtents,
-               sphere->extents,
-               sizeof(traceWork.sphereExtents));
+        memcpy(&tw.sphere, &sphere->sphere, sizeof(tw.sphere));
+        memcpy(tw.sphereExtents, sphere->extents, sizeof(tw.sphereExtents));
     } else {
-        traceWork.sphere.use = capsule;
-        traceWork.sphere.radius =
-            traceWork.maxs[2] <
-                    traceWork.maxs[0]
-                ? traceWork.maxs[2]
-                : traceWork.maxs[0];
-        traceWork.sphere.halfheight =
-            traceWork.maxs[2];
-        traceWork.sphere.offset[0] = 0.0f;
-        traceWork.sphere.offset[1] = 0.0f;
-        traceWork.sphere.offset[2] =
-            traceWork.maxs[2] -
-            traceWork.sphere.radius;
+        tw.sphere.use = capsule;
+        tw.sphere.radius = tw.maxs[2] < tw.maxs[0] ? tw.maxs[2] : tw.maxs[0];
+        tw.sphere.halfheight = tw.maxs[2];
+        tw.sphere.offset[0] = 0.0f;
+        tw.sphere.offset[1] = 0.0f;
+        tw.sphere.offset[2] = tw.maxs[2] - tw.sphere.radius;
     }
 
     /* 0x428087..0x4280af leaves this raw sum on the x87 stack until the
      * moving-trace point test at 0x4283fd..0x428417. */
-    const WIDE_FLOAT maxsSumRaw =
-        ((WIDE_FLOAT)traceWork.maxs[1] +
-         (WIDE_FLOAT)traceWork.maxs[2]) +
-        (WIDE_FLOAT)traceWork.maxs[0];
-    traceWork.maxsSum = (float)maxsSumRaw;
-    traceWork.contents = contentMask;
+    maxsSumRaw = ((WIDE_FLOAT)tw.maxs[1] + (WIDE_FLOAT)tw.maxs[2]) + (WIDE_FLOAT)tw.maxs[0];
+    tw.maxsSum = (float)maxsSumRaw;
 
-    traceWork.offsets[0][0] =
-        traceWork.mins[0];
-    traceWork.offsets[0][1] =
-        traceWork.mins[1];
-    traceWork.offsets[0][2] =
-        traceWork.mins[2];
-    traceWork.offsets[1][0] =
-        traceWork.maxs[0];
-    traceWork.offsets[1][1] =
-        traceWork.mins[1];
-    traceWork.offsets[1][2] =
-        traceWork.mins[2];
-    traceWork.offsets[2][0] =
-        traceWork.mins[0];
-    traceWork.offsets[2][1] =
-        traceWork.maxs[1];
-    traceWork.offsets[2][2] =
-        traceWork.mins[2];
-    traceWork.offsets[3][0] =
-        traceWork.maxs[0];
-    traceWork.offsets[3][1] =
-        traceWork.maxs[1];
-    traceWork.offsets[3][2] =
-        traceWork.mins[2];
-    traceWork.offsets[4][0] =
-        traceWork.mins[0];
-    traceWork.offsets[4][1] =
-        traceWork.mins[1];
-    traceWork.offsets[4][2] =
-        traceWork.maxs[2];
-    traceWork.offsets[5][0] =
-        traceWork.maxs[0];
-    traceWork.offsets[5][1] =
-        traceWork.mins[1];
-    traceWork.offsets[5][2] =
-        traceWork.maxs[2];
-    traceWork.offsets[6][0] =
-        traceWork.mins[0];
-    traceWork.offsets[6][1] =
-        traceWork.maxs[1];
-    traceWork.offsets[6][2] =
-        traceWork.maxs[2];
-    traceWork.offsets[7][0] =
-        traceWork.maxs[0];
-    traceWork.offsets[7][1] =
-        traceWork.maxs[1];
-    traceWork.offsets[7][2] =
-        traceWork.maxs[2];
+    tw.offsets[0][0] = tw.mins[0];
+    tw.offsets[0][1] = tw.mins[1];
+    tw.offsets[0][2] = tw.mins[2];
 
-    if (traceWork.sphere.use != qfalse) {
-        for (int32_t axis = 0; axis < 3; ++axis) {
-            const float sphereOffset =
-                fabsf(traceWork.sphere.offset[axis]);
+    tw.offsets[1][0] = tw.maxs[0];
+    tw.offsets[1][1] = tw.mins[1];
+    tw.offsets[1][2] = tw.mins[2];
+
+    tw.offsets[2][0] = tw.mins[0];
+    tw.offsets[2][1] = tw.maxs[1];
+    tw.offsets[2][2] = tw.mins[2];
+
+    tw.offsets[3][0] = tw.maxs[0];
+    tw.offsets[3][1] = tw.maxs[1];
+    tw.offsets[3][2] = tw.mins[2];
+
+    tw.offsets[4][0] = tw.mins[0];
+    tw.offsets[4][1] = tw.mins[1];
+    tw.offsets[4][2] = tw.maxs[2];
+
+    tw.offsets[5][0] = tw.maxs[0];
+    tw.offsets[5][1] = tw.mins[1];
+    tw.offsets[5][2] = tw.maxs[2];
+
+    tw.offsets[6][0] = tw.mins[0];
+    tw.offsets[6][1] = tw.maxs[1];
+    tw.offsets[6][2] = tw.maxs[2];
+
+    tw.offsets[7][0] = tw.maxs[0];
+    tw.offsets[7][1] = tw.maxs[1];
+    tw.offsets[7][2] = tw.maxs[2];
+
+    if (tw.sphere.use) {
+        for (i = 0; i < 3; i++) {
+            sphereOffset = fabsf(tw.sphere.offset[i]);
             /* 0x428194..0x428289: each bound keeps the offset sum or
              * difference in x87 precision until its single binary32 store. */
-            if (traceWork.start[axis] <
-                traceWork.end[axis]) {
-                traceWork.bounds[0][axis] = (float)(((WIDE_FLOAT)traceWork.start[axis] - sphereOffset) - traceWork.sphere.radius);
-                traceWork.bounds[1][axis] = (float)(((WIDE_FLOAT)traceWork.end[axis] + sphereOffset) + traceWork.sphere.radius);
+            if (tw.start[i] < tw.end[i]) {
+                tw.bounds[0][i] = (float)(((WIDE_FLOAT)tw.start[i] - sphereOffset) - tw.sphere.radius);
+                tw.bounds[1][i] = (float)(((WIDE_FLOAT)tw.end[i] + sphereOffset) + tw.sphere.radius);
             } else {
-                traceWork.bounds[0][axis] = (float)(((WIDE_FLOAT)traceWork.end[axis] - sphereOffset) - traceWork.sphere.radius);
-                traceWork.bounds[1][axis] = (float)(((WIDE_FLOAT)traceWork.start[axis] + sphereOffset) + traceWork.sphere.radius);
+                tw.bounds[0][i] = (float)(((WIDE_FLOAT)tw.end[i] - sphereOffset) - tw.sphere.radius);
+                tw.bounds[1][i] = (float)(((WIDE_FLOAT)tw.start[i] + sphereOffset) + tw.sphere.radius);
             }
         }
     } else {
-        for (int32_t axis = 0; axis < 3; ++axis) {
-            if (traceWork.start[axis] <
-                traceWork.end[axis]) {
-                traceWork.bounds[0][axis] =
-                    traceWork.start[axis] +
-                    traceWork.mins[axis];
-                traceWork.bounds[1][axis] =
-                    traceWork.end[axis] +
-                    traceWork.maxs[axis];
+        for (i = 0; i < 3; i++) {
+            if (tw.start[i] < tw.end[i]) {
+                tw.bounds[0][i] = tw.start[i] + tw.mins[i];
+                tw.bounds[1][i] = tw.end[i] + tw.maxs[i];
             } else {
-                traceWork.bounds[0][axis] =
-                    traceWork.end[axis] +
-                    traceWork.mins[axis];
-                traceWork.bounds[1][axis] =
-                    traceWork.start[axis] +
-                    traceWork.maxs[axis];
+                tw.bounds[0][i] = tw.end[i] + tw.mins[i];
+                tw.bounds[1][i] = tw.start[i] + tw.maxs[i];
             }
         }
     }
 
-    if (start[0] == end[0] &&
-        start[1] == end[1] &&
-        start[2] == end[2]) {
-        if (modelHandle == CM_WORLD_MODEL) {
-            CM_PositionTest(&traceWork);
-        } else if (
-            modelHandle ==
-            CM_TEMP_CAPSULE_MODEL_HANDLE) {
-            if ((cm_boxBrush->contents &
-                 contentMask) != 0) {
-                if (traceWork.sphere.use !=
-                    qfalse) {
-                    CM_TestCapsuleInCapsule(
-                        &traceWork);
-                } else {
-                    CM_TestBoundingBoxInCapsule(
-                        &traceWork);
+    if (start[0] == end[0] && start[1] == end[1] && start[2] == end[2]) {
+        if (modelHandle != CM_WORLD_MODEL) {
+            if (modelHandle == CM_TEMP_CAPSULE_MODEL_HANDLE) {
+                if (cm_boxBrush->contents & contentMask) {
+                    if (tw.sphere.use) {
+                        CM_TestCapsuleInCapsule(&tw);
+                    } else {
+                        CM_TestBoundingBoxInCapsule(&tw);
+                    }
                 }
+            } else {
+                CM_TestInLeaf(&tw, &cmod->leaf);
             }
         } else {
-            CM_TestInLeaf(
-                &traceWork,
-                &collisionModel->leaf);
+            CM_PositionTest(&tw);
         }
     } else {
-        traceWork.isPoint = maxsSumRaw == 0.0L;
+        tw.isPoint = maxsSumRaw == 0.0L;
 
-        if (traceWork.sphere.use != qfalse) {
-            for (int32_t axis = 0;
-                 axis < 3; ++axis) {
-                traceWork.sphereExtents[axis] =
-                    traceWork.sphere.radius +
-                    fabsf(
-                        traceWork.sphere
-                            .offset[axis]);
+        if (tw.sphere.use) {
+            for (i = 0; i < 3; i++) {
+                tw.sphereExtents[i] = tw.sphere.radius + fabsf(tw.sphere.offset[i]);
             }
         }
 
-        if (modelHandle == CM_WORLD_MODEL) {
-            CM_TraceThroughTree(
-                &traceWork, 0, 0.0f,
-                traceWork.trace.fraction,
-                traceWork.start, traceWork.end);
-        } else if (
-            modelHandle ==
-            CM_TEMP_CAPSULE_MODEL_HANDLE) {
-            if ((cm_boxBrush->contents &
-                 traceWork.contents) != 0) {
-                if (traceWork.sphere.use !=
-                    qfalse) {
-                    CM_TraceCapsuleThroughCapsule(
-                        &traceWork);
-                } else {
-                    CM_TraceBoundingBoxThroughCapsule(
-                        &traceWork);
+        if (modelHandle != CM_WORLD_MODEL) {
+            if (modelHandle == CM_TEMP_CAPSULE_MODEL_HANDLE) {
+                if (cm_boxBrush->contents & tw.contents) {
+                    if (tw.sphere.use) {
+                        CM_TraceCapsuleThroughCapsule(&tw);
+                    } else {
+                        CM_TraceBoundingBoxThroughCapsule(&tw);
+                    }
                 }
+            } else {
+                CM_TraceThroughLeaf(&tw, &cmod->leaf);
             }
         } else {
-            CM_TraceThroughLeaf(
-                &traceWork,
-                &collisionModel->leaf);
+            CM_TraceThroughTree(&tw, 0, 0.0f, tw.trace.fraction, tw.start, tw.end);
         }
     }
 
     /* 0x428505..0x428556: the delta-fraction product stays in x87
      * precision through the start addition and endpoint store. */
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        traceWork.trace.endpos[axis] = (float)((WIDE_FLOAT)traceWork.delta[axis] * traceWork.trace.fraction + start[axis]);
+    for (i = 0; i < 3; i++) {
+        tw.trace.endpos[i] = (float)((WIDE_FLOAT)tw.delta[i] * tw.trace.fraction + start[i]);
     }
-    *trace = traceWork.trace;
+    *trace = tw.trace;
 }
 
 /* Source: CoDUOMP.exe 0x00429b20..0x0042a175.

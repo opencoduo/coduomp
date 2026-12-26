@@ -24,23 +24,26 @@ void CreateRotationMatrix(const vec3_t angles, axis_t matrix)
 
 void RotatePoint(vec3_t point, const axis_t matrix)
 {
-    const WIDE_FLOAT x = (WIDE_FLOAT)point[0];
-    const WIDE_FLOAT y = (WIDE_FLOAT)point[1];
-    const WIDE_FLOAT z = (WIDE_FLOAT)point[2];
+    vec3_t tvec;
 
-    for (int32_t row = 0; row < 3; ++row) {
-        point[row] = (float)(
-            (z * (WIDE_FLOAT)matrix[row][2] +
-             y * (WIDE_FLOAT)matrix[row][1]) +
-            x * (WIDE_FLOAT)matrix[row][0]);
-    }
+    tvec[0] = point[0];
+    tvec[1] = point[1];
+    tvec[2] = point[2];
+    point[0] = (float)(((WIDE_FLOAT)tvec[2] * (WIDE_FLOAT)matrix[0][2] + (WIDE_FLOAT)tvec[1] * (WIDE_FLOAT)matrix[0][1])
+                       + (WIDE_FLOAT)tvec[0] * (WIDE_FLOAT)matrix[0][0]);
+    point[1] = (float)(((WIDE_FLOAT)tvec[2] * (WIDE_FLOAT)matrix[1][2] + (WIDE_FLOAT)tvec[1] * (WIDE_FLOAT)matrix[1][1])
+                       + (WIDE_FLOAT)tvec[0] * (WIDE_FLOAT)matrix[1][0]);
+    point[2] = (float)(((WIDE_FLOAT)tvec[2] * (WIDE_FLOAT)matrix[2][2] + (WIDE_FLOAT)tvec[1] * (WIDE_FLOAT)matrix[2][1])
+                       + (WIDE_FLOAT)tvec[0] * (WIDE_FLOAT)matrix[2][0]);
 }
 
-void TransposeMatrix(const axis_t input, axis_t output)
+void TransposeMatrix(const axis_t matrix, axis_t transpose)
 {
-    for (int32_t row = 0; row < 3; ++row) {
-        for (int32_t column = 0; column < 3; ++column) {
-            output[row][column] = input[column][row];
+    int32_t i, j;
+
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) {
+            transpose[i][j] = matrix[j][i];
         }
     }
 }

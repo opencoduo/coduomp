@@ -281,27 +281,26 @@ int32_t SV_PointSightTraceToEntity(cmPointSightTraceWork_t *work,
     return hit != 0 ? SV_SIGHT_TRACE_ENTITY_HIT : 0;
 }
 
-int32_t SV_PointContents(const vec3_t point, int32_t passEntityNum,
-                         int32_t contentMask)
+int32_t SV_PointContents(const vec3_t point, int32_t passEntityNum, int32_t contentMask)
 {
-    int32_t contents = CM_PointContents(point, 0);
-    int32_t entityList[MAX_GENTITIES];
-    const int32_t entityCount =
-        CM_AreaEntities(point, point, entityList, MAX_GENTITIES,
-                        contentMask);
+    int32_t touch[MAX_GENTITIES];
+    sharedEntity_t *hit;
+    int32_t i, num;
+    int32_t contents, c2;
+    int32_t clipHandle;
 
-    for (int32_t entityIndex = 0;
-         entityIndex < entityCount;
-         ++entityIndex) {
-        const int32_t entityNum = entityList[entityIndex];
-        if (entityNum == passEntityNum) {
+    contents = CM_PointContents(point, 0);
+
+    num = CM_AreaEntities(point, point, touch, MAX_GENTITIES, contentMask);
+
+    for (i = 0; i < num; i++) {
+        if (touch[i] == passEntityNum) {
             continue;
         }
-
-        sharedEntity_t *const gentity = SV_GentityNum(entityNum);
-        contents |= CM_TransformedPointContents(
-            point, SV_ClipHandleForEntity(gentity),
-            gentity->currentOrigin, gentity->currentAngles);
+        hit = SV_GentityNum(touch[i]);
+        clipHandle = SV_ClipHandleForEntity(hit);
+        c2 = CM_TransformedPointContents(point, clipHandle, hit->currentOrigin, hit->currentAngles);
+        contents |= c2;
     }
 
     return contents & contentMask;

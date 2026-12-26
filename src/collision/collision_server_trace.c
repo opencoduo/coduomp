@@ -28,148 +28,149 @@ enum {
  * separate client and dedicated-server ownership.
  */
 
-void SV_Trace(trace_t *trace, const vec3_t start,
-              const vec3_t mins, const vec3_t maxs, const vec3_t end,
-              int32_t passEntityNum, int32_t contentMask,
-              qboolean capsule, qboolean useDObj,
+void SV_Trace(trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end,
+              int32_t passEntityNum, int32_t contentMask, qboolean capsule, qboolean useDObj,
               const uint8_t *dobjTracePartState, qboolean locational)
 {
+    trace_t trace;
+    WIDE_FLOAT traceExtentRaw;
+
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (passEntityNum != ENTITYNUM_NONE &&
-        (passEntityNum < 0 || passEntityNum >= sv_numGentities ||
-         passEntityNum >= MAX_GENTITIES)) {
+        (passEntityNum < 0 || passEntityNum >= sv_numGentities || passEntityNum >= MAX_GENTITIES)) {
         passEntityNum = ENTITYNUM_NONE;
     }
 
-    const float *const traceMins = mins != NULL ? mins : vec3_origin;
-    const float *const traceMaxs = maxs != NULL ? maxs : vec3_origin;
-    trace_t worldTrace;
+    if (!mins) {
+        mins = vec3_origin;
+    }
+    if (!maxs) {
+        maxs = vec3_origin;
+    }
 
-    memset(&worldTrace, 0, sizeof(worldTrace));
-    worldTrace.fraction = 1.0f;
-    CM_BoxTrace(&worldTrace, start, end, traceMins, traceMaxs,
-                0, contentMask, capsule);
-    worldTrace.entityNum =
-        worldTrace.fraction == 1.0f ? ENTITYNUM_NONE : ENTITYNUM_WORLD;
-
-    if (worldTrace.fraction == 0.0f) {
-        *trace = worldTrace;
+    memset(&trace, 0, sizeof(trace));
+    trace.fraction = 1.0f;
+    CM_BoxTrace(&trace, start, end, mins, maxs, 0, contentMask, capsule);
+    trace.entityNum = trace.fraction != 1.0f ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
+    if (trace.fraction == 0.0f) {
+        *results = trace;
         return;
     }
 
-    if (locational != qfalse) {
-        CM_PointTraceStaticModels(&worldTrace, start, end, contentMask);
-        if (worldTrace.fraction == 0.0f) {
-            *trace = worldTrace;
+    if (locational) {
+        CM_PointTraceStaticModels(&trace, start, end, contentMask);
+        if (trace.fraction == 0.0f) {
+            *results = trace;
             return;
         }
     }
 
     /* Both originals evaluate one flat x87 chain, rather than three
      * separately rounded axis differences. */
-    const WIDE_FLOAT traceExtentRaw =
-        ((((WIDE_FLOAT)traceMaxs[0] - (WIDE_FLOAT)traceMins[0]) +
-          (WIDE_FLOAT)traceMaxs[1]) -
-         (WIDE_FLOAT)traceMins[1] + (WIDE_FLOAT)traceMaxs[2]) -
-        (WIDE_FLOAT)traceMins[2];
+    traceExtentRaw = ((((WIDE_FLOAT)maxs[0] - (WIDE_FLOAT)mins[0]) + (WIDE_FLOAT)maxs[1]) - (WIDE_FLOAT)mins[1]
+                      + (WIDE_FLOAT)maxs[2])
+        - (WIDE_FLOAT)mins[2];
     if (traceExtentRaw == 0.0L) {
-        cmPointTraceWork_t work;
+        cmPointTraceWork_t clip;
 
-        work.start[0] = start[0];
-        work.start[1] = start[1];
-        work.start[2] = start[2];
-        work.end[0] = end[0];
-        work.end[1] = end[1];
-        work.end[2] = end[2];
-        work.bestTrace = worldTrace;
-        work.passEntityNum = passEntityNum;
-        work.passOwnerNum = SV_TRACE_OWNER_NONE;
+        clip.bestTrace = trace;
+        clip.contentsMask = contentMask;
+        clip.start[0] = start[0];
+        clip.start[1] = start[1];
+        clip.start[2] = start[2];
+        clip.end[0] = end[0];
+        clip.end[1] = end[1];
+        clip.end[2] = end[2];
+        clip.passEntityNum = passEntityNum;
+        clip.useDObj = useDObj;
+        clip.dobjTracePartState = dobjTracePartState;
         if (passEntityNum != ENTITYNUM_NONE) {
-            const int32_t ownerNum =
-                SV_GentityNum(passEntityNum)->ownerNum;
-            if (ownerNum != ENTITYNUM_NONE) {
-                work.passOwnerNum = ownerNum;
+            clip.passOwnerNum = SV_GentityNum(passEntityNum)->ownerNum;
+            if (clip.passOwnerNum == ENTITYNUM_NONE) {
+                clip.passOwnerNum = SV_TRACE_OWNER_NONE;
             }
+        } else {
+            clip.passOwnerNum = SV_TRACE_OWNER_NONE;
         }
-        work.contentsMask = contentMask;
-        work.useDObj = useDObj;
-        work.dobjTracePartState = dobjTracePartState;
 
-        CM_PointTraceToEntities(&work);
-        *trace = work.bestTrace;
-        return;
-    }
+        CM_PointTraceToEntities(&clip);
+        *results = clip.bestTrace;
+    } else {
+        cmClipMoveWork_t clip;
+        WIDE_FLOAT halfXRaw;
+        float halfX;
+        WIDE_FLOAT halfYRaw;
+        float halfY;
+        float deltaZ;
+        WIDE_FLOAT halfZRaw;
+        float halfZ;
+        float centerX;
+        WIDE_FLOAT centerYRaw;
+        float centerZSum;
+        WIDE_FLOAT centerZRaw;
 
-    cmClipMoveWork_t work;
-    /* CoDUOMP.exe 0x00467d2f..0x00467f91 retains selected PC=53
-     * intermediates; the X half-size and Y/Z center paths are not the same
-     * sequence of binary32 spills used by the dedicated binary. */
-    const WIDE_FLOAT halfXRaw =
-        ((WIDE_FLOAT)traceMaxs[0] - (WIDE_FLOAT)traceMins[0]) * 0.5L;
-    const float halfX = (float)halfXRaw;
-    const WIDE_FLOAT halfYRaw =
-        ((WIDE_FLOAT)traceMaxs[1] - (WIDE_FLOAT)traceMins[1]) * 0.5L;
-    const float halfY = (float)halfYRaw;
-    const float deltaZ = (float)(
-        (WIDE_FLOAT)traceMaxs[2] - (WIDE_FLOAT)traceMins[2]);
-    const WIDE_FLOAT halfZRaw = (WIDE_FLOAT)deltaZ * 0.5L;
-    const float halfZ = (float)halfZRaw;
-    work.mins[0] = (float)-halfXRaw;
-    work.mins[1] = -halfY;
-    work.mins[2] = (float)-halfZRaw;
-    work.maxs[0] = halfX;
-    work.maxs[1] = halfY;
-    work.maxs[2] = halfZ;
-    /* Windows 0x00467ef3..0x00467f09 pads the stored binary32 X half-size and the
-     * x87-live Y half-size. */
-    work.expandedHalfSize[0] = (float)((WIDE_FLOAT)halfX + 1.0L);
-    work.expandedHalfSize[1] = (float)(halfYRaw + 1.0L);
-    work.expandedHalfSize[2] = (float)(halfZRaw + 1.0L);
-
-    const float centerX = (float)(
-        ((WIDE_FLOAT)traceMaxs[0] + (WIDE_FLOAT)traceMins[0]) * 0.5L);
-    const WIDE_FLOAT centerYRaw =
-        ((WIDE_FLOAT)traceMaxs[1] + (WIDE_FLOAT)traceMins[1]) * 0.5L;
-    const float centerZSum = (float)(
-        (WIDE_FLOAT)traceMaxs[2] + (WIDE_FLOAT)traceMins[2]);
-    const WIDE_FLOAT centerZRaw = (WIDE_FLOAT)centerZSum * 0.5L;
-    work.start[0] = start[0] + centerX;
-    work.start[1] = (float)((WIDE_FLOAT)start[1] + centerYRaw);
-    work.start[2] = (float)((WIDE_FLOAT)start[2] + centerZRaw);
-    work.end[0] = end[0] + centerX;
-    work.end[1] = (float)((WIDE_FLOAT)end[1] + centerYRaw);
-    work.end[2] = (float)((WIDE_FLOAT)end[2] + centerZRaw);
-
-    work.bestTrace = worldTrace;
-    work.passEntityNum = passEntityNum;
-    work.passOwnerNum = SV_TRACE_OWNER_NONE;
-    if (passEntityNum != ENTITYNUM_NONE) {
-        const int32_t ownerNum = SV_GentityNum(passEntityNum)->ownerNum;
-        if (ownerNum != ENTITYNUM_NONE) {
-            work.passOwnerNum = ownerNum;
+        clip.bestTrace = trace;
+        clip.contentsMask = contentMask;
+        clip.passEntityNum = passEntityNum;
+        clip.capsule = capsule;
+        if (passEntityNum != ENTITYNUM_NONE) {
+            clip.passOwnerNum = SV_GentityNum(passEntityNum)->ownerNum;
+            if (clip.passOwnerNum == ENTITYNUM_NONE) {
+                clip.passOwnerNum = SV_TRACE_OWNER_NONE;
+            }
+        } else {
+            clip.passOwnerNum = SV_TRACE_OWNER_NONE;
         }
+
+        /* CoDUOMP.exe 0x00467d2f..0x00467f91 retains selected PC=53
+         * intermediates; the X half-size and Y/Z center paths are not the same
+         * sequence of binary32 spills used by the dedicated binary. */
+        halfXRaw = ((WIDE_FLOAT)maxs[0] - (WIDE_FLOAT)mins[0]) * 0.5L;
+        halfX = (float)halfXRaw;
+        halfYRaw = ((WIDE_FLOAT)maxs[1] - (WIDE_FLOAT)mins[1]) * 0.5L;
+        halfY = (float)halfYRaw;
+        deltaZ = (float)((WIDE_FLOAT)maxs[2] - (WIDE_FLOAT)mins[2]);
+        halfZRaw = (WIDE_FLOAT)deltaZ * 0.5L;
+        halfZ = (float)halfZRaw;
+        clip.mins[0] = (float)-halfXRaw;
+        clip.mins[1] = -halfY;
+        clip.mins[2] = (float)-halfZRaw;
+        clip.maxs[0] = halfX;
+        clip.maxs[1] = halfY;
+        clip.maxs[2] = halfZ;
+        /* Windows 0x00467ef3..0x00467f09 pads the stored binary32 X half-size and the
+         * x87-live Y half-size. */
+        clip.expandedHalfSize[0] = (float)((WIDE_FLOAT)halfX + 1.0L);
+        clip.expandedHalfSize[1] = (float)(halfYRaw + 1.0L);
+        clip.expandedHalfSize[2] = (float)(halfZRaw + 1.0L);
+
+        centerX = (float)(((WIDE_FLOAT)maxs[0] + (WIDE_FLOAT)mins[0]) * 0.5L);
+        centerYRaw = ((WIDE_FLOAT)maxs[1] + (WIDE_FLOAT)mins[1]) * 0.5L;
+        centerZSum = (float)((WIDE_FLOAT)maxs[2] + (WIDE_FLOAT)mins[2]);
+        centerZRaw = (WIDE_FLOAT)centerZSum * 0.5L;
+        clip.start[0] = start[0] + centerX;
+        clip.start[1] = (float)((WIDE_FLOAT)start[1] + centerYRaw);
+        clip.start[2] = (float)((WIDE_FLOAT)start[2] + centerZRaw);
+        clip.end[0] = end[0] + centerX;
+        clip.end[1] = (float)((WIDE_FLOAT)end[1] + centerYRaw);
+        clip.end[2] = (float)((WIDE_FLOAT)end[2] + centerZRaw);
+
+        CM_ClipMoveToEntities(&clip);
+
+        if (clip.bestTrace.fraction < trace.fraction) {
+            /* Windows retains the X/Y deltas; Z and all Linux deltas are rounded
+             * to binary32 before interpolation.  Windows 0x00467fe2..0x00467fed
+             * keeps the Z product and sum live until the endpoint store. */
+            const WIDE_FLOAT deltaX = (WIDE_FLOAT)end[0] - (WIDE_FLOAT)start[0];
+            const WIDE_FLOAT deltaY = (WIDE_FLOAT)end[1] - (WIDE_FLOAT)start[1];
+            const float deltaZ = end[2] - start[2];
+            clip.bestTrace.endpos[0] = (float)(deltaX * (WIDE_FLOAT)clip.bestTrace.fraction + (WIDE_FLOAT)start[0]);
+            clip.bestTrace.endpos[1] = (float)(deltaY * (WIDE_FLOAT)clip.bestTrace.fraction + (WIDE_FLOAT)start[1]);
+            clip.bestTrace.endpos[2] = (float)((WIDE_FLOAT)deltaZ * (WIDE_FLOAT)clip.bestTrace.fraction
+                                               + (WIDE_FLOAT)start[2]);
+        }
+        *results = clip.bestTrace;
     }
-    work.contentsMask = contentMask;
-    work.capsule = capsule;
-
-    CM_ClipMoveToEntities(&work);
-
-    if (work.bestTrace.fraction < worldTrace.fraction) {
-        /* Windows retains the X/Y deltas; Z and all Linux deltas are rounded
-         * to binary32 before interpolation.  Windows 0x00467fe2..0x00467fed
-         * keeps the Z product and sum live until the endpoint store. */
-        const WIDE_FLOAT deltaX = (WIDE_FLOAT)end[0] - (WIDE_FLOAT)start[0];
-        const WIDE_FLOAT deltaY = (WIDE_FLOAT)end[1] - (WIDE_FLOAT)start[1];
-        const float deltaZ = end[2] - start[2];
-        work.bestTrace.endpos[0] = (float)(
-            deltaX * (WIDE_FLOAT)work.bestTrace.fraction + (WIDE_FLOAT)start[0]);
-        work.bestTrace.endpos[1] = (float)(
-            deltaY * (WIDE_FLOAT)work.bestTrace.fraction + (WIDE_FLOAT)start[1]);
-        work.bestTrace.endpos[2] = (float)(
-            (WIDE_FLOAT)deltaZ * (WIDE_FLOAT)work.bestTrace.fraction + (WIDE_FLOAT)start[2]);
-    }
-
-    *trace = work.bestTrace;
 }
 
 void SV_SightTrace(int32_t *traceResult, const vec3_t start,

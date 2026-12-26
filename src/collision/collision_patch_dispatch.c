@@ -23,34 +23,26 @@ extern dshader_t *cm_materials;
  * FCOMP for that last comparison while Linux uses quiet FUCOMPP; only that
  * floating-point status difference requires platform selection.
  */
-void CM_TraceThroughPatch(
-    traceWork_t *traceWork,
-    const collisionTerrainPatch_t *terrainPatch)
+void CM_TraceThroughPatch(traceWork_t *tw, const collisionTerrainPatch_t *patch)
 {
-    if (CM_TraceWorkIntersectsBounds(traceWork, terrainPatch->bounds[0],
-                                     terrainPatch->bounds[1]) == qfalse) {
+    float oldFrac;
+
+    if (!CM_TraceWorkIntersectsBounds(tw, patch->bounds[0], patch->bounds[1])) {
         return;
     }
 
-    const float savedFraction = traceWork->trace.fraction;
+    oldFrac = tw->trace.fraction;
 
-    if (terrainPatch->curveCollide != NULL) {
-        CM_TraceThroughPatchCollide(traceWork, terrainPatch->curveCollide);
+    if (patch->curveCollide) {
+        CM_TraceThroughPatchCollide(tw, patch->curveCollide);
     } else {
-        CM_TraceThroughTerrainCollide(traceWork,
-                                      terrainPatch->terrainCollide);
+        CM_TraceThroughTerrainCollide(tw, patch->terrainCollide);
     }
 
-    const qboolean closer =
-        traceWork->trace.fraction < savedFraction ? qtrue : qfalse;
-
-    if (closer != qfalse) {
-        dshader_t *const material =
-            &cm_materials[terrainPatch->materialIndex];
-
-        traceWork->trace.surfaceFlags = material->surfaceFlags;
-        traceWork->trace.contents = terrainPatch->contents;
-        traceWork->trace.material = material->shader;
+    if (tw->trace.fraction < oldFrac) {
+        tw->trace.surfaceFlags = cm_materials[patch->materialIndex].surfaceFlags;
+        tw->trace.contents = patch->contents;
+        tw->trace.material = cm_materials[patch->materialIndex].shader;
     }
 }
 

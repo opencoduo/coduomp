@@ -36,9 +36,10 @@ int32_t SV_ClipHandleForEntity(const sharedEntity_t *entity)
         return CM_InlineModel(entity->entityState.index);
     }
 
-    return CM_TempBoxModel(
-        entity->mins, entity->maxs, entity->contents,
-        (entity->svFlags & SVF_CAPSULE) != 0 ? qtrue : qfalse);
+    if (entity->svFlags & SVF_CAPSULE) {
+        return CM_TempBoxModel(entity->mins, entity->maxs, entity->contents, qtrue);
+    }
+    return CM_TempBoxModel(entity->mins, entity->maxs, entity->contents, qfalse);
 }
 
 /*
@@ -102,164 +103,150 @@ void SnapAngles(vec3_t vector)
 void SV_LinkEntity(sharedEntity_t *entity)
 {
     int32_t leafs[SV_WORLD_LINK_LEAF_COUNT];
+    int32_t cluster;
+    int32_t numLeafs;
+    int32_t i, j, k;
+    int32_t area;
     int32_t lastLeaf;
-    int32_t leafIndex;
-    svEntity_t *const serverEntity = SV_SvEntityForGentity(entity);
-    const int32_t entityNum = entity->entityState.number;
+    float *origin;
+    float *angles;
+    svEntity_t *serverEntity;
+    DObj *dobj;
+    vec2_t mins;
+    vec2_t maxs;
+    vec3_t modelMins;
+    vec3_t modelMaxs;
+    float max;
 
-    if (entity->bmodel != qfalse) {
+    serverEntity = SV_SvEntityForGentity(entity);
+
+    if (entity->bmodel) {
         entity->entityState.solid = SOLID_BMODEL;
-    } else if ((entity->contents & (CONTENTS_SOLID | CONTENTS_BODY)) == 0) {
-        entity->entityState.solid = 0;
-    } else {
+    } else if (entity->contents & (CONTENTS_SOLID | CONTENTS_BODY)) {
         /* Windows consumes the low dword of `_ftol2`'s signed-qword result;
          * Linux stores a signed dword under a temporary truncate control word.
          * The shared adapter preserves the Windows invalid result.
          * These three operation graphs contain only exact float/integer
          * widening and addition/subtraction before the conversion. */
-        int32_t x = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)entity->maxs[0]);
-        int32_t zDown = coduo_fp_to_i32_extended(
-            1.0L - (WIDE_FLOAT)entity->mins[2]);
-        int32_t zUp = coduo_fp_to_i32_extended(
-            (WIDE_FLOAT)entity->maxs[2] + 32.0L);
-
-        if (x < SV_WORLD_SOLID_COMPONENT_MIN) {
-            x = SV_WORLD_SOLID_COMPONENT_MIN;
-        } else if (x > SV_WORLD_SOLID_COMPONENT_MAX) {
-            x = SV_WORLD_SOLID_COMPONENT_MAX;
+        i = coduo_fp_to_i32_extended((WIDE_FLOAT)entity->maxs[0]);
+        if (i < SV_WORLD_SOLID_COMPONENT_MIN) {
+            i = SV_WORLD_SOLID_COMPONENT_MIN;
         }
-        if (zDown < SV_WORLD_SOLID_COMPONENT_MIN) {
-            zDown = SV_WORLD_SOLID_COMPONENT_MIN;
-        } else if (zDown > SV_WORLD_SOLID_COMPONENT_MAX) {
-            zDown = SV_WORLD_SOLID_COMPONENT_MAX;
-        }
-        if (zUp < SV_WORLD_SOLID_COMPONENT_MIN) {
-            zUp = SV_WORLD_SOLID_COMPONENT_MIN;
-        } else if (zUp > SV_WORLD_SOLID_COMPONENT_MAX) {
-            zUp = SV_WORLD_SOLID_COMPONENT_MAX;
+        if (i > SV_WORLD_SOLID_COMPONENT_MAX) {
+            i = SV_WORLD_SOLID_COMPONENT_MAX;
         }
 
-        entity->entityState.solid =
-            x | (zDown << SV_WORLD_SOLID_ZDOWN_SHIFT) |
-            (zUp << SV_WORLD_SOLID_ZUP_SHIFT);
+        j = coduo_fp_to_i32_extended(1.0L - (WIDE_FLOAT)entity->mins[2]);
+        if (j < SV_WORLD_SOLID_COMPONENT_MIN) {
+            j = SV_WORLD_SOLID_COMPONENT_MIN;
+        }
+        if (j > SV_WORLD_SOLID_COMPONENT_MAX) {
+            j = SV_WORLD_SOLID_COMPONENT_MAX;
+        }
+
+        k = coduo_fp_to_i32_extended((WIDE_FLOAT)entity->maxs[2] + 32.0L);
+        if (k < SV_WORLD_SOLID_COMPONENT_MIN) {
+            k = SV_WORLD_SOLID_COMPONENT_MIN;
+        }
+        if (k > SV_WORLD_SOLID_COMPONENT_MAX) {
+            k = SV_WORLD_SOLID_COMPONENT_MAX;
+        }
+        entity->entityState.solid = (k << SV_WORLD_SOLID_ZUP_SHIFT) | (j << SV_WORLD_SOLID_ZDOWN_SHIFT) | i;
+    } else {
+        entity->entityState.solid = 0;
     }
 
     SnapAngles(entity->currentAngles);
 
-    if (entity->bmodel == qfalse ||
-        (entity->currentAngles[0] == 0.0f &&
-         entity->currentAngles[1] == 0.0f &&
-         entity->currentAngles[2] == 0.0f)) {
-        for (int32_t axis = 0; axis < 3; ++axis) {
-            entity->absMin[axis] =
-                entity->currentOrigin[axis] + entity->mins[axis];
-            entity->absMax[axis] =
-                entity->currentOrigin[axis] + entity->maxs[axis];
+    angles = entity->currentAngles;
+    origin = entity->currentOrigin;
+
+    if (entity->bmodel && (angles[0] != 0.0f || angles[1] != 0.0f || angles[2] != 0.0f)) {
+        max = RadiusFromBounds(entity->mins, entity->maxs);
+        for (i = 0; i < 3; i++) {
+            entity->absMin[i] = origin[i] - max;
+            entity->absMax[i] = origin[i] + max;
         }
     } else {
-        const float radius = RadiusFromBounds(entity->mins, entity->maxs);
-        for (int32_t axis = 0; axis < 3; ++axis) {
-            entity->absMin[axis] = entity->currentOrigin[axis] - radius;
-            entity->absMax[axis] = entity->currentOrigin[axis] + radius;
+        for (i = 0; i < 3; i++) {
+            entity->absMin[i] = origin[i] + entity->mins[i];
+            entity->absMax[i] = origin[i] + entity->maxs[i];
         }
     }
 
-    for (int32_t axis = 0; axis < 3; ++axis) {
-        entity->absMin[axis] -= 1.0f;
-        entity->absMax[axis] += 1.0f;
-    }
+    entity->absMin[0] -= 1.0f;
+    entity->absMin[1] -= 1.0f;
+    entity->absMin[2] -= 1.0f;
+    entity->absMax[0] += 1.0f;
+    entity->absMax[1] += 1.0f;
+    entity->absMax[2] += 1.0f;
 
     serverEntity->numClusters = 0;
     serverEntity->lastCluster = 0;
     serverEntity->areaNum = -1;
     serverEntity->areaNum2 = -1;
 
-    const int32_t leafCount = CM_BoxLeafnums(
-        entity->absMin, entity->absMax, leafs,
-        SV_WORLD_LINK_LEAF_COUNT, &lastLeaf);
-    if (leafCount == 0) {
+    numLeafs = CM_BoxLeafnums(entity->absMin, entity->absMax, leafs, SV_WORLD_LINK_LEAF_COUNT, &lastLeaf);
+    if (!numLeafs) {
         CM_UnlinkEntity(serverEntity);
         return;
     }
 
-    for (leafIndex = 0; leafIndex < leafCount; ++leafIndex) {
-        const int32_t area = CM_LeafArea(leafs[leafIndex]);
-
-        if (area == -1) {
-            continue;
+    for (i = 0; i < numLeafs; i++) {
+        area = CM_LeafArea(leafs[i]);
+        if (area != -1) {
+            if (serverEntity->areaNum != -1 && serverEntity->areaNum != area) {
+                if (serverEntity->areaNum2 != -1 && serverEntity->areaNum2 != area && sv.state == SS_LOADING) {
+                    Com_DPrintf("Object %i touching 3 areas at %f %f %f\n", entity->entityState.number, (double)entity->absMin[0],
+                                (double)entity->absMin[1], (double)entity->absMin[2]);
+                }
+                serverEntity->areaNum2 = area;
+            } else {
+                serverEntity->areaNum = area;
+            }
         }
-        if (serverEntity->areaNum == -1 ||
-            serverEntity->areaNum == area) {
-            serverEntity->areaNum = area;
-            continue;
-        }
-        if (serverEntity->areaNum2 != -1 &&
-            serverEntity->areaNum2 != area &&
-            sv.state == SS_LOADING) {
-            Com_DPrintf("Object %i touching 3 areas at %f %f %f\n",
-                        entityNum,
-                        (double)entity->absMin[0],
-                        (double)entity->absMin[1],
-                        (double)entity->absMin[2]);
-        }
-        serverEntity->areaNum2 = area;
     }
 
     serverEntity->numClusters = 0;
-    for (leafIndex = 0; leafIndex < leafCount; ++leafIndex) {
-        const int32_t cluster = CM_LeafCluster(leafs[leafIndex]);
-
-        if (cluster == -1) {
-            continue;
-        }
-        serverEntity->clusterNums[serverEntity->numClusters] = cluster;
-        ++serverEntity->numClusters;
-        if (serverEntity->numClusters == MAX_ENT_CLUSTERS) {
-            break;
+    for (i = 0; i < numLeafs; i++) {
+        cluster = CM_LeafCluster(leafs[i]);
+        if (cluster != -1) {
+            serverEntity->clusterNums[serverEntity->numClusters] = cluster;
+            serverEntity->numClusters++;
+            if (serverEntity->numClusters == MAX_ENT_CLUSTERS) {
+                break;
+            }
         }
     }
 
-    if (leafIndex != leafCount) {
+    if (i != numLeafs) {
         serverEntity->lastCluster = CM_LeafCluster(lastLeaf);
     }
 
     entity->linked = qtrue;
-    if (entity->contents == 0) {
+
+    if (!entity->contents) {
         CM_UnlinkEntity(serverEntity);
         return;
     }
 
-    DObj *const dobj = Com_GetServerDObj(entityNum);
-    if (dobj != NULL &&
-        (entity->svFlags & SVF_DOBJ_BOUNDS_MASK) != 0U) {
-        vec2_t linkMins;
-        vec2_t linkMaxs;
-
-        if ((entity->svFlags & SVF_DOBJ_USE_DEFAULT_BOUNDS) != 0U) {
-            for (int32_t axis = 0; axis < 2; ++axis) {
-                linkMins[axis] = entity->currentOrigin[axis] +
-                                 sv_defaultEntityClipMins[axis];
-                linkMaxs[axis] = entity->currentOrigin[axis] +
-                                 sv_defaultEntityClipMaxs[axis];
-            }
+    dobj = Com_GetServerDObj(entity->entityState.number);
+    if (dobj && (entity->svFlags & SVF_DOBJ_BOUNDS_MASK)) {
+        if (entity->svFlags & SVF_DOBJ_USE_DEFAULT_BOUNDS) {
+            mins[0] = origin[0] + sv_defaultEntityClipMins[0];
+            mins[1] = origin[1] + sv_defaultEntityClipMins[1];
+            maxs[0] = origin[0] + sv_defaultEntityClipMaxs[0];
+            maxs[1] = origin[1] + sv_defaultEntityClipMaxs[1];
         } else {
-            vec3_t modelMins;
-            vec3_t modelMaxs;
-
             DObjGetBounds(dobj, modelMins, modelMaxs);
-            for (int32_t axis = 0; axis < 2; ++axis) {
-                linkMins[axis] =
-                    entity->currentOrigin[axis] + modelMins[axis];
-                linkMaxs[axis] =
-                    entity->currentOrigin[axis] + modelMaxs[axis];
-            }
+            mins[0] = origin[0] + modelMins[0];
+            mins[1] = origin[1] + modelMins[1];
+            maxs[0] = origin[0] + modelMaxs[0];
+            maxs[1] = origin[1] + modelMaxs[1];
         }
-
-        CM_LinkEntity(serverEntity, linkMins, linkMaxs);
+        CM_LinkEntity(serverEntity, mins, maxs);
         return;
     }
 
-    CM_LinkEntity(
-        serverEntity, entity->absMin, entity->absMax);
+    CM_LinkEntity(serverEntity, entity->absMin, entity->absMax);
 }

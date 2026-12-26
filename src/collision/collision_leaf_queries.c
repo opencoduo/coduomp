@@ -18,19 +18,19 @@ extern int32_t cm_checkcount;
 
 void CM_StoreLeafs(cmLeafQueryWork_t *work, int32_t nodeNum)
 {
-    const int32_t leafNum = -1 - nodeNum;
-    int32_t *const leafNums = work->items;
+    int32_t leafNum;
+
+    leafNum = -1 - nodeNum;
 
     if (cm_leafs[leafNum].cluster != -1) {
         work->lastLeaf = leafNum;
     }
 
-    if (work->count < work->maxCount) {
-        leafNums[work->count] = leafNum;
-        work->count++;
-    } else {
+    if (work->count >= work->maxCount) {
         work->overflowed = qtrue;
+        return;
     }
+    ((int32_t *)work->items)[work->count++] = leafNum;
 }
 
 void CM_StoreLeafBrushes(cmLeafQueryWork_t *work, int32_t nodeNum)
@@ -73,11 +73,19 @@ void CM_StoreLeafBrushes(cmLeafQueryWork_t *work, int32_t nodeNum)
 
 void CM_BoxLeafnums_r(cmLeafQueryWork_t *work, int32_t nodeNum)
 {
-    while (nodeNum >= 0) {
-        const collisionNode_t *const node = &cm_nodes[nodeNum];
-        const int32_t side =
-            BoxOnPlaneSide(work->mins, work->maxs, node->plane);
+    const cplane_t *plane;
+    const collisionNode_t *node;
+    int32_t side;
 
+    while (1) {
+        if (nodeNum < 0) {
+            work->storeLeafs(work, nodeNum);
+            return;
+        }
+
+        node = &cm_nodes[nodeNum];
+        plane = node->plane;
+        side = BoxOnPlaneSide(work->mins, work->maxs, plane);
         if (side == BOX_ON_PLANE_SIDE_FRONT) {
             nodeNum = node->children[0];
         } else if (side == BOX_ON_PLANE_SIDE_BACK) {
@@ -87,8 +95,6 @@ void CM_BoxLeafnums_r(cmLeafQueryWork_t *work, int32_t nodeNum)
             nodeNum = node->children[1];
         }
     }
-
-    work->storeLeafs(work, nodeNum);
 }
 
 int32_t CM_BoxLeafnums(const vec3_t mins, const vec3_t maxs,
@@ -114,23 +120,25 @@ int32_t CM_BoxLeafnums(const vec3_t mins, const vec3_t maxs,
     return work.count;
 }
 
-int32_t CM_BoxBrushes(const vec3_t mins, const vec3_t maxs,
-                      collisionBrush_t **brushes, int32_t maxCount)
+int32_t CM_BoxBrushes(const vec3_t mins, const vec3_t maxs, collisionBrush_t **brushes, int32_t maxCount)
 {
     cmLeafQueryWork_t work;
+    int32_t axis;
 
     cm_checkcount++;
-    work.count = 0;
-    work.maxCount = maxCount;
-    work.overflowed = qfalse;
-    work.items = brushes;
-    for (int32_t axis = 0; axis < 3; ++axis) {
+
+    for (axis = 0; axis < 3; ++axis) {
         work.mins[axis] = mins[axis];
         work.maxs[axis] = maxs[axis];
     }
-    work.lastLeaf = 0;
+    work.count = 0;
+    work.maxCount = maxCount;
+    work.items = brushes;
     work.storeLeafs = CM_StoreLeafBrushes;
+    work.lastLeaf = 0;
+    work.overflowed = qfalse;
 
     CM_BoxLeafnums_r(&work, 0);
+
     return work.count;
 }

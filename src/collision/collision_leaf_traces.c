@@ -32,79 +32,76 @@ extern cvar_t *cm_noCurves;
  * source keeps those already-shared boundaries explicit without changing the
  * data flow.
  */
-void CM_TestInLeaf(traceWork_t *traceWork,
-                   const collisionLeaf_t *leaf)
+void CM_TestInLeaf(traceWork_t *tw, const collisionLeaf_t *leaf)
 {
-    for (int32_t leafBrushIndex = 0;
-         leafBrushIndex < (int32_t)leaf->numLeafBrushes;
-         ++leafBrushIndex) {
-        const int32_t brushIndex =
-            cm_leafbrushes[leaf->firstLeafBrush + leafBrushIndex];
-        collisionBrush_t *const brush = &cm_brushes[brushIndex];
+    int32_t k;
+    int32_t brushnum;
+    collisionBrush_t *b;
+    collisionTerrainPatch_t *patch;
 
-        if (brush->checkcount == cm_checkcount) {
+    for (k = 0; k < leaf->numLeafBrushes; k++) {
+        brushnum = cm_leafbrushes[leaf->firstLeafBrush + k];
+        b = &cm_brushes[brushnum];
+        if (b->checkcount == cm_checkcount) {
             continue;
         }
-        brush->checkcount = cm_checkcount;
+        b->checkcount = cm_checkcount;
 
-        if ((traceWork->contents & brush->contents) == 0) {
+        if (!(b->contents & tw->contents)) {
             continue;
         }
 
-        CM_TestBoxInBrush(traceWork, brush);
-        if (traceWork->trace.allsolid != qfalse) {
+        CM_TestBoxInBrush(tw, b);
+        if (tw->trace.allsolid) {
             return;
         }
     }
 
-    if (cm_noCurves->integer != 0) {
+    if (cm_noCurves->integer) {
         return;
     }
 
-    for (int32_t leafSurfaceIndex = 0;
-         leafSurfaceIndex < (int32_t)leaf->numLeafTerrainPatches;
-         ++leafSurfaceIndex) {
-        const int32_t terrainPatchIndex =
-            cm_leafsurfaces[leaf->firstLeafTerrainPatch + leafSurfaceIndex];
-        collisionTerrainPatch_t *const terrainPatch =
-            &cm_terrainPatches[terrainPatchIndex];
-
-        if (terrainPatch->checkcount == cm_checkcount) {
+    for (k = 0; k < leaf->numLeafTerrainPatches; k++) {
+        patch = &cm_terrainPatches[cm_leafsurfaces[leaf->firstLeafTerrainPatch + k]];
+        if (patch->checkcount == cm_checkcount) {
             continue;
         }
-        terrainPatch->checkcount = cm_checkcount;
+        patch->checkcount = cm_checkcount;
 
-        if ((traceWork->contents & terrainPatch->contents) == 0) {
+        if (!(patch->contents & tw->contents)) {
             continue;
         }
 
-        qboolean hit;
-        if (terrainPatch->curveCollide != NULL) {
-            hit = CM_PositionTestInPatchCollide(
-                traceWork, terrainPatch->curveCollide);
+        if (patch->curveCollide) {
+            if (CM_PositionTestInPatchCollide(tw, patch->curveCollide)) {
+                tw->trace.allsolid = qtrue;
+                tw->trace.startsolid = qtrue;
+                tw->trace.fraction = 0.0f;
+                return;
+            }
         } else {
-            hit = CM_PositionTestInTerrainCollide(
-                traceWork, terrainPatch->terrainCollide);
-        }
-
-        if (hit != qfalse) {
-            traceWork->trace.allsolid = qtrue;
-            traceWork->trace.startsolid = qtrue;
-            traceWork->trace.fraction = 0.0f;
-            return;
+            if (CM_PositionTestInTerrainCollide(tw, patch->terrainCollide)) {
+                tw->trace.allsolid = qtrue;
+                tw->trace.startsolid = qtrue;
+                tw->trace.fraction = 0.0f;
+                return;
+            }
         }
     }
 }
 
-void CM_TraceThroughLeaf(traceWork_t *traceWork,
-                         const collisionLeaf_t *leaf)
+void CM_TraceThroughLeaf(traceWork_t *traceWork, const collisionLeaf_t *leaf)
 {
-    for (int32_t leafBrushIndex = 0;
-         leafBrushIndex < (int32_t)leaf->numLeafBrushes;
-         ++leafBrushIndex) {
-        const int32_t brushIndex =
-            cm_leafbrushes[leaf->firstLeafBrush + leafBrushIndex];
-        collisionBrush_t *const brush = &cm_brushes[brushIndex];
+    int32_t leafBrushIndex;
+    int32_t leafSurfaceIndex;
+    int32_t brushIndex;
+    collisionBrush_t *brush;
+    int32_t terrainPatchIndex;
+    collisionTerrainPatch_t *terrainPatch;
+
+    for (leafBrushIndex = 0; leafBrushIndex < leaf->numLeafBrushes; ++leafBrushIndex) {
+        brushIndex = cm_leafbrushes[leaf->firstLeafBrush + leafBrushIndex];
+        brush = &cm_brushes[brushIndex];
 
         if (brush->checkcount == cm_checkcount) {
             continue;
@@ -125,13 +122,9 @@ void CM_TraceThroughLeaf(traceWork_t *traceWork,
         return;
     }
 
-    for (int32_t leafSurfaceIndex = 0;
-         leafSurfaceIndex < (int32_t)leaf->numLeafTerrainPatches;
-         ++leafSurfaceIndex) {
-        const int32_t terrainPatchIndex =
-            cm_leafsurfaces[leaf->firstLeafTerrainPatch + leafSurfaceIndex];
-        collisionTerrainPatch_t *const terrainPatch =
-            &cm_terrainPatches[terrainPatchIndex];
+    for (leafSurfaceIndex = 0; leafSurfaceIndex < leaf->numLeafTerrainPatches; ++leafSurfaceIndex) {
+        terrainPatchIndex = cm_leafsurfaces[leaf->firstLeafTerrainPatch + leafSurfaceIndex];
+        terrainPatch = &cm_terrainPatches[terrainPatchIndex];
 
         if (terrainPatch->checkcount == cm_checkcount) {
             continue;
