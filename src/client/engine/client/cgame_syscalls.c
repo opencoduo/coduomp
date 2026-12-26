@@ -506,6 +506,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         re.RegisterFont(CG_STRING(1), CG_INT(2),
                                      CG_PTR(fontInfo_t, 3),
                                      CG_INT(4));
+        /* fall through */
     case CG_R_REGISTERSHADER:
         return re.RegisterShaderNoMip(CG_STRING(1),
                                                     CG_INT(2));
