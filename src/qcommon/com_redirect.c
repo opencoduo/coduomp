@@ -23,8 +23,7 @@ char *rd_buffer;
 int32_t rd_buffersize;
 com_redirect_flush_t rd_flush;
 
-void Com_BeginRedirect(char *buffer, int32_t bufferSize,
-                       com_redirect_flush_t flush)
+void Com_BeginRedirect(char *buffer, int32_t bufferSize, com_redirect_flush_t flush)
 {
     if (buffer == NULL || bufferSize == 0 || flush == NULL) {
         return;

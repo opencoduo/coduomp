@@ -18,27 +18,27 @@ void Com_Printf(const char *format, ...);
  */
 void Com_TouchMemory(void)
 {
-    const uint32_t startTime = (uint32_t)Sys_Milliseconds();
-    const int32_t *const words = (const int32_t *)hunk_data;
-    uint32_t checksum = 0;
+    uint32_t start, end;
+    size_t i, j;
+    uint32_t sum;
 
-    const size_t lowStop = hunk.lowUsed >> HUNK_TOUCH_WORD_SHIFT;
-    for (size_t word = 0; word < lowStop;
-         word += HUNK_TOUCH_WORD_STRIDE) {
-        checksum += (uint32_t)words[word];
+    start = (uint32_t)Sys_Milliseconds();
+
+    sum = 0;
+
+    j = hunk.lowUsed >> HUNK_TOUCH_WORD_SHIFT;
+    for (i = 0; i < j; i += HUNK_TOUCH_WORD_STRIDE) {
+        sum += (uint32_t)((const int32_t *)hunk_data)[i];
     }
 
-    const size_t highStart =
-        (hunk.totalSize - hunk.highUsed) >> HUNK_TOUCH_WORD_SHIFT;
+    i = (hunk.totalSize - hunk.highUsed) >> HUNK_TOUCH_WORD_SHIFT;
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    const size_t highStop = hunk.highUsed >> HUNK_TOUCH_WORD_SHIFT;
-    for (size_t word = highStart; word < highStop;
-         word += HUNK_TOUCH_WORD_STRIDE) {
-        checksum += (uint32_t)words[word];
+    j = hunk.highUsed >> HUNK_TOUCH_WORD_SHIFT;
+    for (; i < j; i += HUNK_TOUCH_WORD_STRIDE) {
+        sum += (uint32_t)((const int32_t *)hunk_data)[i];
     }
 
-    const uint32_t elapsed =
-        (uint32_t)Sys_Milliseconds() - startTime;
-    Com_Printf("Com_TouchMemory: %i msec. Using sum: %d\n",
-               (int32_t)elapsed, (int32_t)checksum);
+    end = (uint32_t)Sys_Milliseconds();
+
+    Com_Printf("Com_TouchMemory: %i msec. Using sum: %d\n", (int32_t)(end - start), (int32_t)sum);
 }

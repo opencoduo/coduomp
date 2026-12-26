@@ -31,20 +31,20 @@ void Com_Printf(const char *format, ...);
  */
 void Com_RunAndTimeServerPacket(const netadr_t *from, msg_t *message)
 {
-    uint32_t startTime = 0;
+    uint32_t t1, t2, msec;
 
-    if (com_speeds->integer != 0) {
-        startTime = COM_EVENT_MILLISECONDS();
+    t1 = 0;
+    if (com_speeds->integer) {
+        t1 = COM_EVENT_MILLISECONDS();
     }
 
     SV_PacketEvent(*from, message);
 
-    if (com_speeds->integer != 0) {
-        const uint32_t elapsed =
-            COM_EVENT_MILLISECONDS() - startTime;
-
+    if (com_speeds->integer) {
+        t2 = COM_EVENT_MILLISECONDS();
+        msec = t2 - t1;
         if (com_speeds->integer == 3) {
-            Com_Printf("SV_PacketEvent time: %i\n", (int32_t)elapsed);
+            Com_Printf("SV_PacketEvent time: %i\n", (int32_t)msec);
         }
     }
 }
@@ -64,10 +64,11 @@ void Com_RunAndTimeServerPacket(const netadr_t *from, msg_t *message)
  */
 int32_t Com_EventLoop(void)
 {
+    sysEvent_t event;
+    netadr_t from;
     uint8_t messageBuffer[MAX_MSGLEN];
     msg_t message;
-    netadr_t from;
-    sysEvent_t event;
+    uint32_t packetLength;
 
     memset(messageBuffer, 0, sizeof(messageBuffer));
     MSG_Init(&message, messageBuffer, (int32_t)sizeof(messageBuffer));
@@ -75,96 +76,77 @@ int32_t Com_EventLoop(void)
     for (;;) {
         event = Com_GetEvent();
 
+        if (event.type == SE_NONE) {
+            while (NET_GetLoopPacket(NS_CLIENT, &from, &message)) {
+                COM_EVENT_DISPATCH_CLIENT_PACKET(from, message, event.time);
+            }
+
+            while (NET_GetLoopPacket(NS_SERVER, &from, &message)) {
+                if (com_sv_running->integer) {
+                    Com_RunAndTimeServerPacket(&from, &message);
+                }
+            }
+
+            return event.time;
+        }
+
         switch (event.type) {
+        default:
+            Com_Error(ERR_FATAL, "\x15" "Com_EventLoop: bad event type %i", event.type);
+            break;
         case SE_NONE:
             break;
-
         case SE_KEY:
             COM_EVENT_DISPATCH_KEY(event);
-            continue;
-
+            break;
         case SE_CHAR:
             COM_EVENT_DISPATCH_CHAR(event);
-            continue;
-
+            break;
         case SE_MOUSE:
             COM_EVENT_DISPATCH_MOUSE(event);
-            continue;
-
+            break;
         case SE_JOYSTICK_AXIS:
             COM_EVENT_DISPATCH_JOYSTICK(event);
-            continue;
-
+            break;
         case SE_CONSOLE:
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (event.payload == NULL || event.payloadLength <= 0 ||
-                memchr(event.payload, '\0',
-                       (size_t)event.payloadLength) == NULL) {
+            if (event.payload == NULL || event.payloadLength <= 0 || memchr(event.payload, '\0', (size_t)event.payloadLength) == NULL) {
                 if (event.payload != NULL) {
                     COM_EVENT_FREE_PAYLOAD(event.payload);
                 }
                 Com_Printf("Com_EventLoop: invalid console event\n");
-                continue;
+                break;
             }
             Cbuf_AddText((const char *)event.payload);
             COM_EVENT_FREE_PAYLOAD(event.payload);
             Cbuf_AddText("\n");
-            continue;
-
-        case SE_PACKET: {
+            break;
+        case SE_PACKET:
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-            if (event.payload == NULL ||
-                event.payloadLength < (int32_t)sizeof(netadr_t)) {
+            if (event.payload == NULL || event.payloadLength < (int32_t)sizeof(netadr_t)) {
                 if (event.payload != NULL) {
                     COM_EVENT_FREE_PAYLOAD(event.payload);
                 }
                 Com_Printf("Com_EventLoop: invalid packet event\n");
-                continue;
+                break;
             }
 
-            const uint32_t packetLength =
-                (uint32_t)(event.payloadLength -
-                           (int32_t)sizeof(netadr_t));
+            packetLength = (uint32_t)(event.payloadLength - (int32_t)sizeof(netadr_t));
             memcpy(&from, event.payload, sizeof(from));
             if (packetLength > (uint32_t)message.maxsize) {
                 COM_EVENT_FREE_PAYLOAD(event.payload);
                 Com_Printf("Com_EventLoop: oversize packet\n");
-                continue;
+                break;
             }
-
-            memcpy(message.data,
-                   (const uint8_t *)event.payload + sizeof(netadr_t),
-                   (size_t)packetLength);
+            memcpy(message.data, (const uint8_t *)event.payload + sizeof(netadr_t), (size_t)packetLength);
             message.cursize = (int32_t)packetLength;
             COM_EVENT_FREE_PAYLOAD(event.payload);
-
-            if (com_sv_running->integer != 0) {
+            if (com_sv_running->integer) {
                 Com_RunAndTimeServerPacket(&from, &message);
             } else {
                 COM_EVENT_DISPATCH_CLIENT_PACKET(from, message, event.time);
             }
-            continue;
-        }
-
-        default:
-            Com_Error(ERR_FATAL,
-                      "\x15" "Com_EventLoop: bad event type %i",
-                      event.type);
-            continue;
-        }
-
-        break;
-    }
-
-    while (NET_GetLoopPacket(NS_CLIENT, &from, &message) != qfalse) {
-        COM_EVENT_DISPATCH_CLIENT_PACKET(from, message, event.time);
-    }
-
-    while (NET_GetLoopPacket(NS_SERVER, &from, &message) != qfalse) {
-        if (com_sv_running->integer != 0) {
-            Com_RunAndTimeServerPacket(&from, &message);
+            break;
         }
     }
-
-    return event.time;
 }

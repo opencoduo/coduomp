@@ -60,25 +60,16 @@ static int32_t infoValueBufferIndex;
 const char *Info_ValueForKey(const char *info, const char *key)
 {
     char keyBuffer[BIG_INFO_STRING];
-    char *value;
 
     if (info == NULL || key == NULL) {
         return "";
     }
 
-    {
-        const char *end = info;
-        while (*end != '\0') {
-            end++;
-        }
-        if ((size_t)(end - info) >= BIG_INFO_STRING) {
-            INFO_ERROR(INFO_ERROR_DROP,
-                       "\x15" "Info_ValueForKey: oversize infostring");
-        }
+    if (strlen(info) >= BIG_INFO_STRING) {
+        INFO_ERROR(INFO_ERROR_DROP, "\x15" "Info_ValueForKey: oversize infostring");
     }
 
     infoValueBufferIndex ^= 1;
-    value = infoValueBuffers[infoValueBufferIndex];
     if (*info == '\\') {
         info++;
     }
@@ -96,14 +87,14 @@ const char *Info_ValueForKey(const char *info, const char *key)
         info++;
         *keyCursor = '\0';
 
-        valueCursor = value;
+        valueCursor = infoValueBuffers[infoValueBufferIndex];
         while (*info != '\\' && *info != '\0') {
             *valueCursor++ = *info++;
         }
         *valueCursor = '\0';
 
-        if (Q_stricmpn(keyBuffer, key, INFO_VALUE_COMPARE_LIMIT) == 0) {
-            return value;
+        if (Q_stricmpn(key, keyBuffer, INFO_VALUE_COMPARE_LIMIT) == 0) {
+            return infoValueBuffers[infoValueBufferIndex];
         }
         if (*info == '\0') {
             return "";
@@ -121,7 +112,7 @@ const char *Info_ValueForKey(const char *info, const char *key)
 void Info_NextPair(const char **head, char *key, char *value)
 {
     const char *cursor = *head;
-    char *output = key;
+    char *output;
 
     /* The original interface carries no destination capacities. Its retained
      * caller limits the complete source to BIG_INFO_STRING and supplies two
@@ -132,17 +123,21 @@ void Info_NextPair(const char **head, char *key, char *value)
     }
     *key = '\0';
     *value = '\0';
+    output = key;
 
-    while (*cursor != '\\' && *cursor != '\0') {
+    while (*cursor != '\\') {
+        if (*cursor == '\0') {
+            *output = '\0';
+            *head = cursor;
+            return;
+        }
         *output++ = *cursor++;
     }
-    if (*cursor == '\\') {
-        cursor++;
-        *output = '\0';
-        output = value;
-        while (*cursor != '\\' && *cursor != '\0') {
-            *output++ = *cursor++;
-        }
+    cursor++;
+    *output = '\0';
+    output = value;
+    while (*cursor != '\\' && *cursor != '\0') {
+        *output++ = *cursor++;
     }
     *output = '\0';
     *head = cursor;
@@ -154,15 +149,13 @@ void Info_NextPair(const char **head, char *key, char *value)
  * Source: uo_game_mp_x86.dll 0x200582f0..0x2005840f.
  * Source: coduo_lnxded 0x08087087..0x080871b8.
  * Source: game.mp.uo.i386.so 0x00093c5e..0x00093da4. */
-void Info_RemoveKey(char *info, const char *key)
+void Info_RemoveKey(char *cursor, const char *key)
 {
     char parsedKey[MAX_INFO_STRING];
     char parsedValue[MAX_INFO_STRING];
-    char *cursor = info;
 
-    if (strlen(info) >= MAX_INFO_STRING) {
-        INFO_ERROR(INFO_ERROR_DROP,
-                   "\x15" "Info_RemoveKey: oversize infostring");
+    if (strlen(cursor) >= MAX_INFO_STRING) {
+        INFO_ERROR(INFO_ERROR_DROP, "\x15" "Info_RemoveKey: oversize infostring");
     }
     if (strchr(key, '\\') != NULL) {
         return;
@@ -208,15 +201,13 @@ void Info_RemoveKey(char *info, const char *key)
  * Source: uo_game_mp_x86.dll 0x20058410..0x2005852f.
  * Source: coduo_lnxded 0x080871b9..0x080872ea.
  * Source: game.mp.uo.i386.so 0x00093da5..0x00093eeb. */
-void Info_RemoveKey_Big(char *info, const char *key)
+void Info_RemoveKey_Big(char *cursor, const char *key)
 {
     char parsedKey[BIG_INFO_STRING];
     char parsedValue[BIG_INFO_STRING];
-    char *cursor = info;
 
-    if (strlen(info) >= BIG_INFO_STRING) {
-        INFO_ERROR(INFO_ERROR_DROP,
-                   "\x15" "Info_RemoveKey_Big: oversize infostring");
+    if (strlen(cursor) >= BIG_INFO_STRING) {
+        INFO_ERROR(INFO_ERROR_DROP, "\x15" "Info_RemoveKey_Big: oversize infostring");
     }
     if (strchr(key, '\\') != NULL) {
         return;
@@ -268,7 +259,10 @@ qboolean Info_Validate(const char *info)
     if (strchr(info, '"') != NULL) {
         return 0;
     }
-    return strchr(info, ';') == NULL;
+    if (strchr(info, ';') != NULL) {
+        return 0;
+    }
+    return 1;
 }
 
 /* Source: CoDUOMP.exe 0x0044ff50..0x0045017e.
@@ -281,36 +275,33 @@ void Info_SetValueForKey(char *info, const char *key, const char *value)
 {
     char cleaned[MAX_INFO_STRING];
     char pair[MAX_INFO_STRING];
-    int32_t readIndex = 0;
-    int32_t writeIndex = 0;
+    int32_t readIndex, writeIndex;
 
     if (strlen(info) >= MAX_INFO_STRING) {
         Com_Printf("\x15" "Info_SetValueForKey: oversize infostring");
         return;
     }
-    while (readIndex < MAX_INFO_STRING_LAST_INDEX &&
-           value[readIndex] != '\0') {
+    for (writeIndex = 0, readIndex = 0; readIndex < MAX_INFO_STRING_LAST_INDEX; readIndex++) {
         char character = value[readIndex];
+        if (character == '\0') {
+            break;
+        }
         if (character != '\\' && character != ';' && character != '"') {
             cleaned[writeIndex++] = character;
         }
-        readIndex++;
     }
     cleaned[writeIndex] = '\0';
 
     if (strchr(key, '\\') != NULL) {
-        Com_Printf("\x15" "Can't use keys with a \\\nkey: '%s'\nvalue: '%s'",
-                   key, value);
+        Com_Printf("\x15" "Can't use keys with a \\\nkey: '%s'\nvalue: '%s'", key, value);
         return;
     }
     if (strchr(key, ';') != NULL) {
-        Com_Printf("\x15" "Can't use keys with a semicolon\nkey: '%s'\n"
-                   "value: '%s'", key, value);
+        Com_Printf("\x15" "Can't use keys with a semicolon\nkey: '%s'\nvalue: '%s'", key, value);
         return;
     }
     if (strchr(key, '"') != NULL) {
-        Com_Printf("\x15" "Can't use keys with a \"\nkey: '%s'\nvalue: '%s'",
-                   key, value);
+        Com_Printf("\x15" "Can't use keys with a \"\nkey: '%s'\nvalue: '%s'", key, value);
         return;
     }
 
@@ -319,15 +310,13 @@ void Info_SetValueForKey(char *info, const char *key, const char *value)
         return;
     }
     if (Com_sprintf(pair, sizeof(pair), "\\%s\\%s", key, cleaned) <= 0) {
-        Com_Printf("\x15" "Server info buffer length exceeded, not including "
-                   "key/value pair in response\n");
+        Com_Printf("\x15" "Server info buffer length exceeded, not including key/value pair in response\n");
         return;
     }
     /* NOT_FROM_ORIGINAL_SOURCE: the combined info pair must leave room for
      * strcat's trailing NUL. */
     if ((uint32_t)strlen(info) + (uint32_t)strlen(pair) >= MAX_INFO_STRING) {
-        Com_Printf("\x15" "Info string length exceeded\nkey: '%s'\n"
-                   "value: '%s'\nInfo string:\n%s\n", key, value, info);
+        Com_Printf("\x15" "Info string length exceeded\nkey: '%s'\nvalue: '%s'\nInfo string:\n%s\n", key, value, info);
         return;
     }
     strcat(info, pair);
@@ -343,36 +332,33 @@ void Info_SetValueForKey_Big(char *info, const char *key, const char *value)
 {
     char cleaned[BIG_INFO_STRING];
     char pair[BIG_INFO_STRING];
-    int32_t readIndex = 0;
-    int32_t writeIndex = 0;
+    int32_t readIndex, writeIndex;
 
     if (strlen(info) >= BIG_INFO_STRING) {
         Com_Printf("\x15" "Info_SetValueForKey: oversize infostring");
         return;
     }
-    while (readIndex < BIG_INFO_STRING_LAST_INDEX &&
-           value[readIndex] != '\0') {
+    for (writeIndex = 0, readIndex = 0; readIndex < BIG_INFO_STRING_LAST_INDEX; readIndex++) {
         char character = value[readIndex];
+        if (character == '\0') {
+            break;
+        }
         if (character != '\\' && character != ';' && character != '"') {
             cleaned[writeIndex++] = character;
         }
-        readIndex++;
     }
     cleaned[writeIndex] = '\0';
 
     if (strchr(key, '\\') != NULL) {
-        Com_Printf("\x15" "Can't use keys with a \\\nkey: '%s'\nvalue: '%s'",
-                   key, value);
+        Com_Printf("\x15" "Can't use keys with a \\\nkey: '%s'\nvalue: '%s'", key, value);
         return;
     }
     if (strchr(key, ';') != NULL) {
-        Com_Printf("\x15" "Can't use keys with a semicolon\nkey: '%s'\n"
-                   "value: '%s'", key, value);
+        Com_Printf("\x15" "Can't use keys with a semicolon\nkey: '%s'\nvalue: '%s'", key, value);
         return;
     }
     if (strchr(key, '"') != NULL) {
-        Com_Printf("\x15" "Can't use keys with a \"\nkey: '%s'\nvalue: '%s'",
-                   key, value);
+        Com_Printf("\x15" "Can't use keys with a \"\nkey: '%s'\nvalue: '%s'", key, value);
         return;
     }
 
@@ -381,15 +367,13 @@ void Info_SetValueForKey_Big(char *info, const char *key, const char *value)
         return;
     }
     if (Com_sprintf(pair, sizeof(pair), "\\%s\\%s", key, cleaned) <= 0) {
-        Com_Printf("\x15" "Server info buffer length exceeded, not including "
-                   "key/value pair in response\n");
+        Com_Printf("\x15" "Server info buffer length exceeded, not including key/value pair in response\n");
         return;
     }
     /* NOT_FROM_ORIGINAL_SOURCE: the combined large info pair must leave room
      * for strcat's trailing NUL. */
     if ((uint32_t)strlen(info) + (uint32_t)strlen(pair) >= BIG_INFO_STRING) {
-        Com_Printf("\x15" "BIG Info string length exceeded\nkey: '%s'\n"
-                   "value: '%s'\nInfo string:\n%s\n", key, value, info);
+        Com_Printf("\x15" "BIG Info string length exceeded\nkey: '%s'\nvalue: '%s'\nInfo string:\n%s\n", key, value, info);
         return;
     }
     strcat(info, pair);
@@ -503,15 +487,17 @@ qboolean ParseConfigStringToStruct(
 /* Source: CoDUOMP.exe 0x0043a5c0..0x0043a6c4.
  * Source: coduo_lnxded 0x08070924..0x08070a71.
  * Name: exact same-module Mac client symbol Info_Print. */
-void Info_Print(const char *info)
+void Info_Print(const char *s)
 {
     char key[INFO_PRINT_BUFFER_CAPACITY];
     char value[INFO_PRINT_BUFFER_CAPACITY];
+    char *o;
+    int32_t l;
     size_t infoLength = 0;
 
     /* NOT_FROM_ORIGINAL_SOURCE: require a terminated info string inside the
      * protocol extent before copying complete components for display. */
-    while (infoLength < MAX_INFO_STRING && info[infoLength] != '\0') {
+    while (infoLength < MAX_INFO_STRING && s[infoLength] != '\0') {
         ++infoLength;
     }
     if (infoLength == MAX_INFO_STRING) {
@@ -519,37 +505,39 @@ void Info_Print(const char *info)
         return;
     }
 
-    if (*info == '\\') {
-        ++info;
+    if (*s == '\\') {
+        s++;
     }
-
-    while (*info != '\0') {
-        char *keyOut = key;
-        char *valueOut;
-
-        while (*info != '\0' && *info != '\\') {
-            *keyOut++ = *info++;
+    while (*s) {
+        o = key;
+        while (*s && *s != '\\') {
+            *o++ = *s++;
         }
-        while (keyOut < key + INFO_PRINT_FIELD_WIDTH) {
-            *keyOut++ = ' ';
+
+        l = (int32_t)(o - key);
+        if (l < INFO_PRINT_FIELD_WIDTH) {
+            memset(o, ' ', INFO_PRINT_FIELD_WIDTH - l);
+            key[INFO_PRINT_FIELD_WIDTH] = 0;
+        } else {
+            *o = 0;
         }
-        *keyOut = '\0';
         Com_Printf("%s", key);
 
-        if (*info == '\0') {
+        if (!*s) {
             Com_Printf("MISSING VALUE\n");
             return;
         }
-        ++info;
 
-        valueOut = value;
-        while (*info != '\0' && *info != '\\') {
-            *valueOut++ = *info++;
+        o = value;
+        s++;
+        while (*s && *s != '\\') {
+            *o++ = *s++;
         }
-        *valueOut = '\0';
+        *o = 0;
+
+        if (*s) {
+            s++;
+        }
         Com_Printf("%s\n", value);
-        if (*info == '\\') {
-            ++info;
-        }
     }
 }

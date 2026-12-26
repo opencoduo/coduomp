@@ -33,18 +33,16 @@ static const double com_millisecondsToSeconds = 0.001;
  */
 _Noreturn void Com_Quit_f(void)
 {
-    if (com_errorEntered != qfalse) {
-        Sys_Quit();
+    if (!com_errorEntered) {
+        Com_ClearTempMemory();
+        COM_QUIT_TARGET_CLEANUP();
+        SV_Shutdown("EXE_SERVERQUIT");
+        Hunk_ClearToStart();
+        Com_Close();
+        FS_Shutdown(qtrue);
+        FS_ShutdownServerPakNames();
+        FS_ShutdownServerReferencedPaks();
     }
-
-    Com_ClearTempMemory();
-    COM_QUIT_TARGET_CLEANUP();
-    SV_Shutdown("EXE_SERVERQUIT");
-    Hunk_ClearToStart();
-    Com_Close();
-    FS_Shutdown(qtrue);
-    FS_ShutdownServerPakNames();
-    FS_ShutdownServerReferencedPaks();
     Sys_Quit();
 }
 
@@ -59,20 +57,21 @@ void Com_Error_f(void)
 
 void Com_Freeze_f(void)
 {
+    float seconds;
+    uint32_t startTime;
+
     if (Cmd_Argc() != COM_FREEZE_EXPECTED_ARGC) {
         Com_Printf("freeze <seconds>\n");
         return;
     }
 
-    const float seconds = (float)coduo_compat_atof(Cmd_Argv(COM_FREEZE_SECONDS_ARG));
-    const uint32_t startTime = (uint32_t)Com_Milliseconds();
+    seconds = (float)coduo_compat_atof(Cmd_Argv(COM_FREEZE_SECONDS_ARG));
+    startTime = (uint32_t)Com_Milliseconds();
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
     for (;;) {
-        const int32_t elapsed = coduo_int32_from_bits(
-            (uint32_t)Com_Milliseconds() - startTime);
-        if ((double)elapsed * com_millisecondsToSeconds >
-            (double)seconds) {
+        const int32_t elapsed = coduo_int32_from_bits((uint32_t)Com_Milliseconds() - startTime);
+        if ((double)elapsed * com_millisecondsToSeconds > (double)seconds) {
             break;
         }
     }

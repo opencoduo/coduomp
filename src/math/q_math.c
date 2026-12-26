@@ -41,7 +41,10 @@ float Q_acos(float value)
     const float pi = 3.1415927410125732f;
     const float angle = (float)coduomp_crt_acosl((double)value);
 
-    if (angle > pi || angle < -pi) {
+    if (angle > pi) {
+        return pi;
+    }
+    if (angle < -pi) {
         return pi;
     }
     return angle;
@@ -214,7 +217,7 @@ int32_t Q_log2(int32_t value)
     uint32_t result = 0;
 
     while ((shifted = coduo_int32_sar_bits(shifted, 1U)) != 0U) {
-        result += 1U;
+        ++result;
     }
 
     return coduo_int32_from_bits(result);
@@ -292,13 +295,12 @@ void _VectorAdd(const vec3_t first, const vec3_t second, vec3_t result)
 void _VectorCopy(const vec3_t source, vec3_t destination)
 {
     uint32_t component;
+    int32_t lane;
 
-    memcpy(&component, &source[0], sizeof(component));
-    memcpy(&destination[0], &component, sizeof(component));
-    memcpy(&component, &source[1], sizeof(component));
-    memcpy(&destination[1], &component, sizeof(component));
-    memcpy(&component, &source[2], sizeof(component));
-    memcpy(&destination[2], &component, sizeof(component));
+    for (lane = 0; lane < 3; ++lane) {
+        memcpy(&component, &source[lane], sizeof(component));
+        memcpy(&destination[lane], &component, sizeof(component));
+    }
 }
 
 /*
@@ -334,8 +336,7 @@ void _VectorScale(const vec3_t vector, float scale, vec3_t result)
  * Native C retains the product and sum in WIDE_FLOAT and rounds only the
  * completed lane to float; a float product or float FMA changes that boundary.
  */
-void _VectorMA(const vec3_t start, float scale, const vec3_t direction,
-               vec3_t result)
+void _VectorMA(const vec3_t start, float scale, const vec3_t direction, vec3_t result)
 {
     result[0] = (float)((WIDE_FLOAT)start[0] + (WIDE_FLOAT)scale * (WIDE_FLOAT)direction[0]);
     result[1] = (float)((WIDE_FLOAT)start[1] + (WIDE_FLOAT)scale * (WIDE_FLOAT)direction[1]);
@@ -417,20 +418,21 @@ void ClearBounds(vec3_t mins, vec3_t maxs)
  *
  * Windows uses FCOMP while Linux uses FUCOMPP.  Both classify an unordered
  * comparison as false and leave the bound unchanged; that lowering difference
- * does not require platform-specific source.  Re-reading point for each
+ * does not require platform-specific source.  Re-reading v for each
  * comparison and copy preserves the original behavior for overlapping arrays.
  */
-void AddPointToBounds(const vec3_t point, vec3_t mins, vec3_t maxs)
+void AddPointToBounds(const vec3_t v, vec3_t mins, vec3_t maxs)
 {
-    for (int32_t lane = 0; lane < 3; ++lane) {
-        uint32_t component;
+    int32_t lane;
+    uint32_t component;
 
-        if (point[lane] < mins[lane]) {
-            memcpy(&component, &point[lane], sizeof(component));
+    for (lane = 0; lane < 3; ++lane) {
+        if (v[lane] < mins[lane]) {
+            memcpy(&component, &v[lane], sizeof(component));
             memcpy(&mins[lane], &component, sizeof(component));
         }
-        if (maxs[lane] < point[lane]) {
-            memcpy(&component, &point[lane], sizeof(component));
+        if (v[lane] > maxs[lane]) {
+            memcpy(&component, &v[lane], sizeof(component));
             memcpy(&maxs[lane], &component, sizeof(component));
         }
     }
@@ -490,22 +492,25 @@ void ExpandBounds(const vec3_t addMins, const vec3_t addMaxs,
  */
 void AxisClear(axis_t axis)
 {
-    for (int32_t row = 0; row < 3; ++row) {
-        for (int32_t lane = 0; lane < 3; ++lane) {
-            const uint32_t component =
-                row == lane ? UINT32_C(0x3f800000) : UINT32_C(0);
-
-            memcpy(&axis[row][lane], &component, sizeof(component));
-        }
-    }
+    axis[0][0] = 1.0f;
+    axis[0][1] = 0.0f;
+    axis[0][2] = 0.0f;
+    axis[1][0] = 0.0f;
+    axis[1][1] = 1.0f;
+    axis[1][2] = 0.0f;
+    axis[2][0] = 0.0f;
+    axis[2][1] = 0.0f;
+    axis[2][2] = 1.0f;
 }
 
 void AxisCopy(const axis_t input, axis_t output)
 {
     uint32_t component;
+    int32_t row;
+    int32_t lane;
 
-    for (int32_t row = 0; row < 3; ++row) {
-        for (int32_t lane = 0; lane < 3; ++lane) {
+    for (row = 0; row < 3; ++row) {
+        for (lane = 0; lane < 3; ++lane) {
             memcpy(&component, &input[row][lane], sizeof(component));
             memcpy(&output[row][lane], &component, sizeof(component));
         }

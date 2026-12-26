@@ -206,93 +206,87 @@ static void increment(huff_t *state, node_t *node)
  * Every node/list mutation below maps to the PE offsets in node_t and
  * huff_t; the seemingly asymmetric head-slot assignments are
  * retained exactly. */
-void Huff_addRef(huff_t *state, uint8_t symbol)
+void Huff_addRef(huff_t *huff, uint8_t ch)
 {
-    node_t *internalNode;
-    node_t *leafNode;
+    node_t *tnode, *tnode2;
 
-    if (state->loc[symbol] != NULL) {
-        increment(state, state->loc[symbol]);
-        return;
-    }
+    if (huff->loc[ch] == NULL) {
+        tnode = &huff->nodeList[huff->blocNode++];
+        tnode2 = &huff->nodeList[huff->blocNode++];
 
-    leafNode = &state->nodeList[state->blocNode++];
-    internalNode = &state->nodeList[state->blocNode++];
-
-    internalNode->symbol = INTERNAL_NODE;
-    internalNode->weight = 1;
-    internalNode->next = state->lhead->next;
-    if (state->lhead->next != NULL) {
-        state->lhead->next->prev = internalNode;
-        if (state->lhead->next->weight == 1) {
-            internalNode->head = state->lhead->next->head;
+        tnode2->symbol = INTERNAL_NODE;
+        tnode2->weight = 1;
+        tnode2->next = huff->lhead->next;
+        if (huff->lhead->next) {
+            huff->lhead->next->prev = tnode2;
+            if (huff->lhead->next->weight == 1) {
+                tnode2->head = huff->lhead->next->head;
+            } else {
+                tnode2->head = get_ppnode(huff);
+                *tnode2->head = tnode2;
+            }
         } else {
-            internalNode->head = get_ppnode(state);
-            *internalNode->head = internalNode;
+            tnode2->head = get_ppnode(huff);
+            *tnode2->head = tnode2;
         }
-    } else {
-        internalNode->head = get_ppnode(state);
-        *internalNode->head = internalNode;
-    }
+        huff->lhead->next = tnode2;
+        tnode2->prev = huff->lhead;
 
-    state->lhead->next = internalNode;
-    internalNode->prev = state->lhead;
-
-    leafNode->symbol = symbol;
-    leafNode->weight = 1;
-    leafNode->next = state->lhead->next;
-    if (state->lhead->next != NULL) {
-        state->lhead->next->prev = leafNode;
-        if (state->lhead->next->weight == 1) {
-            leafNode->head = state->lhead->next->head;
+        tnode->symbol = ch;
+        tnode->weight = 1;
+        tnode->next = huff->lhead->next;
+        if (huff->lhead->next) {
+            huff->lhead->next->prev = tnode;
+            if (huff->lhead->next->weight == 1) {
+                tnode->head = huff->lhead->next->head;
+            } else {
+                tnode->head = get_ppnode(huff);
+                *tnode->head = tnode2;
+            }
         } else {
-            leafNode->head = get_ppnode(state);
-            *leafNode->head = internalNode;
+            tnode->head = get_ppnode(huff);
+            *tnode->head = tnode;
         }
+        huff->lhead->next = tnode;
+        tnode->prev = huff->lhead;
+        tnode->left = tnode->right = NULL;
+
+        if (huff->lhead->parent) {
+            if (huff->lhead->parent->left == huff->lhead)
+                huff->lhead->parent->left = tnode2;
+            else
+                huff->lhead->parent->right = tnode2;
+        } else {
+            huff->tree = tnode2;
+        }
+
+        tnode2->right = tnode;
+        tnode2->left = huff->lhead;
+
+        tnode2->parent = huff->lhead->parent;
+        huff->lhead->parent = tnode->parent = tnode2;
+
+        huff->loc[ch] = tnode;
+
+        increment(huff, tnode2->parent);
     } else {
-        leafNode->head = get_ppnode(state);
-        *leafNode->head = leafNode;
+        increment(huff, huff->loc[ch]);
     }
-
-    state->lhead->next = leafNode;
-    leafNode->prev = state->lhead;
-    leafNode->left = NULL;
-    leafNode->right = NULL;
-
-    if (state->lhead->parent != NULL) {
-        if (state->lhead->parent->left == state->lhead)
-            state->lhead->parent->left = internalNode;
-        else
-            state->lhead->parent->right = internalNode;
-    } else {
-        state->tree = internalNode;
-    }
-
-    internalNode->right = leafNode;
-    internalNode->left = state->lhead;
-    internalNode->parent = state->lhead->parent;
-    leafNode->parent = internalNode;
-    state->lhead->parent = internalNode;
-    state->loc[symbol] = leafNode;
-
-    increment(state, internalNode->parent);
 }
 
 /* Source: CoDUOMP.exe 0x00441a10..0x00441a68.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00441a10_00441a69.mcode.
  * Name and arguments: exact same-module Mac symbol Huff_Receive. A null path
  * returns zero without modifying the caller's output symbol. */
-int32_t Huff_Receive(node_t *node, int32_t *symbol,
-                     const uint8_t *input)
+int32_t Huff_Receive(node_t *node, int32_t *symbol, const uint8_t *input)
 {
     while (node != NULL && node->symbol == INTERNAL_NODE) {
         node = get_bit(input) != 0 ? node->right : node->left;
     }
-    if (node == NULL)
+    if (!node) {
         return 0;
-
-    *symbol = node->symbol;
-    return node->symbol;
+    }
+    return (*symbol = node->symbol);
 }
 
 /* Source: CoDUOMP.exe 0x00441a70..0x00441ad2.
@@ -336,14 +330,18 @@ static void huffman_send(node_t *node, node_t *child,
  * bit first. */
 void Huff_transmit(huff_t *state, int32_t symbol, uint8_t *output)
 {
+    node_t *node;
+
     if (state->loc[symbol] == NULL) {
+        int32_t bit;
+
         Huff_transmit(state, NYT, output);
-        for (int32_t bit = HUFFMAN_BITS_PER_BYTE - 1; bit >= 0; --bit)
+        for (bit = HUFFMAN_BITS_PER_BYTE - 1; bit >= 0; --bit)
             add_bit((int8_t)((symbol >> bit) & 1), output);
         return;
     }
 
-    node_t *node = state->loc[symbol];
+    node = state->loc[symbol];
     if (node->parent != NULL)
         huffman_send(node->parent, node, output);
 }
@@ -352,11 +350,12 @@ void Huff_transmit(huff_t *state, int32_t symbol, uint8_t *output)
  * Evidence: repaired executable-gap record
  * coduomp/mcode/CoDUOMP/FUN_00441d10_00441d3d.mcode.
  * Name and arguments: exact same-module Mac symbol Huff_offsetTransmit. */
-void Huff_offsetTransmit(huff_t *state, int32_t symbol,
-                         uint8_t *output, int32_t *offset)
+void Huff_offsetTransmit(huff_t *state, int32_t symbol, uint8_t *output, int32_t *offset)
 {
-    node_t *node = state->loc[symbol];
+    node_t *node;
+
     bloc = *offset;
+    node = state->loc[symbol];
     if (node->parent != NULL)
         huffman_send(node->parent, node, output);
     *offset = bloc;
@@ -366,128 +365,121 @@ void Huff_offsetTransmit(huff_t *state, int32_t symbol,
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00441d40_00441f9d.mcode.
  * Name and arguments: exact same-module Mac symbol Huff_Decompress. The
  * qboolean result is native compatibility plumbing for decode failure. */
-qboolean Huff_Decompress(msg_t *message, int32_t offset)
+qboolean Huff_Decompress(msg_t *mbuf, int32_t offset)
 {
-    huff_t state;
-    uint8_t output[HUFFMAN_MESSAGE_SCRATCH_SIZE];
+    int32_t ch, cch, i, j, size;
+    uint8_t seq[HUFFMAN_MESSAGE_SCRATCH_SIZE];
+    uint8_t *buffer;
+    huff_t huff;
+    int64_t inputBitCount;
+    int32_t bitOffset;
+    node_t *node;
 
     /* NOT_FROM_ORIGINAL_SOURCE: validate the complete message window before
      * deriving either pointer or extent. A qfalse result publishes no decoded
      * bytes, so the caller must discard the packet. */
-    if (message == NULL || message->data == NULL || offset < 0 ||
-        message->cursize > message->maxsize ||
-        offset > message->cursize || offset > message->maxsize) {
+    if (mbuf == NULL || mbuf->data == NULL || offset < 0 || mbuf->cursize > mbuf->maxsize || offset > mbuf->cursize || offset > mbuf->maxsize) {
         return qfalse;
     }
 
-    uint8_t *input = message->data + offset;
-    const int32_t compressedLength = message->cursize - offset;
-    if (compressedLength <= 0)
+    size = mbuf->cursize - offset;
+    buffer = mbuf->data + offset;
+
+    if (size <= 0)
         return qtrue;
 
     /* NOT_FROM_ORIGINAL_SOURCE: the encoded output-length header occupies two
      * complete bytes. */
-    if (compressedLength < 2)
+    if (size < 2)
         return qfalse;
 
-    Com_Memset(&state, 0, sizeof(state));
-    state.tree = &state.nodeList[state.blocNode++];
-    state.lhead = state.tree;
-    state.ltail = state.tree;
-    state.loc[NYT] = state.tree;
-    state.tree->symbol = NYT;
-    state.tree->weight = 0;
-    state.tree->prev = NULL;
-    state.tree->next = NULL;
-    state.tree->right = NULL;
-    state.tree->left = NULL;
-    state.tree->parent = NULL;
+    Com_Memset(&huff, 0, sizeof(huff_t));
+    huff.tree = huff.lhead = huff.ltail = huff.loc[NYT] = &huff.nodeList[huff.blocNode++];
+    huff.tree->symbol = NYT;
+    huff.tree->weight = 0;
+    huff.lhead->next = huff.lhead->prev = NULL;
+    huff.tree->parent = huff.tree->left = huff.tree->right = NULL;
 
-    int32_t outputLength =
-        ((int32_t)input[0] << HUFFMAN_BITS_PER_BYTE) + input[1];
-    if (outputLength > message->maxsize - offset)
-        outputLength = message->maxsize - offset;
+    cch = ((int32_t)buffer[0] << HUFFMAN_BITS_PER_BYTE) + buffer[1];
+    if (cch > mbuf->maxsize - offset)
+        cch = mbuf->maxsize - offset;
 
-    const int64_t inputBitCount =
-        (int64_t)compressedLength * HUFFMAN_BITS_PER_BYTE;
-    int32_t bitOffset = HUFFMAN_INITIAL_BIT_OFFSET;
-    for (int32_t index = 0; index < outputLength; ++index) {
-        node_t *node = state.tree;
+    inputBitCount = (int64_t)size * HUFFMAN_BITS_PER_BYTE;
+    bitOffset = HUFFMAN_INITIAL_BIT_OFFSET;
+    for (j = 0; j < cch; j++) {
+        node = huff.tree;
         while (node != NULL && node->symbol == INTERNAL_NODE) {
             /* NOT_FROM_ORIGINAL_SOURCE: every tree-walk bit must remain inside
              * the declared input extent. */
             if ((int64_t)bitOffset >= inputBitCount)
                 return qfalse;
-            node = Huff_getBit(input, &bitOffset) != 0
-                ? node->right
-                : node->left;
+            node = Huff_getBit(buffer, &bitOffset) != 0 ? node->right : node->left;
         }
         if (node == NULL)
             return qfalse;
 
-        int32_t symbol = node->symbol;
-        if (symbol == NYT) {
+        ch = node->symbol;
+        if (ch == NYT) {
             /* NOT_FROM_ORIGINAL_SOURCE: an NYT symbol requires a complete
              * eight-bit literal inside the declared input extent. */
             if (inputBitCount - bitOffset < HUFFMAN_BITS_PER_BYTE)
                 return qfalse;
-            symbol = 0;
-            for (int32_t bit = HUFFMAN_BITS_PER_BYTE - 1; bit >= 0; --bit)
-                symbol = symbol * 2 + Huff_getBit(input, &bitOffset);
+            ch = 0;
+            for (i = 0; i < HUFFMAN_BITS_PER_BYTE; i++)
+                ch = (ch << 1) + Huff_getBit(buffer, &bitOffset);
         }
 
-        output[index] = (uint8_t)symbol;
-        Huff_addRef(&state, (uint8_t)symbol);
+        seq[j] = (uint8_t)ch;
+
+        Huff_addRef(&huff, (uint8_t)ch);
     }
 
     bloc = bitOffset;
-    message->cursize = offset + outputLength;
-    Com_Memcpy(message->data + offset, output,
-               (size_t)(uint32_t)outputLength);
+    mbuf->cursize = cch + offset;
+    Com_Memcpy(mbuf->data + offset, seq, (size_t)(uint32_t)cch);
     return qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00441fa0..0x004420ea.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_00441fa0_004420eb.mcode.
  * Name and arguments: exact same-module Mac symbol Huff_Compress. */
-void Huff_Compress(msg_t *message, int32_t offset)
+void Huff_Compress(msg_t *mbuf, int32_t offset)
 {
-    huff_t state;
-    uint8_t output[HUFFMAN_MESSAGE_SCRATCH_SIZE];
-    uint8_t *input = message->data + offset;
-    const int32_t inputLength = message->cursize - offset;
+    int32_t i, ch, size;
+    uint8_t seq[HUFFMAN_MESSAGE_SCRATCH_SIZE];
+    uint8_t *buffer;
+    huff_t huff;
 
-    if (inputLength <= 0)
+    size = mbuf->cursize - offset;
+    buffer = mbuf->data + offset;
+
+    if (size <= 0)
         return;
 
-    Com_Memset(&state, 0, sizeof(state));
-    state.tree = &state.nodeList[state.blocNode++];
-    state.lhead = state.tree;
-    state.loc[NYT] = state.tree;
-    state.tree->symbol = NYT;
-    state.tree->weight = 0;
-    state.tree->prev = NULL;
-    state.tree->next = NULL;
-    state.tree->right = NULL;
-    state.tree->left = NULL;
-    state.tree->parent = NULL;
+    Com_Memset(&huff, 0, sizeof(huff_t));
+    huff.tree = huff.lhead = huff.loc[NYT] = &huff.nodeList[huff.blocNode++];
+    huff.tree->symbol = NYT;
+    huff.tree->weight = 0;
+    huff.lhead->next = huff.lhead->prev = NULL;
+    huff.tree->parent = huff.tree->left = huff.tree->right = NULL;
+    huff.loc[NYT] = huff.tree;
 
-    output[0] = (uint8_t)(inputLength >> HUFFMAN_BITS_PER_BYTE);
-    output[1] = (uint8_t)inputLength;
+    seq[0] = (uint8_t)(size >> HUFFMAN_BITS_PER_BYTE);
+    seq[1] = (uint8_t)size;
+
     bloc = HUFFMAN_INITIAL_BIT_OFFSET;
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    for (int32_t index = 0; index < inputLength; ++index) {
-        const uint8_t symbol = input[index];
-        Huff_transmit(&state, symbol, output);
-        Huff_addRef(&state, symbol);
+    for (i = 0; i < size; i++) {
+        ch = buffer[i];
+        Huff_transmit(&huff, ch, seq);
+        Huff_addRef(&huff, (uint8_t)ch);
     }
 
     bloc += HUFFMAN_BITS_PER_BYTE;
-    const int32_t outputLength = bloc >> HUFFMAN_BYTE_OFFSET_SHIFT;
-    message->cursize = offset + outputLength;
-    Com_Memcpy(message->data + offset, output,
-               (size_t)(uint32_t)outputLength);
+
+    mbuf->cursize = (bloc >> HUFFMAN_BYTE_OFFSET_SHIFT) + offset;
+    Com_Memcpy(mbuf->data + offset, seq, (size_t)(uint32_t)(bloc >> HUFFMAN_BYTE_OFFSET_SHIFT));
 }
 
 /* Source: CoDUOMP.exe 0x004420f0..0x004421c7.
@@ -495,37 +487,23 @@ void Huff_Compress(msg_t *message, int32_t offset)
  * Name and aggregate argument: exact same-module Mac symbol Huff_Init. The
  * asymmetric initial tails are original: the decompressor initializes ltail,
  * while the zeroed compressor leaves ltail null. */
-void Huff_Init(huffman_t *huffman)
+void Huff_Init(huffman_t *huff)
 {
-    huff_t *compressor = &huffman->compressor;
-    huff_t *decompressor = &huffman->decompressor;
-    node_t *node;
+    Com_Memset(&huff->compressor, 0, sizeof(huff_t));
+    Com_Memset(&huff->decompressor, 0, sizeof(huff_t));
 
-    Com_Memset(compressor, 0, sizeof(*compressor));
-    Com_Memset(decompressor, 0, sizeof(*decompressor));
+    huff->decompressor.tree = huff->decompressor.lhead = huff->decompressor.ltail = huff->decompressor.loc[NYT] =
+        &huff->decompressor.nodeList[huff->decompressor.blocNode++];
+    huff->decompressor.tree->symbol = NYT;
+    huff->decompressor.tree->weight = 0;
+    huff->decompressor.lhead->next = huff->decompressor.lhead->prev = NULL;
+    huff->decompressor.tree->parent = huff->decompressor.tree->left = huff->decompressor.tree->right = NULL;
 
-    node = &decompressor->nodeList[decompressor->blocNode++];
-    decompressor->tree = node;
-    decompressor->lhead = node;
-    decompressor->ltail = node;
-    decompressor->loc[NYT] = node;
-    node->symbol = NYT;
-    node->weight = 0;
-    node->prev = NULL;
-    node->next = NULL;
-    node->right = NULL;
-    node->left = NULL;
-    node->parent = NULL;
-
-    node = &compressor->nodeList[compressor->blocNode++];
-    compressor->tree = node;
-    compressor->lhead = node;
-    node->symbol = NYT;
-    node->weight = 0;
-    node->prev = NULL;
-    node->next = NULL;
-    node->right = NULL;
-    node->left = NULL;
-    node->parent = NULL;
-    compressor->loc[NYT] = node;
+    huff->compressor.tree = huff->compressor.lhead = huff->compressor.loc[NYT] =
+        &huff->compressor.nodeList[huff->compressor.blocNode++];
+    huff->compressor.tree->symbol = NYT;
+    huff->compressor.tree->weight = 0;
+    huff->compressor.lhead->next = huff->compressor.lhead->prev = NULL;
+    huff->compressor.tree->parent = huff->compressor.tree->left = huff->compressor.tree->right = NULL;
+    huff->compressor.loc[NYT] = huff->compressor.tree;
 }

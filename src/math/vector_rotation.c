@@ -16,18 +16,12 @@
  */
 void VectorRotate(const vec3_t input, const axis_t matrix, vec3_t output)
 {
-    output[0] = (float)(
-        ((WIDE_FLOAT)input[1] * matrix[0][1] +
-         (WIDE_FLOAT)input[2] * matrix[0][2]) +
-        (WIDE_FLOAT)input[0] * matrix[0][0]);
-    output[1] = (float)(
-        ((WIDE_FLOAT)input[0] * matrix[1][0] +
-         (WIDE_FLOAT)input[1] * matrix[1][1]) +
-        (WIDE_FLOAT)input[2] * matrix[1][2]);
-    output[2] = (float)(
-        ((WIDE_FLOAT)input[0] * matrix[2][0] +
-         (WIDE_FLOAT)input[1] * matrix[2][1]) +
-        (WIDE_FLOAT)input[2] * matrix[2][2]);
+    output[0] = (float)(((WIDE_FLOAT)input[1] * matrix[0][1] + (WIDE_FLOAT)input[2] * matrix[0][2]) +
+                        (WIDE_FLOAT)input[0] * matrix[0][0]);
+    output[1] = (float)(((WIDE_FLOAT)input[0] * matrix[1][0] + (WIDE_FLOAT)input[1] * matrix[1][1]) +
+                        (WIDE_FLOAT)input[2] * matrix[1][2]);
+    output[2] = (float)(((WIDE_FLOAT)input[0] * matrix[2][0] + (WIDE_FLOAT)input[1] * matrix[2][1]) +
+                        (WIDE_FLOAT)input[2] * matrix[2][2]);
 }
 
 /*
@@ -43,19 +37,16 @@ void VectorRotate(const vec3_t input, const axis_t matrix, vec3_t output)
  * transform. The maintained Windows body preserves its arithmetic graph
  * using native wide intermediates on every host.
  */
-void RotatePointAroundVector(vec3_t output, const vec3_t direction,
-                             const vec3_t point, float degrees)
+void RotatePointAroundVector(vec3_t output, const vec3_t direction, const vec3_t point, float degrees)
 {
+    axis_t basis;
+    axis_t inverse;
+    axis_t zRotation = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+    axis_t temporary;
+    axis_t rotation;
     vec3_t right;
     vec3_t up;
     vec3_t forward;
-    axis_t basis;
-    axis_t inverse;
-    axis_t zRotation = {{0.0f, 0.0f, 0.0f},
-                        {0.0f, 0.0f, 0.0f},
-                        {0.0f, 0.0f, 0.0f}};
-    axis_t temporary;
-    axis_t rotation;
     float radians;
     float sine;
     float cosine;
@@ -65,13 +56,13 @@ void RotatePointAroundVector(vec3_t output, const vec3_t direction,
     CrossProduct(right, forward, up);
 
     basis[0][0] = right[0];
-    basis[0][1] = up[0];
-    basis[0][2] = forward[0];
     basis[1][0] = right[1];
-    basis[1][1] = up[1];
-    basis[1][2] = forward[1];
     basis[2][0] = right[2];
+    basis[0][1] = up[0];
+    basis[1][1] = up[1];
     basis[2][1] = up[2];
+    basis[0][2] = forward[0];
+    basis[1][2] = forward[1];
     basis[2][2] = forward[2];
 
     inverse[0][0] = basis[0][0];
@@ -84,8 +75,7 @@ void RotatePointAroundVector(vec3_t output, const vec3_t direction,
     inverse[2][1] = basis[1][2];
     inverse[2][2] = basis[2][2];
 
-    radians = (float)(((WIDE_FLOAT)degrees * 3.1415927410125732f) /
-                      180.0f);
+    radians = (float)(((WIDE_FLOAT)degrees * 3.1415927410125732f) / 180.0f);
     coduo_x87_sincosf(radians, &sine, &cosine);
     zRotation[0][0] = cosine;
     zRotation[0][1] = sine;
@@ -96,18 +86,12 @@ void RotatePointAroundVector(vec3_t output, const vec3_t direction,
     MatrixMultiply(basis, zRotation, temporary);
     MatrixMultiply(temporary, inverse, rotation);
 
-    output[0] = (float)(
-        ((WIDE_FLOAT)rotation[0][2] * point[2] +
-         (WIDE_FLOAT)rotation[0][1] * point[1]) +
-        (WIDE_FLOAT)rotation[0][0] * point[0]);
-    output[1] = (float)(
-        ((WIDE_FLOAT)rotation[1][1] * point[1] +
-         (WIDE_FLOAT)rotation[1][0] * point[0]) +
-        (WIDE_FLOAT)rotation[1][2] * point[2]);
-    output[2] = (float)(
-        ((WIDE_FLOAT)rotation[2][1] * point[1] +
-         (WIDE_FLOAT)rotation[2][0] * point[0]) +
-        (WIDE_FLOAT)rotation[2][2] * point[2]);
+    output[0] = (float)(((WIDE_FLOAT)rotation[0][2] * point[2] + (WIDE_FLOAT)rotation[0][1] * point[1]) +
+                        (WIDE_FLOAT)rotation[0][0] * point[0]);
+    output[1] = (float)(((WIDE_FLOAT)rotation[1][1] * point[1] + (WIDE_FLOAT)rotation[1][0] * point[0]) +
+                        (WIDE_FLOAT)rotation[1][2] * point[2]);
+    output[2] = (float)(((WIDE_FLOAT)rotation[2][1] * point[1] + (WIDE_FLOAT)rotation[2][0] * point[0]) +
+                        (WIDE_FLOAT)rotation[2][2] * point[2]);
 }
 
 /*

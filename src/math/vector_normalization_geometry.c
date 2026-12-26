@@ -325,14 +325,16 @@ void PerpendicularVector(vec3_t output, const vec3_t source)
 {
     float minimum = 1.0f;
     int32_t position = 0;
-    vec3_t axis = {0.0f, 0.0f, 0.0f};
+    vec3_t axis;
+    int32_t lane;
 
-    for (int32_t lane = 0; lane < 3; ++lane) {
+    for (lane = 0; lane < 3; ++lane) {
         if (isless(fabsf(source[lane]), minimum)) {
             minimum = fabsf(source[lane]);
             position = lane;
         }
     }
+    axis[0] = axis[1] = axis[2] = 0.0f;
     axis[position] = 1.0f;
     ProjectPointOnPlane(output, axis, source);
     (void)VectorNormalize(output);
@@ -347,8 +349,7 @@ void PerpendicularVector(vec3_t output, const vec3_t source)
  * every original leaves plane[3] untouched.  NaN normalization follows the
  * true path.
  */
-int32_t PlaneFromPoints(vec4_t plane, const vec3_t point0,
-                        const vec3_t point1, const vec3_t point2)
+int32_t PlaneFromPoints(vec4_t plane, const vec3_t point0, const vec3_t point1, const vec3_t point2)
 {
     vec3_t edge0;
     vec3_t edge1;
@@ -370,8 +371,7 @@ int32_t PlaneFromPoints(vec4_t plane, const vec3_t point0,
 }
 
 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-void ProjectPointOnPlane(vec3_t output, const vec3_t point,
-                         const vec3_t normal)
+void ProjectPointOnPlane(vec3_t output, const vec3_t point, const vec3_t normal)
 {
     float lengthSquared;
     float pointScale;
@@ -398,8 +398,7 @@ void ProjectPointOnPlane(vec3_t output, const vec3_t point,
          (double)normal[1] * normal[1]) +
         (double)normal[2] * normal[2]);
 #endif
-    const float inverseLengthSquared =
-        (float)((double)1.0f / lengthSquared);
+    const float inverseLengthSquared = (float)((double)1.0f / lengthSquared);
 
 #if (defined(__i386__) || defined(__x86_64__)) && \
     (defined(__GNUC__) || defined(__clang__))

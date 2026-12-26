@@ -267,10 +267,12 @@ void Com_ParseReturnToMark(char **data, const com_parse_mark_t *mark)
  * Name and signature: exact same-module Mac symbol SkipWhitespace. */
 char *SkipWhitespace(char *data, qboolean *hasNewLines)
 {
-    while ((int8_t)*data <= ' ') {
-        if (*data == '\0')
+    int32_t character;
+
+    while ((character = (int8_t)*data) <= ' ') {
+        if (character == '\0')
             return NULL;
-        if (*data == '\n') {
+        if (character == '\n') {
             ++com_parseSession->line;
             *hasNewLines = qtrue;
         }

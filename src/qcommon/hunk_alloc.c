@@ -260,23 +260,22 @@ void Hunk_SetMarkTemp(void)
 }
 
 /* CoDUOMP.exe 0x00436030; coduo_lnxded 0x0806c742. */
-void Hunk_FreeTempMemory(void *memory)
+void Hunk_FreeTempMemory(void *buf)
 {
-    hunk_temp_header_t *header;
+    hunk_temp_header_t *hdr;
 
-    if (hunk_data == NULL) {
-        free(memory);
+    if (!hunk_data) {
+        free(buf);
         return;
     }
 
-    header = (hunk_temp_header_t *)memory - 1;
-    if (header->magic != HUNK_TEMP_MAGIC) {
-        Com_Error(ERR_FATAL,
-                  "\x15" "Hunk_FreeTempMemory: bad magic");
+    hdr = (hunk_temp_header_t *)buf - 1;
+    if (hdr->magic != HUNK_TEMP_MAGIC) {
+        Com_Error(ERR_FATAL, "\x15" "Hunk_FreeTempMemory: bad magic");
     }
 
-    header->magic = HUNK_TEMP_FREED_MAGIC;
-    hunk.lowTemp -= header->sizeDelta;
+    hdr->magic = HUNK_TEMP_FREED_MAGIC;
+    hunk.lowTemp -= hdr->sizeDelta;
 }
 
 /* CoDUOMP.exe 0x00436080; coduo_lnxded 0x0806c79d. */

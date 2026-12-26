@@ -33,10 +33,12 @@ void Com_Printf(const char *format, ...);
  */
 void Com_ParseCommandLine(char *commandLine)
 {
+    char *cursor;
+
     com_consoleLines[0] = commandLine;
     com_numConsoleLines = 1;
 
-    for (char *cursor = commandLine; *cursor != '\0'; ++cursor) {
+    for (cursor = commandLine; *cursor != '\0'; ++cursor) {
         if (*cursor != '+' && *cursor != '\n') {
             continue;
         }
@@ -52,13 +54,11 @@ void Com_ParseCommandLine(char *commandLine)
 /* CoDUOMP.exe 0x0043a3c0; coduo_lnxded 0x08070717. */
 qboolean Com_SafeMode(void)
 {
-    for (int32_t lineIndex = 0;
-         lineIndex < com_numConsoleLines;
-         ++lineIndex) {
+    int32_t lineIndex;
+
+    for (lineIndex = 0; lineIndex < com_numConsoleLines; ++lineIndex) {
         Cmd_TokenizeString(com_consoleLines[lineIndex]);
-        const char *const command = Cmd_Argv(0);
-        if (Q_stricmp(command, "safe") == 0 ||
-            Q_stricmp(command, "cvar_restart") == 0) {
+        if (Q_stricmp(Cmd_Argv(0), "safe") == 0 || Q_stricmp(Cmd_Argv(0), "cvar_restart") == 0) {
             com_consoleLines[lineIndex][0] = '\0';
             return qtrue;
         }
@@ -76,21 +76,25 @@ void Com_SetSafeMode(void)
 /* CoDUOMP.exe 0x0043a470; coduo_lnxded 0x080707bc. */
 void Com_StartupVariable(const char *name)
 {
-    for (int32_t lineIndex = 0;
-         lineIndex < com_numConsoleLines;
-         ++lineIndex) {
+    int32_t lineIndex;
+    cvar_t *cv;
+
+    for (lineIndex = 0; lineIndex < com_numConsoleLines; ++lineIndex) {
+        const char *cvarName;
+
         Cmd_TokenizeString(com_consoleLines[lineIndex]);
         if (strcmp(Cmd_Argv(0), "set") != 0) {
             continue;
         }
 
-        const char *const cvarName = Cmd_Argv(1);
+        cvarName = Cmd_Argv(1);
         if (name != NULL && strcmp(cvarName, name) != 0) {
             continue;
         }
 
         Cvar_Set(cvarName, Cmd_Argv(2));
-        Cvar_Get(cvarName, "", 0)->flags |= CVAR_USER_CREATED;
+        cv = Cvar_Get(cvarName, "", 0);
+        cv->flags |= CVAR_USER_CREATED;
     }
 }
 
@@ -98,10 +102,9 @@ void Com_StartupVariable(const char *name)
 qboolean Com_AddStartupCommands(void)
 {
     qboolean addedCommand = qfalse;
+    int32_t lineIndex;
 
-    for (int32_t lineIndex = 0;
-         lineIndex < com_numConsoleLines;
-         ++lineIndex) {
+    for (lineIndex = 0; lineIndex < com_numConsoleLines; ++lineIndex) {
         const char *const line = com_consoleLines[lineIndex];
         if (line == NULL || line[0] == '\0') {
             continue;

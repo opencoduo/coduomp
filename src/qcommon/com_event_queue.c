@@ -141,13 +141,12 @@ void Com_ClearPushEventsForStartup(void)
 /* CoDUOMP.exe 0x0043a960; coduo_lnxded 0x08070d36. */
 void Com_PushEvent(const sysEvent_t *event)
 {
-    sysEvent_t *const slot =
-        &com_pushedEvents[com_pushEventHead & COM_PUSH_EVENT_QUEUE_MASK];
+    sysEvent_t *const slot = &com_pushedEvents[com_pushEventHead & COM_PUSH_EVENT_QUEUE_MASK];
 
     if (com_pushEventHead - com_pushEventTail >= SYS_EVENT_QUEUE_COUNT) {
         if (com_pushEventOverflowed == qfalse) {
-            Com_Printf("WARNING: Com_PushEvent overflow\n");
             com_pushEventOverflowed = qtrue;
+            Com_Printf("WARNING: Com_PushEvent overflow\n");
         }
         if (slot->payload != NULL) {
             Z_FreeInternal(slot->payload);
@@ -168,9 +167,8 @@ void Com_PushEvent(const sysEvent_t *event)
  */
 void Com_InitPushEvent(void)
 {
-    while (com_pushEventTail < com_pushEventHead) {
-        const sysEvent_t event =
-            com_pushedEvents[com_pushEventTail & COM_PUSH_EVENT_QUEUE_MASK];
+    while (com_pushEventHead > com_pushEventTail) {
+        const sysEvent_t event = com_pushedEvents[com_pushEventTail & COM_PUSH_EVENT_QUEUE_MASK];
 
         ++com_pushEventTail;
         if (event.payload != NULL) {
@@ -195,14 +193,16 @@ sysEvent_t Com_GetEvent(void)
 /* CoDUOMP.exe 0x0043aea0; coduo_lnxded 0x0807123e. */
 int32_t Com_Milliseconds(void)
 {
-    for (;;) {
-        const sysEvent_t event = Com_GetRealEvent();
+    sysEvent_t ev;
 
-        if (event.type == SE_NONE) {
-            return event.time;
+    do {
+        ev = Com_GetRealEvent();
+        if (ev.type != SE_NONE) {
+            Com_PushEvent(&ev);
         }
-        Com_PushEvent(&event);
-    }
+    } while (ev.type != SE_NONE);
+
+    return ev.time;
 }
 
 /* CoDUOMP.exe 0x0043aef0; coduo_lnxded 0x0807126f. */

@@ -55,34 +55,30 @@ void MSG_BeginReading(msg_t *message)
 
 void MSG_WriteBits(msg_t *message, int32_t value, int32_t bitCount)
 {
-    uint32_t valueBits = (uint32_t)value;
-    const int32_t remainingBytes = (int32_t)(
-        (uint32_t)message->maxsize - (uint32_t)message->cursize);
+    int32_t bitInByte;
+    uint32_t valueBits;
 
-    if (remainingBytes < MSG_WRITE_BITS_REQUIRED_SPACE) {
+    if ((int32_t)((uint32_t)message->maxsize - (uint32_t)message->cursize) < MSG_WRITE_BITS_REQUIRED_SPACE) {
         message->overflowed = qtrue;
         return;
     }
 
-    while (bitCount != 0) {
-        const int32_t bitInByte = message->bit & 7;
-
-        if (bitInByte == 0) {
+    valueBits = (uint32_t)value;
+    while (bitCount) {
+        bitInByte = message->bit & 7;
+        if (!bitInByte) {
             message->bit = (int32_t)((uint32_t)message->cursize << 3U);
             message->data[message->cursize] = 0;
-            ++message->cursize;
+            message->cursize++;
         }
-
-        if ((valueBits & UINT32_C(1)) != 0) {
-            message->data[message->bit >> 3] |=
-                (uint8_t)(UINT32_C(1) << bitInByte);
+        if (valueBits & UINT32_C(1)) {
+            message->data[message->bit >> 3] |= (uint8_t)(UINT32_C(1) << bitInByte);
         }
-        ++message->bit;
+        message->bit++;
         /* Both i386 bodies use SAR. Preserve its sign fill without depending
          * on implementation-defined right shift of a negative C value. */
-        valueBits = (valueBits >> 1U) |
-                    (valueBits & UINT32_C(0x80000000));
-        --bitCount;
+        valueBits = (valueBits >> 1U) | (valueBits & UINT32_C(0x80000000));
+        bitCount--;
     }
 }
 
@@ -121,38 +117,36 @@ void MSG_WriteBit1(msg_t *message)
     ++message->bit;
 }
 
-int32_t MSG_ReadBits(msg_t *message, int32_t bitCount)
+int32_t MSG_ReadBits(msg_t *msg, int32_t bits)
 {
-    uint32_t valueBits = 0;
+    uint32_t value;
+    int32_t bitIndex;
+    int32_t i;
 
-    for (int32_t outputBit = 0; outputBit < bitCount; ++outputBit) {
-        const int32_t bitInByte = message->bit & 7;
-
-        if (bitInByte == 0) {
+    value = 0;
+    for (i = 0; i < bits; i++) {
+        bitIndex = msg->bit & 7;
+        if (!bitIndex) {
             /* NOT_FROM_ORIGINAL_SOURCE: crossing the declared message extent
              * publishes the established overflow cursor and no fabricated
              * bits. */
-            if (message->readcount < 0 ||
-                message->readcount >= message->cursize) {
-                message->readcount = message->cursize + 1;
+            if (msg->readcount < 0 || msg->readcount >= msg->cursize) {
+                msg->readcount = msg->cursize + 1;
                 return 0;
             }
-            message->bit = (int32_t)((uint32_t)message->readcount << 3U);
-            ++message->readcount;
+            msg->bit = (int32_t)((uint32_t)msg->readcount << 3U);
+            msg->readcount++;
         }
 
-        if (message->bit < 0 ||
-            (message->bit >> 3) >= message->cursize) {
-            message->readcount = message->cursize + 1;
+        if (msg->bit < 0 || (msg->bit >> 3) >= msg->cursize) {
+            msg->readcount = msg->cursize + 1;
             return 0;
         }
-        valueBits |=
-            (uint32_t)((message->data[message->bit >> 3] >> bitInByte) & 1)
-            << ((uint32_t)outputBit & MSG_WORD_BIT_INDEX_MASK);
-        ++message->bit;
+        value |= (uint32_t)((msg->data[msg->bit >> 3] >> bitIndex) & 1) << ((uint32_t)i & MSG_WORD_BIT_INDEX_MASK);
+        msg->bit++;
     }
 
-    return (int32_t)valueBits;
+    return (int32_t)value;
 }
 
 int32_t MSG_ReadBit(msg_t *message)
@@ -191,81 +185,76 @@ void MSG_WriteByte(msg_t *message, int32_t value)
     }
 }
 
-void MSG_WriteData(msg_t *message, const void *data, int32_t length)
+void MSG_WriteData(msg_t *buf, const void *data, int32_t length)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (length < 0 || message->cursize < 0 ||
-        message->cursize > message->maxsize ||
-        length > message->maxsize - message->cursize) {
-        message->overflowed = qtrue;
+    if (length < 0 || buf->cursize < 0 || buf->cursize > buf->maxsize || length > buf->maxsize - buf->cursize) {
+        buf->overflowed = qtrue;
         return;
     }
 
     if (length > 0)
-        memcpy(message->data + message->cursize, data, (size_t)length);
-    message->cursize += length;
+        memcpy(buf->data + buf->cursize, data, (size_t)length);
+    buf->cursize += length;
 }
 
-void MSG_WriteShort(msg_t *message, int32_t value)
+void MSG_WriteShort(msg_t *msg, int32_t c)
 {
-    const int32_t end = (int32_t)((uint32_t)message->cursize + 2U);
-    const uint16_t stored = (uint16_t)value;
+    int32_t newsize;
 
-    if (end > message->maxsize) {
-        message->overflowed = qtrue;
-        return;
+    newsize = (int32_t)((uint32_t)msg->cursize + 2U);
+    if (newsize <= msg->maxsize) {
+        msg->data[msg->cursize] = (uint8_t)c;
+        msg->data[msg->cursize + 1] = (uint8_t)((uint32_t)c >> 8U);
+        msg->cursize = newsize;
+    } else {
+        msg->overflowed = qtrue;
     }
-
-    message->data[message->cursize] = (uint8_t)stored;
-    message->data[message->cursize + 1] = (uint8_t)(stored >> 8U);
-    message->cursize = end;
 }
 
-void MSG_WriteLong(msg_t *message, int32_t value)
+void MSG_WriteLong(msg_t *msg, int32_t c)
 {
-    const int32_t end = (int32_t)((uint32_t)message->cursize + 4U);
-    const uint32_t stored = (uint32_t)value;
+    int32_t newsize;
 
-    if (end > message->maxsize) {
-        message->overflowed = qtrue;
-        return;
+    newsize = (int32_t)((uint32_t)msg->cursize + 4U);
+    if (newsize <= msg->maxsize) {
+        msg->data[msg->cursize] = (uint8_t)c;
+        msg->data[msg->cursize + 1] = (uint8_t)((uint32_t)c >> 8U);
+        msg->data[msg->cursize + 2] = (uint8_t)((uint32_t)c >> 16U);
+        msg->data[msg->cursize + 3] = (uint8_t)((uint32_t)c >> 24U);
+        msg->cursize = newsize;
+    } else {
+        msg->overflowed = qtrue;
     }
-
-    message->data[message->cursize] = (uint8_t)stored;
-    message->data[message->cursize + 1] = (uint8_t)(stored >> 8U);
-    message->data[message->cursize + 2] = (uint8_t)(stored >> 16U);
-    message->data[message->cursize + 3] = (uint8_t)(stored >> 24U);
-    message->cursize = end;
 }
 
 void MSG_WriteString(msg_t *message, const char *string)
 {
-    char sanitized[MAX_STRING_CHARS];
     int32_t length;
+    int32_t index;
+    char sanitized[MAX_STRING_CHARS];
 
-    if (string == NULL) {
-        MSG_WriteData(message, "", 1);
-        return;
+    if (string) {
+        length = (int32_t)(uint32_t)strlen(string);
+        if (length >= MAX_STRING_CHARS) {
+            Com_Printf("MSG_WriteString: MAX_STRING_CHARS");
+        } else {
+            for (index = 0; index < length; ++index) {
+                sanitized[index] = (char)Q_CleanCharacter((uint8_t)string[index]);
+            }
+            sanitized[length] = '\0';
+            MSG_WriteData(message, sanitized, length + 1);
+            return;
+        }
     }
-
-    length = (int32_t)(uint32_t)strlen(string);
-    if (length >= MAX_STRING_CHARS) {
-        Com_Printf("MSG_WriteString: MAX_STRING_CHARS");
-        MSG_WriteData(message, "", 1);
-        return;
-    }
-
-    for (int32_t index = 0; index < length; ++index) {
-        sanitized[index] = (char)Q_CleanCharacter((uint8_t)string[index]);
-    }
-    sanitized[length] = '\0';
-    MSG_WriteData(message, sanitized, length + 1);
+    MSG_WriteData(message, "", 1);
 }
 
 void MSG_WriteBigString(msg_t *message, const char *string)
 {
     char sanitized[BIG_INFO_STRING];
     int32_t length;
+    int32_t index;
 
     if (string == NULL) {
         MSG_WriteData(message, "", 1);
@@ -280,7 +269,7 @@ void MSG_WriteBigString(msg_t *message, const char *string)
     }
 
     Q_strncpyz(sanitized, string, BIG_INFO_STRING);
-    for (int32_t index = 0; index < length; ++index) {
+    for (index = 0; index < length; ++index) {
         sanitized[index] = (char)Q_CleanCharacter((uint8_t)sanitized[index]);
     }
     MSG_WriteData(message, sanitized, length + 1);
@@ -322,62 +311,62 @@ void MSG_WriteAngle16(msg_t *message, float angle)
     message->cursize = end;
 }
 
-int32_t MSG_ReadByte(msg_t *message)
+int32_t MSG_ReadByte(msg_t *msg)
 {
-    if (message->readcount >= message->cursize) {
-        return MSG_READ_OVERFLOW_VALUE;
+    int32_t c;
+
+    if (msg->readcount < msg->cursize) {
+        c = msg->data[msg->readcount];
+        msg->readcount++;
+        return c;
     }
-    return message->data[message->readcount++];
+    return MSG_READ_OVERFLOW_VALUE;
 }
 
-int32_t MSG_ReadShort(msg_t *message)
+int32_t MSG_ReadShort(msg_t *msg)
 {
-    const int32_t end = (int32_t)((uint32_t)message->readcount + 2U);
-    uint16_t stored;
+    int32_t newcount;
+    int16_t c;
 
-    if (end > message->cursize) {
-        return MSG_READ_OVERFLOW_VALUE;
+    newcount = (int32_t)((uint32_t)msg->readcount + 2U);
+    if (newcount <= msg->cursize) {
+        c = (int16_t)((uint16_t)msg->data[msg->readcount] | (uint16_t)((uint16_t)msg->data[msg->readcount + 1] << 8U));
+        msg->readcount = newcount;
+        return c;
     }
-
-    stored = (uint16_t)message->data[message->readcount] |
-             (uint16_t)((uint16_t)message->data[message->readcount + 1]
-                        << 8U);
-    message->readcount = end;
-    return (int16_t)stored;
+    return MSG_READ_OVERFLOW_VALUE;
 }
 
-int32_t MSG_ReadLong(msg_t *message)
+int32_t MSG_ReadLong(msg_t *msg)
 {
-    const int32_t end = (int32_t)((uint32_t)message->readcount + 4U);
-    uint32_t stored;
+    int32_t newcount;
+    int32_t c;
 
-    if (end > message->cursize) {
-        return MSG_READ_OVERFLOW_VALUE;
+    newcount = (int32_t)((uint32_t)msg->readcount + 4U);
+    if (newcount <= msg->cursize) {
+        c = (int32_t)((uint32_t)msg->data[msg->readcount] | ((uint32_t)msg->data[msg->readcount + 1] << 8U) |
+                      ((uint32_t)msg->data[msg->readcount + 2] << 16U) | ((uint32_t)msg->data[msg->readcount + 3] << 24U));
+        msg->readcount = newcount;
+        return c;
     }
-
-    stored = (uint32_t)message->data[message->readcount] |
-             ((uint32_t)message->data[message->readcount + 1] << 8U) |
-             ((uint32_t)message->data[message->readcount + 2] << 16U) |
-             ((uint32_t)message->data[message->readcount + 3] << 24U);
-    message->readcount = end;
-    return (int32_t)stored;
+    return MSG_READ_OVERFLOW_VALUE;
 }
 
 char *MSG_ReadString(msg_t *message)
 {
-    int32_t length = 0;
+    int32_t length;
+    int32_t character;
 
+    length = 0;
     while (message->readcount < message->cursize) {
-        const int32_t character = MSG_ReadByte(message);
-
+        character = MSG_ReadByte(message);
         if (character == MSG_READ_OVERFLOW_VALUE || character == '\0') {
             break;
         }
         /* NOT_FROM_ORIGINAL_SOURCE: retain the bounded result prefix while
          * consuming the complete wire string through its terminator. */
         if (length < MAX_STRING_CHARS - 1) {
-            msg_readString[length++] =
-                (char)Q_CleanCharacter((uint8_t)character);
+            msg_readString[length++] = (char)Q_CleanCharacter((uint8_t)character);
         }
     }
 
@@ -387,11 +376,12 @@ char *MSG_ReadString(msg_t *message)
 
 char *MSG_ReadBigString(msg_t *message)
 {
-    int32_t length = 0;
+    int32_t length;
+    int32_t character;
 
+    length = 0;
     while (message->readcount < message->cursize) {
-        int32_t character = MSG_ReadByte(message);
-
+        character = MSG_ReadByte(message);
         if (character == MSG_READ_OVERFLOW_VALUE || character == '\0') {
             break;
         }
@@ -401,8 +391,7 @@ char *MSG_ReadBigString(msg_t *message)
         /* NOT_FROM_ORIGINAL_SOURCE: preserve the bounded sanitized prefix
          * while consuming through the wire NUL. */
         if (length < BIG_INFO_STRING - 1) {
-            msg_readBigString[length++] =
-                (char)Q_CleanCharacter((uint8_t)character);
+            msg_readBigString[length++] = (char)Q_CleanCharacter((uint8_t)character);
         }
     }
 
@@ -412,23 +401,19 @@ char *MSG_ReadBigString(msg_t *message)
 
 char *MSG_ReadStringLine(msg_t *message)
 {
-    int32_t length = 0;
+    int32_t length;
+    int32_t character;
 
+    length = 0;
     while (message->readcount < message->cursize) {
-        int32_t character = MSG_ReadByte(message);
-
-        if (character == MSG_READ_OVERFLOW_VALUE || character == '\0' ||
-            character == '\n') {
+        character = MSG_ReadByte(message);
+        if (character == MSG_READ_OVERFLOW_VALUE || character == '\0' || character == '\n') {
             break;
-        }
-        if (character == '%') {
-            character = '.';
         }
         /* NOT_FROM_ORIGINAL_SOURCE: retain the bounded line prefix while
          * consuming through newline or NUL. */
         if (length < MAX_STRING_CHARS - 1) {
-            msg_readStringLine[length++] =
-                (char)Q_CleanCharacter((uint8_t)character);
+            msg_readStringLine[length++] = (char)Q_CleanCharacter((uint8_t)(character == '%' ? '.' : character));
         }
     }
 
@@ -444,24 +429,23 @@ float MSG_ReadAngle16(msg_t *message)
     return (float)MSG_ReadShort(message) * MSG_ANGLE16_FROM_SHORT_SCALE;
 }
 
-void MSG_ReadData(msg_t *message, void *data, int32_t length)
+void MSG_ReadData(msg_t *msg, void *data, int32_t len)
 {
+    int32_t newcount;
+
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (length < 0) {
-        Com_Printf("MSG_ReadData: negative length %i\n", length);
+    if (len < 0) {
+        Com_Printf("MSG_ReadData: negative length %i\n", len);
         return;
     }
 
-    const int32_t end = (int32_t)(
-        (uint32_t)message->readcount + (uint32_t)length);
-    const size_t originalLength = (size_t)(uint32_t)length;
-    if (end > message->cursize) {
-        memset(data, 0xff, originalLength);
-        return;
+    newcount = (int32_t)((uint32_t)msg->readcount + (uint32_t)len);
+    if (newcount <= msg->cursize) {
+        memcpy(data, msg->data + msg->readcount, (size_t)(uint32_t)len);
+        msg->readcount = newcount;
+    } else {
+        memset(data, 0xff, (size_t)(uint32_t)len);
     }
-
-    memcpy(data, message->data + message->readcount, originalLength);
-    message->readcount = end;
 }
 
 #undef MSG_ANGLE16_FROM_SHORT_SCALE

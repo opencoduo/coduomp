@@ -23,8 +23,9 @@
 void SetPlaneSignbits(cplane_t *plane)
 {
     uint8_t signbits = 0;
+    int32_t axis;
 
-    for (int32_t axis = 0; axis < 3; ++axis) {
+    for (axis = 0; axis < 3; ++axis) {
         if (plane->normal[axis] < 0.0f) {
             signbits |= (uint8_t)(UINT8_C(1) << axis);
         }
