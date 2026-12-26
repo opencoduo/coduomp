@@ -25,7 +25,7 @@ void Sys_OutOfMemory(void);
 /* NOT_FROM_ORIGINAL_SOURCE: compare the two cursor extents by subtraction so
  * their sum never has to be represented. */
 #define HUNK_USAGE_EXCEEDS_TOTAL(first, second) \
-    ((first) > hunk.totalSize || (second) > hunk.totalSize - (first))
+    ((first) > s_hunkTotal || (second) > s_hunkTotal - (first))
 
 /* NOT_FROM_ORIGINAL_SOURCE: overflow-safe spelling of the allocator's
  * power-of-two alignment operation. */
@@ -62,22 +62,22 @@ void *Hunk_AllocAlignInternal(size_t size, size_t alignment)
             "\x15" "Hunk_AllocAlign: Hunk memory system not initialized");
     }
 
-    if (hunk.highUsed > hunk.totalSize ||
-        size > hunk.totalSize - hunk.highUsed ||
-        coduo_compat_hunk_align_up(hunk.highUsed + size, alignment,
-                                   hunk.totalSize, &newHighUsed) == qfalse ||
-        HUNK_USAGE_EXCEEDS_TOTAL(newHighUsed, hunk.lowTemp)) {
+    if (hunk_high.permanent > s_hunkTotal ||
+        size > s_hunkTotal - hunk_high.permanent ||
+        coduo_compat_hunk_align_up(hunk_high.permanent + size, alignment,
+                                   s_hunkTotal, &newHighUsed) == qfalse ||
+        HUNK_USAGE_EXCEEDS_TOTAL(newHighUsed, hunk_low.temp)) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_AllocAlign failed on %i", (int32_t)size);
         return NULL;
     }
 
-    allocation = hunk_data + hunk.totalSize - newHighUsed;
-    hunk.highUsed = newHighUsed;
-    hunk.highTemp = newHighUsed;
+    allocation = hunk_data + s_hunkTotal - newHighUsed;
+    hunk_high.permanent = newHighUsed;
+    hunk_high.temp = newHighUsed;
 
-    hunk_used = (int32_t)(hunk.highUsed + hunk.lowUsed);
+    hunk_used = (int32_t)(hunk_high.permanent + hunk_low.permanent);
     memset(allocation, 0, size);
     return allocation;
 }
@@ -87,12 +87,12 @@ void *Hunk_AllocateTempMemoryHighInternal(size_t size)
 {
     size_t newHighTemp;
 
-    if (hunk.highTemp > hunk.totalSize ||
-        size > hunk.totalSize - hunk.highTemp ||
-        coduo_compat_hunk_align_up(hunk.highTemp + size,
-                                   HUNK_TEMP_ALIGNMENT, hunk.totalSize,
+    if (hunk_high.temp > s_hunkTotal ||
+        size > s_hunkTotal - hunk_high.temp ||
+        coduo_compat_hunk_align_up(hunk_high.temp + size,
+                                   HUNK_TEMP_ALIGNMENT, s_hunkTotal,
                                    &newHighTemp) == qfalse ||
-        HUNK_USAGE_EXCEEDS_TOTAL(newHighTemp, hunk.lowTemp)) {
+        HUNK_USAGE_EXCEEDS_TOTAL(newHighTemp, hunk_low.temp)) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_AllocateTempMemoryHigh: failed on %i",
@@ -100,15 +100,15 @@ void *Hunk_AllocateTempMemoryHighInternal(size_t size)
         return NULL;
     }
 
-    hunk.highTemp = newHighTemp;
+    hunk_high.temp = newHighTemp;
 
-    return hunk_data + hunk.totalSize - hunk.highTemp;
+    return hunk_data + s_hunkTotal - hunk_high.temp;
 }
 
 /* CoDUOMP.exe 0x00435e60; coduo_lnxded 0x0806c522. */
 void Hunk_ClearTempMemoryHigh(void)
 {
-    hunk.highTemp = hunk.highUsed;
+    hunk_high.temp = hunk_high.permanent;
 }
 
 /* CoDUOMP.exe 0x00435e70; coduo_lnxded 0x0806c531. */
@@ -124,9 +124,9 @@ void *Hunk_AllocLowAlignInternal(size_t size, size_t alignment)
     size_t newLowUsed;
     uint8_t *allocation;
 
-    if (coduo_compat_hunk_align_up(hunk.lowUsed, alignment, hunk.totalSize,
+    if (coduo_compat_hunk_align_up(hunk_low.permanent, alignment, s_hunkTotal,
                                    &alignedLowUsed) == qfalse ||
-        size > hunk.totalSize - alignedLowUsed) {
+        size > s_hunkTotal - alignedLowUsed) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_AllocLowAlign failed on %i", (int32_t)size);
@@ -134,7 +134,7 @@ void *Hunk_AllocLowAlignInternal(size_t size, size_t alignment)
     }
 
     newLowUsed = alignedLowUsed + size;
-    if (HUNK_USAGE_EXCEEDS_TOTAL(hunk.highTemp, newLowUsed)) {
+    if (HUNK_USAGE_EXCEEDS_TOTAL(hunk_high.temp, newLowUsed)) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_AllocLowAlign failed on %i", (int32_t)size);
@@ -142,9 +142,9 @@ void *Hunk_AllocLowAlignInternal(size_t size, size_t alignment)
     }
 
     allocation = hunk_data + alignedLowUsed;
-    hunk.lowUsed = newLowUsed;
-    hunk.lowTemp = newLowUsed;
-    hunk_used = (int32_t)(hunk.highUsed + hunk.lowUsed);
+    hunk_low.permanent = newLowUsed;
+    hunk_low.temp = newLowUsed;
+    hunk_used = (int32_t)(hunk_high.permanent + hunk_low.permanent);
     memset(allocation, 0, size);
     return allocation;
 }
@@ -173,7 +173,7 @@ void *Hunk_AllocXModelPrecacheMesh(size_t size)
 /* CoDUOMP.exe 0x00435f00; coduo_lnxded 0x0806c5f1. */
 void Hunk_CommitTempMemory(void)
 {
-    hunk.lowUsed = hunk.lowTemp;
+    hunk_low.permanent = hunk_low.temp;
 }
 
 /* CoDUOMP.exe 0x00435f10; coduo_lnxded 0x0806c600. */
@@ -193,11 +193,11 @@ void *Hunk_AllocateTempMemoryInternal(size_t size)
         return allocation;
     }
 
-    oldLowTemp = hunk.lowTemp;
+    oldLowTemp = hunk_low.temp;
     if (coduo_compat_hunk_align_up(oldLowTemp, HUNK_TEMP_ALIGNMENT,
-                                   hunk.totalSize, &alignedLowTemp) == qfalse ||
-        sizeof(*header) > hunk.totalSize - alignedLowTemp ||
-        size > hunk.totalSize - alignedLowTemp - sizeof(*header)) {
+                                   s_hunkTotal, &alignedLowTemp) == qfalse ||
+        sizeof(*header) > s_hunkTotal - alignedLowTemp ||
+        size > s_hunkTotal - alignedLowTemp - sizeof(*header)) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_AllocateTempMemory: failed on %i",
@@ -207,27 +207,27 @@ void *Hunk_AllocateTempMemoryInternal(size_t size)
 
     allocationBytes = sizeof(*header) + size;
     const size_t newLowTemp = alignedLowTemp + allocationBytes;
-    if (HUNK_USAGE_EXCEEDS_TOTAL(hunk.highTemp, newLowTemp)) {
+    if (HUNK_USAGE_EXCEEDS_TOTAL(hunk_high.temp, newLowTemp)) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_AllocateTempMemory: failed on %i, needs %i",
                   (int32_t)allocationBytes,
-                  (int32_t)(hunk.highTemp - (hunk.totalSize - newLowTemp)));
+                  (int32_t)(hunk_high.temp - (s_hunkTotal - newLowTemp)));
         return NULL;
     }
 
     header = (hunk_temp_header_t *)(hunk_data + alignedLowTemp);
-    hunk.lowTemp = newLowTemp;
+    hunk_low.temp = newLowTemp;
     header->magic = HUNK_TEMP_MAGIC;
-    header->sizeDelta = hunk.lowTemp - oldLowTemp;
+    header->sizeDelta = hunk_low.temp - oldLowTemp;
     return header + 1;
 }
 
 /* CoDUOMP.exe 0x00435fc0; coduo_lnxded 0x0806c6d0. */
 void *Hunk_ReallocateTempMemory(size_t size)
 {
-    if (hunk.lowUsed > hunk.totalSize ||
-        size > hunk.totalSize - hunk.lowUsed) {
+    if (hunk_low.permanent > s_hunkTotal ||
+        size > s_hunkTotal - hunk_low.permanent) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_ReallocateTempMemory: failed on %i",
@@ -235,28 +235,28 @@ void *Hunk_ReallocateTempMemory(size_t size)
         return NULL;
     }
 
-    const size_t newLowTemp = hunk.lowUsed + size;
-    if (HUNK_USAGE_EXCEEDS_TOTAL(hunk.highTemp, newLowTemp)) {
+    const size_t newLowTemp = hunk_low.permanent + size;
+    if (HUNK_USAGE_EXCEEDS_TOTAL(hunk_high.temp, newLowTemp)) {
         Com_Meminfo_f();
         Com_Error(ERR_DROP,
                   "\x15" "Hunk_ReallocateTempMemory: failed on %i",
                   (int32_t)size);
         return NULL;
     }
-    hunk.lowTemp = newLowTemp;
-    return hunk_data + hunk.lowUsed;
+    hunk_low.temp = newLowTemp;
+    return hunk_data + hunk_low.permanent;
 }
 
 /* CoDUOMP.exe 0x00436010; coduo_lnxded 0x0806c724. */
 void Hunk_ClearToMarkTemp(void)
 {
-    hunk.lowTemp = hunk.lowTempMark;
+    hunk_low.temp = hunk_low.tempMark;
 }
 
 /* CoDUOMP.exe 0x00436020; coduo_lnxded 0x0806c733. */
 void Hunk_SetMarkTemp(void)
 {
-    hunk.lowTempMark = hunk.lowTemp;
+    hunk_low.tempMark = hunk_low.temp;
 }
 
 /* CoDUOMP.exe 0x00436030; coduo_lnxded 0x0806c742. */
@@ -275,29 +275,29 @@ void Hunk_FreeTempMemory(void *buf)
     }
 
     hdr->magic = HUNK_TEMP_FREED_MAGIC;
-    hunk.lowTemp -= hdr->sizeDelta;
+    hunk_low.temp -= hdr->sizeDelta;
 }
 
 /* CoDUOMP.exe 0x00436080; coduo_lnxded 0x0806c79d. */
 void Hunk_ClearTempMemory(void)
 {
     if (hunk_data != NULL) {
-        hunk.lowTemp = hunk.lowUsed;
+        hunk_low.temp = hunk_low.permanent;
     }
 }
 
 /* CoDUOMP.exe 0x004360a0; coduo_lnxded 0x0806c7b5. */
 size_t Hunk_ConvertTempToPermLowInternal(void)
 {
-    const size_t oldLowUsed = hunk.lowUsed;
-    hunk.lowUsed = hunk.lowTemp;
+    const size_t oldLowUsed = hunk_low.permanent;
+    hunk_low.permanent = hunk_low.temp;
     return oldLowUsed;
 }
 
 /* CoDUOMP.exe 0x004360c0; coduo_lnxded 0x0806c7d2. */
 void Hunk_SetLowUsedInternal(size_t lowUsed)
 {
-    hunk.lowUsed = lowUsed;
+    hunk_low.permanent = lowUsed;
 }
 
 /* CoDUOMP.exe 0x00435750, the retained empty body beside Com_TouchMemory.

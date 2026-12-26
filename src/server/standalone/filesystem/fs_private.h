@@ -223,7 +223,6 @@ extern char lastValidBase[FS_PACK_NAME_SIZE];
 extern char lastValidGame[FS_PACK_NAME_SIZE];
 extern searchpath_t *fs_searchpaths;
 extern fileHandleData_t fs_handleFiles[FS_HANDLE_COUNT];
-extern int32_t hunk_logFile;
 extern cvar_t *com_sv_running;
 
 void FS_CheckFileSystemStarted(void);

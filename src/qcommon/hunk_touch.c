@@ -26,14 +26,14 @@ void Com_TouchMemory(void)
 
     sum = 0;
 
-    j = hunk.lowUsed >> HUNK_TOUCH_WORD_SHIFT;
+    j = hunk_low.permanent >> HUNK_TOUCH_WORD_SHIFT;
     for (i = 0; i < j; i += HUNK_TOUCH_WORD_STRIDE) {
         sum += (uint32_t)((const int32_t *)hunk_data)[i];
     }
 
-    i = (hunk.totalSize - hunk.highUsed) >> HUNK_TOUCH_WORD_SHIFT;
+    i = (s_hunkTotal - hunk_high.permanent) >> HUNK_TOUCH_WORD_SHIFT;
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    j = hunk.highUsed >> HUNK_TOUCH_WORD_SHIFT;
+    j = hunk_high.permanent >> HUNK_TOUCH_WORD_SHIFT;
     for (; i < j; i += HUNK_TOUCH_WORD_STRIDE) {
         sum += (uint32_t)((const int32_t *)hunk_data)[i];
     }

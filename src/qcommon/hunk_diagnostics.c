@@ -38,12 +38,12 @@ void Com_Printf(const char *format, ...);
 void Sys_OutOfMemory(void);
 extern cvar_t *dedicated;
 
-/* The Linux port stores these dormant diagnostic values beside hunk_state_t;
- * Windows keeps them inside its larger hunk_state_t.  The functions and
- * behavior are common; only the proven target ABI storage owner differs. */
-#define HUNK_LOG_BLOCKS hunk.logBlocks
-#define HUNK_LOG_FILE hunk.logFile
-#define HUNK_TOTAL_ZONE_SIZE hunk.totalZoneSize
+/* Hunk log list, total zone size and hunk log file. Neither original engine
+ * has a producer for them: the list stays empty, the zone size is reported as
+ * zero and hunk logging stays off. */
+static hunk_log_block_t *hunkblocks;
+static size_t s_zoneTotal;
+static int32_t logfile;
 
 #if UINTPTR_MAX > UINT32_MAX
 #define HUNK_SIZE_FORMAT "%8zu"
@@ -73,25 +73,25 @@ extern cvar_t *dedicated;
 
 void Com_Meminfo_f(void)
 {
-    Com_Printf(HUNK_SIZE_FORMAT " bytes total hunk\n", HUNK_SIZE_ARGUMENT(hunk.totalSize));
-    Com_Printf(HUNK_SIZE_FORMAT " bytes total zone\n", HUNK_SIZE_ARGUMENT(HUNK_TOTAL_ZONE_SIZE));
+    Com_Printf(HUNK_SIZE_FORMAT " bytes total hunk\n", HUNK_SIZE_ARGUMENT(s_hunkTotal));
+    Com_Printf(HUNK_SIZE_FORMAT " bytes total zone\n", HUNK_SIZE_ARGUMENT(s_zoneTotal));
     Com_Printf("\n");
 
-    Com_Printf(HUNK_SIZE_FORMAT " low mark\n", HUNK_SIZE_ARGUMENT(hunk.lowMark));
-    Com_Printf(HUNK_SIZE_FORMAT " low permanent\n", HUNK_SIZE_ARGUMENT(hunk.lowUsed));
-    if (hunk.lowTemp != hunk.lowUsed) {
-        Com_Printf(HUNK_SIZE_FORMAT " low temp\n", HUNK_SIZE_ARGUMENT(hunk.lowTemp));
+    Com_Printf(HUNK_SIZE_FORMAT " low mark\n", HUNK_SIZE_ARGUMENT(hunk_low.mark));
+    Com_Printf(HUNK_SIZE_FORMAT " low permanent\n", HUNK_SIZE_ARGUMENT(hunk_low.permanent));
+    if (hunk_low.temp != hunk_low.permanent) {
+        Com_Printf(HUNK_SIZE_FORMAT " low temp\n", HUNK_SIZE_ARGUMENT(hunk_low.temp));
     }
     Com_Printf("\n");
 
-    Com_Printf(HUNK_SIZE_FORMAT " high mark\n", HUNK_SIZE_ARGUMENT(hunk.highMark));
-    Com_Printf(HUNK_SIZE_FORMAT " high permanent\n", HUNK_SIZE_ARGUMENT(hunk.highUsed));
-    if (hunk.highTemp != hunk.highUsed) {
-        Com_Printf(HUNK_SIZE_FORMAT " high temp\n", HUNK_SIZE_ARGUMENT(hunk.highTemp));
+    Com_Printf(HUNK_SIZE_FORMAT " high mark\n", HUNK_SIZE_ARGUMENT(hunk_high.mark));
+    Com_Printf(HUNK_SIZE_FORMAT " high permanent\n", HUNK_SIZE_ARGUMENT(hunk_high.permanent));
+    if (hunk_high.temp != hunk_high.permanent) {
+        Com_Printf(HUNK_SIZE_FORMAT " high temp\n", HUNK_SIZE_ARGUMENT(hunk_high.temp));
     }
     Com_Printf("\n");
 
-    Com_Printf(HUNK_SIZE_FORMAT " total hunk in use\n", HUNK_SIZE_ARGUMENT(hunk.lowUsed + hunk.highUsed));
+    Com_Printf(HUNK_SIZE_FORMAT " total hunk in use\n", HUNK_SIZE_ARGUMENT(hunk_low.permanent + hunk_high.permanent));
     Com_Printf("\n");
 }
 
@@ -102,7 +102,7 @@ void Hunk_Log(void)
     int32_t blockCount;
     const hunk_log_block_t *block;
 
-    if (HUNK_LOG_FILE == 0 || FS_Initialized() == qfalse) {
+    if (logfile == 0 || FS_Initialized() == qfalse) {
         return;
     }
 
@@ -110,17 +110,17 @@ void Hunk_Log(void)
     blockCount = 0;
 
     Com_sprintf(line, sizeof(line), "\r\n================\r\nHunk log\r\n================\r\n");
-    (void)FS_Write(line, (int32_t)strlen(line), HUNK_LOG_FILE);
+    (void)FS_Write(line, (int32_t)strlen(line), logfile);
 
-    for (block = HUNK_LOG_BLOCKS; block; block = block->next) {
+    for (block = hunkblocks; block; block = block->next) {
         totalBytes += block->size;
         blockCount++;
     }
 
     Com_sprintf(line, sizeof(line), HUNK_LOG_SIZE_FORMAT " Hunk memory\r\n", HUNK_LOG_SIZE_ARGUMENT(totalBytes));
-    (void)FS_Write(line, (int32_t)strlen(line), HUNK_LOG_FILE);
+    (void)FS_Write(line, (int32_t)strlen(line), logfile);
     Com_sprintf(line, sizeof(line), "%d hunk blocks\r\n", blockCount);
-    (void)FS_Write(line, (int32_t)strlen(line), HUNK_LOG_FILE);
+    (void)FS_Write(line, (int32_t)strlen(line), logfile);
 }
 
 void Hunk_SmallLog(void)
@@ -130,11 +130,11 @@ void Hunk_SmallLog(void)
     int32_t blockCount;
     hunk_log_block_t *block, *candidate;
 
-    if (HUNK_LOG_FILE == 0 || FS_Initialized() == qfalse) {
+    if (logfile == 0 || FS_Initialized() == qfalse) {
         return;
     }
 
-    for (block = HUNK_LOG_BLOCKS; block; block = block->next) {
+    for (block = hunkblocks; block; block = block->next) {
         block->printed = 0;
     }
 
@@ -142,9 +142,9 @@ void Hunk_SmallLog(void)
     blockCount = 0;
 
     Com_sprintf(line, sizeof(line), "\r\n================\r\nHunk Small log\r\n================\r\n");
-    (void)FS_Write(line, (int32_t)strlen(line), HUNK_LOG_FILE);
+    (void)FS_Write(line, (int32_t)strlen(line), logfile);
 
-    for (block = HUNK_LOG_BLOCKS; block; block = block->next) {
+    for (block = hunkblocks; block; block = block->next) {
         if (block->printed) {
             continue;
         }
@@ -162,9 +162,9 @@ void Hunk_SmallLog(void)
     }
 
     Com_sprintf(line, sizeof(line), HUNK_LOG_SIZE_FORMAT " Hunk memory\r\n", HUNK_LOG_SIZE_ARGUMENT(totalBytes));
-    (void)FS_Write(line, (int32_t)strlen(line), HUNK_LOG_FILE);
+    (void)FS_Write(line, (int32_t)strlen(line), logfile);
     Com_sprintf(line, sizeof(line), "%d hunk blocks\r\n", blockCount);
-    (void)FS_Write(line, (int32_t)strlen(line), HUNK_LOG_FILE);
+    (void)FS_Write(line, (int32_t)strlen(line), logfile);
 }
 
 void Com_InitHunkMemory(void)
@@ -203,9 +203,9 @@ void Com_InitHunkMemory(void)
     if ((size_t)hunkMegabytes > (SIZE_MAX - (size_t)(HUNK_ALIGNMENT - 1)) >> HUNK_MEGABYTE_SHIFT) {
         Sys_OutOfMemory();
     }
-    hunk.totalSize = (size_t)hunkMegabytes << HUNK_MEGABYTE_SHIFT;
+    s_hunkTotal = (size_t)hunkMegabytes << HUNK_MEGABYTE_SHIFT;
 
-    hunk_allocData = malloc(hunk.totalSize + HUNK_ALIGNMENT - 1);
+    hunk_allocData = malloc(s_hunkTotal + HUNK_ALIGNMENT - 1);
     if (!hunk_allocData) {
         Sys_OutOfMemory();
     }
@@ -216,9 +216,6 @@ void Com_InitHunkMemory(void)
     Cmd_AddCommand("meminfo", Com_Meminfo_f);
 }
 
-#undef HUNK_LOG_BLOCKS
-#undef HUNK_LOG_FILE
-#undef HUNK_TOTAL_ZONE_SIZE
 #undef HUNK_SIZE_FORMAT
 #undef HUNK_SIZE_ARGUMENT
 #undef HUNK_LOG_SIZE_FORMAT

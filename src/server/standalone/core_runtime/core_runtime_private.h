@@ -113,10 +113,6 @@ extern qboolean com_vprintfOpeningLog;
 extern int32_t com_frameTime;
 extern qboolean sv_frameRunning;
 
-extern int32_t hunk_logFile;
-extern hunk_log_block_t *hunk_logBlocks;
-extern size_t hunk_totalZoneSize;
-
 extern int32_t sys_stdinActive;
 extern int32_t sys_ttyConsoleActive;
 extern uint16_t sys_snapVectorSavedFpuControlWord;
