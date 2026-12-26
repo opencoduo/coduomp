@@ -154,7 +154,17 @@ extern int32_t numStats;
  * refresh command at 0x004c39e0. Cmd_Argv's bounds behavior is inlined there
  * as an empty-string fallback. */
 extern const vec4_t colorBlack;               /* original 0x0058fb98 */
+extern const vec4_t colorRed;                 /* original 0x0058fba8 */
+extern const vec4_t colorGreen;               /* original 0x0058fbb8 */
+extern const vec4_t colorBlue;                /* original 0x0058fbd8 */
+extern const vec4_t colorYellow;              /* original 0x0058fbe8 */
+extern const vec4_t colorLtYellow;            /* original 0x0058fbf8 */
+extern const vec4_t colorCyan;                /* original 0x0058fc28 */
+extern const vec4_t colorLtCyan;              /* original 0x0058fc38 */
+extern const vec4_t colorMdCyan;              /* original 0x0058fc48 */
 extern const vec4_t colorWhite;               /* original 0x0058fc68 */
+extern const vec4_t colorLtGrey;              /* original 0x0058fc78 */
+extern const vec4_t colorOrange;              /* original 0x0058fca8 */
 uint32_t Sys_Milliseconds(void);
 qboolean Com_ConfigureFileChanged(void);
 void Com_SetRecommended(qboolean restartSound);

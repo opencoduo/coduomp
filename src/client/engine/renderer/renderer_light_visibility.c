@@ -74,21 +74,6 @@ enum {
 #define LIGHT_VIS_GRID_FLOOR_ADJUSTMENT \
     0.499999999068677425384521484375 /* 0x3fdfffffff000000 */
 
-/* Shared renderer debug colors pooled by the original compiler at the noted
- * .rdata addresses. */
-static const vec4_t leafLightColorRed =       /* 0x0058fba8 */
-    {1.0f, 0.0f, 0.0f, 1.0f};
-static const vec4_t leafLightColorGreen =     /* 0x0058fbb8 */
-    {0.0f, 1.0f, 0.0f, 1.0f};
-static const vec4_t leafLightColorBlue =      /* 0x0058fbd8 */
-    {0.0f, 0.0f, 1.0f, 1.0f};
-static const vec4_t leafLightColorYellow =    /* 0x0058fbe8 */
-    {1.0f, 1.0f, 0.0f, 1.0f};
-static const vec4_t leafLightColorGray =      /* 0x0058fc78 */
-    {0.75f, 0.75f, 0.75f, 1.0f};
-static const vec4_t leafLightColorOrange =    /* 0x0058fca8 */
-    {1.0f, 0.699999988079071044921875f, 0.0f, 1.0f};
-
 /* Original storage: lazy-initialization guard at 0x005ce914 (.data, initially
  * one) and 256-byte table at 0x00d92ea8 (.bss). */
 static qboolean reverseBitsTableNeedsInitialization = qtrue;
@@ -549,12 +534,12 @@ void R_ShowLeafLights(const vec3_t point, const trRefEntity_t *entity)
         }
 
         color = attachedToEntity != qfalse
-                    ? &leafLightColorGreen
-                    : &leafLightColorRed;
+                    ? &colorGreen
+                    : &colorRed;
         if (light->position[3] == 0.0f) {
             color = attachedToEntity != qfalse
-                        ? &leafLightColorYellow
-                        : &leafLightColorBlue;
+                        ? &colorYellow
+                        : &colorBlue;
             directionalEnd[0] = point[0] +
                 light->position[0] * SHOW_LEAF_LIGHT_DIRECTION_LENGTH;
             directionalEnd[1] = point[1] +
@@ -604,14 +589,14 @@ void R_ShowLeafLights(const vec3_t point, const trRefEntity_t *entity)
 
                 if (skyVisible != qfalse) {
                     R_AddDebugLine(traceStart, traceEnd,
-                                   leafLightColorOrange);
+                                   colorOrange);
                 } else {
                     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
                     blockedTraceEnd[0] = traceStart[0];
                     blockedTraceEnd[1] = traceStart[1];
                     blockedTraceEnd[2] = traceStart[2];
                     R_AddDebugLine(traceStart, blockedTraceEnd,
-                                   leafLightColorGray);
+                                   colorLtGrey);
                 }
 
                 /* 0x004c6392 stores the float offset while retaining the x87
@@ -970,8 +955,8 @@ void R_ShowLightVisCachePoints(void)
                     continue;
 
                 color = zOffset == -1
-                            ? &leafLightColorYellow
-                            : &leafLightColorGreen;
+                            ? &colorYellow
+                            : &colorGreen;
                 R_AddDebugString(point, *color, 1.0f, ".");
             }
         }

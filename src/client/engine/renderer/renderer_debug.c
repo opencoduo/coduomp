@@ -17,9 +17,19 @@
 
 renderer_debug_state_t rendererDebugState;
 
-/* Shared id renderer color constant used by model-debug and default-color
- * paths. Source data: CoDUOMP.exe 0x0058fc68..0x0058fc77. */
+/* Shared id renderer color constants used by the debug and default-color
+ * paths. Source data: the CoDUOMP.exe colour table, 0x0058fba8..0x0058fcb7. */
+const vec4_t colorRed = {1.0f, 0.0f, 0.0f, 1.0f};
+const vec4_t colorGreen = {0.0f, 1.0f, 0.0f, 1.0f};
+const vec4_t colorBlue = {0.0f, 0.0f, 1.0f, 1.0f};
+const vec4_t colorYellow = {1.0f, 1.0f, 0.0f, 1.0f};
+const vec4_t colorLtYellow = {0.75f, 0.75f, 0.0f, 1.0f};
+const vec4_t colorCyan = {0.0f, 1.0f, 1.0f, 1.0f};
+const vec4_t colorLtCyan = {0.0f, 0.75f, 0.75f, 1.0f};
+const vec4_t colorMdCyan = {0.0f, 0.5f, 0.5f, 1.0f};
 const vec4_t colorWhite = {1.0f, 1.0f, 1.0f, 1.0f};
+const vec4_t colorLtGrey = {0.75f, 0.75f, 0.75f, 1.0f};
+const vec4_t colorOrange = {1.0f, 0.7f, 0.0f, 1.0f};
 
 #define R_SCALED_DEBUG_VIEW_DOT_BIAS \
     0.99500000476837158203125f /* 0x3f7eb852 */

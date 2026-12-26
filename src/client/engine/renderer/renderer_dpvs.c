@@ -9,31 +9,10 @@
 #include <stdint.h>
 #include <string.h>
 
-/* Original read-only debug colors. Keeping them at file scope gives the
- * initializer audit stable symbols; MSVC merges equal vectors, as it does for
- * the two green entries at 0x0058fbb8. */
-static const vec4_t visibleSurfaceDebugColor =
-    {0.0f, 1.0f, 0.0f, 1.0f}; /* original 0x0058fbb8 */
+/* Original read-only debug color used only here. The other debug colors are
+ * entries of the shared id colour table (renderer_debug.c). */
 static const vec4_t portalDebugColor =
     {0.0f, 1.0f, 1.0f, 0.25f}; /* original 0x00591380 */
-static const vec4_t cullGroupDebugColor =
-    {0.75f, 0.75f, 0.0f, 1.0f}; /* original 0x0058fbf8 */
-static const vec4_t staticModelDebugColor =
-    {0.75f, 0.75f, 0.75f, 1.0f}; /* original 0x0058fc78 */
-static const vec4_t modelBoundsDebugColor =
-    {0.0f, 1.0f, 1.0f, 1.0f}; /* original 0x0058fc28 */
-static const vec4_t acceptedTreeDebugColor =
-    {1.0f, 1.0f, 0.0f, 1.0f}; /* original 0x0058fbe8 */
-static const vec4_t clippedLeafDebugColor =
-    {1.0f, 0.69999998807907104f, 0.0f, 1.0f}; /* original 0x0058fca8 */
-static const vec4_t culledEntityDebugColor =
-    {1.0f, 0.0f, 0.0f, 1.0f}; /* original 0x0058fba8 */
-static const vec4_t visibleEntityDebugColor =
-    {0.0f, 1.0f, 0.0f, 1.0f}; /* original 0x0058fbb8 */
-static const vec4_t acceptedBevelDebugColor =
-    {0.0f, 0.75f, 0.75f, 1.0f}; /* original 0x0058fc38 */
-static const vec4_t rejectedBevelDebugColor =
-    {0.0f, 0.5f, 0.5f, 1.0f}; /* original 0x0058fc48 */
 
 /* These are source-level fields of the renderer's DPVS working state. The
  * Windows linker placed them at 0x0388c8bc, 0x0388c8c0, 0x0388c950,
@@ -514,7 +493,7 @@ void R_AddTrianglesSurface(msurface_t *worldSurface,
 
     if ((r_showaabbtrees->integer & 2) != 0) {
         R_AddDebugBox(surface->bounds[0], surface->bounds[1],
-                      visibleSurfaceDebugColor);
+                      colorGreen);
     }
     R_AddWorldSurfaceNoCull(worldSurface, dlightBits);
 }
@@ -1093,7 +1072,7 @@ void R_AddCullGroupDPVS(renderer_cull_group_t *group,
 
     if ((r_showportals->integer & 1) != 0)
         R_AddDebugBox(group->bounds[0], group->bounds[1],
-                      cullGroupDebugColor);
+                      colorLtYellow);
 
     group->viewCount = tr.viewCount;
     uint32_t surfacesRemaining = (uint32_t)group->surfaceCount;
@@ -1175,7 +1154,7 @@ void R_AddStaticModelDPVS(renderer_static_model_t *model,
 
     if (r_showCullSModels->integer != 0)
         R_AddDebugBox(model->bounds[0], model->bounds[1],
-                      staticModelDebugColor);
+                      colorLtGrey);
 
     model->viewCount = tr.viewCount;
     RE_AddRefEntityToScene(&model->entity, model);
@@ -1704,7 +1683,7 @@ void R_FilterModelsIntoCells(const renderer_dpvs_plane_t *planes,
         }
 
         if (showCull->integer == R_SHOW_CULL_MODE_BOUNDS)
-            R_AddDebugBox(bounds[0], bounds[1], modelBoundsDebugColor);
+            R_AddDebugBox(bounds[0], bounds[1], colorCyan);
     }
 }
 
@@ -1756,7 +1735,7 @@ void R_AddAABBTreeSurfaces_r(renderer_aabb_tree_t *tree,
                             planeCount, planeIndex) == qfalse) {
         if (r_showaabbtrees->integer != 0) {
             R_AddDebugBox(tree->bounds[0], tree->bounds[1],
-                          acceptedTreeDebugColor);
+                          colorYellow);
         }
         for (int32_t surfaceIndex = 0;
              surfaceIndex < tree->surfaceCount;
@@ -1783,7 +1762,7 @@ void R_AddAABBTreeSurfaces_r(renderer_aabb_tree_t *tree,
 
     if (r_showaabbtrees->integer != 0) {
         R_AddDebugBox(tree->bounds[0], tree->bounds[1],
-                      clippedLeafDebugColor);
+                      colorOrange);
     }
     for (int32_t surfaceIndex = 0;
          surfaceIndex < tree->surfaceCount;
@@ -1910,8 +1889,8 @@ void R_AddWorldSurfacesDPVS(void)
             R_AddDebugBox(
                 link->bounds[0], link->bounds[1],
                 entity->cullState != 0
-                    ? culledEntityDebugColor
-                    : visibleEntityDebugColor);
+                    ? colorRed
+                    : colorGreen);
         }
     }
 }
@@ -2362,7 +2341,7 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
                 if ((r_showportals->integer & 2) != 0) {
                     R_AddDebugLine(bevelCorners[bevelIndex],
                                    bevelCorners[bevelIndex + 1],
-                                   rejectedBevelDebugColor);
+                                   colorMdCyan);
                 }
                 continue;
             }
@@ -2370,7 +2349,7 @@ renderer_dpvs_plane_t *R_PortalClipPlanesInternal(
             if (r_showportals->integer != 0) {
                 R_AddDebugLine(bevelCorners[bevelIndex],
                                bevelCorners[bevelIndex + 1],
-                               acceptedBevelDebugColor);
+                               colorLtCyan);
             }
 
             renderer_dpvs_plane_t *plane =
