@@ -67,32 +67,20 @@ void FS_Startup(const char *gameName)
         "fs_ignoreLozalized", "0",
         CVAR_LATCH | CVAR_CHEAT);
 
-    if (fs_cdpath->string[0] != '\0')
-        FS_AddLocalizedGameDirectory(
-            fs_cdpath->string, gameName);
-    if (fs_basepath->string[0] != '\0')
-        FS_AddLocalizedGameDirectory(
-            fs_basepath->string, gameName);
+    if (fs_cdpath->string[0])
+        FS_AddLocalizedGameDirectory(fs_cdpath->string, gameName);
+    if (fs_basepath->string[0])
+        FS_AddLocalizedGameDirectory(fs_basepath->string, gameName);
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    if (fs_basepath->string[0] != '\0' &&
-        Q_stricmp(fs_homepath->string,
-                  fs_basepath->string) != 0) {
-        FS_AddLocalizedGameDirectory(
-            fs_homepath->string, gameName);
-    }
+    if (fs_basepath->string[0] && Q_stricmp(fs_homepath->string, fs_basepath->string))
+        FS_AddLocalizedGameDirectory(fs_homepath->string, gameName);
     filesystem_compat_add_server_game_directory(gameName);
 
-    if (fs_basegame->string[0] != '\0' &&
-        gameName != NULL &&
-        Q_stricmp(gameName, "main") == 0 &&
-        Q_stricmp(fs_basegame->string, gameName) != 0) {
+    if (fs_basegame->string[0] && gameName != NULL && !Q_stricmp(gameName, "main") && Q_stricmp(fs_basegame->string, gameName)) {
         filesystem_compat_add_startup_game_directories(fs_basegame->string);
     }
 
-    if (fs_game->string[0] != '\0' &&
-        gameName != NULL &&
-        Q_stricmp(gameName, "main") == 0 &&
-        Q_stricmp(fs_game->string, gameName) != 0) {
+    if (fs_game->string[0] && gameName != NULL && !Q_stricmp(gameName, "main") && Q_stricmp(fs_game->string, gameName)) {
         filesystem_compat_add_startup_game_directories(fs_game->string);
     }
 

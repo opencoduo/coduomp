@@ -157,15 +157,12 @@ void Sys_Init(void)
 
     (void)Cvar_Get("sys_cpustring", "detect", 0);
     const char *const configuredCpu = Cvar_VariableString("sys_cpustring");
-    if (Q_stricmp(configuredCpu, "detect") == 0) {
+    if (!Q_stricmp(configuredCpu, "detect")) {
         Com_Printf("...detecting CPU, found ");
         cpuClass = Sys_DetectCpuClass();
         switch (cpuClass) {
         case CPUID_GENERIC:
             (void)Cvar_Set2("sys_cpustring", "generic", qtrue);
-            break;
-        case CPUID_AXP:
-            (void)Cvar_Set2("sys_cpustring", "Alpha AXP", qtrue);
             break;
         case CPUID_INTEL_UNSUPPORTED:
             (void)Cvar_Set2(
@@ -186,6 +183,9 @@ void Sys_Init(void)
         case CPUID_AMD_3DNOW:
             (void)Cvar_Set2("sys_cpustring", "AMD w/ 3DNow!", qtrue);
             break;
+        case CPUID_AXP:
+            (void)Cvar_Set2("sys_cpustring", "Alpha AXP", qtrue);
+            break;
         default:
             Com_Error(
                 ERR_FATAL, "\x15Unknown cpu type %d\n", cpuClass);
@@ -193,21 +193,20 @@ void Sys_Init(void)
         }
     } else {
         Com_Printf("...forcing CPU type to ");
-        if (Q_stricmp(configuredCpu, "generic") == 0)
+        if (!Q_stricmp(configuredCpu, "generic")) {
             cpuClass = CPUID_GENERIC;
-        else if (Q_stricmp(configuredCpu, "x87") == 0)
+        } else if (!Q_stricmp(configuredCpu, "x87")) {
             cpuClass = CPUID_INTEL_PENTIUM;
-        else if (Q_stricmp(configuredCpu, "mmx") == 0)
+        } else if (!Q_stricmp(configuredCpu, "mmx")) {
             cpuClass = CPUID_INTEL_MMX;
-        else if (Q_stricmp(configuredCpu, "3dnow") == 0)
+        } else if (!Q_stricmp(configuredCpu, "3dnow")) {
             cpuClass = CPUID_AMD_3DNOW;
-        else if (Q_stricmp(configuredCpu, "PentiumIII") == 0)
+        } else if (!Q_stricmp(configuredCpu, "PentiumIII")) {
             cpuClass = CPUID_INTEL_KATMAI;
-        else if (Q_stricmp(configuredCpu, "axp") == 0)
+        } else if (!Q_stricmp(configuredCpu, "axp")) {
             cpuClass = CPUID_AXP;
-        else {
-            Com_Printf(
-                "WARNING: unknown sys_cpustring '%s'\n", configuredCpu);
+        } else {
+            Com_Printf("WARNING: unknown sys_cpustring '%s'\n", configuredCpu);
             cpuClass = CPUID_GENERIC;
         }
     }
@@ -225,7 +224,7 @@ void Sys_Init(void)
         "Streaming SIMD Extensions (SSE) %ssupported\n",
         sysSseSupported != qfalse ? "" : "not ");
     Com_Printf("\n");
-    (void)Cvar_Set2("username", Sys_GetCurrentUser(), qtrue);
+    Cvar_Set("username", Sys_GetCurrentUser());
     IN_Init();
 }
 
@@ -983,7 +982,7 @@ char *Sys_GetClipboardData(void)
  * Name and signature: exact same-module Mac symbol Sys_UnloadDll. */
 int32_t Sys_UnloadDll(void *libraryHandle)
 {
-    if (libraryHandle == NULL)
+    if (!libraryHandle)
         return qfalse;
 
     if (coduomp_library_close(libraryHandle) != 0)
@@ -1068,7 +1067,6 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
     char bundledDllPath[MAX_OSPATH];
 #endif
     const char *const emptyString = "";
-    const cvar_t *cvar;
     const char *basePath;
     const char *baseGame;
     const char *game;
@@ -1077,7 +1075,7 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
         coduomp_is_reconstructed_client_module(moduleName);
     void *libraryHandle;
 
-    loadedPath[0] = '\0';
+    *loadedPath = 0;
     /*
      * NOT_FROM_ORIGINAL_SOURCE: retain the retail module pathname solely as
      * the pure-protocol identity. FS_FOpenFileRead marks the containing pack's
@@ -1118,13 +1116,10 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
         dllName, sizeof(dllName), "uo_%s_mp_x86_64.so", moduleName);
 #endif
 
-    cvar = Cvar_FindVar("fs_basepath");
-    basePath = cvar != NULL ? cvar->string : emptyString;
-    (void)Cvar_FindVar("fs_cdpath");
-    cvar = Cvar_FindVar("fs_basegame");
-    baseGame = cvar != NULL ? cvar->string : emptyString;
-    cvar = Cvar_FindVar("fs_game");
-    game = cvar != NULL ? cvar->string : emptyString;
+    basePath = Cvar_VariableString("fs_basepath");
+    (void)Cvar_VariableString("fs_cdpath");
+    baseGame = Cvar_VariableString("fs_basegame");
+    game = Cvar_VariableString("fs_game");
     /* NOT_FROM_ORIGINAL_SOURCE: a game directory that would leave the base
      * path is not searched, as the filesystem already refuses it. */
     if (game[0] != '\0' && coduo_compat_path_is_safe_relative(game) == qfalse)
@@ -1161,8 +1156,7 @@ void *Sys_LoadDll(const char *moduleName, char *loadedPath,
             if (cl_connectedToPureServer != qfalse &&
                 reconstructedClientModule == qfalse) {
                 /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
-                Com_Error(1, "EXE_ERR_GAME_FAILED_PURE_CHECK\x15%s",
-                          dllName);
+                Com_Error(ERR_DROP, "EXE_ERR_GAME_FAILED_PURE_CHECK\x15%s", dllName);
             }
             FS_BuildOSPath_Internal(
                 basePath,

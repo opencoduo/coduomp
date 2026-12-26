@@ -228,19 +228,18 @@ extern cvar_t *com_sv_running;
 void FS_CheckFileSystemStarted(void);
 void FS_BuildOSPath(const char *base, const char *game, const char *qpath,
                     char *ospath);
-void FS_CopyFile(const char *sourceOSPath, char *destOSPath);
+void FS_CopyFile(const char *fromOSPath, char *toOSPath);
 void FS_Remove(const char *osPath);
 qboolean FS_FileExists(const char *qpath);
 void FS_Rename(const char *from, const char *to);
 int32_t FS_FOpenFileWrite(const char *qpath);
 int32_t FS_FOpenTextFileWrite(const char *qpath);
-int32_t FS_FOpenFileAppend(const char *qpath);
+int32_t FS_FOpenFileAppend(const char *filename);
 qboolean FS_PakIsPure(const pack_t *pack);
 int32_t FS_Read(void *buffer, int32_t len, int32_t f);
-qboolean FS_SV_FileExists(const char *path);
-int32_t FS_SV_FOpenFileWrite(const char *path);
-int32_t FS_SV_FOpenFileRead(const char *path,
-                                           int32_t *handle);
+qboolean FS_SV_FileExists(const char *file);
+int32_t FS_SV_FOpenFileWrite(const char *filename);
+int32_t FS_SV_FOpenFileRead(const char *filename, int32_t *fp);
 void FS_SV_Rename(const char *from, const char *to);
 int32_t FS_Read2(void *buffer, int32_t byteCount, int32_t handle);
 int32_t FS_PathCmp(const char *left, const char *right);
@@ -282,10 +281,8 @@ qboolean FS_serverPak(const char *pakName);
 qboolean FS_ComparePaks(char *missingPaks, int32_t missingPaksSize,
                         qboolean includeAlternateNames);
 const char *FS_ReferencedPakPureChecksums(void);
-void FS_PureServerSetLoadedPaks(const char *checksumText,
-                                const char *nameText);
-void FS_PureServerSetReferencedPaks(const char *checksumText,
-                                    const char *nameText);
+void FS_PureServerSetLoadedPaks(const char *pakSums, const char *pakNames);
+void FS_PureServerSetReferencedPaks(const char *pakSums, const char *pakNames);
 int32_t Unzip_Close(struct coduo_unz_s *file);
 int32_t Unzip_GetGlobalInfo(struct coduo_unz_s *file,
                             coduo_zip_global_info_t *globalInfo);

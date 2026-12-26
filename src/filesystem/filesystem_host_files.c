@@ -24,63 +24,63 @@ enum {
  * identify this low-level host-path helper as FS_CopyFile. The Linux body
  * agrees on journal exclusions, allocation, transfer sizes, error behavior,
  * destination creation, and ownership. */
-void FS_CopyFile(const char *sourceOSPath, char *destOSPath)
+void FS_CopyFile(const char *fromOSPath, char *toOSPath)
 {
-    if (strstr(sourceOSPath, "journal.dat") != NULL ||
-        strstr(sourceOSPath, "journaldata.dat") != NULL) {
-        return;
-    }
+    FILE *f;
+    long hostFileLength;
+    int32_t len;
+    size_t transferSize;
+    unsigned char *buf;
 
-    FILE *file = fopen(sourceOSPath, "rb");
-    if (file == NULL)
+    if (strstr(fromOSPath, "journal.dat") || strstr(fromOSPath, "journaldata.dat"))
         return;
 
-    (void)fseek(file, 0, SEEK_END);
-    const long hostFileLength = ftell(file);
+    f = fopen(fromOSPath, "rb");
+    if (!f)
+        return;
+
+    (void)fseek(f, 0, SEEK_END);
+    hostFileLength = ftell(f);
     if (hostFileLength < 0 || hostFileLength > INT32_MAX) {
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        (void)fclose(file);
+        (void)fclose(f);
         Com_Error(ERR_FATAL, "\x15" "Invalid file length in FS_Copyfiles()\n");
         return;
     }
-    const int32_t fileLength = (int32_t)hostFileLength;
-    const size_t transferSize = (size_t)fileLength;
-    (void)fseek(file, 0, SEEK_SET);
+    len = (int32_t)hostFileLength;
+    transferSize = (size_t)len;
+    (void)fseek(f, 0, SEEK_SET);
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    void *buffer = NULL;
+    buf = NULL;
     if (transferSize != 0) {
-        buffer = malloc(transferSize);
-        if (buffer == NULL) {
-            (void)fclose(file);
+        buf = malloc(transferSize);
+        if (buf == NULL) {
+            (void)fclose(f);
             Com_Error(ERR_FATAL, "\x15" "Out of memory in FS_Copyfiles()\n");
             return;
         }
     }
-    if (transferSize != 0 &&
-        fread(buffer, 1, transferSize, file) != transferSize) {
+    if (transferSize != 0 && fread(buf, 1, transferSize, f) != transferSize)
         Com_Error(ERR_FATAL, "\x15" "Short read in FS_Copyfiles()\n");
-    }
-    (void)fclose(file);
+    (void)fclose(f);
 
-    if (FS_CreatePath(destOSPath) != qfalse) {
-        free(buffer);
+    if (FS_CreatePath(toOSPath)) {
+        free(buf);
         return;
     }
 
-    file = fopen(destOSPath, "wb");
-    if (file == NULL) {
-        free(buffer);
+    f = fopen(toOSPath, "wb");
+    if (!f) {
+        free(buf);
         return;
     }
 
-    if (transferSize != 0 &&
-        fwrite(buffer, 1, transferSize, file) != transferSize) {
+    if (transferSize != 0 && fwrite(buf, 1, transferSize, f) != transferSize)
         Com_Error(ERR_FATAL, "\x15" "Short write in FS_Copyfiles()\n");
-    }
 
-    (void)fclose(file);
-    free(buffer);
+    (void)fclose(f);
+    free(buf);
 }
 
 /* Source: CoDUOMP.exe 0x0042cdb0..0x0042cf4a. Name: exact same-module Mac
@@ -143,21 +143,20 @@ qboolean FS_FileExists(const char *qpath)
     const char *const stateRoot =
         filesystem_compat_state_root(fs_homepath->string);
     FS_BuildOSPath(stateRoot, fs_gamedir, qpath, osPath);
-    FILE *const file = filesystem_compat_fopen_read(
-        stateRoot, osPath);
-    if (file == NULL)
-        return qfalse;
-
-    (void)fclose(file);
-    return qtrue;
+    FILE *const f = filesystem_compat_fopen_read(stateRoot, osPath);
+    if (f) {
+        (void)fclose(f);
+        return qtrue;
+    }
+    return qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x0043f3e0..0x0043f46e. Name and root-path behavior:
  * exact same-module Mac symbol FS_SV_FileExists. Both original bodies remove
  * the empty leaf's trailing separator before opening the host path. */
-qboolean FS_SV_FileExists(const char *qpath)
+qboolean FS_SV_FileExists(const char *file)
 {
-    return coduomp_fs_root_file_exists(fs_homepath->string, qpath);
+    return coduomp_fs_root_file_exists(fs_homepath->string, file);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit-root form used by the client namespace
@@ -206,10 +205,9 @@ void coduomp_fs_root_remove(const char *root, const char *qpath)
 /* Source: CoDUOMP.exe 0x0043f7d0..0x0043f8c3. Name and path-root behavior:
  * exact same-module Mac symbol FS_SV_Rename. Linux agrees on the rename then
  * copy/remove fallback. */
-void FS_SV_Rename(const char *sourceQPath, const char *destQPath)
+void FS_SV_Rename(const char *from, const char *to)
 {
-    coduomp_fs_root_rename(
-        fs_homepath->string, sourceQPath, destQPath);
+    coduomp_fs_root_rename(fs_homepath->string, from, to);
 }
 
 /* NOT_FROM_ORIGINAL_SOURCE: explicit-root form used by the client namespace
@@ -261,55 +259,39 @@ void coduomp_fs_root_rename(const char *root,
 /* Source: CoDUOMP.exe 0x0042cfe0..0x0042d0c5. Name and fallback sequence:
  * exact same-module Mac symbol FS_Rename. Linux agrees on rename, remove
  * destination, retry rename, then copy/remove. */
-void FS_Rename(const char *sourceQPath, const char *destQPath)
+void FS_Rename(const char *from, const char *to)
 {
+    char from_ospath[MAX_OSPATH];
+    char to_ospath[MAX_OSPATH];
+    char resolvedPath[MAX_OSPATH];
+    const char *stateRoot;
+
     filesystem_compat_check_started();
 
-    if (coduo_compat_path_is_safe_relative(sourceQPath) == qfalse ||
-        coduo_compat_path_is_safe_relative(destQPath) == qfalse) {
+    if (coduo_compat_path_is_safe_relative(from) == qfalse || coduo_compat_path_is_safe_relative(to) == qfalse) {
         Com_Printf("WARNING: refusing unsafe rename path\n");
         return;
     }
 
-    char sourceOSPath[MAX_OSPATH];
-    char destOSPath[MAX_OSPATH];
-    const char *const stateRoot =
-        filesystem_compat_state_root(fs_homepath->string);
-    FS_BuildOSPath(stateRoot, fs_gamedir,
-                   sourceQPath, sourceOSPath);
-    FS_BuildOSPath(stateRoot, fs_gamedir,
-                   destQPath, destOSPath);
+    stateRoot = filesystem_compat_state_root(fs_homepath->string);
+    FS_BuildOSPath(stateRoot, fs_gamedir, from, from_ospath);
+    FS_BuildOSPath(stateRoot, fs_gamedir, to, to_ospath);
 
-    char resolvedPath[MAX_OSPATH];
-    if (filesystem_compat_resolve_case_path(
-            stateRoot, sourceOSPath,
-            resolvedPath, sizeof(resolvedPath)) != qfalse) {
-        Q_strncpyz(sourceOSPath, resolvedPath, sizeof(sourceOSPath));
-    }
-    if (filesystem_compat_resolve_case_path(
-            stateRoot, destOSPath,
-            resolvedPath, sizeof(resolvedPath)) != qfalse) {
-        Q_strncpyz(destOSPath, resolvedPath, sizeof(destOSPath));
-    }
+    if (filesystem_compat_resolve_case_path(stateRoot, from_ospath, resolvedPath, sizeof(resolvedPath)))
+        Q_strncpyz(from_ospath, resolvedPath, sizeof(from_ospath));
+    if (filesystem_compat_resolve_case_path(stateRoot, to_ospath, resolvedPath, sizeof(resolvedPath)))
+        Q_strncpyz(to_ospath, resolvedPath, sizeof(to_ospath));
 
-    if (fs_debug->integer != 0) {
-        Com_Printf("FS_Rename: %s --> %s\n",
-                   sourceOSPath, destOSPath);
-    }
+    if (fs_debug->integer)
+        Com_Printf("FS_Rename: %s --> %s\n", from_ospath, to_ospath);
 
-    if (rename(sourceOSPath, destOSPath) == 0) {
-        filesystem_compat_host_paths_changed();
-        return;
+    if (rename(from_ospath, to_ospath)) {
+        FS_Remove(to_ospath);
+        if (rename(from_ospath, to_ospath)) {
+            FS_CopyFile(from_ospath, to_ospath);
+            FS_Remove(from_ospath);
+        }
     }
-
-    FS_Remove(destOSPath);
-    if (rename(sourceOSPath, destOSPath) == 0) {
-        filesystem_compat_host_paths_changed();
-        return;
-    }
-
-    FS_CopyFile(sourceOSPath, destOSPath);
-    FS_Remove(sourceOSPath);
     filesystem_compat_host_paths_changed();
 }
 
