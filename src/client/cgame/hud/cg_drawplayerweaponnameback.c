@@ -64,7 +64,7 @@
  *   0x3002ee05..ee47 name = (wi->modeName && wi->modeName[0])
  *                          ? va("%s / %s", cwi->displayName, cwi->modeName)
  *                          : va("%s", cwi->displayName);
- *              where cwi = &cg_weaponInfos[weaponIndex].
+ *              where cwi = &cg_weapons[weaponIndex].
  *   0x3002ee4a width = cgame_syscall(52, name, metricA, metricB, 0); // int, FILD'd
  *   0x3002ee69 plateWidth = (float)width + 36.0f;                   // FILD; FADD 0x3007bfc0
  *   0x3002ee6d push color4; 0x3002ee72 push trap 72;
@@ -154,18 +154,18 @@ void CG_DrawPlayerWeaponNameBack(const vec3_t color, rectDef_t *rect,
         /*
          * 0x3002ee05..ee47: format the weapon display name. The bg_weaponInfos
          * record's modeName (+0x78) selects the paired "%s / %s" form
-         * (primary / secondary names from cg_weaponInfos[weaponIndex]) when it is a
+         * (primary / secondary names from cg_weapons[weaponIndex]) when it is a
          * non-empty string; otherwise the single "%s" primary name. The "%s / %s"
          * form pushes +0xb4 then +0xb0 (0x3002ee25/ee26), so +0xb0 is the first "%s".
          */
         {
-            cgWeaponInfo_t *cwi = &cg_weaponInfos[weaponIndex];
+            cgWeaponInfo_t *cwi = &cg_weapons[weaponIndex];
             const char *modeReference = wi->modeName;
 
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (modeReference != NULL && modeReference[0] != '\0') {
                 /* 0x3002ee19 loads the translated mode label from
-                 * cg_weaponInfos[weaponIndex] +0xb4. The weapon-file pointer at
+                 * cg_weapons[weaponIndex] +0xb4. The weapon-file pointer at
                  * wi +0x78 is only the non-empty gate above. */
                 name = va("%s / %s", cwi->displayName, cwi->modeName);
             } else {

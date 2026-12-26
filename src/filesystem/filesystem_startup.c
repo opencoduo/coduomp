@@ -143,10 +143,10 @@ void FS_InitFilesystem(void)
             "default_mp.cfg");
     }
 
-    Q_strncpyz(fs_savedBasePath, fs_basepath->string,
-               sizeof(fs_savedBasePath));
-    Q_strncpyz(fs_savedGame, fs_game->string,
-               sizeof(fs_savedGame));
+    Q_strncpyz(lastValidBase, fs_basepath->string,
+               sizeof(lastValidBase));
+    Q_strncpyz(lastValidGame, fs_game->string,
+               sizeof(lastValidGame));
     memset(fs_gameDirVar, 0, sizeof(fs_gameDirVar));
 }
 
@@ -167,14 +167,14 @@ void FS_Restart(int32_t checksumFeed)
     FS_CheckRestrictedDemoPaks();
 
     if (FS_ReadFile("default_mp.cfg", NULL) <= 0) {
-        if (fs_savedBasePath[0] != '\0') {
+        if (lastValidBase[0] != '\0') {
             FS_PureServerSetLoadedPaks("", "");
             (void)Cvar_Set2(
-                "fs_basepath", fs_savedBasePath, qtrue);
+                "fs_basepath", lastValidBase, qtrue);
             (void)Cvar_Set2(
-                "fs_gamedirvar", fs_savedGame, qtrue);
-            fs_savedBasePath[0] = '\0';
-            fs_savedGame[0] = '\0';
+                "fs_gamedirvar", lastValidGame, qtrue);
+            lastValidBase[0] = '\0';
+            lastValidGame[0] = '\0';
             (void)Cvar_Set2("fs_restrict", "0", qtrue);
             FS_Restart(checksumFeed);
             Com_Error(ERR_DROP, "Invalid game folder\n");
@@ -187,15 +187,15 @@ void FS_Restart(int32_t checksumFeed)
             "default_mp.cfg");
     }
 
-    if (Q_stricmp(fs_game->string, fs_savedGame) != 0 &&
+    if (Q_stricmp(fs_game->string, lastValidGame) != 0 &&
         Com_SafeMode() == qfalse) {
         Cbuf_AddText(va("exec %s\n", "uoconfig_mp.cfg"));
     }
 
-    Q_strncpyz(fs_savedBasePath, fs_basepath->string,
-               sizeof(fs_savedBasePath));
-    Q_strncpyz(fs_savedGame, fs_game->string,
-               sizeof(fs_savedGame));
+    Q_strncpyz(lastValidBase, fs_basepath->string,
+               sizeof(lastValidBase));
+    Q_strncpyz(lastValidGame, fs_game->string,
+               sizeof(lastValidGame));
 }
 
 
@@ -205,7 +205,7 @@ void FS_Restart(int32_t checksumFeed)
  * otherwise a changed game directory or checksum feed triggers a restart. */
 qboolean FS_ConditionalRestart(int32_t checksumFeed)
 {
-    if (sv_running->integer != 0)
+    if (com_sv_running->integer != 0)
         return qfalse;
 
     if (fs_game->modified == qfalse &&

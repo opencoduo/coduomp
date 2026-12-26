@@ -54,7 +54,7 @@ void R_SetColorMappings(void)
             gammaValue = 0;
         else if (gammaValue > 255)
             gammaValue = 255;
-        rendererGammaTable[input] = (uint8_t)gammaValue;
+        s_gammatable[input] = (uint8_t)gammaValue;
 
         int32_t overbrightValue = input << tr.overbrightBits;
         if (overbrightValue < 0)
@@ -83,7 +83,7 @@ void R_SetColorMappings(void)
 
         if (intensityValue > 255)
             intensityValue = 255;
-        rendererIntensityTable[input] = (uint8_t)intensityValue;
+        s_intensitytable[input] = (uint8_t)intensityValue;
     }
 
     if (glConfig.deviceSupportsGamma) {

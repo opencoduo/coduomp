@@ -11,7 +11,7 @@
 
 /* Source: CoDUOMP.exe 0x008cb4f8..0x008cd1f8 (.bss). Sixteen RoQ playback
  * records with an original i386 stride of 0x1d0 bytes. */
-cinematic_t cinematics[MAX_VIDEO_HANDLES];
+cinematic_t cinTable[MAX_VIDEO_HANDLES];
 
 /* Source: CoDUOMP.exe 0x0058fb98..0x0058fba7 (.rdata). */
 const vec4_t colorBlack = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -23,11 +23,11 @@ static int16_t rllSquareTable[256];
 /* Source: CoDUOMP.exe .bss. These five 256-entry conversion tables retain the
  * conventional RoQ component names. ROQ_GenYUVTables is their only producer;
  * the codebook decoder and the two pixel packers consume them. */
-static int32_t roqUgTable[256]; /* 0x00842cf8 */
-static int32_t roqVgTable[256]; /* 0x008430f8 */
+static int32_t ROQ_UG_tab[256]; /* 0x00842cf8 */
+static int32_t ROQ_VG_tab[256]; /* 0x008430f8 */
 static int32_t roqVrTable[256]; /* 0x008cd1f8 */
-static int32_t roqYyTable[256]; /* 0x008cd5f8 */
-static int32_t roqUbTable[256]; /* 0x008cd9f8 */
+static int32_t ROQ_YY_tab[256]; /* 0x008cd5f8 */
+static int32_t ROQ_UB_tab[256]; /* 0x008cd9f8 */
 
 enum {
     ROQ_CODEBOOK_ENTRY_COUNT = 256,
@@ -147,7 +147,7 @@ typedef struct roq_quad_setup_cache_s {
     int32_t width;
 } roq_quad_setup_cache_t;
 
-static roq_quad_setup_cache_t roqQuadSetupCache;
+static roq_quad_setup_cache_t cin;
 
 enum {
     ROQ_COPY_ALIGNMENT_BYTES = 8,
@@ -200,7 +200,7 @@ enum {
 int32_t CIN_HandleForVideo(void)
 {
     for (int32_t handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
-        if (cinematics[handle].fileName[0] == '\0')
+        if (cinTable[handle].fileName[0] == '\0')
             return handle;
     }
 
@@ -214,7 +214,7 @@ int32_t CIN_HandleForVideo(void)
 void CIN_CloseAllVideos(void)
 {
     for (int32_t handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
-        if (cinematics[handle].fileName[0] != '\0')
+        if (cinTable[handle].fileName[0] != '\0')
             (void)CIN_StopCinematic(handle);
     }
 }
@@ -252,7 +252,7 @@ int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
 
     if (systemCinematic == qfalse) {
         for (int32_t handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
-            if (Q_stricmp(fileName, cinematics[handle].fileName) == 0)
+            if (Q_stricmp(fileName, cinTable[handle].fileName) == 0)
                 return handle;
         }
     } else if (cls.state != CA_DISCONNECTED &&
@@ -269,14 +269,14 @@ int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
     memset(rllSquareTable, 0, sizeof(rllSquareTable));
     memset(roqMotionOffsets, 0, sizeof(roqMotionOffsets));
     memset(roqQuadDestinations, 0, sizeof(roqQuadDestinations));
-    memset(&roqQuadSetupCache, 0, sizeof(roqQuadSetupCache));
+    memset(&cin, 0, sizeof(cin));
     lastCinematicHandle = 0;
 
     const int32_t handle = CIN_HandleForVideo();
     currentCinematicHandle = handle;
     lastCinematicHandle = handle;
 
-    cinematic_t *const cinematic = &cinematics[handle];
+    cinematic_t *const cinematic = &cinTable[handle];
     strcpy(cinematic->fileName, fileName);
     cinematic->fileSize = 0;
 
@@ -304,8 +304,8 @@ int32_t CIN_PlayCinematic(const char *name, int32_t x, int32_t y,
     cinematic->playOnWalls = CIN_WALL_VIDEO_ENABLED;
 
     if (cinematic->alterGameState != qfalse) {
-        if (coduo_uiVm != NULL) {
-            (void)VM_Call(coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+        if (uivm != NULL) {
+            (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
     } else {
@@ -345,7 +345,7 @@ void CIN_SetExtents(int32_t handle, int32_t x, int32_t y,
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return;
 
-    cinematic_t *const cinematic = &cinematics[handle];
+    cinematic_t *const cinematic = &cinTable[handle];
     if (cinematic->status == FMV_EOF)
         return;
 
@@ -365,7 +365,7 @@ void CIN_SetLooping(int32_t handle, qboolean looping)
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return;
 
-    cinematic_t *const cinematic = &cinematics[handle];
+    cinematic_t *const cinematic = &cinTable[handle];
     if (cinematic->status == FMV_EOF)
         return;
 
@@ -384,7 +384,7 @@ void CIN_DrawCinematic(int32_t handle)
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return;
 
-    cinematic_t *const cinematic = &cinematics[handle];
+    cinematic_t *const cinematic = &cinTable[handle];
     if (cinematic->status == FMV_EOF || cinematic->decodedFrame == NULL)
         return;
 
@@ -555,7 +555,7 @@ void CIN_UploadCinematic(int32_t handle)
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return;
 
-    cinematic_t *const cinematic = &cinematics[handle];
+    cinematic_t *const cinematic = &cinTable[handle];
     if (cinematic->decodedFrame == NULL)
         return;
 
@@ -641,8 +641,8 @@ void CL_PlayCinematic_f(void)
         /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (currentCinematicHandle < 0)
             break;
-    } while (cinematics[currentCinematicHandle].decodedFrame == NULL &&
-             cinematics[currentCinematicHandle].status == FMV_PLAY);
+    } while (cinTable[currentCinematicHandle].decodedFrame == NULL &&
+             cinTable[currentCinematicHandle].status == FMV_PLAY);
 }
 
 /* Source: CoDUOMP.exe 0x00405de0..0x00405e1b.
@@ -868,15 +868,15 @@ void ROQ_GenYUVTables(void)
         const int32_t centered = component * 2 - 255;
         /* Each product and rounding bias stays on the x87 stack until the
          * _ftol truncation (0x004064a0..0x004064f8). */
-        roqUbTable[component] = coduo_fp_to_i32_extended(
+        ROQ_UB_tab[component] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * ubCoefficient + 32.0f);
         roqVrTable[component] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * vrCoefficient + 32.0f);
-        roqUgTable[component] = coduo_fp_to_i32_extended(
+        ROQ_UG_tab[component] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * ugCoefficient);
-        roqVgTable[component] = coduo_fp_to_i32_extended(
+        ROQ_VG_tab[component] = coduo_fp_to_i32_extended(
             (WIDE_FLOAT)centered * vgCoefficient + 32.0f);
-        roqYyTable[component] = (component << 6) | (component >> 2);
+        ROQ_YY_tab[component] = (component << 6) | (component >> 2);
     }
 }
 
@@ -886,10 +886,10 @@ void ROQ_GenYUVTables(void)
  * its PowerPC entry registers. Returns a packed RGB565 pixel. */
 uint16_t yuv_to_rgb(int32_t y, int32_t u, int32_t v)
 {
-    int32_t red = (roqYyTable[y] + roqVrTable[v]) >> 9;
+    int32_t red = (ROQ_YY_tab[y] + roqVrTable[v]) >> 9;
     int32_t green =
-        (roqYyTable[y] + roqUgTable[u] + roqVgTable[v]) >> 8;
-    int32_t blue = (roqYyTable[y] + roqUbTable[u]) >> 9;
+        (ROQ_YY_tab[y] + ROQ_UG_tab[u] + ROQ_VG_tab[v]) >> 8;
+    int32_t blue = (ROQ_YY_tab[y] + ROQ_UB_tab[u]) >> 9;
 
     if (red < 0)
         red = 0;
@@ -913,10 +913,10 @@ uint16_t yuv_to_rgb(int32_t y, int32_t u, int32_t v)
  * 0xffBBGGRR word yields RGBA byte order in little-endian destination memory. */
 uint32_t yuv_to_rgba32(int32_t y, int32_t u, int32_t v)
 {
-    int32_t red = (roqYyTable[y] + roqVrTable[v]) >> 6;
+    int32_t red = (ROQ_YY_tab[y] + roqVrTable[v]) >> 6;
     int32_t green =
-        (roqYyTable[y] + roqUgTable[u] + roqVgTable[v]) >> 6;
-    int32_t blue = (roqYyTable[y] + roqUbTable[u]) >> 6;
+        (ROQ_YY_tab[y] + ROQ_UG_tab[u] + ROQ_VG_tab[v]) >> 6;
+    int32_t blue = (ROQ_YY_tab[y] + ROQ_UB_tab[u]) >> 6;
 
     if (red < 0)
         red = 0;
@@ -947,7 +947,7 @@ void blitVQQuad32fs(uint32_t *const *quadDestinations,
                     const uint8_t *encodedData)
 {
     const int32_t rowStrideBytes =
-        cinematics[currentCinematicHandle].samplesPerLine;
+        cinTable[currentCinematicHandle].samplesPerLine;
     const size_t rowStridePixels =
         (size_t)rowStrideBytes / sizeof(**quadDestinations);
     uint16_t commandWord = 0;
@@ -1072,7 +1072,7 @@ void blitVQQuad32fs(uint32_t *const *quadDestinations,
 void recurseQuad(int32_t startX, int32_t startY, int32_t quadSize,
                  int32_t xOffset, int32_t yOffset)
 {
-    cinematic_t *const cinematic = &cinematics[currentCinematicHandle];
+    cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
     const int32_t effectiveWidth =
         cinematic->roqWidth < cinematic->width
             ? cinematic->roqWidth
@@ -1117,18 +1117,18 @@ void recurseQuad(int32_t startX, int32_t startY, int32_t quadSize,
  * list exactly as in the executable. */
 void setupQuad(int32_t xOffset, int32_t yOffset)
 {
-    cinematic_t *const cinematic = &cinematics[currentCinematicHandle];
-    if (roqQuadSetupCache.xOffset == xOffset &&
-        roqQuadSetupCache.yOffset == yOffset &&
-        roqQuadSetupCache.height == cinematic->roqHeight &&
-        roqQuadSetupCache.width == cinematic->roqWidth) {
+    cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
+    if (cin.xOffset == xOffset &&
+        cin.yOffset == yOffset &&
+        cin.height == cinematic->roqHeight &&
+        cin.width == cinematic->roqWidth) {
         return;
     }
 
-    roqQuadSetupCache.xOffset = xOffset;
-    roqQuadSetupCache.yOffset = yOffset;
-    roqQuadSetupCache.height = cinematic->roqHeight;
-    roqQuadSetupCache.width = cinematic->roqWidth;
+    cin.xOffset = xOffset;
+    cin.yOffset = yOffset;
+    cin.height = cinematic->roqHeight;
+    cin.width = cinematic->roqWidth;
     cinematic->quadCount = 0;
 
     const int32_t sixteenthPixels =
@@ -1162,7 +1162,7 @@ void readQuadInfo(const uint8_t *data)
     if (currentCinematicHandle < 0)
         return;
 
-    cinematic_t *const cinematic = &cinematics[currentCinematicHandle];
+    cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
     cinematic->roqWidth =
         (int32_t)(data[0] | ((uint16_t)data[1] << 8));
     cinematic->roqHeight =
@@ -1226,7 +1226,7 @@ void readQuadInfo(const uint8_t *data)
 void RoQPrepMcomp(int32_t xOffset, int32_t yOffset)
 {
     const cinematic_t *const cinematic =
-        &cinematics[currentCinematicHandle];
+        &cinTable[currentCinematicHandle];
     int32_t pixelStride = cinematic->samplesPerPixel;
     int32_t rowStride = cinematic->samplesPerLine;
 
@@ -1265,7 +1265,7 @@ void initRoQ(void)
         return;
 
     cinematic_t *const cinematic =
-        &cinematics[currentCinematicHandle];
+        &cinTable[currentCinematicHandle];
     cinematic->configuredFrameBlitters[0] = blitVQQuad32fs;
     cinematic->configuredFrameBlitters[1] = blitVQQuad32fs;
     cinematic->samplesPerPixel = ROQ_PIXEL_BYTES_RGBA32;
@@ -1281,7 +1281,7 @@ void initRoQ(void)
  * Windows executable is the behavioral authority for this reconstruction. */
 void RoQ_init(void)
 {
-    cinematic_t *const cinematic = &cinematics[currentCinematicHandle];
+    cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
     int32_t scaledTime = CL_ScaledMilliseconds();
     scaledTime = coduo_fp_to_i32_extended((WIDE_FLOAT)scaledTime * (WIDE_FLOAT)com_timescale->value);
 
@@ -1316,7 +1316,7 @@ void RoQReset(void)
     if (currentCinematicHandle < 0)
         return;
 
-    cinematic_t *const cinematic = &cinematics[currentCinematicHandle];
+    cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
     FS_FCloseFile(cinematic->fileHandle);
     cinematic->fileHandle = 0;
     fs_fileAccessed = 1;
@@ -1362,7 +1362,7 @@ static void RoQ_StoreCodebookPixel(uint8_t *destination,
  * and each VQ4 pixel is doubled in both axes to make its VQ8 entry. */
 void decodeCodeBook(const uint8_t *data, uint16_t chunkArgument)
 {
-    cinematic_t *const cinematic = &cinematics[currentCinematicHandle];
+    cinematic_t *const cinematic = &cinTable[currentCinematicHandle];
     int32_t vq2EntryCount;
     int32_t vq4EntryCount;
 
@@ -1515,7 +1515,7 @@ void RoQInterrupt(void)
     if (currentCinematicHandle < 0)
         return;
 
-    cinematic_t *cinematic = &cinematics[currentCinematicHandle];
+    cinematic_t *cinematic = &cinTable[currentCinematicHandle];
     /* NOT_FROM_ORIGINAL_SOURCE: validate this recovered engine boundary input and state before use. */
     if ((uint32_t)cinematic->chunkSize > ROQ_MAX_CHUNK_PAYLOAD_BYTES) {
         Com_Printf("WARNING: rejecting oversized RoQ chunk (%i bytes)\n",
@@ -1533,7 +1533,7 @@ void RoQInterrupt(void)
     const int32_t stagedBytesRead =
         FS_Read(roqFileBuffer, stagedByteCount, cinematic->fileHandle);
 
-    cinematic = &cinematics[currentCinematicHandle];
+    cinematic = &cinTable[currentCinematicHandle];
     if (cinematic->fileOffset >= cinematic->fileSize) {
         if (cinematic->holdAtEnd != qfalse) {
             cinematic->status = FMV_IDLE;
@@ -1566,13 +1566,13 @@ void RoQInterrupt(void)
                     return;
                 }
                 readQuadInfo(chunkData);
-                cinematic = &cinematics[currentCinematicHandle];
+                cinematic = &cinTable[currentCinematicHandle];
                 if (cinematic->status == FMV_EOF)
                     return;
                 setupQuad(0, 0);
                 int32_t scaledTime = CL_ScaledMilliseconds();
                 scaledTime = coduo_fp_to_i32_extended((WIDE_FLOAT)scaledTime * (WIDE_FLOAT)com_timescale->value);
-                cinematic = &cinematics[currentCinematicHandle];
+                cinematic = &cinTable[currentCinematicHandle];
                 cinematic->currentTime = scaledTime;
                 cinematic->startTime = scaledTime;
             }
@@ -1591,7 +1591,7 @@ void RoQInterrupt(void)
                              cinematic->motionYOffset);
                 cinematic->frameBlitters[1](roqQuadDestinations[1],
                                             chunkData);
-                cinematic = &cinematics[currentCinematicHandle];
+                cinematic = &cinTable[currentCinematicHandle];
                 cinematic->decodedFrame =
                     roqFrameBuffer + cinematic->frameSize;
             } else {
@@ -1600,7 +1600,7 @@ void RoQInterrupt(void)
                              cinematic->motionYOffset);
                 cinematic->frameBlitters[0](roqQuadDestinations[0],
                                             chunkData);
-                cinematic = &cinematics[currentCinematicHandle];
+                cinematic = &cinTable[currentCinematicHandle];
                 cinematic->decodedFrame = roqFrameBuffer;
             }
 
@@ -1640,7 +1640,7 @@ void RoQInterrupt(void)
                 MSS_RawSamples(sampleFrames, ROQ_AUDIO_SAMPLE_RATE,
                                ROQ_AUDIO_SAMPLE_WIDTH_BYTES,
                                ROQ_AUDIO_MONO_CHANNELS, audioSamples);
-                cinematic = &cinematics[currentCinematicHandle];
+                cinematic = &cinTable[currentCinematicHandle];
                 cinematic->rawAudioActive = qtrue;
             }
             break;
@@ -1662,7 +1662,7 @@ void RoQInterrupt(void)
                 MSS_RawSamples(sampleFrames, ROQ_AUDIO_SAMPLE_RATE,
                                ROQ_AUDIO_SAMPLE_WIDTH_BYTES,
                                ROQ_AUDIO_STEREO_CHANNELS, audioSamples);
-                cinematic = &cinematics[currentCinematicHandle];
+                cinematic = &cinTable[currentCinematicHandle];
                 cinematic->rawAudioActive = qtrue;
             }
             break;
@@ -1690,7 +1690,7 @@ void RoQInterrupt(void)
             break;
         }
 
-        cinematic = &cinematics[currentCinematicHandle];
+        cinematic = &cinTable[currentCinematicHandle];
         if (cinematic->fileOffset >= cinematic->fileSize) {
             if (cinematic->holdAtEnd != qfalse) {
                 cinematic->status = FMV_IDLE;
@@ -1782,7 +1782,7 @@ void RoQInterrupt(void)
  * the conditional audio teardown is MSS_EndRawSamples. */
 void RoQShutdown(void)
 {
-    cinematic_t *cinematic = &cinematics[currentCinematicHandle];
+    cinematic_t *cinematic = &cinTable[currentCinematicHandle];
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (cinematic->fileHandle == 0 && cinematic->fileName[0] == '\0' &&
         (cinematic->decodedFrame == NULL || cinematic->status == FMV_IDLE)) {
@@ -1810,7 +1810,7 @@ void RoQShutdown(void)
         clientCinematicHandle = -1;
     }
 
-    cinematic = &cinematics[currentCinematicHandle];
+    cinematic = &cinTable[currentCinematicHandle];
     cinematic->fileName[0] = '\0';
     currentCinematicHandle = -1;
 }
@@ -1824,7 +1824,7 @@ cinematic_status_t CIN_StopCinematic(int32_t handle)
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return FMV_EOF;
 
-    cinematic_t *const cinematic = &cinematics[handle];
+    cinematic_t *const cinematic = &cinTable[handle];
     if (cinematic->status == FMV_EOF)
         return FMV_EOF;
 
@@ -1850,7 +1850,7 @@ cinematic_status_t CIN_RunCinematic(int32_t handle)
     if (handle < 0 || handle >= MAX_VIDEO_HANDLES)
         return FMV_EOF;
 
-    cinematic_t *cinematic = &cinematics[handle];
+    cinematic_t *cinematic = &cinTable[handle];
     if (cinematic->status == FMV_EOF)
         return FMV_EOF;
 
@@ -1909,7 +1909,7 @@ cinematic_status_t CIN_RunCinematic(int32_t handle)
     while (cinematic->targetFrame != cinematic->frameNumber &&
            cinematic->status == FMV_PLAY) {
         RoQInterrupt();
-        cinematic = &cinematics[currentCinematicHandle];
+        cinematic = &cinTable[currentCinematicHandle];
         if (decoderStartTime != cinematic->startTime) {
             const uint32_t elapsed =
                 (uint32_t)CL_ScaledMilliseconds() -
@@ -1921,14 +1921,14 @@ cinematic_status_t CIN_RunCinematic(int32_t handle)
         }
     }
 
-    cinematic = &cinematics[currentCinematicHandle];
+    cinematic = &cinTable[currentCinematicHandle];
     cinematic->currentTime = now;
     if (cinematic->status == FMV_LOOPED)
         cinematic->status = FMV_PLAY;
     if (cinematic->status == FMV_EOF) {
         if (cinematic->looping != qfalse) {
             RoQReset();
-            cinematic = &cinematics[currentCinematicHandle];
+            cinematic = &cinTable[currentCinematicHandle];
         } else {
             RoQShutdown();
             /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */

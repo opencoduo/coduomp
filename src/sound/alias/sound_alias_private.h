@@ -14,7 +14,7 @@
 
 extern char fs_gameDirVar[FS_PACK_NAME_SIZE];
 extern cvar_t *fs_basepath;
-extern char fs_currentGameDir[FS_PACK_NAME_SIZE];
+extern char fs_gamedir[FS_PACK_NAME_SIZE];
 
 cvar_t *Cvar_Get(const char *name, const char *value, uint32_t flags);
 void Com_Error(errorParm_t code, const char *format, ...);

@@ -196,17 +196,17 @@ void Item_StartCapture(itemDef_t *item, int32_t key)
                                      (float)context->cursory);
         if ((region & (WINDOW_LB_LEFTARROW | WINDOW_LB_RIGHTARROW)) != 0) {
             context = DC;
-            ui_scrollInfo.nextScrollTime = coduo_int32_from_bits(
+            scrollInfo.nextScrollTime = coduo_int32_from_bits(
                 (uint32_t)context->realTime + CAPTURE_SCROLL_INITIAL_DELAY);
-            ui_scrollInfo.item = item;
+            scrollInfo.item = item;
             captureItem = item;
-            ui_scrollInfo.nextAdjustTime = coduo_int32_from_bits(
+            scrollInfo.nextAdjustTime = coduo_int32_from_bits(
                 (uint32_t)context->realTime + CAPTURE_SCROLL_ADJUST_DELAY);
-            ui_scrollInfo.adjustValue = CAPTURE_SCROLL_INITIAL_DELAY;
-            ui_scrollInfo.scrollKey = key;
-            ui_scrollInfo.scrollDir = (region >> 11) & 1;
+            scrollInfo.adjustValue = CAPTURE_SCROLL_INITIAL_DELAY;
+            scrollInfo.scrollKey = key;
+            scrollInfo.scrollDir = (region >> 11) & 1;
             captureFunc = Scroll_ListBox_AutoFunc;
-            captureData = &ui_scrollInfo;
+            captureData = &scrollInfo;
             return;
         }
         if ((region & WINDOW_LB_THUMB) == 0) {
@@ -227,12 +227,12 @@ void Item_StartCapture(itemDef_t *item, int32_t key)
     }
 
     context = DC;
-    ui_scrollInfo.item = item;
-    ui_scrollInfo.scrollKey = key;
-    captureData = &ui_scrollInfo;
+    scrollInfo.item = item;
+    scrollInfo.scrollKey = key;
+    captureData = &scrollInfo;
     captureItem = item;
-    ui_scrollInfo.xStart = (float)context->cursorx;
-    ui_scrollInfo.yStart = (float)context->cursory;
+    scrollInfo.xStart = (float)context->cursorx;
+    scrollInfo.yStart = (float)context->cursory;
 }
 
 void Item_StopCapture(void)

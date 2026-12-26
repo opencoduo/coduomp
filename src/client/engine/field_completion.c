@@ -12,18 +12,18 @@ enum {
 
 /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
 int32_t cmd_wait;                                  /* original 0x0493dd80 */
-char cmd_textData[CBUF_TEXT_CAPACITY];             /* original 0x0493dda0 */
+char cmd_text_buf[CBUF_TEXT_CAPACITY];             /* original 0x0493dda0 */
 cbuf_t cmd_text;                                   /* original 0x0494dda0 */
 char cmd_args[CMD_ARGS_CAPACITY];                  /* original 0x009649b8 */
 cmd_function_t *cmd_functions;                     /* original 0x00964db8 */
 const char *cmd_argv[CMD_ARGUMENT_CAPACITY];       /* original 0x00964dc0 */
-char cmd_tokenBuffer[CMD_TOKEN_BUFFER_CAPACITY];   /* original 0x009655c0 */
+char cmd_tokenized[CMD_TOKEN_BUFFER_CAPACITY];   /* original 0x009655c0 */
 int32_t cmd_argc;                                  /* original 0x009677c0 */
 
 /* The qcommon field completer is distinct from the client-console completion
  * implementation in client/command_completion.c. Its callbacks communicate
  * through this private state in the original executable. */
-static console_input_field_t *fieldCompletionField; /* original 0x00969218 */
+static console_input_field_t *completionField; /* original 0x00969218 */
 static const char *fieldCompletionString;           /* original 0x00981e84 */
 static int32_t fieldCompletionMatchCount;           /* original 0x0098022c */
 static char fieldCompletionShortestMatch[
@@ -107,16 +107,16 @@ static void Field_ConcatArgs(void)
         const qboolean quoteArgument =
             strchr(argument, ' ') != NULL ? qtrue : qfalse;
 
-        Q_strcat(fieldCompletionField->buffer,
+        Q_strcat(completionField->buffer,
                  CON_INPUT_BUFFER_SIZE, " ");
         if (quoteArgument != qfalse) {
-            Q_strcat(fieldCompletionField->buffer,
+            Q_strcat(completionField->buffer,
                      CON_INPUT_BUFFER_SIZE, "\"");
         }
-        Q_strcat(fieldCompletionField->buffer,
+        Q_strcat(completionField->buffer,
                  CON_INPUT_BUFFER_SIZE, argument);
         if (quoteArgument != qfalse) {
-            Q_strcat(fieldCompletionField->buffer,
+            Q_strcat(completionField->buffer,
                      CON_INPUT_BUFFER_SIZE, "\"");
         }
     }
@@ -135,7 +135,7 @@ static void Field_ConcatRemaining(const char *source,
         return;
     }
 
-    Q_strcat(fieldCompletionField->buffer, CON_INPUT_BUFFER_SIZE,
+    Q_strcat(completionField->buffer, CON_INPUT_BUFFER_SIZE,
              remaining + strlen(separator));
 }
 
@@ -146,7 +146,7 @@ static void Field_ConcatRemaining(const char *source,
  * no same-module Mac traceback symbol for the function. */
 void Field_CompleteCommand(console_input_field_t *field)
 {
-    fieldCompletionField = field;
+    completionField = field;
     Cmd_TokenizeString(field->buffer);
     fieldCompletionString = Cmd_Argv(0);
 

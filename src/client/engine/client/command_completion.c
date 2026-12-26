@@ -25,14 +25,14 @@ void keyConcatArgs(void)
         const qboolean quoteArgument =
             strchr(argument, ' ') != NULL ? qtrue : qfalse;
 
-        Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer), " ");
+        Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer), " ");
         if (quoteArgument != qfalse)
-            Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+            Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
                      "\"");
-        Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+        Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
                  argument);
         if (quoteArgument != qfalse)
-            Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+            Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
                      "\"");
     }
 }
@@ -49,7 +49,7 @@ void ConcatRemaining(const char *source, const char *separator)
         return;
     }
 
-    Q_strcat(con_inputField.buffer, sizeof(con_inputField.buffer),
+    Q_strcat(g_consoleField.buffer, sizeof(g_consoleField.buffer),
              remaining + strlen(separator));
 }
 
@@ -58,7 +58,7 @@ void ConcatRemaining(const char *source, const char *separator)
  * Name and signature: exact same-module Mac symbol CompleteCommand. */
 void CompleteCommand(void)
 {
-    char *command = con_inputField.buffer;
+    char *command = g_consoleField.buffer;
     if (*command == '/' || *command == '\\')
         ++command;
 
@@ -75,14 +75,14 @@ void CompleteCommand(void)
                                     CON_INPUT_BUFFER_SIZE - 1);
         }
 
-        Com_sprintf(con_inputField.buffer, CON_INPUT_BUFFER_SIZE,
+        Com_sprintf(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
                     "\\%s", punkBusterCommand);
-        con_inputField.cursor = (int32_t)strlen(con_inputField.buffer);
-        Field_AdjustScroll(&con_inputField);
+        g_consoleField.cursor = (int32_t)strlen(g_consoleField.buffer);
+        Field_AdjustScroll(&g_consoleField);
         return;
     }
 
-    Cmd_TokenizeString(con_inputField.buffer);
+    Cmd_TokenizeString(g_consoleField.buffer);
     completionString = Cmd_Argv(0);
     if (*completionString == '/' || *completionString == '\\')
         ++completionString;
@@ -97,26 +97,26 @@ void CompleteCommand(void)
     if (completionMatchCount == 0)
         return;
 
-    const console_input_field_t originalField = con_inputField;
-    Com_sprintf(con_inputField.buffer, CON_INPUT_BUFFER_SIZE,
+    const console_input_field_t originalField = g_consoleField;
+    Com_sprintf(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE,
                 "\\%s", completionShortestMatch);
 
     if (completionMatchCount == 1) {
         if (Cmd_Argc() == 1) {
-            Q_strcat(con_inputField.buffer, CON_INPUT_BUFFER_SIZE, " ");
+            Q_strcat(g_consoleField.buffer, CON_INPUT_BUFFER_SIZE, " ");
         } else {
             ConcatRemaining(originalField.buffer, completionString);
         }
-        con_inputField.cursor = (int32_t)strlen(con_inputField.buffer);
-        Field_AdjustScroll(&con_inputField);
+        g_consoleField.cursor = (int32_t)strlen(g_consoleField.buffer);
+        Field_AdjustScroll(&g_consoleField);
         return;
     }
 
-    con_inputField.cursor = (int32_t)strlen(con_inputField.buffer);
+    g_consoleField.cursor = (int32_t)strlen(g_consoleField.buffer);
     ConcatRemaining(originalField.buffer, completionString);
-    Field_AdjustScroll(&con_inputField);
+    Field_AdjustScroll(&g_consoleField);
 
-    Com_Printf("]%s\n", con_inputField.buffer);
+    Com_Printf("]%s\n", g_consoleField.buffer);
     Cmd_CommandCompletion(PrintMatches);
     Cvar_CommandCompletion(PrintCvarMatches);
 }

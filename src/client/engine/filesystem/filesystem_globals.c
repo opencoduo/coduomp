@@ -6,7 +6,7 @@ int32_t fs_checksumFeed;
 
 /* Original Win32 active game-directory buffer at 0x0492d0e0. Empty or null
  * game arguments to FS_BuildOSPath_Internal resolve through this buffer. */
-char fs_currentGameDir[FS_PACK_NAME_SIZE];
+char fs_gamedir[FS_PACK_NAME_SIZE];
 
 /* Original Win32 filesystem cvar pointers. FS_Startup at 0x00430800 assigns
  * every slot from the correspondingly named Cvar_Get result. */
@@ -23,8 +23,8 @@ cvar_t *fs_basegame;        /* 0x0492d0c0 */
 /* Source: CoDUOMP.exe 0x04935320 and 0x04939460. Startup and restart retain
  * the accepted base/game cvar strings here. The separate fs_gameDirVar at
  * 0x04935200 is cleared after the initial filesystem validation. */
-char fs_savedBasePath[FS_PACK_NAME_SIZE];
-char fs_savedGame[FS_PACK_NAME_SIZE];
+char lastValidBase[FS_PACK_NAME_SIZE];
+char lastValidGame[FS_PACK_NAME_SIZE];
 
 /* Original Win32 filesystem search-path head at 0x0389fcfc and the optional
  * test checksum at 0x04935308. */

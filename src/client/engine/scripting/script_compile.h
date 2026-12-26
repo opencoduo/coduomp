@@ -46,7 +46,7 @@ const char *SL_ConvertToString(uint16_t string);
 uint16_t Scr_CreateCanonicalFilename(const char *filename);
 uint16_t SL_FindLowercaseString(const char *text);
 
-extern char *script_yyInputCursor;
+extern char *in_ptr;
 extern uint32_t script_yyCurrentSourcePos;
 extern uint32_t script_yyPreviousSourcePos;
 extern qboolean script_yyInit;

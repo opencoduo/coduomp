@@ -34,7 +34,7 @@ extern int32_t script_yyDidBufferSwitchOnEof;
 extern const uint32_t script_yyEc[];
 extern uint8_t script_yyHoldChar;
 extern int32_t script_yyInit;
-extern char *script_yyInputCursor;
+extern char *in_ptr;
 extern int32_t script_yyLastAcceptingState;
 extern char *script_yyLastAcceptingCpos;
 extern int32_t script_yyLength;

@@ -14,7 +14,7 @@
 #include <string.h>
 
 extern cvar_t *com_speeds;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 
 void Com_Error(errorParm_t code, const char *format, ...);
 void Com_Printf(const char *format, ...);
@@ -138,7 +138,7 @@ int32_t Com_EventLoop(void)
             message.cursize = (int32_t)packetLength;
             COM_EVENT_FREE_PAYLOAD(event.payload);
 
-            if (sv_running->integer != 0) {
+            if (com_sv_running->integer != 0) {
                 Com_RunAndTimeServerPacket(&from, &message);
             } else {
                 COM_EVENT_DISPATCH_CLIENT_PACKET(from, message, event.time);
@@ -161,7 +161,7 @@ int32_t Com_EventLoop(void)
     }
 
     while (NET_GetLoopPacket(NS_SERVER, &from, &message) != qfalse) {
-        if (sv_running->integer != 0) {
+        if (com_sv_running->integer != 0) {
             Com_RunAndTimeServerPacket(&from, &message);
         }
     }

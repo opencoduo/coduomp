@@ -21,7 +21,7 @@ typedef struct key_name_s {
 
 /* Original 0x04e19b00..0x04e1a6ff. Native bindings widen with the host. */
 key_state_t keyStates[MAX_KEYS];
-static int32_t keyDownCount; /* original 0x04e19adc */
+static int32_t anykeydown; /* original 0x04e19adc */
 static char keyNameBuffer[5]; /* original 0x008ce0cc */
 cvar_t *cl_nodelta;           /* original 0x0495818c */
 cvar_t *cl_debugMove;         /* original 0x04e19980 */
@@ -306,7 +306,7 @@ static void IN_KeyUp(clKeyButton_t *button)
     } else {
         button->accumulatedMsec =
             (int32_t)((uint32_t)button->accumulatedMsec +
-                      (cl_commandFrameMsec >> 1));
+                      (frame_msec >> 1));
     }
 }
 
@@ -812,7 +812,7 @@ void CL_MouseEvent(int32_t deltaX, int32_t deltaY)
     if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
         if (cl_bypassMouseInput->integer != 1) {
             (void)VM_Call(
-                coduo_uiVm, UIVM_MOUSE_EVENT,
+                uivm, UIVM_MOUSE_EVENT,
                 deltaX, deltaY,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
@@ -821,7 +821,7 @@ void CL_MouseEvent(int32_t deltaX, int32_t deltaY)
          * even when the cgame catcher is also set. */
     } else if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
         (void)VM_Call(
-            coduo_cgameVm, CGVM_MOUSE_EVENT,
+            cgvm, CGVM_MOUSE_EVENT,
             deltaX, deltaY,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         return;
@@ -1201,7 +1201,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
     if (down != qfalse) {
         ++state->repeatCount;
         if (state->repeatCount == 1) {
-            ++keyDownCount;
+            ++anykeydown;
         } else if ((cls.keyCatchers &
                     (KEYCATCH_CONSOLE | KEYCATCH_MESSAGE)) == 0) {
             if ((cls.keyCatchers & KEYCATCH_UI) == 0)
@@ -1231,14 +1231,14 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
     } else {
         state->repeatCount = 0;
-        if (--keyDownCount < 0)
-            keyDownCount = 0;
+        if (--anykeydown < 0)
+            anykeydown = 0;
     }
 
     if (coduompSpecialConsoleKey != qfalse) {
         const qboolean consoleAllowed =
             (cls.keyCatchers & KEYCATCH_CONSOLE) != 0 ||
-            sv_running->integer != 0 ||
+            com_sv_running->integer != 0 ||
             sv_disableClientConsole->integer == 0;
         if (down != qfalse && consoleAllowed != qfalse)
             Con_ToggleConsole_f();
@@ -1263,13 +1263,13 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
             cls.keyCatchers &= ~KEYCATCH_CGAME;
             (void)VM_Call(
-                coduo_cgameVm, CGVM_EVENT_HANDLING,
+                cgvm, CGVM_EVENT_HANDLING,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
         }
         if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
             (void)VM_Call(
-                coduo_uiVm, UIVM_KEY_EVENT,
+                uivm, UIVM_KEY_EVENT,
                 K_ESCAPE, down, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
             return;
@@ -1280,13 +1280,13 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         case CA_CHALLENGING:
         case CA_CONNECTED:
             CL_Disconnect(qtrue);
-            if (sv_running->integer != 0)
+            if (com_sv_running->integer != 0)
                 (void)Cvar_Set2("sv_killserver", "1", qtrue);
             return;
 
         case CA_ACTIVE:
             (void)VM_Call(
-                coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                uivm, UIVM_SET_ACTIVE_MENU,
                 clc.demoPlayback != qfalse ||
                         cl_serverLoadWaiting->integer != 0
                     ? UI_MENU_MAIN
@@ -1299,7 +1299,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
             CL_Disconnect_f();
             MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
             (void)VM_Call(
-                coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                uivm, UIVM_SET_ACTIVE_MENU,
                 UI_MENU_MAIN,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
@@ -1307,9 +1307,9 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         case CA_DISCONNECTED:
         case CA_LOADING:
         case CA_PRIMED:
-            if (coduo_uiVm != NULL) {
+            if (uivm != NULL) {
                 (void)VM_Call(
-                    coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                    uivm, UIVM_SET_ACTIVE_MENU,
                     UI_MENU_MAIN,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             }
@@ -1317,8 +1317,8 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
     }
 
-    if (coduo_cgameVm != NULL &&
-        VM_Call(coduo_cgameVm, CGVM_KEY_EVENT,
+    if (cgvm != NULL &&
+        VM_Call(cgvm, CGVM_KEY_EVENT,
                 key, down, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0) != 0) {
         return;
@@ -1334,15 +1334,15 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
 
         if ((cls.keyCatchers & KEYCATCH_UI) != 0 &&
-            coduo_uiVm != NULL) {
+            uivm != NULL) {
             (void)VM_Call(
-                coduo_uiVm, UIVM_KEY_EVENT,
+                uivm, UIVM_KEY_EVENT,
                 key, qfalse, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
         } else if ((cls.keyCatchers & KEYCATCH_CGAME) != 0 &&
-                   coduo_cgameVm != NULL) {
+                   cgvm != NULL) {
             (void)VM_Call(
-                coduo_cgameVm, CGVM_LAST_ATTACKER,
+                cgvm, CGVM_LAST_ATTACKER,
                 key, qfalse, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
         }
@@ -1370,7 +1370,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         const char *const binding = keyStates[key].binding;
         if (binding != NULL &&
             Q_stricmp(binding, "help") == 0 &&
-            VM_Call(coduo_uiVm, UIVM_GET_ACTIVE_MENU,
+            VM_Call(uivm, UIVM_GET_ACTIVE_MENU,
                     0, 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0, 0) ==
                 UI_MENU_HELP) {
@@ -1378,7 +1378,7 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
         }
 
         (void)VM_Call(
-            coduo_uiVm, UIVM_KEY_EVENT,
+            uivm, UIVM_KEY_EVENT,
             key, down, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0);
         return;
@@ -1386,9 +1386,9 @@ void CL_KeyEvent(int32_t key, qboolean down, uint32_t time)
 
     if ((cls.keyCatchers & KEYCATCH_CGAME) != 0) {
         /* Capture still consumes the key while the module is absent. */
-        if (coduo_cgameVm != NULL) {
+        if (cgvm != NULL) {
             (void)VM_Call(
-                coduo_cgameVm, CGVM_LAST_ATTACKER,
+                cgvm, CGVM_LAST_ATTACKER,
                 key, down, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0);
         }
@@ -1454,12 +1454,12 @@ void CL_CharEvent(int32_t character)
         return;
 
     if ((cls.keyCatchers & KEYCATCH_CONSOLE) != 0) {
-        Field_CharEvent(&con_inputField, character);
+        Field_CharEvent(&g_consoleField, character);
         return;
     }
 
     if ((cls.keyCatchers & KEYCATCH_UI) != 0) {
-        (void)VM_Call(coduo_uiVm, UIVM_KEY_EVENT,
+        (void)VM_Call(uivm, UIVM_KEY_EVENT,
                       (intptr_t)(character | K_CHAR_FLAG), (intptr_t)qtrue,
                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         return;
@@ -1471,7 +1471,7 @@ void CL_CharEvent(int32_t character)
     }
 
     if (cls.state == CA_DISCONNECTED)
-        Field_CharEvent(&con_inputField, character);
+        Field_CharEvent(&g_consoleField, character);
 }
 
 /* Source: CoDUOMP.exe 0x0040f890..0x0040f8d0.
@@ -1481,7 +1481,7 @@ void CL_CharEvent(int32_t character)
  * state is cleared. Bindings remain owned until Key_Shutdown. */
 void Key_ClearStates(void)
 {
-    keyDownCount = 0;
+    anykeydown = 0;
     for (int32_t key = 0; key < MAX_KEYS; ++key) {
         if (keyStates[key].down != qfalse)
             CL_KeyEvent(key, qfalse, 0);

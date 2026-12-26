@@ -24,7 +24,7 @@
 //
 // Instruction evidence (every behavior-affecting statement):
 //
-//   3002de90  CMP dword [0x3045014c],1          ; timescale_vmCvar.integer == 1 ?
+//   3002de90  CMP dword [0x3045014c],1          ; cg_timescale.integer == 1 ?
 //   3002de97  MOV dword [0x30447fd4],0          ; cgs.timeoutActive = 0 (always)
 //   3002dea1  JNZ 0x3002deae                    ; if enabled, do the work
 //   3002dea3  MOV dword [0x30447fd0],0          ; else cgs.timeoutEndTime = 0
@@ -76,7 +76,7 @@ void CG_InitMatchTimeout(void)
      * rebuilt on == 1), so the timeout HUD was built during normal play and cleared
      * during an actual timeout. */
     cgs.timeoutActive = 0;
-    if (timescale_vmCvar.integer == 1) {
+    if (cg_timescale.integer == 1) {
         cgs.timeoutEndTime = 0;
         return;
     }

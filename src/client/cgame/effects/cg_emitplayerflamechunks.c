@@ -1214,7 +1214,7 @@ region_c_terminalChunk:
         {
             int32_t rr = coduo_fp_to_i32_extended(
                 (WIDE_FLOAT)0.0 /
-                (WIDE_FLOAT)timescale_vmCvar.value) % 360;
+                (WIDE_FLOAT)cg_timescale.value) % 360;
             term->radiusBaseA = (float)rr;
         }
 

@@ -18,7 +18,7 @@
 //      stopCinematic, ...) plus the remaining populated service slots. Every
 //      original address is mapped to its recovered function; four text callbacks
 //      use explicitly named native-ABI adapters around their recovered wrappers.
-//   2. 0x3002dc85: publish the context: DC = &g_uiDCInstance (the store of
+//   2. 0x3002dc85: publish the context: DC = &cgDC (the store of
 //      0x30421f60 into 0x30134d2c).
 //   3. 0x3002dc8f: g_uiOwnerDrawCount = 0 (the store of 0 into 0x30134d40, which the
 //      menu loader below also uses as menuCount).
@@ -136,7 +136,7 @@ static void cgame_compat_execute_text(int32_t executionMode, const char *text)
 
 void CG_LoadHudMenu(void)
 {
-    displayContextDef_t *display = &g_uiDCInstance;
+    displayContextDef_t *display = &cgDC;
     char cvarValue[MAX_STRING_CHARS]; // [ESP+0x14]: cg_hudFiles value buffer
     const char *menuFile;             // EDI: chosen menu-list filename
 

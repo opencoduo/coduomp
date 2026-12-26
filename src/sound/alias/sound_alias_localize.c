@@ -148,7 +148,7 @@ void Com_SetStringEdReference(
         Com_EndParseSession();
         FS_FreeFile(subtitleBuffer);
         FS_FCloseFile(temporaryHandle);
-        FS_BuildOSPath(fs_basepath->string, fs_currentGameDir, temporaryFile, temporaryOSPath);
+        FS_BuildOSPath(fs_basepath->string, fs_gamedir, temporaryFile, temporaryOSPath);
         FS_Remove(temporaryOSPath);
         return;
     }
@@ -167,9 +167,9 @@ void Com_SetStringEdReference(
 
     char temporaryOSPath[MAX_OSPATH];
     char subtitleOSPath[MAX_OSPATH];
-    FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
+    FS_BuildOSPath(fs_basepath->string, fs_gamedir,
                    temporaryFile, temporaryOSPath);
-    FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
+    FS_BuildOSPath(fs_basepath->string, fs_gamedir,
                    subtitleFile, subtitleOSPath);
     FS_CopyFile(temporaryOSPath, subtitleOSPath);
     FS_Remove(temporaryOSPath);
@@ -203,7 +203,7 @@ void Com_ProcessSoundAliasFileLocalization(
     int32_t localizedCount = 0;
 
     (void)unusedPath;
-    FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
+    FS_BuildOSPath(fs_basepath->string, fs_gamedir,
                    csvPath, writableOSPath);
     Com_Printf("Processing sound alias file %s..\n",
                writableOSPath);
@@ -449,9 +449,9 @@ void Com_ProcessSoundAliasFileLocalization(
 
     Com_EndParseSession();
     FS_FCloseFile(outputHandle);
-    FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
+    FS_BuildOSPath(fs_basepath->string, fs_gamedir,
                    temporaryCsv, temporaryOSPath);
-    FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
+    FS_BuildOSPath(fs_basepath->string, fs_gamedir,
                    csvPath, csvOSPath);
     if (localizedCount != 0)
         FS_CopyFile(temporaryOSPath, csvOSPath);

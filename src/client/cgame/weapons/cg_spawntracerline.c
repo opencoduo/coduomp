@@ -41,7 +41,7 @@
  * Exact constants read by this function:
  *   float @0x3007bff8 = -1000.0f  (ms/sec sign-flipped scale in the endTime formula)
  *   float @0x304506e8 = cg_tracerlengthlmg_vmCvar.value  (mode-A tracer length; .data)
- *   float @0x30530668 = cg_tracerlength_vmCvar.value  (mode-B tracer length; .data)
+ *   float @0x30530668 = cg_tracerLength.value  (mode-B tracer length; .data)
  *   float @0x304556c8 = cg_tracerSpeed        (tracer travel speed, units/s; .data)
  *   int32 @0x304831ac = cg.frametime  (current client frame duration, ms)
  *   int32 @0x304831b0 = cg.time       (current client time base, ms)
@@ -81,7 +81,7 @@ void CG_SpawnTracer(const vec3_t endOrigin, const vec3_t startOrigin, int32_t we
          weaponInfo->ammoType == WEAPON_AMMO_TYPE_UMG)) {
         tracerLength = cg_tracerlengthlmg_vmCvar.value; /* 0x304506e8 */
     } else {
-        tracerLength = cg_tracerlength_vmCvar.value; /* 0x30530668 */
+        tracerLength = cg_tracerLength.value; /* 0x30530668 */
     }
 
     /* 300482ff..30048308: FCOMP dist,tracerLength / TEST AH,0x5 / JNP -> exit. Proceed only

@@ -407,7 +407,7 @@ void SFxHelper_CameraShake(const vec3_t origin, float amplitude,
     constexpr float cameraShakeScale = 0.05000000074505806f;
     float scaledAmplitude = amplitude * cameraShakeScale;
 
-    (void)VM_Call(coduo_cgameVm, CGVM_ADD_CAMERA_SHAKE,
+    (void)VM_Call(cgvm, CGVM_ADD_CAMERA_SHAKE,
                   reinterpret_cast<intptr_t>(&scaledAmplitude),
                   duration, reinterpret_cast<intptr_t>(origin), radius,
                   0, 0, 0, 0, 0, 0, 0, 0);
@@ -1785,7 +1785,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate *primitiveTemplate,
         const fx_template_resource_t resource =
             primitiveTemplate->resources.GetHandle();
         (void)VM_Call(
-            coduo_cgameVm, CGVM_IMPACT_MARK,
+            cgvm, CGVM_IMPACT_MARK,
             resource.handle, reinterpret_cast<intptr_t>(spawnOrigin),
             reinterpret_cast<intptr_t>(spawnAxis[0]),
             FX_FloatVmArgument(rotation), FX_FloatVmArgument(colorStart[0]),

@@ -40,7 +40,7 @@ void CG_PredictPlayerState_Internal(void)
         CG_InterpolatePlayerState(qfalse);
         return;
     }
-    if (cg_nopredict_vmCvar.integer != 0 || g_synchronousClients_vmCvar.integer != 0) {
+    if (cg_nopredict.integer != 0 || cg_synchronousClients.integer != 0) {
         CG_InterpolatePlayerState(qtrue);
         return;
     }
@@ -70,7 +70,7 @@ void CG_PredictPlayerState_Internal(void)
         (uint32_t)currentCmdNumber - (uint32_t)(CMD_BACKUP - 1));
     usercmd_t oldestCmd;
     if (trap_GetUserCmd(oldestCmdNumber, &oldestCmd) == 0) {
-        if (cg_showmiss_vmCvar.integer != 0) {
+        if (cg_showmiss.integer != 0) {
             CG_Printf("exceeded PACKET_BACKUP on commands\n");
         }
         return;
@@ -186,7 +186,7 @@ void CG_PredictPlayerState_Internal(void)
             /* 0x30035b6f..0x30035bb5: the original developer diagnostic compares
              * all three adjusted-origin components against the previous predicted
              * origin and prints on any unequal (including unordered) comparison. */
-            if (cg_showmiss_vmCvar.integer != 0 &&
+            if (cg_showmiss.integer != 0 &&
                 (oldPlayerState.psOrigin[0] != adjustedOrigin[0] ||
                  oldPlayerState.psOrigin[1] != adjustedOrigin[1] ||
                  oldPlayerState.psOrigin[2] != adjustedOrigin[2])) {
@@ -215,26 +215,26 @@ void CG_PredictPlayerState_Internal(void)
                       (WIDE_FLOAT)miss[0] * (WIDE_FLOAT)miss[0]);
             const float missDistance = (float)missDistanceRaw;
             if (missDistanceRaw > 0.1f) {
-                if (cg_showmiss_vmCvar.integer != 0) {
+                if (cg_showmiss.integer != 0) {
                     CG_Printf("Prediction miss: %f\n",
                                      (double)missDistance);
                 }
 
-                if (cg_errordecay_vmCvar.integer != 0) {
+                if (cg_errorDecay.integer != 0) {
                     const int32_t elapsed =
                         coduo_wrap_sub_i32(cg.time, cg.predictedErrorTime);
                     /* elapsed enters via bare FILD (0x30035c52) -- no (float) cast;
                      * cg.time deltas exceed 2^24 and an explicit cast would round
                      * (Class 4). */
                     WIDE_FLOAT decayRaw =
-                        ((WIDE_FLOAT)cg_errordecay_vmCvar.value -
+                        ((WIDE_FLOAT)cg_errorDecay.value -
                          (WIDE_FLOAT)elapsed) /
-                        (WIDE_FLOAT)cg_errordecay_vmCvar.value;
+                        (WIDE_FLOAT)cg_errorDecay.value;
                     float decay = (float)decayRaw;
                     if (decayRaw < 0.0L) {
                         decay = 0.0f;
                     }
-                    if (decay > 0.0f && cg_showmiss_vmCvar.integer != 0) {
+                    if (decay > 0.0f && cg_showmiss.integer != 0) {
                         CG_Printf("Double prediction decay: %f\n",
                                          (double)decay);
                     }
@@ -395,14 +395,14 @@ next_command:
     /* Same import-validated currentWeapon cache refresh as the pre-loop store.
      * The binary reads the diagnostic cvar before publishing this pointer. */
     selectedWeapon = bg_weaponInfos[cg.predictedPlayerState.currentWeapon];
-    int32_t verbosePrediction = cg_showmiss_vmCvar.integer;
+    int32_t verbosePrediction = cg_showmiss.integer;
     cg.currentWeaponInfo = selectedWeapon;
     if (verbosePrediction > 1) {
         CG_Printf("[%i : %i] ", cmd->commandTime,
                          cg.time);
     }
     if (predictionRan == qfalse) {
-        if (cg_showmiss_vmCvar.integer != 0) {
+        if (cg_showmiss.integer != 0) {
             CG_Printf("no prediction run\n");
         }
         return;

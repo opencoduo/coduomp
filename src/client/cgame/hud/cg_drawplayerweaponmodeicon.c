@@ -112,15 +112,15 @@ void CG_DrawPlayerWeaponModeIcon(int mode, const rectDef_t *rect,
     }
 
     /* 0x3002ef65 MOV EAX,[EAX]: weaponInfo_t::weaponIndex (+0), the parallel index
-     * into cg_weaponInfos[]. 0x3002ef67 TEST/JZ: index 0 draws nothing. */
+     * into cg_weapons[]. 0x3002ef67 TEST/JZ: index 0 draws nothing. */
     int32_t infoIndex = weaponInfo->weaponIndex;
     if (infoIndex == 0) {
         return;
     }
 
     /* 0x3002ef6b IMUL EAX,EAX,0x1c4 / 0x3002ef71 ADD EAX,0x30413580 / MOV ESI,EAX:
-     * ESI = &cg_weaponInfos[infoIndex]. */
-    cgWeaponInfo_t *info = &cg_weaponInfos[infoIndex];
+     * ESI = &cg_weapons[infoIndex]. */
+    cgWeaponInfo_t *info = &cg_weapons[infoIndex];
 
     /* 0x3002ef78 MOV EAX,[ESI+0x148] / 0x3002ef7e TEST/JZ: the weapon's HUD icon
      * shader handle. A zero handle means "no icon" -> draw nothing. */

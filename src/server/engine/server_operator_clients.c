@@ -12,7 +12,7 @@
 
 extern serverStatic_t svs;
 extern cvar_t *sv_maxclients;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 
 void Com_Printf(const char *format, ...);
 /*
@@ -43,7 +43,7 @@ void Com_Printf(const char *format, ...);
 
 client_t *SV_GetPlayerByName(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         return NULL;
     }
 
@@ -80,7 +80,7 @@ client_t *SV_GetPlayerByName(void)
 
 client_t *SV_GetPlayerByNum(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         return NULL;
     }
 
@@ -135,7 +135,7 @@ int32_t SV_KickClient(client_t *client, char *nameOut,
 
 int32_t SV_KickUser_f(char *nameOut, int32_t nameOutSize)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return 0;
     }
@@ -167,7 +167,7 @@ int32_t SV_KickUser_f(char *nameOut, int32_t nameOutSize)
 
 int32_t SV_KickClient_f(char *nameOut, int32_t nameOutSize)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return 0;
     }
@@ -194,7 +194,7 @@ void SV_TempBan_f(void)
 
 void SV_Ban_f(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
     }
@@ -212,7 +212,7 @@ void SV_Ban_f(void)
 
 void SV_BanNum_f(void)
 {
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_Printf("Server is not running.\n");
         return;
     }

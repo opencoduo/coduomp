@@ -233,7 +233,7 @@ void CG_AddPacketEntities(void)
      * commit it if valid. The signed compares JL/JGE prove a signed index range. */
     if (cg_dumpAnims_vmCvar.integer >= 0 &&
         cg_dumpAnims_vmCvar.integer < MAX_GENTITIES &&
-        cl_paused_vmCvar.integer == 0) {
+        cg_paused.integer == 0) {
         /* 3001fb47: handle = trap(0xa5, cg_dumpAnims_vmCvar.integer). */
         struct DObj_s *dObjHandle =
             trap_GetDObj(cg_dumpAnims_vmCvar.integer);

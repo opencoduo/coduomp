@@ -386,7 +386,7 @@ int32_t yy_get_next_buffer(void)
         char lastChar = '*';
         int32_t readCount;
         for (readCount = 0; readCount < available; ++readCount) {
-            lastChar = *script_yyInputCursor++;
+            lastChar = *in_ptr++;
             if (lastChar == '\0' || lastChar == '\n') {
                 break;
             }
@@ -397,7 +397,7 @@ int32_t yy_get_next_buffer(void)
             buffer->chBuf[numberToMove + readCount] = '\n';
             ++readCount;
         } else if (lastChar == '\0') {
-            --script_yyInputCursor;
+            --in_ptr;
         }
 
         script_yyNChars = readCount;

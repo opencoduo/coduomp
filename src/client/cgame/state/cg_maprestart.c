@@ -34,9 +34,9 @@
 
 void CG_MapRestart(qboolean restart)
 {
-    /* if (cg_showmiss_vmCvar.integer) CG_Printf("CG_MapRestart\n");
-     *   MOV EAX,[cg_showmiss_vmCvar.integer]; CMP EAX,0(ESI); JZ; PUSH str; CALL CG_Printf; ADD ESP,4. */
-    if (cg_showmiss_vmCvar.integer != 0) {
+    /* if (cg_showmiss.integer) CG_Printf("CG_MapRestart\n");
+     *   MOV EAX,[cg_showmiss.integer]; CMP EAX,0(ESI); JZ; PUSH str; CALL CG_Printf; ADD ESP,4. */
+    if (cg_showmiss.integer != 0) {
         CG_Printf("CG_MapRestart\n");
     }
 
@@ -124,7 +124,7 @@ void CG_MapRestart(qboolean restart)
 
     /* If the predicted player currently holds a weapon, re-seed its XAnim tree.
      *   EAX = cg.snap->ps.currentWeapon (+0xe4); if (EAX > 0 [signed, JLE]) {
-     *       EBX = cgame_syscall(0xb5, cg_weaponInfos[EAX].viewDObjSelf);  // runtime tree
+     *       EBX = cgame_syscall(0xb5, cg_weapons[EAX].viewDObjSelf);  // runtime tree
      *       EAX = cg.snap->ps.currentWeapon;                                 // reloaded
      *       CG_StopAllWeaponAnims(weaponIndex=EAX, animTree=EBX);  }
      * 0x30042a30 is CG_StopAllWeaponAnims (reconstructed body: IMUL 0x1c4 stride +
@@ -132,10 +132,10 @@ void CG_MapRestart(qboolean restart)
      * XAnim tree returned by trap 0xb5 in EBX. */
     if (cg.snap->ps.currentWeapon > 0) {
         int weapon = cg.snap->ps.currentWeapon;
-        /* IMUL EAX,0x1c4; MOV EAX,[EAX+0x30413580] -> cg_weaponInfos[weapon].viewDObjSelf. */
+        /* IMUL EAX,0x1c4; MOV EAX,[EAX+0x30413580] -> cg_weapons[weapon].viewDObjSelf. */
         intptr_t animTree = cgame_syscall(
             CG_DOBJ_GET_TREE,
-            (intptr_t)cg_weaponInfos[weapon].viewDObjSelf);
+            (intptr_t)cg_weapons[weapon].viewDObjSelf);
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
         if (animTree != 0) {
             CG_StopAllWeaponAnims(cg.snap->ps.currentWeapon, animTree);

@@ -610,7 +610,7 @@ int32_t script_yyInit = qtrue;
 int32_t script_yyStart;
 FILE *script_yyInputFile;
 FILE *script_yyOutputFile;
-char *script_yyInputCursor;
+char *in_ptr;
 char *script_yyText;
 int32_t script_yyLength;
 uint32_t script_yyCurrentSourcePos;

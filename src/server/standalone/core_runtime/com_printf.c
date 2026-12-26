@@ -24,17 +24,17 @@ int32_t Com_VPrintf(const char *format, va_list args)
     text[sizeof(text) - 1] = '\0';
     PB_Print(text, CODUO_COM_PB_PRINT_LIMIT);
 
-    if (com_redirectBuffer != NULL) {
+    if (rd_buffer != NULL) {
         redirectTextLength = strlen(text);
-        redirectLength = strlen(com_redirectBuffer);
+        redirectLength = strlen(rd_buffer);
         redirectCapacityLimit =
-            (size_t)(com_redirectBufferSize -
+            (size_t)(rd_buffersize -
                      CODUO_COM_REDIRECT_NUL_BYTE);
         if (redirectCapacityLimit < redirectLength + redirectTextLength) {
-            com_redirectFlush(com_redirectBuffer);
-            com_redirectBuffer[0] = '\0';
+            rd_flush(rd_buffer);
+            rd_buffer[0] = '\0';
         }
-        Q_strcat(com_redirectBuffer, com_redirectBufferSize, text);
+        Q_strcat(rd_buffer, rd_buffersize, text);
         return (int32_t)strlen(text);
     }
 
@@ -48,25 +48,25 @@ int32_t Com_VPrintf(const char *format, va_list args)
 
     if (com_logfile != NULL &&
         com_logfile->integer != CODUO_COM_LOGFILE_DISABLED) {
-        if (com_consoleLogFile == CODUO_COM_LOG_FILE_CLOSED_HANDLE &&
+        if (logfile == CODUO_COM_LOG_FILE_CLOSED_HANDLE &&
             FS_Initialized() != qfalse &&
             com_vprintfOpeningLog == qfalse) {
             com_vprintfOpeningLog = qtrue;
             time(&rawTime);
             localTime = localtime(&rawTime);
-            com_consoleLogFile = FS_FOpenFileWrite("etconsole.log");
+            logfile = FS_FOpenFileWrite("etconsole.log");
             Com_Printf("logfile opened on %s\n", asctime(localTime));
             if (com_logfile->integer > CODUO_COM_LOGFILE_SYNC_THRESHOLD) {
-                FS_ForceFlush(com_consoleLogFile);
+                FS_ForceFlush(logfile);
             }
             com_vprintfOpeningLog = qfalse;
         }
 
-        if (com_consoleLogFile != CODUO_COM_LOG_FILE_CLOSED_HANDLE &&
+        if (logfile != CODUO_COM_LOG_FILE_CLOSED_HANDLE &&
             FS_Initialized() != qfalse) {
             textLength = strlen(text);
             FS_Write(text, (int32_t)textLength,
-                     com_consoleLogFile);
+                     logfile);
         }
     }
 

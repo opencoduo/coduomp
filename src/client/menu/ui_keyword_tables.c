@@ -10,8 +10,8 @@
  *                         cgame                    UI
  * itemParseKeywords       0x3008b2e0 (70 rows)    0x40040bd8 (70 rows)
  * menuParseKeywords       0x3008b628 (33 rows)    0x40040f20 (33 rows)
- * itemKeywordHashTable    0x30136140              0x401c5ae0
- * menuKeywordHashTable    0x30169080              0x401f8a20
+ * itemParseKeywordHash    0x30136140              0x401c5ae0
+ * menuParseKeywordHash    0x30169080              0x401f8a20
  *
  * Handler implementations still resolve within each module. In particular,
  * MenuParse_visible deliberately remains module-local because the original UI
@@ -126,5 +126,5 @@ menuKeywordHash_t menuParseKeywords[] = {
     {NULL, NULL, NULL}
 };
 
-keywordHash_t *itemKeywordHashTable[KEYWORDHASH_SIZE];
-menuKeywordHash_t *menuKeywordHashTable[KEYWORDHASH_SIZE];
+keywordHash_t *itemParseKeywordHash[KEYWORDHASH_SIZE];
+menuKeywordHash_t *menuParseKeywordHash[KEYWORDHASH_SIZE];

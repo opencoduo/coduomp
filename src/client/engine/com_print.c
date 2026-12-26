@@ -14,7 +14,7 @@
 /* Original common console-log handle and the two independently compiled
  * recursion guards at CoDUOMP.exe 0x00981e88, 0x0389fd30
  * (Com_PrintMessage), and 0x0389fd34 (Com_VPrintf's inlined copy). */
-int32_t com_consoleLogFile;
+int32_t logfile;
 static qboolean com_printMessageOpeningConsoleLog;
 static qboolean com_vprintfOpeningConsoleLog;
 
@@ -29,18 +29,18 @@ static void coduomp_com_print_message_internal(
     static const char consoleLogName[] = "console_mp.log";
     static const char vprintfLogName[] = "etconsole.log";
 
-    if (com_redirectBuffer != NULL) {
+    if (rd_buffer != NULL) {
         if (channel == CON_DEST_NONE)
             return;
 
         const size_t combinedLength =
-            strlen(com_redirectBuffer) + strlen(message);
+            strlen(rd_buffer) + strlen(message);
         if (combinedLength >
-            (size_t)(com_redirectBufferSize - 1)) {
-            com_redirectFlush(com_redirectBuffer);
-            com_redirectBuffer[0] = '\0';
+            (size_t)(rd_buffersize - 1)) {
+            rd_flush(rd_buffer);
+            rd_buffer[0] = '\0';
         }
-        Q_strcat(com_redirectBuffer, com_redirectBufferSize, message);
+        Q_strcat(rd_buffer, rd_buffersize, message);
         return;
     }
 
@@ -56,27 +56,27 @@ static void coduomp_com_print_message_internal(
     if (com_logfile == NULL || com_logfile->integer == 0)
         return;
 
-    if (com_consoleLogFile == 0 &&
+    if (logfile == 0 &&
         fs_searchpaths != NULL &&
         *openingConsoleLog == qfalse) {
         *openingConsoleLog = qtrue;
 
         const time_t now = time(NULL);
         struct tm *const localTime = localtime(&now);
-        com_consoleLogFile = binaryConsoleLog != qfalse
+        logfile = binaryConsoleLog != qfalse
             ? FS_FOpenFileWrite(vprintfLogName)
             : FS_FOpenTextFileWrite(consoleLogName);
         Com_Printf("logfile opened on %s\n", asctime(localTime));
         if (com_logfile->integer > 1)
-            FS_ForceFlush(com_consoleLogFile);
+            FS_ForceFlush(logfile);
 
         *openingConsoleLog = qfalse;
     }
 
-    if (com_consoleLogFile != 0 && fs_searchpaths != NULL) {
+    if (logfile != 0 && fs_searchpaths != NULL) {
         (void)FS_Write(
             message, (int32_t)strlen(message),
-            com_consoleLogFile);
+            logfile);
     }
 }
 

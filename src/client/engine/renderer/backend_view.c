@@ -68,7 +68,7 @@ void RB_BeginDrawingView(void)
         clearBits = GL_STENCIL_BUFFER_BIT;
     }
 
-    if (r_uifullscreen->integer != 0) {
+    if (r_uiFullScreen->integer != 0) {
         clearBits = GL_DEPTH_BUFFER_BIT;
     } else {
         clearBits |= GL_DEPTH_BUFFER_BIT;

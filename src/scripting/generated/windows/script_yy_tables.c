@@ -498,7 +498,7 @@ const int16_t script_yyChk[452] = {
     244, 244, 244, 244, 244, 244, 244, 244,
 };
 
-char *script_yyInputCursor;
+char *in_ptr;
 uint32_t script_yyCurrentSourcePos;
 uint32_t script_yyPreviousSourcePos;
 qboolean script_yyInit = qtrue;

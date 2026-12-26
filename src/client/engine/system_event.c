@@ -19,10 +19,10 @@ enum {
 
 /* Original queue storage is 0x0489bc60..0x0489d45f, followed by the consumer
  * index at 0x0489d464. Native records widen with their payload pointer. */
-static sysEvent_t eventQueue[SYS_EVENT_QUEUE_COUNT];
+static sysEvent_t eventQue[SYS_EVENT_QUEUE_COUNT];
 static int32_t eventHead; /* original 0x0489bc40 */
 static int32_t eventTail; /* original 0x0489d464 */
-static uint8_t sysPacketBuffer[MAX_MSGLEN];
+static uint8_t sys_packetReceived[MAX_MSGLEN];
                                 /* original 0x0489d480..0x048a547f */
 
 int32_t sysMsgTime; /* original 0x0489bc2c */
@@ -43,7 +43,7 @@ void Sys_QueEvent(int32_t time, sysEventType_t type,
                   int32_t value, int32_t value2,
                   int32_t payloadLength, void *payload)
 {
-    sysEvent_t *event = &eventQueue[eventHead & SYS_EVENT_QUEUE_MASK];
+    sysEvent_t *event = &eventQue[eventHead & SYS_EVENT_QUEUE_MASK];
 
     if (eventHead - eventTail >= SYS_EVENT_QUEUE_COUNT) {
         Com_Printf("Sys_QueEvent: overflow\n");
@@ -75,7 +75,7 @@ void Sys_ClearEventQueue(void)
 {
     while (eventTail < eventHead) {
         sysEvent_t *const event =
-            &eventQueue[eventTail & SYS_EVENT_QUEUE_MASK];
+            &eventQue[eventTail & SYS_EVENT_QUEUE_MASK];
         ++eventTail;
         if (event->payload != NULL)
             free(event->payload);
@@ -119,7 +119,7 @@ sysEvent_t Sys_GetEvent(void)
 {
     if (eventHead > eventTail) {
         const sysEvent_t event =
-            eventQueue[eventTail & SYS_EVENT_QUEUE_MASK];
+            eventQue[eventTail & SYS_EVENT_QUEUE_MASK];
         ++eventTail;
         return event;
     }
@@ -139,7 +139,7 @@ sysEvent_t Sys_GetEvent(void)
     CoduoSDL_PumpEvents();
     if (eventHead > eventTail) {
         const sysEvent_t event =
-            eventQueue[eventTail & SYS_EVENT_QUEUE_MASK];
+            eventQue[eventTail & SYS_EVENT_QUEUE_MASK];
         ++eventTail;
         return event;
     }
@@ -164,8 +164,8 @@ sysEvent_t Sys_GetEvent(void)
     msg_t packetMessage;
     netadr_t packetAddress;
     MSG_Init(
-        &packetMessage, sysPacketBuffer,
-        (int32_t)sizeof(sysPacketBuffer));
+        &packetMessage, sys_packetReceived,
+        (int32_t)sizeof(sys_packetReceived));
 
     if (Sys_GetPacket(&packetAddress, &packetMessage) != qfalse) {
         const int32_t unreadLength =
@@ -186,7 +186,7 @@ sysEvent_t Sys_GetEvent(void)
 
     if (eventHead > eventTail) {
         const sysEvent_t event =
-            eventQueue[eventTail & SYS_EVENT_QUEUE_MASK];
+            eventQue[eventTail & SYS_EVENT_QUEUE_MASK];
         ++eventTail;
         return event;
     }

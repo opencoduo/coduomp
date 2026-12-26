@@ -41,7 +41,7 @@ void Com_LocalizeSoundAliasSubtitleText(void)
     }
 
     fclose(writableProbe);
-    FS_BuildOSPath(fs_basepath->string, fs_currentGameDir,
+    FS_BuildOSPath(fs_basepath->string, fs_gamedir,
                    SOUND_ALIAS_SUBTITLE_STRING_FILE, localStringEdPath);
     FS_CopyFile(sourceStringEdPath, localStringEdPath);
 

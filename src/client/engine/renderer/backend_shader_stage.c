@@ -24,7 +24,7 @@ enum {
  * arrays point at the generated tessellation storage before stage processing;
  * RB_ComputeTexCoords must therefore copy even an otherwise unmodified base
  * coordinate set. */
-qboolean rbSetArraysOnce;
+qboolean setArraysOnce;
 
 /* Source: CoDUOMP.exe 0x005ced78..0x005ced83 (.data). The only consumer is
  * RB_CalcSpecularAlpha, matching the same-module Mac routine's fixed light
@@ -2753,7 +2753,7 @@ void RB_ComputeTexCoords(shaderStage_t *stage)
             break;
 
         case TCGEN_LIGHTMAP:
-            if (rbSetArraysOnce == qfalse && bundle->numTexMods == 0) {
+            if (setArraysOnce == qfalse && bundle->numTexMods == 0) {
                 tess.activeTexCoords[textureUnit] =
                     tess.texCoords[R_TESS_LIGHTMAP_TEXCOORD_SET];
             } else {
@@ -2765,7 +2765,7 @@ void RB_ComputeTexCoords(shaderStage_t *stage)
             break;
 
         case TCGEN_TEXTURE:
-            if (rbSetArraysOnce == qfalse && bundle->numTexMods == 0) {
+            if (setArraysOnce == qfalse && bundle->numTexMods == 0) {
                 tess.activeTexCoords[textureUnit] =
                     tess.texCoords[R_TESS_BASE_TEXCOORD_SET];
             } else {
@@ -3337,7 +3337,7 @@ void RB_SingleStageGeneric(shaderStage_t *stage, int32_t indexCount,
     RB_ComputeColors(stage);
     RB_ComputeTexCoords(stage);
 
-    if (rbSetArraysOnce == qfalse) {
+    if (setArraysOnce == qfalse) {
         if ((glState.clientStateBits & GLS_CLIENT_COLOR_ARRAY) == 0) {
             qglEnableClientState(GL_COLOR_ARRAY);
             glState.clientStateBits |= GLS_CLIENT_COLOR_ARRAY;
@@ -3351,7 +3351,7 @@ void RB_SingleStageGeneric(shaderStage_t *stage, int32_t indexCount,
         return;
     }
 
-    if (rbSetArraysOnce == qfalse) {
+    if (setArraysOnce == qfalse) {
         qglTexCoordPointer(stage->bundle[0].texCoordComponentCount,
                            GL_FLOAT, 0, tess.activeTexCoords[0]);
     }
@@ -3465,7 +3465,7 @@ void RB_IterateStagesGeneric(void)
  * Name: exact same-module Mac symbol RB_StageIteratorGeneric. The one-stage
  * fixed-function path locks stable vertex storage once and points texture
  * unit zero at generatedTexCoords[0]; RB_ComputeTexCoords observes
- * rbSetArraysOnce and fills that storage rather than changing the pointer.
+ * setArraysOnce and fills that storage rather than changing the pointer.
  * Projected dynamic lights use the original exact 5.0f sort threshold. */
 void RB_StageIteratorGeneric(qboolean portalPass)
 {
@@ -3502,7 +3502,7 @@ void RB_StageIteratorGeneric(qboolean portalPass)
 
     if (tess.activeStageCount == 1 &&
         tess.shader->stages[0]->bundle[1].textureEnvMode == 0) {
-        rbSetArraysOnce = qtrue;
+        setArraysOnce = qtrue;
         GL_ClientState(stageArrayState);
         qglColorPointer(4, GL_UNSIGNED_BYTE, 0,
                         tess.stageVertexColors);
@@ -3521,7 +3521,7 @@ void RB_StageIteratorGeneric(qboolean portalPass)
     if (qglLockArraysEXT != NULL)
         qglLockArraysEXT(0, tess.vertexCount);
 
-    if (rbSetArraysOnce == qfalse)
+    if (setArraysOnce == qfalse)
         GL_ClientState(stageArrayState);
 
     if (portalPass == qfalse)
@@ -3573,7 +3573,7 @@ void RB_StageIteratorGeneric(qboolean portalPass)
 cleanup:
     if (qglUnlockArraysEXT != NULL)
         qglUnlockArraysEXT();
-    rbSetArraysOnce = qfalse;
+    setArraysOnce = qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x0051d000..0x0051d015 and exact same-module Mac symbol

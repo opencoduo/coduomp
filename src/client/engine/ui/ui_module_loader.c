@@ -18,10 +18,10 @@ vm_t vmTable[VM_COUNT];
 vm_t *currentVM;
 
 // Source: CoDUOMP.exe 0x04957f24.
-vm_t *coduo_uiVm;
+vm_t *uivm;
 
 // Source: CoDUOMP.exe 0x04e19990.
-vm_t *coduo_cgameVm;
+vm_t *cgvm;
 
 /* NOT_FROM_ORIGINAL_SOURCE: the Windows client has no VM_Create preflight
  * call corresponding to the dedicated engine's memory diagnostic. */
@@ -111,12 +111,12 @@ void CL_InitUI(void)
     intptr_t apiVersion;
 
     Com_LoadSoundAliases("menu", SND_ALIAS_BANK_COMMON);
-    coduo_uiVm = VM_Create("ui", CL_UISystemCalls);
-    if (coduo_uiVm == NULL) {
+    uivm = VM_Create("ui", CL_UISystemCalls);
+    if (uivm == NULL) {
         Com_Error(ERR_FATAL, "\x15VM_Create on UI failed");
     }
 
-    apiVersion = VM_Call(coduo_uiVm, UIVM_GET_API_VERSION,
+    apiVersion = VM_Call(uivm, UIVM_GET_API_VERSION,
                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (apiVersion != UIVM_API_VERSION) {
         Com_Error(ERR_FATAL,
@@ -124,7 +124,7 @@ void CL_InitUI(void)
                   (int32_t)apiVersion, UIVM_API_VERSION);
     }
 
-    (void)VM_Call(coduo_uiVm, UIVM_INIT,
+    (void)VM_Call(uivm, UIVM_INIT,
                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -133,10 +133,10 @@ void CL_InitUI(void)
  * at 0x0041c370. Exact same-version Mac symbol: UI_usesUniqueCDKey. */
 int32_t UI_usesUniqueCDKey(void)
 {
-    if (coduo_uiVm == NULL) {
+    if (uivm == NULL) {
         return 0;
     }
-    return VM_Call(coduo_uiVm, UIVM_USES_UNIQUE_CD_KEY,
+    return VM_Call(uivm, UIVM_USES_UNIQUE_CD_KEY,
                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) == 1;
 }
 
@@ -145,10 +145,10 @@ int32_t UI_usesUniqueCDKey(void)
  * Exact same-version Mac symbol: UI_checkKeyExec. */
 int32_t UI_checkKeyExec(int32_t key)
 {
-    if (coduo_uiVm == NULL) {
+    if (uivm == NULL) {
         return 0;
     }
-    return (int32_t)VM_Call(coduo_uiVm, UIVM_CHECK_EXEC_KEY,
+    return (int32_t)VM_Call(uivm, UIVM_CHECK_EXEC_KEY,
                             key, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -157,11 +157,11 @@ int32_t UI_checkKeyExec(int32_t key)
  * Exact same-version Mac symbol: UI_GameCommand. */
 qboolean UI_GameCommand(void)
 {
-    if (coduo_uiVm == NULL)
+    if (uivm == NULL)
         return qfalse;
 
     return (qboolean)VM_Call(
-        coduo_uiVm, UIVM_CONSOLE_COMMAND,
+        uivm, UIVM_CONSOLE_COMMAND,
         cls.realtime, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0);
 }

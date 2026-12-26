@@ -61,7 +61,7 @@ void CG_ServerCommand(void)
         CG_BoldGameMessage(CG_TranslateMessage(CG_Argv(1), "bold game message"));
         return;
     case 'h':   /* 0x3003adc1 */
-        if (cg_teamChatsOnly_vmCvar.integer) return;
+        if (cg_teamChatsOnly.integer) return;
         /* 0x3003ade0: the raw localize syscall — NOT CG_TranslateMessage
          * (0x3002d850): chat lines get no "[{command}]" binding-marker
          * replacement. */

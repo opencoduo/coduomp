@@ -16,7 +16,7 @@ enum {
 };
 
 extern cvar_t *dedicated;
-extern cvar_t *sv_running;
+extern cvar_t *com_sv_running;
 
 void Com_Printf(const char *format, ...);
 
@@ -73,7 +73,7 @@ int32_t Com_ClampMsec(int32_t msec)
             Com_Printf("Hitch warning: %i msec frame time\n", msec);
         }
         maximumMsec = COM_MAX_FRAME_MSEC;
-    } else if (sv_running->integer != 0) {
+    } else if (com_sv_running->integer != 0) {
         maximumMsec = COM_MAX_LISTEN_SERVER_FRAME_MSEC;
     } else {
         maximumMsec = COM_MAX_FRAME_MSEC;

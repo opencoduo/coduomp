@@ -7,14 +7,14 @@
 void CG_SizeUp_f(void) /* 0x30017270 */
 {
     int32_t value =
-        coduo_int32_from_bits((uint32_t)cg_viewSizeCvar.integer + 10u);
+        coduo_int32_from_bits((uint32_t)cg_viewsize.integer + 10u);
     trap_Cvar_Set("cg_viewsize", va("%i", value));
 }
 
 void CG_SizeDown_f(void) /* 0x300172a0 */
 {
     int32_t value =
-        coduo_int32_from_bits((uint32_t)cg_viewSizeCvar.integer - 10u);
+        coduo_int32_from_bits((uint32_t)cg_viewsize.integer - 10u);
     trap_Cvar_Set("cg_viewsize", va("%i", value));
 }
 

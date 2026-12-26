@@ -23,7 +23,7 @@
 //     zeroed (REP STOSD ECX=0xc) and the yaw/lean angles are seeded from the freshly
 //     written view angles (legsYawAngle = viewYaw; torsoYawAngle = viewYaw;
 //     leanAngle = viewPitch).
-//   * Debug trailer (0x300349c7): if cg_debugposition_vmCvar.integer (0x3045266c) is nonzero,
+//   * Debug trailer (0x300349c7): if cg_debugPosition.integer (0x3045266c) is nonzero,
 //     print "%i ResetPlayerEntity yaw=%i\n" with renderEntity->number and the
 //     just-set torsoYawAngle.
 //
@@ -98,7 +98,7 @@ void CG_ResetPlayerEntity(entityState_t *renderEntity)
     /* NOT_FROM_ORIGINAL_SOURCE: debug output only. The original formats the
      * promoted float yaw with "%i", which prints the low word of the double
      * instead of the angle; this prints it with "%f". */
-    if (cg_debugposition_vmCvar.integer != 0) {
+    if (cg_debugPosition.integer != 0) {
         CG_Printf("%i ResetPlayerEntity yaw=%f\n",
                          (int32_t)renderEntity->numberBits,
                          (double)state->torsoYawAngle);

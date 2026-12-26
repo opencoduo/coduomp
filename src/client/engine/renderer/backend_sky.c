@@ -44,7 +44,7 @@ enum {
         (R_SKY_GRID_SIDE - 1) * (R_SKY_GRID_SIDE - 1) * 4
 };
 
-/* The original descriptor is rendererWorldData.skyVertexStorage at
+/* The original descriptor is s_worldData.skyVertexStorage at
  * 0x0388bfa8, reached through the fixed pointer at 0x0389c4d0.
  * R_BuildSkyBox fills it according to the selected static-memory backend. */
 #if UINTPTR_MAX == UINT32_MAX
@@ -177,14 +177,14 @@ static const char *const rendererSunCvarDescriptions[R_SUN_CVAR_COUNT] = {
     "time in seconds to fade glare from 100% to 0%"
 }; /* original 0x005ceb30 */
 
-static float rendererSkyTexCoordMin;
-static float rendererSkyTexCoordMax;
+static float sky_min;
+static float sky_max;
 
 /* Original 0x0389b540..0x0389b59f. The first dimension is the sky s/t
  * coordinate and the second is the cube side. ClearSkyBox and the clipping
  * chain produce these bounds; DrawSkyBox snaps them to the 9x9 vertex grid. */
-static float rendererSkyMins[2][R_SKYBOX_FACE_COUNT];
-static float rendererSkyMaxs[2][R_SKYBOX_FACE_COUNT];
+static float sky_mins[2][R_SKYBOX_FACE_COUNT];
+static float sky_maxs[2][R_SKYBOX_FACE_COUNT];
 
 /* Original 0x0388bfa8 descriptor and its selected-pointer slot at 0x0389c4d0.
  * RE_LoadWorldMap publishes the descriptor before any sky construction. */
@@ -202,7 +202,7 @@ void R_SetSkyBox(renderer_sky_vertex_storage_t *storage)
  * cloud coordinate for every point of every cube face. */
 static float rendererSkyCloudTexP
     [R_SKYBOX_FACE_COUNT][R_SKY_GRID_SIDE][R_SKY_GRID_SIDE];
-static vec2_t rendererSkyCloudTexCoords
+static vec2_t s_cloudTexCoords
     [R_SKYBOX_FACE_COUNT][R_SKY_GRID_SIDE][R_SKY_GRID_SIDE];
 
 /* Exact six-dword table at original 0x005ceac4. Sky shader face arrays use a
@@ -354,14 +354,14 @@ void AddSkyPolygon(int32_t vertexCount, vec3_t *vertices)
             tRaw = (WIDE_FLOAT)vertices[vertexIndex][tSelector - 1] /
                    (WIDE_FLOAT)divisor;
         }
-        if (s < rendererSkyMins[0][axis])
-            rendererSkyMins[0][axis] = s;
-        if (tRaw < (WIDE_FLOAT)rendererSkyMins[1][axis])
-            rendererSkyMins[1][axis] = (float)tRaw;
-        if (s > rendererSkyMaxs[0][axis])
-            rendererSkyMaxs[0][axis] = s;
-        if (tRaw > (WIDE_FLOAT)rendererSkyMaxs[1][axis])
-            rendererSkyMaxs[1][axis] = (float)tRaw;
+        if (s < sky_mins[0][axis])
+            sky_mins[0][axis] = s;
+        if (tRaw < (WIDE_FLOAT)sky_mins[1][axis])
+            sky_mins[1][axis] = (float)tRaw;
+        if (s > sky_maxs[0][axis])
+            sky_maxs[0][axis] = s;
+        if (tRaw > (WIDE_FLOAT)sky_maxs[1][axis])
+            sky_maxs[1][axis] = (float)tRaw;
     }
 }
 
@@ -506,10 +506,10 @@ static void ClearSkyBox(void)
     int32_t side;
 
     for (side = 0; side < R_SKYBOX_FACE_COUNT; ++side) {
-        rendererSkyMins[0][side] = 9999.0f;
-        rendererSkyMins[1][side] = 9999.0f;
-        rendererSkyMaxs[0][side] = -9999.0f;
-        rendererSkyMaxs[1][side] = -9999.0f;
+        sky_mins[0][side] = 9999.0f;
+        sky_mins[1][side] = 9999.0f;
+        sky_maxs[0][side] = -9999.0f;
+        sky_maxs[1][side] = -9999.0f;
     }
 }
 
@@ -584,14 +584,14 @@ void MakeSkyVec(float s, float t, int32_t axis,
      * compares and the texCoord[0] store (0x005144a2..0x00514535). */
     skyS = ((WIDE_FLOAT)s + 1.0f) * 0.5f;
     skyT = (t + 1.0f) * 0.5f;
-    if (skyS < rendererSkyTexCoordMin)
-        skyS = rendererSkyTexCoordMin;
-    else if (skyS > rendererSkyTexCoordMax)
-        skyS = rendererSkyTexCoordMax;
-    if (skyT < rendererSkyTexCoordMin)
-        skyT = rendererSkyTexCoordMin;
-    else if (skyT > rendererSkyTexCoordMax)
-        skyT = rendererSkyTexCoordMax;
+    if (skyS < sky_min)
+        skyS = sky_min;
+    else if (skyS > sky_max)
+        skyS = sky_max;
+    if (skyT < sky_min)
+        skyT = sky_min;
+    else if (skyT > sky_max)
+        skyT = sky_max;
 
     if (texCoord != NULL) {
         texCoord[0] = skyS;
@@ -640,10 +640,10 @@ static void FillCloudySkySide(const int32_t mins[2],
                        side, NULL, position);
             tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
                           [tess.vertexCount][0] =
-                rendererSkyCloudTexCoords[side][t][s][0];
+                s_cloudTexCoords[side][t][s][0];
             tess.texCoords[R_TESS_BASE_TEXCOORD_SET]
                           [tess.vertexCount][1] =
-                rendererSkyCloudTexCoords[side][t][s][1];
+                s_cloudTexCoords[side][t][s][1];
 
             ++tess.vertexCount;
             if (tess.vertexCount >= R_MAX_TESS_VERTICES) {
@@ -699,32 +699,32 @@ static void FillCloudBox(shader_t *shader, int32_t stageIndex)
         if (side == R_SKYBOX_FACE_COUNT - 1)
             continue;
 
-        rendererSkyMins[0][side] =
+        sky_mins[0][side] =
             (float)((WIDE_FLOAT)coduomp_crt_floor((double)(
-                        (WIDE_FLOAT)rendererSkyMins[0][side] * 4.0L)) *
+                        (WIDE_FLOAT)sky_mins[0][side] * 4.0L)) *
                     0.25L);
-        rendererSkyMins[1][side] =
+        sky_mins[1][side] =
             (float)((WIDE_FLOAT)coduomp_crt_floor((double)(
-                        (WIDE_FLOAT)rendererSkyMins[1][side] * 4.0L)) *
+                        (WIDE_FLOAT)sky_mins[1][side] * 4.0L)) *
                     0.25L);
-        rendererSkyMaxs[0][side] =
+        sky_maxs[0][side] =
             (float)((WIDE_FLOAT)coduomp_crt_ceil((double)(
-                        (WIDE_FLOAT)rendererSkyMaxs[0][side] * 4.0L)) *
+                        (WIDE_FLOAT)sky_maxs[0][side] * 4.0L)) *
                     0.25L);
         const WIDE_FLOAT maxTRaw =
             (WIDE_FLOAT)coduomp_crt_ceil((double)(
-                (WIDE_FLOAT)rendererSkyMaxs[1][side] * 4.0L)) * 0.25L;
-        rendererSkyMaxs[1][side] = (float)maxTRaw;
+                (WIDE_FLOAT)sky_maxs[1][side] * 4.0L)) * 0.25L;
+        sky_maxs[1][side] = (float)maxTRaw;
 
-        if (rendererSkyMins[0][side] >= rendererSkyMaxs[0][side] ||
-            (WIDE_FLOAT)rendererSkyMins[1][side] >= maxTRaw) {
+        if (sky_mins[0][side] >= sky_maxs[0][side] ||
+            (WIDE_FLOAT)sky_mins[1][side] >= maxTRaw) {
             continue;
         }
 
-        mins[0] = (int32_t)(rendererSkyMins[0][side] * 4.0f);
-        mins[1] = (int32_t)(rendererSkyMins[1][side] * 4.0f);
-        maxs[0] = (int32_t)(rendererSkyMaxs[0][side] * 4.0f);
-        maxs[1] = (int32_t)(rendererSkyMaxs[1][side] * 4.0f);
+        mins[0] = (int32_t)(sky_mins[0][side] * 4.0f);
+        mins[1] = (int32_t)(sky_mins[1][side] * 4.0f);
+        maxs[0] = (int32_t)(sky_maxs[0][side] * 4.0f);
+        maxs[1] = (int32_t)(sky_maxs[1][side] * 4.0f);
         for (coordinate = 0; coordinate < 2; ++coordinate) {
             if (mins[coordinate] < -R_SKY_GRID_CENTER)
                 mins[coordinate] = -R_SKY_GRID_CENTER;
@@ -815,8 +815,8 @@ void R_InitSkyTexCoords(float cloudHeight)
         cloudHeightSquared + r_skyCloudWorldRadiusSquared;
     int32_t side;
 
-    rendererSkyTexCoordMax = 1.0f;
-    rendererSkyTexCoordMin = 0.0f;
+    sky_max = 1.0f;
+    sky_min = 0.0f;
     /* The original store targets backEnd.viewParms.zFar at 0x0489a4a0.
      * RB_DrawSurfs replaces it with the active view value before rendering. */
     backEnd.viewParms.zFar = (float)R_SKY_SUBDIVISION_COUNT;
@@ -881,14 +881,14 @@ void R_InitSkyTexCoords(float cloudHeight)
                     angle = r_pi;
                 else if (angle < r_negativePi)
                     angle = r_pi; /* 0x00515389..0x005153aa keeps the preloaded +pi. */
-                rendererSkyCloudTexCoords[side][t][s][0] = angle;
+                s_cloudTexCoords[side][t][s][0] = angle;
 
                 angle = (float)coduomp_crt_acosl((double)cloudDirection[1]);
                 if (angle > r_pi)
                     angle = r_pi;
                 else if (angle < r_negativePi)
                     angle = r_pi; /* 0x005153ce..0x005153e4 keeps the preloaded +pi. */
-                rendererSkyCloudTexCoords[side][t][s][1] = angle;
+                s_cloudTexCoords[side][t][s][1] = angle;
             }
         }
     }
@@ -1442,8 +1442,8 @@ void RB_BuildCloudData(shaderCommands_t *tessellation)
     tessellation->indexCount = 0;
     tessellation->vertexCount = 0;
     tessellation->vertexComponentCount = R_SUN_SURFACE_VERTEX_COMPONENTS;
-    rendererSkyTexCoordMin = r_skyTexCoordMin;
-    rendererSkyTexCoordMax = r_skyTexCoordMax;
+    sky_min = r_skyTexCoordMin;
+    sky_max = r_skyTexCoordMax;
 
     shader = tessellation->shader;
     if (shader->skyCloudHeight == 0.0f)
@@ -1545,28 +1545,28 @@ void DrawSkyBox(shader_t *shader, int32_t boxSet)
 
         /* Exact original constants are 4.0f and 0.25f: snap each bound to
          * the 9-point grid before deciding whether this side is visible. */
-        rendererSkyMins[0][side] =
-            (float)(coduomp_crt_floor((double)rendererSkyMins[0][side] * 4.0) *
+        sky_mins[0][side] =
+            (float)(coduomp_crt_floor((double)sky_mins[0][side] * 4.0) *
                     0.25);
-        rendererSkyMins[1][side] =
-            (float)(coduomp_crt_floor((double)rendererSkyMins[1][side] * 4.0) *
+        sky_mins[1][side] =
+            (float)(coduomp_crt_floor((double)sky_mins[1][side] * 4.0) *
                     0.25);
-        rendererSkyMaxs[0][side] =
-            (float)(coduomp_crt_ceil((double)rendererSkyMaxs[0][side] * 4.0) *
+        sky_maxs[0][side] =
+            (float)(coduomp_crt_ceil((double)sky_maxs[0][side] * 4.0) *
                     0.25);
-        rendererSkyMaxs[1][side] =
-            (float)(coduomp_crt_ceil((double)rendererSkyMaxs[1][side] * 4.0) *
+        sky_maxs[1][side] =
+            (float)(coduomp_crt_ceil((double)sky_maxs[1][side] * 4.0) *
                     0.25);
 
-        if (rendererSkyMins[0][side] >= rendererSkyMaxs[0][side] ||
-            rendererSkyMins[1][side] >= rendererSkyMaxs[1][side]) {
+        if (sky_mins[0][side] >= sky_maxs[0][side] ||
+            sky_mins[1][side] >= sky_maxs[1][side]) {
             continue;
         }
 
-        minS = (int32_t)(rendererSkyMins[0][side] * 4.0f);
-        minT = (int32_t)(rendererSkyMins[1][side] * 4.0f);
-        maxS = (int32_t)(rendererSkyMaxs[0][side] * 4.0f);
-        maxT = (int32_t)(rendererSkyMaxs[1][side] * 4.0f);
+        minS = (int32_t)(sky_mins[0][side] * 4.0f);
+        minT = (int32_t)(sky_mins[1][side] * 4.0f);
+        maxS = (int32_t)(sky_maxs[0][side] * 4.0f);
+        maxT = (int32_t)(sky_maxs[1][side] * 4.0f);
 
         if (minS < -R_SKY_GRID_CENTER)
             minS = -R_SKY_GRID_CENTER;

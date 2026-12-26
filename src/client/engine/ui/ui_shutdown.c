@@ -14,12 +14,12 @@ void CL_ShutdownUI(void)
     cls.keyCatchers &= ~KEYCATCH_UI;
     cls.uiStarted = qfalse;
 
-    if (coduo_uiVm == NULL)
+    if (uivm == NULL)
         return;
 
     (void)VM_Call(
-        coduo_uiVm, UIVM_SHUTDOWN,
+        uivm, UIVM_SHUTDOWN,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    VM_Free(coduo_uiVm);
-    coduo_uiVm = NULL;
+    VM_Free(uivm);
+    uivm = NULL;
 }

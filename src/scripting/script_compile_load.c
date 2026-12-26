@@ -135,7 +135,7 @@ void ScriptImport_ParseSource(char *source, scr_ast_script_root_t **out)
     script_yy_buffer_t buffer;
     char scannerBuffer[SCRIPT_PARSE_BUFFER_SIZE + SCRIPT_PARSE_TRAILING_NUL_COUNT];
 
-    script_yyInputCursor = source;
+    in_ptr = source;
     script_yyCurrentSourcePos = 0;
     script_yyPreviousSourcePos = 0;
     script_yyInit = qtrue;

@@ -8,7 +8,7 @@
 // Naming: the .mcode carries the size-guessed name BG_ParseWeaponInfoSpecificFieldType.
 // That is REJECTED here — this function parses nothing and touches no weapon-info
 // field-parse table. It is pure x87 FOV/zoom math over the cgame view globals
-// (cg_fov_vmCvar.value, cg.predictedPlayerState.pmType, cg.predictedPlayerState.{adsFraction, currentWeapon,
+// (cg_fov.value, cg.predictedPlayerState.pmType, cg.predictedPlayerState.{adsFraction, currentWeapon,
 // vehicleType, vehiclePosition, entityStateFlags}, cg.currentWeaponInfo). The FOV
 // clamp signature (base FOV forced to 90 in game mode 5, clamped to [80,160]) plus
 // the float FOV return matches the cgame_mp.dll PPC symbol CG_GetViewFov; adopted as a
@@ -82,7 +82,7 @@ float CG_GetViewFov(void)
         fov = FOV_DEFAULT_GAMEMODE5;
     } else {
         /* 0x3003ffef: base FOV from the cg_fov cvar mirror, clamped to [80,160]. */
-        fov = cg_fov_vmCvar.value;
+        fov = cg_fov.value;
         if (fov < FOV_CLAMP_MIN) {       /* 0x3003fffd: FCOMP 80.0, TEST 0x05/JP */
             fov = FOV_CLAMP_MIN;
         }

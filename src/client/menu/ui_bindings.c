@@ -97,7 +97,7 @@ bind_t g_bindings[CONTROL_BINDING_COUNT] = {
     { "screenshotJPEG", { -1, -1, -1 }, -1, 0 }
 };
 
-static char bindingText[UI_BINDING_TEXT_SIZE];
+static char g_nameBind1[UI_BINDING_TEXT_SIZE];
 static char secondBindingText[UI_BINDING_TEXT_SIZE];
 static char firstKeyNameBuffer[UI_KEY_NAME_BUFFER_SIZE];
 static char secondKeyNameBuffer[UI_KEY_NAME_BUFFER_SIZE];
@@ -191,19 +191,19 @@ const char *BindingFromName(const char *command, qboolean firstKeyOnly)
     if (bindingIndex < 0 || g_bindings[bindingIndex].bind1 == UI_KEY_UNBOUND) {
         /* NOT_FROM_ORIGINAL_SOURCE: mounted localization text is display data;
          * keep it within the fixed shared binding buffer. */
-        Q_strncpyz(bindingText, DC->getLocalizedString("KEY_UNBOUND"), UI_BINDING_TEXT_SIZE);
-        return bindingText;
+        Q_strncpyz(g_nameBind1, DC->getLocalizedString("KEY_UNBOUND"), UI_BINDING_TEXT_SIZE);
+        return g_nameBind1;
     }
 
     binding = &g_bindings[bindingIndex];
-    DC->keynumToStringBuf(binding->bind1, bindingText,
+    DC->keynumToStringBuf(binding->bind1, g_nameBind1,
                           UI_BINDING_KEY_TEXT_SIZE);
-    localized = DC->getLocalizedString(bindingText);
-    if (localized != bindingText) {
-        Q_strncpyz(bindingText, localized, UI_BINDING_TEXT_SIZE);
+    localized = DC->getLocalizedString(g_nameBind1);
+    if (localized != g_nameBind1) {
+        Q_strncpyz(g_nameBind1, localized, UI_BINDING_TEXT_SIZE);
     }
     if (binding->bind2 == UI_KEY_UNBOUND || firstKeyOnly != qfalse) {
-        return bindingText;
+        return g_nameBind1;
     }
 
     DC->keynumToStringBuf(binding->bind2, secondBindingText,
@@ -214,11 +214,11 @@ const char *BindingFromName(const char *command, qboolean firstKeyOnly)
     }
     /* NOT_FROM_ORIGINAL_SOURCE: retain the "<key> <or> <key>" order while
      * bounding every append to the shared result buffer. */
-    Q_strcat(bindingText, UI_BINDING_TEXT_SIZE, " ");
-    Q_strcat(bindingText, UI_BINDING_TEXT_SIZE, DC->getLocalizedString("KEY_OR"));
-    Q_strcat(bindingText, UI_BINDING_TEXT_SIZE, " ");
-    Q_strcat(bindingText, UI_BINDING_TEXT_SIZE, secondBindingText);
-    return bindingText;
+    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, " ");
+    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, DC->getLocalizedString("KEY_OR"));
+    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, " ");
+    Q_strcat(g_nameBind1, UI_BINDING_TEXT_SIZE, secondBindingText);
+    return g_nameBind1;
 }
 
 qboolean GetCommandHasBinding(const char *command)

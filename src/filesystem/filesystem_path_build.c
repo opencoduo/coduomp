@@ -15,7 +15,7 @@ void FS_BuildOSPath_Internal(const char *base, const char *game,
                              qboolean quiet)
 {
     if (game == NULL || game[0] == '\0')
-        game = fs_currentGameDir;
+        game = fs_gamedir;
 
     const int32_t baseLength = (int32_t)strlen(base);
     const int32_t gameLength = (int32_t)strlen(game);

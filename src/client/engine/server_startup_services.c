@@ -35,7 +35,7 @@ void server_compat_prepare_second_game_shutdown(void)
 void server_compat_finish_client_shutdown(void)
 {
     for (int32_t handle = 0; handle < MAX_VIDEO_HANDLES; ++handle) {
-        if (cinematics[handle].fileName[0] != '\0') {
+        if (cinTable[handle].fileName[0] != '\0') {
             (void)CIN_StopCinematic(handle);
         }
     }

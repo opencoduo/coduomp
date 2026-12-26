@@ -193,11 +193,11 @@ _Static_assert(sizeof(lan_server_info_t) == 0x98,
                "original LAN server record extent");
 #endif
 
-extern cl_ping_t cl_pingList[CL_MAX_PING_REQUESTS];
+extern cl_ping_t cl_pinglist[CL_MAX_PING_REQUESTS];
 extern qboolean cls_autoupdateServerResolved;
 extern qboolean cl_updateStarted;
 extern cl_server_status_t cl_serverStatusList[CL_SERVER_STATUS_SLOT_COUNT];
-extern int32_t cl_serverStatusNextSlot;
+extern int32_t serverStatusCount;
 extern cvar_t *cl_serverStatusResendTime;
 extern char cl_cdkey[CL_CDKEY_STRING_SIZE];
 extern char cl_cdkeyChecksums[CL_CDKEY_CHECKSUM_STORAGE_SIZE];

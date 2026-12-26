@@ -35,7 +35,7 @@ enum {
 };
 
 static cvar_t *cvarHashTable[CVAR_HASH_BUCKET_COUNT];
-static cvar_t cvarTable[CVAR_MAX_COUNT]; /* original 0x009827a0 */
+static cvar_t cvar_indexes[CVAR_MAX_COUNT]; /* original 0x009827a0 */
 static char cvarInfoString[CVAR_INFO_STRING_SIZE]; /* original 0x00998ba0 */
 static char cvarBigInfoString[CVAR_BIG_INFO_STRING_SIZE]; /* 0x00998fa0 */
 static int32_t cvar_numIndexes;           /* original 0x04927ea0 */
@@ -206,7 +206,7 @@ cvar_t *Cvar_Get(const char *name, const char *defaultValue,
     if (cvar_numIndexes >= CVAR_MAX_COUNT)
         Com_Error(ERR_FATAL, "MAX_CVARS");
 
-    cvar = &cvarTable[cvar_numIndexes++];
+    cvar = &cvar_indexes[cvar_numIndexes++];
     cvar->name = CopyStringInternal(name);
     cvar->string = CopyStringInternal(defaultValue);
     cvar->modified = qtrue;
@@ -285,7 +285,7 @@ cvar_t *Cvar_Set2(const char *name, const char *value, qboolean force)
             return cvar;
         }
         if (sv_console_lockout->integer != 0 &&
-            sv_running->integer != 0) {
+            com_sv_running->integer != 0) {
             Com_Printf(
                 "Consol is locked out, cannot change cvars.\n");
             return cvar;
@@ -692,7 +692,7 @@ void Cvar_VMSet(vmCvar_t *vmCvar, const char *value)
         return;
     }
 
-    (void)Cvar_Set2(cvarTable[vmCvar->handle].name, value, qtrue);
+    (void)Cvar_Set2(cvar_indexes[vmCvar->handle].name, value, qtrue);
     Cvar_Update(vmCvar);
 }
 
@@ -705,7 +705,7 @@ void Cvar_Register(vmCvar_t *vmCvar, const char *name,
     cvar_t *const cvar = Cvar_Get(name, defaultValue, flags);
 
     if (vmCvar != NULL) {
-        vmCvar->handle = (int32_t)(cvar - cvarTable);
+        vmCvar->handle = (int32_t)(cvar - cvar_indexes);
         vmCvar->modificationCount = -1;
         Cvar_Update(vmCvar);
     }
@@ -721,7 +721,7 @@ void Cvar_Update(vmCvar_t *vmCvar)
                   "\x15" "Cvar_Update: handle out of range");
     }
 
-    const cvar_t *const cvar = &cvarTable[vmCvar->handle];
+    const cvar_t *const cvar = &cvar_indexes[vmCvar->handle];
     if (cvar->modificationCount == vmCvar->modificationCount ||
         cvar->string == NULL) {
         return;

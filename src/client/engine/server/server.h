@@ -579,7 +579,7 @@ extern cvar_t *sv_hostname;            /* original 0x0491ccd4 */
 extern cvar_t *sv_punkbuster;          /* original 0x0491cd48 */
 extern cvar_t *sv_allowAnonymous;      /* original 0x0491ccdc */
 extern cvar_t *sv_serverid;            /* original 0x0491cd40 */
-extern cvar_t *rconPassword;           /* original 0x04907bb0 */
+extern cvar_t *sv_rconPassword;           /* original 0x04907bb0 */
 extern cvar_t *sv_fps;                 /* original 0x0491cd3c */
 extern cvar_t *sv_timeout;             /* original 0x0491cd30 */
 extern cvar_t *sv_zombietime;          /* original 0x0491cd1c */

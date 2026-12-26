@@ -320,7 +320,7 @@ void CL_PlayDemo_f(void)
         return;
     }
 
-    if (sv_running->integer != 0) {
+    if (com_sv_running->integer != 0) {
         Com_Printf("listen server cannot play a demo.\n");
         return;
     }

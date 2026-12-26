@@ -81,20 +81,20 @@ renderer_surface_fn_t rb_surfaceTable[] = {
     [R_SURFACE_OPTIMIZED_NV] = RB_SurfaceOptimized,
 };
 
-backEndData_t *rendererBackendData;
-int32_t rendererMaxPolys;
-int32_t rendererMaxPolyVerts;
+backEndData_t *backEndData;
+int32_t max_polys;
+int32_t max_polyverts;
 
 image_t *imageHashTable[R_IMAGE_HASH_SIZE];
 /* Original texture-filter globals at 0x005ce9fc/0x005cea00 default to
  * GL_LINEAR_MIPMAP_NEAREST/GL_LINEAR; GL_TextureMode updates both. */
 uint32_t rendererTextureMinFilter = GL_LINEAR_MIPMAP_NEAREST;
 uint32_t rendererTextureMagFilter = GL_LINEAR;
-uint8_t rendererGammaTable[256];
+uint8_t s_gammatable[256];
 uint8_t rendererGammaOverbrightTable[256];
 uint8_t rendererOverbrightTable[256];
 uint8_t rendererInverseOverbrightTable[256];
-uint8_t rendererIntensityTable[256];
+uint8_t s_intensitytable[256];
 
 /* Original 0x04884dac..0x04884dd3. R_Init clears the complete scene-frame
  * state; entity-list producers now resolve its count and first-entity words. */
@@ -102,7 +102,7 @@ renderer_scene_frame_state_t rendererSceneFrameState;
 
 /* Original 0x0389feb0/0x0389feb4. RE_RegisterFont owns the eight-entry font
  * count, while R_LoadAsianFont and R_Init own the Asian-page loaded flag. */
-int32_t rendererRegisteredFontCount;
+int32_t registeredFontCount;
 qboolean rendererAsianFontLoaded;
 
 /* R_ClearLightVisCache storage. The four statistics are discontiguous in the
@@ -242,20 +242,20 @@ void R_Init(void)
     Com_NoiseInit();
     R_Register();
 
-    rendererMaxPolys = r_maxpolys->integer;
-    if (rendererMaxPolys < R_MIN_POLYS)
-        rendererMaxPolys = R_MIN_POLYS;
+    max_polys = r_maxpolys->integer;
+    if (max_polys < R_MIN_POLYS)
+        max_polys = R_MIN_POLYS;
 
-    rendererMaxPolyVerts = r_maxpolyverts->integer;
-    if (rendererMaxPolyVerts < R_MIN_POLY_VERTS)
-        rendererMaxPolyVerts = R_MIN_POLY_VERTS;
+    max_polyverts = r_maxpolyverts->integer;
+    if (max_polyverts < R_MIN_POLY_VERTS)
+        max_polyverts = R_MIN_POLY_VERTS;
 
     backendAllocationSize =
-        sizeof(*rendererBackendData) +
-        (size_t)rendererMaxPolys * sizeof(srfPoly_t) +
-        (size_t)rendererMaxPolyVerts * sizeof(polyVert_t);
-    rendererBackendData = ri.Hunk_Alloc(backendAllocationSize);
-    rendererBackendData->commandUsed = 0;
+        sizeof(*backEndData) +
+        (size_t)max_polys * sizeof(srfPoly_t) +
+        (size_t)max_polyverts * sizeof(polyVert_t);
+    backEndData = ri.Hunk_Alloc(backendAllocationSize);
+    backEndData->commandUsed = 0;
 
     /* The Windows build emits the startup frame-state reset inline. The ten
      * stores are exact at 0x004c4f62..0x004c4f9d. */

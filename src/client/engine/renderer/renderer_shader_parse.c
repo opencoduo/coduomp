@@ -73,7 +73,7 @@ _Static_assert(sizeof(shader_text_hash_node_t) == 0x08,
 /* Original combined shader-text pointer at 0x038878b8 and 4096-bucket
  * definition index at 0x0397a6c0. The buckets point into the combined text;
  * their collision nodes are recovered with the index builder at 0x00503f30. */
-static char *rendererShaderText;
+static char *s_shaderText;
 /* Original collision-node bank 0x038b71c0..0x0397a6c0. The 0xc3500-byte
  * i386 range contains exactly 100000 two-pointer records. */
 static shader_text_hash_node_t
@@ -192,10 +192,10 @@ void BuildShaderChecksumLookup(void)
 
     memset(rendererShaderTextHashTable, 0,
            sizeof(rendererShaderTextHashTable));
-    if (rendererShaderText == NULL)
+    if (s_shaderText == NULL)
         return;
 
-    parseCursor = rendererShaderText;
+    parseCursor = s_shaderText;
     for (;;) {
         char *definitionText;
         char *token;
@@ -313,13 +313,13 @@ void ScanAndLoadShaderFiles(void)
         }
     }
 
-    rendererShaderText = ri.Hunk_Alloc(
+    s_shaderText = ri.Hunk_Alloc(
         (size_t)(shaderTextLength + fileCount * 2));
     for (int32_t fileIndex = 0;
          fileIndex < fileCount;
          ++fileIndex) {
-        strcat(rendererShaderText, "\n");
-        strcat(rendererShaderText, fileBuffers[fileIndex]);
+        strcat(s_shaderText, "\n");
+        strcat(s_shaderText, fileBuffers[fileIndex]);
     }
 
     for (int32_t fileIndex = fileCount - 1;
@@ -566,7 +566,7 @@ char *FindShaderInShaderText(const char *shaderName)
 {
     shader_text_hash_node_t *node;
 
-    if (rendererShaderText == NULL)
+    if (s_shaderText == NULL)
         return NULL;
 
     node = &rendererShaderTextHashTable[
@@ -8908,7 +8908,7 @@ shader_t *FinishShader(void)
             break;
 
         if ((stage->flags & SHADER_STAGE_DETAIL) != 0 &&
-            r_detailtextures->integer == 0) {
+            r_detailTextures->integer == 0) {
             if (stageIndex < R_MAX_SHADER_STAGES - 1) {
                 memmove(
                     &rendererParsedShaderStages[stageIndex],

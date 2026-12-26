@@ -34,8 +34,8 @@ static qboolean rendererAsianFontLastPageHalfHeight;
 static int32_t rendererAsianFontLoadedLanguage = -1;
 
 /* Original storage at 0x038537e0..0x0387b9ff. RE_RegisterFont owns this
- * eight-entry cache and rendererRegisteredFontCount. */
-static fontInfo_t rendererRegisteredFonts[R_FONT_CACHE_COUNT];
+ * eight-entry cache and registeredFontCount. */
+static fontInfo_t registeredFont[R_FONT_CACHE_COUNT];
 
 /* Source: CoDUOMP.exe 0x004e9460..0x004e946f.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e9460_004e9470.mcode.
@@ -354,7 +354,7 @@ const char *RE_GetFontLanguageTGA(const char *shaderName)
 /* Original font-file read cursor at 0x0387be94, relative to the temporary
  * file-buffer base at 0x0387ba88. Maintained source keeps the equivalent
  * native pointer so it remains valid on 64-bit hosts. */
-static const uint8_t *rendererFontDataCursor;
+static const uint8_t *fdOffset;
 
 /* Source: CoDUOMP.exe 0x004e8cf0..0x004e8d29.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004e8cf0_004e8d2a.mcode.
@@ -362,14 +362,14 @@ static const uint8_t *rendererFontDataCursor;
  * readInt. */
 static uint32_t readInt(void)
 {
-    const uint8_t *bytes = rendererFontDataCursor;
+    const uint8_t *bytes = fdOffset;
     const uint32_t value =
         (uint32_t)bytes[0] |
         ((uint32_t)bytes[1] << 8) |
         ((uint32_t)bytes[2] << 16) |
         ((uint32_t)bytes[3] << 24);
 
-    rendererFontDataCursor += sizeof(value);
+    fdOffset += sizeof(value);
     return value;
 }
 
@@ -402,9 +402,9 @@ static void R_ReadFontGlyph(glyphInfo_t *glyph)
     glyph->s2 = readFloat();
     glyph->t2 = readFloat();
     glyph->glyph = (int32_t)readInt();
-    memcpy(glyph->shaderName, rendererFontDataCursor,
+    memcpy(glyph->shaderName, fdOffset,
            sizeof(glyph->shaderName));
-    rendererFontDataCursor += sizeof(glyph->shaderName);
+    fdOffset += sizeof(glyph->shaderName);
 }
 
 /* Source: CoDUOMP.exe 0x004e8f40..0x004e9435.
@@ -427,7 +427,7 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
         R_IssueRenderCommands(qfalse);
     R_LoadAsianFont(loadMode);
 
-    if (rendererRegisteredFontCount >= R_FONT_CACHE_COUNT) {
+    if (registeredFontCount >= R_FONT_CACHE_COUNT) {
         ri.Printf(R_PRINT_ALL,
                   "RE_RegisterFont: Too many fonts registered already.\n");
         return;
@@ -436,11 +436,11 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
     Com_sprintf(fontDataName, sizeof(fontDataName),
                 "fonts/fontImage_%i.dat", pointSize);
     for (int32_t fontIndex = 0;
-         fontIndex < rendererRegisteredFontCount;
+         fontIndex < registeredFontCount;
          ++fontIndex) {
-        if (Q_stricmp(rendererRegisteredFonts[fontIndex].fontDataName,
+        if (Q_stricmp(registeredFont[fontIndex].fontDataName,
                       fontDataName) == 0) {
-            *font = rendererRegisteredFonts[fontIndex];
+            *font = registeredFont[fontIndex];
             return;
         }
     }
@@ -464,7 +464,7 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
                   fontDataName);
         return;
     }
-    rendererFontDataCursor = fileBuffer;
+    fdOffset = fileBuffer;
     for (int32_t glyphIndex = 0;
          glyphIndex < R_FONT_GLYPH_COUNT;
          ++glyphIndex) {
@@ -480,7 +480,7 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
     }
     font->glyphScale = readFloat();
     font->lineHeight = readFloat();
-    rendererFontDataCursor += sizeof(font->fontDataName);
+    fdOffset += sizeof(font->fontDataName);
     Q_strncpyz(font->fontDataName, fontDataName,
                sizeof(font->fontDataName));
 
@@ -492,6 +492,6 @@ void RE_RegisterFont(const char *name, int32_t pointSize,
             RE_GetFontLanguageTGA(glyph->shaderName), loadMode);
     }
 
-    rendererRegisteredFonts[rendererRegisteredFontCount++] = *font;
+    registeredFont[registeredFontCount++] = *font;
     ri.FS_FreeFile(fileBuffer);
 }

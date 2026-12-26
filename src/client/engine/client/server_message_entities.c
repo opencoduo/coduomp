@@ -707,7 +707,7 @@ void CL_ParseGamestate(msg_t *message)
     const qboolean namespaceChanged =
         coduomp_server_namespace_activate(
             &clc.serverAddress, serverDisplayName,
-            sv_running->integer == 0 &&
+            com_sv_running->integer == 0 &&
                     clc.demoPlayback == qfalse &&
                     cl_updateStarted == qfalse
                 ? qtrue
@@ -719,7 +719,7 @@ void CL_ParseGamestate(msg_t *message)
     const qboolean cachedRootPaks =
         coduomp_server_namespace_cache_referenced_paks();
 
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         if (namespaceChanged != qfalse || cachedRootPaks != qfalse)
             FS_Restart(clc.checksumFeed);
         else if (fs_game->modified != qfalse ||
@@ -985,7 +985,7 @@ void CL_SystemInfoChanged(void)
     FS_PureServerSetReferencedPaks(
         referencedPakChecksums, referencedPakNames);
 
-    if (sv_running->integer == 0 && systemInfo != NULL) {
+    if (com_sv_running->integer == 0 && systemInfo != NULL) {
         const char *cursor = systemInfo;
         char key[CL_SYSTEMINFO_PAIR_CAPACITY];
         char value[CL_SYSTEMINFO_PAIR_CAPACITY];

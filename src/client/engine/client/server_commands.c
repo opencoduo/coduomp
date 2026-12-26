@@ -24,7 +24,7 @@ enum {
 
 /* Original 0x005d06e0..0x005d26df. The x/y/z server commands build one
  * complete "d index value" command here before normal command processing. */
-static char cl_bigConfigString[CL_BIG_CONFIG_STRING_CAPACITY];
+static char bigConfigString[CL_BIG_CONFIG_STRING_CAPACITY];
 
 /* Original Win32 pointer 0x04958194; nonzero prints every consumed reliable
  * server command before it is interpreted. */
@@ -210,7 +210,7 @@ process_command:
         const char *const value = Cmd_Argv(2);
         const char *const index = Cmd_Argv(1);
         Com_sprintf(
-            cl_bigConfigString, sizeof(cl_bigConfigString),
+            bigConfigString, sizeof(bigConfigString),
             "d %s %s", index, value);
         return qfalse;
     }
@@ -218,25 +218,25 @@ process_command:
     case CL_SERVER_COMMAND_BIG_CONFIG_CONTINUE: {
         Cmd_TokenizeString2(command, 3);
         const char *const fragment = Cmd_Argv(2);
-        if (strlen(cl_bigConfigString) + strlen(fragment) >=
-            sizeof(cl_bigConfigString)) {
+        if (strlen(bigConfigString) + strlen(fragment) >=
+            sizeof(bigConfigString)) {
             Com_Error(ERR_DROP,
                       "\x15" "bcs exceeded BIG_INFO_STRING");
         }
-        strcat(cl_bigConfigString, fragment);
+        strcat(bigConfigString, fragment);
         return qfalse;
     }
 
     case CL_SERVER_COMMAND_BIG_CONFIG_END: {
         Cmd_TokenizeString2(command, 3);
         const char *const fragment = Cmd_Argv(2);
-        if (strlen(cl_bigConfigString) + strlen(fragment) + 1 >=
-            sizeof(cl_bigConfigString)) {
+        if (strlen(bigConfigString) + strlen(fragment) + 1 >=
+            sizeof(bigConfigString)) {
             Com_Error(ERR_DROP,
                       "\x15" "bcs exceeded BIG_INFO_STRING");
         }
-        strcat(cl_bigConfigString, fragment);
-        command = cl_bigConfigString;
+        strcat(bigConfigString, fragment);
+        command = bigConfigString;
         goto process_command;
     }
 

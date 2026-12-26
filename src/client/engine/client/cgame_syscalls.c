@@ -157,7 +157,7 @@ static qboolean CL_CgameIsMenuOpen(const char *menuName)
     int32_t menu;
 
     if (cls.state != CA_ACTIVE || clc.demoPlayback != qfalse ||
-        VM_Call(coduo_uiVm, CG_UI_GET_ACTIVE_MENU,
+        VM_Call(uivm, CG_UI_GET_ACTIVE_MENU,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) !=
             CG_UI_ACTIVE_MENU_NONE) {
         return qfalse;
@@ -178,13 +178,13 @@ static qboolean CL_CgameIsMenuOpen(const char *menuName)
                 ? CG_UI_ACTIVE_MENU_SCRIPT_POPUP_NO_MOUSE
                 : CG_UI_ACTIVE_MENU_SCRIPT_POPUP;
         return (qboolean)VM_Call(
-            coduo_uiVm, CG_UI_SET_ACTIVE_MENU, menu,
+            uivm, CG_UI_SET_ACTIVE_MENU, menu,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     } else {
         return qtrue;
     }
 
-    (void)VM_Call(coduo_uiVm, CG_UI_SET_ACTIVE_MENU, menu,
+    (void)VM_Call(uivm, CG_UI_SET_ACTIVE_MENU, menu,
                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     return qtrue;
 }
@@ -193,21 +193,21 @@ static qboolean CL_CgameIsMenuOpen(const char *menuName)
  * helper inlined into the Win32 dispatcher at 0x00403b42..0x00403bab. */
 static void CL_CgameClosePopup(const char *menuName)
 {
-    if (VM_Call(coduo_uiVm, CG_UI_GET_ACTIVE_MENU,
+    if (VM_Call(uivm, CG_UI_GET_ACTIVE_MENU,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) !=
         CG_UI_ACTIVE_MENU_NONE) {
         return;
     }
 
     if ((Q_stricmp(menuName, "UIMENU_SCRIPT_POPUP_NO_MOUSE") == 0 &&
-         VM_Call(coduo_uiVm, CG_UI_GET_MENU_SCREEN,
+         VM_Call(uivm, CG_UI_GET_MENU_SCREEN,
                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) ==
              CG_UI_ACTIVE_MENU_SCRIPT_POPUP) ||
         (Q_stricmp(menuName, "UIMENU_SCRIPT_POPUP") == 0 &&
-         VM_Call(coduo_uiVm, CG_UI_GET_MENU_SCREEN,
+         VM_Call(uivm, CG_UI_GET_MENU_SCREEN,
                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) ==
              CG_UI_ACTIVE_MENU_SCRIPT_POPUP)) {
-        (void)VM_Call(coduo_uiVm, CG_UI_KEY_EVENT,
+        (void)VM_Call(uivm, CG_UI_KEY_EVENT,
                       CG_UI_ESCAPE_KEY, qtrue,
                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
@@ -217,14 +217,14 @@ static void CL_CgameClosePopup(const char *menuName)
  * inlined into the Win32 dispatcher at 0x00403bad..0x00403c11. */
 static void CL_CgameResetUi(void)
 {
-    if (VM_Call(coduo_uiVm, CG_UI_GET_ACTIVE_MENU,
+    if (VM_Call(uivm, CG_UI_GET_ACTIVE_MENU,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) !=
         CG_UI_ACTIVE_MENU_NONE) {
         return;
     }
 
     for (int32_t press = 0; press < 3; ++press) {
-        (void)VM_Call(coduo_uiVm, CG_UI_KEY_EVENT,
+        (void)VM_Call(uivm, CG_UI_KEY_EVENT,
                       CG_UI_ESCAPE_KEY, qtrue,
                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
@@ -718,7 +718,7 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
             CL_CgameSyscallFloatArgument(CG_ARG(1))));
     case CG_R_REGISTERMENU:
         return VM_Call(
-            coduo_uiVm, CG_UI_REGISTER_MENU, CG_ARG(1),
+            uivm, CG_UI_REGISTER_MENU, CG_ARG(1),
             CG_RENDERER_LOAD_MODE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     case CG_UI_IS_MENU_OPEN:
         return CL_CgameIsMenuOpen(CG_STRING(1));
@@ -730,11 +730,11 @@ intptr_t CL_CgameSystemCalls(intptr_t *arguments)
         return 0;
     case CG_UI_GET_MAP_DISPLAY_NAME:
         return VM_Call(
-            coduo_uiVm, CG_UI_GET_MAP_DISPLAY_NAME_COMMAND, CG_ARG(1),
+            uivm, CG_UI_GET_MAP_DISPLAY_NAME_COMMAND, CG_ARG(1),
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     case CG_UI_GET_GAMETYPE_DISPLAY_NAME:
         return VM_Call(
-            coduo_uiVm, CG_UI_GET_GAMETYPE_DISPLAY_NAME_COMMAND,
+            uivm, CG_UI_GET_GAMETYPE_DISPLAY_NAME_COMMAND,
             CG_ARG(1),
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     case CG_CL_GET_SERVER_IP_ADDRESS:

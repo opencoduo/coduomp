@@ -64,8 +64,8 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
 
     if (event == 0) {
         /* 0x300236a6: a queued event id of 0 is invalid. Only report it (once) when
-         * cg_debugevents_vmCvar.integer is on, then return. */
-        if (cg_debugevents_vmCvar.integer != 0) {
+         * cg_debugEvents.integer is on, then return. */
+        if (cg_debugEvents.integer != 0) {
             CG_Printf("CG_EntityPreEvent:ZERO EVENT\n");
         }
         return;
@@ -80,7 +80,7 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
     /* 0x300236c3: with debug tracing on, log the model entity number, the event id,
      * and the event's name. cg_eventNames is the CS-independent event-name table
      * (0x30082774). Reads model->number ([ESI]) as the "ent" number. */
-    if (cg_debugevents_vmCvar.integer != 0) {
+    if (cg_debugEvents.integer != 0) {
         CG_Printf("ent:%3i  preevent:%3i CG_EntityPreEvent:%s\n",
                          (int)model->numberBits, (int)event,
                          cg_eventNames[event]);
@@ -102,12 +102,12 @@ void CG_EntityPreEvent(centity_t *cent, int32_t event, int32_t eventParm)
         return;
 
     /* target[1] (0x30023829): id 167. Play the held weapon's model sound on this
-     * entity. weaponIndex indexes cg_weaponInfos (stride 0x1c4); the sound name is
+     * entity. weaponIndex indexes cg_weapons (stride 0x1c4); the sound name is
      * cgWeaponInfo.rechamberSound (+0xf0). A null sound name skips the call. Reads
      * model->number ([ESI]) as the sound entity number. */
     case EV_RECHAMBER_WEAPON: {
         const char *sound = (const char *)(uintptr_t)
-            cg_weaponInfos[model->weaponIndex].rechamberSound;
+            cg_weapons[model->weaponIndex].rechamberSound;
         if (sound != 0) {
             CG_PlayEntitySoundAliasByName((int)model->numberBits, sound);
         }

@@ -18,7 +18,7 @@ enum {
  * beginning at original 0x0388bee0. The name and disk-shader objects formerly
  * declared here as separate globals are fields at +0x00 and +0x84/+0x88. */
 uint8_t *rendererWorldFileBase;
-world_t rendererWorldData;
+world_t s_worldData;
 
 /* Source: CoDUOMP.exe 0x0050b270..0x0050b2c7, recovered from an executable
  * gap after repairing the missing Ghidra function boundary.
@@ -28,13 +28,13 @@ world_t rendererWorldData;
 shader_t *ShaderForShaderNum(int32_t shaderNum, int32_t lightmapIndex,
                              int32_t shaderUsage)
 {
-    if (shaderNum < 0 || shaderNum >= rendererWorldData.numShaders) {
+    if (shaderNum < 0 || shaderNum >= s_worldData.numShaders) {
         ri.Error(ERR_DROP, "\x15ShaderForShaderNum: bad num %i",
                  shaderNum);
     }
 
     shader_t *shader = R_FindShader(
-        rendererWorldData.shaders[shaderNum].shader,
+        s_worldData.shaders[shaderNum].shader,
         lightmapIndex, qtrue, shaderUsage);
     if ((shader->flags & SHADER_FLAG_DEFAULTED) != 0)
         return tr.defaultShader;
@@ -63,7 +63,7 @@ int32_t R_BuildLightmapMergability(
 
     if (lumpLength % sizeof(*diskSurfaces) != 0) {
         ri.Error(ERR_DROP, "\x15LoadMap: funny lump size in %s",
-                 rendererWorldData.name);
+                 s_worldData.name);
     }
 
     const int32_t surfaceCount =
@@ -88,7 +88,7 @@ int32_t R_BuildLightmapMergability(
     memset(mergeCosts, 0, sizeof(mergeCosts));
 
     for (int32_t shaderIndex = 0;
-         shaderIndex < rendererWorldData.numShaders;
+         shaderIndex < s_worldData.numShaders;
          ++shaderIndex) {
         for (int32_t surfaceIndex = 0;
              surfaceIndex < surfaceCount;

@@ -68,7 +68,7 @@ enum {
 extern serverHeader_t sv;
 extern serverStatic_t svs;
 extern vm_t *sv_gameVM;
-extern cvar_t *cl_running;
+extern cvar_t *com_cl_running;
 extern cvar_t *dedicated;
 extern cvar_t *sv_floodProtect;
 extern cvar_t *sv_maxclients;
@@ -344,7 +344,7 @@ void SV_UpdateUserinfo_f(client_t *client)
     (void)VM_Call(sv_gameVM, GAME_CLIENT_USERINFO_CHANGED, clientNum);
 }
 
-static const sv_client_command_handler_t sv_clientCommandHandlers[] = {
+static const sv_client_command_handler_t ucmds[] = {
     {"userinfo", SV_UpdateUserinfo_f},
     {"disconnect", SV_Disconnect_f},
     {"cp", SV_VerifyPaks_f},
@@ -363,7 +363,7 @@ _Static_assert(_Alignof(sv_client_command_handler_t) == 4,
                "i386 client-command handler alignment changed");
 _Static_assert(sizeof(sv_client_command_handler_t) == 0x08,
                "original client-command handler stride");
-_Static_assert(sizeof(sv_clientCommandHandlers) == 0x58,
+_Static_assert(sizeof(ucmds) == 0x58,
                "original client-command handler table extent");
 #endif
 
@@ -373,7 +373,7 @@ void SV_ExecuteClientCommand(client_t *client, const char *text,
     XAnimSetUser(XANIM_USER_SERVER);
     Cmd_TokenizeString(text);
 
-    const sv_client_command_handler_t *handler = sv_clientCommandHandlers;
+    const sv_client_command_handler_t *handler = ucmds;
     while (handler->commandName != NULL) {
         if (strcmp(Cmd_Argv(0), handler->commandName) == 0) {
             handler->handler(client);
@@ -418,7 +418,7 @@ qboolean SV_ClientCommand(client_t *client, msg_t *message)
     }
 
     qboolean clientOK = qtrue;
-    if (cl_running->integer == 0 && client->state > CS_PRIMED &&
+    if (com_cl_running->integer == 0 && client->state > CS_PRIMED &&
         sv_floodProtect->integer != 0 &&
         svs.realTime < client->nextReliableTime &&
         floodProtect != qfalse) {

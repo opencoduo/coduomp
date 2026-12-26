@@ -218,10 +218,10 @@ void CL_DownloadsComplete(void)
 
     (void)Cvar_Set2(
         "r_uiFullScreen", "0", qtrue);
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         CL_ShutdownAll();
         Hunk_Clear();
-    } else if (coduo_cgameVm != NULL) {
+    } else if (cgvm != NULL) {
         return;
     }
 
@@ -358,7 +358,7 @@ void CL_InitDownloads(void)
             CL_NextDownload();
             return;
         }
-    } else if (sv_running->integer == 0 &&
+    } else if (com_sv_running->integer == 0 &&
                cl_allowDownload->integer != 0 &&
                cl_serverAllowDownload->integer != 0) {
         /* Nothing to download completes directly; the missing-pak report

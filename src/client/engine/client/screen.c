@@ -58,11 +58,11 @@ _Static_assert(sizeof(scr_debug_graph_sample_t) == 0x08,
                "original debug-graph sample extent");
 #endif
 
-cvar_t *scr_timegraph;   /* original 0x04957f34 */
-cvar_t *scr_debuggraph;  /* original 0x04957f28 */
-cvar_t *scr_graphheight; /* original 0x04957f38 */
-cvar_t *scr_graphscale;  /* original 0x04957f2c */
-cvar_t *scr_graphshift;  /* original 0x04957f30 */
+cvar_t *cl_timegraph;   /* original 0x04957f34 */
+cvar_t *cl_debuggraph;  /* original 0x04957f28 */
+cvar_t *cl_graphheight; /* original 0x04957f38 */
+cvar_t *cl_graphscale;  /* original 0x04957f2c */
+cvar_t *cl_graphshift;  /* original 0x04957f30 */
 static qboolean scr_initialized; /* original 0x04957f3c */
 /* Original graph ring at 0x008ce9a0 and its cursor at 0x008d09a0. The
  * adjacent dword is the sample color accepted by SCR_DebugGraph; the Win32
@@ -79,7 +79,7 @@ static const char *const
         "_up", "_dn", "_lf", "_rt", "_ft", "_bk"
     };
 /* SCR_UpdateScreen's recursion guard. Com_Error clears it immediately before
- * leaving the current frame through com_abortFrame. */
+ * leaving the current frame through abortframe. */
 qboolean scr_updateScreenRecursionGuard; /* original 0x0389fcf4 */
 
 
@@ -107,7 +107,7 @@ void SCR_DrawDebugGraph(void)
     vec4_t color;
     const int32_t width = cls.rendererConfig.vidWidth;
     const int32_t screenHeight = cls.rendererConfig.vidHeight;
-    const int32_t graphHeight = scr_graphheight->integer;
+    const int32_t graphHeight = cl_graphheight->integer;
 
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     if (graphHeight == 0)
@@ -129,8 +129,8 @@ void SCR_DrawDebugGraph(void)
          * bar-height truncation (0x00419c2b..0x00419c7d). */
         WIDE_FLOAT value =
             (WIDE_FLOAT)scr_debugGraphSamples[sampleIndex].value *
-                scr_graphscale->integer +
-            scr_graphshift->integer;
+                cl_graphscale->integer +
+            cl_graphshift->integer;
 
         /* Both conversions keep the low dword of _ftol2's signed-qword
          * result (0x00419c66, 0x00419c7d). */
@@ -175,13 +175,13 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         rendererExports.SetColor(NULL);
     }
 
-    if (coduo_uiVm == NULL) {
+    if (uivm == NULL) {
         Com_DPrintf("draw screen without UI loaded\n");
         return;
     }
 
     const qboolean uiFullscreen = (qboolean)VM_Call(
-        coduo_uiVm, UIVM_IS_FULLSCREEN,
+        uivm, UIVM_IS_FULLSCREEN,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     if (uiFullscreen == qfalse) {
@@ -189,7 +189,7 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         case CA_DISCONNECTED:
             MSS_StopSounds(0);
             (void)VM_Call(
-                coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+                uivm, UIVM_SET_ACTIVE_MENU,
                 UI_MENU_MAIN,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             break;
@@ -198,10 +198,10 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         case CA_CHALLENGING:
         case CA_CONNECTED:
             (void)VM_Call(
-                coduo_uiVm, UIVM_REFRESH, cls.realtime,
+                uivm, UIVM_REFRESH, cls.realtime,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             (void)VM_Call(
-                coduo_uiVm, UIVM_DRAW_CONNECT_SCREEN, qfalse,
+                uivm, UIVM_DRAW_CONNECT_SCREEN, qfalse,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             break;
 
@@ -209,12 +209,12 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
         case CA_PRIMED:
             CL_CGameRendering(stereoFrame, qtrue);
             (void)VM_Call(
-                coduo_uiVm, UIVM_REFRESH, cls.realtime,
+                uivm, UIVM_REFRESH, cls.realtime,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             /* 0x00419eca pushes the overlay flag 1 after rendering the
              * loading/primed cgame frame. */
             (void)VM_Call(
-                coduo_uiVm, UIVM_DRAW_CONNECT_SCREEN, qtrue,
+                uivm, UIVM_DRAW_CONNECT_SCREEN, qtrue,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             break;
 
@@ -265,15 +265,15 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
 
     /* The UI handle is tested again before the trailing refresh
      * (0x00419f21..0x00419f28). */
-    if ((cls.keyCatchers & KEYCATCH_UI) != 0 && coduo_uiVm != NULL) {
+    if ((cls.keyCatchers & KEYCATCH_UI) != 0 && uivm != NULL) {
         (void)VM_Call(
-            coduo_uiVm, UIVM_REFRESH, cls.realtime,
+            uivm, UIVM_REFRESH, cls.realtime,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     Con_DrawConsole();
-    if (scr_debuggraph->integer != 0 ||
-        scr_timegraph->integer != 0 ||
+    if (cl_debuggraph->integer != 0 ||
+        cl_timegraph->integer != 0 ||
         cl_debugMove->integer != 0) {
         SCR_DrawDebugGraph();
     }
@@ -315,7 +315,7 @@ void SCR_UpdateScreen(void)
 
     if (com_speeds->integer != 0) {
         rendererExports.EndFrame(
-            &com_timeFrontend, &com_timeBackend);
+            &time_frontend, &time_backend);
     } else {
         rendererExports.EndFrame(NULL, NULL);
     }
@@ -384,7 +384,7 @@ void CL_CubemapShot_f(void)
         Com_Printf("Must have cheats enabled to use this command\n");
         return;
     }
-    if (coduo_cgameVm == NULL) {
+    if (cgvm == NULL) {
         Com_Printf("must be in a map to use this command\n");
         return;
     }
@@ -471,7 +471,7 @@ void CL_CubemapShot_f(void)
 
         rendererExports.BeginFrame(STEREO_CENTER);
         (void)VM_Call(
-            coduo_cgameVm, CGVM_DRAW_ACTIVE_FRAME,
+            cgvm, CGVM_DRAW_ACTIVE_FRAME,
             cl.serverTime, STEREO_CENTER, clc.demoPlayback,
             face, faceSize, qtrue,
             0, 0, 0, 0, 0, 0);
@@ -492,11 +492,11 @@ void CL_CubemapShot_f(void)
  * Name and no-argument signature: exact same-module Mac symbol SCR_Init. */
 void SCR_Init(void)
 {
-    scr_timegraph = Cvar_Get("timegraph", "0", CVAR_CHEAT);
-    scr_debuggraph = Cvar_Get("debuggraph", "0", CVAR_CHEAT);
-    scr_graphheight = Cvar_Get("graphheight", "32", CVAR_CHEAT);
-    scr_graphscale = Cvar_Get("graphscale", "1", CVAR_CHEAT);
-    scr_graphshift = Cvar_Get("graphshift", "0", CVAR_CHEAT);
+    cl_timegraph = Cvar_Get("timegraph", "0", CVAR_CHEAT);
+    cl_debuggraph = Cvar_Get("debuggraph", "0", CVAR_CHEAT);
+    cl_graphheight = Cvar_Get("graphheight", "32", CVAR_CHEAT);
+    cl_graphscale = Cvar_Get("graphscale", "1", CVAR_CHEAT);
+    cl_graphshift = Cvar_Get("graphshift", "0", CVAR_CHEAT);
     scr_initialized = qtrue;
 }
 

@@ -67,7 +67,7 @@ void Item_Bind_Paint(itemDef_t *item)
 {
     vec4_t      color;
     int32_t     maxPaintChars = 0;   /* drawText glyph limit (EBP in the body) */
-    const char *bindingText;
+    const char *g_nameBind1;
     menuDef_t  *parent = item->parent; /* 0x30056e21, before diagnostic callbacks */
 
     /* 0x30056e1d..0x30056e44: accept only the bind-compatible item types; anything
@@ -148,7 +148,7 @@ void Item_Bind_Paint(itemDef_t *item)
      * text to the right of it; a label-less one draws only the placeholder text. */
     if (item->text != NULL) {
         Item_Text_Paint(item);                                  /* 0x30056f67 */
-        bindingText = client_ui_compat_binding_from_name(item->cvar, qfalse);
+        g_nameBind1 = client_ui_compat_binding_from_name(item->cvar, qfalse);
 
         /* 0x30056f79: x = textRect.x + textRect.w + 8.0 (8.0f @ 0x3007be08). */
         float x = (float)((WIDE_FLOAT)item->textRect.w +
@@ -159,7 +159,7 @@ void Item_Bind_Paint(itemDef_t *item)
         float textScale = item->textscale;
         display = DC; /* 0x30056fb8: reload after both formatting callbacks. */
         display->drawText(x, y, font, textScale, color,
-                          bindingText,
+                          g_nameBind1,
                           0, maxPaintChars, textStyle);
     } else {
         /* 0x30056fce: no label — draw the "FIXME" placeholder (0x3007b540) at the

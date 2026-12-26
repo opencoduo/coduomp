@@ -26,12 +26,12 @@ qboolean CG_DrawScoreboard(void)
                         * to the two scoreboard drawers */
 
     /* 0x30037d91: if the global draw-inhibit gate is set, draw nothing. */
-    if (cl_paused_vmCvar.integer != 0) {
+    if (cg_paused.integer != 0) {
         return qfalse;                       /* 0x30037d98 JNZ -> XOR EAX,EAX; RET */
     }
 
     /* 0x30037d9a: the scoreboard-enable gate must be set to draw at all. */
-    if (timescale_vmCvar.integer == 0) {
+    if (cg_timescale.integer == 0) {
         return qfalse;                       /* 0x30037da1 JZ -> XOR EAX,EAX; RET */
     }
 

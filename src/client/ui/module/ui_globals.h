@@ -498,7 +498,7 @@ extern vmCvar_t ui_dedicatedCvar;
 extern vmCvar_t ui_smallFontCvar;
 extern vmCvar_t ui_bigFontCvar;
 extern vmCvar_t ui_extraBigFontCvar;
-extern vmCvar_t cg_selectedPlayerCvar;
+extern vmCvar_t ui_selectedPlayer;
 extern vmCvar_t ui_netSourceCvar;
 extern vmCvar_t ui_gametypeCvar;
 extern vmCvar_t ui_joinGametypeCvar;

@@ -58,7 +58,7 @@ qboolean sysWindowMinimized;  /* original 0x0489bb94 */
 static int32_t sysConsoleVisibility; /* original 0x009d5f88 */
 static qboolean sysConsoleQuitOnClose; /* original 0x009d5f8c */
 static char sysConsoleErrorText[SYS_CONSOLE_ERROR_TEXT_CAPACITY];
-static qboolean winAltTabDisabled; /* original 0x009d5fa8 */
+static qboolean s_alttab_disabled; /* original 0x009d5fa8 */
 /* Original queued input is stored at 0x009d5b88; Sys_ConsoleInput transfers
  * all queued lines to the separate return buffer at 0x009d5d88.
  * The returned buffer remains valid until the next nonempty input poll. */
@@ -101,7 +101,7 @@ static int32_t
 static cvar_t *vid_xpos;             /* original 0x0489bc38 */
 static cvar_t *vid_ypos;             /* original 0x0489bc30 */
 static cvar_t *win_allowAltTab;      /* original 0x0489bc34 */
-static UINT registeredMouseWheelMessage; /* original 0x009d5fa4 */
+static UINT MSH_MOUSEWHEEL; /* original 0x009d5fa4 */
 #endif
 
 #if defined(_WIN32)
@@ -1005,7 +1005,7 @@ static qboolean WIN_UsesNtAltTabHotkey(void)
  * hotkey reservation on NT and SPI_SETSCREENSAVERRUNNING on older Windows. */
 void WIN_DisableAltTab(void)
 {
-    if (winAltTabDisabled != qfalse)
+    if (s_alttab_disabled != qfalse)
         return;
 
 #if defined(_WIN32)
@@ -1017,7 +1017,7 @@ void WIN_DisableAltTab(void)
                               &previousState, 0);
     }
 #endif
-    winAltTabDisabled = qtrue;
+    s_alttab_disabled = qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x0046fa20..0x0046fa8c.
@@ -1025,7 +1025,7 @@ void WIN_DisableAltTab(void)
  * Provisional Windows-family name: exact inverse of WIN_DisableAltTab. */
 void WIN_EnableAltTab(void)
 {
-    if (winAltTabDisabled == qfalse)
+    if (s_alttab_disabled == qfalse)
         return;
 
 #if defined(_WIN32)
@@ -1037,7 +1037,7 @@ void WIN_EnableAltTab(void)
                               &previousState, 0);
     }
 #endif
-    winAltTabDisabled = qfalse;
+    s_alttab_disabled = qfalse;
 }
 
 /* Source: CoDUOMP.exe 0x0046fa90..0x0046fadf.
@@ -1052,12 +1052,12 @@ void AppActivate(qboolean active, qboolean minimized)
 
     if (active != qfalse && minimized == qfalse) {
         sysWindowActive = qtrue;
-        sysInputAppActive = qtrue;
+        in_appactive = qtrue;
         return;
     }
 
     sysWindowActive = qfalse;
-    sysInputAppActive = qfalse;
+    in_appactive = qfalse;
     IN_DeactivateMouse();
 }
 
@@ -1199,7 +1199,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message,
 
     (void)SetThreadExecutionState(ES_DISPLAY_REQUIRED);
 
-    if (message == registeredMouseWheelMessage) {
+    if (message == MSH_MOUSEWHEEL) {
         const int32_t key =
             (int32_t)wParam > 0 ? K_MWHEELUP : K_MWHEELDOWN;
         Sys_QueEvent(sysMsgTime, SE_KEY, key, qtrue, 0, NULL);
@@ -1218,7 +1218,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message,
         win_allowAltTab = Cvar_Get(
             "win_allowalttab", CODUOMP_WIN_ALLOW_ALT_TAB_DEFAULT,
             CVAR_ARCHIVE | CVAR_LATCH);
-        registeredMouseWheelMessage =
+        MSH_MOUSEWHEEL =
             RegisterWindowMessageA("MSWHEEL_ROLLMSG");
 
         if (r_fullscreen->integer != 0 &&
@@ -1251,7 +1251,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message,
             vid_ypos->modified = qfalse;
 
             if (sysWindowActive != qfalse)
-                sysInputAppActive = qtrue;
+                in_appactive = qtrue;
         }
         break;
 

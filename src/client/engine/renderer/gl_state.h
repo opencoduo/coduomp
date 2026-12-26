@@ -247,7 +247,7 @@ typedef struct renderer_world_corona_s {
 } renderer_world_corona_t;
 
 /* Windows and PPC Mac RE_LoadWorldMap independently clear the original
- * rendererWorldData allocation as exactly 0x154 bytes before their named BSP
+ * s_worldData allocation as exactly 0x154 bytes before their named BSP
  * loaders populate the same field groups below. dataSize, numDecisionNodes,
  * and the
  * world-level occluderCount are retained original fields even though each is

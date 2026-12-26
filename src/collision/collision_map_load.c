@@ -350,7 +350,7 @@ void CM_LoadMap(const char *mapName, qboolean clientLoad,
         localMapName, clientLoad);
 
     if (clientLoad != qfalse &&
-        sv_running->integer != 0) {
+        com_sv_running->integer != 0) {
         *checksum = cm_checksum;
         return;
     }
@@ -443,11 +443,11 @@ void CM_LoadMap(const char *mapName, qboolean clientLoad,
                   localMapName, header.version, BSP_VERSION);
     }
 
-    cm_fileBase = fileBuffer;
+    cmod_base = fileBuffer;
     /* NOT_FROM_ORIGINAL_SOURCE: validate collision cross-references and spans
      * before the first pointer conversion or collision allocation. */
     if (coduo_compat_collision_bsp_references_are_valid(
-            cm_fileBase, &header) == qfalse) {
+            cmod_base, &header) == qfalse) {
         Com_Error(ERR_DROP, "CM_LoadMap: %s has invalid collision references",
                   localMapName);
     }
@@ -710,7 +710,7 @@ void CMod_LoadShaders(const lump_t *lump)
     cm_numMaterials = (int32_t)materialCount;
     Com_Memcpy(
         cm_materials,
-        cm_fileBase + (uint32_t)lump->fileofs,
+        cmod_base + (uint32_t)lump->fileofs,
         materialBytes);
 }
 
@@ -730,7 +730,7 @@ void CMod_LoadNodes(const lump_t *lump)
         fileLength / diskNodeSize;
     const dnode_t *diskNode =
         (const dnode_t *)(
-            cm_fileBase + (uint32_t)lump->fileofs);
+            cmod_base + (uint32_t)lump->fileofs);
 
     if (fileLength % diskNodeSize != 0) {
         Com_Error(
@@ -792,7 +792,7 @@ void CMod_LoadSubmodels(const lump_t *lump)
         fileLength / diskModelSize;
     const dmodel_t *diskModel =
         (const dmodel_t *)(
-            cm_fileBase + (uint32_t)lump->fileofs);
+            cmod_base + (uint32_t)lump->fileofs);
 
     if (fileLength % diskModelSize != 0) {
         Com_Error(
@@ -919,10 +919,10 @@ void CMod_LoadBrushes(const lump_t *brushLump,
         (uint32_t)sizeof(dbrushside_t);
     const dbrush_t *diskBrush =
         (const dbrush_t *)(
-            cm_fileBase + (uint32_t)brushLump->fileofs);
+            cmod_base + (uint32_t)brushLump->fileofs);
     const dbrushside_t *diskSide =
         (const dbrushside_t *)(
-            cm_fileBase + (uint32_t)brushSideLump->fileofs);
+            cmod_base + (uint32_t)brushSideLump->fileofs);
     const uint32_t totalBrushSideCount =
         brushSideLength / brushSideSize;
     const int32_t nonAxialSideCount =
@@ -1076,7 +1076,7 @@ void CMod_LoadLeafs(const lump_t *lump)
         fileLength / diskLeafSize;
     const dleaf_t *diskLeaf =
         (const dleaf_t *)(
-            cm_fileBase + (uint32_t)lump->fileofs);
+            cmod_base + (uint32_t)lump->fileofs);
 
     if (fileLength % diskLeafSize != 0) {
         Com_Error(
@@ -1216,7 +1216,7 @@ void CMod_LoadPlanes(const lump_t *lump)
         fileLength / diskPlaneSize;
     const dplane_t *diskPlane =
         (const dplane_t *)(
-            cm_fileBase + (uint32_t)lump->fileofs);
+            cmod_base + (uint32_t)lump->fileofs);
 
     if (fileLength % diskPlaneSize != 0) {
         Com_Error(
@@ -1278,7 +1278,7 @@ void CMod_LoadLeafBrushes(const lump_t *lump)
         fileLength / (uint32_t)sizeof(cm_leafbrushes[0]);
     const int32_t *diskLeafBrush =
         (const int32_t *)(
-            cm_fileBase + (uint32_t)lump->fileofs);
+            cmod_base + (uint32_t)lump->fileofs);
 
     if (fileLength % sizeof(cm_leafbrushes[0]) != 0) {
         Com_Error(
@@ -1313,7 +1313,7 @@ void CMod_LoadLeafSurfaces(const lump_t *lump)
         fileLength / (uint32_t)sizeof(cm_leafsurfaces[0]);
     const int32_t *diskLeafSurface =
         (const int32_t *)(
-            cm_fileBase + (uint32_t)lump->fileofs);
+            cmod_base + (uint32_t)lump->fileofs);
 
     if (fileLength % sizeof(cm_leafsurfaces[0]) != 0) {
         Com_Error(
@@ -1358,13 +1358,13 @@ void CMod_LoadLeafCurvesAndTerrain(
         (uint32_t)sizeof(dterrainPatch_t);
     const dterrainPatch_t *diskPatch =
         (const dterrainPatch_t *)(
-            cm_fileBase + (uint32_t)patchLump->fileofs);
+            cmod_base + (uint32_t)patchLump->fileofs);
     const vec3_t *diskVertices =
         (const vec3_t *)(
-            cm_fileBase + (uint32_t)vertexLump->fileofs);
+            cmod_base + (uint32_t)vertexLump->fileofs);
     const int16_t *diskIndices =
         (const int16_t *)(
-            cm_fileBase + (uint32_t)indexLump->fileofs);
+            cmod_base + (uint32_t)indexLump->fileofs);
     vec3_t vertices[CM_MAX_TERRAIN_VERTICES];
     int16_t indices[CM_MAX_TERRAIN_INDICES];
 
@@ -1515,7 +1515,7 @@ void CMod_LoadEntityString(const lump_t *lump)
         CM_LOAD_HUNK_ALIGNMENT);
     cm_entityStringLength = lump->filelen;
     Com_Memcpy(cm_entityString,
-               cm_fileBase + (uint32_t)lump->fileofs,
+               cmod_base + (uint32_t)lump->fileofs,
                (size_t)fileLength);
     cm_entityString[fileLength] = '\0';
 }
@@ -1551,7 +1551,7 @@ void CMod_LoadVisibility(const lump_t *lump)
     }
 
     const dvis_t *const diskVisibility =
-        (const dvis_t *)(cm_fileBase + (uint32_t)lump->fileofs);
+        (const dvis_t *)(cmod_base + (uint32_t)lump->fileofs);
     const int32_t visibilityClusterCount = diskVisibility->numClusters;
     const int32_t visibilityClusterBytes = diskVisibility->clusterBytes;
     const uint32_t visibilityDataLength =

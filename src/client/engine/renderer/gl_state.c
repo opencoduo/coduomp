@@ -267,13 +267,13 @@ void GL_State(uint32_t stateBits)
         if ((stateBits & GLS_POLYGON_OFFSET_BITS) != 0) {
             qglEnable(GL_POLYGON_OFFSET_FILL);
             if ((stateBits & GLS_POLYGON_OFFSET) != 0) {
-                qglPolygonOffset(r_polygonOffsetFactor->value,
-                                 r_polygonOffsetUnits->value);
+                qglPolygonOffset(r_offsetFactor->value,
+                                 r_offsetUnits->value);
             } else if ((stateBits & GLS_POLYGON_OFFSET_DOUBLE) != 0) {
-                qglPolygonOffset(r_polygonOffsetFactor->value * 2.0f,
-                                 r_polygonOffsetUnits->value * 2.0f);
+                qglPolygonOffset(r_offsetFactor->value * 2.0f,
+                                 r_offsetUnits->value * 2.0f);
             } else {
-                qglPolygonOffset(0.0f, r_polygonOffsetUnits->value);
+                qglPolygonOffset(0.0f, r_offsetUnits->value);
             }
         } else {
             qglDisable(GL_POLYGON_OFFSET_FILL);

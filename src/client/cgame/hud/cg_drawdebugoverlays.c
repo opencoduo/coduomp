@@ -12,9 +12,9 @@
 // void(void).
 //
 // Behavior. A local vertical cursor `y` starts at the top of the column (0.0f).
-// If cg_drawSnapshot_vmCvar.integer is enabled, CG_DrawSnapshot draws the "time/snap/cmd" line at
+// If cg_drawSnapshot.integer is enabled, CG_DrawSnapshot draws the "time/snap/cmd" line at
 // `y` and returns the next line's Y, which is threaded into `y`. If
-// cg_drawFPS_vmCvar.integer is enabled, CG_DrawFPS draws the fps/renderer-stats block
+// cg_drawFPS.integer is enabled, CG_DrawFPS draws the fps/renderer-stats block
 // starting at that same `y`. Its returned next-Y is discarded (nothing is drawn
 // below), matching the FSTP ST0 at 0x30018761.
 //
@@ -25,18 +25,18 @@
 //
 // Machine-code proof (ESP tracked from entry; entry has no stack args):
 //   30018730 PUSH ECX                  reserve one 4-byte stack local `y` at [ESP].
-//   30018731 MOV EAX,[0x30450b6c]      EAX = cg_drawSnapshot_vmCvar.integer.
+//   30018731 MOV EAX,[0x30450b6c]      EAX = cg_drawSnapshot.integer.
 //   30018736 TEST EAX,EAX
 //   30018738 MOV dword [ESP],0x0       y = 0.0f  (0x00000000 == 0.0f as a float).
-//   3001873f JZ 0x3001874f             if cg_drawSnapshot_vmCvar.integer == 0, skip the snap line.
+//   3001873f JZ 0x3001874f             if cg_drawSnapshot.integer == 0, skip the snap line.
 //     30018741 PUSH 0x0                float arg 0.0f -> CG_DrawSnapshot(y).
 //     30018743 CALL 0x30018020         st0 = CG_DrawSnapshot(0.0f).
 //     30018748 FSTP float [ESP+0x4]    store returned next-Y back into `y` (the
 //                                      local is now at ESP+4 after the PUSH).
 //     3001874c ADD ESP,0x4             pop the float arg.
-//   3001874f MOV EAX,[0x3044f18c]      EAX = cg_drawFPS_vmCvar.integer.
+//   3001874f MOV EAX,[0x3044f18c]      EAX = cg_drawFPS.integer.
 //   30018754 TEST EAX,EAX
-//   30018756 JZ 0x30018766            if cg_drawFPS_vmCvar.integer == 0, skip the stats block.
+//   30018756 JZ 0x30018766            if cg_drawFPS.integer == 0, skip the stats block.
 //     30018758 MOV EAX,[ESP]           EAX = y (the current cursor).
 //     3001875b PUSH EAX                float arg y -> CG_DrawFPS(y).
 //     3001875c CALL 0x30018090         st0 = CG_DrawFPS(y).
@@ -53,10 +53,10 @@ void CG_DrawUpperRight(void)
 {
     float y = 0.0f;
 
-    if (cg_drawSnapshot_vmCvar.integer) {
+    if (cg_drawSnapshot.integer) {
         y = CG_DrawSnapshot(0.0f);
     }
-    if (cg_drawFPS_vmCvar.integer) {
+    if (cg_drawFPS.integer) {
         CG_DrawFPS(y);
     }
 }

@@ -89,7 +89,7 @@ cvar_t *cl_showSend;                /* 0x04958074 */
 cvar_t *rcon_client_password;       /* 0x04e199a4 */
 cvar_t *cl_avidemo;                 /* 0x04958084 */
 cvar_t *cl_forceavidemo;            /* 0x04ad3cd8 */
-cvar_t *rcon_client_address;        /* 0x04958080 */
+cvar_t *rconAddress;        /* 0x04958080 */
 cvar_t *cl_yawspeed;                /* 0x04e1cbcc */
 cvar_t *cl_pitchspeed;              /* 0x04e1cbe8 */
 cvar_t *cl_anglespeedkey;           /* 0x04e1cbf4 */
@@ -99,10 +99,10 @@ cvar_t *cl_run;                     /* 0x04e1cbec */
 cvar_t *cl_stance;                  /* 0x04e1cbc0 */
 cvar_t *cl_stanceTemp;              /* 0x04e1cbc8 */
 cvar_t *cl_goStandJumpTime;         /* 0x04e1cbc4 */
-cvar_t *sensitivity;                /* 0x04ad3cd4 */
+cvar_t *cl_sensitivity;                /* 0x04ad3cd4 */
 cvar_t *cl_mouseAccel;              /* 0x04dc8850 */
 cvar_t *cl_freelook;                /* 0x04e199a0 */
-cvar_t *cl_showmouserate;           /* 0x04dc8834 */
+cvar_t *cl_showMouseRate;           /* 0x04dc8834 */
 cvar_t *cl_allowDownload;           /* 0x04958070 */
 cvar_t *cl_serverAllowDownload;     /* 0x04e19998 */
 cvar_t *cl_wwwDownload;             /* 0x04dc883c */
@@ -285,7 +285,7 @@ void CL_ClearStaticDownload(void)
  * complete typed owners, clientActive_t and clientConnection_t. */
 void CL_Disconnect(qboolean showMainMenu)
 {
-    if (cl_running == NULL || cl_running->integer == 0)
+    if (com_cl_running == NULL || com_cl_running->integer == 0)
         return;
 
     (void)Cvar_Set2("r_uiFullScreen", "1", qtrue);
@@ -312,8 +312,8 @@ void CL_Disconnect(qboolean showMainMenu)
         clc.demoFile = 0;
     }
 
-    if (coduo_uiVm != NULL && showMainMenu != qfalse) {
-        (void)VM_Call(coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+    if (uivm != NULL && showMainMenu != qfalse) {
+        (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU,
                       0, 0, 0, 0, 0, 0,
                       0, 0, 0, 0, 0, 0);
     }
@@ -486,7 +486,7 @@ void CL_Connect_f(void)
     clc.serverMessage[0] = '\0';
 
     const char *const server = Cmd_Argv(CL_CONNECT_SERVER_ARGUMENT);
-    if (sv_running->integer != 0 &&
+    if (com_sv_running->integer != 0 &&
         strcmp(server, "localhost") == 0) {
         Com_Shutdown("EXE_SERVERQUIT");
     }
@@ -627,7 +627,7 @@ void CL_Rcon_f(void)
     if (cls.state >= CA_CONNECTED) {
         destination = clc.netchan.remoteAddress;
     } else {
-        if (rcon_client_address->string[0] == '\0') {
+        if (rconAddress->string[0] == '\0') {
             Com_Printf(
                 "You must either be connected,\n"
                 "or set the 'rconAddress' cvar\n"
@@ -636,7 +636,7 @@ void CL_Rcon_f(void)
         }
 
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
-        if (NET_StringToAdr(rcon_client_address->string, &destination) ==
+        if (NET_StringToAdr(rconAddress->string, &destination) ==
             qfalse) {
             Com_Printf("Bad rcon address\n");
             return;
@@ -754,7 +754,7 @@ int32_t CG_GetGameModel(int16_t modelIndex)
     }
 
     return (int32_t)VM_Call(
-        coduo_cgameVm, CGVM_GET_MODEL_HANDLE, modelIndex,
+        cgvm, CGVM_GET_MODEL_HANDLE, modelIndex,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -767,7 +767,7 @@ void CG_DObjCalcPose(void *owner, struct DObj_s *obj,
                      uint32_t *partBits)
 {
     (void)VM_Call(
-        coduo_cgameVm, CGVM_DOBJ_CALC_POSE,
+        cgvm, CGVM_DOBJ_CALC_POSE,
         (intptr_t)owner, (intptr_t)obj, (intptr_t)partBits,
         0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
@@ -786,7 +786,7 @@ fontInfo_t *CL_GetFontInfo(int32_t fontHandle, float scale)
         coduo_fp_to_i32_extended((WIDE_FLOAT)scale * 100.0f);
 
     return (fontInfo_t *)VM_Call(
-        coduo_uiVm, UIVM_GET_FONT, fontHandle, scaleHundredths,
+        uivm, UIVM_GET_FONT, fontHandle, scaleHundredths,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -964,9 +964,9 @@ void CL_PlayLogo_f(void)
     }
 
     cls.state = CA_LOGO;
-    if (coduo_uiVm != NULL) {
+    if (uivm != NULL) {
         (void)VM_Call(
-            coduo_uiVm, UIVM_SET_ACTIVE_MENU, 0,
+            uivm, UIVM_SET_ACTIVE_MENU, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
     MSS_StopSounds(MSS_STOP_ALL_SOUNDS);
@@ -1005,12 +1005,12 @@ void CL_Vid_Restart_f(void)
     uint8_t *savedCgameState = NULL;
     int32_t savedCgameStateSize = 0;
 
-    if (sv_running->integer != 0) {
+    if (com_sv_running->integer != 0) {
         Com_Printf("Listen server cannot video restart.\n");
         return;
     }
 
-    if (coduo_cgameVm != NULL) {
+    if (cgvm != NULL) {
         uint8_t *const temporaryState = Hunk_AllocateTempMemoryInternal(0);
         savedCgameStateSize =
             CL_SaveCgameState(
@@ -1042,7 +1042,7 @@ void CL_Vid_Restart_f(void)
         "fs_ignoreLozalized", "0",
         CVAR_LATCH | CVAR_CHEAT);
 
-    if (sv_running->integer == 0)
+    if (com_sv_running->integer == 0)
         FS_ConditionalRestart(clc.checksumFeed);
     SEH_UpdateLanguageInfo();
 
@@ -1060,7 +1060,7 @@ void CL_Vid_Restart_f(void)
     }
 
     if (savedCgameState != NULL) {
-        if (coduo_cgameVm != NULL) {
+        if (cgvm != NULL) {
             (void)CL_RestoreCgameState(
                 savedCgameStateSize, savedCgameState);
         }
@@ -1076,7 +1076,7 @@ void CL_Vid_Restart_f(void)
  * initialized subsystem. */
 void CL_StartHunkUsers(void)
 {
-    if (cl_running == NULL || cl_running->integer == 0)
+    if (com_cl_running == NULL || com_cl_running->integer == 0)
         return;
 
     XModelEnforceExist(
@@ -1110,7 +1110,7 @@ void CL_StartHunkUsers(void)
  * copied to zone memory across the full sound/video restart, then restored. */
 void CL_Snd_Restart_f(void)
 {
-    if (sv_running->integer != 0) {
+    if (com_sv_running->integer != 0) {
         Com_Printf("Listen server cannot sound restart.\n");
         return;
     }
@@ -1453,7 +1453,7 @@ void CL_Init(void)
     cl_timedemo = Cvar_Get("timedemo", "0", 0);
     cl_avidemo = Cvar_Get("cl_avidemo", "0", 0);
     cl_forceavidemo = Cvar_Get("cl_forceavidemo", "0", 0);
-    rcon_client_address = Cvar_Get("rconAddress", "", 0);
+    rconAddress = Cvar_Get("rconAddress", "", 0);
 
     cl_yawspeed = Cvar_Get("cl_yawspeed", "140", CVAR_ARCHIVE);
     cl_pitchspeed =
@@ -1469,11 +1469,11 @@ void CL_Init(void)
     cl_stanceTemp = Cvar_Get("cl_stanceTemp", "0", CVAR_TEMP);
     cl_goStandJumpTime =
         Cvar_Get("cl_goStandJumpTime", "0", CVAR_ARCHIVE);
-    sensitivity = Cvar_Get("sensitivity", "5", CVAR_ARCHIVE);
+    cl_sensitivity = Cvar_Get("sensitivity", "5", CVAR_ARCHIVE);
     cl_mouseAccel =
         Cvar_Get("cl_mouseAccel", "0", CVAR_ARCHIVE);
     cl_freelook = Cvar_Get("cl_freelook", "1", CVAR_ARCHIVE);
-    cl_showmouserate = Cvar_Get("cl_showmouserate", "0", 0);
+    cl_showMouseRate = Cvar_Get("cl_showmouserate", "0", 0);
     cl_allowDownload =
         Cvar_Get("cl_allowDownload", "0", CVAR_ARCHIVE);
     cl_serverAllowDownload = Cvar_Get(
@@ -1721,7 +1721,7 @@ void CL_MapLoading(void)
 {
     static const char localServerName[] = "localhost";
 
-    if (cl_running->integer == 0)
+    if (com_cl_running->integer == 0)
         return;
 
     Con_Close();

@@ -3038,7 +3038,7 @@ void MSS_GetCurrent3DPosition(int32_t effectId, const vec3_t localOffset,
 
     vec3_t effectOrigin;
     axis_t effectAxis;
-    (void)VM_Call(coduo_cgameVm, CGVM_GET_EFFECT_ORIGIN_AXIS,
+    (void)VM_Call(cgvm, CGVM_GET_EFFECT_ORIGIN_AXIS,
                   effectId, (intptr_t)effectOrigin, (intptr_t)effectAxis,
                   0, 0, 0, 0, 0, 0, 0, 0, 0);
 
@@ -5617,7 +5617,7 @@ void MSS_SetChannelInfo(int32_t channelIndex, int32_t effectId,
         vec3_t effectOrigin;
         axis_t effectAxis;
 
-        (void)VM_Call(coduo_cgameVm, CGVM_GET_EFFECT_ORIGIN_AXIS,
+        (void)VM_Call(cgvm, CGVM_GET_EFFECT_ORIGIN_AXIS,
                       effectId, (intptr_t)effectOrigin,
                       (intptr_t)effectAxis, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         const float deltaX = (float)(

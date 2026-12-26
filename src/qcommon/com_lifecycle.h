@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-extern int32_t com_consoleLogFile; /* Windows 0x00981e88; Linux 0x082396bc */
+extern int32_t logfile; /* Windows 0x00981e88; Linux 0x082396bc */
 
 void Com_Shutdown(const char *finalMessage);
 void Com_Close(void);

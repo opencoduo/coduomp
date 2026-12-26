@@ -30,8 +30,8 @@ qboolean CL_GameCommand(void);
 qboolean UI_GameCommand(void);
 qboolean SV_GameCommand(void);
 void CL_ForwardCommandToServer(const char *text);
-extern cvar_t *cl_running;
-extern cvar_t *sv_running;
+extern cvar_t *com_cl_running;
+extern cvar_t *com_sv_running;
 
 cvar_t *Cvar_FindVar(const char *name);
 void Sys_OutOfMemory(void);
@@ -56,8 +56,8 @@ void Cmd_Wait_f(void)
 
 void Cbuf_Init(void)
 {
-    cmd_text.data = cmd_textData;
-    cmd_text.maxsize = (int32_t)sizeof(cmd_textData);
+    cmd_text.data = cmd_text_buf;
+    cmd_text.maxsize = (int32_t)sizeof(cmd_text_buf);
     cmd_text.cursize = 0;
 }
 
@@ -341,7 +341,7 @@ void Cmd_TokenizeString2(const char *text, int32_t maxTokens)
         return;
     }
 
-    char *token = cmd_tokenBuffer;
+    char *token = cmd_tokenized;
     while (cmd_argc != CMD_ARGUMENT_CAPACITY) {
         --maxTokens;
         if (maxTokens == 0) {
@@ -534,15 +534,15 @@ void Cmd_ExecuteString(const char *text)
     if (Cvar_Command() != qfalse) {
         return;
     }
-    if (cl_running != NULL && cl_running->integer != 0 &&
+    if (com_cl_running != NULL && com_cl_running->integer != 0 &&
         CL_GameCommand() != qfalse) {
         return;
     }
-    if (sv_running != NULL && sv_running->integer != 0 &&
+    if (com_sv_running != NULL && com_sv_running->integer != 0 &&
         SV_GameCommand() != qfalse) {
         return;
     }
-    if (cl_running != NULL && cl_running->integer != 0 &&
+    if (com_cl_running != NULL && com_cl_running->integer != 0 &&
         UI_GameCommand() != qfalse) {
         return;
     }

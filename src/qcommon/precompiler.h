@@ -7,8 +7,8 @@
 #include "precompiler_types.h"
 #include "q_shared_types.h"
 
-extern define_t *pc_globalDefines;
-extern char pc_baseFolder[MAX_QPATH];
+extern define_t *globaldefines;
+extern char basefolder[MAX_QPATH];
 
 #ifdef __cplusplus
 extern "C" {

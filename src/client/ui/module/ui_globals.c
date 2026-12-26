@@ -74,9 +74,9 @@ ui_captureFunc_t captureFunc;
 // Source: uo_ui_mp_x86.dll 0x401c46bc.
 void *captureData;
 // Source: uo_ui_mp_x86.dll 0x401c35f8..0x401c3617.
-scrollInfo_t ui_scrollInfo;
+scrollInfo_t scrollInfo;
 /* Source: uo_ui_mp_x86.dll 0x401c3618..0x401c4617.  This buffer immediately
- * follows ui_scrollInfo in retail and precedes the key-name storage. */
+ * follows scrollInfo in retail and precedes the key-name storage. */
 char pc_sourceErrorMessage[4096];
 // Source: uo_ui_mp_x86.dll 0x401c46c8.
 int32_t g_waitingForKey;
@@ -289,7 +289,7 @@ vmCvar_t ui_extraBigFontCvar;
 // Source: uo_ui_mp_x86.dll 0x401fd040..0x401fd14f.
 vmCvar_t ui_cdkeycheckedCvar;
 // Source: uo_ui_mp_x86.dll 0x401fb300..0x401fb40f.
-vmCvar_t cg_selectedPlayerCvar;
+vmCvar_t ui_selectedPlayer;
 // Source: uo_ui_mp_x86.dll 0x401fa220..0x401fa32f.
 vmCvar_t ui_netSourceCvar;
 // Source: uo_ui_mp_x86.dll 0x4023a8c0..0x4023a9cf.
@@ -401,7 +401,7 @@ vmCvar_t cl_languageWarningsAsErrorsCvar;
 #define UI_CVAR_SLOT_31 ui_bigFontCvar
 #define UI_CVAR_SLOT_32 ui_extraBigFontCvar
 #define UI_CVAR_SLOT_33 ui_cdkeycheckedCvar
-#define UI_CVAR_SLOT_34 cg_selectedPlayerCvar
+#define UI_CVAR_SLOT_34 ui_selectedPlayer
 #define UI_CVAR_SLOT_35 ui_netSourceCvar
 #define UI_CVAR_SLOT_36 ui_menuFilesCvar
 #define UI_CVAR_SLOT_37 ui_gametypeCvar

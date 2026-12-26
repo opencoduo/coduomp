@@ -29,7 +29,7 @@ enum {
 
 /* Original 0x009cedb0..0x009cf1af. Only WinMain and Com_Init consume this
  * retained copy of the process command line. */
-static char sysCommandLine[SYS_COMMAND_LINE_CAPACITY];
+static char sys_cmdline[SYS_COMMAND_LINE_CAPACITY];
 
 /* Source: CoDUOMP.exe 0x0046c5c0..0x0046c8d4.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0046c5c0_0046c8d5.mcode and the
@@ -74,9 +74,9 @@ int WINAPI WinMain(HINSTANCE applicationInstance,
         Sys_GetExecutableChecksum(applicationInstance);
     sysApplicationInstance = applicationInstance;
 
-    strncpy(sysCommandLine, commandLine,
-            sizeof(sysCommandLine) - 1);
-    sysCommandLine[sizeof(sysCommandLine) - 1] = '\0';
+    strncpy(sys_cmdline, commandLine,
+            sizeof(sys_cmdline) - 1);
+    sys_cmdline[sizeof(sys_cmdline) - 1] = '\0';
 
     Sys_CreateConsole();
     Sys_CreateSplashWindow();
@@ -87,7 +87,7 @@ int WINAPI WinMain(HINSTANCE applicationInstance,
      * Sys_Milliseconds and discards the first resulting timestamp. */
     (void)Sys_Milliseconds();
 
-    Com_Init(sysCommandLine);
+    Com_Init(sys_cmdline);
     (void)coduomp_crt_getcwd(
         workingDirectory, sizeof(workingDirectory));
     Com_Printf("Working directory: %s\n", workingDirectory);

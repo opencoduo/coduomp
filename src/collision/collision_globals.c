@@ -3,7 +3,7 @@
 
 int32_t cm_staticModelCount; /* original 0x0494de00 */
 worldSectorAreaLink_t *cm_staticModels; /* original 0x0494de04 */
-uint8_t *cm_fileBase; /* original 0x04957f1c */
+uint8_t *cmod_base; /* original 0x04957f1c */
 char cm_mapName[MAX_QPATH]; /* original 0x0494ddc0 */
 int32_t cm_checksum; /* original 0x008d09a8 */
 int32_t cm_entityStringLength; /* original 0x0494de60 */

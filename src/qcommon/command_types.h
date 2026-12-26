@@ -9,7 +9,7 @@ enum {
     CBUF_COMMAND_CAPACITY = 4096,
     CMD_ARGUMENT_CAPACITY = 512,
     CMD_TOKEN_BUFFER_CAPACITY = 8704,
-    /* Joined arguments are derived solely from cmd_tokenBuffer.  Keeping the
+    /* Joined arguments are derived solely from cmd_tokenized.  Keeping the
      * destination at the same capacity preserves every accepted command. */
     CMD_ARGS_CAPACITY = CMD_TOKEN_BUFFER_CAPACITY
 };

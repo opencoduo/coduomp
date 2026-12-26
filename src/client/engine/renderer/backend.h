@@ -1931,26 +1931,26 @@ extern renderer_sun_state_t rendererSunState;
 extern renderer_vertex_program_t
     rendererVertexPrograms[R_MAX_VERTEX_PROGRAMS];
 extern int32_t rendererVertexProgramCount;
-extern backEndData_t *rendererBackendData;
-extern int32_t rendererMaxPolys;
-extern int32_t rendererMaxPolyVerts;
+extern backEndData_t *backEndData;
+extern int32_t max_polys;
+extern int32_t max_polyverts;
 extern image_t *imageHashTable[4096];
 /* Original loader state at 0x0388bed8 and 0x0388bee0. The first points at a
  * serialized BSP byte stream, where lump byte offsets are the correct
  * representation rather than typed object indexing. */
 extern uint8_t *rendererWorldFileBase;
-extern world_t rendererWorldData;
+extern world_t s_worldData;
 extern uint32_t rendererTextureMinFilter;
 extern uint32_t rendererTextureMagFilter;
-extern uint8_t rendererGammaTable[256];
+extern uint8_t s_gammatable[256];
 extern uint8_t rendererGammaOverbrightTable[256];
 extern uint8_t rendererOverbrightTable[256];
 extern uint8_t rendererInverseOverbrightTable[256];
-extern uint8_t rendererIntensityTable[256];
+extern uint8_t s_intensitytable[256];
 extern plane_t rendererMarkProjectionPlane;
-extern int32_t rendererRegisteredFontCount;
+extern int32_t registeredFontCount;
 extern qboolean rendererAsianFontLoaded;
-extern qboolean rbSetArraysOnce;
+extern qboolean setArraysOnce;
 extern int32_t rendererVisibleModelWarningView;
 extern renderer_light_vis_cache_entry_t
     rendererLightVisCache[R_LIGHT_VIS_BUCKET_COUNT]

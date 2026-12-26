@@ -93,7 +93,7 @@ qboolean FX_GetBoneOrientation(const sfx_bolt_info_t *boltInfo,
 {
     orientation_t entityOrientation;
 
-    (void)VM_Call(coduo_cgameVm, CGVM_GET_ENTITY_ORIGIN_AXIS,
+    (void)VM_Call(cgvm, CGVM_GET_ENTITY_ORIGIN_AXIS,
                   boltInfo->entityNum,
                   (intptr_t)entityOrientation.origin,
                   (intptr_t)entityOrientation.axis,
@@ -112,7 +112,7 @@ qboolean FX_GetBoneOrientation(const sfx_bolt_info_t *boltInfo,
         return qfalse;
     }
 
-    (void)VM_Call(coduo_cgameVm, CGVM_DOBJ_CALC_BONE_GENERIC,
+    (void)VM_Call(cgvm, CGVM_DOBJ_CALC_BONE_GENERIC,
                   boltInfo->entityNum, boltInfo->boneIndex,
                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 

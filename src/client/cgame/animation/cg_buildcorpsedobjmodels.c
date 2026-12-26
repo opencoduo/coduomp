@@ -10,7 +10,7 @@
 // registers a base model plus up to six attach models (trap_R_RegisterModel,
 // 0x3003d940), wraps each registered handle into an engine DObj model object
 // (CG_DOBJ_WRAP_MODEL, trap 0x32), optionally appends the corpse's held-weapon
-// world model (cg_weaponInfos[weaponIndex].worldModelHandle), releases any prior
+// world model (cg_weapons[weaponIndex].worldModelHandle), releases any prior
 // registration (CG_SAFE_CLIENT_DOBJ_FREE, trap 0xa8), and commits the whole tagged
 // set to the engine (CG_CLIENT_DOBJ_CREATE, trap 0xa7). It caches the weapon
 // index and a build-generation byte so an unchanged corpse skips the rebuild.
@@ -152,8 +152,8 @@ void BG_UpdatePlayerDObj(clientInfo_t *info, struct DObj_s *dobjHandle,
      * modelPartIndex, AND the weapon has a world model handle. */
     if (weaponIndex != 0 &&
         renderEntity->numberBits == (uint32_t)info->clientNum) {
-        /* 0x30005a70 IMUL 0x1c4; ADD 0x30413580: cg_weaponInfos[weaponIndex]. */
-        const cgWeaponInfo_t *weaponInfo = &cg_weaponInfos[weaponIndex];
+        /* 0x30005a70 IMUL 0x1c4; ADD 0x30413580: cg_weapons[weaponIndex]. */
+        const cgWeaponInfo_t *weaponInfo = &cg_weapons[weaponIndex];
         qhandle_t worldModel = weaponInfo->worldModelHandle;
         if (worldModel != 0) {
             /* The weapon's world model handle is wrapped directly (no

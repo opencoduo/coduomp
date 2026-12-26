@@ -37,8 +37,8 @@ typedef struct renderer_flare_s {
     int32_t id;                              /* original +0x48 */
 } renderer_flare_t;
 
-static renderer_flare_t rendererFlarePool[R_MAX_FLARES];
-static renderer_flare_t *rendererActiveFlares;
+static renderer_flare_t r_flareStructs[R_MAX_FLARES];
+static renderer_flare_t *r_activeFlares;
 static renderer_flare_t *rendererFreeFlares;
 static float rendererSunFlareVisibility;
 
@@ -125,8 +125,8 @@ _Static_assert(sizeof(renderer_flare_t) == 0x4c,
  * back toward the first record. */
 void RE_ClearFlares(void)
 {
-    memset(rendererFlarePool, 0, sizeof(rendererFlarePool));
-    rendererActiveFlares = NULL;
+    memset(r_flareStructs, 0, sizeof(r_flareStructs));
+    r_activeFlares = NULL;
     rendererSunFlareVisibility = 0.0f;
     R_ClearSun();
 
@@ -134,8 +134,8 @@ void RE_ClearFlares(void)
     for (int32_t flareIndex = 0;
          flareIndex < R_MAX_FLARES;
          ++flareIndex) {
-        rendererFlarePool[flareIndex].next = previous;
-        previous = &rendererFlarePool[flareIndex];
+        r_flareStructs[flareIndex].next = previous;
+        previous = &r_flareStructs[flareIndex];
     }
     rendererFreeFlares = previous;
 }
@@ -164,7 +164,7 @@ void RB_AddFlare(const renderer_flare_source_t *source,
 
     ++backEnd.pc.flareAddCount;
 
-    for (flare = rendererActiveFlares;
+    for (flare = r_activeFlares;
          flare != NULL;
          flare = flare->next) {
         if (flare->id == source->id &&
@@ -236,8 +236,8 @@ void RB_AddFlare(const renderer_flare_source_t *source,
             return;
 
         rendererFreeFlares = flare->next;
-        flare->next = rendererActiveFlares;
-        rendererActiveFlares = flare;
+        flare->next = r_activeFlares;
+        r_activeFlares = flare;
         flare->frameSceneNum = backEnd.viewParms.frameSceneNum;
         flare->portalView = backEnd.viewParms.isPortal;
         flare->addedFrame = -1;
@@ -575,7 +575,7 @@ void RB_RenderFlares(void)
     RB_AddCoronaFlares();
     rendererSunFlareVisibility = 0.0f;
 
-    link = &rendererActiveFlares;
+    link = &r_activeFlares;
     while (*link != NULL) {
         renderer_flare_t *flare = *link;
 
@@ -662,7 +662,7 @@ void RB_RenderFlares(void)
     }
 
     if (renderAnyFlares != qfalse) {
-        for (renderer_flare_t *flare = rendererActiveFlares;
+        for (renderer_flare_t *flare = r_activeFlares;
              flare != NULL;
              flare = flare->next) {
             if (flare->frameSceneNum ==

@@ -25,8 +25,8 @@ typedef void (VM_CDECL *coduo_dll_entry_t)(
 extern "C" {
 #endif
 
-extern vm_t *coduo_uiVm;
-extern vm_t *coduo_cgameVm;
+extern vm_t *uivm;
+extern vm_t *cgvm;
 
 void *Sys_LoadDll(const char *moduleName, char *loadedPath,
                   vmMain_t *vmMain,

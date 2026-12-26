@@ -103,9 +103,9 @@ void FS_CopyFileOS(const char *sourceQPath, const char *destQPath)
         filesystem_compat_state_root(fs_homepath->string);
 
     /* Preserve this recovered boundary's validated input, state, and compatibility invariants. */
-    FS_BuildOSPath(stateRoot, fs_currentGameDir,
+    FS_BuildOSPath(stateRoot, fs_gamedir,
                    sourceQPath, sourceOSPath);
-    FS_BuildOSPath(stateRoot, fs_currentGameDir,
+    FS_BuildOSPath(stateRoot, fs_gamedir,
                    destQPath, destOSPath);
 
     char resolvedPath[MAX_OSPATH];
@@ -142,7 +142,7 @@ qboolean FS_FileExists(const char *qpath)
     char osPath[MAX_OSPATH];
     const char *const stateRoot =
         filesystem_compat_state_root(fs_homepath->string);
-    FS_BuildOSPath(stateRoot, fs_currentGameDir, qpath, osPath);
+    FS_BuildOSPath(stateRoot, fs_gamedir, qpath, osPath);
     FILE *const file = filesystem_compat_fopen_read(
         stateRoot, osPath);
     if (file == NULL)
@@ -275,9 +275,9 @@ void FS_Rename(const char *sourceQPath, const char *destQPath)
     char destOSPath[MAX_OSPATH];
     const char *const stateRoot =
         filesystem_compat_state_root(fs_homepath->string);
-    FS_BuildOSPath(stateRoot, fs_currentGameDir,
+    FS_BuildOSPath(stateRoot, fs_gamedir,
                    sourceQPath, sourceOSPath);
-    FS_BuildOSPath(stateRoot, fs_currentGameDir,
+    FS_BuildOSPath(stateRoot, fs_gamedir,
                    destQPath, destOSPath);
 
     char resolvedPath[MAX_OSPATH];
@@ -339,7 +339,7 @@ qboolean FS_Delete(const char *qpath)
     char osPath[MAX_OSPATH];
     FS_BuildOSPath(
         filesystem_compat_state_root(fs_homepath->string),
-        fs_currentGameDir, qpath, osPath);
+        fs_gamedir, qpath, osPath);
     return remove(osPath) != -1 ? qtrue : qfalse;
 }
 
@@ -355,7 +355,7 @@ qboolean FS_MakeReadOnly(const char *qpath, qboolean makeReadOnly)
     char osPath[MAX_OSPATH];
     FS_BuildOSPath(
         filesystem_compat_state_root(fs_homepath->string),
-        fs_currentGameDir, qpath, osPath);
+        fs_gamedir, qpath, osPath);
 
 #if defined(_WIN32)
     DWORD attributes = GetFileAttributesA(osPath);

@@ -29,7 +29,7 @@ static const float rendererU16ToAngle =
 void *R_GetCommandBuffer(int32_t byteCount)
 {
     const uint32_t newCommandUsed =
-        (uint32_t)rendererBackendData->commandUsed + (uint32_t)byteCount;
+        (uint32_t)backEndData->commandUsed + (uint32_t)byteCount;
 
     if (newCommandUsed > R_COMMAND_BUFFER_USABLE_BYTES) {
         if ((uint32_t)byteCount > R_COMMAND_BUFFER_USABLE_BYTES) {
@@ -41,8 +41,8 @@ void *R_GetCommandBuffer(int32_t byteCount)
     }
 
     void *const command =
-        &rendererBackendData->commandBuffer[rendererBackendData->commandUsed];
-    rendererBackendData->commandUsed = (int32_t)newCommandUsed;
+        &backEndData->commandBuffer[backEndData->commandUsed];
+    backEndData->commandUsed = (int32_t)newCommandUsed;
     return command;
 }
 
@@ -321,16 +321,16 @@ void R_PerformanceCounters(void)
 void R_IssueRenderCommands(qboolean runPerformanceCounters)
 {
     const int32_t endCommand = RC_END_OF_LIST;
-    memcpy(&rendererBackendData
-                ->commandBuffer[rendererBackendData->commandUsed],
+    memcpy(&backEndData
+                ->commandBuffer[backEndData->commandUsed],
            &endCommand, sizeof(endCommand));
-    rendererBackendData->commandUsed = 0;
+    backEndData->commandUsed = 0;
 
     if (runPerformanceCounters != qfalse)
         R_PerformanceCounters();
 
     if (r_skipBackEnd->integer == 0) {
-        RB_ExecuteRenderCommands(rendererBackendData->commandBuffer);
+        RB_ExecuteRenderCommands(backEndData->commandBuffer);
     }
 }
 
@@ -344,13 +344,13 @@ void R_SyncRenderThread(void)
         return;
 
     const int32_t endCommand = RC_END_OF_LIST;
-    memcpy(&rendererBackendData
-                ->commandBuffer[rendererBackendData->commandUsed],
+    memcpy(&backEndData
+                ->commandBuffer[backEndData->commandUsed],
            &endCommand, sizeof(endCommand));
-    rendererBackendData->commandUsed = 0;
+    backEndData->commandUsed = 0;
 
     if (r_skipBackEnd->integer == 0) {
-        RB_ExecuteRenderCommands(rendererBackendData->commandBuffer);
+        RB_ExecuteRenderCommands(backEndData->commandBuffer);
     }
 }
 
@@ -539,10 +539,10 @@ void RE_EndFrame(int32_t *frontEndMsec, int32_t *backEndMsec)
         return;
 
     swapBuffersCommand_t *const command =
-        (swapBuffersCommand_t *)&rendererBackendData
-            ->commandBuffer[rendererBackendData->commandUsed];
+        (swapBuffersCommand_t *)&backEndData
+            ->commandBuffer[backEndData->commandUsed];
     command->commandId = RC_SWAP_BUFFERS;
-    rendererBackendData->commandUsed += (int32_t)sizeof(*command);
+    backEndData->commandUsed += (int32_t)sizeof(*command);
 
     R_IssueRenderCommands(qtrue);
     R_ToggleSmpFrame();

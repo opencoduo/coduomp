@@ -43,9 +43,9 @@ void Com_Close(void)
     XAnimShutdown();
     Scr_Shutdown();
 
-    if (com_consoleLogFile != 0) {
-        FS_FCloseFile(com_consoleLogFile);
-        com_consoleLogFile = 0;
+    if (logfile != 0) {
+        FS_FCloseFile(logfile);
+        logfile = 0;
     }
 
     if (com_journalFile != 0) {

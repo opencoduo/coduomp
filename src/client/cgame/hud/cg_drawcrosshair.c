@@ -172,16 +172,16 @@ void CG_DrawCrosshair(void)
     if (alphaRaw < (WIDE_FLOAT)0.01f) {
         return;
     }
-    if (cg_drawCrosshair_vmCvar.integer == 0) {  // 0x30019ea5
+    if (cg_drawCrosshair.integer == 0) {  // 0x30019ea5
         return;
     }
-    if (cl_paused_vmCvar.integer != 0) {  // 0x30019eb2
+    if (cg_paused.integer != 0) {  // 0x30019eb2
         return;
     }
 
     // 0x30019ebf..0x30019ed9: at full ADS (adsFraction == 1.0) the crosshair
     // is suppressed entirely unless the gun model is hidden (cg_drawGun 0).
-    if (adsFraction == 1.0f && cg_drawGun_vmCvar.integer != 0) {
+    if (adsFraction == 1.0f && cg_drawGun.integer != 0) {
         return;
     }
 
@@ -233,11 +233,11 @@ void CG_DrawCrosshair(void)
         // 0x30019fcf..0x30019fd8: with the gun model drawn, skip the overlay
         // AND the full-ADS suppression below (the ordinary reticle keeps
         // drawing, shrunk by sizeScale).
-        if (cg_drawGun_vmCvar.integer == 0) {
+        if (cg_drawGun.integer == 0) {
             // 0x30019fde..0x30019fed: overlay only while actually shrunk.
             if (sizeScale < 1.0f) {
                 // 0x30019ff3..0x3001a001: registered center-reticle shader.
-                int32_t hShader = (int32_t)cg_weaponInfos[weaponIndex].reticleCenterShader;
+                int32_t hShader = (int32_t)cg_weapons[weaponIndex].reticleCenterShader;
 
                 if (hShader == 0) {
                     // 0x3001a005..0x3001a01c: register the fallback material on
@@ -362,14 +362,14 @@ void CG_DrawCrosshair(void)
         WIDE_FLOAT centerYRaw =
             (WIDE_FLOAT)cg.refdef.height - (WIDE_FLOAT)centerSizeForY;
         int32_t hCenterShader =
-            (int32_t)cg_weaponInfos[weaponIndex].reticleCenterShader;
+            (int32_t)cg_weapons[weaponIndex].reticleCenterShader;
         y = (float)(centerYRaw * 0.5f +
                     (WIDE_FLOAT)cg.refdef.y + (WIDE_FLOAT)projY);
         x = (float)(((WIDE_FLOAT)cg.refdef.width -
                      (WIDE_FLOAT)centerSizeForX) * 0.5f +
                     (WIDE_FLOAT)cg.refdef.x + (WIDE_FLOAT)projX);
 
-        // 0x3001a1f9 CALL 0x3003e0f0 with cg_weaponInfos[i].reticleCenterShader.
+        // 0x3001a1f9 CALL 0x3003e0f0 with cg_weapons[i].reticleCenterShader.
         DRAW_CROSSHAIR_STRETCH_PIC(
             x, y, centerSizeForX, centerSizeForY,
             0.0f, 0.0f, 1.0f, 1.0f, hCenterShader);
@@ -448,7 +448,7 @@ void CG_DrawCrosshair(void)
         }
 
         // 0x3001a2eb/0x3001a2f1: side shader fetched once, before the arrays.
-        hSideShader = (int32_t)cg_weaponInfos[weaponIndex].reticleSideShader;
+        hSideShader = (int32_t)cg_weapons[weaponIndex].reticleSideShader;
 
         // Per-piece rect anchor offsets in units of the piece size.
         // Built at 0x3001a2f9..0x3001a329.

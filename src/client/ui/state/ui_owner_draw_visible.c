@@ -44,9 +44,9 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
         if ((ownerDrawFlags & UI_SHOW_LEADER) != 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (ui_teamLeader == 0 ||
-                (cg_selectedPlayerCvar.integer >= 0 &&
-                 cg_selectedPlayerCvar.integer < ui_teamPlayerCount &&
-                 ui_playerNumbers[cg_selectedPlayerCvar.integer] ==
+                (ui_selectedPlayer.integer >= 0 &&
+                 ui_selectedPlayer.integer < ui_teamPlayerCount &&
+                 ui_playerNumbers[ui_selectedPlayer.integer] ==
                      ui_myClientNum)) {
                 visible = qfalse;
             }
@@ -55,9 +55,9 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
         if ((ownerDrawFlags & UI_SHOW_NOTLEADER) != 0) {
             /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
             if (ui_teamLeader != 0 &&
-                (cg_selectedPlayerCvar.integer < 0 ||
-                 cg_selectedPlayerCvar.integer >= ui_teamPlayerCount ||
-                 ui_playerNumbers[cg_selectedPlayerCvar.integer] !=
+                (ui_selectedPlayer.integer < 0 ||
+                 ui_selectedPlayer.integer >= ui_teamPlayerCount ||
+                 ui_playerNumbers[ui_selectedPlayer.integer] !=
                      ui_myClientNum)) {
                 visible = qfalse;
             }

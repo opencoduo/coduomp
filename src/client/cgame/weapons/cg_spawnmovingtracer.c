@@ -62,8 +62,8 @@ void CG_Tracer(vec3_t startOrigin, vec3_t endOrigin,
             tracerWidth  = cg_tracerwidthlmg_vmCvar.value;   /* 0x304407c8 */
             tracerLength = cg_tracerlengthlmg_vmCvar.value;  /* 0x304506e8 */
         } else {
-            tracerWidth  = cg_tracerwidth_vmCvar.value;   /* 0x3048c268 */
-            tracerLength = cg_tracerlength_vmCvar.value;  /* 0x30530668 */
+            tracerWidth  = cg_tracerWidth.value;   /* 0x3048c268 */
+            tracerLength = cg_tracerLength.value;  /* 0x30530668 */
         }
     }
 

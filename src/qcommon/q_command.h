@@ -18,12 +18,12 @@ typedef void (*name_completion_callback_t)(const char *name);
  * its original globals while the common command implementation uses the same
  * canonical names and types. */
 extern int32_t cmd_wait;
-extern char cmd_textData[CBUF_TEXT_CAPACITY];
+extern char cmd_text_buf[CBUF_TEXT_CAPACITY];
 extern cbuf_t cmd_text;
 extern char cmd_args[CMD_ARGS_CAPACITY];
 extern cmd_function_t *cmd_functions;
 extern const char *cmd_argv[CMD_ARGUMENT_CAPACITY];
-extern char cmd_tokenBuffer[CMD_TOKEN_BUFFER_CAPACITY];
+extern char cmd_tokenized[CMD_TOKEN_BUFFER_CAPACITY];
 extern int32_t cmd_argc;
 
 void Cbuf_Init(void);

@@ -27,7 +27,7 @@ char com_errorMessage[COM_ERROR_MESSAGE_CAPACITY];
 /* NOT_FROM_ORIGINAL_SOURCE: native setjmp/longjmp carrier corresponding to
  * the executable's MSVC CRT jump buffer; its layout is intentionally supplied
  * by each target platform's CRT rather than copied from the Win32 object. */
-jmp_buf com_abortFrame;
+jmp_buf abortframe;
 static int32_t com_consecutiveErrorCount;
 static uint32_t com_lastErrorTime;
 
@@ -64,7 +64,7 @@ void Com_ErrorCleanup(void)
 
     case ERR_NEED_CD:
         Com_Shutdown("EXE_SERVERDIDNTHAVECD");
-        if (cl_running != NULL && cl_running->integer != 0) {
+        if (com_cl_running != NULL && com_cl_running->integer != 0) {
             com_errorEntered = qfalse;
             CL_CDDialog();
             Com_Restart();
@@ -174,8 +174,8 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
             }
         }
     } else {
-        if (coduo_uiVm != NULL) {
-            (void)VM_Call(coduo_uiVm, UIVM_SET_ACTIVE_MENU,
+        if (uivm != NULL) {
+            (void)VM_Call(uivm, UIVM_SET_ACTIVE_MENU,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
         Com_SetErrorMessage(com_errorMessage);
@@ -218,7 +218,7 @@ _Noreturn void Com_Error(errorParm_t errorCode, const char *format, ...)
     case ERR_END_GAME:
         scr_updateScreenRecursionGuard = qfalse;
         com_errorCode = errorCode;
-        longjmp(com_abortFrame, -1);
+        longjmp(abortframe, -1);
 
     default:
         break;

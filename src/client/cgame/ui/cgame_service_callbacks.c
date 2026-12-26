@@ -83,7 +83,7 @@ static void cgame_compat_publish_selected_player(void)
 {
     /* NOT_FROM_ORIGINAL_SOURCE: source factoring of the identical publish tail
      * in the three original selection callbacks. */
-    const int32_t selected = cg_currentSelectedPlayer_vmCvar.integer;
+    const int32_t selected = cg_currentSelectedPlayer.integer;
 
     if (selected >= 0 && selected < cg_hudEmitCount)
         trap_Cvar_Set("cg_selectedPlayer", va("%d", cg_hudEmitClientTable[selected]));
@@ -96,12 +96,12 @@ void CG_SetSelectedPlayerName(void) /* 0x3002ea90 */
 
 void CG_GetSelectedPlayer(void) /* 0x3002ead0 */
 {
-    if (cg_currentSelectedPlayer_vmCvar.integer < 0 || cg_currentSelectedPlayer_vmCvar.integer >= cg_hudEmitCount) cg_currentSelectedPlayer_vmCvar.integer = 0;
+    if (cg_currentSelectedPlayer.integer < 0 || cg_currentSelectedPlayer.integer >= cg_hudEmitCount) cg_currentSelectedPlayer.integer = 0;
 }
 
 void CG_SelectNextPlayer(void) /* 0x3002eaf0 */
 {
-    int32_t selected = cg_currentSelectedPlayer_vmCvar.integer;
+    int32_t selected = cg_currentSelectedPlayer.integer;
     const int32_t count = cg_hudEmitCount;
 
     if (selected < 0 || selected >= count)
@@ -109,14 +109,14 @@ void CG_SelectNextPlayer(void) /* 0x3002eaf0 */
     else
         selected = coduo_int32_from_bits((uint32_t)selected + 1u);
 
-    cg_currentSelectedPlayer_vmCvar.integer = selected;
+    cg_currentSelectedPlayer.integer = selected;
     if (selected >= 0 && selected < count)
         trap_Cvar_Set("cg_selectedPlayer", va("%d", cg_hudEmitClientTable[selected]));
 }
 
 void CG_SelectPrevPlayer(void) /* 0x3002eb40 */
 {
-    int32_t selected = cg_currentSelectedPlayer_vmCvar.integer;
+    int32_t selected = cg_currentSelectedPlayer.integer;
     const int32_t count = cg_hudEmitCount;
 
     if (selected > 0 && selected < count)
@@ -124,7 +124,7 @@ void CG_SelectPrevPlayer(void) /* 0x3002eb40 */
     else
         selected = count;
 
-    cg_currentSelectedPlayer_vmCvar.integer = selected;
+    cg_currentSelectedPlayer.integer = selected;
     if (selected >= 0 && selected < count)
         trap_Cvar_Set("cg_selectedPlayer", va("%d", cg_hudEmitClientTable[selected]));
 }

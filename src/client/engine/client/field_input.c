@@ -160,7 +160,7 @@ void Field_KeyDownEvent(console_input_field_t *field, int32_t key)
         key_overstrikeMode = key_overstrikeMode == qfalse ? qtrue : qfalse;
     }
 
-    if (coduo_uiVm != NULL)
+    if (uivm != NULL)
         Field_AdjustScroll(field);
 }
 

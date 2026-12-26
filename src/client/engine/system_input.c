@@ -41,15 +41,15 @@ cvar_t *in_midichannel; /* original 0x048a5488 */
 cvar_t *in_mididevice; /* original 0x048a54a0 */
 cvar_t *in_joystick; /* original 0x048a548c */
 cvar_t *in_joyBallScale; /* original 0x048a5494 */
-cvar_t *in_debugjoystick; /* original 0x048a5490 */
+cvar_t *in_debugJoystick; /* original 0x048a5490 */
 cvar_t *joy_threshold; /* original 0x048a549c */
 
 /* Set by the platform window/event layer. The original Win32 activation
  * handler at 0x0046fa90 writes this process-local state. */
-qboolean sysInputAppActive; /* original 0x048a54a8 */
+qboolean in_appactive; /* original 0x048a54a8 */
 
-static int32_t windowCenterX;       /* original 0x009cdbb8 */
-static int32_t windowCenterY;       /* original 0x009cda48 */
+static int32_t window_center_x;       /* original 0x009cdbb8 */
+static int32_t window_center_y;       /* original 0x009cda48 */
 static int32_t previousMouseButtons;/* original 0x009cdbbc */
 static qboolean mouseActive;        /* original 0x009cdbc0 */
 static qboolean mouseInitialized;   /* original 0x009cdbc4 */
@@ -60,7 +60,7 @@ static int32_t midiDeviceCount;     /* original 0x009cda50 */
  * process-local platform handle, not a serialized or cross-module ABI field. */
 HWND win32MainWindow; /* original 0x0489bb88 */
 
-static MIDIINCAPSA midiDeviceCaps[IN_MIDI_DEVICE_CAPACITY];
+static MIDIINCAPSA s_midiInfo[IN_MIDI_DEVICE_CAPACITY];
                                       /* original 0x009cda54..0x009cdbb3 */
 static HMIDIIN midiInputHandle;       /* original 0x009cdbb4 */
 static qboolean joystickAvailable;    /* original 0x009cdbc8 */
@@ -106,9 +106,9 @@ static void IN_ActivateWin32Mouse(void)
     if (windowRect.bottom >= screenHeight)
         windowRect.bottom = screenHeight - 1;
 
-    windowCenterX = (windowRect.right + windowRect.left) / 2;
-    windowCenterY = (windowRect.bottom + windowRect.top) / 2;
-    SetCursorPos(windowCenterX, windowCenterY);
+    window_center_x = (windowRect.right + windowRect.left) / 2;
+    window_center_y = (windowRect.bottom + windowRect.top) / 2;
+    SetCursorPos(window_center_x, window_center_y);
     SetCapture(win32MainWindow);
     if (com_developer->integer == 0)
         ClipCursor(&windowRect);
@@ -116,8 +116,8 @@ static void IN_ActivateWin32Mouse(void)
     }
 #else
     CoduoSDL_SetRelativeMouse(qtrue);
-    windowCenterX = 0;
-    windowCenterY = 0;
+    window_center_x = 0;
+    window_center_y = 0;
 #endif
 }
 
@@ -147,9 +147,9 @@ static void IN_Win32Mouse(int32_t *deltaX, int32_t *deltaY)
     POINT cursor;
 
     GetCursorPos(&cursor);
-    SetCursorPos(windowCenterX, windowCenterY);
-    *deltaX = cursor.x - windowCenterX;
-    *deltaY = cursor.y - windowCenterY;
+    SetCursorPos(window_center_x, window_center_y);
+    *deltaX = cursor.x - window_center_x;
+    *deltaY = cursor.y - window_center_y;
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: non-Windows backends enqueue their native
      * relative-motion events directly. */
@@ -289,7 +289,7 @@ void IN_Init(void)
                            CVAR_ARCHIVE | CVAR_LATCH);
     in_joyBallScale =
         Cvar_Get("in_joyBallScale", "0.02", CVAR_ARCHIVE);
-    in_debugjoystick =
+    in_debugJoystick =
         Cvar_Get("in_debugjoystick", "0", CVAR_TEMP);
     joy_threshold =
         Cvar_Get("joy_threshold", "0.15", CVAR_ARCHIVE);
@@ -303,7 +303,7 @@ void IN_Init(void)
  * active in EAX and inlines IN_DeactivateMouse. */
 void IN_Activate(qboolean active)
 {
-    sysInputAppActive = active;
+    in_appactive = active;
     if (active == qfalse)
         IN_DeactivateMouse();
 }
@@ -325,7 +325,7 @@ void IN_Frame(void)
         }
     }
 
-    if (sysInputAppActive != qfalse) {
+    if (in_appactive != qfalse) {
         IN_ActivateMouse();
         IN_MouseMove();
     } else {
@@ -448,7 +448,7 @@ static DWORD coduomp_joystick_axis_value(int32_t axisIndex)
     }
 }
 
-static const int32_t joystickDirectionKeys[IN_JOYSTICK_DIRECTION_COUNT] = {
+static const int32_t joyDirectionKeys[IN_JOYSTICK_DIRECTION_COUNT] = {
     K_LEFTARROW,
     K_RIGHTARROW,
     K_UPARROW,
@@ -483,7 +483,7 @@ static void IN_JoyMove(void)
     if (joyGetPosEx(joystickId, &joystickInfo) != JOYERR_NOERROR)
         return;
 
-    if (in_debugjoystick->integer != 0) {
+    if (in_debugJoystick->integer != 0) {
         Com_Printf(
             "%8x %5i %5.2f %5.2f %5.2f %5.2f %6i %6i\n",
             joystickInfo.dwButtons, (int32_t)joystickInfo.dwPOV,
@@ -542,13 +542,13 @@ static void IN_JoyMove(void)
         if ((directions & directionBit) != 0 &&
             (previousJoystickDirections & directionBit) == 0) {
             Sys_QueEvent(sysMsgTime, SE_KEY,
-                         joystickDirectionKeys[direction],
+                         joyDirectionKeys[direction],
                          qtrue, 0, NULL);
         }
         if ((directions & directionBit) == 0 &&
             (previousJoystickDirections & directionBit) != 0) {
             Sys_QueEvent(sysMsgTime, SE_KEY,
-                         joystickDirectionKeys[direction],
+                         joyDirectionKeys[direction],
                          qfalse, 0, NULL);
         }
     }
@@ -656,11 +656,11 @@ static void MidiInfo_f(void)
             selectedDevice != NULL ? selectedDevice->value : 0.0f;
         Com_Printf(device == selectedValue ? "***" : "...");
         Com_Printf("device %2d:       %s\n", device,
-                   midiDeviceCaps[device].szPname);
+                   s_midiInfo[device].szPname);
         Com_Printf("...manufacturer ID: 0x%hx\n",
-                   midiDeviceCaps[device].wMid);
+                   s_midiInfo[device].wMid);
         Com_Printf("...product ID:      0x%hx\n",
-                   midiDeviceCaps[device].wPid);
+                   s_midiInfo[device].wPid);
         Com_Printf("\n");
     }
 #endif
@@ -685,8 +685,8 @@ static void IN_StartupMIDI(void)
         midiDeviceCount = IN_MIDI_DEVICE_CAPACITY;
     }
     for (int32_t device = 0; device < midiDeviceCount; ++device) {
-        midiInGetDevCapsA((UINT_PTR)device, &midiDeviceCaps[device],
-                          sizeof(midiDeviceCaps[device]));
+        midiInGetDevCapsA((UINT_PTR)device, &s_midiInfo[device],
+                          sizeof(s_midiInfo[device]));
     }
 
     const int32_t device = in_mididevice->integer;
@@ -704,7 +704,7 @@ static void IN_StartupMIDI(void)
     /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */
     const char *const deviceName =
         capsIndex >= 0 && capsIndex < midiDeviceCount
-            ? midiDeviceCaps[capsIndex].szPname
+            ? s_midiInfo[capsIndex].szPname
             : "unknown";
     Com_Printf("WARNING: could not open MIDI device %d: '%s'\n",
                device, deviceName);
@@ -723,7 +723,7 @@ static void IN_ShutdownMIDI(void)
 #if defined(_WIN32)
     if (midiInputHandle != NULL)
         midiInClose(midiInputHandle);
-    memset(midiDeviceCaps, 0, sizeof(midiDeviceCaps));
+    memset(s_midiInfo, 0, sizeof(s_midiInfo));
     midiInputHandle = NULL;
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: no WinMM handle exists on native platforms. */

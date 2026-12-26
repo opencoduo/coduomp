@@ -42,7 +42,7 @@ void Com_WriteLocalizedSoundAliasFiles(void)
     (void)fclose(writableProbe);
 
     FS_BuildOSPath(
-        fs_basepath->string, fs_currentGameDir,
+        fs_basepath->string, fs_gamedir,
         localStringEdPath, localStringEdOSPath);
     FS_CopyFile(sourceStringEdOSPath, localStringEdOSPath);
     if (FS_FileExists(localStringEdPath) == qfalse) {

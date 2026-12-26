@@ -47,7 +47,7 @@ cvar_t *sv_punkbuster;          /* original 0x0491cd48 */
 cvar_t *sv_allowAnonymous;      /* original 0x0491ccdc */
 cvar_t *sv_disableClientConsole; /* original 0x0491cd10 */
 cvar_t *sv_serverid;            /* original 0x0491cd40 */
-cvar_t *rconPassword;           /* original 0x04907bb0 */
+cvar_t *sv_rconPassword;           /* original 0x04907bb0 */
 cvar_t *sv_fps;                 /* original 0x0491cd3c */
 cvar_t *sv_timeout;             /* original 0x0491cd30 */
 cvar_t *sv_zombietime;          /* original 0x0491cd1c */

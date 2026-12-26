@@ -73,7 +73,7 @@ WIDE_FLOAT CG_DrawWeapReticle(void)
     /* 0x300196b0 reloads the global after SetColor before testing +0x280. */
     weapon = cg.currentWeaponInfo;
     if (weapon->adsOverlayShader[0] != '\0') {
-        qhandle_t shader = (qhandle_t)cg_weaponInfos[weaponIndex].adsOverlayShader;
+        qhandle_t shader = (qhandle_t)cg_weapons[weaponIndex].adsOverlayShader;
         /* The mask strips anchor to the viewport ORIGIN (0,0) with the raw view
          * width/height -- NOT the cg.refdef.x/y offset. Proof in the block's bytes:
          * the left/top guards fcomp against 0.0f (0x30019727 `left > 0`, 0x300197b0
@@ -145,7 +145,7 @@ WIDE_FLOAT CG_DrawWeapReticle(void)
         WIDE_FLOAT size = weapon->reticleCenterSize;
         float w = (float)((WIDE_FLOAT)cgs.screenXScale * size);
         qhandle_t centerShader =
-            cg_weaponInfos[weaponIndex].reticleCenterShader;
+            cg_weapons[weaponIndex].reticleCenterShader;
         float h = (float)((WIDE_FLOAT)cgs.screenYScale * size);
         /* 0x30019886..0x300198ac stages Y first, then 0x300198b0..0x300198cc
          * computes X. */

@@ -52,8 +52,8 @@
  * at 0x3001c339 dispatches 0/1/2 and treats anything else as an error. */
 enum {
     STEREO_CENTER = 0,  /* mono: no eye separation                                */
-    STEREO_LEFT   = 1,  /* left eye:  origin += (cg_stereoSeparation_vmCvar.value * -0.5) * right */
-    STEREO_RIGHT  = 2   /* right eye: origin += (cg_stereoSeparation_vmCvar.value *  0.5) * right */
+    STEREO_LEFT   = 1,  /* left eye:  origin += (cg_stereoSeparation.value * -0.5) * right */
+    STEREO_RIGHT  = 2   /* right eye: origin += (cg_stereoSeparation.value *  0.5) * right */
 };
 
 /* The fixed loading progress-bar rectangle (virtual 640x480 UI coords), pushed as
@@ -235,10 +235,10 @@ void CG_DrawActive(int32_t stereoView)
             stereoSep = 0.0f;
             break;
         case STEREO_LEFT:                                  /* 0x3001c371 */
-            stereoSep = cg_stereoSeparation_vmCvar.value * -0.5f;       /* FMUL -0.5 (0x3007bf50) */
+            stereoSep = cg_stereoSeparation.value * -0.5f;       /* FMUL -0.5 (0x3007bf50) */
             break;
         case STEREO_RIGHT:                                 /* 0x3001c35f */
-            stereoSep = cg_stereoSeparation_vmCvar.value * 0.5f;        /* FMUL 0.5 (0x3007bce8) */
+            stereoSep = cg_stereoSeparation.value * 0.5f;        /* FMUL 0.5 (0x3007bce8) */
             break;
         default:                                           /* 0x3001c348 */
             /* PUSHing the diagnostic moves the local from pre-push [ESP+8]

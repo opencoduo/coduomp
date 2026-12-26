@@ -16,8 +16,8 @@ enum {
  * writes these tables and only GetNoiseValue reads them. Their relative order
  * differs in the same-module Mac executable, so source ownership is more
  * accurate than preserving either linker's address order. */
-static int32_t noisePermutation[COM_NOISE_TABLE_SIZE];
-static float noiseValues[COM_NOISE_TABLE_SIZE];
+static int32_t s_noise_perm[COM_NOISE_TABLE_SIZE];
+static float s_noise_table[COM_NOISE_TABLE_SIZE];
 
 /* Source: CoDUOMP.exe 0x0050e780..0x0050e7c3.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_0050e780_0050e7c4.mcode.
@@ -27,15 +27,15 @@ static float noiseValues[COM_NOISE_TABLE_SIZE];
 static float GetNoiseValue(int32_t x, int32_t y, int32_t z, int32_t t)
 {
     const int32_t tHash =
-        noisePermutation[t & COM_NOISE_TABLE_MASK];
+        s_noise_perm[t & COM_NOISE_TABLE_MASK];
     const int32_t zHash =
-        noisePermutation[(z + tHash) & COM_NOISE_TABLE_MASK];
+        s_noise_perm[(z + tHash) & COM_NOISE_TABLE_MASK];
     const int32_t yHash =
-        noisePermutation[(y + zHash) & COM_NOISE_TABLE_MASK];
+        s_noise_perm[(y + zHash) & COM_NOISE_TABLE_MASK];
     const int32_t valueIndex =
-        noisePermutation[(x + yHash) & COM_NOISE_TABLE_MASK];
+        s_noise_perm[(x + yHash) & COM_NOISE_TABLE_MASK];
 
-    return noiseValues[valueIndex];
+    return s_noise_table[valueIndex];
 }
 
 /* Source: CoDUOMP.exe 0x0050e7d0..0x0050e82c.
@@ -50,13 +50,13 @@ void Com_NoiseInit(void)
 
     coduo_crt_srand(COM_NOISE_RANDOM_SEED);
     for (int32_t index = 0; index < COM_NOISE_TABLE_SIZE; ++index) {
-        noiseValues[index] = (float)(
+        s_noise_table[index] = (float)(
             (WIDE_FLOAT)coduo_crt_rand() * randomScale * 2.0L - 1.0L);
 
         /* This is rand * 256 / (RAND_MAX + 1), followed by the table mask.
          * The Windows and Mac compilers both reduce it to the proven
          * shift-by-7 result for the 15-bit MSVC random value. */
-        noisePermutation[index] =
+        s_noise_perm[index] =
             (coduo_crt_rand() * COM_NOISE_TABLE_SIZE /
              (COM_NOISE_CRT_RANDOM_MAX + 1)) &
             COM_NOISE_TABLE_MASK;

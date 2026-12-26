@@ -71,7 +71,7 @@ void CG_OwnerDraw(float x, float y, float w, float h,
     (void)alignment;
     (void)special;
 
-    if (cg_drawStatus_vmCvar.integer == 0) {
+    if (cg_drawStatus.integer == 0) {
         return;
     }
 

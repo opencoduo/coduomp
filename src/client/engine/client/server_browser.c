@@ -12,11 +12,11 @@
 #include <string.h>
 
 /* Original Win32 16-entry pending-ping list at 0x04dc4660. */
-cl_ping_t cl_pingList[CL_MAX_PING_REQUESTS];
+cl_ping_t cl_pinglist[CL_MAX_PING_REQUESTS];
 /* Original Win32 16-entry server-status response cache at 0x04df96c0 and its
  * fallback round-robin selector at 0x04ad3d40. */
 cl_server_status_t cl_serverStatusList[CL_SERVER_STATUS_SLOT_COUNT];
-int32_t cl_serverStatusNextSlot;
+int32_t serverStatusCount;
 /* Original server-status resend interval cvar pointer at 0x04e19968. */
 cvar_t *cl_serverStatusResendTime;
 static char cl_serverIPAddress[128];
@@ -576,7 +576,7 @@ void CL_ServerInfoPacket(netadr_t address, msg_t *message,
     for (int32_t index = 0;
          index < CL_MAX_PING_REQUESTS;
          ++index) {
-        cl_ping_t *const candidate = &cl_pingList[index];
+        cl_ping_t *const candidate = &cl_pinglist[index];
         if (candidate->address.port != 0 &&
             candidate->pingMsec == 0 &&
             NET_CompareAdrSigned(
@@ -867,7 +867,7 @@ int32_t CL_GetPingQueueCount(void)
 {
     int32_t count = 0;
     for (int32_t index = 0; index < CL_MAX_PING_REQUESTS; ++index) {
-        if (cl_pingList[index].address.port != 0)
+        if (cl_pinglist[index].address.port != 0)
             ++count;
     }
     return count;
@@ -880,7 +880,7 @@ int32_t CL_GetPingQueueCount(void)
 void CL_ClearPing(int32_t pingIndex)
 {
     if (pingIndex >= 0 && pingIndex < CL_MAX_PING_REQUESTS)
-        cl_pingList[pingIndex].address.port = 0;
+        cl_pinglist[pingIndex].address.port = 0;
 }
 
 /* Source: CoDUOMP.exe 0x004167b0..0x004167e1.
@@ -895,7 +895,7 @@ void CL_GetPingInfo(int32_t pingIndex, char *buffer, int32_t bufferSize)
     if ((uint32_t)pingIndex >= CL_MAX_PING_REQUESTS)
         return;
 
-    const cl_ping_t *ping = &cl_pingList[pingIndex];
+    const cl_ping_t *ping = &cl_pinglist[pingIndex];
     if (ping->address.port == 0)
         return;
 
@@ -920,7 +920,7 @@ cl_ping_t *CL_GetFreePing(void)
     const int32_t now = (int32_t)Sys_Milliseconds();
 
     for (int32_t index = 0; index < CL_MAX_PING_REQUESTS; ++index) {
-        cl_ping_t *ping = &cl_pingList[index];
+        cl_ping_t *ping = &cl_pinglist[index];
         if (ping->address.port == 0) {
             ping->address.port = 0;
             return ping;
@@ -934,13 +934,13 @@ cl_ping_t *CL_GetFreePing(void)
         }
     }
 
-    cl_ping_t *oldestPing = &cl_pingList[0];
+    cl_ping_t *oldestPing = &cl_pinglist[0];
     int32_t oldestAge = INT32_MIN;
     for (int32_t index = 0; index < CL_MAX_PING_REQUESTS; ++index) {
-        const int32_t age = now - cl_pingList[index].requestStartTime;
+        const int32_t age = now - cl_pinglist[index].requestStartTime;
         if (age > oldestAge) {
             oldestAge = age;
-            oldestPing = &cl_pingList[index];
+            oldestPing = &cl_pinglist[index];
         }
     }
 
@@ -991,7 +991,7 @@ void CL_GetPing(int32_t pingIndex, char *address, int32_t addressSize,
         return;
     }
 
-    cl_ping_t *ping = &cl_pingList[pingIndex];
+    cl_ping_t *ping = &cl_pinglist[pingIndex];
 
     if (ping->address.port == 0)
         return;
@@ -1036,7 +1036,7 @@ void CL_UpdateServerInfo(int32_t pingIndex)
     if ((uint32_t)pingIndex >= CL_MAX_PING_REQUESTS)
         return;
 
-    const cl_ping_t *ping = &cl_pingList[pingIndex];
+    const cl_ping_t *ping = &cl_pinglist[pingIndex];
     if (ping->address.port == 0)
         return;
 
@@ -1095,10 +1095,10 @@ qboolean CL_UpdateDirtyPings(lan_server_source_t source)
             int32_t pingIndex;
             for (pingIndex = 0; pingIndex < CL_MAX_PING_REQUESTS;
                  ++pingIndex) {
-                if (cl_pingList[pingIndex].address.port != 0 &&
+                if (cl_pinglist[pingIndex].address.port != 0 &&
                     NET_CompareAdrSigned(
                         &server->address,
-                        &cl_pingList[pingIndex].address) == 0) {
+                        &cl_pinglist[pingIndex].address) == 0) {
                     break;
                 }
             }
@@ -1108,11 +1108,11 @@ qboolean CL_UpdateDirtyPings(lan_server_source_t source)
             stillUpdating = qtrue;
             for (pingIndex = 0; pingIndex < CL_MAX_PING_REQUESTS;
                  ++pingIndex) {
-                if (cl_pingList[pingIndex].address.port == 0)
+                if (cl_pinglist[pingIndex].address.port == 0)
                     break;
             }
 
-            cl_ping_t *ping = &cl_pingList[pingIndex];
+            cl_ping_t *ping = &cl_pinglist[pingIndex];
             ping->address = server->address;
             ping->requestStartTime = (int32_t)Sys_Milliseconds();
             ping->pingMsec = 0;
@@ -1126,14 +1126,14 @@ qboolean CL_UpdateDirtyPings(lan_server_source_t source)
 
     for (int32_t pingIndex = 0; pingIndex < CL_MAX_PING_REQUESTS;
          ++pingIndex) {
-        if (cl_pingList[pingIndex].address.port == 0)
+        if (cl_pinglist[pingIndex].address.port == 0)
             continue;
 
         char address[CL_PING_INFO_SIZE];
         int32_t pingTime;
         CL_GetPing(pingIndex, address, (int32_t)sizeof(address), &pingTime);
         if (pingTime != 0) {
-            cl_pingList[pingIndex].address.port = 0;
+            cl_pinglist[pingIndex].address.port = 0;
             stillUpdating = qtrue;
         }
     }
@@ -1173,8 +1173,8 @@ cl_server_status_t *CL_GetServerStatus(netadr_t address)
     }
 
     if (oldestIndex == -1) {
-        ++cl_serverStatusNextSlot;
-        oldestIndex = cl_serverStatusNextSlot &
+        ++serverStatusCount;
+        oldestIndex = serverStatusCount &
                       (CL_SERVER_STATUS_SLOT_COUNT - 1);
     }
     return &cl_serverStatusList[oldestIndex];
@@ -1609,7 +1609,7 @@ void LAN_ResetPings(lan_server_source_t source)
      * to requests sent before the reset still fill in the refreshed list
      * with stale times. */
     for (int32_t pingIndex = 0; pingIndex < CL_MAX_PING_REQUESTS; ++pingIndex) {
-        cl_pingList[pingIndex].address.port = 0;
+        cl_pinglist[pingIndex].address.port = 0;
     }
 
 

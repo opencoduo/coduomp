@@ -63,7 +63,7 @@ void Com_ErrorCleanup(void)
         }
     } else if (com_recoverableErrorCode == ERR_NEED_CD) {
         Com_Shutdown("EXE_SERVERDIDNTHAVECD");
-        if (cl_running == NULL || cl_running->integer == 0) {
+        if (com_cl_running == NULL || com_cl_running->integer == 0) {
             Com_Printf("Server didn't have CD\n");
         } else {
             com_errorEntered = qfalse;

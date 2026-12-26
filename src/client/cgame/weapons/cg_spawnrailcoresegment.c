@@ -26,10 +26,10 @@ void CG_RailTrail2(const vec3_t start, const vec3_t end,
 {
     localEntity_t *le;
 
-    /* 300430a1 MOV EAX,[cg_railTrailTime_vmCvar.integer]; 300430ae CMP EAX,ESI(=0);
+    /* 300430a1 MOV EAX,[cg_railTrailTime.integer]; 300430ae CMP EAX,ESI(=0);
      * 300430b0 JLE 0x30043188 — skip entirely when the lifetime is <= 0.
      * Read as a signed int; ESI is xor'd to 0 at 0x300430ac and reused below. */
-    if ((int32_t)cg_railTrailTime_vmCvar.integer <= 0) {
+    if ((int32_t)cg_railTrailTime.integer <= 0) {
         return;
     }
 
@@ -41,17 +41,17 @@ void CG_RailTrail2(const vec3_t start, const vec3_t end,
      * handler (CG_AddFadeRGB) ages this segment out by its remaining-life fraction. */
     le->leType = LE_FADE_RGB;
 
-    /* 300430be MOV ECX,[cg_railTrailTime_vmCvar.integer]; 300430c4 MOV EDX,[cg.time];
+    /* 300430be MOV ECX,[cg_railTrailTime.integer]; 300430c4 MOV EDX,[cg.time];
      * 300430ca ADD EDX,ECX; 300430cc MOV [EAX+0x10],EDX:
-     * le->endTime = cg.time + cg_railTrailTime_vmCvar.integer. */
-    le->endTime = coduo_wrap_add_i32(cg.time, cg_railTrailTime_vmCvar.integer);
+     * le->endTime = cg.time + cg_railTrailTime.integer. */
+    le->endTime = coduo_wrap_add_i32(cg.time, cg_railTrailTime.integer);
 
-    /* 300430cf FILD [cg_railTrailTime_vmCvar.integer]; 300430d5 FSTP [ESP+8] (spill to float);
+    /* 300430cf FILD [cg_railTrailTime.integer]; 300430d5 FSTP [ESP+8] (spill to float);
      * 300430d9 FLD [0x3007bce0](=1.0f); 300430df FDIV [ESP+8];
-     * 300430e3 FSTP [EAX+0x14]: le->lifeRate = 1.0f / (float)cg_railTrailTime_vmCvar.integer.
+     * 300430e3 FSTP [EAX+0x14]: le->lifeRate = 1.0f / (float)cg_railTrailTime.integer.
      * The x87 divide operates on the float-rounded lifetime (FILD -> FSTP dword). */
     float lifetime = (float)coduo_int32_from_bits(
-        (uint32_t)cg_railTrailTime_vmCvar.integer);
+        (uint32_t)cg_railTrailTime.integer);
     le->lifeRate = (float)(1.0L / (WIDE_FLOAT)lifetime);
 
     /* 300430ec MOV [EAX+0x50],0x7: le->refEntity.reType = RT_RAIL_CORE. */

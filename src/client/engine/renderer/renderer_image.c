@@ -33,7 +33,7 @@ enum {
     /* A registered cvar starts at modification count 1; a change raises it. */
     R_DLIGHT_CVAR_INITIAL_MODIFICATION_COUNT = 1,
     /* Original storage 0x038878c0..0x038879bf: 32 eight-byte i386 allocation
-     * records. The following 0x100 bytes belong to rendererGammaTable; the
+     * records. The following 0x100 bytes belong to s_gammatable; the
      * active allocation count is discontiguous at 0x0389fec0. */
     R_MAX_IMAGE_ALLOCATIONS = 32
 };
@@ -1213,14 +1213,14 @@ void R_LightScaleTexture(uint8_t *pixels, int32_t width, int32_t height,
     if (format != GL_RGBA)
         return;
     if (!onlyGamma)
-        firstTable = rendererIntensityTable;
+        firstTable = s_intensitytable;
 
     if (coduomp_gamma_output_available() != qfalse) {
         if (noOverbright)
             secondTable = rendererInverseOverbrightTable;
     } else {
         secondTable = noOverbright
-            ? rendererGammaTable : rendererGammaOverbrightTable;
+            ? s_gammatable : rendererGammaOverbrightTable;
     }
 
     if (firstTable == NULL && secondTable == NULL)

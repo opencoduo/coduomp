@@ -35,12 +35,12 @@ void Item_SetupKeywordHash(void)
 {
     keywordHash_t *keyword;
 
-    memset(itemKeywordHashTable, 0, sizeof(itemKeywordHashTable));
+    memset(itemParseKeywordHash, 0, sizeof(itemParseKeywordHash));
     for (keyword = itemParseKeywords; keyword->keyword != NULL; ++keyword) {
         const int32_t hash = KeywordHash_Key(keyword->keyword);
 
-        keyword->next = itemKeywordHashTable[hash];
-        itemKeywordHashTable[hash] = keyword;
+        keyword->next = itemParseKeywordHash[hash];
+        itemParseKeywordHash[hash] = keyword;
     }
 }
 
@@ -48,12 +48,12 @@ void Menu_SetupKeywordHash(void)
 {
     menuKeywordHash_t *keyword;
 
-    memset(menuKeywordHashTable, 0, sizeof(menuKeywordHashTable));
+    memset(menuParseKeywordHash, 0, sizeof(menuParseKeywordHash));
     for (keyword = menuParseKeywords; keyword->keyword != NULL; ++keyword) {
         const int32_t hash = KeywordHash_Key(keyword->keyword);
 
-        keyword->next = menuKeywordHashTable[hash];
-        menuKeywordHashTable[hash] = keyword;
+        keyword->next = menuParseKeywordHash[hash];
+        menuParseKeywordHash[hash] = keyword;
     }
 }
 
@@ -72,7 +72,7 @@ qboolean Item_Parse(int32_t sourceHandle, itemDef_t *item)
             return qtrue;
         }
 
-        keyword = itemKeywordHashTable[KeywordHash_Key(token.string)];
+        keyword = itemParseKeywordHash[KeywordHash_Key(token.string)];
         while (keyword != NULL && keyword->keyword != NULL &&
                Q_stricmpn(token.string, keyword->keyword,
                           UI_KEYWORD_COMPARE_LIMIT) != 0) {
@@ -116,7 +116,7 @@ qboolean Menu_Parse(int32_t sourceHandle, menuDef_t *menu)
             return qtrue;
         }
 
-        keyword = menuKeywordHashTable[KeywordHash_Key(token.string)];
+        keyword = menuParseKeywordHash[KeywordHash_Key(token.string)];
         while (keyword != NULL && keyword->keyword != NULL &&
                Q_stricmpn(token.string, keyword->keyword,
                           UI_KEYWORD_COMPARE_LIMIT) != 0) {

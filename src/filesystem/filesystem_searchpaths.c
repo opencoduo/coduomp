@@ -191,8 +191,8 @@ void FS_AddGameDirectory(const char *base, const char *game,
         if (FS_DirectoryHasNonDotEntries(directoryPath) == qfalse)
             return;
     } else {
-        Q_strncpyz(fs_currentGameDir, gameName,
-                   sizeof(fs_currentGameDir));
+        Q_strncpyz(fs_gamedir, gameName,
+                   sizeof(fs_gamedir));
     }
 
     searchpath_t *const searchpath =

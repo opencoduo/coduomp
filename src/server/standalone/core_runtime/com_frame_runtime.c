@@ -99,12 +99,12 @@ void Com_Frame(void)
         Com_Printf("frame:%i all:%3i sv:%3i ev:%3i cl:%3i gm:%3i rf:%3i "
                    "bk:%3i\n",
                    com_frameNumber, frameEndTime - eventTime,
-                   (serverTime - eventTime) - com_timeGame,
+                   (serverTime - eventTime) - time_game,
                    ((eventTime - frameStartTime) + clientStartTime) -
                        serverTime,
                    (frameEndTime - clientStartTime) -
-                       (com_timeFrontend + com_timeBackend),
-                   com_timeGame, com_timeFrontend, com_timeBackend);
+                       (time_frontend + time_backend),
+                   time_game, time_frontend, time_backend);
     }
 
     ++com_frameNumber;

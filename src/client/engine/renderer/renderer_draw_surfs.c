@@ -786,15 +786,15 @@ void R_AddDrawSurfCmd(drawSurf_t *drawSurfs, int32_t drawSurfCount)
 {
     drawSurfsCommand_t *command;
     const uint32_t newCommandUsed =
-        (uint32_t)rendererBackendData->commandUsed +
+        (uint32_t)backEndData->commandUsed +
         (uint32_t)sizeof(*command);
 
     if (newCommandUsed > R_COMMAND_BUFFER_USABLE_BYTES)
         return;
 
-    command = (drawSurfsCommand_t *)&rendererBackendData->commandBuffer[
-        rendererBackendData->commandUsed];
-    rendererBackendData->commandUsed = (int32_t)newCommandUsed;
+    command = (drawSurfsCommand_t *)&backEndData->commandBuffer[
+        backEndData->commandUsed];
+    backEndData->commandUsed = (int32_t)newCommandUsed;
 
     command->drawSurfs = drawSurfs;
     command->commandId = RC_DRAW_SURFS;

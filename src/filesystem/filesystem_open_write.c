@@ -27,7 +27,7 @@ int32_t FS_FOpenFileWrite(const char *qpath)
     fileHandle->zipArchive = NULL;
     FS_BuildOSPath(
         filesystem_compat_state_root(fs_homepath->string),
-        fs_currentGameDir, qpath, osPath);
+        fs_gamedir, qpath, osPath);
 
     if (fs_debug->integer != 0)
         Com_Printf("FS_FOpenFileWrite: %s\n", osPath);
@@ -58,7 +58,7 @@ int32_t FS_FOpenTextFileWrite(const char *qpath)
     fileHandle->zipArchive = NULL;
     FS_BuildOSPath(
         filesystem_compat_state_root(fs_homepath->string),
-        fs_currentGameDir, qpath, osPath);
+        fs_gamedir, qpath, osPath);
 
     if (fs_debug->integer != 0)
         Com_Printf("FS_FOpenFileWrite: %s\n", osPath);
@@ -90,7 +90,7 @@ int32_t FS_FOpenFileAppend(const char *qpath)
     Q_strncpyz(fileHandle->name, qpath, FS_HANDLE_NAME_SIZE);
     FS_BuildOSPath(
         filesystem_compat_state_root(fs_homepath->string),
-        fs_currentGameDir, qpath, osPath);
+        fs_gamedir, qpath, osPath);
 
     if (fs_debug->integer != 0)
         Com_Printf("FS_FOpenFileAppend: %s\n", osPath);
@@ -105,7 +105,7 @@ int32_t FS_FOpenFileAppend(const char *qpath)
 
 /* Source: CoDUOMP.exe 0x0043f470..0x0043f588. Name and root-path behavior:
  * exact same-module Mac symbol FS_SV_FOpenFileWrite. The Linux dedicated body
- * agrees: this variant writes below fs_homepath, not fs_currentGameDir. */
+ * agrees: this variant writes below fs_homepath, not fs_gamedir. */
 int32_t FS_SV_FOpenFileWrite(const char *qpath)
 {
     return coduomp_fs_root_fopen_file_write(fs_homepath->string, qpath);

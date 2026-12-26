@@ -34,7 +34,7 @@ renderer_wgl_device_context_t rendererWin32DeviceContext;
 
 /* Original 0x0389f6e0..0x0389fce0. GLimp_InitGamma captures the desktop
  * device's ramp here so the platform shutdown path can restore it. */
-uint16_t rendererOriginalGammaRamp
+uint16_t s_oldHardwareGamma
     [GLIMP_GAMMA_CHANNEL_COUNT][GLIMP_GAMMA_ENTRY_COUNT];
 
 #if !defined(_WIN32)
@@ -159,26 +159,26 @@ void GLimp_InitGamma(void)
     HWND desktopWindow = GetDesktopWindow();
     HDC desktopDeviceContext = GetDC(desktopWindow);
     glConfig.deviceSupportsGamma = GetDeviceGammaRamp(
-        desktopDeviceContext, rendererOriginalGammaRamp);
+        desktopDeviceContext, s_oldHardwareGamma);
     ReleaseDC(desktopWindow, desktopDeviceContext);
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: SDL supplies the native display/window
      * boundary corresponding to the original desktop-device gamma calls. */
     glConfig.deviceSupportsGamma = coduomp_sdl_get_window_gamma_ramp(
-        rendererOriginalGammaRamp[0],
-        rendererOriginalGammaRamp[1],
-        rendererOriginalGammaRamp[2]);
+        s_oldHardwareGamma[0],
+        s_oldHardwareGamma[1],
+        s_oldHardwareGamma[2]);
 #endif
 
     if (glConfig.deviceSupportsGamma == qfalse)
         return;
 
-    if ((uint8_t)(rendererOriginalGammaRamp[0][255] >> 8) <=
-            (uint8_t)(rendererOriginalGammaRamp[0][0] >> 8) ||
-        (uint8_t)(rendererOriginalGammaRamp[1][255] >> 8) <=
-            (uint8_t)(rendererOriginalGammaRamp[1][0] >> 8) ||
-        (uint8_t)(rendererOriginalGammaRamp[2][255] >> 8) <=
-            (uint8_t)(rendererOriginalGammaRamp[2][0] >> 8)) {
+    if ((uint8_t)(s_oldHardwareGamma[0][255] >> 8) <=
+            (uint8_t)(s_oldHardwareGamma[0][0] >> 8) ||
+        (uint8_t)(s_oldHardwareGamma[1][255] >> 8) <=
+            (uint8_t)(s_oldHardwareGamma[1][0] >> 8) ||
+        (uint8_t)(s_oldHardwareGamma[2][255] >> 8) <=
+            (uint8_t)(s_oldHardwareGamma[2][0] >> 8)) {
         glConfig.deviceSupportsGamma = qfalse;
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: device has broken gamma support, generated "
@@ -188,7 +188,7 @@ void GLimp_InitGamma(void)
     /* Some drivers report a saturated restoration ramp. The PE tests the
      * high byte of channel 0, entry 181 and replaces entries 0..254 with the
      * exact linear values below, deliberately retaining entry 255. */
-    if ((uint8_t)(rendererOriginalGammaRamp[0][181] >> 8) == 255) {
+    if ((uint8_t)(s_oldHardwareGamma[0][181] >> 8) == 255) {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: suspicious gamma tables, using linear ramp for "
                   "restoration\n");
@@ -196,7 +196,7 @@ void GLimp_InitGamma(void)
             const uint16_t linearValue = (uint16_t)(entry << 8);
             for (int32_t channel = 0;
                  channel < GLIMP_GAMMA_CHANNEL_COUNT; ++channel) {
-                rendererOriginalGammaRamp[channel][entry] = linearValue;
+                s_oldHardwareGamma[channel][entry] = linearValue;
             }
         }
     }
@@ -309,9 +309,9 @@ void coduomp_gamma_window_focus_changed(qboolean active)
             coduompCurrentGammaRamp[2]);
     } else {
         (void)coduomp_sdl_set_window_gamma_ramp(
-            rendererOriginalGammaRamp[0],
-            rendererOriginalGammaRamp[1],
-            rendererOriginalGammaRamp[2]);
+            s_oldHardwareGamma[0],
+            s_oldHardwareGamma[1],
+            s_oldHardwareGamma[2]);
     }
 }
 #endif
@@ -329,14 +329,14 @@ void GLimp_RestoreGamma(void)
 #if defined(_WIN32)
     HWND desktopWindow = GetDesktopWindow();
     HDC desktopDeviceContext = GetDC(desktopWindow);
-    SetDeviceGammaRamp(desktopDeviceContext, rendererOriginalGammaRamp);
+    SetDeviceGammaRamp(desktopDeviceContext, s_oldHardwareGamma);
     ReleaseDC(GetDesktopWindow(), desktopDeviceContext);
 #else
     /* NOT_FROM_ORIGINAL_SOURCE: restore the ramp captured before the native
      * renderer installed its game-specific gamma mapping. */
     (void)coduomp_sdl_set_window_gamma_ramp(
-        rendererOriginalGammaRamp[0],
-        rendererOriginalGammaRamp[1],
-        rendererOriginalGammaRamp[2]);
+        s_oldHardwareGamma[0],
+        s_oldHardwareGamma[1],
+        s_oldHardwareGamma[2]);
 #endif
 }

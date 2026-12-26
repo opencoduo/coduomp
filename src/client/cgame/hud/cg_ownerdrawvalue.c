@@ -77,12 +77,12 @@ float CG_GetValue(int32_t ownerDraw, int32_t colorRangeType)
         return (float)cgs.scores2;
 
     case CG_ODV_ITERATED_HUD_VALUE:
-        if (cg_currentSelectedPlayer_vmCvar.integer < 0 || cg_currentSelectedPlayer_vmCvar.integer >= cg_hudEmitCount) {
-            cg_currentSelectedPlayer_vmCvar.integer = 0;
+        if (cg_currentSelectedPlayer.integer < 0 || cg_currentSelectedPlayer.integer >= cg_hudEmitCount) {
+            cg_currentSelectedPlayer.integer = 0;
         }
         int32_t selectedClient = cgame_compat_read_target_i32_index(
             cg_hudEmitClientTable,
-            cg_currentSelectedPlayer_vmCvar.integer);
+            cg_currentSelectedPlayer.integer);
         clientInfo_t *state = cgame_compat_unchecked_clientinfo(
             &bgs.clientinfo[0], selectedClient);
         /* NOT_FROM_ORIGINAL_SOURCE: preserve this recovered boundary's validated input, state, and compatibility invariants. */

@@ -32,7 +32,7 @@ void CG_Init(int32_t serverMessageNum, int32_t serverCommandSequence,
     memset(&cgs, 0, sizeof(cgs));
     memset(&cg, 0, sizeof(cg));
     memset(cg_entities, 0, sizeof(cg_entities));
-    memset(cg_weaponInfos, 0, sizeof(cg_weaponInfos));
+    memset(cg_weapons, 0, sizeof(cg_weapons));
     memset(cg_items, 0, sizeof(cg_items));
     memset(&bgs, 0, sizeof(bgs));
 

@@ -32,7 +32,7 @@ void CG_RegisterWeapon(int weaponIndex)
     }
 
     weapon = bg_weaponInfos[weaponIndex];
-    weaponInfo = &cg_weaponInfos[weaponIndex];
+    weaponInfo = &cg_weapons[weaponIndex];
     if (weaponInfo->registered != 0) {
         return;
     }

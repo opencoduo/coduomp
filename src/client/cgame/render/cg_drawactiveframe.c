@@ -240,7 +240,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView,
     trap_MSS_SetListener(cg.snap->ps.psClientNum, cg.refdef.vieworg, cg.refdef.viewaxis);
     trap_MSS_UpdateLoopingSounds();
 
-    if (cg_stats_vmCvar.integer != qfalse) {
+    if (cg_stats.integer != qfalse) {
         CG_Printf(cg_clientFrameDiagnostic, cg.clientFrame);
     }
 }

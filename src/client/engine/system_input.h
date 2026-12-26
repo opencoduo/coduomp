@@ -15,9 +15,9 @@ extern cvar_t *in_midichannel; /* original 0x048a5488 */
 extern cvar_t *in_mididevice; /* original 0x048a54a0 */
 extern cvar_t *in_joystick; /* original 0x048a548c */
 extern cvar_t *in_joyBallScale; /* original 0x048a5494 */
-extern cvar_t *in_debugjoystick; /* original 0x048a5490 */
+extern cvar_t *in_debugJoystick; /* original 0x048a5490 */
 extern cvar_t *joy_threshold; /* original 0x048a549c */
-extern qboolean sysInputAppActive; /* original 0x048a54a8 */
+extern qboolean in_appactive; /* original 0x048a54a8 */
 
 void IN_ActivateMouse(void);
 void IN_DeactivateMouse(void);

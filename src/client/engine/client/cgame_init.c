@@ -21,8 +21,8 @@ enum {
     CL_HUNK_USAGE_LINE_SIZE = 256
 };
 
-/* Registered as "sv_running"; original Win32 pointer is at 0x04927ed4. */
-cvar_t *sv_running;
+/* Registered as "com_sv_running"; original Win32 pointer is at 0x04927ed4. */
+cvar_t *com_sv_running;
 
 /* Source: CoDUOMP.exe 0x004019a0..0x00401b36.
  * Evidence: coduomp/mcode/CoDUOMP/FUN_004019a0_00401b37.mcode.
@@ -73,7 +73,7 @@ void CL_CM_LoadMap(const char *mapBspPath)
 {
     int32_t checksum;
 
-    if (sv_running->integer == 0)
+    if (com_sv_running->integer == 0)
         CL_SetExpectedHunkUsage(mapBspPath);
     CM_LoadMap(mapBspPath, qtrue, &checksum);
 }
@@ -99,11 +99,11 @@ void CL_InitRenderer(void)
 
     con_fieldWidthPixels =
         cls.rendererConfig.vidWidth - CL_CONSOLE_HORIZONTAL_MARGIN;
-    con_inputField.widthInPixels = con_fieldWidthPixels;
-    con_inputField.charWidth = con_fieldCharWidth;
-    con_inputField.charHeight = con_fieldCharHeight;
+    g_consoleField.widthInPixels = con_fieldWidthPixels;
+    g_consoleField.charWidth = con_fieldCharWidth;
+    g_consoleField.charHeight = con_fieldCharHeight;
     StatMon_Reset();
-    con_inputField.fixedSize = qtrue;
+    g_consoleField.fixedSize = qtrue;
 }
 
 /* Source: CoDUOMP.exe 0x00401e50..0x00401f2e.
@@ -260,15 +260,15 @@ void CL_ShutdownCGame(void)
     Com_UnloadSoundAliases(SND_ALIAS_BANK_CGAME);
     cls.keyCatchers &= ~KEYCATCH_CGAME;
 
-    if (coduo_cgameVm == NULL) {
+    if (cgvm == NULL) {
         return;
     }
 
     (void)VM_Call(
-        coduo_cgameVm, CGVM_SHUTDOWN,
+        cgvm, CGVM_SHUTDOWN,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    VM_Free(coduo_cgameVm);
-    coduo_cgameVm = NULL;
+    VM_Free(cgvm);
+    cgvm = NULL;
 }
 
 /* Source: CoDUOMP.exe 0x00405310..0x00405500.
@@ -279,7 +279,7 @@ void CL_InitCGame(void)
 {
     const uint32_t startTime = Sys_Milliseconds();
 
-    if (sv_running->integer == 0) {
+    if (com_sv_running->integer == 0) {
         Com_InitDObj();
     }
     XAnimSetUser(XANIM_USER_CLIENT);
@@ -291,13 +291,13 @@ void CL_InitCGame(void)
     Com_sprintf(cl.mapBspName, sizeof(cl.mapBspName),
                 "maps/mp/%s.bsp", mapName);
 
-    coduo_cgameVm = VM_Create("cgame", CL_CgameSystemCalls);
-    if (coduo_cgameVm == NULL) {
+    cgvm = VM_Create("cgame", CL_CgameSystemCalls);
+    if (cgvm == NULL) {
         Com_Error(ERR_DROP, "\x15VM_Create on cgame failed");
     }
 
     intptr_t apiVersion = VM_Call(
-        coduo_cgameVm, CGVM_GET_API_VERSION,
+        cgvm, CGVM_GET_API_VERSION,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (apiVersion != CGVM_API_VERSION) {
         Com_Error(ERR_FATAL,
@@ -307,12 +307,12 @@ void CL_InitCGame(void)
 
     cls.state = CA_LOADING;
     (void)VM_Call(
-        coduo_cgameVm, CGVM_SCRIPT_FAR_HOOK,
+        cgvm, CGVM_SCRIPT_FAR_HOOK,
         (intptr_t)Scr_NearHook(NULL),
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     (void)VM_Call(
-        coduo_cgameVm, CGVM_INIT,
+        cgvm, CGVM_INIT,
         clc.serverMessageSequence, clc.lastExecutedServerCommand,
         clc.clientNum,
         0, 0, 0, 0, 0, 0, 0, 0, 0);

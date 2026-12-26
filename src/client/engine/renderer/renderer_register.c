@@ -43,7 +43,7 @@ cvar_t *r_skip_auto_config;
 cvar_t *r_picmip;
 cvar_t *r_picmip2;
 cvar_t *r_colorMipLevels;
-cvar_t *r_detailtextures;
+cvar_t *r_detailTextures;
 cvar_t *r_texturebits;
 cvar_t *r_colorbits;
 cvar_t *r_stencilbits;
@@ -57,7 +57,7 @@ cvar_t *r_customheight;
 cvar_t *r_customaspect;
 cvar_t *r_simpleMipMaps;
 cvar_t *r_weightMipMaps;
-cvar_t *r_uifullscreen;
+cvar_t *r_uiFullScreen;
 cvar_t *r_displayRefresh;
 cvar_t *r_fullbright;
 cvar_t *r_intensity;
@@ -130,8 +130,8 @@ cvar_t *r_showsurfcounts;
 cvar_t *r_showsky;
 cvar_t *r_shownormals;
 cvar_t *r_clear;
-cvar_t *r_polygonOffsetFactor;
-cvar_t *r_polygonOffsetUnits;
+cvar_t *r_offsetFactor;
+cvar_t *r_offsetUnits;
 cvar_t *r_drawBuffer;
 cvar_t *r_lockpvs;
 cvar_t *r_noportals;
@@ -269,7 +269,7 @@ void R_Register(void)
     AssertCvarRange(r_picmip, 0.0f, 3.0f, qtrue);
     AssertCvarRange(r_picmip2, 0.0f, 3.0f, qtrue);
 
-    r_detailtextures = ri.Cvar_Get(
+    r_detailTextures = ri.Cvar_Get(
         "r_detailtextures", "1", CVAR_ARCHIVE | CVAR_LATCH);
     r_texturebits = ri.Cvar_Get(
         "r_texturebits", "0", CVAR_ARCHIVE | CVAR_LATCH);
@@ -296,7 +296,7 @@ void R_Register(void)
         "r_simpleMipMaps", "1", CVAR_ARCHIVE | CVAR_LATCH);
     r_weightMipMaps =
         ri.Cvar_Get("r_weightMipMaps", "0", CVAR_LATCH);
-    r_uifullscreen = ri.Cvar_Get("r_uifullscreen", "0", CVAR_NONE);
+    r_uiFullScreen = ri.Cvar_Get("r_uifullscreen", "0", CVAR_NONE);
     r_displayRefresh =
         ri.Cvar_Get("r_displayRefresh", "0", CVAR_LATCH);
     AssertCvarRange(r_displayRefresh, 0.0f, 200.0f, qtrue);
@@ -401,9 +401,9 @@ void R_Register(void)
     r_showsky = ri.Cvar_Get("r_showsky", "0", CVAR_CHEAT);
     r_shownormals = ri.Cvar_Get("r_shownormals", "", CVAR_CHEAT);
     r_clear = ri.Cvar_Get("r_clear", "0", CVAR_CHEAT);
-    r_polygonOffsetFactor =
+    r_offsetFactor =
         ri.Cvar_Get("r_offsetfactor", "-1", CVAR_CHEAT);
-    r_polygonOffsetUnits =
+    r_offsetUnits =
         ri.Cvar_Get("r_offsetunits", "-2", CVAR_CHEAT);
     r_drawBuffer = ri.Cvar_Get("r_drawBuffer", "GL_BACK", CVAR_CHEAT);
     r_lockpvs = ri.Cvar_Get("r_lockpvs", "0", CVAR_CHEAT);

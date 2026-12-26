@@ -41,7 +41,7 @@ void Con_DrawInput(void)
 
     rendererExports.SetColor(con_miniconColor);
     SCR_DrawSmallChar((int32_t)con.xAdjust, y, ']');
-    Field_Draw(&con_inputField,
+    Field_Draw(&g_consoleField,
                (int32_t)con.xAdjust + CON_SMALL_CHAR_WIDTH, y);
 }
 

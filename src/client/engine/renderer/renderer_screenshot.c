@@ -100,7 +100,7 @@ _Static_assert(sizeof(renderer_jpeg_destination_t) == 0x1c,
 
 /* Original 0x0388bed0. jpeg_finish_compress invokes JpegTermDestination before
  * SaveJPG passes the completed byte count to FS_WriteFile. */
-static uint32_t rendererJpegOutputSize;
+static uint32_t hackSize;
 
 /* NOT_FROM_ORIGINAL_SOURCE_STORAGE: records exhaustion of SaveJPG's fixed
  * destination so the callback can provide a safe discard sink and the caller
@@ -140,7 +140,7 @@ static void JpegTermDestination(j_compress_ptr compressor)
     const renderer_jpeg_destination_t *destination =
         (const renderer_jpeg_destination_t *)compressor->dest;
 
-    rendererJpegOutputSize =
+    hackSize =
         (uint32_t)(destination->capacity -
                    destination->callbacks.free_in_buffer);
 }
@@ -1027,7 +1027,7 @@ void SaveJPG(const char *fileName, int32_t quality,
     jpeg_finish_compress(&compressor);
     if (coduompJpegOutputOverflowed == qfalse) {
         ri.FS_WriteFile(fileName, outputBuffer,
-                        (int32_t)rendererJpegOutputSize);
+                        (int32_t)hackSize);
     } else {
         ri.Printf(R_PRINT_WARNING,
                   "WARNING: JPEG output for '%s' exceeded its buffer\n",
