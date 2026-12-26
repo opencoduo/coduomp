@@ -26,17 +26,17 @@ void UI_DrawGLInfo(const rectDef_t *rect, int32_t font, float scale, const vec4_
     float y;
     char *cursor;
 
-    trap_R_Text_Paint(rect->x + UI_GL_INFO_X_INSET, rect->y, font, scale, color, va("VENDOR: %s", uiInfo.context.glConfig.vendorString), UI_GL_INFO_TEXT_STYLE, UI_GL_INFO_HEADER_LIMIT, textStyle);
+    trap_R_Text_Paint(rect->x + UI_GL_INFO_X_INSET, rect->y, font, scale, color, va("VENDOR: %s", uiInfo.uiDC.glConfig.vendorString), UI_GL_INFO_TEXT_STYLE, UI_GL_INFO_HEADER_LIMIT, textStyle);
     trap_R_Text_Paint(rect->x + UI_GL_INFO_X_INSET, rect->y + UI_GL_INFO_VERSION_Y, font, scale, color,
-                      va("VERSION: %s: %s", uiInfo.context.glConfig.versionString, uiInfo.context.glConfig.rendererString),
+                      va("VERSION: %s: %s", uiInfo.uiDC.glConfig.versionString, uiInfo.uiDC.glConfig.rendererString),
                       UI_GL_INFO_TEXT_STYLE, UI_GL_INFO_HEADER_LIMIT, textStyle);
     trap_R_Text_Paint(rect->x + UI_GL_INFO_X_INSET, rect->y + UI_GL_INFO_PIXEL_FORMAT_Y, font, scale, color,
-                      va("PIXELFORMAT: color(%d-bits) Z(%d-bits) stencil(%d-bits)", uiInfo.context.glConfig.colorBits,
-                         uiInfo.context.glConfig.depthBits, uiInfo.context.glConfig.stencilBits),
+                      va("PIXELFORMAT: color(%d-bits) Z(%d-bits) stencil(%d-bits)", uiInfo.uiDC.glConfig.colorBits,
+                         uiInfo.uiDC.glConfig.depthBits, uiInfo.uiDC.glConfig.stencilBits),
                       UI_GL_INFO_TEXT_STYLE, UI_GL_INFO_HEADER_LIMIT, textStyle);
 
     /* strncpy(dst, src, 0xfff) + dst[0xfff] = 0: 4095 characters survive. */
-    Q_strncpyz(extensions, uiInfo.context.glConfig.extensionsString, UI_GL_INFO_EXTENSION_BUFFER_SIZE);
+    Q_strncpyz(extensions, uiInfo.uiDC.glConfig.extensionsString, UI_GL_INFO_EXTENSION_BUFFER_SIZE);
     cursor = extensions;
     y = rect->y + UI_GL_INFO_EXTENSIONS_Y;
     wordCount = 0;

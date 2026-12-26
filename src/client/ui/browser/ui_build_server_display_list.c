@@ -24,7 +24,7 @@ void UI_BuildServerDisplayList(int32_t force)
     int32_t server;
 
     if (force == 0 &&
-        uiInfo.context.realTime <= ui_nextDisplayRefresh) {
+        uiInfo.uiDC.realTime <= ui_nextDisplayRefresh) {
         return;
     }
     if (force == UI_SERVER_REBUILD_FINAL) {
@@ -73,7 +73,7 @@ void UI_BuildServerDisplayList(int32_t force)
         ui_numPlayers = 0;
         ui_serverCount = trap_LAN_GetServerCount((int32_t)ui_netSource);
         ui_nextDisplayRefresh =
-            uiInfo.context.realTime +
+            uiInfo.uiDC.realTime +
             UI_SERVER_LIST_RETRY_MILLISECONDS;
         return;
     }
@@ -183,5 +183,5 @@ void UI_BuildServerDisplayList(int32_t force)
         }
     }
 
-    ui_serverRefreshTime = uiInfo.context.realTime;
+    ui_serverRefreshTime = uiInfo.uiDC.realTime;
 }

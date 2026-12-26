@@ -20,8 +20,8 @@ qboolean UI_ConsoleCommand(int32_t realtime)
 {
     const char *command;
 
-    uiInfo.context.frameTime = realtime - uiInfo.context.realTime;
-    uiInfo.context.realTime = realtime;
+    uiInfo.uiDC.frameTime = realtime - uiInfo.uiDC.realTime;
+    uiInfo.uiDC.realTime = realtime;
     command = UI_Argv(0);
 
     if (Q_stricmpn("ui_test", command, UI_CONSOLE_COMMAND_COMPARE_LIMIT) == 0) {

@@ -26,7 +26,7 @@ void UI_BuildFindPlayerList(qboolean force)
     char infoString[UI_SERVER_INFO_SIZE];
 
     if (!force) {
-        if (!ui_findPlayerNextRefresh || ui_findPlayerNextRefresh > uiInfo.context.realTime) {
+        if (!ui_findPlayerNextRefresh || ui_findPlayerNextRefresh > uiInfo.uiDC.realTime) {
             return;
         }
     } else {
@@ -93,7 +93,7 @@ void UI_BuildFindPlayerList(qboolean force)
             }
         }
 
-        if (!ui_pendingServerStatus[i].active || ui_pendingServerStatus[i].startTime < (int32_t)((uint32_t)uiInfo.context.realTime - (uint32_t)ui_serverStatusTimeOut.integer)) {
+        if (!ui_pendingServerStatus[i].active || ui_pendingServerStatus[i].startTime < (int32_t)((uint32_t)uiInfo.uiDC.realTime - (uint32_t)ui_serverStatusTimeOut.integer)) {
             if (ui_pendingServerStatus[i].active) {
                 ui_findPlayerRequestCount++;
             }
@@ -110,7 +110,7 @@ void UI_BuildFindPlayerList(qboolean force)
                 }
             }
             if (ui_findPlayerServerIndex < ui_displayServerCount) {
-                ui_pendingServerStatus[i].startTime = uiInfo.context.realTime;
+                ui_pendingServerStatus[i].startTime = uiInfo.uiDC.realTime;
                 trap_LAN_GetServerAddressString((int32_t)ui_netSource, ui_displayServers[ui_findPlayerServerIndex], ui_pendingServerStatus[i].address, sizeof(ui_pendingServerStatus[i].address));
                 trap_LAN_GetServerInfo((int32_t)ui_netSource, ui_displayServers[ui_findPlayerServerIndex], infoString, sizeof(infoString));
                 strncpy(ui_pendingServerStatus[i].name, Info_ValueForKey(infoString, "hostname"), sizeof(ui_pendingServerStatus[i].name) - 1);
@@ -129,7 +129,7 @@ void UI_BuildFindPlayerList(qboolean force)
     }
 
     if (i < UI_MAX_FOUND_PLAYER_SERVERS) {
-        ui_findPlayerNextRefresh = (int32_t)((uint32_t)uiInfo.context.realTime + (uint32_t)UI_FIND_PLAYER_RETRY_MILLISECONDS);
+        ui_findPlayerNextRefresh = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_FIND_PLAYER_RETRY_MILLISECONDS);
     } else {
         if (!ui_foundPlayerServerCount) {
             Com_sprintf(ui_foundPlayerServerNames[0], UI_FIND_PLAYER_TEXT_SIZE, "no servers found");

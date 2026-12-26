@@ -14,33 +14,33 @@ fontInfo_t *Text_GetFont(int32_t font, float scale)
 {
     WIDE_FLOAT scaledSize;
 
-    if (font == UI_FONT_BIG) return &uiInfo.context.bigFont;
-    if (font == UI_FONT_SMALL) return &uiInfo.context.smallFont;
-    if (font == UI_FONT_CONSOLE) return &uiInfo.context.consoleFont;
+    if (font == UI_FONT_BIG) return &uiInfo.uiDC.bigFont;
+    if (font == UI_FONT_SMALL) return &uiInfo.uiDC.smallFont;
+    if (font == UI_FONT_CONSOLE) return &uiInfo.uiDC.consoleFont;
 
     /* The scaled size is never stored to a float slot: every threshold compare
      * reads the unrounded x87 product (0x4000894b..0x400089a2). */
-    scaledSize = (WIDE_FLOAT)uiInfo.context.yscale * scale;
+    scaledSize = (WIDE_FLOAT)uiInfo.uiDC.yscale * scale;
     if (font == UI_FONT_BOLD) {
         if (scaledSize <= ui_smallFontThreshold) {
-            return &uiInfo.context.smallFont;
+            return &uiInfo.uiDC.smallFont;
         }
         if (!(scaledSize >= ui_bigFontThreshold)) {
-            return &uiInfo.context.textFont;
+            return &uiInfo.uiDC.textFont;
         }
-        return &uiInfo.context.boldFont;
+        return &uiInfo.uiDC.boldFont;
     }
 
     if (scaledSize <= ui_smallFontThreshold) {
-        return &uiInfo.context.smallFont;
+        return &uiInfo.uiDC.smallFont;
     }
     if (scaledSize >= ui_extraBigFontThreshold) {
-        return &uiInfo.context.extraBigFont;
+        return &uiInfo.uiDC.extraBigFont;
     }
     if (scaledSize >= ui_bigFontThreshold) {
-        return &uiInfo.context.bigFont;
+        return &uiInfo.uiDC.bigFont;
     }
-    return &uiInfo.context.textFont;
+    return &uiInfo.uiDC.textFont;
 }
 
 // Source: uo_ui_mp_x86.dll 0x400089c0..0x400089ca

@@ -40,8 +40,8 @@ int32_t UI_FeederCount(float feeder)
         return ui_foundPlayerServerCount;
     }
     if (feeder == UI_FEEDER_PLAYERS) {
-        if (uiInfo.context.realTime > ui_playerRefreshDeadline) {
-            ui_playerRefreshDeadline = (int32_t)((uint32_t)uiInfo.context.realTime + (uint32_t)UI_PLAYER_REFRESH_MILLISECONDS);
+        if (uiInfo.uiDC.realTime > ui_playerRefreshDeadline) {
+            ui_playerRefreshDeadline = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_PLAYER_REFRESH_MILLISECONDS);
             UI_BuildPlayerList();
         }
         return ui_playerCount;

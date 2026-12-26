@@ -91,7 +91,7 @@ void UI_DisplayDownloadInfo(int32_t font, const char *downloadName, float center
         copiedText = va("(%s %s %s %s)", downloadedSize, UI_SafeTranslateString("EXE_OF"), totalSize, copiedLabel);
         Text_PaintCenter(centerPoint, yStart + 340.0f, copiedText, scale, labelColor, font);
     } else {
-        int32_t elapsedSeconds = (uiInfo.context.realTime - downloadTime) / UI_MILLISECONDS_PER_SECOND;
+        int32_t elapsedSeconds = (uiInfo.uiDC.realTime - downloadTime) / UI_MILLISECONDS_PER_SECOND;
         int32_t transferBytesPerSecond;
 
         if (elapsedSeconds != 0) {

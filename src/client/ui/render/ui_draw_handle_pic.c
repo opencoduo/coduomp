@@ -27,5 +27,5 @@ void UI_DrawHandlePic(float x, float y, float width, float height, qhandle_t sha
         t1 = 1.0f;
     }
 
-    trap_R_DrawStretchPic(x * uiInfo.context.xscale, y * uiInfo.context.yscale, width * uiInfo.context.xscale, height * uiInfo.context.yscale, s0, t0, s1, t1, shader);
+    trap_R_DrawStretchPic(x * uiInfo.uiDC.xscale, y * uiInfo.uiDC.yscale, width * uiInfo.uiDC.xscale, height * uiInfo.uiDC.yscale, s0, t0, s1, t1, shader);
 }

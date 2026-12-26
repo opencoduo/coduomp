@@ -16,7 +16,7 @@ void UI_BuildServerStatus(qboolean force)
         return;
     }
     if (!force) {
-        if (!ui_serverStatusNextRefresh || ui_serverStatusNextRefresh > uiInfo.context.realTime) {
+        if (!ui_serverStatusNextRefresh || ui_serverStatusNextRefresh > uiInfo.uiDC.realTime) {
             return;
         }
     } else {
@@ -42,5 +42,5 @@ void UI_BuildServerStatus(qboolean force)
         trap_LAN_ServerStatus(ui_serverStatusAddress, NULL, 0);
         return;
     }
-    ui_serverStatusNextRefresh = (int32_t)((uint32_t)uiInfo.context.realTime + (uint32_t)UI_SERVER_STATUS_RETRY_MILLISECONDS);
+    ui_serverStatusNextRefresh = (int32_t)((uint32_t)uiInfo.uiDC.realTime + (uint32_t)UI_SERVER_STATUS_RETRY_MILLISECONDS);
 }

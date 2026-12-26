@@ -32,7 +32,7 @@ void UI_DoServerRefresh(void)
         }
     }
 
-    if (uiInfo.context.realTime < ui_serverRefreshTime && waiting) {
+    if (uiInfo.uiDC.realTime < ui_serverRefreshTime && waiting) {
         return;
     }
 
@@ -47,7 +47,7 @@ void UI_DoServerRefresh(void)
 
     if (trap_LAN_UpdateDirtyPings(ui_netSource)) {
         ui_serverRefreshTime =
-            uiInfo.context.realTime +
+            uiInfo.uiDC.realTime +
             UI_SERVER_REFRESH_RETRY_MILLISECONDS;
         UI_BuildServerDisplayList(UI_SERVER_REBUILD_INCREMENTAL);
         return;

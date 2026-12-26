@@ -50,18 +50,18 @@ void UI_StartServerRefresh(qboolean full)
     }
 
     ui_serverRefreshActive = qtrue;
-    ui_nextDisplayRefresh = uiInfo.context.realTime + UI_SERVER_REFRESH_SHORT_MILLISECONDS;
+    ui_nextDisplayRefresh = uiInfo.uiDC.realTime + UI_SERVER_REFRESH_SHORT_MILLISECONDS;
     UI_ClearDisplayedServers();
     trap_LAN_MarkServerDirty(ui_netSource, UI_ALL_SERVERS, qtrue);
     trap_LAN_ResetPings(ui_netSource);
 
     if (ui_netSource == LAN_SERVER_SOURCE_LOCAL) {
         trap_Cmd_ExecuteText(EXEC_NOW, "localservers\n");
-        ui_serverRefreshTime = uiInfo.context.realTime + UI_SERVER_REFRESH_SHORT_MILLISECONDS;
+        ui_serverRefreshTime = uiInfo.uiDC.realTime + UI_SERVER_REFRESH_SHORT_MILLISECONDS;
         return;
     }
 
-    ui_serverRefreshTime = uiInfo.context.realTime + UI_SERVER_REFRESH_LONG_MILLISECONDS;
+    ui_serverRefreshTime = uiInfo.uiDC.realTime + UI_SERVER_REFRESH_LONG_MILLISECONDS;
     if (ui_netSource != LAN_SERVER_SOURCE_GLOBAL) {
         return;
     }

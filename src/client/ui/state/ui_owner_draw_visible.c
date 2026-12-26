@@ -72,7 +72,7 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
             ownerDrawFlags &= ~UI_SHOW_NOTFAVORITESERVERS;
         }
         if ((ownerDrawFlags & UI_SHOW_NEWHIGHSCORE) != 0) {
-            if (uiInfo.newHighScoreTime < uiInfo.context.realTime) {
+            if (uiInfo.newHighScoreTime < uiInfo.uiDC.realTime) {
                 visible = qfalse;
             } else if (uiInfo.soundHighScore) {
                 if (trap_Cvar_VariableValue("sv_killserver") == 0.0f) {
@@ -83,7 +83,7 @@ qboolean UI_OwnerDrawVisible(int32_t ownerDrawFlags)
             ownerDrawFlags &= ~UI_SHOW_NEWHIGHSCORE;
         }
         if ((ownerDrawFlags & UI_SHOW_NEWBESTTIME) != 0) {
-            if (uiInfo.newBestTime < uiInfo.context.realTime) {
+            if (uiInfo.newBestTime < uiInfo.uiDC.realTime) {
                 visible = qfalse;
             }
             ownerDrawFlags &= ~UI_SHOW_NEWBESTTIME;

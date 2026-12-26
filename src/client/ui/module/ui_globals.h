@@ -305,7 +305,7 @@ extern int32_t activeFontIdx;
  * shorter instance into its next independent global.
  */
 typedef struct uiDisplayContextStorage_s {
-    displayContextDef_t context;
+    displayContextDef_t uiDC;
     int32_t newHighScoreTime;                    /* +0x1e3e0 */
     int32_t newBestTime;                         /* +0x1e3e4 */
     int32_t showPostGameTime;                    /* +0x1e3e8 */

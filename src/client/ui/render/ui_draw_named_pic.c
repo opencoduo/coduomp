@@ -8,5 +8,5 @@ void UI_DrawNamedPic(float x, float y, float width, float height, const char *na
 {
     qhandle_t shader = trap_R_RegisterShaderNoMip(name, loadMode);
 
-    trap_R_DrawStretchPic(x * uiInfo.context.xscale, y * uiInfo.context.yscale, width * uiInfo.context.xscale, height * uiInfo.context.yscale, 0.0f, 0.0f, 1.0f, 1.0f, shader);
+    trap_R_DrawStretchPic(x * uiInfo.uiDC.xscale, y * uiInfo.uiDC.yscale, width * uiInfo.uiDC.xscale, height * uiInfo.uiDC.yscale, 0.0f, 0.0f, 1.0f, 1.0f, shader);
 }

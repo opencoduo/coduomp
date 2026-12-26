@@ -6,7 +6,7 @@
 void UI_FillRect(float x, float y, float width, float height, const vec4_t color)
 {
     trap_R_SetColor(color);
-    trap_R_DrawStretchPic(x * uiInfo.context.xscale, y * uiInfo.context.yscale, width * uiInfo.context.xscale, height * uiInfo.context.yscale, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.context.whiteShader);
+    trap_R_DrawStretchPic(x * uiInfo.uiDC.xscale, y * uiInfo.uiDC.yscale, width * uiInfo.uiDC.xscale, height * uiInfo.uiDC.yscale, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.uiDC.whiteShader);
     trap_R_SetColor(NULL);
 }
 
@@ -17,14 +17,14 @@ void UI_DrawSides(float x, float y, float width, float height)
 {
     WIDE_FLOAT scaledWidth;
 
-    x *= uiInfo.context.xscale;
-    y *= uiInfo.context.yscale;
+    x *= uiInfo.uiDC.xscale;
+    y *= uiInfo.uiDC.yscale;
     /* The scaled width is never stored to a float slot: it stays live on the
      * x87 stack and the right edge consumes it unrounded (0x40007bd0..0x40007c23). */
-    scaledWidth = (WIDE_FLOAT)width * uiInfo.context.xscale;
-    height *= uiInfo.context.yscale;
-    trap_R_DrawStretchPic(x, y, 1.0f, height, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.context.whiteShader);
-    trap_R_DrawStretchPic((float)((WIDE_FLOAT)x + scaledWidth - 1.0f), y, 1.0f, height, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.context.whiteShader);
+    scaledWidth = (WIDE_FLOAT)width * uiInfo.uiDC.xscale;
+    height *= uiInfo.uiDC.yscale;
+    trap_R_DrawStretchPic(x, y, 1.0f, height, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.uiDC.whiteShader);
+    trap_R_DrawStretchPic((float)((WIDE_FLOAT)x + scaledWidth - 1.0f), y, 1.0f, height, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.uiDC.whiteShader);
 }
 
 // Source: uo_ui_mp_x86.dll 0x40007c40..0x40007cd3
@@ -34,14 +34,14 @@ void UI_DrawTopBottom(float x, float y, float width, float height)
 {
     WIDE_FLOAT scaledHeight;
 
-    x *= uiInfo.context.xscale;
-    y *= uiInfo.context.yscale;
-    width *= uiInfo.context.xscale;
+    x *= uiInfo.uiDC.xscale;
+    y *= uiInfo.uiDC.yscale;
+    width *= uiInfo.uiDC.xscale;
     /* The scaled height is never stored to a float slot: it stays live on the
      * x87 stack and the bottom edge consumes it unrounded (0x40007c8b..0x40007cc2). */
-    scaledHeight = (WIDE_FLOAT)height * uiInfo.context.yscale;
-    trap_R_DrawStretchPic(x, y, width, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.context.whiteShader);
-    trap_R_DrawStretchPic(x, (float)((WIDE_FLOAT)y + scaledHeight - 1.0f), width, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.context.whiteShader);
+    scaledHeight = (WIDE_FLOAT)height * uiInfo.uiDC.yscale;
+    trap_R_DrawStretchPic(x, y, width, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.uiDC.whiteShader);
+    trap_R_DrawStretchPic(x, (float)((WIDE_FLOAT)y + scaledHeight - 1.0f), width, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, uiInfo.uiDC.whiteShader);
 }
 
 // Source: uo_ui_mp_x86.dll 0x40007ce0..0x40007d21
@@ -100,19 +100,19 @@ void UI_DrawSidesWithSize(float x, float y, float width, float height,
 {
     WIDE_FLOAT scaledWidth;
 
-    x *= uiInfo.context.xscale;
-    y *= uiInfo.context.yscale;
+    x *= uiInfo.uiDC.xscale;
+    y *= uiInfo.uiDC.yscale;
     /* The scaled width is never stored to a float slot: it stays live on the
      * x87 stack and the right edge consumes it unrounded (0x400087d1..0x4000882c). */
-    scaledWidth = (WIDE_FLOAT)width * uiInfo.context.xscale;
-    height *= uiInfo.context.yscale;
-    size *= uiInfo.context.xscale;
+    scaledWidth = (WIDE_FLOAT)width * uiInfo.uiDC.xscale;
+    height *= uiInfo.uiDC.yscale;
+    size *= uiInfo.uiDC.xscale;
     trap_R_DrawStretchPic(x, y, size, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
-                          uiInfo.context.whiteShader);
+                          uiInfo.uiDC.whiteShader);
     trap_R_DrawStretchPic((float)((WIDE_FLOAT)x + scaledWidth - size), y, size, height,
                           0.0f, 0.0f, 0.0f, 0.0f,
-                          uiInfo.context.whiteShader);
+                          uiInfo.uiDC.whiteShader);
 }
 
 // Source: uo_ui_mp_x86.dll 0x40008840..0x400088dd
@@ -123,19 +123,19 @@ void UI_DrawTopBottomWithSize(float x, float y, float width, float height,
 {
     WIDE_FLOAT scaledHeight;
 
-    x *= uiInfo.context.xscale;
-    y *= uiInfo.context.yscale;
-    width *= uiInfo.context.xscale;
+    x *= uiInfo.uiDC.xscale;
+    y *= uiInfo.uiDC.yscale;
+    width *= uiInfo.uiDC.xscale;
     /* The scaled height is never stored to a float slot: it stays live on the
      * x87 stack and the bottom edge consumes it unrounded (0x40008883..0x400088cb). */
-    scaledHeight = (WIDE_FLOAT)height * uiInfo.context.yscale;
-    size *= uiInfo.context.yscale;
+    scaledHeight = (WIDE_FLOAT)height * uiInfo.uiDC.yscale;
+    size *= uiInfo.uiDC.yscale;
     trap_R_DrawStretchPic(x, y, width, size,
                           0.0f, 0.0f, 0.0f, 0.0f,
-                          uiInfo.context.whiteShader);
+                          uiInfo.uiDC.whiteShader);
     trap_R_DrawStretchPic(x, (float)((WIDE_FLOAT)y + scaledHeight - size), width, size,
                           0.0f, 0.0f, 0.0f, 0.0f,
-                          uiInfo.context.whiteShader);
+                          uiInfo.uiDC.whiteShader);
 }
 
 // Source: uo_ui_mp_x86.dll 0x400088e0..0x4000892f
