@@ -71,8 +71,7 @@ void CG_DrawActiveFrame(int32_t serverTime, int32_t stereoView, qboolean demoPla
             cg.oldTime = cg.time;
         }
 
-        lagometer.frameSamples[lagometer.frameCount & (LAG_SAMPLES - 1)] = coduo_int32_from_bits((uint32_t)serverTime - (uint32_t)cg.latestSnapshotTime);
-        lagometer.frameCount = coduo_int32_from_bits((uint32_t)lagometer.frameCount + 1u);
+        CG_AddLagometerFrameInfo();
     }
     cg_effectFrameTime = cg.frametime;
 

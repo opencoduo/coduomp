@@ -115,9 +115,7 @@ void CG_TransitionSnapshot(void)
             anim->animTree = savedAnimTree;
 
             /* Release this client's DObj registration and clear its cached slot. */
-            trap_SafeDObjFree(clientNum, 1);
-            cg.dObjInfoKeys[clientNum] = 0;
-            cg.dObjInfoHandles[clientNum] = 0;
+            CG_SafeDObjFree(clientNum);
         }
     }
 
@@ -136,9 +134,7 @@ void CG_TransitionSnapshot(void)
     /* 5. Every entity in the new snapshot. */
     for (i = 0; i < cg.snap->numEntities; i++) {
         cent = &cg_entities[cg.snap->entities[i].number];
-        memcpy(cent, &cent->nextState, sizeof(entityState_t));
-        cent->currentValid = 1;
-        CG_CheckEvents(cent);
+        CG_TransitionEntity(cent);
     }
 
     /* 6/7. Local player-state transition (damage feedback, ammo check, predicted

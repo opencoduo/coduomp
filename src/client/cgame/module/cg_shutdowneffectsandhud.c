@@ -49,11 +49,8 @@ void CG_Shutdown(void)
     /* trap(0xec): no arguments. */
     trap_FX_FreeSystem();
 
-    /* trap(0xc1, buffer): hand the flame-chunk pool buffer back to the engine,
-     * then null the pointer. (0x30134ce8 resolved to cg_flameChunks by the
-     * CG_ClearFlameChunks/CG_InitFlameChunks reconstruction.) */
-    cgame_syscall(CG_Z_FREE_INTERNAL, cg_flameChunks);
-    cg_flameChunks = NULL;
+    /* Hand the flame-chunk pool buffer back to the engine and null the pointer. */
+    CG_ShutdownFlameChunks();
 
     /* Free the per-weapon DObj handle band and the full registered-handle table. */
     CG_FreeWeapons();
