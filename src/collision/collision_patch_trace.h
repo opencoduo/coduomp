@@ -11,15 +11,11 @@ extern "C" {
 qboolean CM_PositionTestInPatchCollide(
     traceWork_t *traceWork,
     const patchCollide_t *patchCollide);
-void CM_TracePointThroughPatchCollide(
-    traceWork_t *traceWork,
-    const patchCollide_t *patchCollide);
+void CM_TracePointThroughPatchCollide(traceWork_t *tw, const patchCollide_t *pc);
 qboolean CM_SightTracePointThroughPatchCollide(
     const traceWork_t *traceWork,
     const patchCollide_t *patchCollide);
-void CM_TraceThroughPatchCollide(
-    traceWork_t *traceWork,
-    const patchCollide_t *patchCollide);
+void CM_TraceThroughPatchCollide(traceWork_t *tw, const patchCollide_t *pc);
 qboolean CM_SightTraceThroughPatchCollide(
     const traceWork_t *traceWork,
     const patchCollide_t *patchCollide);
